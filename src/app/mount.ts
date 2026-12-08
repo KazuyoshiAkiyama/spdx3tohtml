@@ -20,11 +20,13 @@ const SUGGESTED_TYPES = [
   'Tool',
   'security_Vulnerability',
 ];
-const LAYOUTS: readonly { value: string; key: CopyKey }[] = [
-  { value: 'cose', key: 'layoutCose' },
-  { value: 'breadthfirst', key: 'layoutHierarchy' },
+const LAYOUTS = [
+  { value: 'dagre', key: 'layoutHierarchy' },
+  { value: 'cose', key: 'layoutOrganic' },
   { value: 'concentric', key: 'layoutRadial' },
-];
+] as const;
+
+type LayoutValue = (typeof LAYOUTS)[number]['value'];
 
 export interface PageParts {
   title: string;
@@ -57,7 +59,7 @@ export function mount(options: MountOptions): Mounted {
     query: string;
     type: string;
     sort: Sort;
-    layout: string;
+    layout: LayoutValue;
     lang: Lang;
   } = {
     doc: options.document,
@@ -65,7 +67,7 @@ export function mount(options: MountOptions): Mounted {
     query: '',
     type: '',
     sort: { column: 'type', direction: 'asc' },
-    layout: 'cose',
+    layout: 'dagre',
     lang: options.lang ?? 'en',
   };
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
@@ -88,6 +90,7 @@ export function mount(options: MountOptions): Mounted {
     const option = el(doc, 'option');
     option.value = item.value;
     option.dataset['label'] = item.key;
+    option.selected = item.value === state.layout;
     layout.append(option);
     layoutOptions.push(option);
   }
@@ -172,7 +175,7 @@ export function mount(options: MountOptions): Mounted {
     render();
   });
   layout.addEventListener('change', () => {
-    state.layout = layout.value;
+    state.layout = readLayout(layout.value);
     render();
   });
   langEn.addEventListener('click', () => chooseLang('en'));
@@ -213,7 +216,7 @@ export function mount(options: MountOptions): Mounted {
     layout.setAttribute('aria-label', text(current, 'layout'));
     for (const option of layoutOptions) {
       const key = option.dataset['label'];
-      if (key === 'layoutCose' || key === 'layoutHierarchy' || key === 'layoutRadial') {
+      if (key === 'layoutOrganic' || key === 'layoutHierarchy' || key === 'layoutRadial') {
         option.textContent = text(current, key);
       }
     }
@@ -282,6 +285,11 @@ interface InspectorHandlers {
   set(key: string, value: Json): void;
   removeKey(key: string): void;
   removeObject(): void;
+}
+
+function readLayout(value: string): LayoutValue {
+  if (value === 'dagre' || value === 'cose' || value === 'concentric') return value;
+  return 'dagre';
 }
 
 function confirmText(doc: SpdxDocument, index: number, lang: Lang): string {

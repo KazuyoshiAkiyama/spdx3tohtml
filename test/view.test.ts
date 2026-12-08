@@ -33,6 +33,13 @@ describe('mount', () => {
     });
 
     assert.match(root.textContent ?? '', /base-files/);
+    const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
+    const organic = root.querySelector('option[data-label="layoutOrganic"]') as HTMLOptionElement;
+    assert.equal(hierarchy.value, 'dagre');
+    assert.equal(hierarchy.selected, true);
+    assert.equal(hierarchy.textContent, 'Hierarchy');
+    assert.equal(organic.value, 'cose');
+    assert.equal(organic.textContent, 'Organic');
     assert.equal(seen.at(-1)?.edges.length, 12);
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
@@ -116,13 +123,16 @@ describe('mount', () => {
     });
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
+    const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     assert.equal(search.placeholder, 'Search');
+    assert.equal(hierarchy.textContent, 'Hierarchy');
     assert.match(root.textContent ?? '', /Save JSON-LD/);
     assert.equal(document.documentElement.lang, 'en');
 
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
     japanese.dispatchEvent(domEvent(document, 'click'));
     assert.equal(search.placeholder, '検索');
+    assert.equal(hierarchy.textContent, '階層');
     assert.match(root.textContent ?? '', /JSON-LD を保存/);
     assert.equal(root.textContent?.includes('Save JSON-LD'), false);
     assert.equal(document.documentElement.lang, 'ja');

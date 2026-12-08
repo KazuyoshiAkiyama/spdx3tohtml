@@ -6,7 +6,7 @@ spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-con
 
 The command reads SPDX 3 JSON-LD whose `@graph` is an array. Each object in `@graph` keeps unknown properties and extension-profile keys. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. A document that does not match the schema can still be saved as JSON-LD and as HTML.
 
-Version 0.1.1 can search, filter by type, change a property, create an Element, add a Relationship, delete an object, and write the result as JSON-LD or HTML. Bulk edit, undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
+Version 0.2.0 can search, filter by type, change a property, create an Element, add a Relationship, delete an object, and write the result as JSON-LD or HTML. The graph opens as a left-to-right hierarchy, and a contains relationship is drawn as a compound node. Bulk edit, undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
 The page can show its controls in English or Japanese. The language control changes only those controls. It does not change the SPDX document.
 
@@ -37,13 +37,15 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 `-o -` writes the HTML to standard output. `--serve` serves that HTML on `127.0.0.1` only. After the server starts, the command writes the URL as one line on standard output.
 
-`-p` sets the port. The default port is 4173. `0` asks the operating system for a free port. `-h` prints usage. `-v` prints version `0.1.1`. `--serve` and `-o -` cannot be used together.
+`-p` sets the port. The default port is 4173. `0` asks the operating system for a free port. `-h` prints usage. `-v` prints version `0.2.0`. `--serve` and `-o -` cannot be used together.
 
 `--lang ja` or `--lang en` sets the language shown when the page opens. The default is `en`. The language control in the page can switch to the other language later.
 
 Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. Click a table heading to switch that column between ascending and descending order. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
+In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to an organic layout or a radial layout. Edge labels appear for the selection.
+
+Click a table heading to switch that column between ascending and descending order. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
 
 ## Examples
 

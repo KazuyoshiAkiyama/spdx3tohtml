@@ -82,7 +82,11 @@ The page is a graph view, a table view, a detail inspector, search and filters, 
 
 The graph view draws every `@graph` element that is not a Relationship as a node. It draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector.
 
-Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. The layout switches among force-directed (`cose`), hierarchy (`breadthfirst`), and radial (`concentric`). Node color follows the prefix of `type`. The groups are `software_`, `security_`, license types, agent types, document types, and everything else. An edge is labeled with `relationshipType`.
+Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. The layout control offers a left-to-right hierarchy (`dagre`, the default), an organic layout (`cose`), and a radial layout (`concentric`). After a layout runs, the viewport is moved so the graph starts near the top-left of the canvas.
+
+Node color follows the prefix of `type`. The groups are `software_`, `security_`, license types, agent types, document types, and everything else. Node size grows with the number of connected edges. A Relationship whose `relationshipType` is `contains` makes the `from` element the compound parent of each `to` element, and a container may itself sit inside another container. When the graph has more than 150 nodes, a compound with more than eight children starts collapsed.
+
+Edge labels stay hidden until the edge is selected or touches the selected node. Node labels disappear when the view is zoomed out, except on the selected node and its neighbors, and the elements outside that neighborhood are dimmed.
 
 The table view puts every `@graph` element in one table. The columns are `type`, the identifier, `name`, and `relationshipType`. Clicking a column heading switches that column between ascending and descending order. A `type` choice and a search string limit the rows.
 
@@ -130,7 +134,9 @@ The command and the embedded application are both TypeScript ESM. Arguments are 
 
 The single HTML file is produced with esbuild. The application becomes a browser IIFE in that bundle. The CSS is a separate bundle. The command inserts both into the page as strings. The page does not refer to a CDN or a package URL at run time.
 
-The graph is drawn with Cytoscape.js. `cose`, `breadthfirst`, and `concentric` work from the library alone, and those layouts can be shipped inside the file. The table is an HTML table built by this application. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
+The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and compound collapse is cytoscape-expand-collapse. Both libraries are bundled into the HTML file with Cytoscape.js. `cose` and `concentric` come with Cytoscape.js.
+
+The table is an HTML table built by this application. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
 
 Hono is not used. The alternatives section records why.
 

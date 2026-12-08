@@ -1,5 +1,14 @@
 import cytoscape from 'cytoscape';
+import dagre from 'cytoscape-dagre';
+import expandCollapse from 'cytoscape-expand-collapse';
 import type { GraphElements } from '../model/presentation.ts';
+
+cytoscape.use(dagre);
+cytoscape.use(expandCollapse);
+
+const LARGE_GRAPH = 150;
+const LARGE_COMPOUND = 8;
+const VIEWPORT_PADDING = 28;
 
 export interface GraphBinding {
   update(elements: GraphElements, layout: string): void;
@@ -16,51 +25,24 @@ export function attachCytoscape(
   const cy = cytoscape({
     container,
     elements: [...elements.nodes, ...elements.edges],
-    layout: { name: layout },
+    layout: { name: 'preset' },
     wheelSensitivity: 0.2,
-    style: [
-      {
-        selector: 'node',
-        style: {
-          label: 'data(label)',
-          'background-color': 'data(color)',
-          color: '#172033',
-          'font-size': 10,
-          'text-wrap': 'wrap',
-          'text-max-width': '120px',
-          width: 28,
-          height: 28,
-          'text-valign': 'bottom',
-          'text-margin-y': 6,
-        },
-      },
-      {
-        selector: 'edge',
-        style: {
-          label: 'data(label)',
-          'font-size': 9,
-          'curve-style': 'bezier',
-          'target-arrow-shape': 'triangle',
-          width: 1.4,
-          'line-color': '#607089',
-          'target-arrow-color': '#607089',
-          color: '#243044',
-          'text-background-color': '#fbfcfe',
-          'text-background-opacity': 0.85,
-          'text-background-padding': '2px',
-        },
-      },
-      {
-        selector: ':selected',
-        style: {
-          'border-width': 3,
-          'border-color': '#e2b33c',
-          'line-color': '#e2b33c',
-          'target-arrow-color': '#e2b33c',
-        },
-      },
-    ],
+    style: GRAPH_STYLE,
   });
+  const api = cy.expandCollapse({
+    layoutBy: null,
+    fisheye: false,
+    animate: false,
+    undoable: false,
+    cueEnabled: true,
+  });
+  const cue = container.querySelector('.expand-collapse-canvas');
+  if (cue instanceof HTMLElement) cue.style.pointerEvents = 'none';
+
+  let layoutName = layout;
+  let signature = elementSignature(elements);
+  let selectedIndex: number | null = null;
+  let quiet = false;
 
   cy.on('tap', 'node, edge', (event) => {
     const index: unknown = event.target.data('index');
@@ -69,37 +51,390 @@ export function attachCytoscape(
   cy.on('tap', (event) => {
     if (event.target === cy) onSelect(null);
   });
+  cy.on('expandcollapse.aftercollapse expandcollapse.afterexpand', () => {
+    if (quiet) return;
+    layoutElements(cy, layoutName);
+    showSelection();
+  });
 
-  let signature = elementSignature(elements, layout);
+  quiet = true;
+  collapseLargeCompounds(cy, api);
+  quiet = false;
+  layoutElements(cy, layoutName);
+
   return {
     update(next, nextLayout) {
-      const nextSignature = elementSignature(next, nextLayout);
+      const nextSignature = elementSignature(next);
+      const layoutChanged = nextLayout !== layoutName;
+      layoutName = nextLayout;
       if (nextSignature !== signature) {
-        const pan = cy.pan();
-        const zoom = cy.zoom();
+        signature = nextSignature;
+        quiet = true;
+        api.expandAll();
         cy.elements().remove();
         cy.add([...next.nodes, ...next.edges]);
-        cy.layout({ name: nextLayout }).run();
-        cy.viewport({ zoom, pan });
-        signature = nextSignature;
-      } else {
-        for (const node of next.nodes) cy.getElementById(node.data.id).data(node.data);
-        for (const edge of next.edges) cy.getElementById(edge.data.id).data(edge.data);
+        collapseLargeCompounds(cy, api);
+        quiet = false;
+        layoutElements(cy, layoutName);
+        return;
       }
+      applyData(cy, api, next);
+      if (layoutChanged) layoutElements(cy, layoutName);
     },
     select(index) {
-      cy.elements().unselect();
-      if (index === null) return;
-      cy.elements().filter((element) => element.data('index') === index).select();
+      selectedIndex = index;
+      showSelection();
     },
     destroy() {
       cy.destroy();
     },
   };
+
+  function showSelection(): void {
+    cy.elements().removeClass('faded labeled');
+    cy.elements().unselect();
+    const selected = selectedIndex === null
+      ? cy.collection()
+      : cy.elements().filter((element) => element.data('index') === selectedIndex);
+    if (selected.empty()) return;
+    selected.select();
+    const focus = focusOf(selected);
+    cy.elements().not(focus).addClass('faded');
+    focus.nodes().addClass('labeled');
+    selected.edges().addClass('labeled');
+    selected.nodes().connectedEdges().addClass('labeled');
+  }
 }
 
-function elementSignature(elements: GraphElements, layout: string): string {
-  const nodes = elements.nodes.map((node) => node.data.id).join(',');
-  const edges = elements.edges.map((edge) => edge.data.id).join(',');
-  return `${layout}|${nodes}|${edges}`;
+export function layoutElements(cy: cytoscape.Core, layout: string): void {
+  if (layout === 'cose') {
+    cy.layout({ name: 'cose', fit: false, animate: false, padding: 0 }).run();
+  } else if (layout === 'concentric') {
+    cy.layout({ name: 'concentric', fit: false, animate: false, padding: 0 }).run();
+  } else {
+    layoutHierarchy(cy);
+  }
+  anchorTopLeft(cy);
 }
+
+function layoutHierarchy(cy: cytoscape.Core): void {
+  const parents = cy.nodes(':parent').toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
+  for (const parent of parents) layoutGroup(cy, parent.children());
+  layoutGroup(cy, cy.nodes().orphans());
+}
+
+function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): void {
+  if (members.empty()) return;
+  const ids = new Set(members.map((node) => node.id()));
+  const lifted = liftExternalParents(members, ids);
+  const temp = tempEdges(cy, ids);
+  const detached = detachCompounds(members);
+  const added = cy.add(temp);
+  try {
+    const eles = members.union(members.edgesWith(members)).union(added);
+    eles.layout({
+      name: 'dagre',
+      rankDir: 'LR',
+      align: 'UL',
+      nodeSep: 32,
+      rankSep: 88,
+      edgeSep: 16,
+      fit: false,
+      animate: false,
+      padding: 0,
+      nodeDimensionsIncludeLabels: true,
+      sort: (left, right) => numericData(left, 'index') - numericData(right, 'index'),
+    }).run();
+  } finally {
+    added.remove();
+    restoreCompounds(cy, detached);
+    restoreExternalParents(cy, lifted);
+  }
+}
+
+function liftExternalParents(members: cytoscape.NodeCollection, ids: Set<string>): ExternalParent[] {
+  const lifted: ExternalParent[] = [];
+  members.forEach((node) => {
+    const parentId = parentIdOf(node);
+    if (parentId === undefined || ids.has(parentId)) return;
+    lifted.push({ id: node.id(), parentId });
+    node.move({ parent: null });
+  });
+  return lifted;
+}
+
+function restoreExternalParents(cy: cytoscape.Core, lifted: ExternalParent[]): void {
+  for (const link of lifted) {
+    const node = cy.getElementById(link.id);
+    if (!node.isNode()) continue;
+    node.move({ parent: link.parentId });
+  }
+}
+
+function tempEdges(cy: cytoscape.Core, ids: Set<string>): { data: { id: string; source: string; target: string } }[] {
+  const temp: { data: { id: string; source: string; target: string } }[] = [];
+  cy.edges().forEach((edge) => {
+    const source = representative(edge.source(), ids);
+    const target = representative(edge.target(), ids);
+    if (!source || !target || source.id() === target.id()) return;
+    if (source.id() === edge.source().id() && target.id() === edge.target().id()) return;
+    temp.push({
+      data: {
+        id: `layout-${edge.id()}-${source.id()}-${target.id()}`,
+        source: source.id(),
+        target: target.id(),
+      },
+    });
+  });
+  return temp;
+}
+
+interface ExternalParent {
+  id: string;
+  parentId: string;
+}
+
+interface SavedLink {
+  id: string;
+  parentId: string;
+  dx: number;
+  dy: number;
+}
+
+interface DetachedCompound {
+  node: cytoscape.NodeSingular;
+  links: SavedLink[];
+}
+
+function detachCompounds(members: cytoscape.NodeCollection): DetachedCompound[] {
+  const detached: DetachedCompound[] = [];
+  members.forEach((node) => {
+    const descendants = node.descendants();
+    if (descendants.empty()) return;
+    const origin = node.position();
+    const box = node.boundingBox();
+    const links: SavedLink[] = [];
+    descendants.forEach((desc) => {
+      const parentId = parentIdOf(desc);
+      if (parentId === undefined || parentId === '') return;
+      const pos = desc.position();
+      links.push({ id: desc.id(), parentId, dx: pos.x - origin.x, dy: pos.y - origin.y });
+    });
+    descendants.move({ parent: null });
+    node.style('width', Math.max(box.w, 20));
+    node.style('height', Math.max(box.h, 20));
+    detached.push({ node, links });
+  });
+  return detached;
+}
+
+function restoreCompounds(cy: cytoscape.Core, detached: DetachedCompound[]): void {
+  for (const item of detached) {
+    item.node.removeStyle('width');
+    item.node.removeStyle('height');
+    const origin = item.node.position();
+    const parentById = new Map(item.links.map((link) => [link.id, link.parentId]));
+    const ordered = [...item.links].sort((left, right) => attachmentDepth(left.id, parentById) - attachmentDepth(right.id, parentById));
+    for (const link of ordered) {
+      const ele = cy.getElementById(link.id);
+      if (!ele.isNode()) continue;
+      ele.position({ x: origin.x + link.dx, y: origin.y + link.dy });
+      ele.move({ parent: link.parentId });
+    }
+  }
+}
+
+function attachmentDepth(id: string, parentById: Map<string, string>): number {
+  let depth = 0;
+  let cursor = parentById.get(id);
+  const seen = new Set<string>([id]);
+  while (cursor !== undefined && parentById.has(cursor) && !seen.has(cursor)) {
+    seen.add(cursor);
+    depth += 1;
+    cursor = parentById.get(cursor);
+  }
+  return depth;
+}
+
+function numericData(element: cytoscape.SingularElementArgument, name: string): number {
+  const value: unknown = element.data(name);
+  return typeof value === 'number' ? value : 0;
+}
+
+function parentIdOf(node: cytoscape.NodeSingular): string | undefined {
+  const parent = node.parent();
+  if (parent.empty()) return undefined;
+  const id = parent.eq(0).id();
+  return id === '' ? undefined : id;
+}
+
+function representative(node: cytoscape.NodeSingular, ids: Set<string>): cytoscape.NodeSingular | null {
+  let current: cytoscape.NodeSingular | undefined = node;
+  while (current !== undefined && current.nonempty() && !ids.has(current.id())) {
+    const parent = current.parent();
+    if (parent.empty()) return null;
+    current = parent.eq(0);
+  }
+  if (current === undefined || current.empty() || !ids.has(current.id())) return null;
+  return current;
+}
+
+function anchorTopLeft(cy: cytoscape.Core): void {
+  const box = cy.elements().boundingBox();
+  if (!Number.isFinite(box.x1) || !Number.isFinite(box.y1)) return;
+  cy.zoom(1);
+  cy.pan({ x: VIEWPORT_PADDING - box.x1, y: VIEWPORT_PADDING - box.y1 });
+}
+
+function collapseLargeCompounds(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi): void {
+  if (cy.nodes().length <= LARGE_GRAPH) return;
+  const ordered: cytoscape.NodeSingular[] = [];
+  cy.nodes().forEach((node) => {
+    if (api.isCollapsible(node) && node.children().length > LARGE_COMPOUND) ordered.push(node);
+  });
+  ordered.sort((left, right) => right.ancestors().length - left.ancestors().length);
+  for (const node of ordered) {
+    if (api.isCollapsible(node) && node.children().length > LARGE_COMPOUND) api.collapse(node);
+  }
+}
+
+function applyData(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi, elements: GraphElements): void {
+  const nodes = new Map(elements.nodes.map((node) => [node.data.id, node.data]));
+  const edges = new Map(elements.edges.map((edge) => [edge.data.id, edge.data]));
+  const hidden = api.getAllCollapsedChildrenRecursively();
+  writeNodeData(cy.nodes(), nodes);
+  writeNodeData(hidden.nodes(), nodes);
+  writeEdgeData(cy.edges(), edges);
+  writeEdgeData(hidden.edges(), edges);
+}
+
+function writeNodeData(collection: cytoscape.NodeCollection, nodes: Map<string, GraphElements['nodes'][number]['data']>): void {
+  collection.forEach((node) => {
+    const data = nodes.get(node.id());
+    if (data) node.data(data);
+  });
+}
+
+function writeEdgeData(collection: cytoscape.EdgeCollection, edges: Map<string, GraphElements['edges'][number]['data']>): void {
+  collection.forEach((edge) => {
+    const data = edges.get(edge.id());
+    if (data) edge.data(data);
+  });
+}
+
+function focusOf(selected: cytoscape.CollectionReturnValue): cytoscape.CollectionReturnValue {
+  let focus = selected;
+  selected.nodes().forEach((node) => {
+    focus = focus.union(node.closedNeighborhood());
+  });
+  selected.edges().forEach((edge) => {
+    focus = focus.union(edge.connectedNodes().closedNeighborhood()).union(edge);
+  });
+  return focus;
+}
+
+function elementSignature(elements: GraphElements): string {
+  const nodes = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ''}`).join(',');
+  const edges = elements.edges.map((edge) => `${edge.data.id}:${edge.data.kind}`).join(',');
+  return `${nodes}|${edges}`;
+}
+
+const GRAPH_STYLE: cytoscape.StylesheetStyle[] = [
+  {
+    selector: 'node',
+    style: {
+      label: 'data(label)',
+      'background-color': 'data(color)',
+      color: '#172033',
+      'font-size': 11,
+      'min-zoomed-font-size': 8,
+      'text-wrap': 'wrap',
+      'text-max-width': '120px',
+      width: 'mapData(degree, 0, 10, 22, 60)',
+      height: 'mapData(degree, 0, 10, 22, 60)',
+      'text-valign': 'bottom',
+      'text-margin-y': 6,
+    },
+  },
+  {
+    selector: ':parent',
+    style: {
+      'text-valign': 'top',
+      'text-halign': 'center',
+      'text-margin-y': -4,
+      'background-color': 'data(color)',
+      'background-opacity': 0.12,
+      'border-width': 1.5,
+      'border-color': 'data(color)',
+      'border-opacity': 0.85,
+      shape: 'round-rectangle',
+      padding: '16px',
+    },
+  },
+  {
+    selector: 'node.cy-expand-collapse-collapsed-node',
+    style: {
+      shape: 'round-rectangle',
+      'border-width': 2,
+      'border-color': 'data(color)',
+    },
+  },
+  {
+    selector: 'edge',
+    style: {
+      label: '',
+      'font-size': 9,
+      'min-zoomed-font-size': 8,
+      'curve-style': 'bezier',
+      'control-point-step-size': 72,
+      'target-arrow-shape': 'triangle',
+      width: 1.4,
+      'line-color': '#607089',
+      'target-arrow-color': '#607089',
+      color: '#243044',
+      'text-background-color': '#fbfcfe',
+      'text-background-opacity': 0.85,
+      'text-background-padding': '2px',
+    },
+  },
+  {
+    selector: 'edge[kind = "provenance"]',
+    style: {
+      'line-style': 'dashed',
+      'line-color': '#9aa8b8',
+      'target-arrow-color': '#9aa8b8',
+      width: 1.25,
+    },
+  },
+  {
+    selector: 'node.labeled',
+    style: {
+      label: 'data(label)',
+      'min-zoomed-font-size': 0,
+    },
+  },
+  {
+    selector: 'edge.labeled',
+    style: {
+      label: 'data(label)',
+      'min-zoomed-font-size': 0,
+    },
+  },
+  {
+    selector: '.faded',
+    style: {
+      opacity: 0.16,
+      label: '',
+      'text-opacity': 0,
+    },
+  },
+  {
+    selector: ':selected',
+    style: {
+      'border-width': 3,
+      'border-color': '#e2b33c',
+      'line-color': '#e2b33c',
+      'target-arrow-color': '#e2b33c',
+    },
+  },
+];

@@ -41,7 +41,7 @@
 - `src/model/edit.ts` changes and deletes a property, adds an Element or a Relationship, and deletes an object.
 - `src/model/query.ts` searches, limits by type, orders the table, and builds the filtered graph.
 - `src/model/validate.ts` validates with Ajv and lists `relationshipType` values.
-- `src/model/presentation.ts` colors nodes, converts the document to Cytoscape elements, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
+- `src/model/presentation.ts` colors nodes, converts the document to Cytoscape elements, assigns a compound parent for each `contains` relationship, records node degree, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
 - `src/html/escape.ts` and `src/html/page.ts` build the self-contained HTML. `page.ts` also names the `en` and `ja` language values.
 - `src/app/i18n.ts` holds the English catalog and the Japanese catalog of interface strings.
 - `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, and `src/cli/main.ts` are the command.
@@ -164,7 +164,7 @@ The task exposes these interfaces.
 - The task consumes the model, `renderPage`, and `relationshipTypeValues`.
 - The task produces `mount(options): { getDocument(): SpdxDocument }`. The browser entry is `src/app/main.ts`.
 
-The page is a graph view, a table view, a detail inspector, search, a type filter, and a validation panel. The table columns are `type`, the identifier, `name`, and `relationshipType`. The layouts are `cose`, `breadthfirst`, and `concentric`.
+The page is a graph view, a table view, a detail inspector, search, a type filter, and a validation panel. The table columns are `type`, the identifier, `name`, and `relationshipType`. The layouts are a left-to-right hierarchy (`dagre`, the default), an organic layout (`cose`), and a radial layout (`concentric`).
 
 A new property is a string unless the person asks to store it as JSON, in which case the value is passed to `JSON.parse`. Invalid JSON does not update that property. `type`, `spdxId`, and `@id` have no delete button. Deletion asks for confirmation, and the page says when a referring Relationship remains.
 
@@ -228,3 +228,9 @@ The 2.5-dimensional view, compound filters, N-hop search, SHACL, the full set of
 CSV / XLSX, license analysis, vulnerability analysis, annotation and review, AI completion, and CI integration from Phase 4 are not implemented.
 
 Deleting one Element is part of the initial release. The specification puts that operation inside the acceptance criteria so that an object added by mistake does not have to stay in the document.
+
+## Graph readability
+
+Version 0.2.0 draws the graph as a left-to-right hierarchy. cytoscape-dagre does not place the children of a compound, so the hierarchy layout positions the visible children of each compound on their own and then positions the top-level nodes. While a compound is collapsed, its children are hidden and the compound is laid out as a leaf. That choice keeps a left-to-right reading order while the compound is expanded and while it is collapsed. After the layout, the viewport is panned so the bounding box starts near the top-left of the canvas.
+
+A `contains` relationship makes the `from` element the parent of each `to` element. When the graph has more than 150 nodes, a compound with more than eight children starts collapsed. Edge labels stay hidden until the edge is selected or touches the selected node. Node size follows degree. Provenance relationships, such as `generatedBy`, are drawn dashed. Containment and the other relationships stay solid.

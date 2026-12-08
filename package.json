@@ -1,6 +1,6 @@
 {
   "name": "spdx3tohtml",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Turn SPDX 3 JSON-LD into one self-contained HTML file you can browse and edit",
   "type": "module",
   "license": "MIT",
@@ -23,7 +23,10 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "cytoscape": "^3.35.0"
+    "@dagrejs/dagre": "^3.0.0",
+    "cytoscape": "^3.35.0",
+    "cytoscape-dagre": "^4.1.0",
+    "cytoscape-expand-collapse": "^4.1.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

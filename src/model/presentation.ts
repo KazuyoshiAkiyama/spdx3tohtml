@@ -13,11 +13,15 @@ export const FAMILY_COLOR: Record<TypeFamily, string> = {
   other: '#4d5560',
 };
 
+export type EdgeKind = 'structure' | 'provenance';
+
 export interface CyNodeData {
   id: string;
   label: string;
   color: string;
   index: number;
+  degree: number;
+  parent?: string;
 }
 
 export interface CyEdgeData {
@@ -26,6 +30,7 @@ export interface CyEdgeData {
   target: string;
   label: string;
   index: number;
+  kind: EdgeKind;
 }
 
 export interface GraphElements {
@@ -44,22 +49,38 @@ export function typeFamily(type: string): TypeFamily {
   return 'other';
 }
 
+const PROVENANCE_RELATIONSHIPS = new Set([
+  'amendedBy',
+  'ancestorOf',
+  'copiedTo',
+  'coordinatedBy',
+  'delegatedTo',
+  'descendantOf',
+  'exploitCreatedBy',
+  'fixedBy',
+  'fixedIn',
+  'foundBy',
+  'generatedBy',
+  'generatedFrom',
+  'generates',
+  'invokedBy',
+  'modifiedBy',
+  'packagedBy',
+  'patchedBy',
+  'publishedBy',
+  'reportedBy',
+  'republishedBy',
+  'usesTool',
+]);
+
+export function edgeKind(relationshipType: string): EdgeKind {
+  if (PROVENANCE_RELATIONSHIPS.has(relationshipType)) return 'provenance';
+  return 'structure';
+}
+
 export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphElements {
   const graph = graphOf(doc);
   const view = visibleGraph(doc, filter);
-  const nodes = view.nodes.flatMap((index) => {
-    const obj = graph[index];
-    if (!obj) return [];
-    const type = primaryType(obj);
-    return [{
-      data: {
-        id: `n${index}`,
-        label: nodeLabel(obj),
-        color: FAMILY_COLOR[typeFamily(type)],
-        index,
-      },
-    }];
-  });
   const edges = view.edges.flatMap((edge) => {
     const obj = graph[edge.index];
     if (!obj) return [];
@@ -71,10 +92,29 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphEleme
         target: `n${edge.target}`,
         label,
         index: edge.index,
+        kind: edgeKind(label),
       },
     }];
   });
-  return { nodes, edges };
+  const degree = degreeByNode(view.nodes, edges);
+  const parentOf = parentByContains(edges);
+  const nodes = view.nodes.flatMap((index) => {
+    const obj = graph[index];
+    if (!obj) return [];
+    const id = `n${index}`;
+    const type = primaryType(obj);
+    const data: CyNodeData = {
+      id,
+      label: nodeLabel(obj),
+      color: FAMILY_COLOR[typeFamily(type)],
+      index,
+      degree: degree.get(id) ?? 0,
+    };
+    const parent = parentOf.get(id);
+    if (parent !== undefined) data.parent = parent;
+    return [{ data }];
+  });
+  return { nodes: parentsFirst(nodes), edges };
 }
 
 export function relationshipReferences(doc: SpdxDocument, index: number): number {
@@ -93,6 +133,61 @@ export function relationshipReferences(doc: SpdxDocument, index: number): number
 export function nodeLabel(obj: JsonObject): string {
   if (typeof obj['name'] === 'string' && obj['name'] !== '') return obj['name'];
   return elementId(obj) ?? primaryType(obj);
+}
+
+function degreeByNode(indexes: number[], edges: GraphElements['edges']): Map<string, number> {
+  const degree = new Map<string, number>(indexes.map((index) => [`n${index}`, 0]));
+  for (const edge of edges) {
+    addDegree(degree, edge.data.source);
+    addDegree(degree, edge.data.target);
+  }
+  return degree;
+}
+
+function addDegree(degree: Map<string, number>, id: string): void {
+  const current = degree.get(id);
+  if (current === undefined) return;
+  degree.set(id, current + 1);
+}
+
+function parentByContains(edges: GraphElements['edges']): Map<string, string> {
+  const parentOf = new Map<string, string>();
+  for (const edge of edges) {
+    if (edge.data.label !== 'contains') continue;
+    const parent = edge.data.source;
+    const child = edge.data.target;
+    if (parent === child || parentOf.has(child)) continue;
+    if (containsCycle(child, parent, parentOf)) continue;
+    parentOf.set(child, parent);
+  }
+  return parentOf;
+}
+
+function containsCycle(child: string, parent: string, parentOf: Map<string, string>): boolean {
+  let cursor: string | undefined = parent;
+  const seen = new Set<string>();
+  while (cursor !== undefined) {
+    if (cursor === child || seen.has(cursor)) return true;
+    seen.add(cursor);
+    cursor = parentOf.get(cursor);
+  }
+  return false;
+}
+
+function parentsFirst(nodes: GraphElements['nodes']): GraphElements['nodes'] {
+  const byId = new Map(nodes.map((node) => [node.data.id, node]));
+  const ordered: GraphElements['nodes'] = [];
+  const seen = new Set<string>();
+  const visit = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const node = byId.get(id);
+    if (!node) return;
+    if (node.data.parent !== undefined) visit(node.data.parent);
+    ordered.push(node);
+  };
+  for (const node of nodes) visit(node.data.id);
+  return ordered;
 }
 
 function primaryType(obj: JsonObject): string {

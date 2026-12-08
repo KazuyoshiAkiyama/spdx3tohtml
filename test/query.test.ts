@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
-import { typeFamily } from '../src/model/presentation.ts';
+import { cytoscapeElements, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -39,6 +39,85 @@ describe('visibleGraph', () => {
     assert.equal(graph[rows[0]!]?.['name'], 'etc/fstab');
     const view = visibleGraph(doc, filter);
     assert.equal(view.nodes.some((index) => graph[index]?.['type'] === 'software_Package'), true);
+  });
+});
+
+describe('cytoscapeElements', () => {
+  it('assigns compound parents from contains and records degree', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'software_Package', name: 'pkg', spdxId: 'pkg' },
+        { type: 'software_File', name: 'a', spdxId: 'a' },
+        { type: 'software_File', name: 'b', spdxId: 'b' },
+        { type: 'Relationship', spdxId: 'r1', relationshipType: 'contains', from: 'pkg', to: ['a', 'b'] },
+        { type: 'Relationship', spdxId: 'r2', relationshipType: 'generatedBy', from: 'a', to: ['b'] },
+      ],
+    }));
+    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const byLabel = new Map(elements.nodes.map((node) => [node.data.label, node.data]));
+    const pkg = byLabel.get('pkg');
+    const a = byLabel.get('a');
+    const b = byLabel.get('b');
+    assert.ok(pkg);
+    assert.ok(a);
+    assert.ok(b);
+    assert.equal(a.parent, pkg.id);
+    assert.equal(b.parent, pkg.id);
+    assert.equal(pkg.parent, undefined);
+    assert.equal(pkg.degree, 2);
+    assert.equal(a.degree, 2);
+    assert.equal(b.degree, 2);
+    assert.equal(elements.nodes.findIndex((node) => node.data.id === pkg.id) < elements.nodes.findIndex((node) => node.data.id === a.id), true);
+    assert.equal(elements.edges.find((edge) => edge.data.label === 'contains')?.data.kind, 'structure');
+    assert.equal(elements.edges.find((edge) => edge.data.label === 'generatedBy')?.data.kind, 'provenance');
+  });
+
+  it('nests contains and refuses a cycle', () => {
+    const nested = cytoscapeElements(parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'outer', spdxId: 'outer' },
+        { type: 'software_Package', name: 'inner', spdxId: 'inner' },
+        { type: 'software_File', name: 'leaf', spdxId: 'leaf' },
+        { type: 'Relationship', relationshipType: 'contains', from: 'outer', to: ['inner'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'inner', to: ['leaf'] },
+      ],
+    })), { query: '', type: '' });
+    const byLabel = new Map(nested.nodes.map((node) => [node.data.label, node.data]));
+    assert.equal(byLabel.get('inner')?.parent, byLabel.get('outer')?.id);
+    assert.equal(byLabel.get('leaf')?.parent, byLabel.get('inner')?.id);
+    assert.equal(byLabel.get('outer')?.parent, undefined);
+
+    const cycle = cytoscapeElements(parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'left', spdxId: 'left' },
+        { type: 'software_Package', name: 'right', spdxId: 'right' },
+        { type: 'Relationship', relationshipType: 'contains', from: 'left', to: ['right'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'right', to: ['left'] },
+      ],
+    })), { query: '', type: '' });
+    const cycled = new Map(cycle.nodes.map((node) => [node.data.label, node.data]));
+    assert.equal(cycled.get('right')?.parent, cycled.get('left')?.id);
+    assert.equal(cycled.get('left')?.parent, undefined);
+  });
+
+  it('makes the AGL package the parent of each contained file', () => {
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const pkg = elements.nodes.find((node) => node.data.label === 'base-files');
+    const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
+    assert.ok(pkg);
+    assert.ok(fstab);
+    assert.equal(fstab.data.parent, pkg.data.id);
+    assert.equal(pkg.data.parent, undefined);
+    assert.equal(pkg.data.degree, 12);
+    assert.equal(fstab.data.degree, 1);
+    assert.equal(elements.nodes.every((node) => Number.isInteger(node.data.degree)), true);
+    const pkgAt = elements.nodes.findIndex((node) => node.data.id === pkg.data.id);
+    const fstabAt = elements.nodes.findIndex((node) => node.data.id === fstab.data.id);
+    assert.equal(pkgAt < fstabAt, true);
   });
 });
 
