@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import cytoscape from 'cytoscape';
+import { FAMILY_COLOR } from '../src/model/presentation.ts';
+import { HIERARCHY_RANK_DIR, layoutElements } from '../src/app/graph.ts';
+import { GRAPH_STYLE } from '../src/app/graph-style.ts';
+import { repoPath } from './fixture.ts';
+
+const LABEL_SELECTORS = ['node', ':parent', 'node.cy-expand-collapse-collapsed-node', '.faded', ':selected'];
+
+describe('graph labels', () => {
+  it('keeps a light halo behind labels in every painted state', () => {
+    for (const selector of LABEL_SELECTORS) {
+      const style = styleOf(selector);
+      assert.equal(style['text-background-color'], '#fbfcfe', selector);
+      assert.equal(style['color'], '#172033', selector);
+      const opacity = style['text-background-opacity'];
+      assert.equal(typeof opacity, 'number', selector);
+      if (typeof opacity !== 'number') continue;
+      assert.ok(opacity >= 0.9, selector);
+      for (const fill of Object.values(FAMILY_COLOR)) {
+        const behind = blend('#fbfcfe', opacity, fill);
+        assert.ok(contrast('#172033', behind) >= 4.5, `${selector} on ${fill}`);
+      }
+    }
+    assert.equal(styleOf('.faded')['label'], '');
+  });
+
+  it('clips a popup value and reveals the full text on focus', () => {
+    const css = readFileSync(repoPath('src/app/style.css'), 'utf8');
+    assert.match(css, /\.graph-popup dd \{[^}]*text-overflow: ellipsis;/s);
+    assert.match(css, /\.graph-popup dd:focus \{[^}]*white-space: normal;/s);
+  });
+});
+
+describe('graph layout', () => {
+  it('keeps hierarchy edges flowing left to right without reversing them', () => {
+    assert.equal(HIERARCHY_RANK_DIR, 'LR');
+    const cy = cytoscape({
+      headless: true,
+      style: GRAPH_STYLE,
+      elements: [
+        { data: { id: 'a', label: 'a', index: 0, degree: 1, color: '#4d5560' } },
+        { data: { id: 'b', label: 'b', index: 1, degree: 1, color: '#4d5560' } },
+        { data: { id: 'e', source: 'b', target: 'a', label: 'dependsOn', index: 2, kind: 'structure' } },
+      ],
+    });
+    layoutElements(cy, 'dagre');
+    layoutElements(cy, 'dagre');
+    assert.ok(cy.getElementById('b').position().x < cy.getElementById('a').position().x);
+    cy.destroy();
+  });
+
+  it('places detail neighbors in incoming, center, and outgoing columns', () => {
+    const cy = cytoscape({
+      headless: true,
+      style: GRAPH_STYLE,
+      elements: [
+        { data: { id: 'l', label: 'left', index: 0, degree: 1, color: '#4d5560', side: 'in' } },
+        { data: { id: 'c', label: 'mid', index: 1, degree: 2, color: '#4d5560', side: 'center' } },
+        { data: { id: 'r', label: 'right', index: 2, degree: 1, color: '#4d5560', side: 'out' } },
+        { data: { id: 'e1', source: 'l', target: 'c', label: 'contains', index: 3, kind: 'structure' } },
+        { data: { id: 'e2', source: 'c', target: 'r', label: 'hasDeclaredLicense', index: 4, kind: 'structure' } },
+      ],
+    });
+    layoutElements(cy, 'detail');
+    const left = cy.getElementById('l').position().x;
+    const center = cy.getElementById('c').position().x;
+    const right = cy.getElementById('r').position().x;
+    assert.ok(left < center);
+    assert.ok(center < right);
+    cy.destroy();
+  });
+});
+
+function styleOf(selector: string): Record<string, unknown> {
+  const found = GRAPH_STYLE.find((entry) => entry.selector === selector);
+  assert.ok(found, selector);
+  const style: unknown = found.style;
+  assert.ok(isRecord(style));
+  return style;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function blend(halo: string, opacity: number, fill: string): string {
+  const mixed = [0, 1, 2].map((index) => Math.round(opacity * channel(halo, index) + (1 - opacity) * channel(fill, index)));
+  return `#${mixed.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function channel(hex: string, index: number): number {
+  return Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
+}
+
+function contrast(foreground: string, background: string): number {
+  const left = luminance(foreground);
+  const right = luminance(background);
+  const lighter = Math.max(left, right);
+  const darker = Math.min(left, right);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function luminance(hex: string): number {
+  const linear = [0, 1, 2].map((index) => {
+    const value = channel(hex, index) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+}

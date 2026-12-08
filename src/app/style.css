@@ -88,6 +88,7 @@ header input[type="search"] { min-width: 12rem; }
 }
 
 #graph-pane {
+  position: relative;
   grid-column: 1;
   grid-row: 1;
   display: flex;
@@ -95,6 +96,75 @@ header input[type="search"] { min-width: 12rem; }
   min-height: 0;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+
+.graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 12px;
+}
+
+#graph-pane .graph-toolbar p {
+  margin: 0;
+  padding: 0;
+}
+
+.boxed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popup-host {
+  position: absolute;
+  top: 42px;
+  right: 8px;
+  z-index: 2;
+  width: min(22rem, calc(100% - 16px));
+  max-height: calc(100% - 52px);
+  pointer-events: none;
+}
+
+.graph-popup {
+  pointer-events: auto;
+  max-height: inherit;
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  padding: 8px 10px;
+}
+
+.popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.graph-popup dl {
+  margin: 8px 0 0;
+}
+
+.graph-popup dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.graph-popup dd {
+  margin: 0 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-popup dd:focus {
+  white-space: normal;
+  overflow: auto;
+  outline: 2px solid var(--accent);
 }
 
 #graph-pane p {

@@ -93,6 +93,7 @@ header input[type=search] {
   height: calc(100vh - 53px);
 }
 #graph-pane {
+  position: relative;
   grid-column: 1;
   grid-row: 1;
   display: flex;
@@ -100,6 +101,65 @@ header input[type=search] {
   min-height: 0;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+.graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 12px;
+}
+#graph-pane .graph-toolbar p {
+  margin: 0;
+  padding: 0;
+}
+.boxed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.popup-host {
+  position: absolute;
+  top: 42px;
+  right: 8px;
+  z-index: 2;
+  width: min(22rem, calc(100% - 16px));
+  max-height: calc(100% - 52px);
+  pointer-events: none;
+}
+.graph-popup {
+  pointer-events: auto;
+  max-height: inherit;
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  padding: 8px 10px;
+}
+.popup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.graph-popup dl {
+  margin: 8px 0 0;
+}
+.graph-popup dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.graph-popup dd {
+  margin: 0 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-popup dd:focus {
+  white-space: normal;
+  overflow: auto;
+  outline: 2px solid var(--accent);
 }
 #graph-pane p {
   margin: 0;
@@ -1566,6 +1626,9 @@ dialog menu {
     layoutHierarchy: "Hierarchy",
     layoutOrganic: "Organic",
     layoutRadial: "Radial",
+    boxed: "Containment boxes",
+    drillDown: "Drill down",
+    backToGraph: "\u2190 Graph / {name}",
     saveJson: "Save JSON-LD",
     saveHtml: "Save HTML",
     openElement: "Create Element",
@@ -1611,6 +1674,9 @@ dialog menu {
     layoutHierarchy: "\u968E\u5C64",
     layoutOrganic: "\u6709\u6A5F\u7684",
     layoutRadial: "\u653E\u5C04",
+    boxed: "\u5305\u542B\u30DC\u30C3\u30AF\u30B9",
+    drillDown: "\u8A73\u7D30\u30B0\u30E9\u30D5",
+    backToGraph: "\u2190 \u30B0\u30E9\u30D5 / {name}",
     saveJson: "JSON-LD \u3092\u4FDD\u5B58",
     saveHtml: "HTML \u3092\u4FDD\u5B58",
     openElement: "Element \u3092\u4F5C\u6210",
@@ -1921,7 +1987,7 @@ dialog menu {
     if (PROVENANCE_RELATIONSHIPS.has(relationshipType)) return "provenance";
     return "structure";
   }
-  function cytoscapeElements(doc, filter4) {
+  function cytoscapeElements(doc, filter4, mode = "flat") {
     const graph = graphOf(doc);
     const view = visibleGraph(doc, filter4);
     const edges3 = view.edges.flatMap((edge) => {
@@ -1940,7 +2006,7 @@ dialog menu {
       }];
     });
     const degree = degreeByNode(view.nodes, edges3);
-    const parentOf = parentByContains(edges3);
+    const parentOf = mode === "boxed" ? parentByContains(edges3) : /* @__PURE__ */ new Map();
     const nodes3 = view.nodes.flatMap((index) => {
       const obj = graph[index];
       if (!obj) return [];
@@ -2024,6 +2090,220 @@ dialog menu {
     };
     for (const node of nodes3) visit(node.data.id);
     return ordered;
+  }
+  var POPUP_LEADING = ["name", "type", "spdxId"];
+  function popupFields(obj) {
+    const present = Object.keys(obj).filter((key) => obj[key] !== void 0);
+    const leading = [];
+    for (const key of POPUP_LEADING) {
+      if (present.includes(key)) leading.push(key);
+    }
+    const rest = present.filter((key) => !leading.includes(key));
+    const fields = [];
+    for (const key of [...leading, ...rest]) {
+      const value = obj[key];
+      if (value === void 0) continue;
+      fields.push({ key, text: formatPopupValue(value) });
+    }
+    return fields;
+  }
+  function formatPopupValue(value) {
+    if (typeof value === "string") return value;
+    if (typeof value === "number" || typeof value === "boolean" || value === null) return String(value);
+    return JSON.stringify(value);
+  }
+  function detailGraph(doc, index) {
+    const graph = graphOf(doc);
+    const centerObj = graph[index];
+    if (!centerObj) return { center: index, nodes: [], edges: [] };
+    const idToIndexes = /* @__PURE__ */ new Map();
+    graph.forEach((obj, item) => {
+      const id2 = elementId(obj);
+      if (!id2) return;
+      const list = idToIndexes.get(id2);
+      if (list) list.push(item);
+      else idToIndexes.set(id2, [item]);
+    });
+    const known = new Set(idToIndexes.keys());
+    const sideOf = /* @__PURE__ */ new Map([[index, "center"]]);
+    const edges3 = [];
+    const place = (neighbor, side) => {
+      if (neighbor === index) return;
+      const current = sideOf.get(neighbor);
+      if (current === void 0) sideOf.set(neighbor, side);
+      else if (current === "in" && side === "out") sideOf.set(neighbor, "out");
+    };
+    const addEdge = (edge) => {
+      if (edge.source === edge.target) return;
+      edges3.push(edge);
+    };
+    graph.forEach((obj, relIndex) => {
+      if (!isRelationship(obj)) return;
+      const ends = endpoints(obj);
+      const sources = resolveIds(ends.from, idToIndexes);
+      const targets = resolveIds(ends.to, idToIndexes);
+      const label = typeof obj["relationshipType"] === "string" ? obj["relationshipType"] : "";
+      if (relIndex === index) {
+        for (const source of sources) place(source, "in");
+        for (const target of targets) place(target, "out");
+        for (const source of sources) addEdge({ index: relIndex, source, target: index, label });
+        for (const target of targets) addEdge({ index: relIndex, source: index, target, label });
+        return;
+      }
+      if (sources.includes(index)) {
+        for (const target of targets) {
+          place(target, "out");
+          addEdge({ index: relIndex, source: index, target, label });
+        }
+      }
+      if (targets.includes(index)) {
+        for (const source of sources) {
+          place(source, "in");
+          addEdge({ index: relIndex, source, target: index, label });
+        }
+      }
+    });
+    for (const ref of propertyRefs(centerObj, known)) {
+      for (const neighbor of idToIndexes.get(ref.id) ?? []) {
+        place(neighbor, "out");
+        addEdge({ source: index, target: neighbor, label: ref.key });
+      }
+    }
+    const centerId = elementId(centerObj);
+    if (centerId !== void 0) {
+      graph.forEach((obj, other) => {
+        if (other === index || isRelationship(obj)) return;
+        for (const ref of propertyRefs(obj, known)) {
+          if (ref.id !== centerId) continue;
+          place(other, "in");
+          addEdge({ source: other, target: index, label: ref.key });
+        }
+      });
+    }
+    const infoIndexes = edges3.filter((edge) => edge.source === index && edge.label === "creationInfo").map((edge) => edge.target);
+    for (const infoIndex of infoIndexes) {
+      const info = graph[infoIndex];
+      if (!info) continue;
+      for (const key of ["createdBy", "createdUsing"]) {
+        for (const id2 of stringIds(info[key])) {
+          if (!known.has(id2)) continue;
+          for (const agent of idToIndexes.get(id2) ?? []) {
+            place(agent, "out");
+            addEdge({ source: infoIndex, target: agent, label: key });
+          }
+        }
+      }
+    }
+    const nodeSet = new Set(sideOf.keys());
+    graph.forEach((obj, relIndex) => {
+      if (!isRelationship(obj) || relIndex === index) return;
+      const ends = endpoints(obj);
+      const sources = resolveIds(ends.from, idToIndexes);
+      const targets = resolveIds(ends.to, idToIndexes);
+      if (sources.includes(index) || targets.includes(index)) return;
+      const label = typeof obj["relationshipType"] === "string" ? obj["relationshipType"] : "";
+      for (const source of sources) {
+        if (!nodeSet.has(source)) continue;
+        for (const target of targets) {
+          if (!nodeSet.has(target)) continue;
+          addEdge({ index: relIndex, source, target, label });
+        }
+      }
+    });
+    const nodes3 = [...sideOf.entries()].map(([nodeIndex, side]) => ({ index: nodeIndex, side })).sort((left, right) => left.index - right.index);
+    edges3.sort((left, right) => left.source - right.source || left.target - right.target || left.label.localeCompare(right.label) || (left.index ?? -1) - (right.index ?? -1));
+    return { center: index, nodes: nodes3, edges: dedupeEdges(edges3) };
+  }
+  function detailElements(doc, index) {
+    const detail = detailGraph(doc, index);
+    const graph = graphOf(doc);
+    const degree = /* @__PURE__ */ new Map();
+    for (const node of detail.nodes) degree.set(`n${node.index}`, 0);
+    const edges3 = detail.edges.flatMap((edge) => {
+      const source = `n${edge.source}`;
+      const target = `n${edge.target}`;
+      if (!degree.has(source) || !degree.has(target)) return [];
+      degree.set(source, (degree.get(source) ?? 0) + 1);
+      degree.set(target, (degree.get(target) ?? 0) + 1);
+      const data5 = {
+        id: edge.index === void 0 ? `p-${edge.label}-${source}-${target}` : `e${edge.index}-${source}-${target}`,
+        source,
+        target,
+        label: edge.label,
+        kind: edgeKind(edge.label)
+      };
+      if (edge.index !== void 0) data5.index = edge.index;
+      return [{ data: data5 }];
+    });
+    const nodes3 = detail.nodes.flatMap((node) => {
+      const obj = graph[node.index];
+      if (!obj) return [];
+      const id2 = `n${node.index}`;
+      const data5 = {
+        id: id2,
+        label: nodeLabel(obj),
+        color: FAMILY_COLOR[typeFamily(primaryType(obj))],
+        index: node.index,
+        degree: degree.get(id2) ?? 0,
+        side: node.side
+      };
+      return [{ data: data5 }];
+    });
+    return { nodes: nodes3, edges: edges3 };
+  }
+  function resolveIds(ids, idToIndexes) {
+    const found = [];
+    for (const id2 of ids) {
+      for (const index of idToIndexes.get(id2) ?? []) {
+        if (!found.includes(index)) found.push(index);
+      }
+    }
+    return found;
+  }
+  function propertyRefs(obj, known) {
+    const found = [];
+    for (const key of Object.keys(obj)) {
+      if (key === "from" || key === "to" || key === "spdxId" || key === "@id" || key === "type") continue;
+      const value = obj[key];
+      if (value !== void 0) collectRefs(value, key, known, found);
+    }
+    return found;
+  }
+  function collectRefs(value, key, known, found) {
+    if (typeof value === "string") {
+      if (known.has(value)) found.push({ key, id: value });
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) collectRefs(item, key, known, found);
+      return;
+    }
+    if (isJsonObject(value)) {
+      for (const childKey of Object.keys(value)) {
+        const child = value[childKey];
+        if (child !== void 0) collectRefs(child, childKey, known, found);
+      }
+    }
+  }
+  function stringIds(value) {
+    if (typeof value === "string") return [value];
+    if (!Array.isArray(value)) return [];
+    const ids = [];
+    for (const item of value) {
+      if (typeof item === "string") ids.push(item);
+    }
+    return ids;
+  }
+  function dedupeEdges(edges3) {
+    const seen = /* @__PURE__ */ new Set();
+    const result = [];
+    for (const edge of edges3) {
+      const key = `${edge.index ?? ""}|${edge.source}|${edge.target}|${edge.label}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(edge);
+    }
+    return result;
   }
   function primaryType(obj) {
     const type = obj["type"];
@@ -69139,11 +69419,127 @@ dialog menu {
 
   // src/app/graph.ts
   var import_cytoscape_expand_collapse = __toESM(require_cytoscape_expand_collapse(), 1);
+
+  // src/app/graph-style.ts
+  var LABEL_HALO = {
+    color: "#172033",
+    "text-background-color": "#fbfcfe",
+    "text-background-opacity": 0.94,
+    "text-background-padding": "2px",
+    "text-background-shape": "roundrectangle"
+  };
+  var GRAPH_STYLE = [
+    {
+      selector: "node",
+      style: {
+        ...LABEL_HALO,
+        label: "data(label)",
+        "background-color": "data(color)",
+        "font-size": 11,
+        "min-zoomed-font-size": 8,
+        "text-wrap": "wrap",
+        "text-max-width": "120px",
+        width: "mapData(degree, 0, 10, 22, 60)",
+        height: "mapData(degree, 0, 10, 22, 60)",
+        "text-valign": "bottom",
+        "text-margin-y": 6
+      }
+    },
+    {
+      selector: ":parent",
+      style: {
+        ...LABEL_HALO,
+        "text-valign": "top",
+        "text-halign": "center",
+        "text-margin-y": -4,
+        "background-color": "data(color)",
+        "background-opacity": 0.12,
+        "border-width": 1.5,
+        "border-color": "data(color)",
+        "border-opacity": 0.85,
+        shape: "round-rectangle",
+        padding: "16px"
+      }
+    },
+    {
+      selector: "node.cy-expand-collapse-collapsed-node",
+      style: {
+        ...LABEL_HALO,
+        shape: "round-rectangle",
+        "border-width": 2,
+        "border-color": "data(color)",
+        "text-valign": "center"
+      }
+    },
+    {
+      selector: "edge",
+      style: {
+        label: "",
+        "font-size": 9,
+        "min-zoomed-font-size": 8,
+        "curve-style": "bezier",
+        "control-point-step-size": 72,
+        "target-arrow-shape": "triangle",
+        width: 1.4,
+        "line-color": "#607089",
+        "target-arrow-color": "#607089",
+        color: "#243044",
+        "text-background-color": "#fbfcfe",
+        "text-background-opacity": 0.85,
+        "text-background-padding": "2px"
+      }
+    },
+    {
+      selector: 'edge[kind = "provenance"]',
+      style: {
+        "line-style": "dashed",
+        "line-color": "#9aa8b8",
+        "target-arrow-color": "#9aa8b8",
+        width: 1.25
+      }
+    },
+    {
+      selector: "node.labeled",
+      style: {
+        label: "data(label)",
+        "min-zoomed-font-size": 0
+      }
+    },
+    {
+      selector: "edge.labeled",
+      style: {
+        label: "data(label)",
+        "min-zoomed-font-size": 0
+      }
+    },
+    {
+      selector: ".faded",
+      style: {
+        ...LABEL_HALO,
+        opacity: 0.16,
+        label: "",
+        "text-opacity": 0
+      }
+    },
+    {
+      selector: ":selected",
+      style: {
+        ...LABEL_HALO,
+        "border-width": 3,
+        "border-color": "#e2b33c",
+        "line-color": "#e2b33c",
+        "target-arrow-color": "#e2b33c"
+      }
+    }
+  ];
+
+  // src/app/graph.ts
   cytoscape2.use(register);
   cytoscape2.use(import_cytoscape_expand_collapse.default);
   var LARGE_GRAPH = 150;
   var LARGE_COMPOUND = 8;
   var VIEWPORT_PADDING = 28;
+  var HIERARCHY_RANK_DIR = "LR";
   function attachCytoscape(container2, elements, layout4, onSelect) {
     const cy = cytoscape2({
       container: container2,
@@ -69167,10 +69563,12 @@ dialog menu {
     let quiet = false;
     cy.on("tap", "node, edge", (event3) => {
       const index = event3.target.data("index");
-      onSelect(typeof index === "number" ? index : null);
+      if (typeof index !== "number") return;
+      const origin = event3.target.isNode() ? "node" : "edge";
+      onSelect(index, origin);
     });
     cy.on("tap", (event3) => {
-      if (event3.target === cy) onSelect(null);
+      if (event3.target === cy) onSelect(null, "canvas");
     });
     cy.on("expandcollapse.aftercollapse expandcollapse.afterexpand", () => {
       if (quiet) return;
@@ -69222,14 +69620,35 @@ dialog menu {
     }
   }
   function layoutElements(cy, layout4) {
-    if (layout4 === "cose") {
-      cy.layout({ name: "cose", fit: false, animate: false, padding: 0 }).run();
-    } else if (layout4 === "concentric") {
-      cy.layout({ name: "concentric", fit: false, animate: false, padding: 0 }).run();
-    } else {
-      layoutHierarchy(cy);
-    }
+    if (layout4 === "detail") layoutDetail(cy);
+    else if (layout4 === "cose") cy.layout({ name: "cose", fit: false, animate: false, padding: 0 }).run();
+    else if (layout4 === "concentric") cy.layout({ name: "concentric", fit: false, animate: false, padding: 0 }).run();
+    else layoutHierarchy(cy);
     anchorTopLeft(cy);
+  }
+  function layoutDetail(cy) {
+    const groups = { in: [], center: [], out: [] };
+    cy.nodes().forEach((node) => {
+      const side = node.data("side");
+      if (side === "in" || side === "center" || side === "out") groups[side].push(node);
+      else groups.out.push(node);
+    });
+    for (const list of [groups.in, groups.center, groups.out]) {
+      list.sort((left, right) => numericData(left, "index") - numericData(right, "index"));
+    }
+    const row = 76;
+    const columnX = { in: 0, center: 320, out: 640 };
+    const tallest = Math.max(groups.in.length, groups.center.length, groups.out.length, 1);
+    const height2 = (tallest - 1) * row;
+    const sides = ["in", "center", "out"];
+    for (const side of sides) {
+      const list = groups[side];
+      const used = (list.length - 1) * row;
+      const start = (height2 - used) / 2;
+      list.forEach((node, position3) => {
+        node.position({ x: columnX[side], y: start + position3 * row });
+      });
+    }
   }
   function layoutHierarchy(cy) {
     const parents2 = cy.nodes(":parent").toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
@@ -69247,7 +69666,7 @@ dialog menu {
       const eles = members.union(members.edgesWith(members)).union(added);
       eles.layout({
         name: "dagre",
-        rankDir: "LR",
+        rankDir: HIERARCHY_RANK_DIR,
         align: "UL",
         nodeSep: 32,
         rankSep: 88,
@@ -69414,109 +69833,10 @@ dialog menu {
     return focus;
   }
   function elementSignature(elements) {
-    const nodes3 = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ""}`).join(",");
+    const nodes3 = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ""}:${node.data.side ?? ""}`).join(",");
     const edges3 = elements.edges.map((edge) => `${edge.data.id}:${edge.data.kind}`).join(",");
     return `${nodes3}|${edges3}`;
   }
-  var GRAPH_STYLE = [
-    {
-      selector: "node",
-      style: {
-        label: "data(label)",
-        "background-color": "data(color)",
-        color: "#172033",
-        "font-size": 11,
-        "min-zoomed-font-size": 8,
-        "text-wrap": "wrap",
-        "text-max-width": "120px",
-        width: "mapData(degree, 0, 10, 22, 60)",
-        height: "mapData(degree, 0, 10, 22, 60)",
-        "text-valign": "bottom",
-        "text-margin-y": 6
-      }
-    },
-    {
-      selector: ":parent",
-      style: {
-        "text-valign": "top",
-        "text-halign": "center",
-        "text-margin-y": -4,
-        "background-color": "data(color)",
-        "background-opacity": 0.12,
-        "border-width": 1.5,
-        "border-color": "data(color)",
-        "border-opacity": 0.85,
-        shape: "round-rectangle",
-        padding: "16px"
-      }
-    },
-    {
-      selector: "node.cy-expand-collapse-collapsed-node",
-      style: {
-        shape: "round-rectangle",
-        "border-width": 2,
-        "border-color": "data(color)"
-      }
-    },
-    {
-      selector: "edge",
-      style: {
-        label: "",
-        "font-size": 9,
-        "min-zoomed-font-size": 8,
-        "curve-style": "bezier",
-        "control-point-step-size": 72,
-        "target-arrow-shape": "triangle",
-        width: 1.4,
-        "line-color": "#607089",
-        "target-arrow-color": "#607089",
-        color: "#243044",
-        "text-background-color": "#fbfcfe",
-        "text-background-opacity": 0.85,
-        "text-background-padding": "2px"
-      }
-    },
-    {
-      selector: 'edge[kind = "provenance"]',
-      style: {
-        "line-style": "dashed",
-        "line-color": "#9aa8b8",
-        "target-arrow-color": "#9aa8b8",
-        width: 1.25
-      }
-    },
-    {
-      selector: "node.labeled",
-      style: {
-        label: "data(label)",
-        "min-zoomed-font-size": 0
-      }
-    },
-    {
-      selector: "edge.labeled",
-      style: {
-        label: "data(label)",
-        "min-zoomed-font-size": 0
-      }
-    },
-    {
-      selector: ".faded",
-      style: {
-        opacity: 0.16,
-        label: "",
-        "text-opacity": 0
-      }
-    },
-    {
-      selector: ":selected",
-      style: {
-        "border-width": 3,
-        "border-color": "#e2b33c",
-        "line-color": "#e2b33c",
-        "target-arrow-color": "#e2b33c"
-      }
-    }
-  ];
 
   // src/app/mount.ts
   var COLUMNS = ["type", "id", "name", "relationshipType"];
@@ -69544,7 +69864,11 @@ dialog menu {
       type: "",
       sort: { column: "type", direction: "asc" },
       layout: "dagre",
-      lang: options2.lang ?? "en"
+      lang: options2.lang ?? "en",
+      boxed: false,
+      popup: false,
+      detail: null,
+      savedSelection: null
     };
     const ask = options2.confirm ?? ((message) => window.confirm(message));
     const doc = options2.root.ownerDocument;
@@ -69586,11 +69910,24 @@ dialog menu {
     workspace.id = "workspace";
     const graphPane = el(doc, "section");
     graphPane.id = "graph-pane";
+    const toolbar = el(doc, "div", { className: "graph-toolbar" });
     const counts = el(doc, "p");
     counts.dataset["role"] = "counts";
+    const boxedLabel = el(doc, "label", { className: "boxed" });
+    const boxed = el(doc, "input");
+    boxed.type = "checkbox";
+    boxed.dataset["role"] = "boxed";
+    const boxedText = el(doc, "span");
+    boxedText.dataset["role"] = "boxed-text";
+    boxedLabel.append(boxed, boxedText);
+    const back = button(doc, "");
+    back.dataset["role"] = "graph-back";
+    back.hidden = true;
+    toolbar.append(counts, boxedLabel, back);
+    const popupHost = el(doc, "div", { className: "popup-host" });
     const graphHost = el(doc, "div");
     graphHost.id = "graph";
-    graphPane.append(counts, graphHost);
+    graphPane.append(toolbar, popupHost, graphHost);
     const tableWrap = el(doc, "div");
     tableWrap.id = "table-wrap";
     const table = el(doc, "table");
@@ -69626,13 +69963,19 @@ dialog menu {
     const elementDialog = buildElementDialog(doc, () => state.doc, lang, (type, name) => {
       const next = createElement(state.doc, { type, name });
       state.doc = next;
+      state.detail = null;
+      state.savedSelection = null;
       state.selected = graphOf(next).length - 1;
+      state.popup = true;
       render();
     });
     const relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, (from, to, relationshipType) => {
       const next = createRelationship(state.doc, { from, to, relationshipType });
       state.doc = next;
+      state.detail = null;
+      state.savedSelection = null;
       state.selected = graphOf(next).length - 1;
+      state.popup = false;
       render();
     });
     options2.root.append(header, workspace, elementDialog.dialog, relationshipDialog.dialog);
@@ -69647,6 +69990,17 @@ dialog menu {
     });
     layout4.addEventListener("change", () => {
       state.layout = readLayout(layout4.value);
+      render();
+    });
+    boxed.addEventListener("change", () => {
+      state.boxed = boxed.checked;
+      render();
+    });
+    back.addEventListener("click", () => leaveDetail());
+    doc.addEventListener("keydown", (event3) => {
+      if (event3.key !== "Escape" || !state.popup) return;
+      if (elementDialog.dialog.open || relationshipDialog.dialog.open) return;
+      state.popup = false;
       render();
     });
     langEn.addEventListener("click", () => chooseLang("en"));
@@ -69683,6 +70037,7 @@ dialog menu {
       search.setAttribute("aria-label", text(current, "search"));
       typeFilter.setAttribute("aria-label", text(current, "typeFilter"));
       layout4.setAttribute("aria-label", text(current, "layout"));
+      boxedText.textContent = text(current, "boxed");
       for (const option of layoutOptions) {
         const key = option.dataset["label"];
         if (key === "layoutOrganic" || key === "layoutHierarchy" || key === "layoutRadial") {
@@ -69701,25 +70056,80 @@ dialog menu {
       elementDialog.apply();
       relationshipDialog.apply();
     }
-    function select(index) {
+    function select(index, origin = "table") {
+      if (origin === "canvas" || index === null) {
+        state.selected = null;
+        state.popup = false;
+        render();
+        return;
+      }
       state.selected = index;
+      if (origin === "edge") state.popup = false;
+      else if (origin === "node") state.popup = true;
+      else {
+        const obj = graphOf(state.doc)[index];
+        state.popup = obj !== void 0 && !isRelationship(obj);
+      }
+      render();
+    }
+    function drillInto(index) {
+      if (graphOf(state.doc)[index] === void 0) return;
+      if (state.detail === null) state.savedSelection = state.selected;
+      state.detail = index;
+      state.selected = index;
+      state.popup = true;
+      render();
+    }
+    function leaveDetail() {
+      const saved = state.savedSelection;
+      state.detail = null;
+      state.savedSelection = null;
+      const obj = saved !== null ? graphOf(state.doc)[saved] : void 0;
+      if (saved !== null && obj !== void 0) {
+        state.selected = saved;
+        state.popup = !isRelationship(obj);
+      } else {
+        state.selected = null;
+        state.popup = false;
+      }
       render();
     }
     function render() {
       const current = state.lang;
+      if (state.detail !== null && graphOf(state.doc)[state.detail] === void 0) {
+        state.detail = null;
+        state.savedSelection = null;
+      }
       const filter4 = { query: state.query, type: state.type };
       fillTypeFilter(typeFilter, state.doc, state.type, current);
       const rows = orderedIndexes(state.doc, filter4, state.sort);
       renderSortLabels(headRow, state.sort, current);
       renderRows(tbody, state.doc, rows, state.selected, select);
-      const elements = cytoscapeElements(state.doc, filter4);
+      boxed.checked = state.boxed;
+      back.hidden = state.detail === null;
+      if (state.detail !== null) {
+        const center2 = graphOf(state.doc)[state.detail];
+        const name = center2 ? nodeLabel(center2) : "";
+        back.textContent = text(current, "backToGraph", { name });
+      }
+      const elements = state.detail === null ? cytoscapeElements(state.doc, filter4, state.boxed ? "boxed" : "flat") : detailElements(state.doc, state.detail);
+      const layoutName = state.detail === null ? state.layout : "detail";
       counts.textContent = text(current, "counts", {
         nodes: elements.nodes.length,
         edges: elements.edges.length
       });
-      if (!graph) graph = attach(graphHost, elements, state.layout, select);
-      else graph.update(elements, state.layout);
+      if (!graph) graph = attach(graphHost, elements, layoutName, select);
+      else graph.update(elements, layoutName);
       graph.select(state.selected);
+      renderPopup(popupHost, state.doc, state.selected, state.popup, current, {
+        close() {
+          state.popup = false;
+          render();
+        },
+        drill(index) {
+          drillInto(index);
+        }
+      });
       renderInspector(inspector, state.doc, state.selected, current, {
         set(key, value) {
           if (state.selected === null) return;
@@ -69737,7 +70147,13 @@ dialog menu {
           if (!ask(message)) return;
           state.doc = removeElement(state.doc, state.selected);
           state.selected = null;
+          state.popup = false;
+          state.detail = null;
+          state.savedSelection = null;
           render();
+        },
+        drill() {
+          if (state.selected !== null) drillInto(state.selected);
         }
       });
       renderValidation(validation, validateDocument(state.doc), current, select);
@@ -69783,6 +70199,35 @@ dialog menu {
       button2.textContent = `${columnLabel(column, lang)}${mark}`;
     }
   }
+  function renderPopup(host, doc, index, open, lang, handlers) {
+    clear(host);
+    if (!open || index === null) return;
+    const obj = graphOf(doc)[index];
+    if (!obj) return;
+    const owner = host.ownerDocument;
+    const card = el(owner, "div", { className: "graph-popup" });
+    card.dataset["role"] = "graph-popup";
+    const actions = el(owner, "div", { className: "popup-actions" });
+    const drill = button(owner, text(lang, "drillDown"), "action");
+    drill.dataset["role"] = "drill-down";
+    drill.addEventListener("click", () => handlers.drill(index));
+    const close = button(owner, text(lang, "close"), "action");
+    close.dataset["role"] = "popup-close";
+    close.addEventListener("click", () => handlers.close());
+    actions.append(drill, close);
+    const list = el(owner, "dl");
+    for (const field of popupFields(obj)) {
+      const row = el(owner, "div");
+      row.append(el(owner, "dt", { text: field.key }));
+      const value = el(owner, "dd", { text: field.text });
+      value.tabIndex = 0;
+      value.title = field.text;
+      row.append(value);
+      list.append(row);
+    }
+    card.append(actions, list);
+    host.append(card);
+  }
   function renderInspector(section, doc, index, lang, handlers) {
     clear(section);
     const owner = section.ownerDocument;
@@ -69793,6 +70238,10 @@ dialog menu {
       section.append(el(owner, "p", { text: text(lang, "noneSelected") }));
       return;
     }
+    const drill = button(owner, text(lang, "drillDown"), "action");
+    drill.dataset["role"] = "drill-down";
+    drill.addEventListener("click", () => handlers.drill());
+    section.append(drill);
     const refs = relationshipReferences(doc, index);
     if (refs > 0) {
       section.append(el(owner, "p", { text: text(lang, "deleteRemain", { count: refs }), className: "warn" }));

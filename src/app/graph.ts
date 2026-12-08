@@ -1,7 +1,8 @@
 import cytoscape from 'cytoscape';
 import dagre from 'cytoscape-dagre';
 import expandCollapse from 'cytoscape-expand-collapse';
-import type { GraphElements } from '../model/presentation.ts';
+import type { DetailSide, GraphElements } from '../model/presentation.ts';
+import { GRAPH_STYLE } from './graph-style.ts';
 
 cytoscape.use(dagre);
 cytoscape.use(expandCollapse);
@@ -9,6 +10,9 @@ cytoscape.use(expandCollapse);
 const LARGE_GRAPH = 150;
 const LARGE_COMPOUND = 8;
 const VIEWPORT_PADDING = 28;
+export const HIERARCHY_RANK_DIR = 'LR';
+
+export type GraphSelectOrigin = 'node' | 'edge' | 'canvas';
 
 export interface GraphBinding {
   update(elements: GraphElements, layout: string): void;
@@ -20,7 +24,7 @@ export function attachCytoscape(
   container: HTMLElement,
   elements: GraphElements,
   layout: string,
-  onSelect: (index: number | null) => void,
+  onSelect: (index: number | null, origin: GraphSelectOrigin) => void,
 ): GraphBinding {
   const cy = cytoscape({
     container,
@@ -46,10 +50,12 @@ export function attachCytoscape(
 
   cy.on('tap', 'node, edge', (event) => {
     const index: unknown = event.target.data('index');
-    onSelect(typeof index === 'number' ? index : null);
+    if (typeof index !== 'number') return;
+    const origin: GraphSelectOrigin = event.target.isNode() ? 'node' : 'edge';
+    onSelect(index, origin);
   });
   cy.on('tap', (event) => {
-    if (event.target === cy) onSelect(null);
+    if (event.target === cy) onSelect(null, 'canvas');
   });
   cy.on('expandcollapse.aftercollapse expandcollapse.afterexpand', () => {
     if (quiet) return;
@@ -107,14 +113,36 @@ export function attachCytoscape(
 }
 
 export function layoutElements(cy: cytoscape.Core, layout: string): void {
-  if (layout === 'cose') {
-    cy.layout({ name: 'cose', fit: false, animate: false, padding: 0 }).run();
-  } else if (layout === 'concentric') {
-    cy.layout({ name: 'concentric', fit: false, animate: false, padding: 0 }).run();
-  } else {
-    layoutHierarchy(cy);
-  }
+  if (layout === 'detail') layoutDetail(cy);
+  else if (layout === 'cose') cy.layout({ name: 'cose', fit: false, animate: false, padding: 0 }).run();
+  else if (layout === 'concentric') cy.layout({ name: 'concentric', fit: false, animate: false, padding: 0 }).run();
+  else layoutHierarchy(cy);
   anchorTopLeft(cy);
+}
+
+function layoutDetail(cy: cytoscape.Core): void {
+  const groups: Record<DetailSide, cytoscape.NodeSingular[]> = { in: [], center: [], out: [] };
+  cy.nodes().forEach((node) => {
+    const side: unknown = node.data('side');
+    if (side === 'in' || side === 'center' || side === 'out') groups[side].push(node);
+    else groups.out.push(node);
+  });
+  for (const list of [groups.in, groups.center, groups.out]) {
+    list.sort((left, right) => numericData(left, 'index') - numericData(right, 'index'));
+  }
+  const row = 76;
+  const columnX: Record<DetailSide, number> = { in: 0, center: 320, out: 640 };
+  const tallest = Math.max(groups.in.length, groups.center.length, groups.out.length, 1);
+  const height = (tallest - 1) * row;
+  const sides: DetailSide[] = ['in', 'center', 'out'];
+  for (const side of sides) {
+    const list = groups[side];
+    const used = (list.length - 1) * row;
+    const start = (height - used) / 2;
+    list.forEach((node, position) => {
+      node.position({ x: columnX[side], y: start + position * row });
+    });
+  }
 }
 
 function layoutHierarchy(cy: cytoscape.Core): void {
@@ -134,7 +162,7 @@ function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): voi
     const eles = members.union(members.edgesWith(members)).union(added);
     eles.layout({
       name: 'dagre',
-      rankDir: 'LR',
+      rankDir: HIERARCHY_RANK_DIR,
       align: 'UL',
       nodeSep: 32,
       rankSep: 88,
@@ -334,107 +362,7 @@ function focusOf(selected: cytoscape.CollectionReturnValue): cytoscape.Collectio
 }
 
 function elementSignature(elements: GraphElements): string {
-  const nodes = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ''}`).join(',');
+  const nodes = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ''}:${node.data.side ?? ''}`).join(',');
   const edges = elements.edges.map((edge) => `${edge.data.id}:${edge.data.kind}`).join(',');
   return `${nodes}|${edges}`;
 }
-
-const GRAPH_STYLE: cytoscape.StylesheetStyle[] = [
-  {
-    selector: 'node',
-    style: {
-      label: 'data(label)',
-      'background-color': 'data(color)',
-      color: '#172033',
-      'font-size': 11,
-      'min-zoomed-font-size': 8,
-      'text-wrap': 'wrap',
-      'text-max-width': '120px',
-      width: 'mapData(degree, 0, 10, 22, 60)',
-      height: 'mapData(degree, 0, 10, 22, 60)',
-      'text-valign': 'bottom',
-      'text-margin-y': 6,
-    },
-  },
-  {
-    selector: ':parent',
-    style: {
-      'text-valign': 'top',
-      'text-halign': 'center',
-      'text-margin-y': -4,
-      'background-color': 'data(color)',
-      'background-opacity': 0.12,
-      'border-width': 1.5,
-      'border-color': 'data(color)',
-      'border-opacity': 0.85,
-      shape: 'round-rectangle',
-      padding: '16px',
-    },
-  },
-  {
-    selector: 'node.cy-expand-collapse-collapsed-node',
-    style: {
-      shape: 'round-rectangle',
-      'border-width': 2,
-      'border-color': 'data(color)',
-    },
-  },
-  {
-    selector: 'edge',
-    style: {
-      label: '',
-      'font-size': 9,
-      'min-zoomed-font-size': 8,
-      'curve-style': 'bezier',
-      'control-point-step-size': 72,
-      'target-arrow-shape': 'triangle',
-      width: 1.4,
-      'line-color': '#607089',
-      'target-arrow-color': '#607089',
-      color: '#243044',
-      'text-background-color': '#fbfcfe',
-      'text-background-opacity': 0.85,
-      'text-background-padding': '2px',
-    },
-  },
-  {
-    selector: 'edge[kind = "provenance"]',
-    style: {
-      'line-style': 'dashed',
-      'line-color': '#9aa8b8',
-      'target-arrow-color': '#9aa8b8',
-      width: 1.25,
-    },
-  },
-  {
-    selector: 'node.labeled',
-    style: {
-      label: 'data(label)',
-      'min-zoomed-font-size': 0,
-    },
-  },
-  {
-    selector: 'edge.labeled',
-    style: {
-      label: 'data(label)',
-      'min-zoomed-font-size': 0,
-    },
-  },
-  {
-    selector: '.faded',
-    style: {
-      opacity: 0.16,
-      label: '',
-      'text-opacity': 0,
-    },
-  },
-  {
-    selector: ':selected',
-    style: {
-      'border-width': 3,
-      'border-color': '#e2b33c',
-      'line-color': '#e2b33c',
-      'target-arrow-color': '#e2b33c',
-    },
-  },
-];

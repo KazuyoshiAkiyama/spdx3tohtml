@@ -1,5 +1,5 @@
 import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
-import type { JsonObject } from './json.ts';
+import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { visibleGraph, type Filter } from './query.ts';
 
 export type TypeFamily = 'software' | 'security' | 'license' | 'agent' | 'document' | 'other';
@@ -15,6 +15,10 @@ export const FAMILY_COLOR: Record<TypeFamily, string> = {
 
 export type EdgeKind = 'structure' | 'provenance';
 
+export type GraphMode = 'flat' | 'boxed';
+
+export type DetailSide = 'in' | 'center' | 'out';
+
 export interface CyNodeData {
   id: string;
   label: string;
@@ -22,6 +26,7 @@ export interface CyNodeData {
   index: number;
   degree: number;
   parent?: string;
+  side?: DetailSide;
 }
 
 export interface CyEdgeData {
@@ -29,7 +34,7 @@ export interface CyEdgeData {
   source: string;
   target: string;
   label: string;
-  index: number;
+  index?: number;
   kind: EdgeKind;
 }
 
@@ -78,7 +83,7 @@ export function edgeKind(relationshipType: string): EdgeKind {
   return 'structure';
 }
 
-export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphElements {
+export function cytoscapeElements(doc: SpdxDocument, filter: Filter, mode: GraphMode = 'flat'): GraphElements {
   const graph = graphOf(doc);
   const view = visibleGraph(doc, filter);
   const edges = view.edges.flatMap((edge) => {
@@ -97,7 +102,7 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphEleme
     }];
   });
   const degree = degreeByNode(view.nodes, edges);
-  const parentOf = parentByContains(edges);
+  const parentOf = mode === 'boxed' ? parentByContains(edges) : new Map<string, string>();
   const nodes = view.nodes.flatMap((index) => {
     const obj = graph[index];
     if (!obj) return [];
@@ -188,6 +193,269 @@ function parentsFirst(nodes: GraphElements['nodes']): GraphElements['nodes'] {
   };
   for (const node of nodes) visit(node.data.id);
   return ordered;
+}
+
+export interface PopupField {
+  key: string;
+  text: string;
+}
+
+const POPUP_LEADING = ['name', 'type', 'spdxId'] as const;
+
+export function popupFields(obj: JsonObject): PopupField[] {
+  const present = Object.keys(obj).filter((key) => obj[key] !== undefined);
+  const leading: string[] = [];
+  for (const key of POPUP_LEADING) {
+    if (present.includes(key)) leading.push(key);
+  }
+  const rest = present.filter((key) => !leading.includes(key));
+  const fields: PopupField[] = [];
+  for (const key of [...leading, ...rest]) {
+    const value = obj[key];
+    if (value === undefined) continue;
+    fields.push({ key, text: formatPopupValue(value) });
+  }
+  return fields;
+}
+
+function formatPopupValue(value: Json): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || value === null) return String(value);
+  return JSON.stringify(value);
+}
+
+export interface DetailNode {
+  index: number;
+  side: DetailSide;
+}
+
+export interface DetailLink {
+  index?: number;
+  source: number;
+  target: number;
+  label: string;
+}
+
+export interface DetailGraph {
+  center: number;
+  nodes: DetailNode[];
+  edges: DetailLink[];
+}
+
+export function detailGraph(doc: SpdxDocument, index: number): DetailGraph {
+  const graph = graphOf(doc);
+  const centerObj = graph[index];
+  if (!centerObj) return { center: index, nodes: [], edges: [] };
+
+  const idToIndexes = new Map<string, number[]>();
+  graph.forEach((obj, item) => {
+    const id = elementId(obj);
+    if (!id) return;
+    const list = idToIndexes.get(id);
+    if (list) list.push(item);
+    else idToIndexes.set(id, [item]);
+  });
+  const known = new Set(idToIndexes.keys());
+  const sideOf = new Map<number, DetailSide>([[index, 'center']]);
+  const edges: DetailLink[] = [];
+
+  const place = (neighbor: number, side: 'in' | 'out'): void => {
+    if (neighbor === index) return;
+    const current = sideOf.get(neighbor);
+    if (current === undefined) sideOf.set(neighbor, side);
+    else if (current === 'in' && side === 'out') sideOf.set(neighbor, 'out');
+  };
+
+  const addEdge = (edge: DetailLink): void => {
+    if (edge.source === edge.target) return;
+    edges.push(edge);
+  };
+
+  graph.forEach((obj, relIndex) => {
+    if (!isRelationship(obj)) return;
+    const ends = endpoints(obj);
+    const sources = resolveIds(ends.from, idToIndexes);
+    const targets = resolveIds(ends.to, idToIndexes);
+    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    if (relIndex === index) {
+      for (const source of sources) place(source, 'in');
+      for (const target of targets) place(target, 'out');
+      for (const source of sources) addEdge({ index: relIndex, source, target: index, label });
+      for (const target of targets) addEdge({ index: relIndex, source: index, target, label });
+      return;
+    }
+    if (sources.includes(index)) {
+      for (const target of targets) {
+        place(target, 'out');
+        addEdge({ index: relIndex, source: index, target, label });
+      }
+    }
+    if (targets.includes(index)) {
+      for (const source of sources) {
+        place(source, 'in');
+        addEdge({ index: relIndex, source, target: index, label });
+      }
+    }
+  });
+
+  for (const ref of propertyRefs(centerObj, known)) {
+    for (const neighbor of idToIndexes.get(ref.id) ?? []) {
+      place(neighbor, 'out');
+      addEdge({ source: index, target: neighbor, label: ref.key });
+    }
+  }
+
+  const centerId = elementId(centerObj);
+  if (centerId !== undefined) {
+    graph.forEach((obj, other) => {
+      if (other === index || isRelationship(obj)) return;
+      for (const ref of propertyRefs(obj, known)) {
+        if (ref.id !== centerId) continue;
+        place(other, 'in');
+        addEdge({ source: other, target: index, label: ref.key });
+      }
+    });
+  }
+
+  const infoIndexes = edges
+    .filter((edge) => edge.source === index && edge.label === 'creationInfo')
+    .map((edge) => edge.target);
+  for (const infoIndex of infoIndexes) {
+    const info = graph[infoIndex];
+    if (!info) continue;
+    for (const key of ['createdBy', 'createdUsing']) {
+      for (const id of stringIds(info[key])) {
+        if (!known.has(id)) continue;
+        for (const agent of idToIndexes.get(id) ?? []) {
+          place(agent, 'out');
+          addEdge({ source: infoIndex, target: agent, label: key });
+        }
+      }
+    }
+  }
+
+  const nodeSet = new Set(sideOf.keys());
+  graph.forEach((obj, relIndex) => {
+    if (!isRelationship(obj) || relIndex === index) return;
+    const ends = endpoints(obj);
+    const sources = resolveIds(ends.from, idToIndexes);
+    const targets = resolveIds(ends.to, idToIndexes);
+    if (sources.includes(index) || targets.includes(index)) return;
+    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    for (const source of sources) {
+      if (!nodeSet.has(source)) continue;
+      for (const target of targets) {
+        if (!nodeSet.has(target)) continue;
+        addEdge({ index: relIndex, source, target, label });
+      }
+    }
+  });
+
+  const nodes = [...sideOf.entries()]
+    .map(([nodeIndex, side]) => ({ index: nodeIndex, side }))
+    .sort((left, right) => left.index - right.index);
+  edges.sort((left, right) => left.source - right.source
+    || left.target - right.target
+    || left.label.localeCompare(right.label)
+    || (left.index ?? -1) - (right.index ?? -1));
+  return { center: index, nodes, edges: dedupeEdges(edges) };
+}
+
+export function detailElements(doc: SpdxDocument, index: number): GraphElements {
+  const detail = detailGraph(doc, index);
+  const graph = graphOf(doc);
+  const degree = new Map<string, number>();
+  for (const node of detail.nodes) degree.set(`n${node.index}`, 0);
+  const edges = detail.edges.flatMap((edge) => {
+    const source = `n${edge.source}`;
+    const target = `n${edge.target}`;
+    if (!degree.has(source) || !degree.has(target)) return [];
+    degree.set(source, (degree.get(source) ?? 0) + 1);
+    degree.set(target, (degree.get(target) ?? 0) + 1);
+    const data: CyEdgeData = {
+      id: edge.index === undefined ? `p-${edge.label}-${source}-${target}` : `e${edge.index}-${source}-${target}`,
+      source,
+      target,
+      label: edge.label,
+      kind: edgeKind(edge.label),
+    };
+    if (edge.index !== undefined) data.index = edge.index;
+    return [{ data }];
+  });
+  const nodes = detail.nodes.flatMap((node) => {
+    const obj = graph[node.index];
+    if (!obj) return [];
+    const id = `n${node.index}`;
+    const data: CyNodeData = {
+      id,
+      label: nodeLabel(obj),
+      color: FAMILY_COLOR[typeFamily(primaryType(obj))],
+      index: node.index,
+      degree: degree.get(id) ?? 0,
+      side: node.side,
+    };
+    return [{ data }];
+  });
+  return { nodes, edges };
+}
+
+function resolveIds(ids: string[], idToIndexes: Map<string, number[]>): number[] {
+  const found: number[] = [];
+  for (const id of ids) {
+    for (const index of idToIndexes.get(id) ?? []) {
+      if (!found.includes(index)) found.push(index);
+    }
+  }
+  return found;
+}
+
+function propertyRefs(obj: JsonObject, known: ReadonlySet<string>): { key: string; id: string }[] {
+  const found: { key: string; id: string }[] = [];
+  for (const key of Object.keys(obj)) {
+    if (key === 'from' || key === 'to' || key === 'spdxId' || key === '@id' || key === 'type') continue;
+    const value = obj[key];
+    if (value !== undefined) collectRefs(value, key, known, found);
+  }
+  return found;
+}
+
+function collectRefs(value: Json, key: string, known: ReadonlySet<string>, found: { key: string; id: string }[]): void {
+  if (typeof value === 'string') {
+    if (known.has(value)) found.push({ key, id: value });
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectRefs(item, key, known, found);
+    return;
+  }
+  if (isJsonObject(value)) {
+    for (const childKey of Object.keys(value)) {
+      const child = value[childKey];
+      if (child !== undefined) collectRefs(child, childKey, known, found);
+    }
+  }
+}
+
+function stringIds(value: Json | undefined): string[] {
+  if (typeof value === 'string') return [value];
+  if (!Array.isArray(value)) return [];
+  const ids: string[] = [];
+  for (const item of value) {
+    if (typeof item === 'string') ids.push(item);
+  }
+  return ids;
+}
+
+function dedupeEdges(edges: DetailLink[]): DetailLink[] {
+  const seen = new Set<string>();
+  const result: DetailLink[] = [];
+  for (const edge of edges) {
+    const key = `${edge.index ?? ''}|${edge.source}|${edge.target}|${edge.label}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(edge);
+  }
+  return result;
 }
 
 function primaryType(obj: JsonObject): string {

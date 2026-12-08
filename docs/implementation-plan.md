@@ -41,7 +41,7 @@
 - `src/model/edit.ts` changes and deletes a property, adds an Element or a Relationship, and deletes an object.
 - `src/model/query.ts` searches, limits by type, orders the table, and builds the filtered graph.
 - `src/model/validate.ts` validates with Ajv and lists `relationshipType` values.
-- `src/model/presentation.ts` colors nodes, converts the document to Cytoscape elements, assigns a compound parent for each `contains` relationship, records node degree, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
+- `src/model/presentation.ts` colors nodes, converts the document to Cytoscape elements, assigns a compound parent for a `contains` relationship only in the boxed view, records node degree, formats the property card, collects the one-hop detail graph, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
 - `src/html/escape.ts` and `src/html/page.ts` build the self-contained HTML. `page.ts` also names the `en` and `ja` language values.
 - `src/app/i18n.ts` holds the English catalog and the Japanese catalog of interface strings.
 - `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, and `src/cli/main.ts` are the command.
@@ -234,3 +234,15 @@ Deleting one Element is part of the initial release. The specification puts that
 Version 0.2.0 draws the graph as a left-to-right hierarchy. cytoscape-dagre does not place the children of a compound, so the hierarchy layout positions the visible children of each compound on their own and then positions the top-level nodes. While a compound is collapsed, its children are hidden and the compound is laid out as a leaf. That choice keeps a left-to-right reading order while the compound is expanded and while it is collapsed. After the layout, the viewport is panned so the bounding box starts near the top-left of the canvas.
 
 A `contains` relationship makes the `from` element the parent of each `to` element. When the graph has more than 150 nodes, a compound with more than eight children starts collapsed. Edge labels stay hidden until the edge is selected or touches the selected node. Node size follows degree. Provenance relationships, such as `generatedBy`, are drawn dashed. Containment and the other relationships stay solid.
+
+## Graph revision 0.3.0
+
+Version 0.3.0 keeps the left-to-right hierarchy and makes containment boxes optional. The graph starts flat: a `contains` relationship is an ordinary edge, and nodes have no compound parent. The graph toolbar has a containment-boxes control, off by default. Turning it on assigns compound parents the way version 0.2.0 did. The flat graph and the boxed graph use the same hierarchy layout (`rankDir` `LR`), the same labels, and the same neighborhood highlight. A filter change, an expand or collapse, and the return from a detail graph each lay the main graph out left to right again, and an arrow still points from the relationship's `from` element toward its `to` element.
+
+Node labels use a light text background so they stay readable on the dark type colors, on a collapsed compound, and on a parent. Dimmed elements keep that background and hide their labels.
+
+Selecting a node opens a property card in the graph. The card lists `name`, `type`, and `spdxId` first, then the other properties, and a nested value is compact JSON. A long value is clipped in the card, and focusing the value shows the full text. The card closes from its close button, from Escape, or when the selection is cleared. An edge selection still uses only the detail inspector. The table, the graph, and the inspector stay on the same object.
+
+The card's drill-down control, and the same control in the inspector, replace the graph with the element's detail graph. That graph is a three-column layout, placed directly rather than by dagre: incoming relations on the left, the element in the middle, and outgoing relations on the right. One hop in either direction is included. A relationship supplies its ends. A property whose value is the identifier of another element supplies that element, which is how `creationInfo`, `createdBy`, `hasConcludedLicense`, and `hasDeclaredLicense` show up. When `creationInfo` on the chosen element points at a CreationInfo element, that element's `createdBy` and `createdUsing` agents are included too.
+
+A checksum, a version, or another value that is not an element identifier stays in the card and the inspector. Drill-down on a neighbor re-centers the detail graph. Back returns to the main graph and restores the boxed mode, the layout, and the selection when that object is still in the document.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
-import { cytoscapeElements, typeFamily } from '../src/model/presentation.ts';
+import { cytoscapeElements, detailElements, detailGraph, popupFields, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -54,7 +54,7 @@ describe('cytoscapeElements', () => {
         { type: 'Relationship', spdxId: 'r2', relationshipType: 'generatedBy', from: 'a', to: ['b'] },
       ],
     }));
-    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const elements = cytoscapeElements(doc, { query: '', type: '' }, 'boxed');
     const byLabel = new Map(elements.nodes.map((node) => [node.data.label, node.data]));
     const pkg = byLabel.get('pkg');
     const a = byLabel.get('a');
@@ -83,7 +83,7 @@ describe('cytoscapeElements', () => {
         { type: 'Relationship', relationshipType: 'contains', from: 'outer', to: ['inner'] },
         { type: 'Relationship', relationshipType: 'contains', from: 'inner', to: ['leaf'] },
       ],
-    })), { query: '', type: '' });
+    })), { query: '', type: '' }, 'boxed');
     const byLabel = new Map(nested.nodes.map((node) => [node.data.label, node.data]));
     assert.equal(byLabel.get('inner')?.parent, byLabel.get('outer')?.id);
     assert.equal(byLabel.get('leaf')?.parent, byLabel.get('inner')?.id);
@@ -97,7 +97,7 @@ describe('cytoscapeElements', () => {
         { type: 'Relationship', relationshipType: 'contains', from: 'left', to: ['right'] },
         { type: 'Relationship', relationshipType: 'contains', from: 'right', to: ['left'] },
       ],
-    })), { query: '', type: '' });
+    })), { query: '', type: '' }, 'boxed');
     const cycled = new Map(cycle.nodes.map((node) => [node.data.label, node.data]));
     assert.equal(cycled.get('right')?.parent, cycled.get('left')?.id);
     assert.equal(cycled.get('left')?.parent, undefined);
@@ -105,7 +105,7 @@ describe('cytoscapeElements', () => {
 
   it('makes the AGL package the parent of each contained file', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
-    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const elements = cytoscapeElements(doc, { query: '', type: '' }, 'boxed');
     const pkg = elements.nodes.find((node) => node.data.label === 'base-files');
     const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
     assert.ok(pkg);
@@ -118,6 +118,99 @@ describe('cytoscapeElements', () => {
     const pkgAt = elements.nodes.findIndex((node) => node.data.id === pkg.data.id);
     const fstabAt = elements.nodes.findIndex((node) => node.data.id === fstab.data.id);
     assert.equal(pkgAt < fstabAt, true);
+  });
+});
+
+describe('flat graph', () => {
+  it('draws contains as an edge and assigns a parent only in boxed mode', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'pkg', spdxId: 'pkg' },
+        { type: 'software_File', name: 'a', spdxId: 'a' },
+        { type: 'Relationship', relationshipType: 'contains', from: 'pkg', to: ['a'] },
+      ],
+    }));
+    const flat = cytoscapeElements(doc, { query: '', type: '' });
+    assert.equal(flat.nodes.every((node) => node.data.parent === undefined), true);
+    assert.equal(flat.edges.some((edge) => edge.data.label === 'contains'), true);
+    const boxed = cytoscapeElements(doc, { query: '', type: '' }, 'boxed');
+    const pkg = boxed.nodes.find((node) => node.data.label === 'pkg');
+    const file = boxed.nodes.find((node) => node.data.label === 'a');
+    assert.ok(pkg);
+    assert.ok(file);
+    assert.equal(file.data.parent, pkg.data.id);
+    assert.equal(pkg.data.parent, undefined);
+  });
+});
+
+describe('popupFields', () => {
+  it('lists name, type, and spdxId first and compacts nested values', () => {
+    const fields = popupFields({
+      checksum: { algorithm: 'sha256', checksumValue: 'abcd' },
+      spdxId: 'file',
+      software_packageVersion: '1.2.3',
+      name: 'main.c',
+      type: 'software_File',
+    });
+    assert.deepEqual(fields.map((field) => field.key), [
+      'name',
+      'type',
+      'spdxId',
+      'checksum',
+      'software_packageVersion',
+    ]);
+    assert.equal(fields.find((field) => field.key === 'checksum')?.text, '{"algorithm":"sha256","checksumValue":"abcd"}');
+    assert.equal(fields.find((field) => field.key === 'software_packageVersion')?.text, '1.2.3');
+    assert.equal(fields.find((field) => field.key === 'name')?.text, 'main.c');
+  });
+});
+
+describe('detailGraph', () => {
+  it('collects a license, an incoming container, and creationInfo agents', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'Person', name: 'Ada', spdxId: 'ada' },
+        { type: 'Tool', name: 'scanner', spdxId: 'scanner' },
+        { type: 'CreationInfo', '@id': '_:info', createdBy: ['ada'], createdUsing: ['scanner'], specVersion: '3.0.1' },
+        {
+          type: 'software_File',
+          name: 'main.c',
+          spdxId: 'file',
+          creationInfo: '_:info',
+          software_packageVersion: '1.0',
+          checksum: { algorithm: 'sha256', checksumValue: 'abcd' },
+        },
+        { type: 'simplelicensing_LicenseExpression', name: 'MIT', spdxId: 'mit' },
+        { type: 'software_Package', name: 'pkg', spdxId: 'pkg' },
+        { type: 'SpdxDocument', name: 'bom', spdxId: 'bom', rootElement: ['file'] },
+        { type: 'Relationship', spdxId: 'c1', relationshipType: 'contains', from: 'pkg', to: ['file'] },
+        { type: 'Relationship', spdxId: 'l1', relationshipType: 'hasDeclaredLicense', from: 'file', to: ['mit'] },
+      ],
+    }));
+    const graph = graphOf(doc);
+    const file = graph.findIndex((obj) => obj['name'] === 'main.c');
+    const detail = detailGraph(doc, file);
+    const side = new Map(detail.nodes.map((node) => [graph[node.index]?.['name'], node.side]));
+    assert.equal(side.get('main.c'), 'center');
+    assert.equal(side.get('pkg'), 'in');
+    assert.equal(side.get('bom'), 'in');
+    assert.equal(side.get('MIT'), 'out');
+    assert.equal(side.get('Ada'), 'out');
+    assert.equal(side.get('scanner'), 'out');
+    assert.equal(side.has('abcd'), false);
+    assert.equal(detail.edges.some((edge) => edge.label === 'hasDeclaredLicense'), true);
+    assert.equal(detail.edges.some((edge) => edge.label === 'createdBy'), true);
+    assert.equal(detail.edges.some((edge) => edge.label === 'createdUsing'), true);
+    assert.equal(detail.edges.some((edge) => edge.label === 'checksum'), false);
+    const elements = detailElements(doc, file);
+    assert.equal(elements.nodes.every((node) => node.data.parent === undefined), true);
+    assert.equal(elements.nodes.find((node) => node.data.label === 'MIT')?.data.side, 'out');
+    assert.equal(elements.nodes.find((node) => node.data.label === 'pkg')?.data.side, 'in');
+    const licenseEdge = elements.edges.find((edge) => edge.data.label === 'hasDeclaredLicense');
+    assert.equal(licenseEdge?.data.source, `n${file}`);
+    assert.equal(licenseEdge?.data.target, elements.nodes.find((node) => node.data.label === 'MIT')?.data.id);
   });
 });
 

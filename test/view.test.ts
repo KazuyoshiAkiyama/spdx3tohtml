@@ -126,6 +126,7 @@ describe('mount', () => {
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     assert.equal(search.placeholder, 'Search');
     assert.equal(hierarchy.textContent, 'Hierarchy');
+    assert.equal(root.querySelector('[data-role="boxed-text"]')?.textContent, 'Containment boxes');
     assert.match(root.textContent ?? '', /Save JSON-LD/);
     assert.equal(document.documentElement.lang, 'en');
 
@@ -133,6 +134,7 @@ describe('mount', () => {
     japanese.dispatchEvent(domEvent(document, 'click'));
     assert.equal(search.placeholder, '検索');
     assert.equal(hierarchy.textContent, '階層');
+    assert.equal(root.querySelector('[data-role="boxed-text"]')?.textContent, '包含ボックス');
     assert.match(root.textContent ?? '', /JSON-LD を保存/);
     assert.equal(root.textContent?.includes('Save JSON-LD'), false);
     assert.equal(document.documentElement.lang, 'ja');
@@ -160,6 +162,86 @@ describe('mount', () => {
   });
 });
 
+describe('graph controls', () => {
+  it('opens a property card, drills into the element, and restores the main graph', () => {
+    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
+    const root = document.getElementById('app');
+    assert.ok(root);
+    const seen: { layout: string; parents: boolean }[] = [];
+    mount({
+      root,
+      document: parseDocument(fixture('agl-base-files.spdx.json')),
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      confirm: () => false,
+      attachGraph: (_container, elements, layout) => {
+        seen.push({ layout, parents: elements.nodes.some((node) => node.data.parent !== undefined) });
+        return {
+          update(next, nextLayout) {
+            seen.push({ layout: nextLayout, parents: next.nodes.some((node) => node.data.parent !== undefined) });
+          },
+          select() {},
+          destroy() {},
+        };
+      },
+    });
+
+    const boxed = root.querySelector('input[data-role="boxed"]') as HTMLInputElement;
+    assert.equal(boxed.checked, false);
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+    assert.equal(seen.at(-1)?.parents, false);
+    const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
+    assert.equal(back.hidden, true);
+
+    boxed.checked = true;
+    boxed.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(seen.at(-1)?.parents, true);
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+
+    const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
+    search.value = 'fstab';
+    search.dispatchEvent(domEvent(document, 'input'));
+    const row = root.querySelector('tbody tr');
+    row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    const popup = root.querySelector('[data-role="graph-popup"]');
+    assert.ok(popup);
+    const keys = [...popup.querySelectorAll('dt')].map((node) => node.textContent);
+    assert.deepEqual(keys.slice(0, 3), ['name', 'type', 'spdxId']);
+    for (const value of popup.querySelectorAll('dd')) assert.equal(value.title, value.textContent);
+    assert.ok(root.querySelector('#inspector input[data-key="name"]'));
+
+    const close = popup.querySelector('button[data-role="popup-close"]') as HTMLButtonElement;
+    close.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
+    assert.ok(root.querySelector('#inspector input[data-key="name"]'));
+
+    const inspectorDrill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
+    inspectorDrill.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(root.querySelector('[data-role="graph-popup"]') !== null, true);
+    assert.equal(seen.at(-1)?.layout, 'detail');
+    assert.equal(seen.at(-1)?.parents, false);
+    assert.equal(back.hidden, false);
+    assert.match(back.textContent ?? '', /fstab/);
+
+    document.dispatchEvent(keyEvent(document, 'Escape'));
+    assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
+    assert.equal(seen.at(-1)?.layout, 'detail');
+
+    const popupDrill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
+    popupDrill.dispatchEvent(domEvent(document, 'click'));
+    const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
+    japanese.dispatchEvent(domEvent(document, 'click'));
+    assert.match(back.textContent ?? '', /グラフ/);
+    assert.match(back.textContent ?? '', /fstab/);
+
+    back.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(back.hidden, true);
+    assert.equal(boxed.checked, true);
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+    assert.equal(seen.at(-1)?.parents, true);
+    assert.equal(root.querySelector('#inspector input[data-key="name"]') !== null, true);
+  });
+});
+
 describe('app source', () => {
   it('does not assign HTML strings', () => {
     const files = sourceFiles(repoPath('src'));
@@ -176,6 +258,14 @@ function domEvent(document: Document, type: string, init?: EventInit): Event {
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
   return new view.Event(type, init);
+}
+
+function keyEvent(document: Document, key: string): Event {
+  const view = document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  const event = new view.Event('keydown', { bubbles: true });
+  Object.defineProperty(event, 'key', { value: key });
+  return event;
 }
 
 function sourceFiles(dir: string): string[] {
