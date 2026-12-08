@@ -1,8 +1,8 @@
-import { Ajv2020 } from 'ajv/dist/2020.js';
-import type { ErrorObject, ValidateFunction } from 'ajv';
+import type { ErrorObject } from 'ajv';
 import schemaJson from '../../schema/spdx-json-schema-3.0.1.json' with { type: 'json' };
 import type { SpdxDocument } from './document.ts';
 import { cloneJson } from './json.ts';
+import validateSpdx from './validate-spdx.generated.js';
 
 export interface ValidationIssue {
   instancePath: string;
@@ -10,29 +10,16 @@ export interface ValidationIssue {
   graphIndex: number | null;
 }
 
-let validator: ValidateFunction | undefined;
-
 export function validateDocument(doc: SpdxDocument): ValidationIssue[] {
-  const validate = compiled();
-  const valid = validate(cloneJson(doc.root));
+  const valid = validateSpdx(cloneJson(doc.root));
   if (valid) return [];
-  return (validate.errors ?? []).map(toIssue);
+  return (validateSpdx.errors ?? []).map(toIssue);
 }
 
 export function relationshipTypeValues(): string[] {
   const values = readPath(schemaJson, ['$defs', 'prop_Relationship_relationshipType', 'enum']);
   if (!Array.isArray(values)) return [];
   return values.filter((item): item is string => typeof item === 'string');
-}
-
-function compiled(): ValidateFunction {
-  if (validator) return validator;
-  if (typeof schemaJson !== 'object' || schemaJson === null) {
-    throw new Error('Cannot read the schema');
-  }
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  validator = ajv.compile(schemaJson);
-  return validator;
 }
 
 function toIssue(error: ErrorObject): ValidationIssue {

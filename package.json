@@ -1,6 +1,6 @@
 {
   "name": "spdx3tohtml",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Turn SPDX 3 JSON-LD into one self-contained HTML file you can browse and edit",
   "type": "module",
   "license": "MIT",
@@ -18,15 +18,16 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs && tsc --noEmit",
+    "generate-validator": "node scripts/generate-validator.mjs",
     "pretest": "node scripts/build.mjs",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "ajv": "^8.20.0",
     "cytoscape": "^3.35.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "linkedom": "^0.18.15",
     "typescript": "^7.0.2"

@@ -6,13 +6,13 @@ spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-con
 
 The command reads SPDX 3 JSON-LD whose `@graph` is an array. Each object in `@graph` keeps unknown properties and extension-profile keys. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. A document that does not match the schema can still be saved as JSON-LD and as HTML.
 
-Version 0.1.0 can search, filter by type, change a property, create an Element, add a Relationship, delete an object, and write the result as JSON-LD or HTML. Bulk edit, undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
+Version 0.1.1 can search, filter by type, change a property, create an Element, add a Relationship, delete an object, and write the result as JSON-LD or HTML. Bulk edit, undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
 The page can show its controls in English or Japanese. The language control changes only those controls. It does not change the SPDX document.
 
 ## Install
 
-The command needs Node.js 22. `package.json` sets `engines.node` to `>=22`.
+The command needs Node.js 22 or later. The published package is prebuilt, so installing it is all there is to do.
 
 Run it without installing:
 
@@ -20,27 +20,24 @@ Run it without installing:
 npx spdx3tohtml input.spdx3.json -o output.html
 ```
 
-Or install it globally with `npm install -g spdx3tohtml`. To build from source instead, install the dependencies, then build the command and the embedded application.
+Or install it:
 
 ```sh
-npm install
-npm run build
+npm install -g spdx3tohtml
 ```
-
-After the build, start it with `node dist/cli.js`. The `bin` entry in `package.json` maps the command name `spdx3tohtml` to `dist/cli.js`. The published package contains `dist`, `schema`, `README.md`, and `LICENSE`. The test fixtures are not part of that package.
 
 ## Use
 
 Pass an input file. The command writes a file in the current directory, replacing a `.json` or `.jsonld` suffix with `.html`. Omit the file name to read standard input. That path writes `spdx3tohtml.html`.
 
 ```sh
-node dist/cli.js fixtures/example13.spdx3.json
-node dist/cli.js fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-files"
+spdx3tohtml fixtures/example13.spdx3.json
+spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-files"
 ```
 
 `-o -` writes the HTML to standard output. `--serve` serves that HTML on `127.0.0.1` only. After the server starts, the command writes the URL as one line on standard output.
 
-`-p` sets the port. The default port is 4173. `0` asks the operating system for a free port. `-h` prints usage. `-v` prints version `0.1.0`. `--serve` and `-o -` cannot be used together.
+`-p` sets the port. The default port is 4173. `0` asks the operating system for a free port. `-h` prints usage. `-v` prints version `0.1.1`. `--serve` and `-o -` cannot be used together.
 
 `--lang ja` or `--lang en` sets the language shown when the page opens. The default is `en`. The language control in the page can switch to the other language later.
 

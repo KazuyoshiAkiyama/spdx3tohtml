@@ -4,7 +4,7 @@
 
 **Goal:** Ship the initial release of the `spdx3tohtml` command, which turns SPDX 3 JSON-LD into one self-contained HTML file that can browse and edit the graph, the table, and the detail inspector, validate with JSON Schema, and write JSON-LD again.
 
-**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. The command uses esbuild to make a browser IIFE of the application and a CSS bundle, then embeds both with the input JSON in one HTML file. The page is drawn only with the DOM API and Cytoscape.js. Validation passes the bundled schema to Ajv 2020.
+**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. The command uses esbuild to make a browser IIFE of the application and a CSS bundle, then embeds both with the input JSON in one HTML file. The page is drawn only with the DOM API and Cytoscape.js. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
 
 **Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, esbuild, Cytoscape.js, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
 
@@ -20,6 +20,7 @@
 - JSON embedded in a script replaces `<`, `>`, `&`, U+2028, and U+2029 with the Unicode escapes in the specification. Application JavaScript and CSS replace `</` with `<\/`.
 - Hono is not a dependency. `--serve` uses `node:http` and listens only on `127.0.0.1`.
 - A validation failure does not block saving. Ajv is compiled with `strict: false`. `strict: true` rejects the unmodified SPDX schema at `#/if` with `strictRequired`.
+- The committed validator (`src/model/validate-spdx.generated.js`) is regenerated from the bundled schema by `scripts/generate-validator.mjs` whenever the schema changes. A bundle test keeps runtime code generation (`new Function`) out of `dist/app.js`.
 - `--serve` and `-o -` cannot be used together. Standard output carries either the HTML document or the preview URL.
 - The development tests depend on Node.js 24 running TypeScript directly.
 - `--lang` is `en` or `ja`. The default is `en`. It chooses the interface catalog and does not change the SPDX document.
