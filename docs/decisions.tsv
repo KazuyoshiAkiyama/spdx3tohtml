@@ -1,0 +1,9 @@
+ts	phase	decision	why	evidence	result
+2026-12-08T10:58:01Z	start	framed the initial release as acceptance criteria 1-10	the task fixes the done predicate and leaves phase 3 and 4 planned but unbuilt	docs/plan.md	open
+2026-12-08T10:58:05Z	frame	reject Hono 5 for --serve	preview serves one local HTML file and node:http does that without a dependency released the same day	https://www.npmjs.com/package/hono	decided
+2026-12-08T10:58:05Z	frame	keep SPDX nodes as raw JSON objects	rebuilding typed properties would drop unknown keys and extension profiles	docs/plan.md section 11	decided
+2026-12-08T10:58:05Z	frame	vendor SPDX JSON Schema 3.0.1 and validate with Ajv 2020	the schema is one file with no external refs and the official example validates	schema/spdx-json-schema-3.0.1.json	decided
+2026-12-08T11:50:00Z	fixture	vendor the complete AGL base-files SPDX 3.0.1 package document	the image SBOM is 82453412 bytes; this 16868-byte file is a full Yocto document with the real @context, Relationship, and LifecycleScopedRelationship shapes	https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json	decided
+2026-12-08T11:50:00Z	validate	compile Ajv with strict:false	Ajv strict:true rejects the unmodified SPDX schema at #/if with strictRequired	node Ajv compile of schema/spdx-json-schema-3.0.1.json	decided
+2026-12-08T11:50:00Z	serve	reject --serve together with -o -	stdout cannot carry both the HTML document and the one-line preview URL	docs/spec.md CLI	decided
+2026-12-08T12:20:00Z	build	silence esbuild duplicate-object-key while bundling the schema	the vendored SPDX schema contains duplicate keys and must stay unmodified; JSON parse keeps the last value	schema/spdx-json-schema-3.0.1.json lines 596 and 668	decided

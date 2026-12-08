@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.suikou/
+*.log
+.grok-task-prompt.md
+.grok-resume-prompt.md
+coverage/
+*.tsbuildinfo
