@@ -9,7 +9,7 @@ Point 9 is cancelled. Boxed mode stays, and it is off by default.
 | | Human view | Pure graph view |
 | --- | --- | --- |
 | Element set | Every element that is not a Relationship. | Every element, including each Relationship and each CreationInfo. |
-| Edges | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property on a non-Relationship element is an edge to that CreationInfo. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. |
+| Edges | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property is an edge only from an SpdxDocument. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. |
 | External ids | An id with no element is omitted. The popup shows the raw id. | An id with no element is a terminal ellipse. It is not a document object, so the inspector does not edit it. |
 | Layout | Hierarchy (`dagre`, left to right) or radial (`concentric`). | The same two layouts. |
 | Boxed mode | Optional, hierarchy only. | Disabled. The boxed choice is remembered and returns with the human view. |
@@ -24,7 +24,7 @@ Drill-down is the same three-column detail graph in both views. It is always fla
 
 Boxed mode is a checkbox in the graph toolbar. It starts unchecked. The hierarchy layout is the only layout that draws boxes. Radial layout disables the checkbox and draws the graph flat. Returning to the hierarchy enables the checkbox and restores the previous choice. The pure graph view disables the checkbox the same way.
 
-Only a `contains` relationship can become nesting. Every other type stays an edge in both modes, including `creationInfo`.
+Only a `contains` relationship can become nesting. Every other relationship type stays an edge in both modes. A `creationInfo` property never becomes a parent.
 
 The builder walks `contains` edges in document order. The first container of an element becomes its parent. A later `contains` to that same element stays a normal edge. A `contains` that would make a cycle stays a normal edge. A `contains` from an element to itself stays an edge.
 
@@ -94,7 +94,9 @@ Color is the signal. A provenance type stays dashed and keeps its type color. A 
 
 The other schema types use the neutral color. The legend lists only the types on the edges of the current canvas.
 
-`creationInfo` stays an edge from every non-Relationship element in the human view. The dossier is right that this is most of the graph: 14 of 15 elements in example 13, and 20 of 22 in the AGL file. Correction 8 required those edges, and round 3 did not cancel it. The edges are dashed, they use their own color, and they never become parents. The popup repeats `created` and `createdBy`, so the reader does not have to trace every edge. The pure view also draws `creationInfo` from Relationship elements.
+`creationInfo` is not an edge from every element in the human view. The dossier counts that property on 14 of 15 elements in example 13 and on 20 of 22 elements in the AGL file. An edge from each of them would be most of the graph, and it would erase the left-to-right reading order. Correction 8 asked for that edge on every node. This design departs from that correction.
+
+The human view draws one provenance edge, from the SpdxDocument to the CreationInfo it names. That edge is dashed, it uses the creationInfo color, and it never becomes a parent. Every other element's created date and createdBy stay in the popup. Drill-down still draws that element's `creationInfo` and the agents named on it. The pure graph view draws a `creationInfo` edge from every element that names one, including a Relationship, because that view keeps the document's structure.
 
 ## Node shapes
 

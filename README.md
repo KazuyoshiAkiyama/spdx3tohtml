@@ -47,7 +47,7 @@ In the graph, drag a node to move it, use the wheel to zoom, and drag the backgr
 
 Edge labels appear for the selection. A selected node opens a property card with the name, the type, the core fields, and the relationship counts. Drill-down replaces the graph with that element's neighbors, and back returns to the previous layout. Box select lets a drag choose several nodes, and Relate adds one relationship from each of them to a chosen target.
 
-The SpdxDocument element and a software package are the largest round rectangles. A file is a rectangle. A license element is a tag, an agent is an ellipse, and CreationInfo is the smallest diamond. Each relationship type has its own edge color, and a legend lists the types in the current view. A `creationInfo` property is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
+The SpdxDocument element and a software package are the largest round rectangles. A file is a rectangle. A license element is a tag, an agent is an ellipse, and CreationInfo is the smallest diamond. Each relationship type has its own edge color, and a legend lists the types in the current view. The SpdxDocument's `creationInfo` is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
 
 Click a table heading to switch that column between ascending and descending order. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
 

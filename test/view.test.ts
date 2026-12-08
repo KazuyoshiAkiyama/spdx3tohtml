@@ -53,9 +53,9 @@ describe('mount', () => {
     assert.equal(rows.length, 1);
     assert.match(rows[0]?.textContent ?? '', /etc\/fstab/);
     const focused = seen.at(-1);
-    assert.equal(focused?.nodes.length, 3);
+    assert.equal(focused?.nodes.length, 2);
     assert.equal(focused?.edges.filter((edge) => edge.data.label === 'contains').length, 1);
-    assert.equal(focused?.edges.filter((edge) => edge.data.label === 'creationInfo').length, 2);
+    assert.equal(focused?.edges.filter((edge) => edge.data.label === 'creationInfo').length, 0);
 
     rows[0]?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;

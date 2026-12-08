@@ -250,7 +250,7 @@ function withCreationInfo(
     const index = nodeIndexes[cursor];
     if (index === undefined) continue;
     const obj = graph[index];
-    if (!obj) continue;
+    if (!obj || !isSpdxDocument(obj)) continue;
     for (const id of stringIds(obj['creationInfo'])) {
       for (const target of idToIndexes.get(id) ?? []) {
         if (target === index) continue;

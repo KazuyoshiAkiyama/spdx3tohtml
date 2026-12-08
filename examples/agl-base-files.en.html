@@ -2256,7 +2256,7 @@ dialog menu {
       const index = nodeIndexes[cursor];
       if (index === void 0) continue;
       const obj = graph[index];
-      if (!obj) continue;
+      if (!obj || !isSpdxDocument(obj)) continue;
       for (const id2 of stringIds(obj["creationInfo"])) {
         for (const target of idToIndexes.get(id2) ?? []) {
           if (target === index) continue;

@@ -1,0 +1,221 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:CreationInfo0",
+      "created": "2026-12-09T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/minimum-elements/agent/example-maintainer"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/minimum-elements/tool/example-sbom-generator"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/minimum-elements/agent/example-maintainer",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Example Maintainer"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Example Supplier Inc."
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/spdx/minimum-elements/tool/example-sbom-generator",
+      "creationInfo": "_:CreationInfo0",
+      "name": "example-sbom-generator 1.0"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/minimum-elements/document",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Minimum elements example",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/minimum-elements/sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/minimum-elements/sbom",
+      "creationInfo": "_:CreationInfo0",
+      "name": "enriched-app SBOM",
+      "profileConformance": [
+        "core",
+        "software"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/minimum-elements/package/enriched-app"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/minimum-elements/package/enriched-app",
+      "creationInfo": "_:CreationInfo0",
+      "name": "enriched-app",
+      "software_packageVersion": "1.2.3",
+      "software_primaryPurpose": "application",
+      "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+      "summary": "Example application package carrying the full minimum-element set",
+      "description": "Synthetic package enriched so every CISA minimum element and SPDX Lite field is present in one document.",
+      "software_packageUrl": "pkg:generic/enriched-app@1.2.3",
+      "software_downloadLocation": "https://example.org/dist/enriched-app-1.2.3.tar.gz",
+      "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:generic/enriched-app@1.2.3"
+        },
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cpe23",
+          "identifier": "cpe:2.3:a:example:enriched-app:1.2.3:*:*:*:*:*:*:*"
+        }
+      ],
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/minimum-elements/package/enriched-lib",
+      "creationInfo": "_:CreationInfo0",
+      "name": "enriched-lib",
+      "software_packageVersion": "4.5.6",
+      "software_primaryPurpose": "library",
+      "suppliedBy": "https://example.org/spdx/minimum-elements/agent/example-supplier",
+      "software_packageUrl": "pkg:generic/enriched-lib@4.5.6",
+      "software_copyrightText": "Copyright (c) 2024 Example Supplier Inc.",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:generic/enriched-lib@4.5.6"
+        }
+      ],
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "a132fdbad84b4588596e0b29da249cb0ff4b298601389837bc2cff2a9a9b0131"
+        }
+      ]
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/minimum-elements/license/Apache-2.0",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Apache-2.0",
+      "simplelicensing_licenseExpression": "Apache-2.0"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/minimum-elements/license/MIT",
+      "creationInfo": "_:CreationInfo0",
+      "name": "MIT",
+      "simplelicensing_licenseExpression": "MIT"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/minimum-elements/file/src-main-c",
+      "creationInfo": "_:CreationInfo0",
+      "name": "src/main.c",
+      "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "e0cf5b28d9b6b600f0af2bc78e8fd30ec675fd731a5da86f0c4283ffc0e40176"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/minimum-elements/file/src-util-c",
+      "creationInfo": "_:CreationInfo0",
+      "name": "src/util.c",
+      "software_copyrightText": "Copyright (c) 2026 Example Supplier Inc.",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "40aa21688f1ac58ddf8ef5f0f4e472e6075411f5c4f75b9c1d512b7e03a2cbab"
+        }
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/minimum-elements/relationship/1",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/minimum-elements/file/src-main-c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/minimum-elements/relationship/2",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/minimum-elements/file/src-util-c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/minimum-elements/relationship/3",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/spdx/minimum-elements/package/enriched-lib"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/minimum-elements/relationship/4",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/minimum-elements/license/Apache-2.0"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/minimum-elements/relationship/5",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/minimum-elements/package/enriched-app",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/minimum-elements/license/Apache-2.0"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/minimum-elements/relationship/6",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/minimum-elements/package/enriched-lib",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/minimum-elements/license/MIT"
+      ]
+    }
+  ]
+}

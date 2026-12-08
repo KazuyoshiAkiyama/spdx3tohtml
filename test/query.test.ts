@@ -102,8 +102,8 @@ describe('cytoscapeElements', () => {
     assert.ok(fstab);
     assert.ok(info);
     assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
-    assert.equal(pkg.data.degree, 13);
-    assert.equal(fstab.data.degree, 2);
+    assert.equal(pkg.data.degree, 12);
+    assert.equal(fstab.data.degree, 1);
     assert.equal(pkg.data.shape, 'round-rectangle');
     assert.equal(fstab.data.shape, 'rectangle');
     assert.ok(pkg.data.size > fstab.data.size);
@@ -113,7 +113,7 @@ describe('cytoscapeElements', () => {
 });
 
 describe('document node', () => {
-  it('draws the SpdxDocument and a creationInfo edge for every node that names one', () => {
+  it('draws a creationInfo edge from the SpdxDocument only', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
     const graph = graphOf(doc);
     const elements = cytoscapeElements(doc, { query: '', type: '' });
@@ -125,33 +125,25 @@ describe('document node', () => {
     const infoValue = graph[documentIndex]?.['creationInfo'];
     assert.equal(typeof infoValue, 'string');
     const infoIndex = graph.findIndex((obj) => elementId(obj) === infoValue);
-    const edge = elements.edges.find((item) => item.data.source === documentNode.data.id && item.data.label === 'creationInfo');
-    assert.equal(edge?.data.target, `n${infoIndex}`);
-    assert.equal(edge?.data.kind, 'provenance');
+    const provenance = elements.edges.filter((item) => item.data.label === 'creationInfo');
+    assert.equal(provenance.length, 1);
+    assert.equal(provenance[0]?.data.source, documentNode.data.id);
+    assert.equal(provenance[0]?.data.target, `n${infoIndex}`);
+    assert.equal(provenance[0]?.data.kind, 'provenance');
     const infoNode = elements.nodes.find((node) => node.data.index === infoIndex);
     assert.equal(infoNode?.data.color, FAMILY_COLOR.other);
-    for (const [index, obj] of graph.entries()) {
-      if (isRelationship(obj) || typeof obj['creationInfo'] !== 'string') continue;
-      const target = graph.findIndex((item) => elementId(item) === obj['creationInfo']);
-      if (target < 0) continue;
-      const found = elements.edges.some((item) => item.data.label === 'creationInfo'
-        && item.data.source === `n${index}`
-        && item.data.target === `n${target}`);
-      assert.equal(found, true);
-    }
+    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    const packageIndex = graph.findIndex((obj) => obj['name'] === 'base-files');
+    assert.equal(pure.edges.some((item) => item.data.label === 'creationInfo' && item.data.source === `n${packageIndex}`), true);
   });
 
-  it('keeps the CreationInfo node when a filter would otherwise hide it', () => {
+  it('leaves CreationInfo out of a file search', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
-    const graph = graphOf(doc);
     const elements = cytoscapeElements(doc, { query: 'fstab', type: '' });
-    const info = graph.findIndex((obj) => obj['@id'] === '_:CreationInfo1');
     const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
     assert.ok(fstab);
-    assert.equal(elements.nodes.some((node) => node.data.index === info), true);
-    assert.equal(elements.edges.some((edge) => edge.data.label === 'creationInfo'
-      && edge.data.source === fstab.data.id
-      && edge.data.target === `n${info}`), true);
+    assert.equal(elements.nodes.some((node) => node.data.shape === 'diamond'), false);
+    assert.equal(elements.edges.some((edge) => edge.data.label === 'creationInfo'), false);
     assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
   });
 });
@@ -190,6 +182,34 @@ describe('edge and shape classification', () => {
     assert.ok(nodeSize('software_File', 10) > nodeSize('software_File', 0));
     assert.equal(nodeSize('Person', 3), nodeSize('software_File', 3));
     assert.equal(nodeSize('simplelicensing_LicenseExpression', 3), nodeSize('software_File', 3));
+  });
+});
+
+describe('minimum elements', () => {
+  it('formats the enriched package and keeps creationInfo off that node', () => {
+    const doc = parseDocument(fixture('minimum-elements.spdx.json'));
+    const graph = graphOf(doc);
+    const index = graph.findIndex((obj) => obj['name'] === 'enriched-app');
+    const card = popupCard(doc, index);
+    assert.ok(card);
+    assert.equal(card.core.find((field) => field.key === 'software_packageVersion')?.text, '1.2.3');
+    assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.text, 'Example Supplier Inc.');
+    assert.equal(card.core.find((field) => field.key === 'software_downloadLocation')?.text, 'https://example.org/dist/enriched-app-1.2.3.tar.gz');
+    assert.equal(card.core.find((field) => field.key === 'hasConcludedLicense')?.text, 'Apache-2.0');
+    assert.equal(card.core.find((field) => field.key === 'hasDeclaredLicense')?.text, 'Apache-2.0');
+    assert.equal(card.core.find((field) => field.key === 'software_copyrightText')?.text, 'Copyright (c) 2026 Example Supplier Inc.');
+    const hash = card.core.find((field) => field.key === 'verifiedUsing');
+    assert.equal(hash?.text, 'sha256: dad6bcaca591…');
+    assert.equal(hash?.title.startsWith('sha256: dad6bcaca5911cff'), true);
+    assert.equal(card.core.filter((field) => field.key === 'externalIdentifier').map((field) => field.text)[0], 'packageUrl: pkg:generic/enriched-app@1.2.3');
+    assert.equal(card.creation.find((field) => field.key === 'createdBy')?.text, 'Example Maintainer');
+    assert.deepEqual(card.relations.map((relation) => relation.text), ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
+    const human = cytoscapeElements(doc, { query: '', type: '' });
+    assert.equal(human.edges.filter((edge) => edge.data.label === 'creationInfo').length, 1);
+    assert.equal(human.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${index}`), false);
+    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    const rel = graph.findIndex((obj) => obj['relationshipType'] === 'dependsOn');
+    assert.equal(pure.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${rel}`), true);
   });
 });
 
