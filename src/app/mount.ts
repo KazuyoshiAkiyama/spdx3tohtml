@@ -1,14 +1,11 @@
-import { createElement, createRelationship, removeElement, removeProperty, setProperty } from '../model/edit.ts';
+import { createElement, createRelationship, EditError, removeElement, removeProperty, setProperty } from '../model/edit.ts';
 import { elementId, graphOf, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { parseJsonValue, type Json } from '../model/json.ts';
-import {
-  cytoscapeElements,
-  deleteMessage,
-  type GraphElements,
-} from '../model/presentation.ts';
+import { cytoscapeElements, relationshipReferences, type GraphElements } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
-import { renderPage } from '../html/page.ts';
+import { renderPage, type Lang } from '../html/page.ts';
+import { text, type CopyKey } from './i18n.ts';
 import { attachCytoscape, type GraphBinding } from './graph.ts';
 
 const COLUMNS: readonly SortColumn[] = ['type', 'id', 'name', 'relationshipType'];
@@ -23,6 +20,11 @@ const SUGGESTED_TYPES = [
   'Tool',
   'security_Vulnerability',
 ];
+const LAYOUTS: readonly { value: string; key: CopyKey }[] = [
+  { value: 'cose', key: 'layoutCose' },
+  { value: 'breadthfirst', key: 'layoutHierarchy' },
+  { value: 'concentric', key: 'layoutRadial' },
+];
 
 export interface PageParts {
   title: string;
@@ -34,6 +36,7 @@ export interface MountOptions {
   root: HTMLElement;
   document: SpdxDocument;
   parts: PageParts;
+  lang?: Lang;
   confirm?: (message: string) => boolean;
   attachGraph?: (
     container: HTMLElement,
@@ -55,6 +58,7 @@ export function mount(options: MountOptions): Mounted {
     type: string;
     sort: Sort;
     layout: string;
+    lang: Lang;
   } = {
     doc: options.document,
     selected: null,
@@ -62,39 +66,44 @@ export function mount(options: MountOptions): Mounted {
     type: '',
     sort: { column: 'type', direction: 'asc' },
     layout: 'cose',
+    lang: options.lang ?? 'en',
   };
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const attach = options.attachGraph ?? attachCytoscape;
+  const lang = (): Lang => state.lang;
 
   clear(options.root);
+  doc.documentElement.lang = state.lang;
   const header = el(doc, 'header');
-  const title = el(doc, 'h1', { text: 'SPDX Workbench' });
+  const title = el(doc, 'h1');
   const search = el(doc, 'input');
   search.type = 'search';
-  search.placeholder = '検索';
-  search.setAttribute('aria-label', '検索');
   search.dataset['role'] = 'search';
   const typeFilter = el(doc, 'select');
-  typeFilter.setAttribute('aria-label', '型');
   typeFilter.dataset['role'] = 'type-filter';
   const layout = el(doc, 'select');
-  layout.setAttribute('aria-label', 'レイアウト');
-  const layouts: readonly (readonly [string, string])[] = [
-    ['cose', 'force-directed'],
-    ['breadthfirst', '階層'],
-    ['concentric', '放射'],
-  ];
-  for (const [value, label] of layouts) {
-    const option = el(doc, 'option', { text: label });
-    option.value = value;
+  const layoutOptions: HTMLOptionElement[] = [];
+  for (const item of LAYOUTS) {
+    const option = el(doc, 'option');
+    option.value = item.value;
+    option.dataset['label'] = item.key;
     layout.append(option);
+    layoutOptions.push(option);
   }
-  const saveJson = button(doc, 'JSON-LD を保存', 'primary');
-  const saveHtml = button(doc, 'HTML を保存', 'action');
-  const openElement = button(doc, 'Element を作成', 'action');
-  const openRelationship = button(doc, 'Relationship を作成', 'action');
-  header.append(title, search, typeFilter, layout, saveJson, saveHtml, openElement, openRelationship);
+  const langGroup = el(doc, 'div', { className: 'lang' });
+  langGroup.dataset['role'] = 'lang';
+  langGroup.setAttribute('role', 'group');
+  const langEn = button(doc, '');
+  langEn.dataset['lang'] = 'en';
+  const langJa = button(doc, '');
+  langJa.dataset['lang'] = 'ja';
+  langGroup.append(langEn, langJa);
+  const saveJson = button(doc, '', 'primary');
+  const saveHtml = button(doc, '', 'action');
+  const openElement = button(doc, '', 'action');
+  const openRelationship = button(doc, '', 'action');
+  header.append(title, search, typeFilter, layout, langGroup, saveJson, saveHtml, openElement, openRelationship);
 
   const workspace = el(doc, 'div');
   workspace.id = 'workspace';
@@ -112,7 +121,7 @@ export function mount(options: MountOptions): Mounted {
   const headRow = el(doc, 'tr');
   for (const column of COLUMNS) {
     const cell = el(doc, 'th');
-    const sortButton = button(doc, columnLabel(column), '');
+    const sortButton = button(doc, '');
     sortButton.dataset['column'] = column;
     sortButton.addEventListener('click', () => {
       if (state.sort.column === column) {
@@ -138,19 +147,19 @@ export function mount(options: MountOptions): Mounted {
   side.append(inspector, validation);
   workspace.append(graphPane, tableWrap, side);
 
-  const elementDialog = buildElementDialog(doc, () => state.doc, (type, name) => {
+  const elementDialog = buildElementDialog(doc, () => state.doc, lang, (type, name) => {
     const next = createElement(state.doc, { type, name });
     state.doc = next;
     state.selected = graphOf(next).length - 1;
     render();
   });
-  const relationshipDialog = buildRelationshipDialog(doc, () => state.doc, (from, to, relationshipType) => {
+  const relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, (from, to, relationshipType) => {
     const next = createRelationship(state.doc, { from, to, relationshipType });
     state.doc = next;
     state.selected = graphOf(next).length - 1;
     render();
   });
-  options.root.append(header, workspace, elementDialog, relationshipDialog.dialog);
+  options.root.append(header, workspace, elementDialog.dialog, relationshipDialog.dialog);
 
   let graph: GraphBinding | null = null;
 
@@ -166,8 +175,10 @@ export function mount(options: MountOptions): Mounted {
     state.layout = layout.value;
     render();
   });
+  langEn.addEventListener('click', () => chooseLang('en'));
+  langJa.addEventListener('click', () => chooseLang('ja'));
   saveJson.addEventListener('click', () => {
-    download(doc, 'spdx-workbench.json', serializeDocument(state.doc), 'application/ld+json');
+    download(doc, 'spdx3tohtml.json', serializeDocument(state.doc), 'application/ld+json');
   });
   saveHtml.addEventListener('click', () => {
     const html = renderPage({
@@ -175,14 +186,49 @@ export function mount(options: MountOptions): Mounted {
       css: options.parts.css,
       js: options.parts.js,
       documentJson: serializeDocument(state.doc),
+      lang: state.lang,
     });
-    download(doc, 'spdx-workbench.html', html, 'text/html');
+    download(doc, 'spdx3tohtml.html', html, 'text/html');
   });
-  openElement.addEventListener('click', () => elementDialog.showModal());
+  openElement.addEventListener('click', () => elementDialog.dialog.showModal());
   openRelationship.addEventListener('click', () => {
     relationshipDialog.refresh();
     relationshipDialog.dialog.showModal();
   });
+
+  function chooseLang(next: Lang): void {
+    if (state.lang === next) return;
+    state.lang = next;
+    doc.documentElement.lang = next;
+    applyLabels();
+    render();
+  }
+
+  function applyLabels(): void {
+    const current = state.lang;
+    title.textContent = text(current, 'product');
+    search.placeholder = text(current, 'search');
+    search.setAttribute('aria-label', text(current, 'search'));
+    typeFilter.setAttribute('aria-label', text(current, 'typeFilter'));
+    layout.setAttribute('aria-label', text(current, 'layout'));
+    for (const option of layoutOptions) {
+      const key = option.dataset['label'];
+      if (key === 'layoutCose' || key === 'layoutHierarchy' || key === 'layoutRadial') {
+        option.textContent = text(current, key);
+      }
+    }
+    langGroup.setAttribute('aria-label', text(current, 'language'));
+    langEn.textContent = text(current, 'english');
+    langJa.textContent = text(current, 'japanese');
+    langEn.setAttribute('aria-pressed', current === 'en' ? 'true' : 'false');
+    langJa.setAttribute('aria-pressed', current === 'ja' ? 'true' : 'false');
+    saveJson.textContent = text(current, 'saveJson');
+    saveHtml.textContent = text(current, 'saveHtml');
+    openElement.textContent = text(current, 'openElement');
+    openRelationship.textContent = text(current, 'openRelationship');
+    elementDialog.apply();
+    relationshipDialog.apply();
+  }
 
   function select(index: number | null): void {
     state.selected = index;
@@ -190,17 +236,21 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function render(): void {
+    const current = state.lang;
     const filter = { query: state.query, type: state.type };
-    fillTypeFilter(typeFilter, state.doc, state.type);
+    fillTypeFilter(typeFilter, state.doc, state.type, current);
     const rows = orderedIndexes(state.doc, filter, state.sort);
-    renderSortLabels(headRow, state.sort);
+    renderSortLabels(headRow, state.sort, current);
     renderRows(tbody, state.doc, rows, state.selected, select);
     const elements = cytoscapeElements(state.doc, filter);
-    counts.textContent = `ノード ${elements.nodes.length} / 辺 ${elements.edges.length}`;
+    counts.textContent = text(current, 'counts', {
+      nodes: elements.nodes.length,
+      edges: elements.edges.length,
+    });
     if (!graph) graph = attach(graphHost, elements, state.layout, select);
     else graph.update(elements, state.layout);
     graph.select(state.selected);
-    renderInspector(inspector, state.doc, state.selected, {
+    renderInspector(inspector, state.doc, state.selected, current, {
       set(key, value) {
         if (state.selected === null) return;
         state.doc = setProperty(state.doc, state.selected, key, value);
@@ -213,16 +263,17 @@ export function mount(options: MountOptions): Mounted {
       },
       removeObject() {
         if (state.selected === null) return;
-        const message = deleteMessage(state.doc, state.selected);
+        const message = confirmText(state.doc, state.selected, state.lang);
         if (!ask(message)) return;
         state.doc = removeElement(state.doc, state.selected);
         state.selected = null;
         render();
       },
     });
-    renderValidation(validation, validateDocument(state.doc), select);
+    renderValidation(validation, validateDocument(state.doc), current, select);
   }
 
+  applyLabels();
   render();
   return { getDocument: () => state.doc };
 }
@@ -231,6 +282,12 @@ interface InspectorHandlers {
   set(key: string, value: Json): void;
   removeKey(key: string): void;
   removeObject(): void;
+}
+
+function confirmText(doc: SpdxDocument, index: number, lang: Lang): string {
+  const refs = relationshipReferences(doc, index);
+  if (refs > 0) return text(lang, 'deleteRemain', { count: refs });
+  return text(lang, 'deleteConfirm');
 }
 
 function renderRows(
@@ -256,17 +313,17 @@ function renderRows(
   }
 }
 
-function columnLabel(column: SortColumn): string {
-  if (column === 'id') return '識別子';
+function columnLabel(column: SortColumn, lang: Lang): string {
+  if (column === 'id') return text(lang, 'columnId');
   return column;
 }
 
-function renderSortLabels(row: HTMLTableRowElement, sort: Sort): void {
+function renderSortLabels(row: HTMLTableRowElement, sort: Sort, lang: Lang): void {
   for (const button of row.querySelectorAll('button')) {
     const column = button.dataset['column'];
     if (column !== 'type' && column !== 'id' && column !== 'name' && column !== 'relationshipType') continue;
     const mark = sort.column === column ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
-    button.textContent = `${columnLabel(column)}${mark}`;
+    button.textContent = `${columnLabel(column, lang)}${mark}`;
   }
 }
 
@@ -274,35 +331,38 @@ function renderInspector(
   section: HTMLElement,
   doc: SpdxDocument,
   index: number | null,
+  lang: Lang,
   handlers: InspectorHandlers,
 ): void {
   clear(section);
   const owner = section.ownerDocument;
-  const heading = el(owner, 'h2', { text: '詳細' });
+  const heading = el(owner, 'h2', { text: text(lang, 'details') });
   section.append(heading);
   const obj = index === null ? undefined : graphOf(doc)[index];
   if (index === null || !obj) {
-    section.append(el(owner, 'p', { text: 'オブジェクトが選択されていません' }));
+    section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
     return;
   }
-  const message = deleteMessage(doc, index);
-  if (message.includes('残ります')) section.append(el(owner, 'p', { text: message, className: 'warn' }));
+  const refs = relationshipReferences(doc, index);
+  if (refs > 0) {
+    section.append(el(owner, 'p', { text: text(lang, 'deleteRemain', { count: refs }), className: 'warn' }));
+  }
   for (const key of Object.keys(obj)) {
     const value = obj[key];
     if (value === undefined) continue;
     const row = el(owner, 'div', { className: 'property' });
     row.append(el(owner, 'label', { text: key }));
-    row.append(editorFor(owner, key, value, (next) => handlers.set(key, next)));
+    row.append(editorFor(owner, key, value, lang, (next) => handlers.set(key, next)));
     if (!PROTECTED.has(key)) {
-      const remove = button(owner, '削除', '');
+      const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;
       remove.addEventListener('click', () => handlers.removeKey(key));
       row.append(remove);
     }
     section.append(row);
   }
-  section.append(addPropertyForm(owner, (key, value) => handlers.set(key, value)));
-  const removeObject = button(owner, 'オブジェクトを削除', 'action');
+  section.append(addPropertyForm(owner, lang, (key, value) => handlers.set(key, value)));
+  const removeObject = button(owner, text(lang, 'removeObject'), 'action');
   removeObject.dataset['role'] = 'delete-object';
   removeObject.addEventListener('click', () => handlers.removeObject());
   section.append(removeObject);
@@ -312,6 +372,7 @@ function editorFor(
   owner: Document,
   key: string,
   value: Json,
+  lang: Lang,
   onChange: (value: Json) => void,
 ): HTMLElement {
   if (typeof value === 'string') {
@@ -353,26 +414,26 @@ function editorFor(
       onChange(parseJsonValue(area.value));
       error.textContent = '';
     } catch {
-      error.textContent = 'JSON として読めないため、この Property は更新していません';
+      error.textContent = text(lang, 'jsonNotUpdated');
     }
   });
   wrap.append(area, error);
   return wrap;
 }
 
-function addPropertyForm(owner: Document, onAdd: (key: string, value: Json) => void): HTMLElement {
+function addPropertyForm(owner: Document, lang: Lang, onAdd: (key: string, value: Json) => void): HTMLElement {
   const form = el(owner, 'form', { className: 'add-property' });
   const name = el(owner, 'input');
-  name.placeholder = 'Property 名';
-  name.setAttribute('aria-label', 'Property 名');
+  name.placeholder = text(lang, 'propertyName');
+  name.setAttribute('aria-label', text(lang, 'propertyName'));
   const value = el(owner, 'input');
-  value.placeholder = '値';
-  value.setAttribute('aria-label', 'Property 値');
+  value.placeholder = text(lang, 'propertyValue');
+  value.setAttribute('aria-label', text(lang, 'propertyValue'));
   const jsonLabel = el(owner, 'label');
   const asJson = el(owner, 'input');
   asJson.type = 'checkbox';
-  jsonLabel.append(asJson, owner.createTextNode(' JSON として保存する'));
-  const add = el(owner, 'button', { text: 'Property を追加', className: 'action' });
+  jsonLabel.append(asJson, owner.createTextNode(` ${text(lang, 'saveAsJson')}`));
+  const add = el(owner, 'button', { text: text(lang, 'addProperty'), className: 'action' });
   add.type = 'submit';
   const error = el(owner, 'p', { className: 'warn' });
   form.addEventListener('submit', (event) => {
@@ -383,7 +444,7 @@ function addPropertyForm(owner: Document, onAdd: (key: string, value: Json) => v
       try {
         onAdd(key, parseJsonValue(value.value));
       } catch {
-        error.textContent = 'JSON として読めないため、この Property は追加していません';
+        error.textContent = text(lang, 'jsonNotAdded');
       }
       return;
     }
@@ -396,19 +457,20 @@ function addPropertyForm(owner: Document, onAdd: (key: string, value: Json) => v
 function renderValidation(
   section: HTMLElement,
   issues: { instancePath: string; message: string; graphIndex: number | null }[],
+  lang: Lang,
   onSelect: (index: number) => void,
 ): void {
   clear(section);
   const owner = section.ownerDocument;
-  section.append(el(owner, 'h2', { text: '検証' }));
+  section.append(el(owner, 'h2', { text: text(lang, 'validation') }));
   if (issues.length === 0) {
-    section.append(el(owner, 'p', { text: 'JSON Schema に適合しています' }));
+    section.append(el(owner, 'p', { text: text(lang, 'schemaOk') }));
     return;
   }
   const list = el(owner, 'ul');
   for (const issue of issues) {
     const item = el(owner, 'li');
-    const control = button(owner, `${issue.instancePath} ${issue.message}`, '');
+    const control = button(owner, `${issue.instancePath} ${issue.message}`);
     control.dataset['role'] = 'issue';
     const graphIndex = issue.graphIndex;
     if (graphIndex !== null) {
@@ -420,7 +482,7 @@ function renderValidation(
   section.append(list);
 }
 
-function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string): void {
+function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): void {
   const types = new Set<string>();
   for (const obj of graphOf(doc)) {
     const type = obj['type'];
@@ -433,7 +495,7 @@ function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: s
   }
   clear(select);
   const owner = select.ownerDocument;
-  const all = el(owner, 'option', { text: 'すべての型' });
+  const all = el(owner, 'option', { text: text(lang, 'allTypes') });
   all.value = '';
   select.append(all);
   const chosen = types.has(current) || current === '' ? current : '';
@@ -446,13 +508,16 @@ function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: s
   all.selected = chosen === '';
 }
 
+type DialogFailure = EditError['failure'] | 'cannot-create' | 'cannot-add';
+
 function buildElementDialog(
   owner: Document,
   current: () => SpdxDocument,
+  lang: () => Lang,
   onCreate: (type: string, name: string | undefined) => void,
-): HTMLDialogElement {
+): { dialog: HTMLDialogElement; apply(): void } {
   const dialog = el(owner, 'dialog');
-  dialog.append(el(owner, 'h2', { text: 'Element を作成' }));
+  const heading = el(owner, 'h2');
   const type = el(owner, 'input');
   type.setAttribute('aria-label', 'type');
   type.setAttribute('list', 'element-types');
@@ -463,45 +528,63 @@ function buildElementDialog(
   name.placeholder = 'name';
   const error = el(owner, 'p', { className: 'warn' });
   const menu = el(owner, 'menu');
-  const cancel = button(owner, '閉じる', 'action');
-  const create = button(owner, '作成', 'primary');
+  const cancel = button(owner, '', 'action');
+  const create = button(owner, '', 'primary');
+  create.dataset['role'] = 'create-element';
+  let failure: DialogFailure | null = null;
+  const showError = (next: DialogFailure | null): void => {
+    failure = next;
+    error.textContent = next === null ? '' : failureText(lang(), next);
+  };
   cancel.addEventListener('click', () => dialog.close());
   create.addEventListener('click', () => {
     fillSuggestions(list, current());
     try {
       onCreate(type.value, name.value);
-      error.textContent = '';
+      showError(null);
       type.value = '';
       name.value = '';
       dialog.close();
     } catch (caught) {
-      error.textContent = caught instanceof Error ? caught.message : '作成できません';
+      showError(caught instanceof EditError ? caught.failure : 'cannot-create');
     }
   });
   dialog.addEventListener('close', () => {
-    error.textContent = '';
+    showError(null);
   });
   dialog.addEventListener('toggle', () => {
     if (dialog.open) fillSuggestions(list, current());
   });
   menu.append(cancel, create);
-  dialog.append(type, name, list, error, menu);
-  return dialog;
+  dialog.append(heading, type, name, list, error, menu);
+  return {
+    dialog,
+    apply() {
+      heading.textContent = text(lang(), 'elementDialog');
+      cancel.textContent = text(lang(), 'close');
+      create.textContent = text(lang(), 'create');
+      if (failure) error.textContent = failureText(lang(), failure);
+    },
+  };
 }
 
 function buildRelationshipDialog(
   owner: Document,
   current: () => SpdxDocument,
+  lang: () => Lang,
   onCreate: (from: string, to: string[], relationshipType: string) => void,
-): { dialog: HTMLDialogElement; refresh(): void } {
+): { dialog: HTMLDialogElement; refresh(): void; apply(): void } {
   const dialog = el(owner, 'dialog');
-  dialog.append(el(owner, 'h2', { text: 'Relationship を作成' }));
+  const heading = el(owner, 'h2');
+  const fromLabel = el(owner, 'label');
   const from = el(owner, 'select');
   from.setAttribute('aria-label', 'from');
+  const toLabel = el(owner, 'label');
   const to = el(owner, 'select');
   to.multiple = true;
   to.size = 6;
   to.setAttribute('aria-label', 'to');
+  const relationshipLabel = el(owner, 'label');
   const relationshipType = el(owner, 'select');
   relationshipType.setAttribute('aria-label', 'relationshipType');
   for (const value of relationshipTypeValues()) {
@@ -511,36 +594,51 @@ function buildRelationshipDialog(
   }
   const error = el(owner, 'p', { className: 'warn' });
   const menu = el(owner, 'menu');
-  const cancel = button(owner, '閉じる', 'action');
-  const create = button(owner, '追加', 'primary');
+  const cancel = button(owner, '', 'action');
+  const create = button(owner, '', 'primary');
+  create.dataset['role'] = 'create-relationship';
+  let failure: DialogFailure | null = null;
+  const showError = (next: DialogFailure | null): void => {
+    failure = next;
+    error.textContent = next === null ? '' : failureText(lang(), next);
+  };
   cancel.addEventListener('click', () => dialog.close());
   create.addEventListener('click', () => {
     const targets = [...to.selectedOptions].map((option) => option.value);
     try {
       onCreate(from.value, targets, relationshipType.value);
-      error.textContent = '';
+      showError(null);
       dialog.close();
     } catch (caught) {
-      error.textContent = caught instanceof Error ? caught.message : '追加できません';
+      showError(caught instanceof EditError ? caught.failure : 'cannot-add');
     }
   });
   menu.append(cancel, create);
-  dialog.append(
-    el(owner, 'label', { text: 'from' }),
-    from,
-    el(owner, 'label', { text: 'to' }),
-    to,
-    el(owner, 'label', { text: 'relationshipType' }),
-    relationshipType,
-    error,
-    menu,
-  );
+  dialog.append(heading, fromLabel, from, toLabel, to, relationshipLabel, relationshipType, error, menu);
 
   function refresh(): void {
     fillIdSelect(from, current(), false);
     fillIdSelect(to, current(), true);
   }
-  return { dialog, refresh };
+  return {
+    dialog,
+    refresh,
+    apply() {
+      heading.textContent = text(lang(), 'relationshipDialog');
+      fromLabel.textContent = 'from';
+      toLabel.textContent = 'to';
+      relationshipLabel.textContent = 'relationshipType';
+      cancel.textContent = text(lang(), 'close');
+      create.textContent = text(lang(), 'add');
+      if (failure) error.textContent = failureText(lang(), failure);
+    },
+  };
+}
+
+function failureText(lang: Lang, failure: DialogFailure): string {
+  if (failure === 'cannot-create') return text(lang, 'cannotCreate');
+  if (failure === 'cannot-add') return text(lang, 'cannotAdd');
+  return text(lang, failure);
 }
 
 function fillIdSelect(select: HTMLSelectElement, doc: SpdxDocument, multiple: boolean): void {
@@ -590,8 +688,8 @@ function download(owner: Document, filename: string, content: string, type: stri
   URL.revokeObjectURL(url);
 }
 
-function button(owner: Document, text: string, className: string): HTMLButtonElement {
-  const node = el(owner, 'button', { text, className });
+function button(owner: Document, label: string, className = ''): HTMLButtonElement {
+  const node = el(owner, 'button', { text: label, className });
   node.type = 'button';
   return node;
 }

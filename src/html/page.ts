@@ -3,9 +3,18 @@ import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './esc
 export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'";
 
-export function renderPage(input: { title: string; css: string; js: string; documentJson: string }): string {
+export type Lang = 'en' | 'ja';
+
+export function renderPage(input: {
+  title: string;
+  css: string;
+  js: string;
+  documentJson: string;
+  lang?: Lang;
+}): string {
+  const lang = input.lang ?? 'en';
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <title>${escapeHtmlText(input.title)}</title>

@@ -38,7 +38,7 @@ export function startServer(html: string, port: number): Promise<ServerHandle> {
 function listen(server: Server, port: number): Promise<ServerHandle> {
   return new Promise((resolve, reject) => {
     const fail = (error: NodeJS.ErrnoException) => {
-      const message = error.code === 'EADDRINUSE' ? 'ポートが使用中です' : '配信に失敗しました';
+      const message = error.code === 'EADDRINUSE' ? 'The port is in use' : 'Serving failed';
       reject(new ServeError(message));
     };
     server.once('error', fail);

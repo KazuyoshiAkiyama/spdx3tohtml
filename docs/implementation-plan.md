@@ -1,61 +1,67 @@
-# SPDX Workbench 実装計画
+# Implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-**Goal:** SPDX 3 JSON-LD を、グラフと表と詳細で閲覧・編集でき、JSON Schema 検証と JSON-LD 再出力ができる自己完結 HTML にする CLI `spdx3tohtml` を初期リリースとして実装する。
+**Goal:** Ship the initial release of the `spdx3tohtml` command, which turns SPDX 3 JSON-LD into one self-contained HTML file that can browse and edit the graph, the table, and the detail inspector, validate with JSON Schema, and write JSON-LD again.
 
-**Architecture:** 文書はパースした JSON オブジェクトの配列のまま持つ。編集関数は変更したオブジェクトだけをコピーして新しい文書を返す。CLI は esbuild がブラウザ向け IIFE にしたアプリと CSS を、入力 JSON と一緒に一つの HTML へ埋める。画面は DOM API と Cytoscape.js だけで描き、検証は同梱スキーマを Ajv 2020 に渡す。
+**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. The command uses esbuild to make a browser IIFE of the application and a CSS bundle, then embeds both with the input JSON in one HTML file. The page is drawn only with the DOM API and Cytoscape.js. Validation passes the bundled schema to Ajv 2020.
 
-**Tech Stack:** Node.js 22 以上、TypeScript ESM、`node:util` `parseArgs`、`node:http`、`node:test`、esbuild、Cytoscape.js、Ajv 8 `ajv/dist/2020`、出力は ES2022。
+**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, esbuild, Cytoscape.js, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
 
-**Spec:** `docs/spec.md`（企画は `docs/plan.md`）
+**Spec:** `docs/spec.md` (the plan is `docs/plan.md`)
 
-## 全体の制約
+## Constraints on the whole release
 
-- 初期リリースは企画書の受け入れ基準 1 から 10 を満たす。Phase 3 の JSON Schema 検証だけをこの範囲へ繰り上げる。
-- `@graph` を持たない JSON は入力エラーとし、HTML を作らない。
-- 未知のキー、拡張 Profile、`@context`、ルートの余分なキー、`@graph` の順序を落とさない。オブジェクトの原型は `Object.create(null)` である。
-- 埋め込みアプリのライブラリは HTML に同梱する。生成 HTML の要素が `http:` または `https:` の `src` や `href` を持つことを禁止する。
-- `innerHTML`、`insertAdjacentHTML`、`document.write` をアプリケーションのソースで使わない。
-- JSON を script へ埋めるときは `<` `>` `&` U+2028 U+2029 を仕様書の Unicode エスケープへ置き換える。アプリの JavaScript と CSS は `</` を `<\/` に置き換える。
-- Hono は依存に入れない。`--serve` は `node:http` で `127.0.0.1` にだけ配信する。
-- 検証の失敗は保存を妨げない。Ajv は `strict: false` でコンパイルする。`strict: true` は未改変の SPDX スキーマを `#/if` の `strictRequired` で拒否するためである。
-- `--serve` と `-o -` は同時に指定できない。標準出力は HTML か配信 URL のどちらか一方である。
-- 開発時のテストは Node.js 24 が TypeScript を直接実行することに依存する。
+- The initial release meets acceptance criteria 1 through 10 in the plan. Only the JSON Schema validation from Phase 3 is pulled into that scope.
+- JSON with no `@graph` is an input error, and no HTML is written.
+- Unknown keys, extension profiles, `@context`, extra root keys, and the order of `@graph` are kept. The prototype of an object is `Object.create(null)`.
+- Libraries used by the embedded application are inside the HTML. An element of the generated HTML must not have an `http:` or `https:` `src` or `href`.
+- The application source does not use `innerHTML`, `insertAdjacentHTML`, or `document.write`.
+- JSON embedded in a script replaces `<`, `>`, `&`, U+2028, and U+2029 with the Unicode escapes in the specification. Application JavaScript and CSS replace `</` with `<\/`.
+- Hono is not a dependency. `--serve` uses `node:http` and listens only on `127.0.0.1`.
+- A validation failure does not block saving. Ajv is compiled with `strict: false`. `strict: true` rejects the unmodified SPDX schema at `#/if` with `strictRequired`.
+- `--serve` and `-o -` cannot be used together. Standard output carries either the HTML document or the preview URL.
+- The development tests depend on Node.js 24 running TypeScript directly.
+- `--lang` is `en` or `ja`. The default is `en`. It chooses the interface catalog and does not change the SPDX document.
 
-## レビューで先に見る失敗
+## Failures to look at first in review
 
-- Property 値に `</script>` や U+2028 があっても、データ用 script が途中で閉じない。ページ生成のテストがエスケープ後の文字列を確認する。
-- `__proto__` というキーが `Object.prototype` を汚さない。パースのテストが原型とキーの両方を確認する。
-- AGL の拡張キーと、編集していない Relationship の `from` が文字列のまま残る。ラウンドトリップと隣接編集のテストが確認する。
-- 端点が文書内に無い Relationship は表に残り、グラフの辺にはならない。AGL の `hasDeclaredLicense` と `LifecycleScopedRelationship` で確認する。
-- `spdxId` を書き換えても、他のオブジェクトの `from` と `to` は変わらない。編集のテストが確認する。
+- A property value that contains `</script>` or U+2028 must not close the data script early. The page-generation test checks the escaped text.
+- A key named `__proto__` must not pollute `Object.prototype`. The parse test checks both the prototype and the key.
+- An AGL extension key, and the `from` of a Relationship that was not edited, stay strings. The round trip and the adjacent-edit test check this.
+- A Relationship whose end is missing from the document stays in the table and is not a graph edge. The AGL `hasDeclaredLicense` and `LifecycleScopedRelationship` objects are the check.
+- Rewriting `spdxId` does not change `from` or `to` on other objects. The edit test checks this.
+- Switching the interface language does not change the serialized SPDX document. The page test compares the embedded JSON, and the view test compares the document after a switch.
 
-## ファイル構成
+## File layout
 
-- `src/model/json.ts` は JSON 値の型と、null 原型へのコピーを持つ。
-- `src/model/document.ts` はパース、直列化、識別子、Relationship 判定、端点の読み取りを持つ。
-- `src/model/edit.ts` は Property の変更と削除、Element と Relationship の追加、オブジェクトの削除を持つ。
-- `src/model/query.ts` は検索、型の限定、表の並び、フィルタ中のグラフを持つ。
-- `src/model/validate.ts` は Ajv による検証と `relationshipType` の列挙を持つ。
-- `src/model/presentation.ts` はノードの色分けと Cytoscape 要素への変換、削除時の文言を持つ。
-- `src/html/escape.ts` と `src/html/page.ts` は自己完結 HTML の組み立てを持つ。
-- `src/cli/args.ts`、`src/cli/serve.ts`、`src/cli/run.ts`、`src/cli/main.ts` は CLI を持つ。
-- `src/app/mount.ts`、`src/app/graph.ts`、`src/app/style.css`、`src/app/main.ts` は埋め込みアプリを持つ。
-- `scripts/build.mjs` はアプリ IIFE、CSS、CLI を `dist/` へ出す。
-- `fixtures/example13.spdx3.json` は公式例である。`fixtures/agl-base-files.spdx.json` は AGL の完全なパッケージ文書である。
+- `src/model/json.ts` holds the JSON value types and the copy onto a null prototype.
+- `src/model/document.ts` parses, serializes, reads identifiers, decides which objects are Relationships, and reads edge ends.
+- `src/model/edit.ts` changes and deletes a property, adds an Element or a Relationship, and deletes an object.
+- `src/model/query.ts` searches, limits by type, orders the table, and builds the filtered graph.
+- `src/model/validate.ts` validates with Ajv and lists `relationshipType` values.
+- `src/model/presentation.ts` colors nodes, converts the document to Cytoscape elements, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
+- `src/html/escape.ts` and `src/html/page.ts` build the self-contained HTML. `page.ts` also names the `en` and `ja` language values.
+- `src/app/i18n.ts` holds the English catalog and the Japanese catalog of interface strings.
+- `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, and `src/cli/main.ts` are the command.
+- `src/app/mount.ts`, `src/app/graph.ts`, `src/app/style.css`, and `src/app/main.ts` are the embedded application.
+- `scripts/build.mjs` writes the application IIFE, the CSS, and the command into `dist/`.
+- `fixtures/example13.spdx3.json` is the official example. `fixtures/agl-base-files.spdx.json` is a complete AGL package document.
+- `examples/agl-base-files.en.html` and `examples/agl-base-files.ja.html` are that AGL document rendered with `--lang en` and `--lang ja`.
 
-## 初期リリースの作業
+## Work in the initial release
 
-### 文書モデル
+### Document model
 
-**Files:**
-- Create: `src/model/json.ts`、`src/model/document.ts`、`src/model/edit.ts`、`src/model/query.ts`、`src/model/validate.ts`、`src/model/presentation.ts`
-- Test: `test/document.test.ts`、`test/edit.test.ts`、`test/query.test.ts`、`test/validate.test.ts`
+The task creates these files.
 
-**Interfaces:**
-- Consumes: なし
-- Produces:
+- `src/model/json.ts`, `src/model/document.ts`, `src/model/edit.ts`, `src/model/query.ts`, `src/model/validate.ts`, and `src/model/presentation.ts` are created.
+- `test/document.test.ts`, `test/edit.test.ts`, `test/query.test.ts`, and `test/validate.test.ts` are the tests.
+
+The task exposes these interfaces.
+
+- The task consumes nothing.
+- The task produces these functions.
   - `parseDocument(text: string): SpdxDocument`
   - `serializeDocument(doc: SpdxDocument): string`
   - `graphOf(doc: SpdxDocument): JsonObject[]`
@@ -73,140 +79,151 @@
   - `relationshipTypeValues(): string[]`
   - `typeFamily(type: string): 'software' | 'security' | 'license' | 'agent' | 'document' | 'other'`
 
-- [x] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: Write a failing test**
 
-公式例と AGL fixture のラウンドトリップ、`__proto__`、端点の形の保持、検索 `fstab` がファイルとパッケージと 1 本の辺だけを残すこと、スキーマ検証が両方の fixture で空になること、をテストにする。
+Cover the round trip of the official example and the AGL fixture, `__proto__`, keeping the shape of edge ends, a search for `fstab` that leaves only the file, the package, and one edge, and schema validation that returns no issues for both fixtures.
 
-- [x] **Step 2: テストを実行して失敗を確認する**
+- [x] **Step 2: Run the test and see it fail**
 
 Run: `node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts`
 
-Expected: FAIL（モジュールが未定義）
+Expected: FAIL, because the modules are missing.
 
-- [x] **Step 3: モデルを実装する**
+- [x] **Step 3: Implement the model**
 
-Relationship は `type` が文字列 `Relationship` であるか、文字列が `Relationship` で終わるかで判定する。配列のときは要素のいずれかが条件を満たせば Relationship である。フィルタのグラフは、一致した非 Relationship を種にし、その種に触れる辺の両端を加える。種の集合は辺を足している途中で更新しない。
+An object is a Relationship when `type` is the string `Relationship`, or when a string type ends with `Relationship`. When `type` is an array, any element that meets the test makes the object a Relationship. The filtered graph seeds itself with matching non-Relationship objects, then adds both ends of each edge that touches a seed. The seed set is not updated while edges are being added.
 
-- [x] **Step 4: テストが成功することを確認する**
+- [x] **Step 4: Confirm the tests pass**
 
 Run: `node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts`
 
 Expected: PASS
 
-- [x] **Step 5: コミットする**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -m "feat: keep SPDX documents as raw JSON objects"
 ```
 
-### HTML と CLI
+### HTML and the command
 
-**Files:**
-- Create: `src/html/escape.ts`、`src/html/page.ts`、`src/cli/args.ts`、`src/cli/serve.ts`、`src/cli/run.ts`、`src/cli/main.ts`、`scripts/build.mjs`
-- Test: `test/page.test.ts`、`test/cli.test.ts`
+The task creates these files.
 
-**Interfaces:**
-- Consumes: `serializeDocument`、`parseDocument`、`DocumentError`
-- Produces:
-  - `renderPage({ title, css, js, documentJson }): string`
+- `src/html/escape.ts`, `src/html/page.ts`, `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, `src/cli/main.ts`, and `scripts/build.mjs` are created.
+- `test/page.test.ts` and `test/cli.test.ts` are the tests.
+
+The task exposes these interfaces.
+
+- The task consumes `serializeDocument`, `parseDocument`, and `DocumentError`.
+- The task produces these functions.
+  - `renderPage({ title, css, js, documentJson, lang }): string`
   - `CONTENT_SECURITY_POLICY`
   - `run(argv: string[], io: CliIo, assets: { css: string; js: string }): Promise<number>`
   - `startServer(html: string, port: number): Promise<{ port: number; url: string; close(): Promise<void> }>`
 
-終了コードは仕様書のとおり 0、1、2、3 である。省略時の出力名は、入力のベース名の末尾 `.json` または `.jsonld` を `.html` に替えたものをカレントディレクトリに置く。標準入力のときは `spdx-workbench.html` である。どちらでもない名前には `.html` を足す。
+The exit codes are 0, 1, 2, and 3, as the specification says. The default output name replaces a trailing `.json` or `.jsonld` on the input base name with `.html` and writes that file in the current directory. Standard input writes `spdx3tohtml.html`. Any other name gains an `.html` suffix.
 
-- [x] **Step 1: 失敗するテストを書く**
+The default HTML title is `spdx3tohtml`. `--lang <ja|en>` sets the `lang` attribute of the page, and the default is `en`.
 
-`</script>` と U+2028 を含む名前が script を壊さないこと、title の `<` が文字参照になること、`http:` の `src` と `href` が無いこと、終了コード、`--serve` の CSP と 404、をテストにする。
+- [x] **Step 1: Write a failing test**
 
-- [x] **Step 2: テストを実行して失敗を確認する**
+Cover a name that contains `</script>` and U+2028 without breaking the script, a `<` in the title becoming a character reference, the absence of an `http:` `src` or `href`, the exit codes, and the CSP and 404 behavior of `--serve`.
+
+- [x] **Step 2: Run the test and see it fail**
 
 Run: `node --test test/page.test.ts test/cli.test.ts`
 
 Expected: FAIL
 
-- [x] **Step 3: ページ生成と CLI を実装する**
+- [x] **Step 3: Implement page generation and the command**
 
-配信は `GET /` と `GET /index.html` だけを 200 にし、それ以外を 404 にする。レスポンスの CSP は meta 要素と同じ文字列である。
+Serving returns 200 only for `GET /` and `GET /index.html`, and 404 for every other path. The CSP on the response is the same string as the `meta` element.
 
-- [x] **Step 4: テストが成功することを確認する**
+- [x] **Step 4: Confirm the tests pass**
 
 Run: `node --test test/page.test.ts test/cli.test.ts`
 
 Expected: PASS
 
-- [x] **Step 5: コミットする**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -m "feat: embed a SPDX document in one HTML file"
 ```
 
-### 埋め込みアプリ
+### Embedded application
 
-**Files:**
-- Create: `src/app/mount.ts`、`src/app/graph.ts`、`src/app/style.css`、`src/app/main.ts`
-- Test: `test/view.test.ts`
+The task creates these files.
 
-**Interfaces:**
-- Consumes: モデル一式、`renderPage`、`relationshipTypeValues`
-- Produces: `mount(options): { getDocument(): SpdxDocument }`。ブラウザの入口は `src/app/main.ts` である。
+- `src/app/mount.ts`, `src/app/graph.ts`, `src/app/style.css`, `src/app/main.ts`, and `src/app/i18n.ts` are created.
+- `test/view.test.ts` is the test.
 
-画面は Graph View、Table View、Detail Inspector、検索と型フィルタ、検証パネルである。表の列は `type`、識別子、`name`、`relationshipType` である。レイアウトは `cose`、`breadthfirst`、`concentric` である。Property の追加は既定で文字列であり、JSON として保存する指定があるときだけ `JSON.parse` する。壊れた JSON ではその Property を更新しない。`type`、`spdxId`、`@id` に削除ボタンを出さない。削除の前に確認し、参照する Relationship が残ることを画面に書く。
+The task exposes these interfaces.
 
-- [x] **Step 1: 失敗するテストを書く**
+- The task consumes the model, `renderPage`, and `relationshipTypeValues`.
+- The task produces `mount(options): { getDocument(): SpdxDocument }`. The browser entry is `src/app/main.ts`.
 
-AGL fixture をマウントし、表にパッケージ名が出ること、検索で行が減ること、名前の変更が文書へ戻り、拡張キーが残ること、検証の失敗行から選択できること、をテストにする。グラフの装着はテストから差し替え、Cytoscape へ渡す要素の件数を確認する。
+The page is a graph view, a table view, a detail inspector, search, a type filter, and a validation panel. The table columns are `type`, the identifier, `name`, and `relationshipType`. The layouts are `cose`, `breadthfirst`, and `concentric`.
 
-- [x] **Step 2: テストを実行して失敗を確認する**
+A new property is a string unless the person asks to store it as JSON, in which case the value is passed to `JSON.parse`. Invalid JSON does not update that property. `type`, `spdxId`, and `@id` have no delete button. Deletion asks for confirmation, and the page says when a referring Relationship remains.
+
+The interface strings live in the English catalog and the Japanese catalog. The page opens in the language given to `mount`, which `src/app/main.ts` reads from the `lang` attribute of the HTML element. A control switches the catalog. The switch does not replace the document. Saving HTML calls `renderPage` again with the CSS and JavaScript read at startup, the serialized document, and the language that is on screen.
+
+- [x] **Step 1: Write a failing test**
+
+Mount the AGL fixture and check that the package name appears in the table, that search reduces the rows, that renaming writes back to the document and keeps the extension keys, and that a validation failure row can select the object. The test replaces the graph attachment and checks how many elements would be passed to Cytoscape.
+
+- [x] **Step 2: Run the test and see it fail**
 
 Run: `node --test test/view.test.ts`
 
 Expected: FAIL
 
-- [x] **Step 3: 画面を実装する**
+- [x] **Step 3: Implement the page**
 
-描画は `textContent`、`value`、`checked` に限る。HTML の保存は、起動時に読んだ CSS と JavaScript と、直列化した文書とで `renderPage` を再度呼ぶ。
+Drawing is limited to `textContent`, `value`, and `checked`. Saving HTML calls `renderPage` again with the CSS and JavaScript captured at startup and the serialized document.
 
-- [x] **Step 4: テストが成功することを確認する**
+- [x] **Step 4: Confirm the tests pass**
 
 Run: `npm test`
 
 Expected: PASS
 
-- [x] **Step 5: コミットする**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -m "feat: browse and edit the embedded SPDX graph"
 ```
 
-### 配布物の体裁
+### Shape of the published package
 
-**Files:**
-- Create: `README.md`
-- Modify: `package.json` の `bin` と scripts
+The task touches these files.
 
-- [x] **Step 1: README を書く**
+- `README.md` is created.
+- `bin` and the scripts in `package.json` are modified.
 
-概要、インストール、使い方、開発手順、ライセンスを書く。
+- [x] **Step 1: Write the README**
 
-- [x] **Step 2: ビルドとテストとサンプル生成を確認する**
+Write the overview, install steps, usage, development steps, and license.
 
-Run: `npm run build`、`npm test`、`node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html`、`node dist/cli.js fixtures/agl-base-files.spdx.json -o /tmp/agl.html`
+- [x] **Step 2: Check the build, the tests, and sample generation**
 
-Expected: ビルド成功、テスト全件成功、両方の HTML ができる。
+Run: `npm run build`, `npm test`, `node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html`, `node dist/cli.js fixtures/agl-base-files.spdx.json -o /tmp/agl.html`
 
-- [x] **Step 3: コミットする**
+Expected: the build succeeds, every test passes, and both HTML files are written.
+
+- [x] **Step 3: Commit**
 
 ```bash
 git commit -m "docs: describe install and CLI usage"
 ```
 
-## 計画に含めて今回は実装しない範囲
+## Planned, and not built in the initial release
 
-Phase 2 のうち、一括編集と Undo / Redo は実装しない。表の列入替、CSV 出力、コピーとペースト、External Identifier 専用フォームも実装しない。
+Bulk edit and undo / redo from Phase 2 are not implemented. Column reordering, CSV export, copy and paste, and a form made only for External Identifier are not implemented.
 
-Phase 3 のうち、2.5 次元表示、複合条件のフィルタ、N-hop 探索、SHACL、参照整合性の一式、二つの文書の差分は実装しない。JSON Schema 検証だけは初期リリースに含める。
+The 2.5-dimensional view, compound filters, N-hop search, SHACL, the full set of reference checks, and a diff of two documents from Phase 3 are not implemented. JSON Schema validation is part of the initial release.
 
-Phase 4 の CSV / XLSX、ライセンス分析、脆弱性分析、Annotation とレビュー、AI による補完、CI への組み込みは実装しない。
+CSV / XLSX, license analysis, vulnerability analysis, annotation and review, AI completion, and CI integration from Phase 4 are not implemented.
 
-Element の単体削除は初期リリースに含める。仕様書が、誤って追加したオブジェクトを残せない状態を避けるために、この操作を受け入れ基準の範囲へ入れているためである。
+Deleting one Element is part of the initial release. The specification puts that operation inside the acceptance criteria so that an object added by mistake does not have to stay in the document.

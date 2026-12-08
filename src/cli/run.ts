@@ -7,15 +7,16 @@ import { ServeError, startServer } from './serve.ts';
 
 export const VERSION = packageJson.version;
 
-export const HELP = `使い方: spdx3tohtml [入力ファイル] [オプション]
+export const HELP = `Usage: spdx3tohtml [input file] [options]
 
-オプション:
-  -o, --output <パス>   出力先。- は標準出力。省略時は入力ファイル名の拡張子を .html に替えてカレントディレクトリへ書く
-  -t, --title <文字列>  HTML の title。省略時は SPDX Workbench
-      --serve           127.0.0.1 だけで生成した HTML を配信し続ける
-  -p, --port <番号>     --serve のポート。省略時は 4173。0 は空きポート
-  -h, --help            使い方を表示して終了する
-  -v, --version         バージョンを表示して終了する
+Options:
+  -o, --output <path>   Output path. - writes to stdout. The default replaces a .json or .jsonld suffix with .html in the current directory. Standard input writes spdx3tohtml.html
+  -t, --title <text>    HTML title. The default is spdx3tohtml
+      --lang <ja|en>    Initial language of the page. The default is en
+      --serve           Keep serving the HTML on 127.0.0.1 only
+  -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
+  -h, --help            Show usage and exit
+  -v, --version         Show the version and exit
 `;
 
 export interface CliIo {
@@ -51,7 +52,7 @@ export async function run(
     try {
       text = await readFile(resolveInput(io.cwd, parsed.input), 'utf8');
     } catch {
-      return fail(io, 2, '入力を読めません');
+      return fail(io, 2, 'Cannot read the input');
     }
   }
 
@@ -59,7 +60,7 @@ export async function run(
   try {
     document = parseDocument(text);
   } catch (error) {
-    const message = error instanceof DocumentError ? error.message : '入力は JSON ではありません';
+    const message = error instanceof DocumentError ? error.message : 'The input is not JSON';
     return fail(io, 2, message);
   }
 
@@ -68,6 +69,7 @@ export async function run(
     css: assets.css,
     js: assets.js,
     documentJson: serializeDocument(document),
+    lang: parsed.lang,
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {
@@ -76,7 +78,7 @@ export async function run(
     try {
       await writeFile(destination, html);
     } catch {
-      return fail(io, 3, '出力を書けません');
+      return fail(io, 3, 'Cannot write the output');
     }
   }
 
@@ -87,7 +89,7 @@ export async function run(
     await serveUntilStop(io.signal, server.close);
     return 0;
   } catch (error) {
-    const message = error instanceof ServeError ? error.message : '配信に失敗しました';
+    const message = error instanceof ServeError ? error.message : 'Serving failed';
     return fail(io, 3, message);
   }
 }

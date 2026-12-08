@@ -18,7 +18,7 @@ describe('mount', () => {
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'SPDX Workbench', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => false,
       attachGraph: (_container, elements) => {
         seen.push(elements);
@@ -65,7 +65,7 @@ describe('mount', () => {
     mount({
       root,
       document: source,
-      parts: { title: 'SPDX Workbench', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => true,
       attachGraph: () => ({ update() {}, select() {}, destroy() {} }),
     });
@@ -90,12 +90,63 @@ describe('mount', () => {
           name: '<img src="https://evil.example/x">',
         }],
       })),
-      parts: { title: 'SPDX Workbench', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => false,
       attachGraph: () => ({ update() {}, select() {}, destroy() {} }),
     });
     assert.equal(root.querySelector('img'), null);
     assert.match(root.textContent ?? '', /evil\.example/);
+  });
+
+  it('switches the interface language without changing the SPDX document', () => {
+    const { document } = parseHTML('<!DOCTYPE html><html lang="en"><div id="app"></div></html>');
+    const root = document.getElementById('app');
+    assert.ok(root);
+    const source = parseDocument(fixture('agl-base-files.spdx.json'));
+    let asked = '';
+    const mounted = mount({
+      root,
+      document: source,
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      confirm: (message) => {
+        asked = message;
+        return false;
+      },
+      attachGraph: () => ({ update() {}, select() {}, destroy() {} }),
+    });
+    const before = JSON.stringify(mounted.getDocument());
+    const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
+    assert.equal(search.placeholder, 'Search');
+    assert.match(root.textContent ?? '', /Save JSON-LD/);
+    assert.equal(document.documentElement.lang, 'en');
+
+    const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
+    japanese.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(search.placeholder, '検索');
+    assert.match(root.textContent ?? '', /JSON-LD を保存/);
+    assert.equal(root.textContent?.includes('Save JSON-LD'), false);
+    assert.equal(document.documentElement.lang, 'ja');
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
+
+    search.value = 'fstab';
+    search.dispatchEvent(domEvent(document, 'input'));
+    const row = root.querySelector('tbody tr');
+    row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
+    remove.dispatchEvent(domEvent(document, 'click'));
+    assert.match(asked, /このオブジェクトを削除します/);
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
+
+    const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;
+    create.dispatchEvent(domEvent(document, 'click'));
+    assert.match(root.textContent ?? '', /type が空です/);
+
+    const english = root.querySelector('button[data-lang="en"]') as HTMLButtonElement;
+    english.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(search.placeholder, 'Search');
+    assert.match(root.textContent ?? '', /type is empty/);
+    assert.equal(search.value, 'fstab');
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
   });
 });
 
@@ -113,7 +164,7 @@ describe('app source', () => {
 
 function domEvent(document: Document, type: string, init?: EventInit): Event {
   const view = document.defaultView;
-  if (!view) throw new Error('window がありません');
+  if (!view) throw new Error('The document has no window');
   return new view.Event(type, init);
 }
 

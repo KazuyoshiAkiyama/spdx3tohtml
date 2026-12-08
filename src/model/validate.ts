@@ -28,7 +28,7 @@ export function relationshipTypeValues(): string[] {
 function compiled(): ValidateFunction {
   if (validator) return validator;
   if (typeof schemaJson !== 'object' || schemaJson === null) {
-    throw new Error('スキーマを読めません');
+    throw new Error('Cannot read the schema');
   }
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   validator = ajv.compile(schemaJson);

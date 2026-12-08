@@ -9,7 +9,7 @@ import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import { repoPath } from './fixture.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.SPDX_WORKBENCH = true;' };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;' };
 
 function streams(): { stdout: PassThrough; stderr: PassThrough; out(): string; err(): string } {
   let outText = '';
@@ -37,6 +37,7 @@ describe('run', () => {
     }, assets), 0);
     assert.match(help.out(), /spdx3tohtml/);
     assert.match(help.out(), /--serve/);
+    assert.match(help.out(), /--lang/);
     assert.equal(help.err(), '');
 
     const version = streams();
@@ -59,7 +60,7 @@ describe('run', () => {
       cwd: tmpdir(),
       stdinIsTTY: true,
     }, assets), 1);
-    assert.match(tty.err(), /使い方/);
+    assert.match(tty.err(), /Usage/);
 
     const extra = streams();
     assert.equal(await run(['a.json', 'b.json'], {
@@ -112,6 +113,7 @@ describe('run', () => {
     assert.ok(data?.[1]);
     const embedded = JSON.parse(data[1]) as { '@graph': { name: string }[] };
     assert.equal(embedded['@graph'][0]?.name, '</script>');
+    assert.match(html, /<html lang="en">/);
     assert.match(html, /<title>Pkg &lt;1&gt;<\/title>/);
     assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
     await assert.rejects(stat(join(cwd, 'nested', 'pkg.html')));
@@ -160,10 +162,52 @@ describe('run', () => {
   });
 });
 
+describe('language', () => {
+  it('writes spdx3tohtml.html for standard input and keeps the graph identical across languages', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-lang-'));
+    const payload = JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }],
+    });
+    const japanese = streams();
+    assert.equal(await run(['--lang', 'ja'], {
+      stdin: [payload],
+      stdout: japanese.stdout,
+      stderr: japanese.stderr,
+      cwd,
+      stdinIsTTY: false,
+    }, assets), 0);
+    const html = await readFile(join(cwd, 'spdx3tohtml.html'), 'utf8');
+    assert.match(html, /<html lang="ja">/);
+    assert.match(html, /<title>spdx3tohtml<\/title>/);
+
+    const english = streams();
+    assert.equal(await run(['--lang', 'en', '-o', '-'], {
+      stdin: [payload],
+      stdout: english.stdout,
+      stderr: english.stderr,
+      cwd,
+      stdinIsTTY: false,
+    }, assets), 0);
+    const data = (page: string) => page.match(/id="spdx-data">([\s\S]*?)<\/script>/)?.[1];
+    assert.equal(data(html), data(english.out()));
+
+    const invalid = streams();
+    assert.equal(await run(['--lang', 'fr'], {
+      stdin: [],
+      stdout: invalid.stdout,
+      stderr: invalid.stderr,
+      cwd,
+      stdinIsTTY: true,
+    }, assets), 1);
+    assert.match(invalid.err(), /ja or en/);
+  });
+});
+
 describe('startServer', () => {
   it('reports a busy port as a serve failure', async () => {
     const first = await startServer('<p>one</p>', 0);
-    await assert.rejects(startServer('<p>two</p>', first.port), /使用中/);
+    await assert.rejects(startServer('<p>two</p>', first.port), /in use/);
     await first.close();
   });
 });
@@ -193,6 +237,27 @@ describe('built cli', () => {
     assert.equal(embedded['@graph'].length, original['@graph'].length);
     assert.deepEqual(embedded['@graph'], original['@graph']);
   });
+
+  it('matches the committed English and Japanese AGL examples', async () => {
+    const { spawnSync } = await import('node:child_process');
+    for (const lang of ['en', 'ja']) {
+      const cwd = await mkdtemp(join(tmpdir(), 'spdx3-example-'));
+      const output = join(cwd, 'out.html');
+      const result = spawnSync(process.execPath, [
+        repoPath('dist', 'cli.js'),
+        repoPath('fixtures', 'agl-base-files.spdx.json'),
+        '--lang',
+        lang,
+        '-o',
+        output,
+      ], { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      const fresh = await readFile(output, 'utf8');
+      const committed = await readFile(repoPath('examples', `agl-base-files.${lang}.html`), 'utf8');
+      assert.equal(fresh, committed);
+      assert.match(committed, new RegExp(`<html lang="${lang}">`));
+    }
+  });
 });
 
 async function waitForUrl(read: () => string): Promise<string> {
@@ -202,5 +267,5 @@ async function waitForUrl(read: () => string): Promise<string> {
     if (match) return match[0];
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  throw new Error(`URL が出力されませんでした: ${read()}`);
+  throw new Error(`The server URL was not written: ${read()}`);
 }

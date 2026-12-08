@@ -37,6 +37,7 @@ describe('renderPage', () => {
 
   it('escapes the title and refuses http links in the shell', () => {
     const html = pageFor({ '@context': 'c', '@graph': [] });
+    assert.match(html, /<html lang="en">/);
     assert.match(html, /<title>A &lt;B&gt; &amp; &quot;C&quot;<\/title>/);
     assert.match(html, new RegExp(`content="${CONTENT_SECURITY_POLICY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
     assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
@@ -51,7 +52,7 @@ describe('renderPage', () => {
       '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }],
     }));
     const html = renderPage({
-      title: 'SPDX Workbench',
+      title: 'spdx3tohtml',
       css: '',
       js: '',
       documentJson: serializeDocument(doc),
@@ -61,5 +62,15 @@ describe('renderPage', () => {
     const again = parseDocument(data[1]);
     assert.equal(again.root['extra'], true);
     assert.deepEqual(graphOf(again), graphOf(doc));
+  });
+
+  it('changes only the lang attribute when the UI language changes', () => {
+    const documentJson = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] });
+    const english = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson, lang: 'en' });
+    const japanese = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson, lang: 'ja' });
+    assert.match(english, /<html lang="en">/);
+    assert.match(japanese, /<html lang="ja">/);
+    const data = (html: string) => html.match(/id="spdx-data">([\s\S]*?)<\/script>/)?.[1];
+    assert.equal(data(english), data(japanese));
   });
 });

@@ -1,529 +1,530 @@
-# SPDX 3 JSON-LD 自己完結型ビューワー・エディター企画書
+# Plan: a self-contained viewer and editor for SPDX 3 JSON-LD
 
-企画名称（仮）：SPDX Workbench
-企画区分：SBOM管理・編集支援ツール
-対象規格：SPDX 3.x JSON-LD
-実行形態：自己完結型HTMLアプリケーション
+This file is the planning document, translated into English. The working title in the original plan was "SPDX Workbench". The sketch of the single file was named `SPDX-Workbench.html`. Neither name is the product name. The product name is `spdx3tohtml`.
 
----
-
-## 1. 企画概要
-
-### 1.1 背景・課題
-
-SPDX 3では、従来のSPDX 2.xと比較してデータモデルが大きく拡張され、RDFを基盤としたグラフ構造によって情報を表現する。
-
-この構造は、ソフトウェアコンポーネント、ファイル、ライセンス、脆弱性、ビルド情報、サプライチェーン情報など、多様な情報間の関係性を表現するうえで有効である。
-
-一方、一般的な表計算ソフトウェアでは、こうしたグラフ構造を直感的に閲覧・編集することが難しい。
-
-表形式に変換して扱う場合も、RelationshipやElement間の参照関係を複数のシートに分割して管理する必要があり、データの整合性維持や再構築に課題が生じる。
-
-### 1.2 企画目的
-
-SPDX 3 JSON-LDを直接読み込み、閲覧・検索・編集・検証・出力までを一貫して実行できるGUIツールを開発する。
-
-本ツールは、表計算ソフトウェアが提供する操作性を備えながら、SPDX 3のグラフ構造を最大限に活用できることを目指す。
-
-特定のサーバーや専用実行環境を必要とせず、単一のHTMLファイルをブラウザで開くだけで利用可能な構成とする。
-
-### 1.3 基本コンセプト
-
-以下の4つを基本方針とする。
-
-1. Graph First：グラフ構造を中心とした情報閲覧・操作。
-2. Spreadsheet Like：表計算ソフトウェア相当の検索・絞り込み・ソート・一括編集機能。
-3. Native Editing：SPDXのデータモデルを理解したうえでの直接編集。
-4. Self-contained：アプリケーションとSBOMデータを単一HTMLに内包し、オフラインで動作。
+Plan category: a tool that helps people manage and edit an SBOM
+Target standard: SPDX 3.x JSON-LD
+Delivery form: a self-contained HTML application
 
 ---
 
-## 2. システム構想
+## 1. Outline
 
-### 2.1 配布・実行形態
+### 1.1 Background and the problem
 
-単一HTMLファイルにアプリケーションとSPDX JSON-LDを内包する。
+SPDX 3 expands the data model far beyond SPDX 2.x. It represents information as a graph based on RDF.
 
-```
-SPDX-Workbench.html
+That structure is a useful way to express the relationships among software components, files, licenses, vulnerabilities, build information, and supply-chain information.
+
+A typical spreadsheet is a poor way to browse or edit a graph of that kind.
+
+Turning the graph into tables also splits Relationship objects and the references between Elements across several sheets. Keeping those tables consistent, and rebuilding the graph from them, is the hard part.
+
+### 1.2 Purpose
+
+Build a GUI tool that reads SPDX 3 JSON-LD directly and carries browsing, search, editing, validation, and output through in one place.
+
+The tool should offer the kind of operation a spreadsheet offers, and at the same time make full use of the SPDX 3 graph.
+
+It should need no particular server and no dedicated runtime. Opening one HTML file in a browser is enough.
+
+### 1.3 Basic approach
+
+The approach is as follows.
+
+1. Graph first: browse and operate on the information with the graph at the center.
+2. Spreadsheet-like: search, filter, sort, and bulk-edit in the way a spreadsheet does.
+3. Native editing: edit the SPDX data model directly, with that model understood.
+4. Self-contained: put the application and the SBOM data in one HTML file, and run offline.
+
+---
+
+## 2. System concept
+
+### 2.1 How it is distributed and run
+
+One HTML file contains the application and the SPDX JSON-LD. The original plan sketched that file under the name recorded at the top of this document. The command writes `spdx3tohtml.html` when it reads standard input.
+
+```text
+one HTML file
 ├── Application
 │   ├── HTML
 │   ├── CSS
 │   ├── JavaScript
 │   └── Libraries
-│       ├── Graph Visualization
-│       ├── JSON-LD Processing
-│       ├── SPDX Model Processing
+│       ├── Graph visualization
+│       ├── JSON-LD processing
+│       ├── SPDX model processing
 │       └── Validation
-└── SPDX Data
+└── SPDX data
     └── application/ld+json
         ├── @context
         └── @graph
 ```
 
-利用者はHTMLファイルをブラウザで開くだけで、SBOMの閲覧・編集を開始できる。
+A person opens the HTML file in a browser and can start browsing and editing the SBOM.
 
-サーバー、データベース、インストール作業は不要とする。
+No server, no database, and no install step is required.
 
-### 2.2 データ管理方針
+### 2.2 How data is kept
 
-* SPDX JSON-LDを正本とする。
-* 内部ではElementとRelationshipをグラフとして管理する。
-* GUI操作は内部データモデルに反映する。
-* 保存時にはSPDX 3 JSON-LDとして再シリアライズする。
-* アプリケーションのコードとSBOMデータは論理的に分離する。
-* 編集履歴や一時的なUI状態をSPDXデータ本体に混入させない。
+- The SPDX JSON-LD document is the source of truth.
+- Internally, Elements and Relationships are kept as a graph.
+- A GUI operation is reflected in the internal data model.
+- Saving serializes the model again as SPDX 3 JSON-LD.
+- The application code and the SBOM data are separated logically.
+- Edit history and temporary UI state are not mixed into the SPDX data itself.
 
-### 2.3 画面構成
+### 2.3 Page layout
 
-基本画面は以下の5領域で構成する。
+The basic page has five regions.
 
-1. Graph View：グラフによる全体構造・関係性の可視化。
-2. Table View：表形式による一覧・検索・一括操作。
-3. Detail Inspector：選択Elementの詳細情報と編集。
-4. Filter / Search：条件指定による対象Elementの抽出。
-5. Validation Panel：構造・意味・参照整合性の検証結果。
+1. Graph view: the whole structure and the relationships, drawn as a graph.
+2. Table view: a list, with search and bulk operations.
+3. Detail inspector: the detail of the selected Element, and editing.
+4. Filter / search: pick out Elements by a condition.
+5. Validation panel: the result of structural, semantic, and reference checks.
 
-各ビューは同一のデータモデルを参照し、どの画面から編集しても即座に他の画面へ反映する。
+Each view reads the same data model. An edit made in any view shows up in the others at once.
 
 ---
 
-## 3. 必須機能
+## 3. Required features
 
-### 3.1 グラフビューワー
+### 3.1 Graph viewer
 
-本ツールの中心機能。
+This is the center of the tool.
 
-SPDXのElementをノード、Relationshipをエッジとして表示し、SBOM全体の構造を視覚的に把握できるようにする。
+Elements are nodes and Relationships are edges, so the structure of the whole SBOM can be seen.
 
-基本機能
+The viewer provides these operations.
 
-* 全Elementのノード表示
-* Relationshipのエッジ表示
-* ノード・エッジの選択
-* ノードの移動
-* 拡大・縮小
-* パン操作
-* ノード名・ID・型による検索
-* 選択ノードからの関連要素の追跡
-* 隣接ノードの展開・折りたたみ
-* 特定ノードを中心とした部分グラフ表示
-* 表示対象ノード数・エッジ数の表示
-* ノードの種類による色・形状の変更
-* Relationshipの種類による線種・色の変更
-* 表示レイアウトの切り替え
+- Show every Element as a node.
+- Show every Relationship as an edge.
+- Select a node or an edge.
+- Move a node.
+- Zoom in and out.
+- Pan.
+- Search by node name, id, and type.
+- Follow the related elements from the selected node.
+- Expand and collapse neighboring nodes.
+- Show the subgraph centered on a chosen node.
+- Show the count of visible nodes and edges.
+- Change color and shape by the kind of node.
+- Change line style and color by the kind of Relationship.
+- Switch the layout.
 
-2.5次元表示
+2.5-dimensional display
 
-通常の2次元グラフに加え、奥行き方向に意味を持たせた2.5次元表示を実装する。
+In addition to an ordinary two-dimensional graph, provide a 2.5-dimensional display that gives the depth axis a meaning.
 
-単純な3D空間への配置ではなく、情報の分類や階層を奥行き方向に表現することで、複雑なグラフの可読性を確保する。
+This is not a matter of placing nodes in a plain 3D space. Depth carries classification and hierarchy, so a complicated graph stays readable.
 
-表示方式の候補：
+The display can use these axes.
 
-* X/Y軸：Element間の関係性
-* Z軸：Elementの分類・Profile・階層
-* レイヤー：Software、Package、File、Vulnerabilityなどの分類
-* クラスター：同一Packageや関連グループの集合
-* 奥行き方向の移動：レイヤー間の切り替え
+- X/Y axes: relationships between Elements.
+- Z axis: classification, profile, and hierarchy of an Element.
+- Layers: classes such as Software, Package, File, and Vulnerability.
+- Clusters: one Package, or another related group.
+- Movement along the depth axis: switching between layers.
 
-レイヤーを横断するRelationshipも表示し、情報の関連性を失わないようにする。
+A Relationship that crosses layers is still shown, so the connection between the pieces of information is not lost.
 
-表示モード
+Display modes:
 
-| モード | 用途 |
+| Mode | Use |
 |---|---|
-| Force-directed | 関係性の全体俯瞰 |
-| Hierarchical | 階層・依存関係の確認 |
-| Radial | 特定Elementを中心とした探索 |
-| Cluster | Packageや分類単位でのグルーピング |
-| Layered 2.5D | 分類・階層を奥行きで表現 |
-| Relationship Map | 特定のRelationshipに着目した表示 |
+| Force-directed | An overview of the relationships |
+| Hierarchical | Hierarchy and dependencies |
+| Radial | Exploration centered on one Element |
+| Cluster | Grouping by Package or by another class |
+| Layered 2.5D | Classification and hierarchy shown as depth |
+| Relationship Map | A view focused on one kind of Relationship |
 
-### 3.2 テーブルビューワー
+### 3.2 Table viewer
 
-Excelなどの表計算ソフトウェアで一般的に利用される操作を提供する。
+Provide the operations people use in a spreadsheet such as Excel.
 
-一覧表示
+The table can show these lists.
 
-* Element一覧
-* Package一覧
-* File一覧
-* Relationship一覧
-* License一覧
-* Vulnerability一覧
-* Agent一覧
-* Profile・Element Type別の一覧
-* 任意のElement集合の一覧
+- Element list
+- Package list
+- File list
+- Relationship list
+- License list
+- Vulnerability list
+- Agent list
+- A list for each profile and Element type
+- A list of any chosen set of Elements
 
-表示操作
+The table provides these operations.
 
-* 列の表示・非表示
-* 列順序の変更
-* 列幅の変更
-* ソート
-* 複数条件によるソート
-* フィルター
-* 複数列への同時フィルター
-* グルーピング
-* グループ単位の折りたたみ
-* 列固定
-* 行選択
-* 複数行選択
-* コピー＆ペースト
-* CSV出力
-* 表示内容のエクスポート
+- Show or hide a column
+- Change column order
+- Change column width
+- Sort
+- Sort by several conditions
+- Filter
+- Filter several columns at once
+- Group
+- Collapse a group
+- Freeze a column
+- Select a row
+- Select several rows
+- Copy and paste
+- Export CSV
+- Export what is on screen
 
-フィルター条件
+Filter conditions
 
-以下の条件を組み合わせて抽出できるようにする。
+The conditions below can be combined.
 
-* Element Type
-* spdxId
-* 名前
-* バージョン
-* ライセンス
-* Supplier
-* Originator
-* Relationship Type
-* External Identifier
-* External Reference
-* 作成日時
-* 任意のProperty
-* 特定Elementとの関連性
-* Propertyの有無
-* 値の一致・部分一致
-* 値の大小・範囲
+- Element type
+- spdxId
+- Name
+- Version
+- License
+- Supplier
+- Originator
+- Relationship type
+- External Identifier
+- External Reference
+- Creation time
+- Any property
+- A relationship to a particular Element
+- Whether a property is present
+- An exact match or a partial match
+- A comparison or a range
 
-AND / ORによる複合条件に対応する。
+Compound conditions use AND and OR.
 
-一括操作
+Bulk operations
 
-複数Elementを選択し、共通Propertyの一括編集を可能にする。
+Several Elements can be selected, and a shared property can be edited for all of them.
 
-* Propertyの一括変更
-* Propertyの一括追加
-* Propertyの一括削除
-* Relationshipの一括追加
-* Relationshipの一括削除
-* Elementの一括削除
-* Elementの一括分類
-* 選択Elementのみのエクスポート
+- Change a property in bulk
+- Add a property in bulk
+- Delete a property in bulk
+- Add a Relationship in bulk
+- Delete a Relationship in bulk
+- Delete an Element in bulk
+- Classify Elements in bulk
+- Export only the selected Elements
 
-### 3.3 Element詳細表示・編集
+### 3.3 Element detail and editing
 
-選択したElementのPropertyを詳細表示する。
+Show the properties of the selected Element in detail.
 
-基本機能
+The inspector provides these operations.
 
-* Element Typeの表示
-* spdxIdの表示
-* 全Propertyの表示
-* Propertyの追加・変更・削除
-* 値の型に応じた編集UI
-* External Identifierの編集
-* External Referenceの編集
-* Annotationの編集
-* 関連Elementの一覧表示
-* Relationshipの一覧表示
-* 関連Elementへのジャンプ
+- Show the Element type
+- Show the spdxId
+- Show every property
+- Add, change, and delete a property
+- Edit the value with a control that follows its type
+- Edit an External Identifier
+- Edit an External Reference
+- Edit an Annotation
+- List related Elements
+- List Relationships
+- Jump to a related Element
 
-Property編集
+Property editing
 
-Propertyのデータ型に応じて編集UIを切り替える。
+The editor follows the data type of the property.
 
-| データ型 | 編集UI |
+| Data type | Editor |
 |---|---|
-| String | テキスト入力 |
-| Boolean | チェックボックス |
-| Integer / Number | 数値入力 |
-| DateTime | 日時入力 |
-| Enumeration | 選択リスト |
-| Element Reference | Element検索・選択 |
-| Array | 複数項目編集 |
-| Complex Object | 専用編集フォーム |
+| String | Text field |
+| Boolean | Checkbox |
+| Integer / Number | Number field |
+| DateTime | Date and time field |
+| Enumeration | A list to choose from |
+| Element reference | Search and select an Element |
+| Array | Edit several items |
+| Complex object | A form for that object |
 
-未知のPropertyや拡張ProfileのPropertyについても、定義情報を参照して可能な限り汎用的に編集できる構造とする。
+An unknown property, and a property from an extension profile, should still be editable in a general way by consulting the definition of the property.
 
-### 3.4 Elementの新規作成・削除
+### 3.4 Creating and deleting an Element
 
-既存Elementの編集だけでなく、新しいElementを作成できるようにする。
+A person can create a new Element, not only edit an existing one.
 
-新規作成
+Creation covers these steps.
 
-* Element Typeの選択
-* 対応するProperty入力フォームの生成
-* spdxIdの生成
-* 必須Propertyのチェック
-* 任意Propertyの追加
-* 作成時の参照先選択
-* 作成直後の詳細表示
+- Choose the Element type
+- Generate the property form that matches the type
+- Generate an spdxId
+- Check required properties
+- Add an optional property
+- Choose what the new Element refers to
+- Show the detail immediately after creation
 
-作成支援
+Creation can start from these aids.
 
-* 既存Elementの複製
-* テンプレートからの作成
-* Package情報の雛形作成
-* File情報の雛形作成
-* License情報の雛形作成
-* Relationshipの同時作成
+- Duplicate an existing Element
+- Create from a template
+- Start from a Package skeleton
+- Start from a File skeleton
+- Start from a License skeleton
+- Create a Relationship at the same time
 
-削除
+Deletion covers these steps.
 
-* 単一Elementの削除
-* 複数Elementの削除
-* 参照元・参照先の確認
-* 削除によって影響を受けるRelationshipの確認
-* 削除前の確認ダイアログ
-* Undoによる復元
+- Delete one Element
+- Delete several Elements
+- Show what refers to the Element and what it refers to
+- Show the Relationships the deletion would affect
+- Ask for confirmation before deleting
+- Restore with undo
 
-参照されているElementの削除については、関連するRelationshipの扱いを利用者に明示する。
+When an Element that is still referenced is deleted, the tool tells the person how the related Relationships will be treated.
 
-### 3.5 Relationship編集
+### 3.5 Relationship editing
 
-SPDX 3のグラフ構造を扱うための重要機能。
+This is a central feature for working with the SPDX 3 graph.
 
-基本操作
+The editor provides these operations.
 
-* Relationshipの新規作成
-* Relationshipの編集
-* Relationshipの削除
-* from / toの変更
-* Relationship Typeの選択
-* 関連Propertyの編集
-* 複数のto Elementを持つRelationshipへの対応
+- Create a Relationship
+- Edit a Relationship
+- Delete a Relationship
+- Change `from` and `to`
+- Choose the Relationship type
+- Edit related properties
+- Support a Relationship that has several `to` Elements
 
-グラフからの操作
+The graph provides these operations.
 
-* ノード間のドラッグ操作によるRelationship作成
-* Relationship Typeの選択
-* 既存Relationshipの選択・編集
-* エッジ削除
-* 接続先Elementの変更
-* 複数ノード間のRelationship一括作成
+- Create a Relationship by dragging between nodes
+- Choose the Relationship type
+- Select and edit an existing Relationship
+- Delete an edge
+- Change the Element at the other end
+- Create Relationships among several nodes at once
 
-Relationshipは単なる線ではなく独立したSPDX Elementとして管理し、Relationship自身のPropertyや識別子も編集可能とする。
-
----
-
-## 4. 検索・探索機能
-
-### 4.1 全文検索
-
-* Element名検索
-* spdxId検索
-* Property値検索
-* 部分一致検索
-* 複数キーワード検索
-* 大文字・小文字の区別
-* 正規表現検索
-* 検索結果からのElementジャンプ
-
-### 4.2 グラフ探索
-
-* 指定Elementからの隣接ノード探索
-* N-hop検索
-* 特定Relationship Typeに限定した探索
-* 指定Elementへの到達可能性検索
-* 特定Elementに関連する全Elementの抽出
-* 依存関係の逆引き
-* 関連性のない孤立ノードの抽出
-* 指定条件を満たす部分グラフの抽出
-
-### 4.3 保存可能な検索条件
-
-検索・フィルター条件を保存し、再利用可能にする。
-
-例：
-
-* 特定ライセンスを持つPackage
-* 脆弱性が関連付けられたPackage
-* Supplier情報が未設定のPackage
-* External Referenceが不足しているElement
-* 特定Packageに関連する全File
-* 特定Relationshipを持つElement
+A Relationship is not only a line. It is kept as its own SPDX Element, and its own properties and identifier can be edited.
 
 ---
 
-## 5. データ品質・検証機能
+## 4. Search and exploration
 
-編集ツールとして、SPDX 3の仕様に準拠したデータ品質管理を実現する。
+### 4.1 Full-text search
 
-### 5.1 構造検証
+- Search by Element name
+- Search by spdxId
+- Search by a property value
+- Partial match
+- Several keywords
+- Case-sensitive and case-insensitive search
+- Regular expressions
+- Jump from a search result to the Element
 
-* JSON構文検証
-* JSON Schema検証
-* 必須Propertyの確認
-* Propertyの型検証
-* Enumerationの値検証
-* SPDX JSON-LDシリアライズ規則の検証
+### 4.2 Graph exploration
 
-### 5.2 意味検証
+- Find the nodes next to a chosen Element
+- N-hop search
+- Limit the walk to one Relationship type
+- Search for whether one Element can reach another
+- Collect every Element related to a chosen Element
+- Look up a dependency in reverse
+- Find isolated nodes that have no relationship
+- Extract the subgraph that meets a condition
 
-* SHACLによる検証
-* Property間の整合性確認
-* Element TypeとPropertyの適合性確認
-* Relationshipの妥当性確認
-* 必須参照の確認
-* Profileに関する制約の確認
+### 4.3 Saved search conditions
 
-### 5.3 参照整合性検証
+A search or a filter can be saved and used again.
 
-* 重複spdxIdの検出
-* 存在しないElementへの参照検出
-* 不正なRelationshipの検出
-* 孤立Elementの検出
-* 循環参照の検出・可視化
-* 不完全なPropertyの検出
+A saved condition can name a set such as one of these.
 
-### 5.4 検証結果の表示
-
-エラー・警告・情報の3段階で分類する。
-
-検証結果から対象Elementに直接ジャンプできるようにする。
-
----
-
-## 6. 編集履歴・差分管理
-
-### 6.1 Undo / Redo
-
-* 操作単位のUndo
-* 操作単位のRedo
-* 複数操作の連続復元
-* 編集前状態への復元
-
-### 6.2 変更履歴
-
-* 変更Elementの記録
-* 変更Propertyの記録
-* 変更前後の値の表示
-* 新規作成Elementの記録
-* 削除Elementの記録
-* Relationship変更の記録
-
-### 6.3 差分表示
-
-2つのSPDXファイルを比較し、差分を表示する。
-
-* Elementの追加
-* Elementの削除
-* Propertyの変更
-* Relationshipの追加・削除
-* Relationship Propertyの変更
-* 全体構造の差分
-
-差分結果はグラフとテーブルの双方で表示できるようにする。
+- A Package with a particular license
+- A Package that has a vulnerability attached
+- A Package with no supplier
+- An Element that is missing an External Reference
+- Every File related to a particular Package
+- An Element that has a particular Relationship
 
 ---
 
-## 7. インポート・エクスポート
+## 5. Data quality and validation
 
-### 7.1 インポート
+As an editor, the tool checks data quality against the SPDX 3 specification.
 
-* SPDX 3 JSON-LD
-* 自己完結型HTML
-* CSV
-* XLSX（将来拡張）
+### 5.1 Structural validation
 
-CSV / XLSXは正本としてではなく、既存業務データの取り込みや部分的な編集・連携に利用する。
+- JSON syntax
+- JSON Schema
+- Required properties
+- Property types
+- Enumeration values
+- The SPDX JSON-LD serialization rules
 
-### 7.2 エクスポート
+### 5.2 Semantic validation
 
-* SPDX 3 JSON-LD
-* 自己完結型HTML
-* CSV
-* XLSX
-* グラフ画像（PNG / SVG）
-* 検証レポート
+- Validation with SHACL
+- Consistency between properties
+- Whether the Element type and its properties fit
+- Whether a Relationship is valid
+- Required references
+- Constraints that come from a profile
 
-### 7.3 保存時の処理
+### 5.3 Reference integrity
 
-保存時に以下を実行する。
+- Detect a duplicate spdxId
+- Detect a reference to an Element that does not exist
+- Detect an invalid Relationship
+- Detect an isolated Element
+- Detect and show a cycle
+- Detect an incomplete property
 
-1. 内部データモデルの整合性確認
-2. SPDX JSON-LD形式への変換
-3. JSON Schema検証
-4. SHACL検証
-5. エクスポート
-6. 必要に応じてHTMLへの再内包
+### 5.4 Showing the result
 
-SPDX JSON-LD単体とアプリケーション付きHTMLの双方を出力可能にする。
+Results are classified as error, warning, and information.
 
----
-
-## 8. 追加すると有用な機能
-
-以下は基本機能に加えて、運用上の利便性を高める拡張機能である。
-
-### 8.1 グラフ分析
-
-* ノードの次数によるランキング
-* 中心性の可視化
-* 特定ノードへの影響範囲の表示
-* 依存関係の深さの表示
-* クラスターの自動検出
-* Relationshipの密度表示
-* 孤立ノードの自動検出
-
-### 8.2 ライセンス分析
-
-* Packageごとのライセンス一覧
-* ライセンス別の集計
-* 複数ライセンスの比較
-* ライセンス情報の不足検出
-* License Expressionの表示・編集
-* License Listとの照合
-
-### 8.3 脆弱性分析
-
-* VulnerabilityとPackageの関連表示
-* 脆弱性情報の一覧
-* 脆弱性の影響範囲の可視化
-* VEX関連情報の確認
-* 未評価Elementの抽出
-* Vulnerability情報の差分表示
-
-### 8.4 データ補完支援
-
-* 未入力Propertyの検出
-* Property入力候補の提示
-* 類似Elementの検索
-* 既存情報からの入力補助
-* External Referenceの確認
-* 重複Element候補の提示
-
-### 8.5 AI連携
-
-将来的にはAIによるデータ補完・解析支援を検討する。
-
-* 不足情報の推定
-* Relationship候補の提示
-* ライセンス情報の分類支援
-* 重複Elementの検出
-* 不自然なデータ構造の検出
-* 検証エラーの説明
-* 編集内容の自然言語による指示
-
-AIによる変更は自動確定せず、利用者の確認・承認を経て反映する。
-
-### 8.6 業務連携
-
-* SBOMのレビュー・承認
-* コメント・Annotationの追加
-* 編集差分のレビュー
-* 外部SBOMとの比較
-* Gitリポジトリとの連携
-* CI/CDでの検証
-* SBOM生成ツールとの連携
+A result can jump straight to the Element it names.
 
 ---
 
-## 9. システムアーキテクチャ
+## 6. Edit history and diffs
 
-### 9.1 基本構成
+### 6.1 Undo / redo
 
-```
+- Undo one operation
+- Redo one operation
+- Restore a run of operations
+- Restore the state from before the edit
+
+### 6.2 Change history
+
+- Record the Element that changed
+- Record the property that changed
+- Show the value before and after
+- Record an Element that was created
+- Record an Element that was deleted
+- Record a change to a Relationship
+
+### 6.3 Diff
+
+Compare two SPDX files and show the difference.
+
+- An Element was added
+- An Element was deleted
+- A property changed
+- A Relationship was added or deleted
+- A property of a Relationship changed
+- The overall structure differs
+
+The diff can be shown both on the graph and in the table.
+
+---
+
+## 7. Import and export
+
+### 7.1 Import
+
+- SPDX 3 JSON-LD
+- A self-contained HTML file
+- CSV
+- XLSX, as a later extension
+
+CSV and XLSX are not the source of truth. They are a way to take in data that already exists in a workflow, and a way to edit or exchange part of a document.
+
+### 7.2 Export
+
+- SPDX 3 JSON-LD
+- A self-contained HTML file
+- CSV
+- XLSX
+- A picture of the graph (PNG / SVG)
+- A validation report
+
+### 7.3 What happens on save
+
+Saving does the following, in order.
+
+1. Check that the internal data model is consistent.
+2. Convert it to SPDX JSON-LD.
+3. Validate with JSON Schema.
+4. Validate with SHACL.
+5. Export.
+6. Embed the result in HTML again when that output was requested.
+
+The tool can write the SPDX JSON-LD document alone, and it can write the HTML file that includes the application.
+
+---
+
+## 8. Features that would help in operation
+
+The features below sit on top of the basic set. They make day-to-day use easier.
+
+### 8.1 Graph analysis
+
+- Rank nodes by degree
+- Show centrality
+- Show how far the influence of a node reaches
+- Show the depth of a dependency
+- Detect clusters
+- Show how dense the Relationships are
+- Detect isolated nodes
+
+### 8.2 License analysis
+
+- List the licenses of each Package
+- Count by license
+- Compare several licenses
+- Detect missing license information
+- Show and edit a license expression
+- Check against the license list
+
+### 8.3 Vulnerability analysis
+
+- Show how a Vulnerability relates to a Package
+- List vulnerability information
+- Show the reach of a vulnerability
+- Inspect VEX-related information
+- Pick out Elements that have not been assessed
+- Show a diff of vulnerability information
+
+### 8.4 Help filling in data
+
+- Detect a property that was left empty
+- Suggest a value for a property
+- Search for a similar Element
+- Help the person type from information that is already present
+- Check an External Reference
+- Suggest Elements that may be duplicates
+
+### 8.5 AI assistance
+
+A later version may use AI to fill gaps and to help with analysis.
+
+- Guess information that is missing
+- Suggest a Relationship
+- Help classify license information
+- Detect duplicate Elements
+- Detect a data shape that looks wrong
+- Explain a validation error
+- Accept an edit instruction written in ordinary language
+
+A change proposed by AI is not applied on its own. It is applied after the person checks it and accepts it.
+
+### 8.6 Workflow connections
+
+- Review and approve an SBOM
+- Add a comment or an Annotation
+- Review an edit diff
+- Compare with an SBOM from outside
+- Connect to a Git repository
+- Validate in CI/CD
+- Connect to an SBOM generation tool
+
+---
+
+## 9. System architecture
+
+### 9.1 Basic structure
+
+```text
 ┌──────────────────────────────────┐
 │         Self-contained HTML      │
 │                                  │
@@ -557,139 +558,139 @@ AIによる変更は自動確定せず、利用者の確認・承認を経て反
 └──────────────────────────────────┘
 ```
 
-### 9.2 技術選定候補
+### 9.2 Candidate technologies
 
-| 領域 | 技術候補 |
+| Area | Candidate |
 |---|---|
 | UI | HTML / CSS / JavaScript |
-| グラフ描画 | Cytoscape.js |
-| 2.5D表示 | Three.js等 |
-| テーブル | Tabulator等 |
-| JSON-LD処理 | jsonld.js |
+| Graph drawing | Cytoscape.js |
+| 2.5D display | Three.js or a similar library |
+| Table | Tabulator or a similar library |
+| JSON-LD processing | jsonld.js |
 | JSON Schema | Ajv |
-| RDF処理 | RDF/JS対応ライブラリ |
-| SHACL | SHACL対応検証エンジン |
+| RDF processing | A library that supports RDF/JS |
+| SHACL | A validation engine that supports SHACL |
 
-データ管理：JavaScript内部グラフモデル
+Data is kept in a JavaScript graph model inside the page.
 
-特定の技術に依存しないよう、各機能をモジュール化する。
+Each feature is a module, so the tool does not depend on one particular technology for every feature.
 
-### 9.3 内部データモデル
+### 9.3 Internal data model
 
-JSON-LDを直接UIから書き換えるのではなく、内部グラフモデルを介して操作する。
+The UI does not rewrite the JSON-LD directly. It operates through the internal graph model.
 
-* ElementをIDで管理する。
-* Relationshipを独立したElementとして管理する。
-* Propertyの型情報を保持する。
-* Element間の参照関係をインデックス化する。
-* UIからの変更はCommandとして処理する。
-* 保存時に正規のSPDX JSON-LDへ変換する。
+- An Element is addressed by id.
+- A Relationship is kept as its own Element.
+- The type of a property is retained.
+- References between Elements are indexed.
+- A change from the UI is handled as a command.
+- Saving converts the model to canonical SPDX JSON-LD.
 
-これにより、表示形式とデータ構造の独立性を維持する。
+The display form and the data structure can therefore change independently.
 
-### 9.4 セキュリティ・オフライン動作
+### 9.4 Security and offline operation
 
-* 外部サーバーへの接続を必須としない。
-* JavaScriptライブラリをHTMLに同梱する。
-* 読み込んだSBOMの文字列をHTMLとして実行しない。
-* SBOMデータを信頼できない入力として扱う。
-* 外部参照先への自動アクセスを行わない。
-* データのローカル保存を基本とする。
-* HTMLアプリケーションのコードとSBOMデータを明確に分離する。
-
----
-
-## 10. 開発優先度
-
-すべての機能を一度に実装するのではなく、段階的に開発する。
-
-Phase 1：基本ビューワー
-
-* SPDX 3 JSON-LDの読み込み
-* Element / Relationshipの内部モデル化
-* グラフ表示
-* テーブル表示
-* Element詳細表示
-* 検索・フィルター
-* 自己完結型HTML出力
-
-Phase 2：編集機能
-
-* Property編集
-* Element追加・削除
-* Relationship追加・削除
-* 一括編集
-* Undo / Redo
-* JSON-LD再出力
-
-Phase 3：高度な探索・検証
-
-* 2.5Dグラフ表示
-* 複合フィルター
-* グラフ探索
-* JSON Schema検証
-* SHACL検証
-* 参照整合性検証
-* 差分比較
-
-Phase 4：業務支援機能
-
-* CSV / XLSX連携
-* ライセンス分析
-* 脆弱性分析
-* Annotation・レビュー
-* AIによるデータ補完
-* CI/CD連携
+- A connection to an external server is not required.
+- JavaScript libraries are bundled into the HTML.
+- A string read from the SBOM is not executed as HTML.
+- SBOM data is treated as untrusted input.
+- An external reference is not fetched automatically.
+- Saving stays on the local machine.
+- The HTML application code and the SBOM data are clearly separated.
 
 ---
 
-## 11. 受け入れ基準
+## 10. Development order
 
-最低限、以下を満たすことを初期リリースの受け入れ条件とする。
+The features are not all built at once. They are built in stages.
 
-1. SPDX 3 JSON-LDを読み込める。
-2. 読み込んだ全ElementとRelationshipを保持できる。
-3. グラフとテーブルの両方でデータを閲覧できる。
-4. 任意のElementを検索・絞り込みできる。
-5. ElementのPropertyを変更できる。
-6. 新しいElementを作成できる。
-7. Relationshipを追加・削除できる。
-8. 編集結果をSPDX 3 JSON-LDとして出力できる。
-9. 出力データのJSON Schema検証ができる。
-10. 単一HTMLファイルでオフライン動作できる。
+Phase 1: a basic viewer
 
-さらに、編集していないElementや未知の拡張Propertyを不必要に破壊しないことを重要な品質条件とする。
+- Read SPDX 3 JSON-LD
+- Turn Elements and Relationships into the internal model
+- Show the graph
+- Show the table
+- Show Element detail
+- Search and filter
+- Write a self-contained HTML file
+
+Phase 2: editing
+
+- Edit a property
+- Add and delete an Element
+- Add and delete a Relationship
+- Bulk edit
+- Undo / redo
+- Write JSON-LD again
+
+Phase 3: further exploration and validation
+
+- A 2.5D graph
+- Compound filters
+- Graph exploration
+- JSON Schema validation
+- SHACL validation
+- Reference-integrity checks
+- A diff
+
+Phase 4: support for day-to-day work
+
+- CSV / XLSX exchange
+- License analysis
+- Vulnerability analysis
+- Annotation and review
+- Filling gaps with AI
+- CI/CD integration
 
 ---
 
-## 12. 期待効果
+## 11. Acceptance criteria
 
-利用者側
+The initial release is accepted when it does at least the following.
 
-* SBOMの内容を直感的に把握できる。
-* 複雑なRelationshipを視覚的に追跡できる。
-* 表計算ソフトウェアに依存せずにデータを編集できる。
-* データの不整合を編集時に発見できる。
-* 専用サーバーや開発環境なしで利用できる。
+1. It can read SPDX 3 JSON-LD.
+2. It can keep every Element and Relationship that was read.
+3. It can show the data both as a graph and as a table.
+4. It can search and filter to any Element.
+5. It can change a property of an Element.
+6. It can create a new Element.
+7. It can add and delete a Relationship.
+8. It can write the edited result as SPDX 3 JSON-LD.
+9. It can validate the output with JSON Schema.
+10. It can run offline as one HTML file.
 
-開発・運用側
-
-* SPDX 3 JSON-LDを正本として維持できる。
-* 表形式への変換・再構築処理を削減できる。
-* データ構造とGUIを独立して拡張できる。
-* 将来的なAI連携や自動化に対応しやすい。
-* SBOMの生成・編集・検証・レビューを統合する基盤として発展できる。
+A further quality bar is that an Element that was not edited, and an unknown extension property, are not destroyed without need.
 
 ---
 
-## 13. 企画のまとめ
+## 12. Expected effect
 
-本企画は、SPDX 3 JSON-LDを単に表示するツールではない。
+A person using the tool gains these results.
 
-グラフ構造を中心としたデータモデルを、利用者が直感的に理解・操作できる形に変換するためのワークベンチである。
+- The contents of an SBOM can be grasped directly.
+- A complicated Relationship can be followed visually.
+- The data can be edited without depending on a spreadsheet.
+- An inconsistency can be found while editing.
+- The tool can be used with no dedicated server and no development environment.
 
-表計算ソフトウェアが提供する一覧性、検索性、編集性を実現するとともに、グラフ構造の可視化やRelationshipの直接編集など、表計算ソフトウェアでは実現が困難な機能を提供する。
+The people who build and operate the tool gain these results.
 
-また、単一HTMLファイルで完結する構成により、配布・利用・運用の負担を抑える。
+- SPDX 3 JSON-LD can stay the source of truth.
+- The work of converting to tables and rebuilding the graph can be reduced.
+- The data structure and the GUI can be extended independently.
+- A later AI integration or another automation has a place to attach.
+- The tool can grow into one base for generating, editing, validating, and reviewing an SBOM.
 
-最終的には、SPDX 3を専門知識のある開発者だけが扱えるデータ形式から、誰もが閲覧・編集・検証できる実用的な情報基盤へと変えることを目指す。
+---
+
+## 13. Summary of the plan
+
+This plan is not for a tool that only displays SPDX 3 JSON-LD.
+
+It is a plan for a tool that turns a graph-centered data model into a form a person can understand and operate directly.
+
+It aims at the listing, search, and editing that a spreadsheet provides, and it also provides a view of the graph and direct editing of a Relationship, which a spreadsheet does not provide well.
+
+One HTML file keeps distribution, use, and operation small.
+
+The aim at the end is to take SPDX 3 from a format that only a specialist can handle to a practical base of information that anyone can browse, edit, and check.

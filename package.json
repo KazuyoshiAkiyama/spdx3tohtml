@@ -1,7 +1,7 @@
 {
   "name": "spdx3tohtml",
   "version": "0.1.0",
-  "description": "SPDX 3 JSON-LD を、閲覧と編集のできる自己完結 HTML にする",
+  "description": "Turn SPDX 3 JSON-LD into one self-contained HTML file you can browse and edit",
   "type": "module",
   "license": "MIT",
   "engines": {

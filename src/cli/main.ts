@@ -22,7 +22,7 @@ try {
   });
   process.exitCode = code;
 } catch (error) {
-  const message = error instanceof Error ? error.message : '予期しない失敗';
+  const message = error instanceof Error ? error.message : 'Unexpected failure';
   process.stderr.write(`${message}\n`);
   process.exitCode = 3;
 }

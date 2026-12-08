@@ -16,18 +16,18 @@ export function parseDocument(text: string): SpdxDocument {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new DocumentError('入力は JSON ではありません');
+    throw new DocumentError('The input is not JSON');
   }
   if (!isJsonObject(value)) {
-    throw new DocumentError('ルートはオブジェクトである必要があります');
+    throw new DocumentError('The root must be an object');
   }
   const root = rehydrateObject(value);
   const graph = root['@graph'];
   if (!Array.isArray(graph)) {
-    throw new DocumentError('@graph は配列である必要があります');
+    throw new DocumentError('@graph must be an array');
   }
   if (!graph.every((item) => isJsonObject(item))) {
-    throw new DocumentError('@graph の要素はオブジェクトである必要があります');
+    throw new DocumentError('Each element of @graph must be an object');
   }
   return { root };
 }

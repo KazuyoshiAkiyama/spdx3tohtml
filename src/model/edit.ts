@@ -1,4 +1,23 @@
 import { DocumentError, graphOf, type SpdxDocument } from './document.ts';
+
+export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
+
+const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
+  'empty-type': 'type is empty',
+  'empty-from': 'from is empty',
+  'empty-to': 'to is empty',
+  'empty-relationship-type': 'relationshipType is empty',
+};
+
+export class EditError extends DocumentError {
+  readonly failure: EditFailure;
+
+  constructor(failure: EditFailure) {
+    super(EDIT_FAILURE_MESSAGE[failure]);
+    this.name = 'EditError';
+    this.failure = failure;
+  }
+}
 import { bareObject, cloneJson, type Json, type JsonObject } from './json.ts';
 
 export function setProperty(doc: SpdxDocument, index: number, key: string, value: Json): SpdxDocument {
@@ -49,7 +68,7 @@ export function createElement(
   newId: () => string = newSpdxId,
 ): SpdxDocument {
   const type = input.type.trim();
-  if (type === '') throw new DocumentError('type が空です');
+  if (type === '') throw new EditError('empty-type');
   const obj = bareObject();
   obj['type'] = type;
   obj['spdxId'] = newId();
@@ -65,11 +84,11 @@ export function createRelationship(
   input: { from: string; to: string[]; relationshipType: string },
   newId: () => string = newSpdxId,
 ): SpdxDocument {
-  if (input.from.trim() === '') throw new DocumentError('from が空です');
+  if (input.from.trim() === '') throw new EditError('empty-from');
   if (input.to.length === 0 || input.to.some((id) => id.trim() === '')) {
-    throw new DocumentError('to が空です');
+    throw new EditError('empty-to');
   }
-  if (input.relationshipType.trim() === '') throw new DocumentError('relationshipType が空です');
+  if (input.relationshipType.trim() === '') throw new EditError('empty-relationship-type');
   const obj = bareObject();
   obj['type'] = 'Relationship';
   obj['spdxId'] = newId();
@@ -106,5 +125,5 @@ function replaceGraph(doc: SpdxDocument, graph: JsonObject[]): SpdxDocument {
 }
 
 function newSpdxId(): string {
-  return `urn:spdx:workbench:${crypto.randomUUID()}`;
+  return `urn:spdx:spdx3tohtml:${crypto.randomUUID()}`;
 }

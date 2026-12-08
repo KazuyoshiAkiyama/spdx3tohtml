@@ -1,44 +1,56 @@
-# SPDX Workbench
+# spdx3tohtml
 
-SPDX Workbench は、SPDX 3 の JSON-LD を自己完結した HTML へ変換するコマンド `spdx3tohtml` と、その HTML に埋め込むビューワーである。変換後のファイルは、入力データとビューワーを一つのファイルにまとめたものである。ブラウザーでそのファイルを開くと、ネットワークへ接続しなくてもグラフと表と詳細を操作できる。
+spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-contained HTML file, and it is the viewer embedded in that file. The file holds the input document and the viewer together. Opening it in a browser shows the graph, the table, and the detail inspector with no network connection.
 
-## 概要
+## What it reads and what you can change
 
-このコマンドが読むのは、`@graph` を配列として持つ SPDX 3 の JSON-LD である。`@graph` の各オブジェクトは、未知の Property と拡張 Profile のキーを残したまま保持する。検証には同梱した SPDX 3.0.1 の JSON Schema を使う。スキーマに合わない箇所があっても、JSON-LD と HTML の保存は続ける。
+The command reads SPDX 3 JSON-LD whose `@graph` is an array. Each object in `@graph` keeps unknown properties and extension-profile keys. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. A document that does not match the schema can still be saved as JSON-LD and as HTML.
 
-バージョン 0.1.0 でできる操作は、検索、型による絞り込み、Property の変更、Element の作成、Relationship の追加、オブジェクトの削除、JSON-LD と HTML の再出力である。一括編集、操作の取り消し、SHACL による検証、ライセンス分析、脆弱性分析は、このバージョンの範囲に入っていない。
+Version 0.1.0 can search, filter by type, change a property, create an Element, add a Relationship, delete an object, and write the result as JSON-LD or HTML. Bulk edit, undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
-## インストール
+The page can show its controls in English or Japanese. The language control changes only those controls. It does not change the SPDX document.
 
-実行には Node.js 22 以上が必要である。依存パッケージを入れたあとで、コマンドと埋め込みアプリをビルドする。
+## Install
+
+The command needs Node.js 22. `package.json` sets `engines.node` to `>=22`. Install the dependencies, then build the command and the embedded application.
 
 ```sh
 npm install
 npm run build
 ```
 
-ビルドのあとには `node dist/cli.js` で起動する。`package.json` の `bin` は、コマンド名 `spdx3tohtml` を `dist/cli.js` へ対応させる。パッケージへ含めるファイルは `dist`、`schema`、`README.md`、`LICENSE` である。テスト用の fixture は、このパッケージへ含めない。
+After the build, start it with `node dist/cli.js`. The `bin` entry in `package.json` maps the command name `spdx3tohtml` to `dist/cli.js`. The published package contains `dist`, `schema`, `README.md`, and `LICENSE`. The test fixtures are not part of that package.
 
-## 使い方
+## Use
 
-入力ファイルを渡すと、拡張子 `.json` または `.jsonld` を `.html` に替えたファイルをカレントディレクトリへ書く。ファイル名を省いた場合は標準入力を読む。このときの出力名は `spdx-workbench.html` になる。
+Pass an input file. The command writes a file in the current directory, replacing a `.json` or `.jsonld` suffix with `.html`. Omit the file name to read standard input. That path writes `spdx3tohtml.html`.
 
 ```sh
 node dist/cli.js fixtures/example13.spdx3.json
 node dist/cli.js fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-files"
 ```
 
-`-o -` を付けると、生成した HTML を標準出力へ書く。`--serve` を付けると、その HTML を `127.0.0.1` だけで配信する。配信を始めたあと、URL を 1 行で標準出力へ書く。
+`-o -` writes the HTML to standard output. `--serve` serves that HTML on `127.0.0.1` only. After the server starts, the command writes the URL as one line on standard output.
 
-ポートは `-p` で指定する。省略した場合のポートは 4173 である。`0` を指定した場合は、空いているポートを使う。`-h` は使い方を表示する。`-v` はバージョン `0.1.0` を表示する。`--serve` と `-o -` は同時に指定できない。
+`-p` sets the port. The default port is 4173. `0` asks the operating system for a free port. `-h` prints usage. `-v` prints version `0.1.0`. `--serve` and `-o -` cannot be used together.
 
-終了コードは、成功が 0、引数の誤りが 1、入力の誤りが 2、出力または配信の失敗が 3 である。入力が JSON でない場合と、`@graph` が配列でない場合は、HTML を作らない。このときは終了コード 2 で終わる。
+`--lang ja` or `--lang en` sets the language shown when the page opens. The default is `en`. The language control in the page can switch to the other language later.
 
-画面では、ノードのドラッグと、ホイールによる拡大と、背景のドラッグによる表示位置の移動ができる。表の見出しをクリックした場合は、並びが昇順と降順で切り替わる。詳細では文字列と数値と真偽値を入力できる。配列とオブジェクトは JSON として編集する。その JSON が壊れているあいだは、対象の Property を更新しない。
+Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-## 開発手順
+In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. Click a table heading to switch that column between ascending and descending order. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
 
-テストは、Node.js の組み込みランナーが TypeScript を直接実行する形である。`npm test` は実行の前にバンドルを作る。一方で `npm run build` は、そのバンドルに加えて型検査を行う。
+## Examples
+
+[examples/agl-base-files.en.html](examples/agl-base-files.en.html) is the AGL base-files document generated with `--lang en`. The page opens in English.
+
+[examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same document generated with `--lang ja`. The page opens in Japanese.
+
+Both files embed the same SPDX graph. The language control changes the interface text and leaves the graph as it was.
+
+## Develop
+
+The tests run on the TypeScript sources through the test runner built into Node.js. `npm test` builds the bundles before it runs them. `npm run build` builds those bundles and then typechecks the sources.
 
 ```sh
 npm test
@@ -46,8 +58,8 @@ npm run build
 node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html
 ```
 
-仕様は `docs/spec.md` に書いてある。実装する範囲と、このバージョンで作らない項目は `docs/implementation-plan.md` に書いてある。実データの入手元は `docs/sample-sources.md` に載っている。公式の例は `fixtures/example13.spdx3.json` で、AGL のパッケージ文書は `fixtures/agl-base-files.spdx.json` である。
+`docs/spec.md` is the specification. `docs/implementation-plan.md` records what this version builds and what it leaves out. `docs/sample-sources.md` records where the real sample came from. `fixtures/example13.spdx3.json` is the official example. `fixtures/agl-base-files.spdx.json` is the AGL package document.
 
-## ライセンス
+## License
 
-このソフトウェアは MIT License で配布する。著作権表示は Copyright (c) 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp> である。全文は `LICENSE` にある。
+This software is distributed under the MIT License. The copyright notice is Copyright (c) 2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>. The full text is in `LICENSE`.

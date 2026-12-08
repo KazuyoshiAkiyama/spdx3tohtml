@@ -1,177 +1,181 @@
-# SPDX Workbench 仕様書
+# spdx3tohtml specification
 
-SPDX Workbench は、SPDX 3 JSON-LD から閲覧と編集のアプリケーションと入力データとを一つの HTML ファイルに収めるツールである。ブラウザーでその HTML を開くと、サーバーも追加の取得もなしに SBOM を見て直せる。コマンド名を `spdx3tohtml`、実装言語を TypeScript とする。
+spdx3tohtml is a tool that puts a viewer, an editor, and one SPDX 3 JSON-LD document into a single HTML file. Opening that file in a browser shows and edits the SBOM with no server and no further fetch. The command name is `spdx3tohtml`. The implementation language is TypeScript.
 
-## 動機
+## Why the initial release is shaped this way
 
-SPDX 3 は、パッケージ、ファイル、ライセンス、脆弱性、ビルド、供給者のあいだの関係をグラフで表す。表計算ソフトへ移すと、Relationship と Element の参照が複数の表に分かれる。直したあとに JSON-LD へ戻すと、この戻りで欠落が起きる。この欠落を放置すると、未知の Property や拡張 Profile を壊さない編集手段が無い。正本を SPDX 3 JSON-LD のまま保った初期リリースでは、グラフと表の両方で読み書きする振る舞いを定める。
+SPDX 3 represents packages, files, licenses, vulnerabilities, builds, and suppliers as a graph. Moving that graph into a spreadsheet splits Relationship and Element references across several tables. Writing the edited tables back to JSON-LD drops data. An editor that keeps the SPDX 3 JSON-LD document as the source has to read and write the same graph from both a graph view and a table.
 
-## 扱う範囲
+## What the initial release does
 
-初期リリースは、企画書の受け入れ基準 1 から 10 を満たす。対象を、`@graph` 配列を持つ SPDX 3 JSON-LD とする。公式の例で `@context` に `https://spdx.org/rdf/3.0.1/spdx-context.jsonld` を置く。各オブジェクトが `type` を持つ。
+The initial release meets acceptance criteria 1 through 10 in `docs/plan.md`. It accepts SPDX 3 JSON-LD whose `@graph` is an array. The official example puts `https://spdx.org/rdf/3.0.1/spdx-context.jsonld` in `@context`. Each object has `type`.
 
-Element であるオブジェクトは `spdxId` も持つ。CreationInfo のように Element でないオブジェクトが `@id` を持つこともある。初期リリースでこの形を読む。
+An Element object also has `spdxId`. An object that is not an Element, such as CreationInfo, may have `@id`. The initial release reads both forms.
 
-初期リリースで利用者ができることは、次のとおりである。
+A person can do the following in the initial release.
 
-- SPDX 3 JSON-LD の全オブジェクトを保持する
-- グラフと表と詳細で閲覧する
-- 名前、識別子、型、その他の文字列 Property、および `type` で対象を限定する
-- Property の変更、追加、削除をする
-- Element を作成する
-- Relationship を追加してから削除もできる
-- 編集結果を SPDX 3 JSON-LD として保存する
-- 同梱した SPDX 3.0.1 JSON Schema で検証する
-- 単一 HTML を、ネットワークに繋がなくても開く
+- Keep every object from the SPDX 3 JSON-LD document.
+- Read the document as a graph, a table, and a detail inspector.
+- Limit the view by name, identifier, type, any other string property, and `type`.
+- Change, add, and delete a property.
+- Create an Element.
+- Add a Relationship, and delete an object.
+- Save the edit as SPDX 3 JSON-LD.
+- Validate the document with the bundled SPDX 3.0.1 JSON Schema.
+- Open the single HTML file with no network connection.
+- Switch the interface between English and Japanese without changing the SPDX document.
 
-Element の単体削除も初期リリースに含める。作成した Element を削除できないと、誤って追加したオブジェクトが文書に残るためである。削除は確認を経て行う。その Element を参照する Relationship は自動では削除しない。参照が残ることは画面に書く。
+Deleting one Element is part of the initial release. An Element that cannot be deleted would stay in the document after a mistaken add. Deletion asks for confirmation. A Relationship that refers to the Element is not deleted automatically. The page says when such a reference remains.
 
-## 扱わない範囲
+## What the initial release leaves out
 
-企画書の Phase 3 と Phase 4 は、この仕様の実装範囲に含めない。Phase 3 のうち JSON Schema 検証だけは、受け入れ基準 9 のため初期リリースへ繰り上げる。繰り上げないものは、2.5 次元表示、複合条件のフィルター、N-hop 探索、SHACL、参照整合性の一式、二つの文書の差分である。
+Phase 3 and Phase 4 of the plan are outside this specification, except JSON Schema validation. That validation is pulled into the initial release because acceptance criterion 9 requires it. The items that stay out are the 2.5-dimensional view, compound filters, N-hop search, SHACL, the full set of reference checks, and a diff of two documents.
 
-Phase 2 のうち、一括編集と Undo / Redo も初期リリースに含めない。表の列入替、CSV 出力、コピー＆ペースト、External Identifier 専用フォームも同様である。AI 連携、ライセンス分析、脆弱性分析、CI への組み込みも扱わない。
+Bulk edit and undo / redo from Phase 2 also stay out. So do column reordering, CSV export, copy and paste, and a form made only for External Identifier. AI integration, license analysis, vulnerability analysis, and CI integration stay out as well.
 
-`@graph` を持たない単一オブジェクトの JSON-LD は読まない。CLI はこの形を入力エラーとして拒否する。SPDX 2.x の tag-value と JSON も読まない。
+JSON-LD that is a single object with no `@graph` is not read. The command rejects that shape as bad input. SPDX 2.x tag-value and SPDX 2.x JSON are not read.
 
-## 設計
+## Design
 
-### 製品構成
+### Product
 
-配布物は Node.js で動く CLI `spdx3tohtml` と、その CLI が書く一つの HTML ファイルである。この HTML は、画面の構造と、画面の体裁と、アプリケーションと、入力した SPDX 3 JSON-LD とを同じファイルへ収める。
+The distributed pieces are the `spdx3tohtml` command, which runs on Node.js, and the one HTML file that the command writes. That file contains the page structure, the page style, the application, and the SPDX 3 JSON-LD document that was read.
 
-アプリケーションのコードと SBOM データは、同じファイルの中で script 要素を分ける。UI の選択状態や検証結果を、SPDX データへ書き戻さない。
+The application code and the SBOM data sit in separate `script` elements of the same file. The selection state and the validation result are not written back into the SPDX data. The interface language is page state of the same kind: changing it does not change the SPDX document.
 
-ランタイムは Node.js 22 以上とする。開発時テストを、Node.js 24 が TypeScript を直接実行できることに依存させる。ブラウザーでファイルを開いたページとして動かす。ビルド後の出力を ES2022 とする。
+The runtime is Node.js 22. `package.json` sets `engines.node` to `>=22`. The development tests depend on Node.js 24 running TypeScript directly. The page runs as a file opened in a browser. The build output is ES2022.
 
-### CLI
+### Command line
 
-起動形式は次である。
+The command line has this form.
 
 ```text
-spdx3tohtml [入力ファイル] [オプション]
+spdx3tohtml [input file] [options]
 ```
 
-入力ファイルを省略したときは標準入力を読む。標準入力が端末で、入力ファイルも無いときは、使い方を標準エラーへ書いて終了コード 1 で終わる。入力ファイルを二つ以上渡したときも終了コード 1 である。
+Omitting the input file reads standard input. When standard input is a terminal and no input file is given, the command writes usage to standard error and exits 1. Passing more than one input file also exits 1.
 
-オプションは次のとおりである。
+The options are as follows.
 
-- `-o`、`--output <パス>`。出力先である。`-` を指定したときは HTML を標準出力へ書く。省略したときは、入力ファイル名の拡張子 `.json` または `.jsonld` を `.html` に替えた名前をカレントディレクトリに書く。標準入力のときは `spdx-workbench.html` を書く。
-- `-t`、`--title <文字列>`。HTML の title である。省略したときは `SPDX Workbench` である。
-- `--serve`。出力した HTML を `127.0.0.1` だけで配信する。プロセスは配信を続けたまま残る。配信 URL を標準出力へ 1 行で書く。
-- `-p`、`--port <番号>`。`--serve` のポートである。省略したときは 4173 である。`0` を指定したときは OS が空きポートを選ぶ。
-- `-h`、`--help`。使い方を標準出力へ書いて終了コード 0 で終わる。
-- `-v`、`--version`。バージョンを標準出力へ書いて終了コード 0 で終わる。
+- `-o`, `--output <path>`. This is the output path. `-` writes the HTML to standard output. When the option is omitted, a `.json` or `.jsonld` suffix on the input file name is replaced with `.html`, and that name is written in the current directory. Standard input writes `spdx3tohtml.html`.
+- `-t`, `--title <text>`. This is the HTML title. The default is `spdx3tohtml`.
+- `--lang <ja|en>`. This is the language shown when the page opens. The default is `en`. The value selects a catalog of interface strings. It does not change the SPDX document that is embedded.
+- `--serve`. This serves the written HTML on `127.0.0.1` only. The process stays up to keep serving. The command writes the URL to standard output as one line.
+- `-p`, `--port <number>`. This is the port for `--serve`. The default is 4173. `0` lets the operating system pick a free port.
+- `-h`, `--help`. This writes usage to standard output and exits 0.
+- `-v`, `--version`. This writes the version to standard output and exits 0.
 
-終了コードは次のとおりである。
+The exit codes are as follows.
 
-- 0 は成功である。
-- 1 は引数エラーである。未知のオプションもここに含める。
-- 2 は入力エラーである。読めない、JSON でない、ルートがオブジェクトでない、`@graph` が配列でない、配列の要素がオブジェクトでない、のいずれかである。
-- 3 は出力または配信の失敗である。書き込みに失敗したときと、ポートが使用中のときが該当する。
+- 0 means success.
+- 1 means the arguments are wrong. An unknown option is included here. So is a `--lang` value other than `ja` or `en`.
+- 2 means the input is wrong. The file cannot be read, the text is not JSON, the root is not an object, `@graph` is not an array, or an element of that array is not an object.
+- 3 means writing or serving failed. A failed write and a port that is already in use both land here.
 
-想定した失敗は、標準エラーへ 1 行の説明を書く。スタックトレースは出さない。入力の検証に失敗したときは HTML を作らない。
+An expected failure writes one line of explanation to standard error. It does not write a stack trace. When input validation fails, the command writes no HTML.
 
-`--serve` は生成したファイルを `GET /` と `GET /index.html` だけで返す。それ以外のパスを 404 にする。レスポンスに `Content-Security-Policy` を付ける。値を HTML 内の meta 要素と同じにし、`default-src 'none'`、`style-src 'unsafe-inline'`、`script-src 'unsafe-inline'`、`connect-src 'none'` である。
+`--serve` returns the generated file only for `GET /` and `GET /index.html`. Any other path is 404. The response carries `Content-Security-Policy`. The value matches the `meta` element in the HTML: `default-src 'none'`, `style-src 'unsafe-inline'`, `script-src 'unsafe-inline'`, and `connect-src 'none'`.
 
-### 埋め込みアプリ
+### Embedded application
 
-画面は Graph View、Table View、Detail Inspector、検索とフィルタ、検証パネルで構成する。同じグラフモデルを参照する。編集を各領域へ反映する。
+The page is a graph view, a table view, a detail inspector, search and filters, and a validation panel. They share one graph model. An edit is shown in each region.
 
-Graph View は、Relationship 以外の `@graph` 要素をノードとする。Relationship を辺とする。辺の両端が文書内に無い Relationship を辺にしない。表と詳細には残す。
+The graph view draws every `@graph` element that is not a Relationship as a node. It draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector.
 
-グラフ操作は、ノードのドラッグ、ホイールによる拡大縮小、背景のドラッグによるパン、ノードと辺の選択である。レイアウトを force-directed（`cose`）、階層（`breadthfirst`）、放射（`concentric`）で切り替える。ノードの色を `type` の接頭辞で分ける。色の対応を `software_`、`security_`、ライセンス系、Agent 系、文書系、それ以外とする。辺には `relationshipType` をラベルとして描く。
+Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. The layout switches among force-directed (`cose`), hierarchy (`breadthfirst`), and radial (`concentric`). Node color follows the prefix of `type`. The groups are `software_`, `security_`, license types, agent types, document types, and everything else. An edge is labeled with `relationshipType`.
 
-Table View は、`@graph` の全要素を 1 枚の表に出す。列は `type`、識別子、`name`、`relationshipType` である。列見出しのクリックで昇順と降順を切り替える。`type` の選択と検索文字列で行を絞る。
+The table view puts every `@graph` element in one table. The columns are `type`, the identifier, `name`, and `relationshipType`. Clicking a column heading switches that column between ascending and descending order. A `type` choice and a search string limit the rows.
 
-検索は大文字と小文字を区別しない。各 Property の文字列、数値、真偽値を部分一致で見る。行の選択は Graph View と Detail Inspector の選択と一致する。フィルタ中のグラフは、一致したノードと、そのノードに接続する辺の両端を表示する。
+Search is case-insensitive. It looks for a partial match in the string, number, and boolean properties. The selected row is the same object as the selection in the graph view and the detail inspector. While a filter is active, the graph shows the matching nodes and both ends of each edge that touches one of those nodes.
 
-Detail Inspector は、選択したオブジェクトの全 Property を示す。文字列はテキスト入力、数値は数値入力、真偽値はチェックボックス、配列とオブジェクトは JSON テキストである。JSON テキストが壊れているあいだは、その Property を更新しない。
+The detail inspector shows every property of the selected object. A string uses a text field, a number uses a number field, a boolean uses a checkbox, and an array or an object uses JSON text. While that JSON text is invalid, the property is not updated.
 
-Property の追加は、名前と値で行う。値は文字列として保存する。利用者が JSON として解釈するよう指定したときだけ、値を JSON として保存する。`type`、`spdxId`、`@id` は削除ボタンを出さない。識別子を書き換えても、他のオブジェクトの参照文字列は自動では書き換えない。
+Adding a property takes a name and a value. The value is stored as a string. It is stored as JSON only when the person asks for that reading. `type`, `spdxId`, and `@id` have no delete button. Rewriting an identifier does not rewrite the reference strings in other objects.
 
-Element の作成は、`type`、任意の `name`、生成した `spdxId` を持つオブジェクトを `@graph` の末尾へ追加する。`type` は自由入力である。候補の選択は、この入力を埋めるだけである。これにより拡張 Profile の型名も作れる。文書内に CreationInfo があるときは、その `@id` を `creationInfo` へコピーする。無いときは `creationInfo` を追加せず、検証が欠落を報告する。
+Creating an Element appends an object to the end of `@graph`. The object has `type`, an optional `name`, and a generated `spdxId`. `type` is free text. Choosing a suggestion only fills that field, so a type name from an extension profile can be created too. When the document has a CreationInfo object, its `@id` is copied to `creationInfo`. When it has none, `creationInfo` is not added, and validation reports the gap.
 
-Relationship の作成は、`type` が `Relationship` のオブジェクトを追加する。`from` は識別子の文字列、`to` は識別子の配列、`relationshipType` はスキーマの列挙から選ぶ。削除は、選択中のオブジェクトを `@graph` から取り除く。
+Creating a Relationship appends an object whose `type` is `Relationship`. `from` is one identifier string, `to` is an array of identifier strings, and `relationshipType` is chosen from the enumeration in the schema. Deleting removes the selected object from `@graph`.
 
-検証パネルは、JSON Schema の失敗をリストする。各行はインスタンスパスとメッセージを持つ。パスが `/@graph/<番号>` で始まるときは、その番号のオブジェクトを選択できる。読み込み時に 1 回検証する。編集のあとも同じ検証を実行する。
+The validation panel lists JSON Schema failures. Each row has an instance path and a message. When the path starts with `/@graph/<number>`, that row can select the object at that index. The document is validated once when it loads, and again after each edit.
 
-保存は JSON-LD と HTML の二つである。JSON-LD のダウンロードは、グラフモデルを直列化した文字列をファイルにする。HTML のダウンロードは、ページ内の SPDX 用 script を直列化結果で置き換えたページ全体をファイルにする。置き換えには、CLI と同じエスケープを使う。
+Saving writes either JSON-LD or HTML. The JSON-LD download is the serialized graph model. The HTML download is the whole page with the SPDX `script` replaced by that serialization. The replacement uses the same escaping as the command. The saved HTML opens in the language that was on screen, and the embedded SPDX document is the document that was on screen, unchanged by the language.
 
-### グラフモデル
+Every interface string comes from an English catalog or a Japanese catalog. A language control on the page switches catalogs. The switch replaces the visible labels and leaves the SPDX document byte-for-byte as it was. `--lang` chooses the catalog used when the page opens. The default catalog is English.
 
-内部モデルは、パースした JSON オブジェクトをそのまま並べた配列である。型付きの Property リストへ分解してから再構成しない。分解すると、未知のキーと拡張 Profile の形を除去するためである。
+### Graph model
 
-識別子は、`spdxId` が文字列ならその値で、無ければ `@id` が文字列ならその値である。どちらも無いオブジェクトも配列には残す。同じ識別子が複数あっても、片方を除外しない。
+The internal model is the array of JSON objects produced by parsing. It is not split into a typed property list and rebuilt. That split would drop unknown keys and the shape of an extension profile.
 
-Relationship であるかは、`type` が文字列 `Relationship` であるか、文字列が `Relationship` で終わるかで決める。`type` が配列のときは、要素のいずれかがこの条件を満たせば Relationship である。`relationshipType` というキーがあるだけでは Relationship にしない。
+The identifier is `spdxId` when that value is a string. Otherwise it is `@id` when that value is a string. An object with neither identifier stays in the array. Duplicate identifiers are both kept.
 
-辺の端は、`from` と `to` から読む。値が文字列ならその 1 件で、文字列の配列ならその全部である。直列化のとき、利用者が作った Relationship は `from` を文字列、`to` を配列にする。入力が持っていた `from` と `to` の形は、その Property を編集しない限り変えない。
+An object is a Relationship when `type` is the string `Relationship`, or when a string type ends with `Relationship`. When `type` is an array, the object is a Relationship if any element meets that test. A key named `relationshipType` does not by itself make an object a Relationship.
 
-編集関数は、文書を破壊せずコピーした文書を返す。変更したオブジェクトだけをコピーする。他のキーは同じ順序で写す。オブジェクトの原型は `Object.create(null)` とする。`__proto__` というキーが原型を汚さないようにするためである。
+The ends of an edge are read from `from` and `to`. A string is one end. An array of strings is all of those ends. When a Relationship is serialized after the person created it, `from` is a string and `to` is an array. The `from` and `to` shape of an input object is left as it was until that property is edited.
 
-### JSON-LD の読み書き
+Edit functions return a copied document and do not mutate the input. Only the changed object is copied. The other keys are copied in the same order. The prototype of an object is `Object.create(null)`, so a key named `__proto__` cannot pollute the prototype.
 
-読み込みは JSON としてパースする。JSON-LD の展開やコンパクションはしない。SPDX 3 JSON は JSON-LD の部分集合である。この形式の公式の直列化は `type` と `spdxId` を使う。汎用の JSON-LD 展開は、これらのキーを IRI へ書き換えることがある。この展開では、未知の Property の字句も保ちにくい。
+### Reading and writing JSON-LD
 
-`@context` の値は、文字列でも配列でもオブジェクトでも、入力の値のまま保持する。この URL へはアクセスしない。`@context` と `@graph` 以外のルートキーも保持する。直列化のとき、これらのキーは入力と同じ順で戻す。`@graph` の順序も入力と同じである。
+Reading parses the text as JSON. It does not expand or compact JSON-LD. SPDX 3 JSON is a subset of JSON-LD. The official serialization of this format uses `type` and `spdxId`. A general JSON-LD expansion can rewrite those keys as IRIs, and it is a poor way to keep the spelling of an unknown property.
 
-直列化は、空白を 2 字下げの JSON にする。数値の表記が `1.0` から `1` へ変わることはある。キーの欠落はしない。重複キーは JSON のパース規則に従う。このとき後ろの値だけが残る。
+The value of `@context` is kept as it arrived, whether it is a string, an array, or an object. The URL is not fetched. Root keys other than `@context` and `@graph` are kept. Serialization writes those keys back in the input order. The order of `@graph` is also the input order.
 
-検証は、直列化したオブジェクトを Ajv の 2020-12 実装へ渡す。スキーマは `https://spdx.org/schema/3.0.1/spdx-json-schema.json` を改変せず同梱したものである。未知の Property はスキーマ上は失敗である。ただしモデル上はこの Property が残る。検証の失敗は保存を妨げない。利用者は失敗を見たうえで JSON-LD を書き出せる。
+Serialization is JSON indented by two spaces. A number written as `1.0` may come back as `1`. No key is dropped. Duplicate keys follow JSON parse rules, so only the later value remains.
 
-### 技術選定
+Validation passes the serialized object to the Ajv 2020-12 implementation. The schema is `https://spdx.org/schema/3.0.1/spdx-json-schema.json`, bundled without changes. An unknown property fails the schema and remains in the model. A validation failure does not block saving. The person can read the failure and still write JSON-LD.
 
-CLI と埋め込みアプリは、どちらも TypeScript の ESM で書く。引数解析に `node:util` の `parseArgs` を使う。配信に `node:http` を使う。画面ライブラリを使わない。DOM API と `textContent` で描画する。
+### Technology choices
 
-単一 HTML 化は esbuild で行う。アプリはこのバンドルでブラウザー向け IIFE になる。CSS も別ファイルへのバンドルである。CLI が両方を template へ文字列として埋める。実行時に CDN やパッケージの URL を参照しない。
+The command and the embedded application are both TypeScript ESM. Arguments are parsed with `parseArgs` from `node:util`. Serving uses `node:http`. There is no UI framework. The page is drawn with the DOM API and `textContent`.
 
-グラフ描画は Cytoscape.js とする。`cose`、`breadthfirst`、`concentric` を本体だけで使える。これらのレイアウトはファイルとして同梱できる。表はこのアプリ自前の HTML の table である。JSON Schema 検証はこのアプリでは Ajv 8 の `ajv/dist/2020` である。テストは Node.js 組み込みの `node:test` である。
+The single HTML file is produced with esbuild. The application becomes a browser IIFE in that bundle. The CSS is a separate bundle. The command inserts both into the page as strings. The page does not refer to a CDN or a package URL at run time.
 
-Hono は採用しない。詳細は代替案に書く。
+The graph is drawn with Cytoscape.js. `cose`, `breadthfirst`, and `concentric` work from the library alone, and those layouts can be shipped inside the file. The table is an HTML table built by this application. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
 
-### セキュリティ
+Hono is not used. The alternatives section records why.
 
-SBOM は信頼できない入力として扱う。この文字列を HTML として解釈しない。画面へ出す値は `textContent`、入力要素の `value`、チェックボックスの `checked` に限る。`innerHTML` と `insertAdjacentHTML` と `document.write` は、アプリケーションのソースでは使わない。
+### Security
 
-JSON を `application/ld+json` の script へ埋めるときは、`JSON.stringify` の結果に対して文字を置き換える。`<` は `\u003c`、`>` は `\u003e`、`&` は `\u0026`、U+2028 は `\u2028`、U+2029 は `\u2029` である。`</script>` という文字の並びが script 要素を閉じないようにするためである。アプリケーションの JavaScript と CSS は、`</` を `<\/` に置き換えてから埋める。title は `&`、`<`、`>`、`"` を文字参照にする。
+An SBOM is untrusted input. Its strings are not interpreted as HTML. A value shown on the page goes through `textContent`, the `value` of an input, or the `checked` state of a checkbox. The application source does not use `innerHTML`, `insertAdjacentHTML`, or `document.write`.
 
-生成した HTML の要素が、`http:` または `https:` の `src` や `href` を持つことは禁止する。SPDX データ内部の URL はデータである。リンクとしては、この URL を出力しない。`@context` や外部識別子への自動取得もしない。CSP の `connect-src 'none'` が、ページからの接続を拒む。
+When JSON is placed in an `application/ld+json` script, characters in the `JSON.stringify` result are replaced. `<` becomes `\u003c`, `>` becomes `\u003e`, `&` becomes `\u0026`, U+2028 becomes `\u2028`, and U+2029 becomes `\u2029`. The replacement stops the character sequence `</script>` from closing the script element. The application JavaScript and CSS replace `</` with `<\/` before they are inserted. The title turns `&`, `<`, `>`, and `"` into character references.
 
-## 代替案
+An element of the generated HTML must not have an `http:` or `https:` `src` or `href`. A URL inside the SPDX data is data. It is not written as a link. `@context` and external identifiers are not fetched. The CSP `connect-src 'none'` refuses connections from the page.
 
-プレビューサーバーに Hono 5.0.0 を使う案を検討した。npm の `latest` は 5.0.0 である。このバージョンのパッケージは ESM 専用である。Node.js 22.12 以上を要求する。静的ファイルは `@hono/node-server` の `serveStatic` で配信できる。
+## Alternatives
 
-初期リリースの `--serve` は、生成済みの HTML を 1 パスで返すだけである。ルータもミドルウェアも要らない。`node:http` で同じことができる。
+Using Hono 5.0.0 as the preview server was considered. npm reported 5.0.0 as the version published under the `latest` dist-tag. That package is ESM-only and requires Node.js 22.12. Static files can be served with `serveStatic` from `@hono/node-server`.
 
-公開されたばかりのメジャーバージョンを、このパスのためだけに依存へ追加しない。埋め込みアプリは、サーバーが無いファイルページで動く必要がある。このページへ Hono を同梱する理由も無い。
+`--serve` in the initial release returns one generated HTML document for one path. It needs no router and no middleware. `node:http` does the same work.
 
-配信が複数パスや WebSocket を持つようになったときに、改めて Hono を検討する。
+Hono 5.0.0 is a new major version, and it is not added as a dependency for this path alone. The embedded application has to run as a file page with no server. There is no reason to bundle Hono into that page.
 
-JSON-LD 処理に jsonld.js を使う案は採らなかった。展開はキーを IRI へ変えることがある。未知の Property を同じ字句で戻す保証は、この展開では弱い。ブラウザー向けの単一ファイルへバンドルするとき、Node.js 向けの依存も引きやすい。初期リリースの読み書きは JSON の構造に対して行う。
+Hono can be considered again if serving grows to several paths or to WebSocket. That condition is not met by the initial release.
 
-表に Tabulator を使う案は採らなかった。受け入れ基準が求めるのはリスト、ソート、検索、フィルタである。Tabulator の描画はセルを HTML として組むパスを持つ。このパスは、信頼できない SBOM を `textContent` に閉じ込める方針と衝突する。列の入替や CSV が範囲に入ったときに再検討する。
+Using jsonld.js for JSON-LD processing was rejected. Expansion can turn keys into IRIs, and that expansion is a weak guarantee that an unknown property comes back with the same spelling. A browser bundle of that library also tends to pull in Node.js dependencies. The initial release reads and writes the JSON structure.
 
-画面に Preact のような仮想 DOM を使う案は採らなかった。Cytoscape は命令的な API である。仮想 DOM は、この API の外側の更新を楽にしない。描画を DOM API に限った方が、HTML 注入のパスをコード上で追える。
+Using Tabulator for the table was rejected. The acceptance criteria ask for a list, sorting, search, and a filter. Tabulator has a path that builds cells as HTML. That path conflicts with keeping an untrusted SBOM in `textContent`. Column reordering and CSV can prompt another look when they are in scope.
 
-単一ファイル化に Vite と vite-plugin-singlefile を使う案は採らなかった。エントリは CLI とアプリの二つで、esbuild の呼び出し二つで足りる。開発サーバーは `--serve` が担う。
+Using a virtual DOM such as Preact was rejected. Cytoscape has an imperative API. A virtual DOM does not make the updates outside that API easier. Limiting drawing to the DOM API keeps the HTML-injection path visible in the source.
 
-2.5 次元表示の Three.js は、Phase 3 の候補として残す。初期リリースのグラフは Cytoscape.js の 2 次元レイアウトだけである。
+Using Vite and vite-plugin-singlefile to make the single file was rejected. There are two entries, the command and the application, and two esbuild calls are enough. `--serve` is the development server.
 
-## 決めていないこと
+Three.js for a 2.5-dimensional view stays a Phase 3 candidate. The graph in the initial release uses only the two-dimensional layouts in Cytoscape.js.
 
-SHACL 検証のエンジンは選んでいない。JSON Schema は構造を見、SHACL は意味を見る、という分担は企画書のとおりである。エンジンの同梱方法は、Phase 3 の実装時に決める。
+## Open questions
 
-Undo の履歴をメモリだけに置くか、HTML へ別 script として持つかは決めていない。初期リリースは履歴を持たない。SPDX データへ履歴を混ぜない、という制約だけを先に固定する。
+The SHACL engine is not chosen. JSON Schema looks at structure and SHACL looks at meaning, which is the split in the plan. How the engine is bundled is decided when Phase 3 is implemented.
 
-SPDX 3.1 のスキーマへいつ切り替えるかは決めていない。同梱するのは 3.0.1 のスキーマである。3.0.1 の `@context` を持つ公式例が、このスキーマで成功することを確認したうえで固定した。
+Whether undo history lives only in memory, or in a separate script in the HTML, is not decided. The initial release has no history. The constraint that is fixed now is that history is not mixed into the SPDX data.
 
-## 出典
+When to switch the bundled schema to SPDX 3.1 is not decided. The bundled schema is 3.0.1. It was fixed after the official example, which uses the 3.0.1 `@context`, validated against that schema.
 
-スキーマの取得元は [SPDX 3.0.1 JSON Schema](https://spdx.org/schema/3.0.1/spdx-json-schema.json) である。SPDX 仕様の許諾は Community Specification License 1.0 と、それに先立つ部分についての CC-BY-3.0 である。ファイルは改変していない。
+## Sources
 
-テスト用の公式例の取得元は [spdx-examples の example13.spdx3.json](https://github.com/spdx/spdx-examples/blob/master/software/example13/spdx3.0/example13.spdx3.json) である。このリポジトリの COPYING は GPL-3.0 である。当該ファイルはテスト入力である。CLI の配布物へは、このファイルをリンクしない。
+The schema comes from the [SPDX 3.0.1 JSON Schema](https://spdx.org/schema/3.0.1/spdx-json-schema.json). The SPDX specification is licensed under the Community Specification License 1.0, and the earlier part under CC-BY-3.0. The file was not modified.
 
-直列化の説明は [SPDX Specification の Model and serializations](https://spdx.github.io/spdx-spec/v3.1-dev/serializations/) を読んだ。`@graph` と `type` と `spdxId` の対応は、このページと上記の公式例で照合した。
+The official example used in tests comes from [example13.spdx3.json in spdx-examples](https://github.com/spdx/spdx-examples/blob/master/software/example13/spdx3.0/example13.spdx3.json). The COPYING file of that repository is GPL-3.0. The example is a test input. The distributed command does not link that file.
 
-Hono 5.0.0 の公開事実は [npm の hono](https://www.npmjs.com/package/hono) と [Hono v5 移行ガイド](https://hono.dev/docs/guides/migrating-to-v5) で確認した。
+The serialization description was read from [Model and serializations in the SPDX Specification](https://spdx.github.io/spdx-spec/v3.1-dev/serializations/). The correspondence of `@graph`, `type`, and `spdxId` was checked against that page and the official example above.
+
+The publication of Hono 5.0.0 was checked on [hono on npm](https://www.npmjs.com/package/hono) and in the [Hono v5 migration guide](https://hono.dev/docs/guides/migrating-to-v5).

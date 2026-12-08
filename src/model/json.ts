@@ -7,7 +7,7 @@ export interface JsonObject {
 export function bareObject(): JsonObject {
   const value: unknown = Object.create(null);
   if (!isBareObject(value)) {
-    throw new Error('空のオブジェクトを作れません');
+    throw new Error('Cannot create an empty object');
   }
   return value;
 }
@@ -33,9 +33,9 @@ export function parseJsonValue(text: string): Json {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new Error('JSON として読めません');
+    throw new Error('The text is not JSON');
   }
-  if (!isJson(value)) throw new Error('JSON として読めません');
+  if (!isJson(value)) throw new Error('The text is not JSON');
   return cloneJson(value);
 }
 

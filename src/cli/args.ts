@@ -1,5 +1,9 @@
 import { parseArgs } from 'node:util';
 import { basename, isAbsolute, join } from 'node:path';
+import type { Lang } from '../html/page.ts';
+
+export const DEFAULT_TITLE = 'spdx3tohtml';
+export const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
 
 export type ParsedCli =
   | { kind: 'help' }
@@ -10,6 +14,7 @@ export type ParsedCli =
     input: string | null;
     output: string | null;
     title: string;
+    lang: Lang;
     serve: boolean;
     port: number;
   };
@@ -19,6 +24,7 @@ export function parseCli(argv: string[]): ParsedCli {
     values: {
       output?: string;
       title: string;
+      lang: string;
       serve: boolean;
       port: string;
       help: boolean;
@@ -33,7 +39,8 @@ export function parseCli(argv: string[]): ParsedCli {
       strict: true,
       options: {
         output: { type: 'string', short: 'o' },
-        title: { type: 'string', short: 't', default: 'SPDX Workbench' },
+        title: { type: 'string', short: 't', default: DEFAULT_TITLE },
+        lang: { type: 'string', default: 'en' },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -41,19 +48,22 @@ export function parseCli(argv: string[]): ParsedCli {
       },
     });
   } catch {
-    return { kind: 'error', message: '未知のオプションです' };
+    return { kind: 'error', message: 'Unknown option' };
   }
 
   if (parsed.values.help) return { kind: 'help' };
   if (parsed.values.version) return { kind: 'version' };
+
+  const lang = parseLang(parsed.values.lang);
+  if (lang === null) return { kind: 'error', message: 'Invalid language. Use ja or en.' };
   if (parsed.positionals.length > 1) {
-    return { kind: 'error', message: '入力ファイルは1つだけ指定できます' };
+    return { kind: 'error', message: 'Specify only one input file' };
   }
 
   const port = parsePort(parsed.values.port);
-  if (port === null) return { kind: 'error', message: 'ポート番号が不正です' };
+  if (port === null) return { kind: 'error', message: 'Invalid port number' };
   if (parsed.values.serve && parsed.values.output === '-') {
-    return { kind: 'error', message: '--serve では -o - を使えません' };
+    return { kind: 'error', message: '--serve cannot be used with -o -' };
   }
 
   return {
@@ -61,6 +71,7 @@ export function parseCli(argv: string[]): ParsedCli {
     input: parsed.positionals[0] ?? null,
     output: parsed.values.output ?? null,
     title: parsed.values.title,
+    lang,
     serve: parsed.values.serve,
     port,
   };
@@ -76,8 +87,13 @@ export function resolveInput(cwd: string, input: string): string {
   return isAbsolute(input) ? input : join(cwd, input);
 }
 
+function parseLang(value: string): Lang | null {
+  if (value === 'en' || value === 'ja') return value;
+  return null;
+}
+
 function defaultOutputName(input: string | null): string {
-  if (input === null) return 'spdx-workbench.html';
+  if (input === null) return STDIN_OUTPUT_NAME;
   const base = basename(input);
   if (base.endsWith('.jsonld')) return `${base.slice(0, -'.jsonld'.length)}.html`;
   if (base.endsWith('.json')) return `${base.slice(0, -'.json'.length)}.html`;

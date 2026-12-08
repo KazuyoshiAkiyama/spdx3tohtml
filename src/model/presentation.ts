@@ -77,21 +77,17 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphEleme
   return { nodes, edges };
 }
 
-export function deleteMessage(doc: SpdxDocument, index: number): string {
+export function relationshipReferences(doc: SpdxDocument, index: number): number {
   const obj = graphOf(doc)[index];
   const id = obj ? elementId(obj) : undefined;
+  if (!id) return 0;
   let refs = 0;
-  if (id) {
-    for (const item of graphOf(doc)) {
-      if (!isRelationship(item) || item === obj) continue;
-      const ends = endpoints(item);
-      if (ends.from.includes(id) || ends.to.includes(id)) refs += 1;
-    }
+  for (const item of graphOf(doc)) {
+    if (!isRelationship(item) || item === obj) continue;
+    const ends = endpoints(item);
+    if (ends.from.includes(id) || ends.to.includes(id)) refs += 1;
   }
-  if (refs > 0) {
-    return `このオブジェクトを削除します。参照している Relationship が ${refs} 件残ります。`;
-  }
-  return 'このオブジェクトを削除します。';
+  return refs;
 }
 
 export function nodeLabel(obj: JsonObject): string {
