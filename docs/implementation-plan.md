@@ -1,6 +1,6 @@
 # SPDX Workbench 実装計画
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** SPDX 3 JSON-LD を、グラフと表と詳細で閲覧・編集でき、JSON Schema 検証と JSON-LD 再出力ができる自己完結 HTML にする CLI `spdx3tohtml` を初期リリースとして実装する。
 
@@ -73,27 +73,27 @@
   - `relationshipTypeValues(): string[]`
   - `typeFamily(type: string): 'software' | 'security' | 'license' | 'agent' | 'document' | 'other'`
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: 失敗するテストを書く**
 
 公式例と AGL fixture のラウンドトリップ、`__proto__`、端点の形の保持、検索 `fstab` がファイルとパッケージと 1 本の辺だけを残すこと、スキーマ検証が両方の fixture で空になること、をテストにする。
 
-- [ ] **Step 2: テストを実行して失敗を確認する**
+- [x] **Step 2: テストを実行して失敗を確認する**
 
 Run: `node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts`
 
 Expected: FAIL（モジュールが未定義）
 
-- [ ] **Step 3: モデルを実装する**
+- [x] **Step 3: モデルを実装する**
 
 Relationship は `type` が文字列 `Relationship` であるか、文字列が `Relationship` で終わるかで判定する。配列のときは要素のいずれかが条件を満たせば Relationship である。フィルタのグラフは、一致した非 Relationship を種にし、その種に触れる辺の両端を加える。種の集合は辺を足している途中で更新しない。
 
-- [ ] **Step 4: テストが成功することを確認する**
+- [x] **Step 4: テストが成功することを確認する**
 
 Run: `node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts`
 
 Expected: PASS
 
-- [ ] **Step 5: コミットする**
+- [x] **Step 5: コミットする**
 
 ```bash
 git commit -m "feat: keep SPDX documents as raw JSON objects"
@@ -115,27 +115,27 @@ git commit -m "feat: keep SPDX documents as raw JSON objects"
 
 終了コードは仕様書のとおり 0、1、2、3 である。省略時の出力名は、入力のベース名の末尾 `.json` または `.jsonld` を `.html` に替えたものをカレントディレクトリに置く。標準入力のときは `spdx-workbench.html` である。どちらでもない名前には `.html` を足す。
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: 失敗するテストを書く**
 
 `</script>` と U+2028 を含む名前が script を壊さないこと、title の `<` が文字参照になること、`http:` の `src` と `href` が無いこと、終了コード、`--serve` の CSP と 404、をテストにする。
 
-- [ ] **Step 2: テストを実行して失敗を確認する**
+- [x] **Step 2: テストを実行して失敗を確認する**
 
 Run: `node --test test/page.test.ts test/cli.test.ts`
 
 Expected: FAIL
 
-- [ ] **Step 3: ページ生成と CLI を実装する**
+- [x] **Step 3: ページ生成と CLI を実装する**
 
 配信は `GET /` と `GET /index.html` だけを 200 にし、それ以外を 404 にする。レスポンスの CSP は meta 要素と同じ文字列である。
 
-- [ ] **Step 4: テストが成功することを確認する**
+- [x] **Step 4: テストが成功することを確認する**
 
 Run: `node --test test/page.test.ts test/cli.test.ts`
 
 Expected: PASS
 
-- [ ] **Step 5: コミットする**
+- [x] **Step 5: コミットする**
 
 ```bash
 git commit -m "feat: embed a SPDX document in one HTML file"
@@ -153,27 +153,27 @@ git commit -m "feat: embed a SPDX document in one HTML file"
 
 画面は Graph View、Table View、Detail Inspector、検索と型フィルタ、検証パネルである。表の列は `type`、識別子、`name`、`relationshipType` である。レイアウトは `cose`、`breadthfirst`、`concentric` である。Property の追加は既定で文字列であり、JSON として保存する指定があるときだけ `JSON.parse` する。壊れた JSON ではその Property を更新しない。`type`、`spdxId`、`@id` に削除ボタンを出さない。削除の前に確認し、参照する Relationship が残ることを画面に書く。
 
-- [ ] **Step 1: 失敗するテストを書く**
+- [x] **Step 1: 失敗するテストを書く**
 
 AGL fixture をマウントし、表にパッケージ名が出ること、検索で行が減ること、名前の変更が文書へ戻り、拡張キーが残ること、検証の失敗行から選択できること、をテストにする。グラフの装着はテストから差し替え、Cytoscape へ渡す要素の件数を確認する。
 
-- [ ] **Step 2: テストを実行して失敗を確認する**
+- [x] **Step 2: テストを実行して失敗を確認する**
 
 Run: `node --test test/view.test.ts`
 
 Expected: FAIL
 
-- [ ] **Step 3: 画面を実装する**
+- [x] **Step 3: 画面を実装する**
 
 描画は `textContent`、`value`、`checked` に限る。HTML の保存は、起動時に読んだ CSS と JavaScript と、直列化した文書とで `renderPage` を再度呼ぶ。
 
-- [ ] **Step 4: テストが成功することを確認する**
+- [x] **Step 4: テストが成功することを確認する**
 
 Run: `npm test`
 
 Expected: PASS
 
-- [ ] **Step 5: コミットする**
+- [x] **Step 5: コミットする**
 
 ```bash
 git commit -m "feat: browse and edit the embedded SPDX graph"
@@ -185,17 +185,17 @@ git commit -m "feat: browse and edit the embedded SPDX graph"
 - Create: `README.md`
 - Modify: `package.json` の `bin` と scripts
 
-- [ ] **Step 1: README を書く**
+- [x] **Step 1: README を書く**
 
 概要、インストール、使い方、開発手順、ライセンスを書く。
 
-- [ ] **Step 2: ビルドとテストとサンプル生成を確認する**
+- [x] **Step 2: ビルドとテストとサンプル生成を確認する**
 
 Run: `npm run build`、`npm test`、`node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html`、`node dist/cli.js fixtures/agl-base-files.spdx.json -o /tmp/agl.html`
 
 Expected: ビルド成功、テスト全件成功、両方の HTML ができる。
 
-- [ ] **Step 3: コミットする**
+- [x] **Step 3: コミットする**
 
 ```bash
 git commit -m "docs: describe install and CLI usage"
