@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  DocumentError,
+  elementId,
+  endpoints,
+  graphOf,
+  isRelationship,
+  parseDocument,
+  serializeDocument,
+} from '../src/model/document.ts';
+import { isJsonObject } from '../src/model/json.ts';
+import { fixture } from './fixture.ts';
+
+describe('parseDocument', () => {
+  it('keeps every AGL object, the context, and relationship shapes', () => {
+    const original = JSON.parse(fixture('agl-base-files.spdx.json')) as {
+      '@context': string;
+      '@graph': unknown[];
+    };
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const again = parseDocument(serializeDocument(doc));
+
+    assert.equal(again.root['@context'], original['@context']);
+    assert.equal(graphOf(again).length, original['@graph'].length);
+    assert.deepEqual(graphOf(again), graphOf(doc));
+
+    const contains = graphOf(doc).find((obj) => obj['relationshipType'] === 'contains');
+    assert.ok(contains);
+    assert.equal(typeof contains['from'], 'string');
+    assert.ok(Array.isArray(contains['to']));
+    assert.equal((contains['to'] as unknown[]).length, 12);
+
+    const scoped = graphOf(doc).find((obj) => obj['type'] === 'LifecycleScopedRelationship');
+    assert.ok(scoped);
+    assert.equal(scoped['scope'], 'build');
+    assert.ok(Array.isArray(scoped['extension']));
+  });
+
+  it('round-trips the official example without dropping elements', () => {
+    const original = JSON.parse(fixture('example13.spdx3.json')) as { '@graph': unknown[] };
+    const doc = parseDocument(fixture('example13.spdx3.json'));
+    const again = parseDocument(serializeDocument(doc));
+    assert.equal(graphOf(again).length, original['@graph'].length);
+    assert.deepEqual(graphOf(again), graphOf(doc));
+  });
+
+  it('keeps a __proto__ key without polluting Object.prototype', () => {
+    const doc = parseDocument(`{
+      "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+      "@graph": [{
+        "type": "software_Package",
+        "spdxId": "urn:a",
+        "__proto__": { "polluted": true },
+        "name": "n"
+      }]
+    }`);
+    const obj = graphOf(doc)[0];
+    assert.ok(obj);
+    assert.equal(Object.getPrototypeOf(obj), null);
+    assert.equal(Object.getPrototypeOf({}).polluted, undefined);
+    const stored = obj['__proto__'];
+    assert.ok(isJsonObject(stored));
+    assert.equal(Object.getPrototypeOf(stored), null);
+    assert.equal(stored['polluted'], true);
+    assert.equal(obj['name'], 'n');
+  });
+
+  it('preserves an array from and a string to when another property changes', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [{
+        type: 'Relationship',
+        spdxId: 'urn:r',
+        from: ['urn:a', 'urn:b'],
+        to: 'urn:c',
+        relationshipType: 'other',
+      }],
+    }));
+    assert.deepEqual(endpoints(graphOf(doc)[0]!), { from: ['urn:a', 'urn:b'], to: ['urn:c'] });
+  });
+
+  it('rejects documents that are not a graph', () => {
+    assert.throws(() => parseDocument('['), DocumentError);
+    assert.throws(() => parseDocument('[]'), DocumentError);
+    assert.throws(() => parseDocument('{"type":"software_Package"}'), DocumentError);
+    assert.throws(() => parseDocument('{"@graph":[1]}'), DocumentError);
+  });
+
+  it('treats only type values ending in Relationship as relationships', () => {
+    const relationship = { type: 'Relationship' };
+    const scoped = { type: 'LifecycleScopedRelationship' };
+    const mixed = { type: ['Annotation', 'Relationship'] };
+    const named = { type: 'software_Package', relationshipType: 'contains' };
+    assert.equal(isRelationship(relationship), true);
+    assert.equal(isRelationship(scoped), true);
+    assert.equal(isRelationship(mixed), true);
+    assert.equal(isRelationship(named), false);
+    assert.equal(elementId({ spdxId: 'urn:s', '@id': 'urn:other' }), 'urn:s');
+    assert.equal(elementId({ '@id': '_:creationinfo' }), '_:creationinfo');
+    assert.equal(elementId({ name: 'none' }), undefined);
+  });
+});

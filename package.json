@@ -1,0 +1,23 @@
+{
+  "name": "spdx3tohtml",
+  "version": "0.1.0",
+  "description": "SPDX 3 JSON-LD を、閲覧と編集のできる自己完結 HTML にする",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "cytoscape": "^3.35.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
+    "typescript": "^7.0.2"
+  }
+}
