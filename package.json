@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts"
+    "test": "node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts test/page.test.ts test/cli.test.ts"
   },
   "dependencies": {
     "ajv": "^8.20.0",

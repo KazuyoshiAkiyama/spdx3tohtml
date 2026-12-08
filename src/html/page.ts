@@ -1,0 +1,22 @@
+import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
+
+export const CONTENT_SECURITY_POLICY =
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'";
+
+export function renderPage(input: { title: string; css: string; js: string; documentJson: string }): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${escapeHtmlText(input.title)}</title>
+<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
+<style>${escapeEmbeddedSource(input.css)}</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="application/ld+json" id="spdx-data">${escapeJsonForScript(input.documentJson)}</script>
+<script id="app-script">${escapeEmbeddedSource(input.js)}</script>
+</body>
+</html>
+`;
+}

@@ -1,0 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { run } from './run.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const controller = new AbortController();
+process.on('SIGINT', () => controller.abort());
+process.on('SIGTERM', () => controller.abort());
+
+try {
+  const code = await run(process.argv.slice(2), {
+    stdin: process.stdin,
+    stdout: process.stdout,
+    stderr: process.stderr,
+    cwd: process.cwd(),
+    stdinIsTTY: Boolean(process.stdin.isTTY),
+    signal: controller.signal,
+  }, {
+    css: readFileSync(join(here, 'app.css'), 'utf8'),
+    js: readFileSync(join(here, 'app.js'), 'utf8'),
+  });
+  process.exitCode = code;
+} catch (error) {
+  const message = error instanceof Error ? error.message : '予期しない失敗';
+  process.stderr.write(`${message}\n`);
+  process.exitCode = 3;
+}
