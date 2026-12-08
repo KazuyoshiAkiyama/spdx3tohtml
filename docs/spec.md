@@ -80,7 +80,7 @@ An expected failure writes one line of explanation to standard error. It does no
 
 The page is a graph view, a table view, a detail inspector, search and filters, and a validation panel. They share one graph model. An edit is shown in each region.
 
-The human view is the default. It draws every `@graph` element that is not a Relationship as a node, and it draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector. The pure graph view draws every element, including each Relationship and each CreationInfo, and an id with no element is a terminal that the inspector does not edit.
+The human view is the default. It draws every `@graph` element that is not a Relationship as a node, and it draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector. The pure graph view draws every element, including each Relationship and each CreationInfo, and an id with no element is a terminal that the inspector does not edit. Switching the Human and Graph controls keeps the document and the selection when that object is still drawn.
 
 The SpdxDocument element is one of those nodes. The hierarchy layout places it at the top left when the document contains one. A `creationInfo` property on the SpdxDocument is drawn as a dashed provenance edge to the CreationInfo element it names. Other elements keep that property in the property card and in drill-down, because the same property is present on nearly every element. CreationInfo uses the other type color.
 

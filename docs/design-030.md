@@ -1,24 +1,30 @@
 # Graph design for 0.3.0
 
-This document defines the 0.3.0 graph. The human view is the default. The pure graph view is the faithful second canvas. Both views edit the same document. A switch keeps the document, the edits, and the selection when that object is still drawn.
+spdx3tohtml 0.3.0 has two graph modes, and both of them view and edit one document. The human view is the default. It is the curated reading of the document: the hierarchy, the shapes, the colors, the property card, drill-down, Boxes, and bulk relationships. The pure graph view is the second mode. It draws the document as stored, with no nesting and no omitted element.
 
-Point 9 is cancelled. Boxed mode stays, and it is off by default.
+A switch keeps the document, the edits, and the selection when that object is still drawn. An edit made in one mode is in the document, so the other mode shows it. Search and the type filter apply in both modes. A match keeps the matched elements and both ends of each Relationship that touches a match, and the pure view also keeps that Relationship element.
+
+Boxes stay off until the person turns them on, and only the human view's hierarchy draws them.
 
 ## Modes
+
+Relationship elements are a large part of the bundled documents: 4 of 15 elements in example 13, and 4 of 22 in the AGL file, counting two Relationship elements and two LifecycleScopedRelationship elements. The pure view therefore has more nodes than the human view of the same document. CreationInfo elements are 1 of 15 and 2 of 22. The AGL file also has relationship ends that are not elements, including the declared-license target and the recipe node, so each mode states what those ids do.
 
 | | Human view | Pure graph view |
 | --- | --- | --- |
 | Element set | Every element that is not a Relationship. | Every element, including each Relationship and each CreationInfo. |
-| Edges | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property is an edge only from an SpdxDocument. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. |
-| External ids | An id with no element is omitted. The popup shows the raw id. | An id with no element is a terminal ellipse. It is not a document object, so the inspector does not edit it. |
-| Layout | Hierarchy (`dagre`, left to right) or radial (`concentric`). | The same two layouts. |
-| Boxed mode | Optional, hierarchy only. | Disabled. The boxed choice is remembered and returns with the human view. |
-| Editing | Inspector, table, create dialogs, and bulk relationship assignment. | The same operations. A new Relationship appears as a node on the path. |
-| Hidden on purpose | Relationship objects are edges, not nodes. External endpoints are not nodes. | Nothing in the document is hidden. Readability nesting is hidden. |
+| Edge derivation | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property is an edge only from an SpdxDocument. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. |
+| External ids | An id with no element is omitted as a node. The property card shows the raw id. | An id with no element is a terminal ellipse. It is not a document object, so the inspector does not edit it. |
+| Layout | Hierarchy (`dagre`, left to right) or radial (`concentric`). | The same two layouts. Hierarchy is the one that keeps `from`, the Relationship, and `to` in that left-to-right order. |
+| Editing | Inspector, table, create dialogs, and bulk relationship assignment. A node tap opens the property card. | The same operations. A new Relationship appears as a node on the path, and a tap on that node opens the property card. |
+| Shown | Elements other than Relationships, direct relationship edges, and the document's `creationInfo` edge. | Every document element, the path through each Relationship, every `creationInfo` edge, and external terminals. |
+| Hidden on purpose | Relationship objects as nodes, and external endpoints as nodes. | Readability nesting. Nothing in the document is hidden. |
 
-Search and the type filter apply in both views. A match keeps the matched elements and both ends of each Relationship that touches a match. The pure view also keeps that Relationship element.
+Hierarchy (`dagre`, left to right) is the layout for checking structure, in both modes. Radial (`concentric`) is available in both modes. It does not keep the path in one direction, so it is not the layout for that check.
 
-Drill-down is the same three-column detail graph in both views. It is always flat. Back restores the layout and the selection. The canvas choice and the boxed choice are not changed by drill-down, and the detail graph does not draw boxes.
+Drill-down is the same three-column detail graph in both modes. It is always flat. Back restores the layout and the selection. The mode and the Boxes choice are not changed by drill-down, and the detail graph does not draw boxes.
+
+The sections below define the human view. The pure view uses the same colors, the same shapes, the same property card, the same drill-down, and the same editing. It does not nest, and it draws every `creationInfo` edge.
 
 ## Boxed mode
 

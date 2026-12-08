@@ -179,22 +179,31 @@ describe('mount', () => {
   });
 });
 
+function snapshot(elements: GraphElements, layout: string): { layout: string; flat: boolean; nodes: number; externals: number } {
+  return {
+    layout,
+    flat: elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')),
+    nodes: elements.nodes.length,
+    externals: elements.nodes.filter((node) => node.data.index < 0).length,
+  };
+}
+
 describe('graph controls', () => {
   it('opens a property card, drills into the element, and restores the main graph', () => {
     const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
     const root = document.getElementById('app');
     assert.ok(root);
-    const seen: { layout: string; flat: boolean }[] = [];
+    const seen: { layout: string; flat: boolean; nodes: number; externals: number }[] = [];
     mount({
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => false,
       attachGraph: (_container, elements, layout) => {
-        seen.push({ layout, flat: elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')) });
+        seen.push(snapshot(elements, layout));
         return {
           update(next, nextLayout) {
-            seen.push({ layout: nextLayout, flat: next.nodes.every((node) => !Object.hasOwn(node.data, 'parent')) });
+            seen.push(snapshot(next, nextLayout));
           },
           show() {},
           setBoxSelect() {},
@@ -288,12 +297,19 @@ describe('graph controls', () => {
     assert.equal(boxed.disabled, true);
     assert.equal(boxed.checked, true);
 
+    search.value = '';
+    search.dispatchEvent(domEvent(document, 'input'));
+    const humanNodes = seen.at(-1)?.nodes ?? 0;
+    assert.equal(seen.at(-1)?.externals, 0);
     const graphView = root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement;
     graphView.dispatchEvent(domEvent(document, 'click'));
     assert.equal(graphView.getAttribute('aria-pressed'), 'true');
     assert.equal(boxed.disabled, true);
     assert.equal(seen.at(-1)?.flat, true);
     assert.equal(seen.at(-1)?.layout, 'concentric');
+    assert.equal((seen.at(-1)?.nodes ?? 0) > humanNodes, true);
+    assert.equal((seen.at(-1)?.externals ?? 0) > 0, true);
+    assert.match((root.querySelector('#inspector input[data-key="name"]') as HTMLInputElement).value, /fstab/);
 
     const humanView = root.querySelector('button[data-role="view-human"]') as HTMLButtonElement;
     humanView.dispatchEvent(domEvent(document, 'click'));

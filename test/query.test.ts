@@ -322,8 +322,15 @@ describe('pure graph', () => {
     const target = endpoints(graph[relIndex] ?? {}).to[0];
     assert.equal(typeof target, 'string');
     const human = cytoscapeElements(doc, { query: '', type: '' });
+    const relationships = graph.flatMap((obj, index) => isRelationship(obj) ? [index] : []);
+    assert.equal(relationships.length, 4);
+    assert.equal(human.nodes.length, graph.length - relationships.length);
     assert.equal(human.nodes.some((node) => node.data.index === relIndex), false);
     const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    assert.equal(pure.nodes.filter((node) => node.data.index >= 0).length, graph.length);
+    for (const index of relationships) {
+      assert.equal(pure.nodes.some((node) => node.data.index === index), true);
+    }
     assert.equal(pure.nodes.some((node) => node.data.index === relIndex), true);
     assert.equal(pure.nodes.some((node) => node.data.external === target), true);
     assert.equal(pure.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
