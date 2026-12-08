@@ -8,7 +8,7 @@ import { HIERARCHY_RANK_DIR, layoutElements } from '../src/app/graph.ts';
 import { GRAPH_STYLE } from '../src/app/graph-style.ts';
 import { fixture, repoPath } from './fixture.ts';
 
-const LABEL_SELECTORS = ['node', '.faded', ':selected'];
+const LABEL_SELECTORS = ['node', '.faded', ':selected', ':parent', 'node.cy-expand-collapse-collapsed-node'];
 
 describe('graph labels', () => {
   it('keeps a light halo behind labels in every painted state', () => {

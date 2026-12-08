@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { elementId, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
+import { elementId, endpoints, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
-import { cytoscapeElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupFields, typeFamily } from '../src/model/presentation.ts';
+import { cytoscapeElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupCard, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -193,25 +193,123 @@ describe('edge and shape classification', () => {
   });
 });
 
-describe('popupFields', () => {
-  it('lists name, type, and spdxId first and compacts nested values', () => {
-    const fields = popupFields({
-      checksum: { algorithm: 'sha256', checksumValue: 'abcd' },
-      spdxId: 'file',
-      software_packageVersion: '1.2.3',
-      name: 'main.c',
-      type: 'software_File',
-    });
-    assert.deepEqual(fields.map((field) => field.key), [
-      'name',
-      'type',
+describe('popupCard', () => {
+  it('resolves licenses and agents and truncates a long checksum', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'CreationInfo', '@id': '_:c', created: '2020-01-01T00:00:00Z', createdBy: ['person'], specVersion: '3.0.1' },
+        { type: 'Person', name: 'Ada', spdxId: 'person' },
+        { type: 'Organization', name: 'Org', spdxId: 'org' },
+        { type: 'simplelicensing_LicenseExpression', name: 'Apache-2.0', spdxId: 'apache' },
+        {
+          type: 'software_Package',
+          name: 'app',
+          spdxId: 'app',
+          creationInfo: '_:c',
+          software_packageVersion: '1.2.3',
+          suppliedBy: 'org',
+          software_downloadLocation: 'https://example.test/app',
+          software_copyrightText: 'Copyright Ada',
+          verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: '0123456789abcdefEXTRA' }],
+          externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:test' }],
+          summary: 'hello',
+        },
+        { type: 'software_Package', name: 'lib', spdxId: 'lib' },
+        { type: 'Relationship', spdxId: 'r1', relationshipType: 'hasConcludedLicense', from: 'app', to: ['apache'] },
+        { type: 'Relationship', spdxId: 'r2', relationshipType: 'hasDeclaredLicense', from: 'app', to: ['http://external.example/mit'] },
+        { type: 'Relationship', spdxId: 'r3', relationshipType: 'dependsOn', from: 'lib', to: ['app'] },
+      ],
+    }));
+    const index = graphOf(doc).findIndex((obj) => obj['name'] === 'app');
+    const card = popupCard(doc, index);
+    assert.ok(card);
+    assert.equal(card.title, 'app');
+    assert.equal(card.type, 'software_Package');
+    assert.deepEqual(card.core.map((field) => field.key), [
       'spdxId',
-      'checksum',
       'software_packageVersion',
+      'suppliedBy',
+      'software_downloadLocation',
+      'hasConcludedLicense',
+      'hasDeclaredLicense',
+      'software_copyrightText',
+      'verifiedUsing',
+      'externalIdentifier',
     ]);
-    assert.equal(fields.find((field) => field.key === 'checksum')?.text, '{"algorithm":"sha256","checksumValue":"abcd"}');
-    assert.equal(fields.find((field) => field.key === 'software_packageVersion')?.text, '1.2.3');
-    assert.equal(fields.find((field) => field.key === 'name')?.text, 'main.c');
+    assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.text, 'Org');
+    assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.title, 'Org (org)');
+    assert.equal(card.core.find((field) => field.key === 'hasConcludedLicense')?.text, 'Apache-2.0');
+    assert.equal(card.core.find((field) => field.key === 'hasConcludedLicense')?.title, 'apache');
+    assert.equal(card.core.find((field) => field.key === 'hasDeclaredLicense')?.text, 'http://external.example/mit');
+    const hash = card.core.find((field) => field.key === 'verifiedUsing');
+    assert.equal(hash?.text, 'sha256: 0123456789ab…');
+    assert.equal(hash?.title, 'sha256: 0123456789abcdefEXTRA');
+    assert.equal(card.creation.find((field) => field.key === 'createdBy')?.text, 'Ada');
+    assert.deepEqual(card.relations.map((relation) => relation.text), ['hasConcludedLicense → 1', 'hasDeclaredLicense → 1', '← dependsOn 1']);
+    assert.deepEqual(card.rest.map((field) => field.key), ['summary']);
+    const short = popupCard(parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [{ type: 'software_File', spdxId: 'f', verifiedUsing: [{ algorithm: 'sha1', hashValue: 'abc' }] }],
+    })), 0);
+    assert.equal(short?.core.find((field) => field.key === 'verifiedUsing')?.text, 'sha1: abc');
+  });
+});
+
+describe('boxed nesting', () => {
+  it('nests only the first contains and leaves cycles and other types as edges', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'first', spdxId: 'first' },
+        { type: 'software_Package', name: 'second', spdxId: 'second' },
+        { type: 'software_File', name: 'child', spdxId: 'child' },
+        { type: 'software_Package', name: 'loop', spdxId: 'loop' },
+        { type: 'Relationship', relationshipType: 'contains', from: 'first', to: ['child'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'second', to: ['child'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'loop', to: ['first'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'first', to: ['loop'] },
+      ],
+    }));
+    const flat = cytoscapeElements(doc, { query: '', type: '' });
+    assert.equal(flat.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
+    const boxed = cytoscapeElements(doc, { query: '', type: '' }, { nesting: 'boxed' });
+    const byLabel = new Map(boxed.nodes.map((node) => [node.data.label, node.data]));
+    const firstId = byLabel.get('first')?.id;
+    const loopId = byLabel.get('loop')?.id;
+    const childId = byLabel.get('child')?.id;
+    const secondId = byLabel.get('second')?.id;
+    assert.equal(byLabel.get('child')?.parent, firstId);
+    assert.equal(byLabel.get('first')?.parent, loopId);
+    assert.equal(Object.hasOwn(byLabel.get('loop') ?? {}, 'parent'), false);
+    const stayed = boxed.edges.find((edge) => edge.data.label === 'contains' && edge.data.source === secondId && edge.data.target === childId);
+    assert.equal(stayed?.data.color, edgeColor('contains'));
+    const cycle = boxed.edges.find((edge) => edge.data.label === 'contains' && edge.data.source === firstId && edge.data.target === loopId);
+    assert.equal(cycle?.data.color, edgeColor('contains'));
+    assert.equal(boxed.edges.some((edge) => edge.data.label === 'contains' && edge.data.source === loopId && edge.data.target === firstId), false);
+    const loopIndex = boxed.nodes.findIndex((node) => node.data.id === loopId);
+    const firstIndex = boxed.nodes.findIndex((node) => node.data.id === firstId);
+    const childIndex = boxed.nodes.findIndex((node) => node.data.id === childId);
+    assert.equal(loopIndex < firstIndex && firstIndex < childIndex, true);
+  });
+});
+
+describe('pure graph', () => {
+  it('draws a relationship as a node and an external endpoint as a terminal', () => {
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const graph = graphOf(doc);
+    const relIndex = graph.findIndex((obj) => obj['relationshipType'] === 'hasDeclaredLicense');
+    const target = endpoints(graph[relIndex] ?? {}).to[0];
+    assert.equal(typeof target, 'string');
+    const human = cytoscapeElements(doc, { query: '', type: '' });
+    assert.equal(human.nodes.some((node) => node.data.index === relIndex), false);
+    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    assert.equal(pure.nodes.some((node) => node.data.index === relIndex), true);
+    assert.equal(pure.nodes.some((node) => node.data.external === target), true);
+    assert.equal(pure.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
+    const relId = `n${relIndex}`;
+    assert.equal(pure.edges.some((edge) => edge.data.target === relId && edge.data.label === 'hasDeclaredLicense'), true);
+    assert.equal(pure.edges.some((edge) => edge.data.source === relId && edge.data.label === 'hasDeclaredLicense'), true);
   });
 });
 

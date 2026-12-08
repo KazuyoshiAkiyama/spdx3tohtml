@@ -52,6 +52,20 @@ export const GRAPH_STYLE: cytoscape.StylesheetStyle[] = [
     },
   },
   {
+    selector: ':parent',
+    style: {
+      ...LABEL_HALO,
+      'text-valign': 'top',
+      'text-margin-y': 4,
+    },
+  },
+  {
+    selector: 'node.cy-expand-collapse-collapsed-node',
+    style: {
+      ...LABEL_HALO,
+    },
+  },
+  {
     selector: 'node.labeled',
     style: {
       label: 'data(label)',

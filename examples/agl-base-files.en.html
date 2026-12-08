@@ -109,6 +109,34 @@ header input[type=search] {
   align-items: center;
   padding: 6px 12px;
 }
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.view-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.view-switch button {
+  border: 0;
+  background: transparent;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.view-switch button[aria-pressed=true] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.bulk-status {
+  margin: 0;
+  color: var(--muted);
+}
+.bulk-status:empty {
+  display: none;
+}
 #graph-pane .graph-toolbar p {
   margin: 0;
   padding: 0;
@@ -170,10 +198,30 @@ header input[type=search] {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
   padding: 8px 10px;
 }
+.popup-title {
+  margin: 0;
+  font-weight: 650;
+}
+.popup-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.popup-relations {
+  margin: 0 0 8px;
+  padding-left: 1.1rem;
+}
 .popup-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding-top: 8px;
 }
 .graph-popup dl {
   margin: 8px 0 0;
@@ -739,6 +787,791 @@ dialog menu {
 </script>
 <script id="app-script">"use strict";
 (() => {
+  var __create = Object.create;
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __commonJS = (cb, mod) => function __require() {
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
+
+  // node_modules/cytoscape-expand-collapse/cytoscape-expand-collapse.js
+  var require_cytoscape_expand_collapse = __commonJS({
+    "node_modules/cytoscape-expand-collapse/cytoscape-expand-collapse.js"(exports, module) {
+      !(function(e, o) {
+        "object" == typeof exports && "object" == typeof module ? module.exports = o() : "function" == typeof define && define.amd ? define([], o) : "object" == typeof exports ? exports.cytoscapeExpandCollapse = o() : e.cytoscapeExpandCollapse = o();
+      })(exports, (() => {
+        return e = { 78: (e2) => {
+          var o2 = { equalBoundingBoxes: function(e3, o3) {
+            return e3.x1 == o3.x1 && e3.x2 == o3.x2 && e3.y1 == o3.y1 && e3.y2 == o3.y2;
+          }, getUnion: function(e3, o3) {
+            var n = { x1: Math.min(e3.x1, o3.x1), x2: Math.max(e3.x2, o3.x2), y1: Math.min(e3.y1, o3.y1), y2: Math.max(e3.y2, o3.y2) };
+            return n.w = n.x2 - n.x1, n.h = n.y2 - n.y1, n;
+          } };
+          e2.exports = o2;
+        }, 540: (e2, o2, n) => {
+          var t = n(630), a = n(438);
+          e2.exports = function(e3, o3, d) {
+            var i2, s, l = e3;
+            const r = function() {
+              var e4 = o3.scratch("_cyExpandCollapse");
+              return e4 && e4.cueUtilities;
+            };
+            var c = { init: function() {
+              var e4 = document.createElement("canvas");
+              e4.classList.add("expand-collapse-canvas");
+              var l2 = o3.container(), r2 = e4.getContext("2d");
+              l2.append(e4), i2 = n(537)(o3);
+              var c2 = function(e5) {
+                var o4 = e5.getBoundingClientRect();
+                return { top: o4.top + document.documentElement.scrollTop, left: o4.left + document.documentElement.scrollLeft };
+              }, p3 = t((function() {
+                e4.height = o3.container().offsetHeight, e4.width = o3.container().offsetWidth, e4.style.position = "absolute", e4.style.top = 0, e4.style.left = 0, e4.style.zIndex = f().zIndex, setTimeout((function() {
+                  var n2 = c2(e4), t2 = c2(l2);
+                  e4.style.top = -(n2.top - t2.top), e4.style.left = -(n2.left - t2.left), o3 && h();
+                }), 0);
+              }), 250);
+              function u() {
+                p3();
+              }
+              u();
+              var g = {};
+              function f() {
+                return o3.scratch("_cyExpandCollapse").options;
+              }
+              function h() {
+                var e5 = o3.width(), n2 = o3.height();
+                r2.clearRect(0, 0, e5, n2), s = null;
+              }
+              function v3(e5, o4, n2, t2, a2) {
+                var d2 = new Image(t2, a2);
+                d2.src = e5, d2.onload = () => {
+                  r2.drawImage(d2, o4, n2, t2, a2);
+                };
+              }
+              o3.on("resize", g.eCyResize = function() {
+                u();
+              }), o3.on("expandcollapse.clearvisualcue", (function() {
+                s && h();
+              }));
+              var y2, x3 = null, E = null;
+              o3.on("mousedown", g.eMouseDown = function(e5) {
+                x3 = e5.renderedPosition || e5.cyRenderedPosition;
+              }), o3.on("mouseup", g.eMouseUp = function(e5) {
+                E = e5.renderedPosition || e5.cyRenderedPosition;
+              }), o3.on("remove", "node", g.eRemove = function(e5) {
+                e5.target == s && h();
+              }), o3.on("select unselect", g.eSelect = function() {
+                s && h();
+                var e5 = o3.nodes(":selected");
+                if (1 === e5.length) {
+                  var n2 = e5[0];
+                  (n2.isParent() || n2.hasClass("cy-expand-collapse-collapsed-node")) && (function(e6) {
+                    var n3 = e6.children(), t2 = e6.data("collapsedChildren");
+                    if (null != n3 && null != n3 && n3.length > 0 || t2) {
+                      var a2, d2 = e6.hasClass("cy-expand-collapse-collapsed-node"), l3 = f().expandCollapseCueSize, c3 = f().expandCollapseCueLineSize;
+                      if ("top-left" === f().expandCollapseCuePosition) {
+                        var p4 = o3.zoom() < 1 ? l3 / (2 * o3.zoom()) : l3 / 2, u2 = parseFloat(e6.css("border-width"));
+                        a2 = { x: e6.position("x") - e6.width() / 2 - parseFloat(e6.css("padding-left")) + u2 + p4 + 1, y: e6.position("y") - e6.height() / 2 - parseFloat(e6.css("padding-top")) + u2 + p4 + 1 };
+                      } else {
+                        var g2 = f().expandCollapseCuePosition;
+                        a2 = "function" == typeof g2 ? g2.call(this, e6) : g2;
+                      }
+                      var h2 = i2.convertToRenderedPosition(a2), y3 = ((l3 = Math.max(l3, l3 * o3.zoom())) - (c3 = Math.max(c3, c3 * o3.zoom()))) / 2, x4 = h2.x, E2 = h2.y, m = x4 - l3 / 2, C2 = E2 - l3 / 2, b = l3;
+                      if (d2 && f().expandCueImage) v3(f().expandCueImage, m, C2, l3, l3);
+                      else if (!d2 && f().collapseCueImage) v3(f().collapseCueImage, m, C2, l3, l3);
+                      else {
+                        var w2 = r2.fillStyle, T2 = r2.lineWidth, N2 = r2.strokeStyle;
+                        r2.fillStyle = "black", r2.strokeStyle = "black", r2.ellipse(x4, E2, l3 / 2, l3 / 2, 0, 0, 2 * Math.PI), r2.fill(), r2.beginPath(), r2.strokeStyle = "white", r2.lineWidth = Math.max(2.6, 2.6 * o3.zoom()), r2.moveTo(m + y3, C2 + l3 / 2), r2.lineTo(m + c3 + y3, C2 + l3 / 2), d2 && (r2.moveTo(m + l3 / 2, C2 + y3), r2.lineTo(m + l3 / 2, C2 + c3 + y3)), r2.closePath(), r2.stroke(), r2.strokeStyle = N2, r2.fillStyle = w2, r2.lineWidth = T2;
+                      }
+                      e6._private.data.expandcollapseRenderedStartX = m, e6._private.data.expandcollapseRenderedStartY = C2, e6._private.data.expandcollapseRenderedCueSize = b, s = e6;
+                    }
+                  })(n2);
+                }
+              }), o3.on("tap", g.eTap = function(e5) {
+                var n2 = s;
+                if (n2) {
+                  var t2 = n2.data("expandcollapseRenderedStartX"), a2 = n2.data("expandcollapseRenderedStartY"), i3 = n2.data("expandcollapseRenderedCueSize"), l3 = t2 + i3, r3 = a2 + i3, c3 = e5.renderedPosition || e5.cyRenderedPosition, p4 = c3.x, u2 = c3.y, g2 = f(), v4 = (g2.expandCollapseCueSensitivity - 1) / 2;
+                  Math.abs(x3.x - E.x) < 5 && Math.abs(x3.y - E.y) < 5 && p4 >= t2 - i3 * v4 && p4 <= l3 + i3 * v4 && u2 >= a2 - i3 * v4 && u2 <= r3 + i3 * v4 && (g2.undoable && !y2 && (y2 = o3.undoRedo({ defaultActions: false })), d.isCollapsible(n2) ? (h(), g2.undoable ? y2.do("collapse", { nodes: n2, options: g2 }) : d.collapse(n2, g2)) : d.isExpandable(n2) && (h(), g2.undoable ? y2.do("expand", { nodes: n2, options: g2 }) : d.expand(n2, g2)), n2.selectable() && (n2.unselectify(), o3.scratch("_cyExpandCollapse").selectableChanged = true));
+                }
+              }), o3.on("afterUndo afterRedo", g.eUndoRedo = g.eSelect), o3.on("position", "node", g.ePosition = a(g.eSelect, 100, h)), o3.on("pan zoom", g.ePosition), g.hasEventFields = true, (function(e5) {
+                var n2 = o3.scratch("_cyExpandCollapse");
+                null == n2 && (n2 = {}), n2.cueUtilities = e5, o3.scratch("_cyExpandCollapse", n2);
+              })(g);
+            }, unbind: function() {
+              var e4 = r();
+              e4.hasEventFields ? (o3.trigger("expandcollapse.clearvisualcue"), o3.off("mousedown", "node", e4.eMouseDown).off("mouseup", "node", e4.eMouseUp).off("remove", "node", e4.eRemove).off("tap", "node", e4.eTap).off("add", "node", e4.eAdd).off("position", "node", e4.ePosition).off("pan zoom", e4.ePosition).off("select unselect", e4.eSelect).off("free", "node", e4.eFree).off("resize", e4.eCyResize).off("afterUndo afterRedo", e4.eUndoRedo)) : console.log("events to unbind does not exist");
+            }, rebind: function() {
+              var e4 = r();
+              e4.hasEventFields ? o3.on("mousedown", "node", e4.eMouseDown).on("mouseup", "node", e4.eMouseUp).on("remove", "node", e4.eRemove).on("tap", "node", e4.eTap).on("add", "node", e4.eAdd).on("position", "node", e4.ePosition).on("pan zoom", e4.ePosition).on("select unselect", e4.eSelect).on("free", "node", e4.eFree).on("resize", e4.eCyResize).on("afterUndo afterRedo", e4.eUndoRedo) : console.log("events to rebind does not exist");
+            } };
+            if (c[l]) return c[l].apply(o3.container(), Array.prototype.slice.call(arguments, 1));
+            if ("object" == typeof l || !l) return c.init.apply(o3.container(), arguments);
+            throw new Error("No such function `" + l + "` for cytoscape.js-expand-collapse");
+          };
+        }, 630: (e2) => {
+          var o2, n, t = (o2 = Math.max, n = Date.now || function() {
+            return (/* @__PURE__ */ new Date()).getTime();
+          }, function(e3, t2, a) {
+            var d, i2, s, l, r, c, p3, u, g, f = 0, h = false, v3 = true;
+            if ("function" != typeof e3) throw new TypeError("Expected a function");
+            if (t2 = t2 < 0 ? 0 : +t2 || 0, true === a) {
+              var y2 = true;
+              v3 = false;
+            } else g = typeof (u = a), !u || "object" != g && "function" != g || (y2 = !!a.leading, h = "maxWait" in a && o2(+a.maxWait || 0, t2), v3 = "trailing" in a ? !!a.trailing : v3);
+            function x3(o3, t3) {
+              t3 && clearTimeout(t3), i2 = c = p3 = void 0, o3 && (f = n(), s = e3.apply(r, d), c || i2 || (d = r = void 0));
+            }
+            function E() {
+              var e4 = t2 - (n() - l);
+              e4 <= 0 || e4 > t2 ? x3(p3, i2) : c = setTimeout(E, e4);
+            }
+            function m() {
+              x3(v3, c);
+            }
+            function C2() {
+              if (d = arguments, l = n(), r = this, p3 = v3 && (c || !y2), false === h) var o3 = y2 && !c;
+              else {
+                i2 || y2 || (f = l);
+                var a2 = h - (l - f), u2 = a2 <= 0 || a2 > h;
+                u2 ? (i2 && (i2 = clearTimeout(i2)), f = l, s = e3.apply(r, d)) : i2 || (i2 = setTimeout(m, a2));
+              }
+              return u2 && c ? c = clearTimeout(c) : c || t2 === h || (c = setTimeout(E, t2)), o3 && (u2 = true, s = e3.apply(r, d)), !u2 || c || i2 || (d = r = void 0), s;
+            }
+            return C2.cancel = function() {
+              c && clearTimeout(c), i2 && clearTimeout(i2), f = 0, i2 = c = p3 = void 0;
+            }, C2;
+          });
+          e2.exports = t;
+        }, 438: (e2) => {
+          e2.exports = function(e3, o2, n) {
+            let t, a = true;
+            return function() {
+              const d = this, i2 = arguments;
+              clearTimeout(t), t = setTimeout((function() {
+                t = null, e3.apply(d, i2), a = true;
+              }), o2), a && (n.apply(d, i2), a = false);
+            };
+          };
+        }, 537: (e2) => {
+          e2.exports = function(e3) {
+            return { moveNodes: function(e4, o2, n) {
+              var t = n ? o2 : this.getTopMostNodes(o2), a = t.not(":parent");
+              a.positions((function(o3, n2) {
+                return { x: a[n2].position("x") + e4.x, y: a[n2].position("y") + e4.y };
+              }));
+              for (var d = 0; d < t.length; d++) {
+                var i2 = t[d].children();
+                this.moveNodes(e4, i2, true);
+              }
+            }, getTopMostNodes: function(e4) {
+              for (var o2 = {}, n = 0; n < e4.length; n++) o2[e4[n].id()] = true;
+              var t = e4.filter((function(e5, n2) {
+                "number" == typeof e5 && (e5 = n2);
+                for (var t2 = e5.parent()[0]; null != t2; ) {
+                  if (o2[t2.id()]) return false;
+                  t2 = t2.parent()[0];
+                }
+                return true;
+              }));
+              return t;
+            }, rearrange: function(o2) {
+              if ("function" == typeof o2) o2();
+              else if (null != o2) {
+                var n = e3.layout(o2);
+                n && n.run && n.run();
+              }
+            }, convertToRenderedPosition: function(o2) {
+              var n = e3.pan(), t = e3.zoom();
+              return { x: o2.x * t + n.x, y: o2.y * t + n.y };
+            } };
+          };
+        }, 272: (e2, o2, n) => {
+          var t = n(78);
+          e2.exports = function(e3) {
+            var o3 = n(537)(e3);
+            return { animatedlyMovingNodeCount: 0, expandNodeBaseFunction: function(n2, t2, a) {
+              if (n2._private.data.collapsedChildren) {
+                var d = { x: n2._private.position.x - n2._private.data["position-before-collapse"].x, y: n2._private.position.y - n2._private.data["position-before-collapse"].y };
+                n2.removeData("infoLabel"), n2.removeClass("cy-expand-collapse-collapsed-node"), n2.trigger("expandcollapse.beforeexpand");
+                var i2 = n2._private.data.collapsedChildren;
+                i2.restore();
+                for (var s = e3.scratch("_cyExpandCollapse").parentData, l = 0; l < i2.length; l++) delete s[i2[l].id()];
+                e3.scratch("_cyExpandCollapse").parentData = s, this.repairEdges(n2), n2._private.data.collapsedChildren = null, o3.moveNodes(d, n2.children()), n2.removeData("position-before-collapse"), n2.trigger("position"), n2.trigger("expandcollapse.afterexpand"), t2 && this.endOperation(a, n2);
+              }
+            }, simpleCollapseGivenNodes: function(e4) {
+              e4.data("collapse", true);
+              for (var n2 = o3.getTopMostNodes(e4), t2 = 0; t2 < n2.length; t2++) {
+                var a = n2[t2];
+                this.collapseBottomUp(a);
+              }
+              return e4;
+            }, simpleExpandGivenNodes: function(e4, n2) {
+              e4.data("expand", true);
+              for (var t2 = o3.getTopMostNodes(e4), a = 0; a < t2.length; a++) {
+                var d = t2[a];
+                this.expandTopDown(d, n2);
+              }
+              return e4;
+            }, simpleExpandAllNodes: function(n2, t2) {
+              var a;
+              void 0 === n2 && (n2 = e3.nodes()), a = o3.getTopMostNodes(n2);
+              for (var d = [], i2 = 0; i2 < a.length; i2++) {
+                var s = a[i2];
+                this.expandAllTopDown(s, d, t2);
+              }
+              return d;
+            }, endOperation: function(n2, t2) {
+              e3.ready((function() {
+                setTimeout((function() {
+                  o3.rearrange(n2), e3.scratch("_cyExpandCollapse").selectableChanged && (t2.selectify(), e3.scratch("_cyExpandCollapse").selectableChanged = false);
+                }), 0);
+              }));
+            }, expandAllNodes: function(e4, o4) {
+              var n2 = this.simpleExpandAllNodes(e4, o4.fisheye);
+              return this.endOperation(o4.layoutBy, e4), n2;
+            }, expandAllTopDown: function(e4, o4, n2) {
+              null != e4._private.data.collapsedChildren && (o4.push(e4), this.expandNode(e4, n2));
+              for (var t2 = e4.children(), a = 0; a < t2.length; a++) {
+                var d = t2[a];
+                this.expandAllTopDown(d, o4, n2);
+              }
+            }, expandGivenNodes: function(e4, o4) {
+              if (1 === e4.length) {
+                var n2 = e4[0];
+                null != n2._private.data.collapsedChildren && this.expandNode(n2, o4.fisheye, true, o4.animate, o4.layoutBy, o4.animationDuration);
+              } else this.simpleExpandGivenNodes(e4, o4.fisheye), this.endOperation(o4.layoutBy, e4);
+              return e4;
+            }, collapseGivenNodes: function(o4, n2) {
+              return e3.startBatch(), this.simpleCollapseGivenNodes(o4), e3.endBatch(), o4.trigger("position"), this.endOperation(n2.layoutBy, o4), e3.style().update(), o4;
+            }, collapseBottomUp: function(e4) {
+              for (var o4 = e4.children(), n2 = 0; n2 < o4.length; n2++) {
+                var t2 = o4[n2];
+                this.collapseBottomUp(t2);
+              }
+              e4.data("collapse") && e4.children().length > 0 && (this.collapseNode(e4), e4.removeData("collapse"));
+            }, expandTopDown: function(e4, o4) {
+              e4.data("expand") && null != e4._private.data.collapsedChildren && (this.expandNode(e4, o4), e4.removeData("expand"));
+              for (var n2 = e4.children(), t2 = 0; t2 < n2.length; t2++) {
+                var a = n2[t2];
+                this.expandTopDown(a);
+              }
+            }, convertToModelPosition: function(o4) {
+              var n2 = e3.pan(), t2 = e3.zoom();
+              return { x: (o4.x - n2.x) / t2, y: (o4.y - n2.y) / t2 };
+            }, expandNode: function(o4, n2, a, d, i2, s) {
+              var l = this, r = function(e4, o5, n3, t2, a2, d2) {
+                o5 && (e4._private.data["width-before-fisheye"] = e4._private.data["size-before-collapse"].w, e4._private.data["height-before-fisheye"] = e4._private.data["size-before-collapse"].h, l.fishEyeViewExpandGivenNode(e4, n3, e4, t2, a2, d2)), n3 && o5 && t2 || l.expandNodeBaseFunction(e4, n3, a2);
+              };
+              if (null != o4._private.data.collapsedChildren) {
+                this.storeWidthHeight(o4);
+                var c = false;
+                if (n2 && a) {
+                  var p3 = this.convertToModelPosition({ x: 0, y: 0 }), u = this.convertToModelPosition({ x: e3.width(), y: e3.height() }), g = { x1: p3.x, x2: u.x, y1: p3.y, y2: u.y }, f = { x1: o4._private.position.x - o4._private.data["size-before-collapse"].w / 2 - 80, x2: o4._private.position.x + o4._private.data["size-before-collapse"].w / 2 + 80, y1: o4._private.position.y - o4._private.data["size-before-collapse"].h / 2 - 80, y2: o4._private.position.y + o4._private.data["size-before-collapse"].h / 2 + 80 }, h = t.getUnion(f, g);
+                  if (!t.equalBoundingBoxes(h, g)) {
+                    var v3 = e3.getFitViewport(h, 10);
+                    l = this, c = d, d ? e3.animate({ pan: v3.pan, zoom: v3.zoom, complete: function() {
+                      r(o4, n2, a, d, i2, s);
+                    } }, { duration: s || 1e3 }) : (e3.zoom(v3.zoom), e3.pan(v3.pan));
+                  }
+                }
+                return c || r(o4, n2, a, d, i2, s), o4;
+              }
+            }, collapseNode: function(e4) {
+              if (null == e4._private.data.collapsedChildren) {
+                e4.data("position-before-collapse", { x: e4.position().x, y: e4.position().y }), e4.data("size-before-collapse", { w: e4.outerWidth(), h: e4.outerHeight() });
+                var o4 = e4.children();
+                return o4.unselect(), o4.connectedEdges().unselect(), e4.trigger("expandcollapse.beforecollapse"), this.barrowEdgesOfcollapsedChildren(e4), this.removeChildren(e4, e4), e4.addClass("cy-expand-collapse-collapsed-node"), e4.trigger("expandcollapse.aftercollapse"), e4.position(e4.data("position-before-collapse")), e4;
+              }
+            }, storeWidthHeight: function(e4) {
+              null != e4 && (e4._private.data["x-before-fisheye"] = this.xPositionInParent(e4), e4._private.data["y-before-fisheye"] = this.yPositionInParent(e4), e4._private.data["width-before-fisheye"] = e4.outerWidth(), e4._private.data["height-before-fisheye"] = e4.outerHeight(), null != e4.parent()[0] && this.storeWidthHeight(e4.parent()[0]));
+            }, fishEyeViewExpandGivenNode: function(e4, o4, n2, t2, a, d) {
+              var i2 = this.getSiblings(e4), s = this.xPositionInParent(e4), l = this.yPositionInParent(e4), r = Math.abs((e4._private.data["width-before-fisheye"] - e4.outerWidth()) / 2), c = Math.abs((e4._private.data["width-before-fisheye"] - e4.outerWidth()) / 2), p3 = Math.abs((e4._private.data["height-before-fisheye"] - e4.outerHeight()) / 2), u = Math.abs((e4._private.data["height-before-fisheye"] - e4.outerHeight()) / 2), g = Math.abs(e4._private.data["x-before-fisheye"] - s), f = Math.abs(e4._private.data["y-before-fisheye"] - l);
+              e4._private.data["x-before-fisheye"] > s ? (r += g, c -= g) : (r -= g, c += g), e4._private.data["y-before-fisheye"] > l ? (p3 += f, u -= f) : (p3 -= f, u += f);
+              for (var h = [], v3 = [], y2 = 0; y2 < i2.length; y2++) h.push(this.xPositionInParent(i2[y2])), v3.push(this.yPositionInParent(i2[y2]));
+              for (y2 = 0; y2 < i2.length; y2++) {
+                var x3, E, m = i2[y2], C2 = h[y2], b = v3[y2], w2 = (b - l) / (C2 - s), T2 = 0, N2 = 0;
+                x3 = s > C2 ? r : c, E = l > b ? p3 : u, isFinite(w2) && (T2 = Math.min(x3, E / Math.abs(w2))), 0 !== w2 && (N2 = Math.min(E, x3 * Math.abs(w2))), s > C2 && (T2 *= -1), l > b && (N2 *= -1), this.fishEyeViewMoveNode(m, T2, N2, n2, o4, t2, a, d);
+              }
+              return 0 == i2.length && e4.same(n2) && this.expandNodeBaseFunction(n2, o4, a), null != e4.parent()[0] && this.fishEyeViewExpandGivenNode(e4.parent()[0], o4, n2, t2, a, d), e4;
+            }, getSiblings: function(o4) {
+              return null == o4.parent()[0] ? e3.nodes(":visible").orphans().difference(o4) : o4.siblings(":visible");
+            }, fishEyeViewMoveNode: function(o4, n2, t2, a, d, i2, s, l) {
+              var r = e3.collection();
+              o4.isParent() && (r = o4.children(":visible"));
+              var c = this;
+              if (0 == r.length) {
+                var p3 = { x: o4._private.position.x + n2, y: o4._private.position.y + t2 };
+                d && i2 ? (this.animatedlyMovingNodeCount++, o4.animate({ position: p3, complete: function() {
+                  c.animatedlyMovingNodeCount--, c.animatedlyMovingNodeCount > 0 || !a.hasClass("cy-expand-collapse-collapsed-node") || c.expandNodeBaseFunction(a, d, s);
+                } }, { duration: l || 1e3 })) : o4.position(p3);
+              } else for (var u = 0; u < r.length; u++) this.fishEyeViewMoveNode(r[u], n2, t2, a, d, i2, s, l);
+            }, xPositionInParent: function(e4) {
+              var o4 = e4.parent()[0];
+              return null != o4 ? e4.relativePosition("x") + o4.width() / 2 : e4.position("x");
+            }, yPositionInParent: function(e4) {
+              var o4 = e4.parent()[0];
+              return null != o4 ? e4.relativePosition("y") + o4.height() / 2 : e4.position("y");
+            }, removeChildren: function(o4, n2) {
+              for (var t2 = o4.children(), a = 0; a < t2.length; a++) {
+                var d = t2[a];
+                this.removeChildren(d, n2);
+                var i2 = e3.scratch("_cyExpandCollapse").parentData;
+                i2[d.id()] = d.parent(), e3.scratch("_cyExpandCollapse").parentData = i2;
+                var s = d.remove();
+                null == n2._private.data.collapsedChildren ? n2._private.data.collapsedChildren = s : n2._private.data.collapsedChildren = n2._private.data.collapsedChildren.union(s);
+              }
+            }, isMetaEdge: function(e4) {
+              return e4.hasClass("cy-expand-collapse-meta-edge");
+            }, barrowEdgesOfcollapsedChildren: function(o4) {
+              var n2 = o4.descendants(), t2 = n2.edgesWith(e3.nodes().not(n2.union(o4))), a = {};
+              n2.each((function(e4, o5) {
+                "number" == typeof e4 && (e4 = o5), a[e4.id()] = true;
+              }));
+              for (var d = 0; d < t2.length; d++) {
+                var i2 = t2[d], s = i2.source(), l = i2.target();
+                if (!this.isMetaEdge(i2)) {
+                  var r = { source: s, target: l };
+                  i2.addClass("cy-expand-collapse-meta-edge"), i2.data("originalEnds", r);
+                }
+                i2.move({ target: a[l.id()] ? o4.id() : l.id(), source: a[s.id()] ? o4.id() : s.id() });
+              }
+            }, findNewEnd: function(o4) {
+              for (var n2 = o4, t2 = e3.scratch("_cyExpandCollapse").parentData, a = t2[n2.id()]; !n2.inside(); ) n2 = a, a = t2[a.id()];
+              return n2;
+            }, repairEdges: function(e4) {
+              for (var o4 = e4.connectedEdges(".cy-expand-collapse-meta-edge"), n2 = 0; n2 < o4.length; n2++) {
+                var t2 = o4[n2], a = t2.data("originalEnds"), d = t2.data("source");
+                t2.data("target"), (t2 = d === e4.id() ? t2.move({ source: this.findNewEnd(a.source).id() }) : t2.move({ target: this.findNewEnd(a.target).id() })).data("source") === a.source.id() && t2.data("target") === a.target.id() && (t2.removeClass("cy-expand-collapse-meta-edge"), t2.removeData("originalEnds"));
+              }
+            }, isOuterNode: function(e4, o4) {
+              for (var n2 = e4; null != n2; ) {
+                if (n2 == o4) return false;
+                n2 = n2.parent()[0];
+              }
+              return true;
+            }, getCollapsedChildrenRecursively: function(e4, o4) {
+              var n2, t2 = e4.data("collapsedChildren") || [];
+              for (n2 = 0; n2 < t2.length; n2++) t2[n2].data("collapsedChildren") && (o4 = o4.union(this.getCollapsedChildrenRecursively(t2[n2], o4))), o4 = o4.union(t2[n2]);
+              return o4;
+            }, collapseGivenEdges: function(o4, n2) {
+              o4.unselect();
+              var t2 = o4.connectedNodes(), a = {};
+              if (n2.groupEdgesOfSameTypeOnCollapse) o4.forEach((function(o5) {
+                var t3 = "unknown";
+                if (void 0 !== n2.edgeTypeInfo && (t3 = n2.edgeTypeInfo instanceof Function ? n2.edgeTypeInfo.call(o5) : o5.data()[n2.edgeTypeInfo]), a.hasOwnProperty(t3)) a[t3].edges = a[t3].edges.add(o5), "unidirection" != a[t3].directionType || a[t3].source == o5.source().id() && a[t3].target == o5.target().id() || (a[t3].directionType = "bidirection");
+                else {
+                  var d2 = e3.collection();
+                  d2 = d2.add(o5), a[t3] = { edges: d2, directionType: "unidirection", source: o5.source().id(), target: o5.target().id() };
+                }
+              }));
+              else {
+                a.unknown = { edges: o4, directionType: "unidirection", source: o4[0].source().id(), target: o4[0].target().id() };
+                for (var d = 0; d < o4.length; d++) if ("unidirection" == a.unknown.directionType && (a.unknown.source != o4[d].source().id() || a.unknown.target != o4[d].target().id())) {
+                  a.unknown.directionType = "bidirection";
+                  break;
+                }
+              }
+              var i2 = { edges: e3.collection(), oldEdges: e3.collection() }, s = [];
+              for (const d2 in a) if (!(a[d2].edges.length < 2)) {
+                o4.trigger("expandcollapse.beforecollapseedge"), i2.oldEdges = i2.oldEdges.add(a[d2].edges);
+                var l = { group: "edges", data: {} };
+                l.data.source = a[d2].source, l.data.target = a[d2].target;
+                var r = t2[0].id(), c = r;
+                t2[1] && (c = t2[1].id()), l.data.id = "collapsedEdge_" + r + "_" + c + "_" + d2 + "_" + Math.floor(Math.random() * Date.now()), l.data.collapsedEdges = e3.collection(), a[d2].edges.forEach((function(e4) {
+                  l.data.collapsedEdges = l.data.collapsedEdges.add(e4);
+                })), l.data.collapsedEdges = this.check4nestedCollapse(l.data.collapsedEdges, n2);
+                var p3 = "edgeType";
+                void 0 !== n2.edgeTypeInfo && (p3 = n2.edgeTypeInfo instanceof Function ? p3 : n2.edgeTypeInfo), l.data[p3] = d2, l.data.directionType = a[d2].directionType, l.classes = "cy-expand-collapse-collapsed-edge", s.push(l), e3.remove(a[d2].edges), o4.trigger("expandcollapse.aftercollapseedge");
+              }
+              return i2.edges = e3.add(s), i2;
+            }, check4nestedCollapse: function(o4, n2) {
+              if (n2.allowNestedEdgeCollapse) return o4;
+              let t2 = e3.collection();
+              for (let e4 = 0; e4 < o4.length; e4++) {
+                let n3 = o4[e4], a = n3.data("collapsedEdges");
+                t2 = a && a.length > 0 ? t2.add(a) : t2.add(n3);
+              }
+              return t2;
+            }, expandEdge: function(o4) {
+              o4.unselect();
+              var n2 = { edges: e3.collection(), oldEdges: e3.collection() }, t2 = o4.data("collapsedEdges");
+              return void 0 !== t2 && t2.length > 0 && (o4.trigger("expandcollapse.beforeexpandedge"), n2.oldEdges = n2.oldEdges.add(o4), e3.remove(o4), n2.edges = e3.add(t2), o4.trigger("expandcollapse.afterexpandedge")), n2;
+            }, isValidEdgesForCollapse: function(e4) {
+              var o4 = this.getEdgesDistinctEndPoints(e4);
+              return 2 == o4.length && o4;
+            }, getEdgesDistinctEndPoints: function(e4) {
+              var o4 = [];
+              return e4.forEach(function(e5) {
+                this.containsElement(o4, e5.source()) || o4.push(e5.source()), this.containsElement(o4, e5.target()) || o4.push(e5.target());
+              }.bind(this)), o4;
+            }, containsElement: function(e4, o4) {
+              for (var n2 = false, t2 = 0; t2 < e4.length; t2++) if (e4[t2].id() == o4.id()) {
+                n2 = true;
+                break;
+              }
+              return n2;
+            } };
+          };
+        }, 497: (e2, o2, n) => {
+          var t;
+          !(function() {
+            "use strict";
+            var a = function(e3) {
+              if (e3) {
+                var o3 = n(699), t2 = n(540), a2 = null;
+                e3("core", "expandCollapse", (function(e4) {
+                  var r = this, c = s(r, "options") || { layoutBy: null, fisheye: true, animate: true, animationDuration: 1e3, ready: function() {
+                  }, undoable: true, cueEnabled: true, expandCollapseCuePosition: "top-left", expandCollapseCueSize: 12, expandCollapseCueLineSize: 8, expandCueImage: void 0, collapseCueImage: void 0, expandCollapseCueSensitivity: 1, edgeTypeInfo: "edgeType", groupEdgesOfSameTypeOnCollapse: false, allowNestedEdgeCollapse: true, zIndex: 999 };
+                  if ("get" !== e4) {
+                    c = d(c, e4);
+                    var p3 = (function(e5, o4) {
+                      var n2 = {};
+                      function r2(o5) {
+                        var t3 = s(e5, "options");
+                        o5.cueEnabled && !t3.cueEnabled ? n2.enableCue() : !o5.cueEnabled && t3.cueEnabled && n2.disableCue();
+                      }
+                      return n2.setOptions = function(o5) {
+                        r2(o5), l(e5, "options", o5);
+                      }, n2.extendOptions = function(o5) {
+                        var n3 = d(s(e5, "options"), o5);
+                        r2(n3), l(e5, "options", n3);
+                      }, n2.setOption = function(o5, n3) {
+                        var t3 = {};
+                        t3[o5] = n3;
+                        var a3 = d(s(e5, "options"), t3);
+                        r2(a3), l(e5, "options", a3);
+                      }, n2.collapse = function(n3, t3) {
+                        var a3 = this.collapsibleNodes(n3), l2 = d(s(e5, "options"), t3);
+                        return i2(l2), o4.collapseGivenNodes(a3, l2);
+                      }, n2.collapseRecursively = function(o5, n3) {
+                        var t3 = this.collapsibleNodes(o5), a3 = d(s(e5, "options"), n3);
+                        return i2(a3), this.collapse(t3.union(t3.descendants()), a3);
+                      }, n2.expand = function(n3, t3) {
+                        var a3 = this.expandableNodes(n3), l2 = d(s(e5, "options"), t3);
+                        return i2(l2), o4.expandGivenNodes(a3, l2);
+                      }, n2.expandRecursively = function(n3, t3) {
+                        var a3 = this.expandableNodes(n3), l2 = d(s(e5, "options"), t3);
+                        return i2(l2), o4.expandAllNodes(a3, l2);
+                      }, n2.collapseAll = function(o5) {
+                        var n3 = d(s(e5, "options"), o5);
+                        return i2(n3), this.collapseRecursively(this.collapsibleNodes(), n3);
+                      }, n2.expandAll = function(o5) {
+                        var n3 = d(s(e5, "options"), o5);
+                        return i2(n3), this.expandRecursively(this.expandableNodes(), n3);
+                      }, n2.isExpandable = function(e6) {
+                        return e6.hasClass("cy-expand-collapse-collapsed-node");
+                      }, n2.isCollapsible = function(e6) {
+                        return !this.isExpandable(e6) && e6.isParent();
+                      }, n2.collapsibleNodes = function(o5) {
+                        var n3 = this;
+                        return (o5 || e5.nodes()).filter((function(e6, o6) {
+                          return "number" == typeof e6 && (e6 = o6), n3.isCollapsible(e6);
+                        }));
+                      }, n2.expandableNodes = function(o5) {
+                        var n3 = this;
+                        return (o5 || e5.nodes()).filter((function(e6, o6) {
+                          return "number" == typeof e6 && (e6 = o6), n3.isExpandable(e6);
+                        }));
+                      }, n2.getCollapsedChildren = function(e6) {
+                        return e6.data("collapsedChildren");
+                      }, n2.getCollapsedChildrenRecursively = function(n3) {
+                        var t3 = e5.collection();
+                        return o4.getCollapsedChildrenRecursively(n3, t3);
+                      }, n2.getAllCollapsedChildrenRecursively = function() {
+                        var o5, n3 = e5.collection(), t3 = e5.nodes(".cy-expand-collapse-collapsed-node");
+                        for (o5 = 0; o5 < t3.length; o5++) n3 = n3.union(this.getCollapsedChildrenRecursively(t3[o5]));
+                        return n3;
+                      }, n2.clearVisualCue = function(o5) {
+                        e5.trigger("expandcollapse.clearvisualcue");
+                      }, n2.disableCue = function() {
+                        var o5 = s(e5, "options");
+                        o5.cueEnabled && (t2("unbind", e5, n2), o5.cueEnabled = false);
+                      }, n2.enableCue = function() {
+                        var o5 = s(e5, "options");
+                        o5.cueEnabled || (t2("rebind", e5, n2), o5.cueEnabled = true);
+                      }, n2.getParent = function(o5) {
+                        return void 0 === e5.getElementById(o5)[0] ? s(e5, "parentData")[o5] : e5.getElementById(o5).parent();
+                      }, n2.collapseEdges = function(n3, t3) {
+                        var a3 = { edges: e5.collection(), oldEdges: e5.collection() };
+                        if (n3.length < 2) return a3;
+                        if (!(function(e6) {
+                          let o5 = [];
+                          for (let n4 = 0; n4 < e6.length; n4++) {
+                            const t4 = e6[n4].source().id(), a4 = e6[n4].target().id(), d2 = {};
+                            d2[t4] = true, d2[a4] = true, o5.push(d2);
+                          }
+                          for (let e7 = 0; e7 < o5.length; e7++) for (let n4 = e7 + 1; n4 < o5.length; n4++) {
+                            const t4 = Object.keys(o5[e7]), a4 = Object.keys(o5[n4]), d2 = new Set(t4.concat(a4));
+                            if (d2.size != t4.length || d2.size != a4.length) return false;
+                          }
+                          return true;
+                        })(n3)) return a3;
+                        var i3 = d(s(e5, "options"), t3);
+                        return o4.collapseGivenEdges(n3, i3);
+                      }, n2.expandEdges = function(n3) {
+                        var t3 = { edges: e5.collection(), oldEdges: e5.collection() };
+                        return void 0 === n3 || n3.forEach((function(e6) {
+                          var n4 = o4.expandEdge(e6);
+                          t3.edges = t3.edges.add(n4.edges), t3.oldEdges = t3.oldEdges.add(n4.oldEdges);
+                        })), t3;
+                      }, n2.collapseEdgesBetweenNodes = function(n3, t3) {
+                        var a3, i3, l2 = d(s(e5, "options"), t3), r3 = (i3 = [], (a3 = n3).slice(0, a3.length - 1).forEach((function(e6, o5) {
+                          a3.slice(o5 + 1, a3.length).forEach((function(o6) {
+                            i3.push([e6, o6]);
+                          }));
+                        })), i3);
+                        r3.push(...n3.map(((e6) => [e6, e6])));
+                        var c2 = { edges: e5.collection(), oldEdges: e5.collection() };
+                        return r3.forEach(function(e6) {
+                          const n4 = e6[1].id();
+                          var t4 = e6[0].connectedEdges('[source = "' + n4 + '"],[target = "' + n4 + '"]');
+                          if (e6[0].id() === n4 && (t4 = e6[0].connectedEdges('[source = "' + n4 + '"][target = "' + n4 + '"]')), t4.length >= 2) {
+                            var a4 = o4.collapseGivenEdges(t4, l2);
+                            c2.oldEdges = c2.oldEdges.add(a4.oldEdges), c2.edges = c2.edges.add(a4.edges);
+                          }
+                        }.bind(this)), c2;
+                      }, n2.expandEdgesBetweenNodes = function(o5) {
+                        var n3, t3, a3 = e5.collection(), d2 = (t3 = [], (n3 = o5).slice(0, n3.length - 1).forEach((function(e6, o6) {
+                          n3.slice(o6 + 1, n3.length).forEach((function(o7) {
+                            t3.push([e6, o7]);
+                          }));
+                        })), t3);
+                        return d2.push(...o5.map(((e6) => [e6, e6]))), d2.forEach(function(e6) {
+                          const o6 = e6[1].id();
+                          var n4 = e6[0].connectedEdges('.cy-expand-collapse-collapsed-edge[source = "' + o6 + '"],[target = "' + o6 + '"]');
+                          e6[0].id() === o6 && (n4 = e6[0].connectedEdges('[source = "' + o6 + '"][target = "' + o6 + '"]')), a3 = a3.union(n4);
+                        }.bind(this)), this.expandEdges(a3);
+                      }, n2.collapseAllEdges = function(o5) {
+                        return this.collapseEdgesBetweenNodes(e5.edges().connectedNodes(), o5);
+                      }, n2.expandAllEdges = function() {
+                        var o5 = e5.edges(".cy-expand-collapse-collapsed-edge"), n3 = { edges: e5.collection(), oldEdges: e5.collection() }, t3 = this.expandEdges(o5);
+                        return n3.oldEdges = n3.oldEdges.add(t3.oldEdges), n3.edges = n3.edges.add(t3.edges), n3;
+                      }, n2.loadJson = function(e6) {
+                        a2.loadJson(e6);
+                      }, n2.saveJson = function(e6, o5) {
+                        return a2.saveJson(e6, o5);
+                      }, n2;
+                    })(r, n(272)(r));
+                    a2 = n(554)(r, p3), l(r, "api", p3), o3(r, p3), t2(c, r, p3), c.cueEnabled || t2("unbind", r, p3), c.ready && c.ready(), l(r, "options", c), l(r, "parentData", {});
+                  }
+                  return s(r, "api");
+                }));
+              }
+              function d(e4, o4) {
+                var n2 = {};
+                for (var t3 in e4) n2[t3] = e4[t3];
+                for (var t3 in o4) n2.hasOwnProperty(t3) && (n2[t3] = o4[t3]);
+                return n2;
+              }
+              function i2(e4) {
+                var o4 = "function" == typeof e4.animate ? e4.animate.call() : e4.animate, n2 = "function" == typeof e4.fisheye ? e4.fisheye.call() : e4.fisheye;
+                e4.animate = o4, e4.fisheye = n2;
+              }
+              function s(e4, o4) {
+                void 0 === e4.scratch("_cyExpandCollapse") && e4.scratch("_cyExpandCollapse", {});
+                var n2 = e4.scratch("_cyExpandCollapse");
+                return void 0 === o4 ? n2 : n2[o4];
+              }
+              function l(e4, o4, n2) {
+                s(e4)[o4] = n2;
+              }
+            };
+            e2.exports && (e2.exports = a), void 0 === (t = function() {
+              return a;
+            }.call(o2, n, o2, e2)) || (e2.exports = t), "undefined" != typeof cytoscape && a(cytoscape);
+          })();
+        }, 554: (e2) => {
+          e2.exports = function(e3, o2) {
+            function n(o3, a2, d2, i2) {
+              o3.sort(((e4) => "edges" === e4.group ? 1 : -1));
+              let s = e3.collection();
+              for (let l = 0; l < o3.length; l++) {
+                const r = o3[l], c = r.data;
+                c.parent && (i2[c.id] = c.parent);
+                const p3 = { x: r.position.x, y: r.position.y }, u = e3.add(r);
+                if (u.isNode() && a2.merge(u), c.originalEnds) {
+                  let e4 = a2.$id(c.originalEnds.source.data.id);
+                  c.originalEnds.source.data.parent && (i2[c.originalEnds.source.data.id] = c.originalEnds.source.data.parent);
+                  let o4 = a2.$id(c.originalEnds.target.data.id);
+                  c.originalEnds.target.data.parent && (i2[c.originalEnds.target.data.id] = c.originalEnds.target.data.parent), u.data("originalEnds", { source: e4, target: o4 });
+                }
+                c.collapsedChildren ? (d2.merge(u), n(c.collapsedChildren, a2, d2, i2), t(u)) : c.collapsedEdges && (u.data("collapsedEdges", n(c.collapsedEdges, a2, d2, i2)), e3.remove(u.data("collapsedEdges"))), u.position(p3), s.merge(u);
+              }
+              return s;
+            }
+            function t(e4) {
+              e4.data("collapsedChildren", null), e4.removeClass("cy-expand-collapse-collapsed-node"), e4.data("position-before-collapse", null), e4.data("size-before-collapse", null), e4.data("expandcollapseRenderedStartX", null), e4.data("expandcollapseRenderedStartY", null), e4.data("expandcollapseRenderedCueSize", null);
+            }
+            function a(e4) {
+              let o3 = [];
+              for (let n2 = 0; n2 < e4.length; n2++) {
+                const t2 = e4[n2];
+                let i2 = null;
+                if (t2.collapsedChildren || t2.collapsedEdges ? t2.collapsedChildren ? (t2.collapsedChildren = a(d(t2.collapsedChildren)), i2 = t2.cy.json(), i2.data.collapsedChildren = t2.collapsedChildren) : t2.collapsedEdges && (t2.collapsedEdges = a(d(t2.collapsedEdges)), i2 = t2.cy.json(), i2.data.collapsedEdges = t2.collapsedEdges) : i2 = t2.cy.json(), t2.originalEnds) {
+                  const e5 = t2.originalEnds.source.json(), o4 = t2.originalEnds.target.json();
+                  e5.data.collapsedChildren && (e5.data.collapsedChildren = a(d(e5.data.collapsedChildren))), o4.data.collapsedChildren && (o4.data.collapsedChildren = a(d(o4.data.collapsedChildren))), i2.data.originalEnds = { source: e5, target: o4 };
+                }
+                o3.push(i2);
+              }
+              return o3;
+            }
+            function d(e4) {
+              let o3 = [];
+              for (let n2 = 0; n2 < e4.length; n2++) o3.push({ cy: e4[n2], collapsedEdges: e4[n2].data("collapsedEdges"), collapsedChildren: e4[n2].data("collapsedChildren"), originalEnds: e4[n2].data("originalEnds") });
+              return o3;
+            }
+            return { loadJson: function(a2) {
+              const d2 = JSON.parse(a2), i2 = {}, s = e3.collection(), l = e3.collection(), r = {};
+              for (const o3 of d2.nodes) {
+                i2[o3.data.id] = { x: o3.position.x, y: o3.position.y }, o3.data.parent && (r[o3.data.id] = o3.data.parent);
+                const a3 = e3.add(o3);
+                s.merge(a3), a3.data("collapsedChildren") && (n(a3.data("collapsedChildren"), s, l, r), l.merge(a3), t(a3));
+              }
+              for (const o3 of d2.edges) {
+                const t2 = e3.add(o3);
+                if (t2.data("collapsedEdges") && (t2.data("collapsedEdges", n(o3.data.collapsedEdges, s, l, r)), e3.remove(t2.data("collapsedEdges"))), t2.data("originalEnds")) {
+                  const e4 = o3.data.originalEnds.source.data.id, n2 = o3.data.originalEnds.target.data.id;
+                  o3.data.originalEnds = { source: s.filter("#" + e4), target: s.filter("#" + n2) };
+                }
+              }
+              for (let e4 in r) {
+                const o3 = s.$id(e4);
+                1 === o3.length && o3.move({ parent: r[e4] });
+              }
+              o2.collapse(l, { layoutBy: null, fisheye: false, animate: false });
+              for (const o3 of d2.nodes) e3.$id(o3.data.id).isChildless() && e3.$id(o3.data.id).position(i2[o3.data.id]);
+              e3.fit();
+            }, saveJson: function(o3, n2) {
+              o3 || (o3 = e3.$());
+              const t2 = d(o3.nodes()), i2 = d(o3.edges());
+              if (i2.length + t2.length < 1) return;
+              const s = { nodes: [], edges: [] };
+              for (const e4 of i2) {
+                if (e4.collapsedEdges && (e4.collapsedEdges = a(d(e4.collapsedEdges))), e4.originalEnds) {
+                  const o5 = e4.originalEnds.source.json(), n3 = e4.originalEnds.target.json();
+                  o5.data.collapsedChildren && (o5.data.collapsedChildren = a(d(o5.data.collapsedChildren))), n3.data.collapsedChildren && (n3.data.collapsedChildren = a(d(n3.data.collapsedChildren))), e4.originalEnds = { source: o5, target: n3 };
+                }
+                const o4 = e4.cy.json();
+                o4.data.collapsedEdges = e4.collapsedEdges, o4.data.originalEnds = e4.originalEnds, s.edges.push(o4);
+              }
+              for (const e4 of t2) {
+                e4.collapsedChildren && (e4.collapsedChildren = a(d(e4.collapsedChildren)));
+                const o4 = e4.cy.json();
+                o4.data.collapsedChildren = e4.collapsedChildren, s.nodes.push(o4);
+              }
+              let l = JSON.stringify(s);
+              return n2 && (function(e4, o4) {
+                const n3 = new Blob([e4], { type: "text/plain" }), t3 = document.createElement("a");
+                t3.download = o4, t3.href = window.URL.createObjectURL(n3), t3.dataset.downloadurl = ["text/plain", t3.download, t3.href].join(":"), t3.click();
+              })(l, n2), l;
+            } };
+          };
+        }, 699: (e2) => {
+          e2.exports = function(e3, o2) {
+            if (null != e3.undoRedo) {
+              for (var n = e3.undoRedo({}, true), t = { layoutBy: null, animate: false, fisheye: false }, a = ["collapse", "collapseRecursively", "collapseAll", "expand", "expandRecursively", "expandAll"], d = 0; d < a.length; d++) 2 == d ? n.action("collapseAll", s("collapseAll"), s("expandRecursively")) : 5 == d ? n.action("expandAll", s("expandAll"), s("collapseRecursively")) : n.action(a[d], s(a[d]), s(a[(d + 3) % 6]));
+              n.action("collapseEdges", l, p3), n.action("expandEdges", p3, l), n.action("collapseEdgesBetweenNodes", r, u), n.action("expandEdgesBetweenNodes", u, r), n.action("collapseAllEdges", c, g), n.action("expandAllEdges", g, c);
+            }
+            function i2() {
+              for (var o3 = {}, n2 = e3.nodes(), t2 = 0; t2 < n2.length; t2++) {
+                var a2 = n2[t2];
+                o3[a2.id()] = { x: a2.position("x"), y: a2.position("y") };
+              }
+              return o3;
+            }
+            function s(n2) {
+              return function(a2) {
+                var d2, s2, l2, r2 = {}, c2 = "string" == typeof (d2 = a2.nodes) ? e3.$(d2) : d2;
+                return a2.firstTime ? (r2.oldData = i2(), r2.nodes = n2.indexOf("All") > 0 ? o2[n2](a2.options) : o2[n2](c2, a2.options)) : (r2.oldData = i2(), r2.nodes = n2.indexOf("All") > 0 ? o2[n2](t) : o2[n2](e3.collection(c2), t), s2 = a2.oldData, l2 = {}, e3.nodes().not(":parent").positions((function(e4, o3) {
+                  "number" == typeof e4 && (e4 = o3), l2[e4.id()] = { x: e4.position("x"), y: e4.position("y") };
+                  var n3 = s2[e4.id()];
+                  return { x: n3.x, y: n3.y };
+                }))), r2;
+              };
+            }
+            function l(n2) {
+              var t2 = n2.options, a2 = n2.edges, d2 = {};
+              if (d2.options = t2, n2.firstTime) {
+                var i3 = o2.collapseEdges(a2, t2);
+                d2.edges = i3.edges, d2.oldEdges = i3.oldEdges, d2.firstTime = false;
+              } else d2.oldEdges = a2, d2.edges = n2.oldEdges, n2.edges.length > 0 && n2.oldEdges.length > 0 && (e3.remove(n2.edges), e3.add(n2.oldEdges));
+              return d2;
+            }
+            function r(n2) {
+              var t2 = n2.options, a2 = {};
+              if (a2.options = t2, n2.firstTime) {
+                var d2 = o2.collapseEdgesBetweenNodes(n2.nodes, t2);
+                a2.edges = d2.edges, a2.oldEdges = d2.oldEdges, a2.firstTime = false;
+              } else a2.edges = n2.oldEdges, a2.oldEdges = n2.edges, n2.edges.length > 0 && n2.oldEdges.length > 0 && (e3.remove(n2.edges), e3.add(n2.oldEdges));
+              return a2;
+            }
+            function c(n2) {
+              var t2 = n2.options, a2 = {};
+              if (a2.options = t2, n2.firstTime) {
+                var d2 = o2.collapseAllEdges(t2);
+                a2.edges = d2.edges, a2.oldEdges = d2.oldEdges, a2.firstTime = false;
+              } else a2.edges = n2.oldEdges, a2.oldEdges = n2.edges, n2.edges.length > 0 && n2.oldEdges.length > 0 && (e3.remove(n2.edges), e3.add(n2.oldEdges));
+              return a2;
+            }
+            function p3(n2) {
+              var t2 = n2.options, a2 = {};
+              if (a2.options = t2, n2.firstTime) {
+                var d2 = o2.expandEdges(n2.edges);
+                a2.edges = d2.edges, a2.oldEdges = d2.oldEdges, a2.firstTime = false;
+              } else a2.oldEdges = n2.edges, a2.edges = n2.oldEdges, n2.edges.length > 0 && n2.oldEdges.length > 0 && (e3.remove(n2.edges), e3.add(n2.oldEdges));
+              return a2;
+            }
+            function u(n2) {
+              var t2 = n2.options, a2 = {};
+              if (a2.options = t2, n2.firstTime) {
+                var d2 = o2.expandEdgesBetweenNodes(n2.nodes, t2);
+                a2.edges = d2.edges, a2.oldEdges = d2.oldEdges, a2.firstTime = false;
+              } else a2.edges = n2.oldEdges, a2.oldEdges = n2.edges, n2.edges.length > 0 && n2.oldEdges.length > 0 && (e3.remove(n2.edges), e3.add(n2.oldEdges));
+              return a2;
+            }
+            function g(n2) {
+              var t2 = n2.options, a2 = {};
+              if (a2.options = t2, n2.firstTime) {
+                var d2 = o2.expandAllEdges(t2);
+                a2.edges = d2.edges, a2.oldEdges = d2.oldEdges, a2.firstTime = false;
+              } else a2.edges = n2.oldEdges, a2.oldEdges = n2.edges, n2.edges.length > 0 && n2.oldEdges.length > 0 && (e3.remove(n2.edges), e3.add(n2.oldEdges));
+              return a2;
+            }
+          };
+        } }, o = {}, (function n(t) {
+          var a = o[t];
+          if (void 0 !== a) return a.exports;
+          var d = o[t] = { exports: {} };
+          return e[t](d, d.exports, n), d.exports;
+        })(497);
+        var e, o;
+      }));
+    }
+  });
+
   // src/model/json.ts
   function bareObject() {
     const value = /* @__PURE__ */ Object.create(null);
@@ -873,6 +1706,22 @@ dialog menu {
     layoutHierarchy: "Hierarchy",
     layoutRadial: "Radial",
     legend: "Relationships",
+    boxed: "Boxes",
+    boxSelect: "Box select",
+    viewHuman: "Human",
+    viewGraph: "Graph",
+    bulkRelationship: "Relate",
+    bulkDialog: "Relate selected elements",
+    bulkType: "Relationship type",
+    bulkTarget: "Target",
+    bulkTargetSearch: "Filter targets",
+    bulkDirection: "Direction",
+    bulkDirectionOut: "Selected \u2192 target",
+    bulkDirectionIn: "Target \u2192 selected",
+    bulkApply: "Apply",
+    bulkResult: "Created {created}. Skipped {skipped}.",
+    popupEdit: "Edit",
+    external: "external",
     drillDown: "Drill down",
     backToGraph: "\u2190 Graph / {name}",
     saveJson: "Save JSON-LD",
@@ -920,6 +1769,22 @@ dialog menu {
     layoutHierarchy: "\u968E\u5C64",
     layoutRadial: "\u653E\u5C04",
     legend: "\u95A2\u4FC2",
+    boxed: "\u5165\u308C\u5B50",
+    boxSelect: "\u7BC4\u56F2\u9078\u629E",
+    viewHuman: "\u898B\u3084\u3059\u304F",
+    viewGraph: "\u53B3\u5BC6",
+    bulkRelationship: "\u95A2\u4FC2\u3092\u8FFD\u52A0",
+    bulkDialog: "\u9078\u629E\u3057\u305F\u8981\u7D20\u3092\u95A2\u4FC2\u3065\u3051\u308B",
+    bulkType: "\u95A2\u4FC2\u306E\u7A2E\u985E",
+    bulkTarget: "\u5BFE\u8C61",
+    bulkTargetSearch: "\u5BFE\u8C61\u3092\u7D5E\u308A\u8FBC\u3080",
+    bulkDirection: "\u5411\u304D",
+    bulkDirectionOut: "\u9078\u629E \u2192 \u5BFE\u8C61",
+    bulkDirectionIn: "\u5BFE\u8C61 \u2192 \u9078\u629E",
+    bulkApply: "\u9069\u7528",
+    bulkResult: "\u4F5C\u6210 {created} \u4EF6\u3002\u30B9\u30AD\u30C3\u30D7 {skipped} \u4EF6\u3002",
+    popupEdit: "\u7DE8\u96C6",
+    external: "\u5916\u90E8",
     drillDown: "\u8A73\u7D30\u30B0\u30E9\u30D5",
     backToGraph: "\u2190 \u30B0\u30E9\u30D5 / {name}",
     saveJson: "JSON-LD \u3092\u4FDD\u5B58",
@@ -1057,6 +1922,40 @@ dialog menu {
     const info = creationInfoId(doc);
     if (info) obj["creationInfo"] = info;
     return append(doc, obj);
+  }
+  function assignRelationships(doc, request, newId = newSpdxId) {
+    const relationshipType = request.relationshipType.trim();
+    if (relationshipType === "") throw new EditError("empty-relationship-type");
+    const targetId = elementId(graphOf(doc)[request.target] ?? {});
+    const chosen = [...new Set(request.selected)].filter((index) => index >= 0).sort((left, right) => left - right);
+    if (!targetId) return { document: doc, created: 0, skipped: chosen.length };
+    let current = doc;
+    let created = 0;
+    let skipped = 0;
+    for (const index of chosen) {
+      const id2 = elementId(graphOf(current)[index] ?? {});
+      if (!id2 || id2 === targetId) {
+        skipped += 1;
+        continue;
+      }
+      const from = request.direction === "out" ? id2 : targetId;
+      const to = request.direction === "out" ? targetId : id2;
+      if (relationshipPairExists(current, from, to, relationshipType)) {
+        skipped += 1;
+        continue;
+      }
+      current = createRelationship(current, { from, to: [to], relationshipType }, newId);
+      created += 1;
+    }
+    return { document: current, created, skipped };
+  }
+  function relationshipPairExists(doc, from, to, relationshipType) {
+    for (const obj of graphOf(doc)) {
+      if (!isRelationship(obj) || obj["relationshipType"] !== relationshipType) continue;
+      const ends = endpoints(obj);
+      if (ends.from.includes(from) && ends.to.includes(to)) return true;
+    }
+    return false;
   }
   function creationInfoId(doc) {
     for (const obj of graphOf(doc)) {
@@ -1253,6 +2152,7 @@ dialog menu {
     describes: "#5c3d8f",
     describedBy: "#9b7ec4",
     creationInfo: "#0e7490",
+    other: "#7c5c3a",
     otherRelationship: "#7c5c3a",
     hasOutput: "#b4537a",
     availableFrom: "#3d6b4f"
@@ -1294,7 +2194,11 @@ dialog menu {
     if (PROVENANCE_RELATIONSHIPS.has(relationshipType)) return "provenance";
     return "structure";
   }
-  function cytoscapeElements(doc, filter4) {
+  function cytoscapeElements(doc, filter4, build = {}) {
+    if ((build.canvas ?? "human") === "graph") return pureElements(doc, filter4);
+    return humanElements(doc, filter4, build.nesting ?? "flat");
+  }
+  function humanElements(doc, filter4, nesting) {
     const graph = graphOf(doc);
     const view = visibleGraph(doc, filter4);
     const relationshipEdges = view.edges.flatMap((edge) => {
@@ -1304,13 +2208,19 @@ dialog menu {
       return [{ data: edgeRecord(`e${edge.index}-${edge.source}-${edge.target}`, `n${edge.source}`, `n${edge.target}`, label, edge.index) }];
     });
     const attached = withCreationInfo(graph, view.nodes, relationshipEdges);
-    const degree = degreeByNode(attached.indexes, attached.edges);
+    const nested = nestContains(attached.edges, nesting);
+    const degree = degreeByNode(attached.indexes, nested.edges);
+    for (const [child, parent4] of nested.parentOf) {
+      addDegree(degree, child);
+      addDegree(degree, parent4);
+    }
     const nodes3 = attached.indexes.flatMap((index) => {
       const obj = graph[index];
       if (!obj) return [];
-      return [{ data: cyNode(obj, index, degree.get(`n${index}`) ?? 0) }];
+      const id2 = `n${index}`;
+      return [{ data: cyNode(obj, index, degree.get(id2) ?? 0, void 0, nested.parentOf.get(id2)) }];
     });
-    return { nodes: nodes3, edges: attached.edges };
+    return { nodes: parentsFirst(nodes3), edges: nested.edges };
   }
   function relationshipReferences(doc, index) {
     const obj = graphOf(doc)[index];
@@ -1376,7 +2286,7 @@ dialog menu {
     if (!Array.isArray(type)) return false;
     return type.some((item) => item === "SpdxDocument");
   }
-  function cyNode(obj, index, degree, side) {
+  function cyNode(obj, index, degree, side, parent4) {
     const type = primaryType(obj);
     const data5 = {
       id: `n${index}`,
@@ -1389,7 +2299,156 @@ dialog menu {
       order: nodeOrder(obj, index)
     };
     if (side !== void 0) data5.side = side;
+    if (parent4 !== void 0) data5.parent = parent4;
     return data5;
+  }
+  function nestContains(edges3, nesting) {
+    const parentOf = /* @__PURE__ */ new Map();
+    if (nesting !== "boxed") return { edges: edges3, parentOf };
+    const consumed = /* @__PURE__ */ new Set();
+    for (const edge of edges3) {
+      if (edge.data.label !== "contains") continue;
+      const parent4 = edge.data.source;
+      const child = edge.data.target;
+      if (parent4 === child || parentOf.has(child)) continue;
+      if (containsCycle(child, parent4, parentOf)) continue;
+      parentOf.set(child, parent4);
+      consumed.add(edge.data.id);
+    }
+    return { edges: edges3.filter((edge) => !consumed.has(edge.data.id)), parentOf };
+  }
+  function containsCycle(child, parent4, parentOf) {
+    let cursor = parent4;
+    const seen = /* @__PURE__ */ new Set();
+    while (cursor !== void 0) {
+      if (cursor === child || seen.has(cursor)) return true;
+      seen.add(cursor);
+      cursor = parentOf.get(cursor);
+    }
+    return false;
+  }
+  function parentsFirst(nodes3) {
+    const byId = new Map(nodes3.map((node) => [node.data.id, node]));
+    const ordered = [];
+    const seen = /* @__PURE__ */ new Set();
+    const visit = (id2) => {
+      if (seen.has(id2)) return;
+      seen.add(id2);
+      const node = byId.get(id2);
+      if (!node) return;
+      if (node.data.parent !== void 0) visit(node.data.parent);
+      ordered.push(node);
+    };
+    for (const node of nodes3) visit(node.data.id);
+    return ordered;
+  }
+  function pureElements(doc, filter4) {
+    const graph = graphOf(doc);
+    const ids = /* @__PURE__ */ new Map();
+    graph.forEach((obj, index) => {
+      const id2 = elementId(obj);
+      if (!id2) return;
+      const list = ids.get(id2);
+      if (list) list.push(index);
+      else ids.set(id2, [index]);
+    });
+    const matched = /* @__PURE__ */ new Set();
+    graph.forEach((obj, index) => {
+      if (objectMatches(obj, filter4)) matched.add(index);
+    });
+    const nodeSet = new Set(matched);
+    const externals = [];
+    const externalOf = /* @__PURE__ */ new Map();
+    const takeExternal = (id2) => {
+      const existing = externalOf.get(id2);
+      if (existing) return existing;
+      const nodeId = `x${externals.length}`;
+      externals.push(id2);
+      externalOf.set(id2, nodeId);
+      return nodeId;
+    };
+    const resolveAll = (id2) => {
+      const found = ids.get(id2);
+      if (found && found.length > 0) {
+        for (const index of found) nodeSet.add(index);
+        return found.map((index) => `n${index}`);
+      }
+      return [takeExternal(id2)];
+    };
+    const drafts = [];
+    const seen = /* @__PURE__ */ new Set();
+    const pushEdge = (edge) => {
+      const key = `${edge.source}\0${edge.target}\0${edge.label}\0${edge.index ?? ""}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      drafts.push(edge);
+    };
+    graph.forEach((obj, index) => {
+      if (!isRelationship(obj)) return;
+      const ends = endpoints(obj);
+      const touches = [...ends.from, ...ends.to].some((id2) => (ids.get(id2) ?? []).some((item) => matched.has(item)));
+      if (!matched.has(index) && !touches) return;
+      nodeSet.add(index);
+      const label = typeof obj["relationshipType"] === "string" ? obj["relationshipType"] : "";
+      const relId = `n${index}`;
+      for (const id2 of ends.from) {
+        for (const source of resolveAll(id2)) {
+          if (source === relId) continue;
+          pushEdge({ id: `e${index}-f-${source}`, source, target: relId, label, index });
+        }
+      }
+      for (const id2 of ends.to) {
+        for (const target of resolveAll(id2)) {
+          if (target === relId) continue;
+          pushEdge({ id: `e${index}-t-${target}`, source: relId, target, label, index });
+        }
+      }
+    });
+    for (const index of [...nodeSet]) {
+      const obj = graph[index];
+      if (!obj) continue;
+      for (const id2 of stringIds(obj["creationInfo"])) {
+        for (const target of resolveAll(id2)) {
+          const source = `n${index}`;
+          if (source === target) continue;
+          pushEdge({ id: `p-creationInfo-${source}-${target}`, source, target, label: "creationInfo" });
+        }
+      }
+    }
+    const degree = /* @__PURE__ */ new Map();
+    for (const index of nodeSet) degree.set(`n${index}`, 0);
+    for (const id2 of externalOf.values()) degree.set(id2, 0);
+    for (const edge of drafts) {
+      addDegree(degree, edge.source);
+      addDegree(degree, edge.target);
+    }
+    const nodes3 = [];
+    for (const index of [...nodeSet].sort((left, right) => left - right)) {
+      const obj = graph[index];
+      if (!obj) continue;
+      nodes3.push({ data: cyNode(obj, index, degree.get(`n${index}`) ?? 0) });
+    }
+    externals.forEach((id2, position3) => {
+      const nodeId = `x${position3}`;
+      const connected = degree.get(nodeId) ?? 0;
+      nodes3.push({
+        data: {
+          id: nodeId,
+          label: id2,
+          color: FAMILY_COLOR.other,
+          shape: "ellipse",
+          size: nodeSize("external", connected),
+          index: -1,
+          external: id2,
+          degree: connected,
+          order: 1e6 + position3
+        }
+      });
+    });
+    const edges3 = drafts.map((edge) => ({
+      data: edgeRecord(edge.id, edge.source, edge.target, edge.label, edge.index)
+    }));
+    return { nodes: nodes3, edges: edges3 };
   }
   function edgeRecord(id2, source, target, label, index) {
     const data5 = {
@@ -1416,21 +2475,209 @@ dialog menu {
     if (current === void 0) return;
     degree.set(id2, current + 1);
   }
-  var POPUP_LEADING = ["name", "type", "spdxId"];
-  function popupFields(obj) {
-    const present = Object.keys(obj).filter((key) => obj[key] !== void 0);
-    const leading = [];
-    for (const key of POPUP_LEADING) {
-      if (present.includes(key)) leading.push(key);
-    }
-    const rest = present.filter((key) => !leading.includes(key));
-    const fields = [];
-    for (const key of [...leading, ...rest]) {
+  function popupCard(doc, index) {
+    const graph = graphOf(doc);
+    const obj = graph[index];
+    if (!obj) return void 0;
+    const type = primaryType(obj);
+    const core3 = coreLines(doc, index, obj);
+    const creation = creationLines(graph, obj);
+    const relations = relationLines(graph, obj);
+    const consumed = /* @__PURE__ */ new Set(["name", "type", ...core3.map((line2) => line2.key)]);
+    if (creation.length > 0) consumed.add("creationInfo");
+    const rest = [];
+    for (const key of Object.keys(obj)) {
+      if (consumed.has(key)) continue;
       const value = obj[key];
       if (value === void 0) continue;
-      fields.push({ key, text: formatPopupValue(value) });
+      const text2 = formatPopupValue(value);
+      rest.push({ key, text: text2, title: text2 });
     }
-    return fields;
+    return {
+      title: popupTitle(obj),
+      type,
+      family: typeFamily(type),
+      core: core3,
+      creation,
+      relations,
+      rest
+    };
+  }
+  function popupTitle(obj) {
+    if (typeof obj["name"] === "string" && obj["name"] !== "") return obj["name"];
+    const id2 = elementId(obj);
+    if (id2) return shortenId(id2);
+    return primaryType(obj);
+  }
+  function shortenId(id2) {
+    if (id2.length <= 28) return id2;
+    return `${id2.slice(0, 12)}\u2026${id2.slice(-8)}`;
+  }
+  function line(key, text2, title = text2) {
+    return { key, text: text2, title };
+  }
+  function coreLines(doc, index, obj) {
+    const graph = graphOf(doc);
+    const lines = [];
+    pushString(lines, obj, "spdxId");
+    pushString(lines, obj, "software_packageVersion");
+    pushString(lines, obj, "versionInfo");
+    pushResolved(lines, graph, obj, "suppliedBy", "supplier");
+    pushString(lines, obj, "software_downloadLocation");
+    pushString(lines, obj, "downloadLocation");
+    lines.push(...licenseLines(graph, index));
+    pushString(lines, obj, "software_copyrightText");
+    pushString(lines, obj, "copyrightText");
+    lines.push(...checksumLines(obj, "verifiedUsing"));
+    lines.push(...checksumLines(obj, "checksums"));
+    lines.push(...identifierLines(obj, "externalIdentifier"));
+    lines.push(...identifierLines(obj, "externalIdentifiers"));
+    return lines;
+  }
+  function pushString(lines, obj, key) {
+    const value = obj[key];
+    if (typeof value !== "string" || value === "") return;
+    lines.push(line(key, value));
+  }
+  function pushResolved(lines, graph, obj, key, alternate) {
+    const chosen = typeof obj[key] === "string" ? key : alternate;
+    const value = obj[chosen];
+    if (typeof value !== "string" || value === "") return;
+    const resolved = resolveName(graph, value);
+    lines.push(line(chosen, resolved ?? value, resolved ? `${resolved} (${value})` : value));
+  }
+  function licenseLines(graph, index) {
+    const obj = graph[index];
+    const id2 = obj ? elementId(obj) : void 0;
+    if (!id2) return [];
+    const lines = [];
+    for (const type of ["hasConcludedLicense", "hasDeclaredLicense"]) {
+      graph.forEach((item) => {
+        if (!isRelationship(item) || item["relationshipType"] !== type) return;
+        const ends = endpoints(item);
+        if (!ends.from.includes(id2)) return;
+        for (const target of ends.to) {
+          const resolved = resolveName(graph, target);
+          lines.push(line(type, resolved ?? target, target));
+        }
+      });
+    }
+    return lines;
+  }
+  function checksumLines(obj, key) {
+    const value = obj[key];
+    if (value === void 0) return [];
+    if (!Array.isArray(value)) {
+      const text2 = formatPopupValue(value);
+      return [line(key, text2)];
+    }
+    const lines = [];
+    for (const item of value) {
+      if (!isJsonObject(item)) {
+        const text2 = formatPopupValue(item);
+        lines.push(line(key, text2));
+        continue;
+      }
+      const algorithm = typeof item["algorithm"] === "string" ? item["algorithm"] : "";
+      const hash = hashValue(item);
+      if (algorithm === "" || hash === void 0) {
+        const text2 = formatPopupValue(item);
+        lines.push(line(key, text2));
+        continue;
+      }
+      const full = `${algorithm}: ${hash}`;
+      const visible = hash.length > 12 ? `${algorithm}: ${hash.slice(0, 12)}\u2026` : full;
+      lines.push(line(key, visible, full));
+    }
+    return lines;
+  }
+  function hashValue(item) {
+    if (typeof item["hashValue"] === "string") return item["hashValue"];
+    if (typeof item["checksumValue"] === "string") return item["checksumValue"];
+    return void 0;
+  }
+  function identifierLines(obj, key) {
+    const value = obj[key];
+    if (value === void 0) return [];
+    if (!Array.isArray(value)) {
+      const text2 = formatPopupValue(value);
+      return [line(key, text2)];
+    }
+    const lines = [];
+    for (const item of value) {
+      if (!isJsonObject(item)) {
+        const text2 = formatPopupValue(item);
+        lines.push(line(key, text2));
+        continue;
+      }
+      const kind = typeof item["externalIdentifierType"] === "string" ? item["externalIdentifierType"] : "";
+      const identifier = typeof item["identifier"] === "string" ? item["identifier"] : "";
+      if (kind === "" || identifier === "") {
+        const text2 = formatPopupValue(item);
+        lines.push(line(key, text2));
+        continue;
+      }
+      lines.push(line(key, `${kind}: ${identifier}`));
+    }
+    return lines;
+  }
+  function creationLines(graph, obj) {
+    const value = obj["creationInfo"];
+    if (typeof value !== "string" || value === "") return [];
+    const info = findById(graph, value);
+    if (!info) return [line("creationInfo", value)];
+    const lines = [];
+    if (typeof info["created"] === "string" && info["created"] !== "") lines.push(line("created", info["created"]));
+    const agents = stringIds(info["createdBy"]);
+    if (agents.length > 0) {
+      const names = agents.map((id2) => resolveName(graph, id2) ?? id2);
+      const titles = agents.map((id2) => {
+        const name = resolveName(graph, id2);
+        return name ? `${name} (${id2})` : id2;
+      });
+      lines.push(line("createdBy", names.join(", "), titles.join(", ")));
+    }
+    return lines;
+  }
+  function relationLines(graph, obj) {
+    const id2 = elementId(obj);
+    if (!id2) return [];
+    const outgoing = /* @__PURE__ */ new Map();
+    const incoming = /* @__PURE__ */ new Map();
+    const outgoingOrder = [];
+    const incomingOrder = [];
+    for (const item of graph) {
+      if (!isRelationship(item)) continue;
+      const type = typeof item["relationshipType"] === "string" ? item["relationshipType"] : "";
+      if (type === "") continue;
+      const ends = endpoints(item);
+      if (ends.from.includes(id2)) addCount(outgoing, outgoingOrder, type, ends.to.length);
+      if (ends.to.includes(id2)) addCount(incoming, incomingOrder, type, ends.from.length);
+    }
+    const relations = [];
+    for (const type of outgoingOrder) {
+      const count = outgoing.get(type) ?? 0;
+      relations.push({ direction: "out", type, count, text: `${type} \u2192 ${count}` });
+    }
+    for (const type of incomingOrder) {
+      const count = incoming.get(type) ?? 0;
+      relations.push({ direction: "in", type, count, text: `\u2190 ${type} ${count}` });
+    }
+    return relations;
+  }
+  function addCount(counts, order, type, amount) {
+    if (amount <= 0) return;
+    if (!counts.has(type)) order.push(type);
+    counts.set(type, (counts.get(type) ?? 0) + amount);
+  }
+  function resolveName(graph, id2) {
+    const found = findById(graph, id2);
+    if (!found) return void 0;
+    if (typeof found["name"] === "string" && found["name"] !== "") return found["name"];
+    return elementId(found) ?? primaryType(found);
+  }
+  function findById(graph, id2) {
+    return graph.find((obj) => elementId(obj) === id2);
   }
   function formatPopupValue(value) {
     if (typeof value === "string") return value;
@@ -38957,10 +40204,10 @@ dialog menu {
   };
   var sqdistToFiniteLine = function sqdistToFiniteLine2(x3, y2, x1, y1, x22, y22) {
     var offset = [x3 - x1, y2 - y1];
-    var line = [x22 - x1, y22 - y1];
-    var lineSq = line[0] * line[0] + line[1] * line[1];
+    var line2 = [x22 - x1, y22 - y1];
+    var lineSq = line2[0] * line2[0] + line2[1] * line2[1];
     var hypSq = offset[0] * offset[0] + offset[1] * offset[1];
-    var dotProduct = offset[0] * line[0] + offset[1] * line[1];
+    var dotProduct = offset[0] * line2[0] + offset[1] * line2[1];
     var adjSq = dotProduct * dotProduct / lineSq;
     if (dotProduct < 0) {
       return hypSq;
@@ -42857,18 +44104,18 @@ dialog menu {
       };
     }
   };
-  var define = {};
+  var define2 = {};
   [define$3, define$2, define$1].forEach(function(m) {
-    extend(define, m);
+    extend(define2, m);
   });
   var elesfn$i = {
-    animate: define.animate(),
-    animation: define.animation(),
-    animated: define.animated(),
-    clearQueue: define.clearQueue(),
-    delay: define.delay(),
-    delayAnimation: define.delayAnimation(),
-    stop: define.stop()
+    animate: define2.animate(),
+    animation: define2.animation(),
+    animated: define2.animated(),
+    clearQueue: define2.clearQueue(),
+    delay: define2.delay(),
+    delayAnimation: define2.delayAnimation(),
+    stop: define2.stop()
   };
   var elesfn$h = {
     classes: function classes(_classes) {
@@ -44263,7 +45510,7 @@ dialog menu {
   var fn$5;
   var elesfn$e;
   fn$5 = elesfn$e = {
-    data: define.data({
+    data: define2.data({
       field: "data",
       bindingEvent: "data",
       allowBinding: true,
@@ -44280,7 +45527,7 @@ dialog menu {
       },
       updateStyle: true
     }),
-    removeData: define.removeData({
+    removeData: define2.removeData({
       field: "data",
       event: "data",
       triggerFnName: "trigger",
@@ -44293,7 +45540,7 @@ dialog menu {
       },
       updateStyle: true
     }),
-    scratch: define.data({
+    scratch: define2.data({
       field: "scratch",
       bindingEvent: "scratch",
       allowBinding: true,
@@ -44304,21 +45551,21 @@ dialog menu {
       allowGetting: true,
       updateStyle: true
     }),
-    removeScratch: define.removeData({
+    removeScratch: define2.removeData({
       field: "scratch",
       event: "scratch",
       triggerFnName: "trigger",
       triggerEvent: true,
       updateStyle: true
     }),
-    rscratch: define.data({
+    rscratch: define2.data({
       field: "rscratch",
       allowBinding: false,
       allowSetting: true,
       settingTriggersEvent: false,
       allowGetting: true
     }),
-    removeRscratch: define.removeData({
+    removeRscratch: define2.removeData({
       field: "rscratch",
       triggerEvent: false
     }),
@@ -44471,9 +45718,9 @@ dialog menu {
     }
   };
   fn$4 = elesfn$c = {
-    position: define.data(positionDef),
+    position: define2.data(positionDef),
     // position but no notification to renderer
-    silentPosition: define.data(extend({}, positionDef, {
+    silentPosition: define2.data(extend({}, positionDef, {
       allowBinding: false,
       allowSetting: true,
       settingTriggersEvent: false,
@@ -46127,7 +47374,7 @@ dialog menu {
       return this;
     }
   };
-  define.eventAliasesOn(elesfn$9);
+  define2.eventAliasesOn(elesfn$9);
   var elesfn$8 = {
     nodes: function nodes(selector) {
       return this.filter(function(ele) {
@@ -48782,13 +50029,13 @@ dialog menu {
   }
   var corefn$8 = {
     // pull in animation functions
-    animate: define.animate(),
-    animation: define.animation(),
-    animated: define.animated(),
-    clearQueue: define.clearQueue(),
-    delay: define.delay(),
-    delayAnimation: define.delayAnimation(),
-    stop: define.stop(),
+    animate: define2.animate(),
+    animation: define2.animation(),
+    animated: define2.animated(),
+    clearQueue: define2.clearQueue(),
+    delay: define2.delay(),
+    delayAnimation: define2.delayAnimation(),
+    stop: define2.stop(),
     addToAnimationPool: function addToAnimationPool(eles) {
       var cy = this;
       if (!cy.styleEnabled()) {
@@ -48895,7 +50142,7 @@ dialog menu {
       return this;
     }
   };
-  define.eventAliasesOn(elesfn);
+  define2.eventAliasesOn(elesfn);
   var corefn$7 = {
     png: function png(options2) {
       var renderer3 = this._private.renderer;
@@ -52718,7 +53965,7 @@ dialog menu {
   corefn$1.autolockNodes = corefn$1.autolock;
   corefn$1.autoungrabifyNodes = corefn$1.autoungrabify;
   var fn2 = {
-    data: define.data({
+    data: define2.data({
       field: "data",
       bindingEvent: "data",
       allowBinding: true,
@@ -52729,14 +53976,14 @@ dialog menu {
       allowGetting: true,
       updateStyle: true
     }),
-    removeData: define.removeData({
+    removeData: define2.removeData({
       field: "data",
       event: "data",
       triggerFnName: "trigger",
       triggerEvent: true,
       updateStyle: true
     }),
-    scratch: define.data({
+    scratch: define2.data({
       field: "scratch",
       bindingEvent: "scratch",
       allowBinding: true,
@@ -52747,7 +53994,7 @@ dialog menu {
       allowGetting: true,
       updateStyle: true
     }),
-    removeScratch: define.removeData({
+    removeScratch: define2.removeData({
       field: "scratch",
       event: "scratch",
       triggerFnName: "trigger",
@@ -57348,15 +58595,15 @@ dialog menu {
       var wrappedLines = [];
       var separatorRegex = /[\s\u200b]+|$/g;
       for (var l = 0; l < lines.length; l++) {
-        var line = lines[l];
-        var lineDims = this.calculateLabelDimensions(ele, line);
+        var line2 = lines[l];
+        var lineDims = this.calculateLabelDimensions(ele, line2);
         var lineW = lineDims.width;
         if (overflowAny) {
-          var processedLine = line.split("").join(zwsp);
-          line = processedLine;
+          var processedLine = line2.split("").join(zwsp);
+          line2 = processedLine;
         }
         if (lineW > maxW) {
-          var separatorMatches = line.matchAll(separatorRegex);
+          var separatorMatches = line2.matchAll(separatorRegex);
           var subline = "";
           var previousIndex = 0;
           var _iterator = _createForOfIteratorHelper(separatorMatches), _step;
@@ -57364,7 +58611,7 @@ dialog menu {
             for (_iterator.s(); !(_step = _iterator.n()).done; ) {
               var separatorMatch = _step.value;
               var wordSeparator = separatorMatch[0];
-              var word = line.substring(previousIndex, separatorMatch.index);
+              var word = line2.substring(previousIndex, separatorMatch.index);
               previousIndex = separatorMatch.index + wordSeparator.length;
               var testLine = subline.length === 0 ? word : subline + word + wordSeparator;
               var testDims = this.calculateLabelDimensions(ele, testLine);
@@ -57387,7 +58634,7 @@ dialog menu {
             wrappedLines.push(subline);
           }
         } else {
-          wrappedLines.push(line);
+          wrappedLines.push(line2);
         }
       }
       rscratch("labelWrapCachedLines", wrappedLines);
@@ -57462,8 +58709,8 @@ dialog menu {
     var labelActualDescent = 0;
     var labelActualAscent = 0;
     for (var i2 = 0; i2 < lineCount; i2++) {
-      var line = lines[i2];
-      var metrics = c2d.measureText(line);
+      var line2 = lines[i2];
+      var metrics = c2d.measureText(line2);
       var w2 = Math.ceil(metrics.width);
       var h = size3;
       if (textMetrics === "glyph") {
@@ -65349,7 +66596,7 @@ dialog menu {
       var key = getKey3(ele);
       var lines = getLabelLines(ele, prefix);
       if (lines.length > 1) {
-        return lines.map(function(line, index) {
+        return lines.map(function(line2, index) {
           return "".concat(key, "_").concat(index);
         });
       }
@@ -66423,7 +67670,7 @@ dialog menu {
           return this;
         }
       });
-      define.eventAliasesOn(layoutProto);
+      define2.eventAliasesOn(layoutProto);
       ext = Layout;
     } else if (type === "renderer" && name !== "null" && name !== "base") {
       var BaseRenderer3 = getExtension("renderer", "base");
@@ -66566,7 +67813,7 @@ dialog menu {
     return style3;
   };
   var version = "3.35.0";
-  var cytoscape = function cytoscape2(options2) {
+  var cytoscape2 = function cytoscape3(options2) {
     if (options2 === void 0) {
       options2 = {};
     }
@@ -66576,17 +67823,17 @@ dialog menu {
       return extension.apply(extension, arguments);
     }
   };
-  cytoscape.use = function(ext) {
+  cytoscape2.use = function(ext) {
     var args = Array.prototype.slice.call(arguments, 1);
-    args.unshift(cytoscape);
+    args.unshift(cytoscape2);
     ext.apply(null, args);
     return this;
   };
-  cytoscape.warnings = function(bool) {
+  cytoscape2.warnings = function(bool) {
     return warnings(bool);
   };
-  cytoscape.version = version;
-  cytoscape.stylesheet = cytoscape.Stylesheet = _Stylesheet;
+  cytoscape2.version = version;
+  cytoscape2.stylesheet = cytoscape2.Stylesheet = _Stylesheet;
 
   // node_modules/cytoscape-dagre/dist/cytoscape-dagre.mjs
   function _arrayLikeToArray2(r, a) {
@@ -68716,15 +69963,18 @@ dialog menu {
     }
     return this;
   };
-  var register = function register2(cytoscape3) {
-    if (!cytoscape3) {
+  var register = function register2(cytoscape4) {
+    if (!cytoscape4) {
       return;
     }
-    cytoscape3("layout", "dagre", DagreLayout);
+    cytoscape4("layout", "dagre", DagreLayout);
   };
   if (typeof window !== "undefined" && typeof window.cytoscape !== "undefined") {
     register(window.cytoscape);
   }
+
+  // src/app/graph.ts
+  var import_cytoscape_expand_collapse = __toESM(require_cytoscape_expand_collapse(), 1);
 
   // src/app/graph-style.ts
   var LABEL_HALO = {
@@ -68778,6 +70028,20 @@ dialog menu {
       }
     },
     {
+      selector: ":parent",
+      style: {
+        ...LABEL_HALO,
+        "text-valign": "top",
+        "text-margin-y": 4
+      }
+    },
+    {
+      selector: "node.cy-expand-collapse-collapsed-node",
+      style: {
+        ...LABEL_HALO
+      }
+    },
+    {
       selector: "node.labeled",
       style: {
         label: "data(label)",
@@ -68813,29 +70077,67 @@ dialog menu {
   ];
 
   // src/app/graph.ts
-  cytoscape.use(register);
+  cytoscape2.use(register);
+  cytoscape2.use(import_cytoscape_expand_collapse.default);
+  var LARGE_GRAPH = 150;
+  var LARGE_COMPOUND = 8;
   var VIEWPORT_PADDING = 28;
   var HIERARCHY_RANK_DIR = "LR";
-  function attachCytoscape(container2, elements, layout4, onSelect) {
-    const cy = cytoscape({
+  function attachCytoscape(container2, elements, layout4, onSelect, onBox) {
+    const cy = cytoscape2({
       container: container2,
       elements: [...elements.nodes, ...elements.edges],
       layout: { name: "preset" },
       wheelSensitivity: 0.2,
+      boxSelectionEnabled: false,
       style: GRAPH_STYLE
     });
+    const api2 = cy.expandCollapse({
+      layoutBy: null,
+      fisheye: false,
+      animate: false,
+      undoable: false,
+      cueEnabled: true,
+      groupEdgesOfSameTypeOnCollapse: false
+    });
+    const cue = container2.querySelector(".expand-collapse-canvas");
+    if (cue instanceof HTMLElement) cue.style.pointerEvents = "none";
     let layoutName = layout4;
     let signature = elementSignature(elements);
-    let selectedIndex = null;
+    let selectedIndexes = [];
+    let quiet = false;
     cy.on("tap", "node, edge", (event3) => {
+      const external = event3.target.data("external");
+      if (typeof external === "string") {
+        onSelect(null, "node", external);
+        return;
+      }
       const index = event3.target.data("index");
-      if (typeof index !== "number") return;
+      if (typeof index !== "number" || index < 0) return;
       const origin = event3.target.isNode() ? "node" : "edge";
       onSelect(index, origin);
     });
     cy.on("tap", (event3) => {
       if (event3.target === cy) onSelect(null, "canvas");
     });
+    cy.on("boxend", () => {
+      const indexes = [];
+      cy.nodes(":selected").forEach((node) => {
+        const external = node.data("external");
+        if (typeof external === "string") return;
+        const index = node.data("index");
+        if (typeof index === "number" && index >= 0) indexes.push(index);
+      });
+      onBox(indexes);
+    });
+    cy.on("expandcollapse.aftercollapse expandcollapse.afterexpand", () => {
+      if (quiet) return;
+      layoutElements(cy, layoutName);
+      showSelection();
+    });
+    quiet = true;
+    collapseLargeCompounds(cy, api2);
+    quiet = false;
     layoutElements(cy, layoutName);
     return {
       update(next, nextLayout) {
@@ -68844,33 +70146,48 @@ dialog menu {
         layoutName = nextLayout;
         if (nextSignature !== signature) {
           signature = nextSignature;
+          quiet = true;
+          api2.expandAll();
           cy.elements().remove();
           cy.add([...next.nodes, ...next.edges]);
+          collapseLargeCompounds(cy, api2);
+          quiet = false;
           layoutElements(cy, layoutName);
           return;
         }
-        applyData(cy, next);
+        applyData(cy, api2, next);
         if (layoutChanged) layoutElements(cy, layoutName);
       },
-      select(index) {
-        selectedIndex = index;
+      show(indexes) {
+        selectedIndexes = [...indexes];
         showSelection();
+      },
+      setBoxSelect(enabled) {
+        cy.boxSelectionEnabled(enabled);
+        cy.userPanningEnabled(!enabled);
       },
       destroy() {
         cy.destroy();
       }
     };
     function showSelection() {
+      quiet = true;
       cy.elements().removeClass("faded labeled");
       cy.elements().unselect();
-      const selected = selectedIndex === null ? cy.collection() : cy.elements().filter((element3) => element3.data("index") === selectedIndex);
-      if (selected.empty()) return;
-      selected.select();
-      const focus = focusOf(selected);
-      cy.elements().not(focus).addClass("faded");
-      focus.nodes().addClass("labeled");
-      selected.edges().addClass("labeled");
-      selected.nodes().connectedEdges().addClass("labeled");
+      const wanted = new Set(selectedIndexes);
+      const selected = cy.elements().filter((element3) => {
+        const index = element3.data("index");
+        return typeof index === "number" && wanted.has(index);
+      });
+      if (!selected.empty()) {
+        selected.select();
+        const focus = focusOf(selected);
+        cy.elements().not(focus).addClass("faded");
+        focus.nodes().addClass("labeled");
+        selected.edges().addClass("labeled");
+        selected.nodes().connectedEdges().addClass("labeled");
+      }
+      quiet = false;
     }
   }
   function layoutElements(cy, layout4) {
@@ -68904,24 +70221,139 @@ dialog menu {
     }
   }
   function layoutHierarchy(cy) {
-    cy.elements().layout({
-      name: "dagre",
-      rankDir: HIERARCHY_RANK_DIR,
-      align: "UL",
-      nodeSep: 32,
-      rankSep: 88,
-      edgeSep: 16,
-      fit: false,
-      animate: false,
-      padding: 0,
-      nodeDimensionsIncludeLabels: true,
-      sort: (left, right) => {
-        const byOrder = numericData(left, "order") - numericData(right, "order");
-        if (byOrder !== 0) return byOrder;
-        return numericData(left, "index") - numericData(right, "index");
-      }
-    }).run();
+    const parents2 = cy.nodes(":parent").toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
+    for (const parent4 of parents2) layoutGroup(cy, parent4.children());
+    layoutGroup(cy, cy.nodes().orphans());
     raiseDocument(cy.nodes());
+  }
+  function layoutGroup(cy, members) {
+    if (members.empty()) return;
+    const ids = new Set(members.map((node) => node.id()));
+    const lifted = liftExternalParents(members, ids);
+    const temp = tempEdges(cy, ids);
+    const detached = detachCompounds(members);
+    const added = cy.add(temp);
+    try {
+      const eles = members.union(members.edgesWith(members)).union(added);
+      eles.layout({
+        name: "dagre",
+        rankDir: HIERARCHY_RANK_DIR,
+        align: "UL",
+        nodeSep: 32,
+        rankSep: 88,
+        edgeSep: 16,
+        fit: false,
+        animate: false,
+        padding: 0,
+        nodeDimensionsIncludeLabels: true,
+        sort: (left, right) => {
+          const byOrder = numericData(left, "order") - numericData(right, "order");
+          if (byOrder !== 0) return byOrder;
+          return numericData(left, "index") - numericData(right, "index");
+        }
+      }).run();
+    } finally {
+      added.remove();
+      restoreCompounds(cy, detached);
+      restoreExternalParents(cy, lifted);
+    }
+  }
+  function liftExternalParents(members, ids) {
+    const lifted = [];
+    members.forEach((node) => {
+      const parentId = parentIdOf(node);
+      if (parentId === void 0 || ids.has(parentId)) return;
+      lifted.push({ id: node.id(), parentId });
+      node.move({ parent: null });
+    });
+    return lifted;
+  }
+  function restoreExternalParents(cy, lifted) {
+    for (const link of lifted) {
+      const node = cy.getElementById(link.id);
+      if (!node.isNode()) continue;
+      node.move({ parent: link.parentId });
+    }
+  }
+  function tempEdges(cy, ids) {
+    const temp = [];
+    cy.edges().forEach((edge) => {
+      const source = representative(edge.source(), ids);
+      const target = representative(edge.target(), ids);
+      if (!source || !target || source.id() === target.id()) return;
+      if (source.id() === edge.source().id() && target.id() === edge.target().id()) return;
+      temp.push({
+        data: {
+          id: `layout-${edge.id()}-${source.id()}-${target.id()}`,
+          source: source.id(),
+          target: target.id()
+        }
+      });
+    });
+    return temp;
+  }
+  function detachCompounds(members) {
+    const detached = [];
+    members.forEach((node) => {
+      const descendants2 = node.descendants();
+      if (descendants2.empty()) return;
+      const origin = node.position();
+      const box = node.boundingBox();
+      const links = [];
+      descendants2.forEach((desc) => {
+        const parentId = parentIdOf(desc);
+        if (parentId === void 0 || parentId === "") return;
+        const pos = desc.position();
+        links.push({ id: desc.id(), parentId, dx: pos.x - origin.x, dy: pos.y - origin.y });
+      });
+      descendants2.move({ parent: null });
+      node.style("width", Math.max(box.w, 20));
+      node.style("height", Math.max(box.h, 20));
+      detached.push({ node, links });
+    });
+    return detached;
+  }
+  function restoreCompounds(cy, detached) {
+    for (const item of detached) {
+      item.node.removeStyle("width");
+      item.node.removeStyle("height");
+      const origin = item.node.position();
+      const parentById = new Map(item.links.map((link) => [link.id, link.parentId]));
+      const ordered = [...item.links].sort((left, right) => attachmentDepth(left.id, parentById) - attachmentDepth(right.id, parentById));
+      for (const link of ordered) {
+        const ele = cy.getElementById(link.id);
+        if (!ele.isNode()) continue;
+        ele.position({ x: origin.x + link.dx, y: origin.y + link.dy });
+        ele.move({ parent: link.parentId });
+      }
+    }
+  }
+  function attachmentDepth(id2, parentById) {
+    let depth = 0;
+    let cursor = parentById.get(id2);
+    const seen = /* @__PURE__ */ new Set([id2]);
+    while (cursor !== void 0 && parentById.has(cursor) && !seen.has(cursor)) {
+      seen.add(cursor);
+      depth += 1;
+      cursor = parentById.get(cursor);
+    }
+    return depth;
+  }
+  function parentIdOf(node) {
+    const parent4 = node.parent();
+    if (parent4.empty()) return void 0;
+    const id2 = parent4.eq(0).id();
+    return id2 === "" ? void 0 : id2;
+  }
+  function representative(node, ids) {
+    let current = node;
+    while (current !== void 0 && current.nonempty() && !ids.has(current.id())) {
+      const parent4 = current.parent();
+      if (parent4.empty()) return null;
+      current = parent4.eq(0);
+    }
+    if (current === void 0 || current.empty() || !ids.has(current.id())) return null;
+    return current;
   }
   function raiseDocument(members) {
     const columns = /* @__PURE__ */ new Map();
@@ -68959,11 +70391,25 @@ dialog menu {
     cy.zoom(1);
     cy.pan({ x: VIEWPORT_PADDING - box.x1, y: VIEWPORT_PADDING - box.y1 });
   }
-  function applyData(cy, elements) {
+  function collapseLargeCompounds(cy, api2) {
+    if (cy.nodes().length <= LARGE_GRAPH) return;
+    const ordered = [];
+    cy.nodes().forEach((node) => {
+      if (api2.isCollapsible(node) && node.children().length > LARGE_COMPOUND) ordered.push(node);
+    });
+    ordered.sort((left, right) => right.ancestors().length - left.ancestors().length);
+    for (const node of ordered) {
+      if (api2.isCollapsible(node) && node.children().length > LARGE_COMPOUND) api2.collapse(node);
+    }
+  }
+  function applyData(cy, api2, elements) {
     const nodes3 = new Map(elements.nodes.map((node) => [node.data.id, node.data]));
     const edges3 = new Map(elements.edges.map((edge) => [edge.data.id, edge.data]));
+    const hidden = api2.getAllCollapsedChildrenRecursively();
     writeNodeData(cy.nodes(), nodes3);
+    writeNodeData(hidden.nodes(), nodes3);
     writeEdgeData(cy.edges(), edges3);
+    writeEdgeData(hidden.edges(), edges3);
   }
   function writeNodeData(collection4, nodes3) {
     collection4.forEach((node) => {
@@ -68988,7 +70434,7 @@ dialog menu {
     return focus;
   }
   function elementSignature(elements) {
-    const nodes3 = elements.nodes.map((node) => `${node.data.id}:${node.data.side ?? ""}`).join(",");
+    const nodes3 = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ""}:${node.data.side ?? ""}`).join(",");
     const edges3 = elements.edges.map((edge) => `${edge.data.id}:${edge.data.kind}`).join(",");
     return `${nodes3}|${edges3}`;
   }
@@ -69021,7 +70467,13 @@ dialog menu {
       lang: options2.lang ?? "en",
       popup: false,
       detail: null,
-      savedSelection: null
+      savedSelection: null,
+      boxed: false,
+      boxSelect: false,
+      canvas: "human",
+      picked: [],
+      externalId: null,
+      bulkReport: null
     };
     const ask = options2.confirm ?? ((message) => window.confirm(message));
     const doc = options2.root.ownerDocument;
@@ -69069,7 +70521,32 @@ dialog menu {
     const back = button(doc, "");
     back.dataset["role"] = "graph-back";
     back.hidden = true;
-    toolbar.append(counts, back);
+    const boxed = el(doc, "input");
+    boxed.type = "checkbox";
+    boxed.dataset["role"] = "boxed";
+    const boxedLabel = el(doc, "label", { className: "check" });
+    const boxedText = el(doc, "span");
+    boxedText.dataset["role"] = "boxed-label";
+    boxedLabel.append(boxed, boxedText);
+    const boxSelect = el(doc, "input");
+    boxSelect.type = "checkbox";
+    boxSelect.dataset["role"] = "box-select";
+    const boxSelectLabel = el(doc, "label", { className: "check" });
+    const boxSelectText = el(doc, "span");
+    boxSelectText.dataset["role"] = "box-select-label";
+    boxSelectLabel.append(boxSelect, boxSelectText);
+    const bulk = button(doc, "", "action");
+    bulk.dataset["role"] = "bulk";
+    bulk.disabled = true;
+    const viewSwitch = el(doc, "div", { className: "view-switch" });
+    const viewHuman = button(doc, "");
+    viewHuman.dataset["role"] = "view-human";
+    const viewGraph = button(doc, "");
+    viewGraph.dataset["role"] = "view-graph";
+    viewSwitch.append(viewHuman, viewGraph);
+    const bulkStatus = el(doc, "p", { className: "bulk-status" });
+    bulkStatus.dataset["role"] = "bulk-status";
+    toolbar.append(counts, boxedLabel, boxSelectLabel, bulk, viewSwitch, back, bulkStatus);
     const popupHost = el(doc, "div", { className: "popup-host" });
     const legendHost = el(doc, "div", { className: "legend-host" });
     legendHost.dataset["role"] = "legend";
@@ -69113,7 +70590,9 @@ dialog menu {
       state.doc = next;
       state.detail = null;
       state.savedSelection = null;
+      state.externalId = null;
       state.selected = graphOf(next).length - 1;
+      state.picked = [state.selected];
       state.popup = true;
       render();
     });
@@ -69122,11 +70601,18 @@ dialog menu {
       state.doc = next;
       state.detail = null;
       state.savedSelection = null;
+      state.externalId = null;
       state.selected = graphOf(next).length - 1;
+      state.picked = [state.selected];
       state.popup = false;
       render();
     });
-    options2.root.append(header, workspace, elementDialog.dialog, relationshipDialog.dialog);
+    const bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, (result) => {
+      state.doc = result.document;
+      state.bulkReport = { created: result.created, skipped: result.skipped };
+      render();
+    });
+    options2.root.append(header, workspace, elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog);
     let graph = null;
     search.addEventListener("input", () => {
       state.query = search.value;
@@ -69140,11 +70626,26 @@ dialog menu {
       state.layout = readLayout(layout4.value);
       render();
     });
+    boxed.addEventListener("change", () => {
+      state.boxed = boxed.checked;
+      render();
+    });
+    boxSelect.addEventListener("change", () => {
+      state.boxSelect = boxSelect.checked;
+      render();
+    });
+    viewHuman.addEventListener("click", () => chooseCanvas("human"));
+    viewGraph.addEventListener("click", () => chooseCanvas("graph"));
+    bulk.addEventListener("click", () => {
+      bulkDialog.refresh();
+      bulkDialog.dialog.showModal();
+    });
     back.addEventListener("click", () => leaveDetail());
     doc.addEventListener("keydown", (event3) => {
       if (event3.key !== "Escape" || !state.popup) return;
-      if (elementDialog.dialog.open || relationshipDialog.dialog.open) return;
+      if (elementDialog.dialog.open || relationshipDialog.dialog.open || bulkDialog.dialog.open) return;
       state.popup = false;
+      state.externalId = null;
       render();
     });
     langEn.addEventListener("click", () => chooseLang("en"));
@@ -69196,16 +70697,52 @@ dialog menu {
       saveHtml.textContent = text(current, "saveHtml");
       openElement.textContent = text(current, "openElement");
       openRelationship.textContent = text(current, "openRelationship");
+      boxedText.textContent = text(current, "boxed");
+      boxSelectText.textContent = text(current, "boxSelect");
+      bulk.textContent = text(current, "bulkRelationship");
+      viewHuman.textContent = text(current, "viewHuman");
+      viewGraph.textContent = text(current, "viewGraph");
       elementDialog.apply();
       relationshipDialog.apply();
+      bulkDialog.apply();
     }
-    function select(index, origin = "table") {
+    function chooseCanvas(next) {
+      if (state.canvas === next) return;
+      state.canvas = next;
+      render();
+    }
+    function nestingNow() {
+      if (state.canvas !== "human" || state.detail !== null || state.layout !== "dagre") return "flat";
+      return state.boxed ? "boxed" : "flat";
+    }
+    function select(index, origin = "table", externalId) {
+      if (externalId) {
+        state.externalId = externalId;
+        state.selected = null;
+        state.picked = [];
+        state.popup = true;
+        render();
+        return;
+      }
+      state.externalId = null;
       if (origin === "canvas" || index === null) {
         state.selected = null;
+        state.picked = [];
         state.popup = false;
         render();
         return;
       }
+      if (origin === "node" && state.boxSelect) {
+        const next = new Set(state.picked);
+        if (next.has(index)) next.delete(index);
+        else next.add(index);
+        state.picked = [...next].sort((left, right) => left - right);
+        state.selected = state.picked.includes(index) ? index : state.picked[0] ?? null;
+        state.popup = state.selected !== null && graphOf(state.doc)[state.selected] !== void 0;
+        render();
+        return;
+      }
+      state.picked = [index];
       state.selected = index;
       if (origin === "edge") state.popup = false;
       else if (origin === "node") state.popup = true;
@@ -69215,11 +70752,23 @@ dialog menu {
       }
       render();
     }
+    function applyBox(indexes) {
+      state.externalId = null;
+      const unique = [...new Set(indexes)].filter((item) => item >= 0).sort((left, right) => left - right);
+      state.picked = unique;
+      if (state.selected === null || !unique.includes(state.selected)) {
+        state.selected = unique[0] ?? null;
+        state.popup = false;
+      }
+      render();
+    }
     function drillInto(index) {
       if (graphOf(state.doc)[index] === void 0) return;
       if (state.detail === null) state.savedSelection = state.selected;
       state.detail = index;
+      state.externalId = null;
       state.selected = index;
+      state.picked = [index];
       state.popup = true;
       render();
     }
@@ -69227,12 +70776,15 @@ dialog menu {
       const saved = state.savedSelection;
       state.detail = null;
       state.savedSelection = null;
+      state.externalId = null;
       const obj = saved !== null ? graphOf(state.doc)[saved] : void 0;
       if (saved !== null && obj !== void 0) {
         state.selected = saved;
+        state.picked = [saved];
         state.popup = !isRelationship(obj);
       } else {
         state.selected = null;
+        state.picked = [];
         state.popup = false;
       }
       render();
@@ -69254,23 +70806,36 @@ dialog menu {
         const name = center2 ? nodeLabel(center2) : "";
         back.textContent = text(current, "backToGraph", { name });
       }
-      const elements = state.detail === null ? cytoscapeElements(state.doc, filter4) : detailElements(state.doc, state.detail);
+      boxed.checked = state.boxed;
+      boxed.disabled = state.canvas !== "human" || state.layout !== "dagre" || state.detail !== null;
+      boxSelect.checked = state.boxSelect;
+      viewHuman.setAttribute("aria-pressed", state.canvas === "human" ? "true" : "false");
+      viewGraph.setAttribute("aria-pressed", state.canvas === "graph" ? "true" : "false");
+      bulk.disabled = state.picked.length === 0;
+      bulkStatus.textContent = state.bulkReport ? text(current, "bulkResult", state.bulkReport) : "";
+      const elements = state.detail === null ? cytoscapeElements(state.doc, filter4, { nesting: nestingNow(), canvas: state.canvas }) : detailElements(state.doc, state.detail);
       const layoutName = state.detail === null ? state.layout : "detail";
       counts.textContent = text(current, "counts", {
         nodes: elements.nodes.length,
         edges: elements.edges.length
       });
       renderLegend(legendHost, elements, current);
-      if (!graph) graph = attach(graphHost, elements, layoutName, select);
+      if (!graph) graph = attach(graphHost, elements, layoutName, select, applyBox);
       else graph.update(elements, layoutName);
-      graph.select(state.selected);
-      renderPopup(popupHost, state.doc, state.selected, state.popup, current, {
+      graph.show(state.picked);
+      graph.setBoxSelect(state.boxSelect);
+      renderPopup(popupHost, state.doc, state.selected, state.popup, state.externalId, current, {
         close() {
           state.popup = false;
+          state.externalId = null;
           render();
         },
         drill(index) {
           drillInto(index);
+        },
+        edit() {
+          const focus = inspector.querySelector("input, textarea, select");
+          if (focus instanceof HTMLElement) focus.focus();
         }
       });
       renderInspector(inspector, state.doc, state.selected, current, {
@@ -69290,6 +70855,8 @@ dialog menu {
           if (!ask(message)) return;
           state.doc = removeElement(state.doc, state.selected);
           state.selected = null;
+          state.picked = [];
+          state.externalId = null;
           state.popup = false;
           state.detail = null;
           state.savedSelection = null;
@@ -69365,34 +70932,85 @@ dialog menu {
       button2.textContent = `${columnLabel(column, lang)}${mark}`;
     }
   }
-  function renderPopup(host, doc, index, open, lang, handlers) {
+  function renderPopup(host, doc, index, open, externalId, lang, handlers) {
     clear(host);
-    if (!open || index === null) return;
-    const obj = graphOf(doc)[index];
-    if (!obj) return;
+    if (!open) return;
     const owner = host.ownerDocument;
+    if (externalId) {
+      const card2 = popupShell(owner, shortenExternal(externalId), text(lang, "external"), FAMILY_COLOR.other);
+      card2.append(popupActions(owner, lang, handlers, null));
+      host.append(card2);
+      return;
+    }
+    if (index === null) return;
+    const cardModel = popupCard(doc, index);
+    if (!cardModel) return;
+    const card = popupShell(owner, cardModel.title, cardModel.type, FAMILY_COLOR[cardModel.family]);
+    appendLines(card, cardModel.core, "popup-core");
+    appendLines(card, cardModel.creation, "popup-creation");
+    if (cardModel.relations.length > 0) {
+      const list = el(owner, "ul", { className: "popup-relations" });
+      list.dataset["role"] = "popup-relations";
+      for (const relation of cardModel.relations) {
+        const item = el(owner, "li", { text: relation.text });
+        item.dataset["direction"] = relation.direction;
+        item.dataset["type"] = relation.type;
+        list.append(item);
+      }
+      card.append(list);
+    }
+    appendLines(card, cardModel.rest, "popup-rest");
+    card.append(popupActions(owner, lang, handlers, index));
+    host.append(card);
+  }
+  function popupShell(owner, title, typeName, color) {
     const card = el(owner, "div", { className: "graph-popup" });
     card.dataset["role"] = "graph-popup";
-    const actions = el(owner, "div", { className: "popup-actions" });
-    const drill = button(owner, text(lang, "drillDown"), "action");
-    drill.dataset["role"] = "drill-down";
-    drill.addEventListener("click", () => handlers.drill(index));
-    const close = button(owner, text(lang, "close"), "action");
-    close.dataset["role"] = "popup-close";
-    close.addEventListener("click", () => handlers.close());
-    actions.append(drill, close);
-    const list = el(owner, "dl");
-    for (const field of popupFields(obj)) {
-      const row = el(owner, "div");
-      row.append(el(owner, "dt", { text: field.key }));
-      const value = el(owner, "dd", { text: field.text });
+    const heading = el(owner, "p", { className: "popup-title", text: title });
+    heading.dataset["role"] = "popup-title";
+    const badge = el(owner, "p", { className: "popup-type" });
+    badge.dataset["role"] = "popup-type";
+    const swatch = el(owner, "span", { className: "swatch" });
+    swatch.style.backgroundColor = color;
+    badge.append(swatch, el(owner, "span", { text: typeName }));
+    card.append(heading, badge);
+    return card;
+  }
+  function appendLines(card, lines, role) {
+    if (lines.length === 0) return;
+    const list = el(card.ownerDocument, "dl");
+    list.dataset["role"] = role;
+    for (const field of lines) {
+      const row = el(card.ownerDocument, "div");
+      row.append(el(card.ownerDocument, "dt", { text: field.key }));
+      const value = el(card.ownerDocument, "dd", { text: field.text });
       value.tabIndex = 0;
-      value.title = field.text;
+      value.title = field.title;
       row.append(value);
       list.append(row);
     }
-    card.append(actions, list);
-    host.append(card);
+    card.append(list);
+  }
+  function popupActions(owner, lang, handlers, index) {
+    const actions = el(owner, "div", { className: "popup-actions" });
+    if (index !== null) {
+      const drill = button(owner, text(lang, "drillDown"), "action");
+      drill.dataset["role"] = "drill-down";
+      drill.addEventListener("click", () => handlers.drill(index));
+      const edit = button(owner, text(lang, "popupEdit"), "action");
+      edit.dataset["role"] = "popup-edit";
+      edit.addEventListener("click", () => handlers.edit());
+      actions.append(drill, edit);
+    }
+    const close = button(owner, text(lang, "close"), "action");
+    close.dataset["role"] = "popup-close";
+    close.addEventListener("click", () => handlers.close());
+    actions.append(close);
+    return actions;
+  }
+  function shortenExternal(id2) {
+    if (id2.length <= 28) return id2;
+    return `${id2.slice(0, 12)}\u2026${id2.slice(-8)}`;
   }
   function renderInspector(section, doc, index, lang, handlers) {
     clear(section);
@@ -69609,6 +71227,111 @@ dialog menu {
       }
     };
   }
+  function buildBulkDialog(owner, current, picked, lang, onApply) {
+    const dialog = el(owner, "dialog");
+    dialog.dataset["role"] = "bulk-dialog";
+    const heading = el(owner, "h2");
+    const typeLabel = el(owner, "label");
+    const relationshipType = el(owner, "select");
+    relationshipType.dataset["role"] = "bulk-type";
+    for (const value of relationshipTypeValues()) {
+      const option = el(owner, "option", { text: value });
+      option.value = value;
+      option.selected = value === "dependsOn";
+      relationshipType.append(option);
+    }
+    const targetLabel = el(owner, "label");
+    const search = el(owner, "input");
+    search.type = "search";
+    search.dataset["role"] = "bulk-target-search";
+    const target = el(owner, "select");
+    target.size = 6;
+    target.dataset["role"] = "bulk-target";
+    const directionLabel = el(owner, "label");
+    const direction = el(owner, "select");
+    direction.dataset["role"] = "bulk-direction";
+    const outward = el(owner, "option");
+    outward.value = "out";
+    outward.dataset["label"] = "bulkDirectionOut";
+    const inward = el(owner, "option");
+    inward.value = "in";
+    inward.dataset["label"] = "bulkDirectionIn";
+    direction.append(outward, inward);
+    const menu = el(owner, "menu");
+    const cancel = button(owner, "", "action");
+    const applyButton = button(owner, "", "primary");
+    applyButton.dataset["role"] = "bulk-apply";
+    let candidates = [];
+    const fillTargets = () => {
+      const previous = target.value;
+      const needle = search.value.trim().toLowerCase();
+      clear(target);
+      const matches33 = candidates.filter((item) => {
+        if (needle === "") return true;
+        const haystack = `${item.label}
+${item.id}
+${item.type}`.toLowerCase();
+        return haystack.includes(needle);
+      });
+      for (const item of matches33) {
+        const option = el(owner, "option", { text: item.label });
+        option.value = String(item.index);
+        option.title = item.id;
+        if (option.value === previous) option.selected = true;
+        target.append(option);
+      }
+      if (!selectedOption(target)) {
+        const first2 = target.options[0];
+        if (first2) first2.selected = true;
+      }
+    };
+    search.addEventListener("input", () => fillTargets());
+    cancel.addEventListener("click", () => dialog.close());
+    applyButton.addEventListener("click", () => {
+      const chosen = selectedOption(target);
+      if (!chosen) return;
+      const targetIndex = Number(chosen.value);
+      if (!Number.isInteger(targetIndex)) return;
+      const way = direction.value === "in" ? "in" : "out";
+      const result = assignRelationships(current(), {
+        selected: picked(),
+        target: targetIndex,
+        relationshipType: relationshipType.value,
+        direction: way
+      });
+      dialog.close();
+      onApply(result);
+    });
+    menu.append(cancel, applyButton);
+    dialog.append(heading, typeLabel, relationshipType, targetLabel, search, target, directionLabel, direction, menu);
+    return {
+      dialog,
+      refresh() {
+        const excluded = new Set(picked());
+        candidates = [];
+        graphOf(current()).forEach((obj, index) => {
+          if (excluded.has(index)) return;
+          const id2 = elementId(obj);
+          if (!id2) return;
+          const name = nodeLabel(obj);
+          candidates.push({ index, id: id2, label: `${name} (${id2})`, type: primaryType(obj) });
+        });
+        fillTargets();
+      },
+      apply() {
+        heading.textContent = text(lang(), "bulkDialog");
+        typeLabel.textContent = text(lang(), "bulkType");
+        targetLabel.textContent = text(lang(), "bulkTarget");
+        search.placeholder = text(lang(), "bulkTargetSearch");
+        search.setAttribute("aria-label", text(lang(), "bulkTargetSearch"));
+        directionLabel.textContent = text(lang(), "bulkDirection");
+        outward.textContent = text(lang(), "bulkDirectionOut");
+        inward.textContent = text(lang(), "bulkDirectionIn");
+        cancel.textContent = text(lang(), "close");
+        applyButton.textContent = text(lang(), "bulkApply");
+      }
+    };
+  }
   function buildRelationshipDialog(owner, current, lang, onCreate) {
     const dialog = el(owner, "dialog");
     const heading = el(owner, "h2");
@@ -69717,6 +71440,9 @@ dialog menu {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  }
+  function selectedOption(select) {
+    return [...select.options].find((option) => option.selected);
   }
   function button(owner, label, className = "") {
     const node = el(owner, "button", { text: label, className });

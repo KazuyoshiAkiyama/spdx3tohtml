@@ -80,21 +80,25 @@ An expected failure writes one line of explanation to standard error. It does no
 
 The page is a graph view, a table view, a detail inspector, search and filters, and a validation panel. They share one graph model. An edit is shown in each region.
 
-The graph view draws every `@graph` element that is not a Relationship as a node. It draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector.
+The human view is the default. It draws every `@graph` element that is not a Relationship as a node, and it draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector. The pure graph view draws every element, including each Relationship and each CreationInfo, and an id with no element is a terminal that the inspector does not edit.
 
 The SpdxDocument element is one of those nodes. The hierarchy layout places it at the top left when the document contains one. A `creationInfo` property on a node is drawn as a dashed provenance edge to the CreationInfo element it names. CreationInfo uses the other type color.
 
-Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. The layout control offers a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`). After a layout runs, the viewport is moved so the graph starts near the top-left of the canvas. The hierarchy layout keeps `rankDir` set to `LR` after a filter change and after returning from the detail graph. An arrow points from the relationship's `from` element toward its `to` element.
+Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. Box select turns that background drag into a rectangle selection. The layout control offers a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`). After a layout runs, the viewport is moved so the graph starts near the top-left of the canvas. The hierarchy layout keeps `rankDir` set to `LR` after a filter change and after returning from the detail graph. An arrow points from the relationship's `from` element toward its `to` element.
 
 Node color follows the prefix of `type`. The groups are `software_`, `security_`, license types, agent types, document types, and everything else. Node shape follows a tier. `SpdxDocument` and `software_Package` are the largest round rectangles, `software_File` is a rectangle, and a license element is a tag. Person, Organization, Tool, and a name ending in Agent are ellipses, and CreationInfo is the smallest diamond. Everything else is an ellipse of the file's size.
 
 Within a tier, size still grows with the number of connected edges. A primary node stays larger than a file, and a file stays larger than CreationInfo. Node labels use a light text background so the dark type color does not sit under the text. Elements outside the selected neighborhood are dimmed and their labels are hidden.
 
-The graph is flat. A `contains` relationship is an ordinary edge, and nodes have no compound parent. Each relationship type has a fixed line color, and a type without an assigned color uses one neutral color. Provenance relationships stay dashed, and the color stays the type color. A legend in the graph lists the relationship types present in the current view, with the color and the type name.
+Boxes start off. Only a `contains` relationship can nest an element, and the parent is the first container in document order. A later `contains`, a `contains` that would cycle, and every other relationship type stay edges. Radial layout and the pure graph view draw the graph flat and disable the checkbox without forgetting the choice.
 
-Selecting a node opens a property card in the graph area. The card lists `name`, `type`, and `spdxId` before the other properties, and a nested value is compact JSON. A long value is clipped, and focusing that value shows the full text. The card closes from its close control, from Escape, or when the selection is cleared. Selecting an edge leaves the card closed and shows that Relationship in the detail inspector. The table, the graph, and the inspector select the same object.
+Each relationship type has a fixed line color, and a type without an assigned color uses one neutral color. Provenance relationships stay dashed, and the color stays the type color. A legend in the graph lists the relationship types present in the current view, with the color and the type name. When the rendered graph has more than 150 nodes, a box with more than eight children starts collapsed, and an edge into a hidden child is drawn on the box.
 
-Drill-down, from the card or from the inspector, shows that element and the elements one hop away in either direction. Incoming relations are on the left, the element is in the middle, and outgoing relations are on the right. The columns are placed directly. A property that holds another element's identifier, including `creationInfo`, `createdBy`, `hasConcludedLicense`, and `hasDeclaredLicense`, contributes a node. `createdBy` and `createdUsing` on the CreationInfo reached through `creationInfo` are included as well.
+Selecting a node opens a property card in the graph area. The card shows the name, or a shortened identifier, and a type badge. The core fields that are present come next, in this order: `spdxId`, version, supplier, download location, licenses, copyright, checksums, and external identifiers. A creation summary and the relationship counts follow, and the remaining properties stay in document order. A nested value is compact JSON. A long value is clipped, and focusing that value shows the full text.
+
+The card closes from its close control, from Escape, or when the selection is cleared. Edit in the card focuses the first field in the detail inspector. Selecting an edge leaves the card closed and shows that Relationship in the detail inspector. The table, the graph, and the inspector select the same object.
+
+Drill-down, from the card or from the inspector, shows that element and the elements one hop away in either direction. Incoming relations are on the left, the element is in the middle, and outgoing relations are on the right. The columns are placed directly, and the detail graph is flat in both views. A property that holds another element's identifier, including `creationInfo`, `createdBy`, `hasConcludedLicense`, and `hasDeclaredLicense`, contributes a node. `createdBy` and `createdUsing` on the CreationInfo reached through `creationInfo` are included as well.
 
 A checksum, a version, or another value that is not an element identifier stays in the card and the inspector. Drill-down on a neighbor re-centers that graph. Back returns to the main graph and restores the layout and the selection when the object is still present.
 
@@ -102,7 +106,7 @@ Edge labels stay hidden until the edge is selected or touches the selected node.
 
 The table view puts every `@graph` element in one table. The columns are `type`, the identifier, `name`, and `relationshipType`. Clicking a column heading switches that column between ascending and descending order. A `type` choice and a search string limit the rows.
 
-Search is case-insensitive. It looks for a partial match in the string, number, and boolean properties. The selected row is the same object as the selection in the graph view and the detail inspector. While a filter is active, the graph shows the matching nodes and both ends of each edge that touches one of those nodes.
+Search is case-insensitive. It looks for a partial match in the string, number, and boolean properties. The selected row is the same object as the selection in the graph view and the detail inspector. While a filter is active, the graph shows the matching nodes and both ends of each edge that touches one of those nodes. The pure graph view also keeps the Relationship element on that path.
 
 The detail inspector shows every property of the selected object. A string uses a text field, a number uses a number field, a boolean uses a checkbox, and an array or an object uses JSON text. While that JSON text is invalid, the property is not updated.
 
@@ -111,6 +115,8 @@ Adding a property takes a name and a value. The value is stored as a string. It 
 Creating an Element appends an object to the end of `@graph`. The object has `type`, an optional `name`, and a generated `spdxId`. `type` is free text. Choosing a suggestion only fills that field, so a type name from an extension profile can be created too. When the document has a CreationInfo object, its `@id` is copied to `creationInfo`. When it has none, `creationInfo` is not added, and validation reports the gap.
 
 Creating a Relationship appends an object whose `type` is `Relationship`. `from` is one identifier string, `to` is an array of identifier strings, and `relationshipType` is chosen from the enumeration in the schema. Deleting removes the selected object from `@graph`.
+
+Relate adds one Relationship for each selected element. The type comes from the same enumeration, and the default is `dependsOn`. The direction is from the selection to the target, or from the target to the selection. A pair is skipped when it is the same element twice, or when that type already connects those two ends.
 
 The validation panel lists JSON Schema failures. Each row has an instance path and a message. When the path starts with `/@graph/<number>`, that row can select the object at that index. The document is validated once when it loads, and again after each edit.
 
@@ -146,7 +152,7 @@ The command and the embedded application are both TypeScript ESM. Arguments are 
 
 The single HTML file is produced with esbuild. The application becomes a browser IIFE in that bundle. The CSS is a separate bundle. The command inserts both into the page as strings. The page does not refer to a CDN or a package URL at run time.
 
-The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and that library is bundled into the HTML file with Cytoscape.js. The radial layout is Cytoscape.js `concentric`.
+The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and that library is bundled into the HTML file with Cytoscape.js. The radial layout is Cytoscape.js `concentric`. cytoscape-expand-collapse collapses a box, and it is bundled the same way.
 
 The table is an HTML table built by this application. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
 

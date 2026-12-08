@@ -26,7 +26,8 @@ describe('mount', () => {
           update(next: GraphElements) {
             seen.push(next);
           },
-          select() {},
+          show() {},
+          setBoxSelect() {},
           destroy() {},
         };
       },
@@ -79,7 +80,7 @@ describe('mount', () => {
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => true,
-      attachGraph: () => ({ update() {}, select() {}, destroy() {} }),
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
     const issue = root.querySelector('button[data-role="issue"]') as HTMLButtonElement;
     assert.ok(issue);
@@ -104,7 +105,7 @@ describe('mount', () => {
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => false,
-      attachGraph: () => ({ update() {}, select() {}, destroy() {} }),
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
     assert.equal(root.querySelector('img'), null);
     assert.match(root.textContent ?? '', /evil\.example/);
@@ -124,7 +125,7 @@ describe('mount', () => {
         asked = message;
         return false;
       },
-      attachGraph: () => ({ update() {}, select() {}, destroy() {} }),
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
@@ -133,6 +134,10 @@ describe('mount', () => {
     assert.equal(search.placeholder, 'Search');
     assert.equal(hierarchy.textContent, 'Hierarchy');
     assert.equal(radial.textContent, 'Radial');
+    assert.equal(root.querySelector('[data-role="boxed-label"]')?.textContent, 'Boxes');
+    assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, 'Box select');
+    assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, 'Human');
+    assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, 'Graph');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationships');
     assert.match(root.textContent ?? '', /Save JSON-LD/);
     assert.equal(document.documentElement.lang, 'en');
@@ -142,6 +147,10 @@ describe('mount', () => {
     assert.equal(search.placeholder, '検索');
     assert.equal(hierarchy.textContent, '階層');
     assert.equal(radial.textContent, '放射');
+    assert.equal(root.querySelector('[data-role="boxed-label"]')?.textContent, '入れ子');
+    assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, '範囲選択');
+    assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, '見やすく');
+    assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, '厳密');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
     assert.match(root.textContent ?? '', /JSON-LD を保存/);
     assert.equal(root.textContent?.includes('Save JSON-LD'), false);
@@ -187,13 +196,16 @@ describe('graph controls', () => {
           update(next, nextLayout) {
             seen.push({ layout: nextLayout, flat: next.nodes.every((node) => !Object.hasOwn(node.data, 'parent')) });
           },
-          select() {},
+          show() {},
+          setBoxSelect() {},
           destroy() {},
         };
       },
     });
 
-    assert.equal(root.querySelector('input[data-role="boxed"]'), null);
+    const boxed = root.querySelector('input[data-role="boxed"]') as HTMLInputElement;
+    assert.equal(boxed.checked, false);
+    assert.equal(boxed.disabled, false);
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.equal(seen.at(-1)?.flat, true);
     const contains = root.querySelector('[data-role="legend"] [data-type="contains"]') as HTMLElement;
@@ -209,9 +221,14 @@ describe('graph controls', () => {
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const popup = root.querySelector('[data-role="graph-popup"]');
     assert.ok(popup);
-    const keys = [...popup.querySelectorAll('dt')].map((node) => node.textContent);
-    assert.deepEqual(keys.slice(0, 3), ['name', 'type', 'spdxId']);
-    for (const value of popup.querySelectorAll('dd')) assert.equal(value.title, value.textContent);
+    assert.match(popup.querySelector('[data-role="popup-title"]')?.textContent ?? '', /fstab/);
+    assert.match(popup.querySelector('[data-role="popup-type"]')?.textContent ?? '', /software_File/);
+    const coreKeys = [...popup.querySelectorAll('[data-role="popup-core"] dt')].map((node) => node.textContent);
+    assert.equal(coreKeys[0], 'spdxId');
+    assert.equal(popup.querySelector('[data-role="popup-core"] dd')?.textContent?.includes('name'), false);
+    const identity = popup.querySelector('[data-role="popup-core"] dd') as HTMLElement;
+    assert.equal(identity.title, identity.textContent);
+    assert.ok(popup.querySelector('button[data-role="popup-edit"]'));
     assert.ok(root.querySelector('#inspector input[data-key="name"]'));
 
     const close = popup.querySelector('button[data-role="popup-close"]') as HTMLButtonElement;
@@ -258,6 +275,96 @@ describe('graph controls', () => {
     layout.dispatchEvent(domEvent(document, 'change'));
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.equal(seen.at(-1)?.flat, true);
+
+    boxed.checked = true;
+    boxed.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+    assert.equal(seen.at(-1)?.flat, false);
+
+    radial.selected = true;
+    layout.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(seen.at(-1)?.layout, 'concentric');
+    assert.equal(seen.at(-1)?.flat, true);
+    assert.equal(boxed.disabled, true);
+    assert.equal(boxed.checked, true);
+
+    const graphView = root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement;
+    graphView.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(graphView.getAttribute('aria-pressed'), 'true');
+    assert.equal(boxed.disabled, true);
+    assert.equal(seen.at(-1)?.flat, true);
+    assert.equal(seen.at(-1)?.layout, 'concentric');
+
+    const humanView = root.querySelector('button[data-role="view-human"]') as HTMLButtonElement;
+    humanView.dispatchEvent(domEvent(document, 'click'));
+    hierarchyOption.selected = true;
+    layout.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(humanView.getAttribute('aria-pressed'), 'true');
+    assert.equal(boxed.disabled, false);
+    assert.equal(boxed.checked, true);
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+    assert.equal(seen.at(-1)?.flat, false);
+  });
+
+  it('creates one relationship for each selected row and reports the skip', () => {
+    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
+    const root = document.getElementById('app');
+    assert.ok(root);
+    const mounted = mount({
+      root,
+      document: parseDocument(JSON.stringify({
+        '@context': 'c',
+        '@graph': [
+          { type: 'software_Package', name: 'alpha', spdxId: 'alpha' },
+          { type: 'software_Package', name: 'beta', spdxId: 'beta' },
+          { type: 'software_File', name: 'gamma', spdxId: 'gamma' },
+        ],
+      })),
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      confirm: () => false,
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    });
+    const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
+    assert.equal(bulk.disabled, true);
+    const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
+    alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    assert.equal(bulk.disabled, false);
+    const dialog = root.querySelector('dialog[data-role="bulk-dialog"]') as HTMLDialogElement;
+    dialog.showModal = () => {
+      dialog.setAttribute('open', '');
+    };
+    dialog.close = () => {
+      dialog.removeAttribute('open');
+    };
+    bulk.dispatchEvent(domEvent(document, 'click'));
+    const target = root.querySelector('select[data-role="bulk-target"]') as HTMLSelectElement;
+    const targetSearch = root.querySelector('input[data-role="bulk-target-search"]') as HTMLInputElement;
+    targetSearch.value = 'software_File';
+    targetSearch.dispatchEvent(domEvent(document, 'input'));
+    assert.equal([...target.options].some((option) => option.title === 'gamma'), true);
+    assert.equal([...target.options].some((option) => option.title === 'beta'), false);
+    targetSearch.value = '';
+    targetSearch.dispatchEvent(domEvent(document, 'input'));
+    const beta = [...target.options].find((option) => option.title === 'beta');
+    assert.ok(beta);
+    beta.selected = true;
+    const apply = root.querySelector('button[data-role="bulk-apply"]') as HTMLButtonElement;
+    apply.dispatchEvent(domEvent(document, 'click'));
+    const created = graphOf(mounted.getDocument()).at(-1);
+    assert.equal(created?.['type'], 'Relationship');
+    assert.equal(created?.['relationshipType'], 'dependsOn');
+    assert.equal(created?.['from'], 'alpha');
+    assert.deepEqual(created?.['to'], ['beta']);
+    assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 1\. Skipped 0\./);
+    assert.match(root.textContent ?? '', /dependsOn/);
+
+    bulk.dispatchEvent(domEvent(document, 'click'));
+    const betaAgain = [...target.options].find((option) => option.title === 'beta');
+    assert.ok(betaAgain);
+    betaAgain.selected = true;
+    apply.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(graphOf(mounted.getDocument()).length, 4);
+    assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 0\. Skipped 1\./);
   });
 });
 

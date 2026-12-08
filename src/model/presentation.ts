@@ -1,6 +1,6 @@
 import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
-import { visibleGraph, type Filter } from './query.ts';
+import { objectMatches, visibleGraph, type Filter } from './query.ts';
 
 export type TypeFamily = 'software' | 'security' | 'license' | 'agent' | 'document' | 'other';
 
@@ -31,6 +31,8 @@ export interface CyNodeData {
   degree: number;
   order: number;
   side?: DetailSide;
+  parent?: string;
+  external?: string;
 }
 
 export interface CyEdgeData {
@@ -115,6 +117,7 @@ export const EDGE_COLOR: Readonly<Record<string, string>> = {
   describes: '#5c3d8f',
   describedBy: '#9b7ec4',
   creationInfo: '#0e7490',
+  other: '#7c5c3a',
   otherRelationship: '#7c5c3a',
   hasOutput: '#b4537a',
   availableFrom: '#3d6b4f',
@@ -166,7 +169,21 @@ export function edgeKind(relationshipType: string): EdgeKind {
   return 'structure';
 }
 
-export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphElements {
+export type Nesting = 'flat' | 'boxed';
+
+export type CanvasKind = 'human' | 'graph';
+
+export interface GraphBuild {
+  nesting?: Nesting;
+  canvas?: CanvasKind;
+}
+
+export function cytoscapeElements(doc: SpdxDocument, filter: Filter, build: GraphBuild = {}): GraphElements {
+  if ((build.canvas ?? 'human') === 'graph') return pureElements(doc, filter);
+  return humanElements(doc, filter, build.nesting ?? 'flat');
+}
+
+function humanElements(doc: SpdxDocument, filter: Filter, nesting: Nesting): GraphElements {
   const graph = graphOf(doc);
   const view = visibleGraph(doc, filter);
   const relationshipEdges = view.edges.flatMap((edge) => {
@@ -176,13 +193,19 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphEleme
     return [{ data: edgeRecord(`e${edge.index}-${edge.source}-${edge.target}`, `n${edge.source}`, `n${edge.target}`, label, edge.index) }];
   });
   const attached = withCreationInfo(graph, view.nodes, relationshipEdges);
-  const degree = degreeByNode(attached.indexes, attached.edges);
+  const nested = nestContains(attached.edges, nesting);
+  const degree = degreeByNode(attached.indexes, nested.edges);
+  for (const [child, parent] of nested.parentOf) {
+    addDegree(degree, child);
+    addDegree(degree, parent);
+  }
   const nodes = attached.indexes.flatMap((index) => {
     const obj = graph[index];
     if (!obj) return [];
-    return [{ data: cyNode(obj, index, degree.get(`n${index}`) ?? 0) }];
+    const id = `n${index}`;
+    return [{ data: cyNode(obj, index, degree.get(id) ?? 0, undefined, nested.parentOf.get(id)) }];
   });
-  return { nodes, edges: attached.edges };
+  return { nodes: parentsFirst(nodes), edges: nested.edges };
 }
 
 export function relationshipReferences(doc: SpdxDocument, index: number): number {
@@ -260,7 +283,7 @@ function isSpdxDocument(obj: JsonObject): boolean {
   return type.some((item) => item === 'SpdxDocument');
 }
 
-function cyNode(obj: JsonObject, index: number, degree: number, side?: DetailSide): CyNodeData {
+function cyNode(obj: JsonObject, index: number, degree: number, side?: DetailSide, parent?: string): CyNodeData {
   const type = primaryType(obj);
   const data: CyNodeData = {
     id: `n${index}`,
@@ -273,7 +296,175 @@ function cyNode(obj: JsonObject, index: number, degree: number, side?: DetailSid
     order: nodeOrder(obj, index),
   };
   if (side !== undefined) data.side = side;
+  if (parent !== undefined) data.parent = parent;
   return data;
+}
+
+function nestContains(
+  edges: GraphElements['edges'],
+  nesting: Nesting,
+): { edges: GraphElements['edges']; parentOf: Map<string, string> } {
+  const parentOf = new Map<string, string>();
+  if (nesting !== 'boxed') return { edges, parentOf };
+  const consumed = new Set<string>();
+  for (const edge of edges) {
+    if (edge.data.label !== 'contains') continue;
+    const parent = edge.data.source;
+    const child = edge.data.target;
+    if (parent === child || parentOf.has(child)) continue;
+    if (containsCycle(child, parent, parentOf)) continue;
+    parentOf.set(child, parent);
+    consumed.add(edge.data.id);
+  }
+  return { edges: edges.filter((edge) => !consumed.has(edge.data.id)), parentOf };
+}
+
+function containsCycle(child: string, parent: string, parentOf: Map<string, string>): boolean {
+  let cursor: string | undefined = parent;
+  const seen = new Set<string>();
+  while (cursor !== undefined) {
+    if (cursor === child || seen.has(cursor)) return true;
+    seen.add(cursor);
+    cursor = parentOf.get(cursor);
+  }
+  return false;
+}
+
+function parentsFirst(nodes: GraphElements['nodes']): GraphElements['nodes'] {
+  const byId = new Map(nodes.map((node) => [node.data.id, node]));
+  const ordered: GraphElements['nodes'] = [];
+  const seen = new Set<string>();
+  const visit = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const node = byId.get(id);
+    if (!node) return;
+    if (node.data.parent !== undefined) visit(node.data.parent);
+    ordered.push(node);
+  };
+  for (const node of nodes) visit(node.data.id);
+  return ordered;
+}
+
+function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
+  const graph = graphOf(doc);
+  const ids = new Map<string, number[]>();
+  graph.forEach((obj, index) => {
+    const id = elementId(obj);
+    if (!id) return;
+    const list = ids.get(id);
+    if (list) list.push(index);
+    else ids.set(id, [index]);
+  });
+  const matched = new Set<number>();
+  graph.forEach((obj, index) => {
+    if (objectMatches(obj, filter)) matched.add(index);
+  });
+  const nodeSet = new Set<number>(matched);
+  const externals: string[] = [];
+  const externalOf = new Map<string, string>();
+  const takeExternal = (id: string): string => {
+    const existing = externalOf.get(id);
+    if (existing) return existing;
+    const nodeId = `x${externals.length}`;
+    externals.push(id);
+    externalOf.set(id, nodeId);
+    return nodeId;
+  };
+  const resolveAll = (id: string): string[] => {
+    const found = ids.get(id);
+    if (found && found.length > 0) {
+      for (const index of found) nodeSet.add(index);
+      return found.map((index) => `n${index}`);
+    }
+    return [takeExternal(id)];
+  };
+
+  interface DraftEdge {
+    id: string;
+    source: string;
+    target: string;
+    label: string;
+    index?: number;
+  }
+  const drafts: DraftEdge[] = [];
+  const seen = new Set<string>();
+  const pushEdge = (edge: DraftEdge): void => {
+    const key = `${edge.source}\0${edge.target}\0${edge.label}\0${edge.index ?? ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    drafts.push(edge);
+  };
+
+  graph.forEach((obj, index) => {
+    if (!isRelationship(obj)) return;
+    const ends = endpoints(obj);
+    const touches = [...ends.from, ...ends.to].some((id) => (ids.get(id) ?? []).some((item) => matched.has(item)));
+    if (!matched.has(index) && !touches) return;
+    nodeSet.add(index);
+    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const relId = `n${index}`;
+    for (const id of ends.from) {
+      for (const source of resolveAll(id)) {
+        if (source === relId) continue;
+        pushEdge({ id: `e${index}-f-${source}`, source, target: relId, label, index });
+      }
+    }
+    for (const id of ends.to) {
+      for (const target of resolveAll(id)) {
+        if (target === relId) continue;
+        pushEdge({ id: `e${index}-t-${target}`, source: relId, target, label, index });
+      }
+    }
+  });
+
+  for (const index of [...nodeSet]) {
+    const obj = graph[index];
+    if (!obj) continue;
+    for (const id of stringIds(obj['creationInfo'])) {
+      for (const target of resolveAll(id)) {
+        const source = `n${index}`;
+        if (source === target) continue;
+        pushEdge({ id: `p-creationInfo-${source}-${target}`, source, target, label: 'creationInfo' });
+      }
+    }
+  }
+
+  const degree = new Map<string, number>();
+  for (const index of nodeSet) degree.set(`n${index}`, 0);
+  for (const id of externalOf.values()) degree.set(id, 0);
+  for (const edge of drafts) {
+    addDegree(degree, edge.source);
+    addDegree(degree, edge.target);
+  }
+
+  const nodes: GraphElements['nodes'] = [];
+  for (const index of [...nodeSet].sort((left, right) => left - right)) {
+    const obj = graph[index];
+    if (!obj) continue;
+    nodes.push({ data: cyNode(obj, index, degree.get(`n${index}`) ?? 0) });
+  }
+  externals.forEach((id, position) => {
+    const nodeId = `x${position}`;
+    const connected = degree.get(nodeId) ?? 0;
+    nodes.push({
+      data: {
+        id: nodeId,
+        label: id,
+        color: FAMILY_COLOR.other,
+        shape: 'ellipse',
+        size: nodeSize('external', connected),
+        index: -1,
+        external: id,
+        degree: connected,
+        order: 1_000_000 + position,
+      },
+    });
+  });
+  const edges = drafts.map((edge) => ({
+    data: edgeRecord(edge.id, edge.source, edge.target, edge.label, edge.index),
+  }));
+  return { nodes, edges };
 }
 
 function edgeRecord(id: string, source: string, target: string, label: string, index?: number): CyEdgeData {
@@ -304,27 +495,247 @@ function addDegree(degree: Map<string, number>, id: string): void {
   degree.set(id, current + 1);
 }
 
-export interface PopupField {
+export interface PopupLine {
   key: string;
+  text: string;
+  title: string;
+}
+
+export interface PopupRelation {
+  direction: 'in' | 'out';
+  type: string;
+  count: number;
   text: string;
 }
 
-const POPUP_LEADING = ['name', 'type', 'spdxId'] as const;
+export interface PopupCard {
+  title: string;
+  type: string;
+  family: TypeFamily;
+  core: PopupLine[];
+  creation: PopupLine[];
+  relations: PopupRelation[];
+  rest: PopupLine[];
+}
 
-export function popupFields(obj: JsonObject): PopupField[] {
-  const present = Object.keys(obj).filter((key) => obj[key] !== undefined);
-  const leading: string[] = [];
-  for (const key of POPUP_LEADING) {
-    if (present.includes(key)) leading.push(key);
-  }
-  const rest = present.filter((key) => !leading.includes(key));
-  const fields: PopupField[] = [];
-  for (const key of [...leading, ...rest]) {
+export function popupCard(doc: SpdxDocument, index: number): PopupCard | undefined {
+  const graph = graphOf(doc);
+  const obj = graph[index];
+  if (!obj) return undefined;
+  const type = primaryType(obj);
+  const core = coreLines(doc, index, obj);
+  const creation = creationLines(graph, obj);
+  const relations = relationLines(graph, obj);
+  const consumed = new Set<string>(['name', 'type', ...core.map((line) => line.key)]);
+  if (creation.length > 0) consumed.add('creationInfo');
+  const rest: PopupLine[] = [];
+  for (const key of Object.keys(obj)) {
+    if (consumed.has(key)) continue;
     const value = obj[key];
     if (value === undefined) continue;
-    fields.push({ key, text: formatPopupValue(value) });
+    const text = formatPopupValue(value);
+    rest.push({ key, text, title: text });
   }
-  return fields;
+  return {
+    title: popupTitle(obj),
+    type,
+    family: typeFamily(type),
+    core,
+    creation,
+    relations,
+    rest,
+  };
+}
+
+function popupTitle(obj: JsonObject): string {
+  if (typeof obj['name'] === 'string' && obj['name'] !== '') return obj['name'];
+  const id = elementId(obj);
+  if (id) return shortenId(id);
+  return primaryType(obj);
+}
+
+function shortenId(id: string): string {
+  if (id.length <= 28) return id;
+  return `${id.slice(0, 12)}…${id.slice(-8)}`;
+}
+
+function line(key: string, text: string, title = text): PopupLine {
+  return { key, text, title };
+}
+
+function coreLines(doc: SpdxDocument, index: number, obj: JsonObject): PopupLine[] {
+  const graph = graphOf(doc);
+  const lines: PopupLine[] = [];
+  pushString(lines, obj, 'spdxId');
+  pushString(lines, obj, 'software_packageVersion');
+  pushString(lines, obj, 'versionInfo');
+  pushResolved(lines, graph, obj, 'suppliedBy', 'supplier');
+  pushString(lines, obj, 'software_downloadLocation');
+  pushString(lines, obj, 'downloadLocation');
+  lines.push(...licenseLines(graph, index));
+  pushString(lines, obj, 'software_copyrightText');
+  pushString(lines, obj, 'copyrightText');
+  lines.push(...checksumLines(obj, 'verifiedUsing'));
+  lines.push(...checksumLines(obj, 'checksums'));
+  lines.push(...identifierLines(obj, 'externalIdentifier'));
+  lines.push(...identifierLines(obj, 'externalIdentifiers'));
+  return lines;
+}
+
+function pushString(lines: PopupLine[], obj: JsonObject, key: string): void {
+  const value = obj[key];
+  if (typeof value !== 'string' || value === '') return;
+  lines.push(line(key, value));
+}
+
+function pushResolved(lines: PopupLine[], graph: JsonObject[], obj: JsonObject, key: string, alternate: string): void {
+  const chosen = typeof obj[key] === 'string' ? key : alternate;
+  const value = obj[chosen];
+  if (typeof value !== 'string' || value === '') return;
+  const resolved = resolveName(graph, value);
+  lines.push(line(chosen, resolved ?? value, resolved ? `${resolved} (${value})` : value));
+}
+
+function licenseLines(graph: JsonObject[], index: number): PopupLine[] {
+  const obj = graph[index];
+  const id = obj ? elementId(obj) : undefined;
+  if (!id) return [];
+  const lines: PopupLine[] = [];
+  for (const type of ['hasConcludedLicense', 'hasDeclaredLicense']) {
+    graph.forEach((item) => {
+      if (!isRelationship(item) || item['relationshipType'] !== type) return;
+      const ends = endpoints(item);
+      if (!ends.from.includes(id)) return;
+      for (const target of ends.to) {
+        const resolved = resolveName(graph, target);
+        lines.push(line(type, resolved ?? target, target));
+      }
+    });
+  }
+  return lines;
+}
+
+function checksumLines(obj: JsonObject, key: string): PopupLine[] {
+  const value = obj[key];
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    const text = formatPopupValue(value);
+    return [line(key, text)];
+  }
+  const lines: PopupLine[] = [];
+  for (const item of value) {
+    if (!isJsonObject(item)) {
+      const text = formatPopupValue(item);
+      lines.push(line(key, text));
+      continue;
+    }
+    const algorithm = typeof item['algorithm'] === 'string' ? item['algorithm'] : '';
+    const hash = hashValue(item);
+    if (algorithm === '' || hash === undefined) {
+      const text = formatPopupValue(item);
+      lines.push(line(key, text));
+      continue;
+    }
+    const full = `${algorithm}: ${hash}`;
+    const visible = hash.length > 12 ? `${algorithm}: ${hash.slice(0, 12)}…` : full;
+    lines.push(line(key, visible, full));
+  }
+  return lines;
+}
+
+function hashValue(item: JsonObject): string | undefined {
+  if (typeof item['hashValue'] === 'string') return item['hashValue'];
+  if (typeof item['checksumValue'] === 'string') return item['checksumValue'];
+  return undefined;
+}
+
+function identifierLines(obj: JsonObject, key: string): PopupLine[] {
+  const value = obj[key];
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    const text = formatPopupValue(value);
+    return [line(key, text)];
+  }
+  const lines: PopupLine[] = [];
+  for (const item of value) {
+    if (!isJsonObject(item)) {
+      const text = formatPopupValue(item);
+      lines.push(line(key, text));
+      continue;
+    }
+    const kind = typeof item['externalIdentifierType'] === 'string' ? item['externalIdentifierType'] : '';
+    const identifier = typeof item['identifier'] === 'string' ? item['identifier'] : '';
+    if (kind === '' || identifier === '') {
+      const text = formatPopupValue(item);
+      lines.push(line(key, text));
+      continue;
+    }
+    lines.push(line(key, `${kind}: ${identifier}`));
+  }
+  return lines;
+}
+
+function creationLines(graph: JsonObject[], obj: JsonObject): PopupLine[] {
+  const value = obj['creationInfo'];
+  if (typeof value !== 'string' || value === '') return [];
+  const info = findById(graph, value);
+  if (!info) return [line('creationInfo', value)];
+  const lines: PopupLine[] = [];
+  if (typeof info['created'] === 'string' && info['created'] !== '') lines.push(line('created', info['created']));
+  const agents = stringIds(info['createdBy']);
+  if (agents.length > 0) {
+    const names = agents.map((id) => resolveName(graph, id) ?? id);
+    const titles = agents.map((id) => {
+      const name = resolveName(graph, id);
+      return name ? `${name} (${id})` : id;
+    });
+    lines.push(line('createdBy', names.join(', '), titles.join(', ')));
+  }
+  return lines;
+}
+
+function relationLines(graph: JsonObject[], obj: JsonObject): PopupRelation[] {
+  const id = elementId(obj);
+  if (!id) return [];
+  const outgoing = new Map<string, number>();
+  const incoming = new Map<string, number>();
+  const outgoingOrder: string[] = [];
+  const incomingOrder: string[] = [];
+  for (const item of graph) {
+    if (!isRelationship(item)) continue;
+    const type = typeof item['relationshipType'] === 'string' ? item['relationshipType'] : '';
+    if (type === '') continue;
+    const ends = endpoints(item);
+    if (ends.from.includes(id)) addCount(outgoing, outgoingOrder, type, ends.to.length);
+    if (ends.to.includes(id)) addCount(incoming, incomingOrder, type, ends.from.length);
+  }
+  const relations: PopupRelation[] = [];
+  for (const type of outgoingOrder) {
+    const count = outgoing.get(type) ?? 0;
+    relations.push({ direction: 'out', type, count, text: `${type} → ${count}` });
+  }
+  for (const type of incomingOrder) {
+    const count = incoming.get(type) ?? 0;
+    relations.push({ direction: 'in', type, count, text: `← ${type} ${count}` });
+  }
+  return relations;
+}
+
+function addCount(counts: Map<string, number>, order: string[], type: string, amount: number): void {
+  if (amount <= 0) return;
+  if (!counts.has(type)) order.push(type);
+  counts.set(type, (counts.get(type) ?? 0) + amount);
+}
+
+function resolveName(graph: JsonObject[], id: string): string | undefined {
+  const found = findById(graph, id);
+  if (!found) return undefined;
+  if (typeof found['name'] === 'string' && found['name'] !== '') return found['name'];
+  return elementId(found) ?? primaryType(found);
+}
+
+function findById(graph: JsonObject[], id: string): JsonObject | undefined {
+  return graph.find((obj) => elementId(obj) === id);
 }
 
 function formatPopupValue(value: Json): string {
@@ -551,7 +962,7 @@ function dedupeEdges(edges: DetailLink[]): DetailLink[] {
   return result;
 }
 
-function primaryType(obj: JsonObject): string {
+export function primaryType(obj: JsonObject): string {
   const type = obj['type'];
   if (typeof type === 'string') return type;
   if (Array.isArray(type)) {

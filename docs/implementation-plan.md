@@ -38,10 +38,10 @@
 
 - `src/model/json.ts` holds the JSON value types and the copy onto a null prototype.
 - `src/model/document.ts` parses, serializes, reads identifiers, decides which objects are Relationships, and reads edge ends.
-- `src/model/edit.ts` changes and deletes a property, adds an Element or a Relationship, and deletes an object.
+- `src/model/edit.ts` changes and deletes a property, adds an Element or a Relationship, assigns one relationship to many elements, and deletes an object.
 - `src/model/query.ts` searches, limits by type, orders the table, and builds the filtered graph.
 - `src/model/validate.ts` validates with Ajv and lists `relationshipType` values.
-- `src/model/presentation.ts` colors nodes, chooses a node shape and size, converts the document to Cytoscape elements, colors edges by relationship type, records node degree, formats the property card, collects the one-hop detail graph, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
+- `src/model/presentation.ts` colors nodes, chooses a node shape and size, converts the document to Cytoscape elements for the human view and the pure graph view, nests `contains` when Boxes are on, colors edges by relationship type, records node degree, formats the property card, collects the one-hop detail graph, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
 - `src/html/escape.ts` and `src/html/page.ts` build the self-contained HTML. `page.ts` also names the `en` and `ja` language values.
 - `src/app/i18n.ts` holds the English catalog and the Japanese catalog of interface strings.
 - `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, and `src/cli/main.ts` are the command.
@@ -221,7 +221,7 @@ git commit -m "docs: describe install and CLI usage"
 
 ## Planned, and not built in the initial release
 
-Bulk edit and undo / redo from Phase 2 are not implemented. Column reordering, CSV export, copy and paste, and a form made only for External Identifier are not implemented.
+Bulk property edit and undo / redo from Phase 2 are not implemented. Relationship assignment for a selected set is part of 0.3.0. Column reordering, CSV export, copy and paste, and a form made only for External Identifier are not implemented.
 
 The 2.5-dimensional view, compound filters, N-hop search, SHACL, the full set of reference checks, and a diff of two documents from Phase 3 are not implemented. JSON Schema validation is part of the initial release.
 
@@ -237,18 +237,24 @@ In that version, a `contains` relationship makes the `from` element the parent o
 
 ## Graph revision 0.3.0
 
-Version 0.3.0 keeps the left-to-right hierarchy and draws every graph flat. A `contains` relationship is an ordinary edge, and nodes have no compound parent. The page does not offer containment boxes or compound collapse. The hierarchy layout uses `rankDir` `LR` after a filter change and after the return from a detail graph, and an arrow still points from the relationship's `from` element toward its `to` element.
+Version 0.3.0 keeps the left-to-right hierarchy and adds a pure graph view beside the human view. The human view draws every element that is not a Relationship as a node, and it draws a Relationship as an edge. The pure graph view draws every element, including each Relationship, as a node, and it draws an unknown endpoint as a terminal that is not a document object. Switching views keeps the document and the selection when that object is still drawn. The mode table and the deviations from the draft names are in `docs/design-030.md`.
 
-The layout control offers the hierarchy and the radial layout. The page does not offer the organic layout. Each relationship type has a line color, a type without a color uses one neutral color, and provenance edges stay dashed in that color. A legend lists the relationship types in the current view.
+Boxes are off until the person turns them on, and only the human view's hierarchy draws them. A `contains` relationship nests the target under the first container in document order, and a later `contains`, or one that would cycle, stays an edge with the `contains` color. Every other relationship type stays an edge. When the rendered graph has more than 150 nodes, a box with more than eight children starts collapsed, and an edge that touched a hidden child moves onto the box without merging types.
 
-The SpdxDocument element is a node, and the hierarchy places that node at the top left. A `creationInfo` property on a node is a dashed provenance edge to the CreationInfo element it names. CreationInfo uses the other type color and the smallest diamond. A Relationship keeps `creationInfo` on the object, and the graph does not draw a node for that Relationship.
+The layout control offers the hierarchy and the radial layout. The page does not offer the organic layout. Radial layout and the pure graph view disable Boxes and remember the choice. Each relationship type has a line color, a type without a color uses one neutral color, and provenance edges stay dashed in that color. A legend lists the relationship types in the current view.
+
+The SpdxDocument element is a node, and the hierarchy places that node at the top left. A `creationInfo` property on a node is a dashed provenance edge to the CreationInfo element it names. CreationInfo uses the other type color and the smallest diamond. A Relationship keeps `creationInfo` on the object. The human view does not draw a node for that Relationship, and the pure graph view does.
 
 Node shape follows the tier. `SpdxDocument` and `software_Package` are the largest round rectangles, and `software_File` is a rectangle. A license element is a tag. Person, Organization, Tool, and a name ending in Agent are ellipses. Within a tier, size still grows with degree, and a primary node stays larger than a file, which stays larger than CreationInfo.
 
 Node labels use a light text background so they stay readable on the dark type colors. Dimmed elements keep that background and hide their labels.
 
-Selecting a node opens a property card in the graph. The card lists `name`, `type`, and `spdxId` first, then the other properties, and a nested value is compact JSON. A long value is clipped in the card, and focusing the value shows the full text. The card closes from its close button, from Escape, or when the selection is cleared. An edge selection still uses only the detail inspector. The table, the graph, and the inspector stay on the same object.
+Selecting a node opens a property card in the graph. The card shows the name, or a shortened identifier, and the type. It then shows the core fields that are present, a creation summary, relationship counts by direction, and the remaining properties in document order. A nested value is compact JSON, a long value is clipped, and focusing the value shows the full text. The card closes from its close button, from Escape, or when the selection is cleared.
+
+An edge selection still uses only the detail inspector. The table, the graph, and the inspector stay on the same object.
 
 The card's drill-down control, and the same control in the inspector, replace the graph with the element's detail graph. That graph is a three-column layout, placed directly rather than by dagre: incoming relations on the left, the element in the middle, and outgoing relations on the right. One hop in either direction is included. A relationship supplies its ends. A property whose value is the identifier of another element supplies that element, which is how `creationInfo`, `createdBy`, `hasConcludedLicense`, and `hasDeclaredLicense` show up. When `creationInfo` on the chosen element points at a CreationInfo element, that element's `createdBy` and `createdUsing` agents are included too.
 
-A checksum, a version, or another value that is not an element identifier stays in the card and the inspector. Drill-down on a neighbor re-centers the detail graph. Back returns to the main graph and restores the layout and the selection when that object is still in the document.
+A checksum, a version, or another value that is not an element identifier stays in the card and the inspector. Drill-down on a neighbor re-centers the detail graph. Back returns to the main graph and restores the layout and the selection when that object is still in the document. The canvas and the Boxes choice stay as they were.
+
+Box select changes a background drag from panning to a rectangle selection. Relate is enabled when at least one element is selected. It creates one plain Relationship per selected element, toward or from one target, and it skips a pair that already has that relationship. The toolbar reports how many were created and how many were skipped.

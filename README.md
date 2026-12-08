@@ -6,7 +6,7 @@ spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-con
 
 The command reads SPDX 3 JSON-LD whose `@graph` is an array. Each object in `@graph` keeps unknown properties and extension-profile keys. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. A document that does not match the schema can still be saved as JSON-LD and as HTML.
 
-Version 0.3.0 can search, filter by type, change a property, create an Element, add a Relationship, delete an object, and write the result as JSON-LD or HTML. The graph opens as a left-to-right hierarchy. A contains relationship is an ordinary edge until containment boxes are turned on. Selecting a node opens its properties in the graph, and drill-down shows that element with the elements one hop away. Bulk edit, undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
+Version 0.3.0 can search, filter by type, change a property, create an Element, add a Relationship, assign one relationship to many selected elements, delete an object, and write the result as JSON-LD or HTML. The graph opens in the human view, as a left-to-right hierarchy. A contains relationship is an ordinary edge until Boxes are turned on. Selecting a node opens its properties in the graph, and drill-down shows that element with the elements one hop away. Undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
 The page can show its controls in English or Japanese. The language control changes only those controls. It does not change the SPDX document.
 
@@ -43,7 +43,9 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to a radial layout. Edge labels appear for the selection. A selected node opens a property card. Drill-down replaces the graph with that element's neighbors, and back returns to the hierarchy.
+In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node. Boxes nest an element under the first container that contains it, and only the hierarchy in the human view draws those boxes.
+
+Edge labels appear for the selection. A selected node opens a property card with the name, the type, the core fields, and the relationship counts. Drill-down replaces the graph with that element's neighbors, and back returns to the previous layout. Box select lets a drag choose several nodes, and Relate adds one relationship from each of them to a chosen target.
 
 The SpdxDocument element and a software package are the largest round rectangles. A file is a rectangle. A license element is a tag, an agent is an ellipse, and CreationInfo is the smallest diamond. Each relationship type has its own edge color, and a legend lists the types in the current view. A `creationInfo` property is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
 

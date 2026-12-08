@@ -1,4 +1,4 @@
-import { DocumentError, graphOf, type SpdxDocument } from './document.ts';
+import { DocumentError, elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 
 export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
@@ -98,6 +98,61 @@ export function createRelationship(
   const info = creationInfoId(doc);
   if (info) obj['creationInfo'] = info;
   return append(doc, obj);
+}
+
+export type AssignmentDirection = 'out' | 'in';
+
+export interface AssignmentRequest {
+  selected: readonly number[];
+  target: number;
+  relationshipType: string;
+  direction: AssignmentDirection;
+}
+
+export interface AssignmentResult {
+  document: SpdxDocument;
+  created: number;
+  skipped: number;
+}
+
+export function assignRelationships(
+  doc: SpdxDocument,
+  request: AssignmentRequest,
+  newId: () => string = newSpdxId,
+): AssignmentResult {
+  const relationshipType = request.relationshipType.trim();
+  if (relationshipType === '') throw new EditError('empty-relationship-type');
+  const targetId = elementId(graphOf(doc)[request.target] ?? {}) ;
+  const chosen = [...new Set(request.selected)].filter((index) => index >= 0).sort((left, right) => left - right);
+  if (!targetId) return { document: doc, created: 0, skipped: chosen.length };
+  let current = doc;
+  let created = 0;
+  let skipped = 0;
+  for (const index of chosen) {
+    const id = elementId(graphOf(current)[index] ?? {});
+    if (!id || id === targetId) {
+      skipped += 1;
+      continue;
+    }
+    const from = request.direction === 'out' ? id : targetId;
+    const to = request.direction === 'out' ? targetId : id;
+    if (relationshipPairExists(current, from, to, relationshipType)) {
+      skipped += 1;
+      continue;
+    }
+    current = createRelationship(current, { from, to: [to], relationshipType }, newId);
+    created += 1;
+  }
+  return { document: current, created, skipped };
+}
+
+function relationshipPairExists(doc: SpdxDocument, from: string, to: string, relationshipType: string): boolean {
+  for (const obj of graphOf(doc)) {
+    if (!isRelationship(obj) || obj['relationshipType'] !== relationshipType) continue;
+    const ends = endpoints(obj);
+    if (ends.from.includes(from) && ends.to.includes(to)) return true;
+  }
+  return false;
 }
 
 function creationInfoId(doc: SpdxDocument): string | undefined {

@@ -106,6 +106,40 @@ header input[type="search"] { min-width: 12rem; }
   padding: 6px 12px;
 }
 
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.view-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.view-switch button {
+  border: 0;
+  background: transparent;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.bulk-status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.bulk-status:empty {
+  display: none;
+}
+
 #graph-pane .graph-toolbar p {
   margin: 0;
   padding: 0;
@@ -176,10 +210,33 @@ header input[type="search"] { min-width: 12rem; }
   padding: 8px 10px;
 }
 
+.popup-title {
+  margin: 0;
+  font-weight: 650;
+}
+
+.popup-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.popup-relations {
+  margin: 0 0 8px;
+  padding-left: 1.1rem;
+}
+
 .popup-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding-top: 8px;
 }
 
 .graph-popup dl {
