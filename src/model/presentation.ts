@@ -25,6 +25,7 @@ export interface CyNodeData {
   color: string;
   index: number;
   degree: number;
+  order: number;
   parent?: string;
   side?: DetailSide;
 }
@@ -59,6 +60,7 @@ const PROVENANCE_RELATIONSHIPS = new Set([
   'ancestorOf',
   'copiedTo',
   'coordinatedBy',
+  'creationInfo',
   'delegatedTo',
   'descendantOf',
   'exploitCreatedBy',
@@ -86,7 +88,7 @@ export function edgeKind(relationshipType: string): EdgeKind {
 export function cytoscapeElements(doc: SpdxDocument, filter: Filter, mode: GraphMode = 'flat'): GraphElements {
   const graph = graphOf(doc);
   const view = visibleGraph(doc, filter);
-  const edges = view.edges.flatMap((edge) => {
+  const relationshipEdges = view.edges.flatMap((edge) => {
     const obj = graph[edge.index];
     if (!obj) return [];
     const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
@@ -101,9 +103,10 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter, mode: Graph
       },
     }];
   });
-  const degree = degreeByNode(view.nodes, edges);
-  const parentOf = mode === 'boxed' ? parentByContains(edges) : new Map<string, string>();
-  const nodes = view.nodes.flatMap((index) => {
+  const attached = withCreationInfo(graph, view.nodes, relationshipEdges);
+  const degree = degreeByNode(attached.indexes, attached.edges);
+  const parentOf = mode === 'boxed' ? parentByContains(attached.edges) : new Map<string, string>();
+  const nodes = attached.indexes.flatMap((index) => {
     const obj = graph[index];
     if (!obj) return [];
     const id = `n${index}`;
@@ -114,12 +117,13 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter, mode: Graph
       color: FAMILY_COLOR[typeFamily(type)],
       index,
       degree: degree.get(id) ?? 0,
+      order: nodeOrder(obj, index),
     };
     const parent = parentOf.get(id);
     if (parent !== undefined) data.parent = parent;
     return [{ data }];
   });
-  return { nodes: parentsFirst(nodes), edges };
+  return { nodes: parentsFirst(nodes), edges: attached.edges };
 }
 
 export function relationshipReferences(doc: SpdxDocument, index: number): number {
@@ -138,6 +142,69 @@ export function relationshipReferences(doc: SpdxDocument, index: number): number
 export function nodeLabel(obj: JsonObject): string {
   if (typeof obj['name'] === 'string' && obj['name'] !== '') return obj['name'];
   return elementId(obj) ?? primaryType(obj);
+}
+
+function withCreationInfo(
+  graph: JsonObject[],
+  indexes: number[],
+  edges: GraphElements['edges'],
+): { indexes: number[]; edges: GraphElements['edges'] } {
+  const idToIndexes = new Map<string, number[]>();
+  graph.forEach((obj, index) => {
+    if (isRelationship(obj)) return;
+    const id = elementId(obj);
+    if (!id) return;
+    const list = idToIndexes.get(id);
+    if (list) list.push(index);
+    else idToIndexes.set(id, [index]);
+  });
+
+  const nodeIndexes = [...indexes];
+  const seenNodes = new Set(nodeIndexes);
+  const nextEdges = [...edges];
+  const seenEdges = new Set(nextEdges.map((edge) => `${edge.data.source}\0${edge.data.target}\0${edge.data.label}`));
+
+  for (let cursor = 0; cursor < nodeIndexes.length; cursor += 1) {
+    const index = nodeIndexes[cursor];
+    if (index === undefined) continue;
+    const obj = graph[index];
+    if (!obj) continue;
+    for (const id of stringIds(obj['creationInfo'])) {
+      for (const target of idToIndexes.get(id) ?? []) {
+        if (target === index) continue;
+        if (!seenNodes.has(target)) {
+          seenNodes.add(target);
+          nodeIndexes.push(target);
+        }
+        const sourceId = `n${index}`;
+        const targetId = `n${target}`;
+        const key = `${sourceId}\0${targetId}\0creationInfo`;
+        if (seenEdges.has(key)) continue;
+        seenEdges.add(key);
+        nextEdges.push({
+          data: {
+            id: `p-creationInfo-${sourceId}-${targetId}`,
+            source: sourceId,
+            target: targetId,
+            label: 'creationInfo',
+            kind: edgeKind('creationInfo'),
+          },
+        });
+      }
+    }
+  }
+  return { indexes: nodeIndexes, edges: nextEdges };
+}
+
+function nodeOrder(obj: JsonObject, index: number): number {
+  return isSpdxDocument(obj) ? 0 : index + 1;
+}
+
+function isSpdxDocument(obj: JsonObject): boolean {
+  const type = obj['type'];
+  if (type === 'SpdxDocument') return true;
+  if (!Array.isArray(type)) return false;
+  return type.some((item) => item === 'SpdxDocument');
 }
 
 function degreeByNode(indexes: number[], edges: GraphElements['edges']): Map<string, number> {
@@ -392,6 +459,7 @@ export function detailElements(doc: SpdxDocument, index: number): GraphElements 
       color: FAMILY_COLOR[typeFamily(primaryType(obj))],
       index: node.index,
       degree: degree.get(id) ?? 0,
+      order: nodeOrder(obj, node.index),
       side: node.side,
     };
     return [{ data }];

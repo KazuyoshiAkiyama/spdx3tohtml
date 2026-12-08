@@ -82,11 +82,13 @@ The page is a graph view, a table view, a detail inspector, search and filters, 
 
 The graph view draws every `@graph` element that is not a Relationship as a node. It draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector.
 
-Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. The layout control offers a left-to-right hierarchy (`dagre`, the default), an organic layout (`cose`), and a radial layout (`concentric`). After a layout runs, the viewport is moved so the graph starts near the top-left of the canvas. The hierarchy layout keeps `rankDir` set to `LR` after a filter change, after expand or collapse, and after returning from the detail graph. An arrow points from the relationship's `from` element toward its `to` element.
+The SpdxDocument element is one of those nodes. The hierarchy layout places it at the top left when the document contains one. A `creationInfo` property on a node is drawn as a dashed provenance edge to the CreationInfo element it names. CreationInfo uses the other type color.
+
+Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. The layout control offers a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`). After a layout runs, the viewport is moved so the graph starts near the top-left of the canvas. The hierarchy layout keeps `rankDir` set to `LR` after a filter change, after expand or collapse, and after returning from the detail graph. An arrow points from the relationship's `from` element toward its `to` element.
 
 Node color follows the prefix of `type`. The groups are `software_`, `security_`, license types, agent types, document types, and everything else. Node size grows with the number of connected edges. Node labels use a light text background so the dark type color does not sit under the text. A collapsed compound and a compound parent use that same label treatment. Elements outside the selected neighborhood are dimmed and their labels are hidden.
 
-The graph starts flat. A `contains` relationship is an ordinary edge, and nodes have no compound parent. A containment-boxes control in the graph toolbar, off by default, makes the `from` element of each `contains` relationship the compound parent of its `to` elements. A container may sit inside another container. When the graph has more than 150 nodes and boxes are on, a compound with more than eight children starts collapsed.
+The graph starts flat. A `contains` relationship is an ordinary edge, and nodes have no compound parent. A containment-boxes control in the graph toolbar, off by default, makes the `from` element of each `contains` relationship the compound parent of its `to` elements. A container may sit inside another container. When the graph has more than 150 nodes and boxes are on, a compound with more than eight children starts collapsed. The radial layout disables the containment-boxes control and draws the graph flat, and selecting the hierarchy again enables the control and restores the previous choice.
 
 Selecting a node opens a property card in the graph area. The card lists `name`, `type`, and `spdxId` before the other properties, and a nested value is compact JSON. A long value is clipped, and focusing that value shows the full text. The card closes from its close control, from Escape, or when the selection is cleared. Selecting an edge leaves the card closed and shows that Relationship in the detail inspector. The table, the graph, and the inspector select the same object.
 
@@ -142,7 +144,7 @@ The command and the embedded application are both TypeScript ESM. Arguments are 
 
 The single HTML file is produced with esbuild. The application becomes a browser IIFE in that bundle. The CSS is a separate bundle. The command inserts both into the page as strings. The page does not refer to a CDN or a package URL at run time.
 
-The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and compound collapse is cytoscape-expand-collapse. Both libraries are bundled into the HTML file with Cytoscape.js. `cose` and `concentric` come with Cytoscape.js.
+The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and compound collapse is cytoscape-expand-collapse. Both libraries are bundled into the HTML file with Cytoscape.js. The radial layout is Cytoscape.js `concentric`.
 
 The table is an HTML table built by this application. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
 

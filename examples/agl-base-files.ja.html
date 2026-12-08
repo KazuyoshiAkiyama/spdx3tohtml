@@ -1624,7 +1624,6 @@ dialog menu {
     typeFilter: "Type",
     layout: "Layout",
     layoutHierarchy: "Hierarchy",
-    layoutOrganic: "Organic",
     layoutRadial: "Radial",
     boxed: "Containment boxes",
     drillDown: "Drill down",
@@ -1672,7 +1671,6 @@ dialog menu {
     typeFilter: "\u578B",
     layout: "\u30EC\u30A4\u30A2\u30A6\u30C8",
     layoutHierarchy: "\u968E\u5C64",
-    layoutOrganic: "\u6709\u6A5F\u7684",
     layoutRadial: "\u653E\u5C04",
     boxed: "\u5305\u542B\u30DC\u30C3\u30AF\u30B9",
     drillDown: "\u8A73\u7D30\u30B0\u30E9\u30D5",
@@ -1965,6 +1963,7 @@ dialog menu {
     "ancestorOf",
     "copiedTo",
     "coordinatedBy",
+    "creationInfo",
     "delegatedTo",
     "descendantOf",
     "exploitCreatedBy",
@@ -1990,7 +1989,7 @@ dialog menu {
   function cytoscapeElements(doc, filter4, mode = "flat") {
     const graph = graphOf(doc);
     const view = visibleGraph(doc, filter4);
-    const edges3 = view.edges.flatMap((edge) => {
+    const relationshipEdges = view.edges.flatMap((edge) => {
       const obj = graph[edge.index];
       if (!obj) return [];
       const label = typeof obj["relationshipType"] === "string" ? obj["relationshipType"] : "";
@@ -2005,9 +2004,10 @@ dialog menu {
         }
       }];
     });
-    const degree = degreeByNode(view.nodes, edges3);
-    const parentOf = mode === "boxed" ? parentByContains(edges3) : /* @__PURE__ */ new Map();
-    const nodes3 = view.nodes.flatMap((index) => {
+    const attached = withCreationInfo(graph, view.nodes, relationshipEdges);
+    const degree = degreeByNode(attached.indexes, attached.edges);
+    const parentOf = mode === "boxed" ? parentByContains(attached.edges) : /* @__PURE__ */ new Map();
+    const nodes3 = attached.indexes.flatMap((index) => {
       const obj = graph[index];
       if (!obj) return [];
       const id2 = `n${index}`;
@@ -2017,13 +2017,14 @@ dialog menu {
         label: nodeLabel(obj),
         color: FAMILY_COLOR[typeFamily(type)],
         index,
-        degree: degree.get(id2) ?? 0
+        degree: degree.get(id2) ?? 0,
+        order: nodeOrder(obj, index)
       };
       const parent4 = parentOf.get(id2);
       if (parent4 !== void 0) data5.parent = parent4;
       return [{ data: data5 }];
     });
-    return { nodes: parentsFirst(nodes3), edges: edges3 };
+    return { nodes: parentsFirst(nodes3), edges: attached.edges };
   }
   function relationshipReferences(doc, index) {
     const obj = graphOf(doc)[index];
@@ -2040,6 +2041,60 @@ dialog menu {
   function nodeLabel(obj) {
     if (typeof obj["name"] === "string" && obj["name"] !== "") return obj["name"];
     return elementId(obj) ?? primaryType(obj);
+  }
+  function withCreationInfo(graph, indexes, edges3) {
+    const idToIndexes = /* @__PURE__ */ new Map();
+    graph.forEach((obj, index) => {
+      if (isRelationship(obj)) return;
+      const id2 = elementId(obj);
+      if (!id2) return;
+      const list = idToIndexes.get(id2);
+      if (list) list.push(index);
+      else idToIndexes.set(id2, [index]);
+    });
+    const nodeIndexes = [...indexes];
+    const seenNodes = new Set(nodeIndexes);
+    const nextEdges = [...edges3];
+    const seenEdges = new Set(nextEdges.map((edge) => `${edge.data.source}\0${edge.data.target}\0${edge.data.label}`));
+    for (let cursor = 0; cursor < nodeIndexes.length; cursor += 1) {
+      const index = nodeIndexes[cursor];
+      if (index === void 0) continue;
+      const obj = graph[index];
+      if (!obj) continue;
+      for (const id2 of stringIds(obj["creationInfo"])) {
+        for (const target of idToIndexes.get(id2) ?? []) {
+          if (target === index) continue;
+          if (!seenNodes.has(target)) {
+            seenNodes.add(target);
+            nodeIndexes.push(target);
+          }
+          const sourceId = `n${index}`;
+          const targetId = `n${target}`;
+          const key = `${sourceId}\0${targetId}\0creationInfo`;
+          if (seenEdges.has(key)) continue;
+          seenEdges.add(key);
+          nextEdges.push({
+            data: {
+              id: `p-creationInfo-${sourceId}-${targetId}`,
+              source: sourceId,
+              target: targetId,
+              label: "creationInfo",
+              kind: edgeKind("creationInfo")
+            }
+          });
+        }
+      }
+    }
+    return { indexes: nodeIndexes, edges: nextEdges };
+  }
+  function nodeOrder(obj, index) {
+    return isSpdxDocument(obj) ? 0 : index + 1;
+  }
+  function isSpdxDocument(obj) {
+    const type = obj["type"];
+    if (type === "SpdxDocument") return true;
+    if (!Array.isArray(type)) return false;
+    return type.some((item) => item === "SpdxDocument");
   }
   function degreeByNode(indexes, edges3) {
     const degree = new Map(indexes.map((index) => [`n${index}`, 0]));
@@ -2245,6 +2300,7 @@ dialog menu {
         color: FAMILY_COLOR[typeFamily(primaryType(obj))],
         index: node.index,
         degree: degree.get(id2) ?? 0,
+        order: nodeOrder(obj, node.index),
         side: node.side
       };
       return [{ data: data5 }];
@@ -69621,7 +69677,6 @@ dialog menu {
   }
   function layoutElements(cy, layout4) {
     if (layout4 === "detail") layoutDetail(cy);
-    else if (layout4 === "cose") cy.layout({ name: "cose", fit: false, animate: false, padding: 0 }).run();
     else if (layout4 === "concentric") cy.layout({ name: "concentric", fit: false, animate: false, padding: 0 }).run();
     else layoutHierarchy(cy);
     anchorTopLeft(cy);
@@ -69653,7 +69708,9 @@ dialog menu {
   function layoutHierarchy(cy) {
     const parents2 = cy.nodes(":parent").toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
     for (const parent4 of parents2) layoutGroup(cy, parent4.children());
-    layoutGroup(cy, cy.nodes().orphans());
+    const orphans2 = cy.nodes().orphans();
+    layoutGroup(cy, orphans2);
+    raiseDocument(orphans2);
   }
   function layoutGroup(cy, members) {
     if (members.empty()) return;
@@ -69675,7 +69732,11 @@ dialog menu {
         animate: false,
         padding: 0,
         nodeDimensionsIncludeLabels: true,
-        sort: (left, right) => numericData(left, "index") - numericData(right, "index")
+        sort: (left, right) => {
+          const byOrder = numericData(left, "order") - numericData(right, "order");
+          if (byOrder !== 0) return byOrder;
+          return numericData(left, "index") - numericData(right, "index");
+        }
       }).run();
     } finally {
       added.remove();
@@ -69763,6 +69824,32 @@ dialog menu {
       cursor = parentById.get(cursor);
     }
     return depth;
+  }
+  function raiseDocument(members) {
+    const columns = /* @__PURE__ */ new Map();
+    members.forEach((node) => {
+      const x3 = Math.round(node.position().x);
+      const column = columns.get(x3) ?? [];
+      column.push(node);
+      columns.set(x3, column);
+    });
+    for (const column of columns.values()) {
+      const documents = column.filter((node) => node.data("order") === 0);
+      const others = column.filter((node) => node.data("order") !== 0);
+      if (documents.length === 0 || others.length === 0) continue;
+      const topOther = others.reduce((best, node) => node.position().y < best.position().y ? node : best);
+      const topDocument = documents.reduce((best, node) => node.position().y < best.position().y ? node : best);
+      if (topDocument.position().y < topOther.position().y) continue;
+      const ordered = [...documents].sort((left, right) => numericData(left, "index") - numericData(right, "index"));
+      let below = topOther;
+      for (let place = ordered.length - 1; place >= 0; place -= 1) {
+        const node = ordered[place];
+        if (!node) continue;
+        const y2 = below.position().y - below.height() / 2 - 32 - node.height() / 2;
+        node.position({ x: node.position().x, y: y2 });
+        below = node;
+      }
+    }
   }
   function numericData(element3, name) {
     const value = element3.data(name);
@@ -69853,7 +69940,6 @@ dialog menu {
   ];
   var LAYOUTS = [
     { value: "dagre", key: "layoutHierarchy" },
-    { value: "cose", key: "layoutOrganic" },
     { value: "concentric", key: "layoutRadial" }
   ];
   function mount2(options2) {
@@ -70040,7 +70126,7 @@ dialog menu {
       boxedText.textContent = text(current, "boxed");
       for (const option of layoutOptions) {
         const key = option.dataset["label"];
-        if (key === "layoutOrganic" || key === "layoutHierarchy" || key === "layoutRadial") {
+        if (key === "layoutHierarchy" || key === "layoutRadial") {
           option.textContent = text(current, key);
         }
       }
@@ -70106,13 +70192,15 @@ dialog menu {
       renderSortLabels(headRow, state.sort, current);
       renderRows(tbody, state.doc, rows, state.selected, select);
       boxed.checked = state.boxed;
+      boxed.disabled = state.layout === "concentric";
       back.hidden = state.detail === null;
       if (state.detail !== null) {
         const center2 = graphOf(state.doc)[state.detail];
         const name = center2 ? nodeLabel(center2) : "";
         back.textContent = text(current, "backToGraph", { name });
       }
-      const elements = state.detail === null ? cytoscapeElements(state.doc, filter4, state.boxed ? "boxed" : "flat") : detailElements(state.doc, state.detail);
+      const boxedActive = state.boxed && state.layout !== "concentric";
+      const elements = state.detail === null ? cytoscapeElements(state.doc, filter4, boxedActive ? "boxed" : "flat") : detailElements(state.doc, state.detail);
       const layoutName = state.detail === null ? state.layout : "detail";
       counts.textContent = text(current, "counts", {
         nodes: elements.nodes.length,
@@ -70163,7 +70251,7 @@ dialog menu {
     return { getDocument: () => state.doc };
   }
   function readLayout(value) {
-    if (value === "dagre" || value === "cose" || value === "concentric") return value;
+    if (value === "dagre" || value === "concentric") return value;
     return "dagre";
   }
   function confirmText(doc, index, lang) {

@@ -114,7 +114,6 @@ export function attachCytoscape(
 
 export function layoutElements(cy: cytoscape.Core, layout: string): void {
   if (layout === 'detail') layoutDetail(cy);
-  else if (layout === 'cose') cy.layout({ name: 'cose', fit: false, animate: false, padding: 0 }).run();
   else if (layout === 'concentric') cy.layout({ name: 'concentric', fit: false, animate: false, padding: 0 }).run();
   else layoutHierarchy(cy);
   anchorTopLeft(cy);
@@ -148,7 +147,9 @@ function layoutDetail(cy: cytoscape.Core): void {
 function layoutHierarchy(cy: cytoscape.Core): void {
   const parents = cy.nodes(':parent').toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
   for (const parent of parents) layoutGroup(cy, parent.children());
-  layoutGroup(cy, cy.nodes().orphans());
+  const orphans = cy.nodes().orphans();
+  layoutGroup(cy, orphans);
+  raiseDocument(orphans);
 }
 
 function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): void {
@@ -171,7 +172,11 @@ function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): voi
       animate: false,
       padding: 0,
       nodeDimensionsIncludeLabels: true,
-      sort: (left, right) => numericData(left, 'index') - numericData(right, 'index'),
+      sort: (left, right) => {
+        const byOrder = numericData(left, 'order') - numericData(right, 'order');
+        if (byOrder !== 0) return byOrder;
+        return numericData(left, 'index') - numericData(right, 'index');
+      },
     }).run();
   } finally {
     added.remove();
@@ -282,6 +287,33 @@ function attachmentDepth(id: string, parentById: Map<string, string>): number {
     cursor = parentById.get(cursor);
   }
   return depth;
+}
+
+function raiseDocument(members: cytoscape.NodeCollection): void {
+  const columns = new Map<number, cytoscape.NodeSingular[]>();
+  members.forEach((node) => {
+    const x = Math.round(node.position().x);
+    const column = columns.get(x) ?? [];
+    column.push(node);
+    columns.set(x, column);
+  });
+  for (const column of columns.values()) {
+    const documents = column.filter((node) => node.data('order') === 0);
+    const others = column.filter((node) => node.data('order') !== 0);
+    if (documents.length === 0 || others.length === 0) continue;
+    const topOther = others.reduce((best, node) => node.position().y < best.position().y ? node : best);
+    const topDocument = documents.reduce((best, node) => node.position().y < best.position().y ? node : best);
+    if (topDocument.position().y < topOther.position().y) continue;
+    const ordered = [...documents].sort((left, right) => numericData(left, 'index') - numericData(right, 'index'));
+    let below = topOther;
+    for (let place = ordered.length - 1; place >= 0; place -= 1) {
+      const node = ordered[place];
+      if (!node) continue;
+      const y = below.position().y - below.height() / 2 - 32 - node.height() / 2;
+      node.position({ x: node.position().x, y });
+      below = node;
+    }
+  }
 }
 
 function numericData(element: cytoscape.SingularElementArgument, name: string): number {

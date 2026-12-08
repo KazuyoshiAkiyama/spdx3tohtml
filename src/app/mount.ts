@@ -22,7 +22,6 @@ const SUGGESTED_TYPES = [
 ];
 const LAYOUTS = [
   { value: 'dagre', key: 'layoutHierarchy' },
-  { value: 'cose', key: 'layoutOrganic' },
   { value: 'concentric', key: 'layoutRadial' },
 ] as const;
 
@@ -257,7 +256,7 @@ export function mount(options: MountOptions): Mounted {
     boxedText.textContent = text(current, 'boxed');
     for (const option of layoutOptions) {
       const key = option.dataset['label'];
-      if (key === 'layoutOrganic' || key === 'layoutHierarchy' || key === 'layoutRadial') {
+      if (key === 'layoutHierarchy' || key === 'layoutRadial') {
         option.textContent = text(current, key);
       }
     }
@@ -327,14 +326,16 @@ export function mount(options: MountOptions): Mounted {
     renderSortLabels(headRow, state.sort, current);
     renderRows(tbody, state.doc, rows, state.selected, select);
     boxed.checked = state.boxed;
+    boxed.disabled = state.layout === 'concentric';
     back.hidden = state.detail === null;
     if (state.detail !== null) {
       const center = graphOf(state.doc)[state.detail];
       const name = center ? nodeLabel(center) : '';
       back.textContent = text(current, 'backToGraph', { name });
     }
+    const boxedActive = state.boxed && state.layout !== 'concentric';
     const elements = state.detail === null
-      ? cytoscapeElements(state.doc, filter, state.boxed ? 'boxed' : 'flat')
+      ? cytoscapeElements(state.doc, filter, boxedActive ? 'boxed' : 'flat')
       : detailElements(state.doc, state.detail);
     const layoutName = state.detail === null ? state.layout : 'detail';
     counts.textContent = text(current, 'counts', {
@@ -395,7 +396,7 @@ interface InspectorHandlers {
 }
 
 function readLayout(value: string): LayoutValue {
-  if (value === 'dagre' || value === 'cose' || value === 'concentric') return value;
+  if (value === 'dagre' || value === 'concentric') return value;
   return 'dagre';
 }
 

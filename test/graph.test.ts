@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import cytoscape from 'cytoscape';
-import { FAMILY_COLOR } from '../src/model/presentation.ts';
+import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
+import { cytoscapeElements, FAMILY_COLOR } from '../src/model/presentation.ts';
 import { HIERARCHY_RANK_DIR, layoutElements } from '../src/app/graph.ts';
 import { GRAPH_STYLE } from '../src/app/graph-style.ts';
-import { repoPath } from './fixture.ts';
+import { fixture, repoPath } from './fixture.ts';
 
 const LABEL_SELECTORS = ['node', ':parent', 'node.cy-expand-collapse-collapsed-node', '.faded', ':selected'];
 
@@ -70,6 +71,31 @@ describe('graph layout', () => {
     const right = cy.getElementById('r').position().x;
     assert.ok(left < center);
     assert.ok(center < right);
+    cy.destroy();
+  });
+
+  it('places the SpdxDocument above the other roots and to the left of its CreationInfo', () => {
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const graph = graphOf(doc);
+    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const cy = cytoscape({
+      headless: true,
+      style: GRAPH_STYLE,
+      elements: [...elements.nodes, ...elements.edges],
+    });
+    layoutElements(cy, 'dagre');
+    const documentIndex = graph.findIndex((obj) => obj['type'] === 'SpdxDocument');
+    const infoValue = graph[documentIndex]?.['creationInfo'];
+    const infoIndex = graph.findIndex((obj) => elementId(obj) === infoValue);
+    const documentNode = cy.getElementById(`n${documentIndex}`);
+    const infoNode = cy.getElementById(`n${infoIndex}`);
+    assert.ok(documentNode.position().x < infoNode.position().x);
+    const x = documentNode.position().x;
+    cy.nodes().forEach((node) => {
+      if (Math.abs(node.position().x - x) > 1) return;
+      if (node.id() === documentNode.id()) return;
+      assert.ok(documentNode.position().y < node.position().y, node.id());
+    });
     cy.destroy();
   });
 });

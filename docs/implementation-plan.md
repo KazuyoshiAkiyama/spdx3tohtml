@@ -164,7 +164,7 @@ The task exposes these interfaces.
 - The task consumes the model, `renderPage`, and `relationshipTypeValues`.
 - The task produces `mount(options): { getDocument(): SpdxDocument }`. The browser entry is `src/app/main.ts`.
 
-The page is a graph view, a table view, a detail inspector, search, a type filter, and a validation panel. The table columns are `type`, the identifier, `name`, and `relationshipType`. The layouts are a left-to-right hierarchy (`dagre`, the default), an organic layout (`cose`), and a radial layout (`concentric`).
+The page is a graph view, a table view, a detail inspector, search, a type filter, and a validation panel. The table columns are `type`, the identifier, `name`, and `relationshipType`. The layouts are a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`).
 
 A new property is a string unless the person asks to store it as JSON, in which case the value is passed to `JSON.parse`. Invalid JSON does not update that property. `type`, `spdxId`, and `@id` have no delete button. Deletion asks for confirmation, and the page says when a referring Relationship remains.
 
@@ -238,6 +238,10 @@ A `contains` relationship makes the `from` element the parent of each `to` eleme
 ## Graph revision 0.3.0
 
 Version 0.3.0 keeps the left-to-right hierarchy and makes containment boxes optional. The graph starts flat: a `contains` relationship is an ordinary edge, and nodes have no compound parent. The graph toolbar has a containment-boxes control, off by default. Turning it on assigns compound parents the way version 0.2.0 did. The flat graph and the boxed graph use the same hierarchy layout (`rankDir` `LR`), the same labels, and the same neighborhood highlight. A filter change, an expand or collapse, and the return from a detail graph each lay the main graph out left to right again, and an arrow still points from the relationship's `from` element toward its `to` element.
+
+The layout control offers the hierarchy and the radial layout. The page does not offer the organic layout. While the radial layout is selected, the containment-boxes control is disabled and the graph stays flat. Selecting the hierarchy again enables the control and restores the boxed choice.
+
+The SpdxDocument element is a node, and the hierarchy places that node at the top left. A `creationInfo` property on a node is a dashed provenance edge to the CreationInfo element it names. CreationInfo uses the other type color. A Relationship keeps `creationInfo` on the object, and the graph does not draw a node for that Relationship.
 
 Node labels use a light text background so they stay readable on the dark type colors, on a collapsed compound, and on a parent. Dimmed elements keep that background and hide their labels.
 

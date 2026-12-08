@@ -34,13 +34,16 @@ describe('mount', () => {
 
     assert.match(root.textContent ?? '', /base-files/);
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
-    const organic = root.querySelector('option[data-label="layoutOrganic"]') as HTMLOptionElement;
+    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
+    assert.equal(root.querySelector('option[data-label="layoutOrganic"]'), null);
     assert.equal(hierarchy.value, 'dagre');
     assert.equal(hierarchy.selected, true);
     assert.equal(hierarchy.textContent, 'Hierarchy');
-    assert.equal(organic.value, 'cose');
-    assert.equal(organic.textContent, 'Organic');
-    assert.equal(seen.at(-1)?.edges.length, 12);
+    assert.equal(radial.value, 'concentric');
+    assert.equal(radial.textContent, 'Radial');
+    const initial = seen.at(-1);
+    assert.equal(initial?.edges.filter((edge) => edge.data.label === 'contains').length, 12);
+    assert.equal(initial?.nodes.some((node) => node.data.order === 0), true);
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'fstab';
@@ -48,8 +51,10 @@ describe('mount', () => {
     const rows = [...root.querySelectorAll('tbody tr')];
     assert.equal(rows.length, 1);
     assert.match(rows[0]?.textContent ?? '', /etc\/fstab/);
-    assert.equal(seen.at(-1)?.nodes.length, 2);
-    assert.equal(seen.at(-1)?.edges.length, 1);
+    const focused = seen.at(-1);
+    assert.equal(focused?.nodes.length, 3);
+    assert.equal(focused?.edges.filter((edge) => edge.data.label === 'contains').length, 1);
+    assert.equal(focused?.edges.filter((edge) => edge.data.label === 'creationInfo').length, 2);
 
     rows[0]?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;
@@ -124,8 +129,10 @@ describe('mount', () => {
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
+    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
     assert.equal(search.placeholder, 'Search');
     assert.equal(hierarchy.textContent, 'Hierarchy');
+    assert.equal(radial.textContent, 'Radial');
     assert.equal(root.querySelector('[data-role="boxed-text"]')?.textContent, 'Containment boxes');
     assert.match(root.textContent ?? '', /Save JSON-LD/);
     assert.equal(document.documentElement.lang, 'en');
@@ -134,6 +141,7 @@ describe('mount', () => {
     japanese.dispatchEvent(domEvent(document, 'click'));
     assert.equal(search.placeholder, '検索');
     assert.equal(hierarchy.textContent, '階層');
+    assert.equal(radial.textContent, '放射');
     assert.equal(root.querySelector('[data-role="boxed-text"]')?.textContent, '包含ボックス');
     assert.match(root.textContent ?? '', /JSON-LD を保存/);
     assert.equal(root.textContent?.includes('Save JSON-LD'), false);
@@ -239,6 +247,24 @@ describe('graph controls', () => {
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.equal(seen.at(-1)?.parents, true);
     assert.equal(root.querySelector('#inspector input[data-key="name"]') !== null, true);
+
+    const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
+    const layout = radial.closest('select') as HTMLSelectElement;
+    assert.ok(layout);
+    radial.selected = true;
+    layout.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(boxed.disabled, true);
+    assert.equal(boxed.checked, true);
+    assert.equal(seen.at(-1)?.layout, 'concentric');
+    assert.equal(seen.at(-1)?.parents, false);
+
+    const hierarchyOption = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
+    hierarchyOption.selected = true;
+    layout.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(boxed.disabled, false);
+    assert.equal(boxed.checked, true);
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+    assert.equal(seen.at(-1)?.parents, true);
   });
 });
 

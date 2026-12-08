@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
+import { elementId, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
-import { cytoscapeElements, detailElements, detailGraph, popupFields, typeFamily } from '../src/model/presentation.ts';
+import { cytoscapeElements, detailElements, detailGraph, FAMILY_COLOR, popupFields, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -112,12 +112,56 @@ describe('cytoscapeElements', () => {
     assert.ok(fstab);
     assert.equal(fstab.data.parent, pkg.data.id);
     assert.equal(pkg.data.parent, undefined);
-    assert.equal(pkg.data.degree, 12);
-    assert.equal(fstab.data.degree, 1);
+    assert.equal(pkg.data.degree, 13);
+    assert.equal(fstab.data.degree, 2);
     assert.equal(elements.nodes.every((node) => Number.isInteger(node.data.degree)), true);
     const pkgAt = elements.nodes.findIndex((node) => node.data.id === pkg.data.id);
     const fstabAt = elements.nodes.findIndex((node) => node.data.id === fstab.data.id);
     assert.equal(pkgAt < fstabAt, true);
+  });
+});
+
+describe('document node', () => {
+  it('draws the SpdxDocument and a creationInfo edge for every node that names one', () => {
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const graph = graphOf(doc);
+    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const documentIndex = graph.findIndex((obj) => obj['type'] === 'SpdxDocument');
+    const documentNode = elements.nodes.find((node) => node.data.index === documentIndex);
+    assert.ok(documentNode);
+    assert.equal(documentNode.data.order, 0);
+    assert.equal(documentNode.data.color, FAMILY_COLOR.document);
+    const infoValue = graph[documentIndex]?.['creationInfo'];
+    assert.equal(typeof infoValue, 'string');
+    const infoIndex = graph.findIndex((obj) => elementId(obj) === infoValue);
+    const edge = elements.edges.find((item) => item.data.source === documentNode.data.id && item.data.label === 'creationInfo');
+    assert.equal(edge?.data.target, `n${infoIndex}`);
+    assert.equal(edge?.data.kind, 'provenance');
+    const infoNode = elements.nodes.find((node) => node.data.index === infoIndex);
+    assert.equal(infoNode?.data.color, FAMILY_COLOR.other);
+    for (const [index, obj] of graph.entries()) {
+      if (isRelationship(obj) || typeof obj['creationInfo'] !== 'string') continue;
+      const target = graph.findIndex((item) => elementId(item) === obj['creationInfo']);
+      if (target < 0) continue;
+      const found = elements.edges.some((item) => item.data.label === 'creationInfo'
+        && item.data.source === `n${index}`
+        && item.data.target === `n${target}`);
+      assert.equal(found, true);
+    }
+  });
+
+  it('keeps the CreationInfo node when a filter would otherwise hide it', () => {
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const graph = graphOf(doc);
+    const elements = cytoscapeElements(doc, { query: 'fstab', type: '' });
+    const info = graph.findIndex((obj) => obj['@id'] === '_:CreationInfo1');
+    const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
+    assert.ok(fstab);
+    assert.equal(elements.nodes.some((node) => node.data.index === info), true);
+    assert.equal(elements.edges.some((edge) => edge.data.label === 'creationInfo'
+      && edge.data.source === fstab.data.id
+      && edge.data.target === `n${info}`), true);
+    assert.equal(elements.nodes.every((node) => node.data.parent === undefined), true);
   });
 });
 
