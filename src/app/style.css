@@ -111,10 +111,47 @@ header input[type="search"] { min-width: 12rem; }
   padding: 0;
 }
 
-.boxed {
-  display: inline-flex;
+.legend-host {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  max-width: min(16rem, calc(100% - 16px));
+  max-height: 40%;
+  overflow: auto;
+}
+
+.legend-host details {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.legend-host summary {
+  cursor: pointer;
+}
+
+.legend-host ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.legend-host li {
+  display: flex;
   align-items: center;
   gap: 6px;
+  margin: 2px 0;
+}
+
+.legend-host .swatch {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  flex: none;
 }
 
 .popup-host {

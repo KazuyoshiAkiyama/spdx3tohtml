@@ -15,18 +15,21 @@ export const FAMILY_COLOR: Record<TypeFamily, string> = {
 
 export type EdgeKind = 'structure' | 'provenance';
 
-export type GraphMode = 'flat' | 'boxed';
-
 export type DetailSide = 'in' | 'center' | 'out';
+
+export type NodeTier = 'primary' | 'file' | 'license' | 'agent' | 'creation' | 'other';
+
+export type NodeShape = 'round-rectangle' | 'rectangle' | 'tag' | 'ellipse' | 'diamond';
 
 export interface CyNodeData {
   id: string;
   label: string;
   color: string;
+  shape: NodeShape;
+  size: number;
   index: number;
   degree: number;
   order: number;
-  parent?: string;
   side?: DetailSide;
 }
 
@@ -35,6 +38,7 @@ export interface CyEdgeData {
   source: string;
   target: string;
   label: string;
+  color: string;
   index?: number;
   kind: EdgeKind;
 }
@@ -47,12 +51,89 @@ export interface GraphElements {
 export function typeFamily(type: string): TypeFamily {
   if (type.startsWith('software_')) return 'software';
   if (type.startsWith('security_')) return 'security';
-  if (type.startsWith('simplelicensing_') || type.startsWith('expandedlicensing_') || /license/i.test(type)) {
-    return 'license';
-  }
-  if (type === 'Person' || type === 'Organization' || type === 'Tool' || type.endsWith('Agent')) return 'agent';
+  if (isLicenseType(type)) return 'license';
+  if (isAgentType(type)) return 'agent';
   if (type === 'SpdxDocument' || type.includes('Document')) return 'document';
   return 'other';
+}
+
+function isLicenseType(type: string): boolean {
+  return type.startsWith('simplelicensing_') || type.startsWith('expandedlicensing_') || /license/i.test(type);
+}
+
+function isAgentType(type: string): boolean {
+  return type === 'Person' || type === 'Organization' || type === 'Tool' || type.endsWith('Agent');
+}
+
+const SHAPE_BY_TIER: Record<NodeTier, NodeShape> = {
+  primary: 'round-rectangle',
+  file: 'rectangle',
+  license: 'tag',
+  agent: 'ellipse',
+  creation: 'diamond',
+  other: 'ellipse',
+};
+
+const SIZE_BY_TIER: Record<NodeTier, { min: number; max: number }> = {
+  primary: { min: 44, max: 64 },
+  file: { min: 24, max: 40 },
+  license: { min: 24, max: 40 },
+  agent: { min: 24, max: 40 },
+  creation: { min: 14, max: 20 },
+  other: { min: 24, max: 40 },
+};
+
+export function nodeTier(type: string): NodeTier {
+  if (type === 'SpdxDocument' || type === 'software_Package') return 'primary';
+  if (type === 'software_File') return 'file';
+  if (isLicenseType(type)) return 'license';
+  if (isAgentType(type)) return 'agent';
+  if (type === 'CreationInfo') return 'creation';
+  return 'other';
+}
+
+export function nodeShape(type: string): NodeShape {
+  return SHAPE_BY_TIER[nodeTier(type)];
+}
+
+export function nodeSize(type: string, degree: number): number {
+  const band = SIZE_BY_TIER[nodeTier(type)];
+  const clamped = Math.min(10, Math.max(0, degree));
+  return Math.round(band.min + ((band.max - band.min) * clamped) / 10);
+}
+
+export const DEFAULT_EDGE_COLOR = '#607089';
+
+export const EDGE_COLOR: Readonly<Record<string, string>> = {
+  contains: '#2a9d8f',
+  dependsOn: '#1f4b99',
+  dependedOnBy: '#6d8fd4',
+  generates: '#c44536',
+  generatedBy: '#e07a5f',
+  hasConcludedLicense: '#8a6a12',
+  hasDeclaredLicense: '#c4a35a',
+  describes: '#5c3d8f',
+  describedBy: '#9b7ec4',
+  creationInfo: '#0e7490',
+  otherRelationship: '#7c5c3a',
+  hasOutput: '#b4537a',
+  availableFrom: '#3d6b4f',
+};
+
+export function edgeColor(relationshipType: string): string {
+  return EDGE_COLOR[relationshipType] ?? DEFAULT_EDGE_COLOR;
+}
+
+export interface LegendEntry {
+  type: string;
+  color: string;
+}
+
+export function legendEntries(types: readonly string[]): LegendEntry[] {
+  const present = new Set(types.filter((type) => type !== ''));
+  const known = Object.keys(EDGE_COLOR).filter((type) => present.has(type));
+  const rest = [...present].filter((type) => EDGE_COLOR[type] === undefined).sort((left, right) => left.localeCompare(right, 'en'));
+  return [...known, ...rest].map((type) => ({ type, color: edgeColor(type) }));
 }
 
 const PROVENANCE_RELATIONSHIPS = new Set([
@@ -85,45 +166,23 @@ export function edgeKind(relationshipType: string): EdgeKind {
   return 'structure';
 }
 
-export function cytoscapeElements(doc: SpdxDocument, filter: Filter, mode: GraphMode = 'flat'): GraphElements {
+export function cytoscapeElements(doc: SpdxDocument, filter: Filter): GraphElements {
   const graph = graphOf(doc);
   const view = visibleGraph(doc, filter);
   const relationshipEdges = view.edges.flatMap((edge) => {
     const obj = graph[edge.index];
     if (!obj) return [];
     const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
-    return [{
-      data: {
-        id: `e${edge.index}-${edge.source}-${edge.target}`,
-        source: `n${edge.source}`,
-        target: `n${edge.target}`,
-        label,
-        index: edge.index,
-        kind: edgeKind(label),
-      },
-    }];
+    return [{ data: edgeRecord(`e${edge.index}-${edge.source}-${edge.target}`, `n${edge.source}`, `n${edge.target}`, label, edge.index) }];
   });
   const attached = withCreationInfo(graph, view.nodes, relationshipEdges);
   const degree = degreeByNode(attached.indexes, attached.edges);
-  const parentOf = mode === 'boxed' ? parentByContains(attached.edges) : new Map<string, string>();
   const nodes = attached.indexes.flatMap((index) => {
     const obj = graph[index];
     if (!obj) return [];
-    const id = `n${index}`;
-    const type = primaryType(obj);
-    const data: CyNodeData = {
-      id,
-      label: nodeLabel(obj),
-      color: FAMILY_COLOR[typeFamily(type)],
-      index,
-      degree: degree.get(id) ?? 0,
-      order: nodeOrder(obj, index),
-    };
-    const parent = parentOf.get(id);
-    if (parent !== undefined) data.parent = parent;
-    return [{ data }];
+    return [{ data: cyNode(obj, index, degree.get(`n${index}`) ?? 0) }];
   });
-  return { nodes: parentsFirst(nodes), edges: attached.edges };
+  return { nodes, edges: attached.edges };
 }
 
 export function relationshipReferences(doc: SpdxDocument, index: number): number {
@@ -182,13 +241,7 @@ function withCreationInfo(
         if (seenEdges.has(key)) continue;
         seenEdges.add(key);
         nextEdges.push({
-          data: {
-            id: `p-creationInfo-${sourceId}-${targetId}`,
-            source: sourceId,
-            target: targetId,
-            label: 'creationInfo',
-            kind: edgeKind('creationInfo'),
-          },
+          data: edgeRecord(`p-creationInfo-${sourceId}-${targetId}`, sourceId, targetId, 'creationInfo'),
         });
       }
     }
@@ -207,6 +260,35 @@ function isSpdxDocument(obj: JsonObject): boolean {
   return type.some((item) => item === 'SpdxDocument');
 }
 
+function cyNode(obj: JsonObject, index: number, degree: number, side?: DetailSide): CyNodeData {
+  const type = primaryType(obj);
+  const data: CyNodeData = {
+    id: `n${index}`,
+    label: nodeLabel(obj),
+    color: FAMILY_COLOR[typeFamily(type)],
+    shape: nodeShape(type),
+    size: nodeSize(type, degree),
+    index,
+    degree,
+    order: nodeOrder(obj, index),
+  };
+  if (side !== undefined) data.side = side;
+  return data;
+}
+
+function edgeRecord(id: string, source: string, target: string, label: string, index?: number): CyEdgeData {
+  const data: CyEdgeData = {
+    id,
+    source,
+    target,
+    label,
+    color: edgeColor(label),
+    kind: edgeKind(label),
+  };
+  if (index !== undefined) data.index = index;
+  return data;
+}
+
 function degreeByNode(indexes: number[], edges: GraphElements['edges']): Map<string, number> {
   const degree = new Map<string, number>(indexes.map((index) => [`n${index}`, 0]));
   for (const edge of edges) {
@@ -220,46 +302,6 @@ function addDegree(degree: Map<string, number>, id: string): void {
   const current = degree.get(id);
   if (current === undefined) return;
   degree.set(id, current + 1);
-}
-
-function parentByContains(edges: GraphElements['edges']): Map<string, string> {
-  const parentOf = new Map<string, string>();
-  for (const edge of edges) {
-    if (edge.data.label !== 'contains') continue;
-    const parent = edge.data.source;
-    const child = edge.data.target;
-    if (parent === child || parentOf.has(child)) continue;
-    if (containsCycle(child, parent, parentOf)) continue;
-    parentOf.set(child, parent);
-  }
-  return parentOf;
-}
-
-function containsCycle(child: string, parent: string, parentOf: Map<string, string>): boolean {
-  let cursor: string | undefined = parent;
-  const seen = new Set<string>();
-  while (cursor !== undefined) {
-    if (cursor === child || seen.has(cursor)) return true;
-    seen.add(cursor);
-    cursor = parentOf.get(cursor);
-  }
-  return false;
-}
-
-function parentsFirst(nodes: GraphElements['nodes']): GraphElements['nodes'] {
-  const byId = new Map(nodes.map((node) => [node.data.id, node]));
-  const ordered: GraphElements['nodes'] = [];
-  const seen = new Set<string>();
-  const visit = (id: string): void => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    const node = byId.get(id);
-    if (!node) return;
-    if (node.data.parent !== undefined) visit(node.data.parent);
-    ordered.push(node);
-  };
-  for (const node of nodes) visit(node.data.id);
-  return ordered;
 }
 
 export interface PopupField {
@@ -439,30 +481,13 @@ export function detailElements(doc: SpdxDocument, index: number): GraphElements 
     if (!degree.has(source) || !degree.has(target)) return [];
     degree.set(source, (degree.get(source) ?? 0) + 1);
     degree.set(target, (degree.get(target) ?? 0) + 1);
-    const data: CyEdgeData = {
-      id: edge.index === undefined ? `p-${edge.label}-${source}-${target}` : `e${edge.index}-${source}-${target}`,
-      source,
-      target,
-      label: edge.label,
-      kind: edgeKind(edge.label),
-    };
-    if (edge.index !== undefined) data.index = edge.index;
-    return [{ data }];
+    const id = edge.index === undefined ? `p-${edge.label}-${source}-${target}` : `e${edge.index}-${source}-${target}`;
+    return [{ data: edgeRecord(id, source, target, edge.label, edge.index) }];
   });
   const nodes = detail.nodes.flatMap((node) => {
     const obj = graph[node.index];
     if (!obj) return [];
-    const id = `n${node.index}`;
-    const data: CyNodeData = {
-      id,
-      label: nodeLabel(obj),
-      color: FAMILY_COLOR[typeFamily(primaryType(obj))],
-      index: node.index,
-      degree: degree.get(id) ?? 0,
-      order: nodeOrder(obj, node.index),
-      side: node.side,
-    };
-    return [{ data }];
+    return [{ data: cyNode(obj, node.index, degree.get(`n${node.index}`) ?? 0, node.side) }];
   });
   return { nodes, edges };
 }

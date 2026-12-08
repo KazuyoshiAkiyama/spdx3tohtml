@@ -1,7 +1,7 @@
 import { createElement, createRelationship, EditError, removeElement, removeProperty, setProperty } from '../model/edit.ts';
 import { elementId, graphOf, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { parseJsonValue, type Json } from '../model/json.ts';
-import { cytoscapeElements, detailElements, nodeLabel, popupFields, relationshipReferences, type GraphElements } from '../model/presentation.ts';
+import { cytoscapeElements, detailElements, legendEntries, nodeLabel, popupFields, relationshipReferences, type GraphElements } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -35,7 +35,6 @@ interface PageState {
   sort: Sort;
   layout: LayoutValue;
   lang: Lang;
-  boxed: boolean;
   popup: boolean;
   detail: number | null;
   savedSelection: number | null;
@@ -74,7 +73,6 @@ export function mount(options: MountOptions): Mounted {
     sort: { column: 'type', direction: 'asc' },
     layout: 'dagre',
     lang: options.lang ?? 'en',
-    boxed: false,
     popup: false,
     detail: null,
     savedSelection: null,
@@ -124,21 +122,16 @@ export function mount(options: MountOptions): Mounted {
   const toolbar = el(doc, 'div', { className: 'graph-toolbar' });
   const counts = el(doc, 'p');
   counts.dataset['role'] = 'counts';
-  const boxedLabel = el(doc, 'label', { className: 'boxed' });
-  const boxed = el(doc, 'input');
-  boxed.type = 'checkbox';
-  boxed.dataset['role'] = 'boxed';
-  const boxedText = el(doc, 'span');
-  boxedText.dataset['role'] = 'boxed-text';
-  boxedLabel.append(boxed, boxedText);
   const back = button(doc, '');
   back.dataset['role'] = 'graph-back';
   back.hidden = true;
-  toolbar.append(counts, boxedLabel, back);
+  toolbar.append(counts, back);
   const popupHost = el(doc, 'div', { className: 'popup-host' });
+  const legendHost = el(doc, 'div', { className: 'legend-host' });
+  legendHost.dataset['role'] = 'legend';
   const graphHost = el(doc, 'div');
   graphHost.id = 'graph';
-  graphPane.append(toolbar, popupHost, graphHost);
+  graphPane.append(toolbar, popupHost, legendHost, graphHost);
   const tableWrap = el(doc, 'div');
   tableWrap.id = 'table-wrap';
   const table = el(doc, 'table');
@@ -206,10 +199,6 @@ export function mount(options: MountOptions): Mounted {
     state.layout = readLayout(layout.value);
     render();
   });
-  boxed.addEventListener('change', () => {
-    state.boxed = boxed.checked;
-    render();
-  });
   back.addEventListener('click', () => leaveDetail());
   doc.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !state.popup) return;
@@ -253,7 +242,6 @@ export function mount(options: MountOptions): Mounted {
     search.setAttribute('aria-label', text(current, 'search'));
     typeFilter.setAttribute('aria-label', text(current, 'typeFilter'));
     layout.setAttribute('aria-label', text(current, 'layout'));
-    boxedText.textContent = text(current, 'boxed');
     for (const option of layoutOptions) {
       const key = option.dataset['label'];
       if (key === 'layoutHierarchy' || key === 'layoutRadial') {
@@ -325,23 +313,21 @@ export function mount(options: MountOptions): Mounted {
     const rows = orderedIndexes(state.doc, filter, state.sort);
     renderSortLabels(headRow, state.sort, current);
     renderRows(tbody, state.doc, rows, state.selected, select);
-    boxed.checked = state.boxed;
-    boxed.disabled = state.layout === 'concentric';
     back.hidden = state.detail === null;
     if (state.detail !== null) {
       const center = graphOf(state.doc)[state.detail];
       const name = center ? nodeLabel(center) : '';
       back.textContent = text(current, 'backToGraph', { name });
     }
-    const boxedActive = state.boxed && state.layout !== 'concentric';
     const elements = state.detail === null
-      ? cytoscapeElements(state.doc, filter, boxedActive ? 'boxed' : 'flat')
+      ? cytoscapeElements(state.doc, filter)
       : detailElements(state.doc, state.detail);
     const layoutName = state.detail === null ? state.layout : 'detail';
     counts.textContent = text(current, 'counts', {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
     });
+    renderLegend(legendHost, elements, current);
     if (!graph) graph = attach(graphHost, elements, layoutName, select);
     else graph.update(elements, layoutName);
     graph.select(state.selected);
@@ -398,6 +384,30 @@ interface InspectorHandlers {
 function readLayout(value: string): LayoutValue {
   if (value === 'dagre' || value === 'concentric') return value;
   return 'dagre';
+}
+
+function renderLegend(host: HTMLElement, elements: GraphElements, lang: Lang): void {
+  const open = host.querySelector('details')?.open ?? true;
+  clear(host);
+  const entries = legendEntries(elements.edges.map((edge) => edge.data.label));
+  if (entries.length === 0) return;
+  const owner = host.ownerDocument;
+  const details = el(owner, 'details');
+  details.open = open;
+  const summary = el(owner, 'summary', { text: text(lang, 'legend') });
+  summary.dataset['role'] = 'legend-summary';
+  const list = el(owner, 'ul');
+  for (const entry of entries) {
+    const item = el(owner, 'li');
+    item.dataset['type'] = entry.type;
+    item.dataset['color'] = entry.color;
+    const swatch = el(owner, 'span', { className: 'swatch' });
+    swatch.style.backgroundColor = entry.color;
+    item.append(swatch, el(owner, 'span', { text: entry.type }));
+    list.append(item);
+  }
+  details.append(summary, list);
+  host.append(details);
 }
 
 function confirmText(doc: SpdxDocument, index: number, lang: Lang): string {

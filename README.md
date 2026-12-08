@@ -43,9 +43,9 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to a radial layout. Containment boxes stay off until the graph toolbar turns them on, and the radial layout disables that control until the hierarchy is selected again. Edge labels appear for the selection. A selected node opens a property card. Drill-down replaces the graph with that element's neighbors, and back returns to the hierarchy.
+In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to a radial layout. Edge labels appear for the selection. A selected node opens a property card. Drill-down replaces the graph with that element's neighbors, and back returns to the hierarchy.
 
-The SpdxDocument element is a node, and the hierarchy places it at the top left. A `creationInfo` property is an edge to its CreationInfo element. CreationInfo uses the other type color.
+The SpdxDocument element and a software package are the largest round rectangles. A file is a rectangle. A license element is a tag, an agent is an ellipse, and CreationInfo is the smallest diamond. Each relationship type has its own edge color, and a legend lists the types in the current view. A `creationInfo` property is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
 
 Click a table heading to switch that column between ascending and descending order. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
 

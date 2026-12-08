@@ -133,7 +133,7 @@ describe('mount', () => {
     assert.equal(search.placeholder, 'Search');
     assert.equal(hierarchy.textContent, 'Hierarchy');
     assert.equal(radial.textContent, 'Radial');
-    assert.equal(root.querySelector('[data-role="boxed-text"]')?.textContent, 'Containment boxes');
+    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationships');
     assert.match(root.textContent ?? '', /Save JSON-LD/);
     assert.equal(document.documentElement.lang, 'en');
 
@@ -142,7 +142,7 @@ describe('mount', () => {
     assert.equal(search.placeholder, '検索');
     assert.equal(hierarchy.textContent, '階層');
     assert.equal(radial.textContent, '放射');
-    assert.equal(root.querySelector('[data-role="boxed-text"]')?.textContent, '包含ボックス');
+    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
     assert.match(root.textContent ?? '', /JSON-LD を保存/);
     assert.equal(root.textContent?.includes('Save JSON-LD'), false);
     assert.equal(document.documentElement.lang, 'ja');
@@ -175,17 +175,17 @@ describe('graph controls', () => {
     const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
     const root = document.getElementById('app');
     assert.ok(root);
-    const seen: { layout: string; parents: boolean }[] = [];
+    const seen: { layout: string; flat: boolean }[] = [];
     mount({
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
       confirm: () => false,
       attachGraph: (_container, elements, layout) => {
-        seen.push({ layout, parents: elements.nodes.some((node) => node.data.parent !== undefined) });
+        seen.push({ layout, flat: elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')) });
         return {
           update(next, nextLayout) {
-            seen.push({ layout: nextLayout, parents: next.nodes.some((node) => node.data.parent !== undefined) });
+            seen.push({ layout: nextLayout, flat: next.nodes.every((node) => !Object.hasOwn(node.data, 'parent')) });
           },
           select() {},
           destroy() {},
@@ -193,17 +193,14 @@ describe('graph controls', () => {
       },
     });
 
-    const boxed = root.querySelector('input[data-role="boxed"]') as HTMLInputElement;
-    assert.equal(boxed.checked, false);
+    assert.equal(root.querySelector('input[data-role="boxed"]'), null);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.parents, false);
+    assert.equal(seen.at(-1)?.flat, true);
+    const contains = root.querySelector('[data-role="legend"] [data-type="contains"]') as HTMLElement;
+    assert.equal(contains.dataset['color'], '#2a9d8f');
+    assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]'), null);
     const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
     assert.equal(back.hidden, true);
-
-    boxed.checked = true;
-    boxed.dispatchEvent(domEvent(document, 'change'));
-    assert.equal(seen.at(-1)?.parents, true);
-    assert.equal(seen.at(-1)?.layout, 'dagre');
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'fstab';
@@ -226,7 +223,7 @@ describe('graph controls', () => {
     inspectorDrill.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]') !== null, true);
     assert.equal(seen.at(-1)?.layout, 'detail');
-    assert.equal(seen.at(-1)?.parents, false);
+    assert.equal(seen.at(-1)?.flat, true);
     assert.equal(back.hidden, false);
     assert.match(back.textContent ?? '', /fstab/);
 
@@ -243,28 +240,24 @@ describe('graph controls', () => {
 
     back.dispatchEvent(domEvent(document, 'click'));
     assert.equal(back.hidden, true);
-    assert.equal(boxed.checked, true);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.parents, true);
+    assert.equal(seen.at(-1)?.flat, true);
     assert.equal(root.querySelector('#inspector input[data-key="name"]') !== null, true);
+    assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
 
     const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
     const layout = radial.closest('select') as HTMLSelectElement;
     assert.ok(layout);
     radial.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
-    assert.equal(boxed.disabled, true);
-    assert.equal(boxed.checked, true);
     assert.equal(seen.at(-1)?.layout, 'concentric');
-    assert.equal(seen.at(-1)?.parents, false);
+    assert.equal(seen.at(-1)?.flat, true);
 
     const hierarchyOption = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     hierarchyOption.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
-    assert.equal(boxed.disabled, false);
-    assert.equal(boxed.checked, true);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.parents, true);
+    assert.equal(seen.at(-1)?.flat, true);
   });
 });
 

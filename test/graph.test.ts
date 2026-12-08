@@ -8,7 +8,7 @@ import { HIERARCHY_RANK_DIR, layoutElements } from '../src/app/graph.ts';
 import { GRAPH_STYLE } from '../src/app/graph-style.ts';
 import { fixture, repoPath } from './fixture.ts';
 
-const LABEL_SELECTORS = ['node', ':parent', 'node.cy-expand-collapse-collapsed-node', '.faded', ':selected'];
+const LABEL_SELECTORS = ['node', '.faded', ':selected'];
 
 describe('graph labels', () => {
   it('keeps a light halo behind labels in every painted state', () => {
@@ -26,6 +26,11 @@ describe('graph labels', () => {
       }
     }
     assert.equal(styleOf('.faded')['label'], '');
+    assert.equal(styleOf('node')['shape'], 'data(shape)');
+    assert.equal(styleOf('node')['width'], 'data(size)');
+    assert.equal(styleOf('edge')['line-color'], 'data(color)');
+    assert.equal(styleOf('edge[kind = "provenance"]')['line-style'], 'dashed');
+    assert.equal(styleOf('edge[kind = "provenance"]')['line-color'], undefined);
   });
 
   it('clips a popup value and reveals the full text on focus', () => {

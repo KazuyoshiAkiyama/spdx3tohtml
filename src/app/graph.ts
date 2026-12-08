@@ -1,14 +1,10 @@
 import cytoscape from 'cytoscape';
 import dagre from 'cytoscape-dagre';
-import expandCollapse from 'cytoscape-expand-collapse';
 import type { DetailSide, GraphElements } from '../model/presentation.ts';
 import { GRAPH_STYLE } from './graph-style.ts';
 
 cytoscape.use(dagre);
-cytoscape.use(expandCollapse);
 
-const LARGE_GRAPH = 150;
-const LARGE_COMPOUND = 8;
 const VIEWPORT_PADDING = 28;
 export const HIERARCHY_RANK_DIR = 'LR';
 
@@ -33,20 +29,10 @@ export function attachCytoscape(
     wheelSensitivity: 0.2,
     style: GRAPH_STYLE,
   });
-  const api = cy.expandCollapse({
-    layoutBy: null,
-    fisheye: false,
-    animate: false,
-    undoable: false,
-    cueEnabled: true,
-  });
-  const cue = container.querySelector('.expand-collapse-canvas');
-  if (cue instanceof HTMLElement) cue.style.pointerEvents = 'none';
 
   let layoutName = layout;
   let signature = elementSignature(elements);
   let selectedIndex: number | null = null;
-  let quiet = false;
 
   cy.on('tap', 'node, edge', (event) => {
     const index: unknown = event.target.data('index');
@@ -57,15 +43,7 @@ export function attachCytoscape(
   cy.on('tap', (event) => {
     if (event.target === cy) onSelect(null, 'canvas');
   });
-  cy.on('expandcollapse.aftercollapse expandcollapse.afterexpand', () => {
-    if (quiet) return;
-    layoutElements(cy, layoutName);
-    showSelection();
-  });
 
-  quiet = true;
-  collapseLargeCompounds(cy, api);
-  quiet = false;
   layoutElements(cy, layoutName);
 
   return {
@@ -75,16 +53,12 @@ export function attachCytoscape(
       layoutName = nextLayout;
       if (nextSignature !== signature) {
         signature = nextSignature;
-        quiet = true;
-        api.expandAll();
         cy.elements().remove();
         cy.add([...next.nodes, ...next.edges]);
-        collapseLargeCompounds(cy, api);
-        quiet = false;
         layoutElements(cy, layoutName);
         return;
       }
-      applyData(cy, api, next);
+      applyData(cy, next);
       if (layoutChanged) layoutElements(cy, layoutName);
     },
     select(index) {
@@ -145,148 +119,24 @@ function layoutDetail(cy: cytoscape.Core): void {
 }
 
 function layoutHierarchy(cy: cytoscape.Core): void {
-  const parents = cy.nodes(':parent').toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
-  for (const parent of parents) layoutGroup(cy, parent.children());
-  const orphans = cy.nodes().orphans();
-  layoutGroup(cy, orphans);
-  raiseDocument(orphans);
-}
-
-function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): void {
-  if (members.empty()) return;
-  const ids = new Set(members.map((node) => node.id()));
-  const lifted = liftExternalParents(members, ids);
-  const temp = tempEdges(cy, ids);
-  const detached = detachCompounds(members);
-  const added = cy.add(temp);
-  try {
-    const eles = members.union(members.edgesWith(members)).union(added);
-    eles.layout({
-      name: 'dagre',
-      rankDir: HIERARCHY_RANK_DIR,
-      align: 'UL',
-      nodeSep: 32,
-      rankSep: 88,
-      edgeSep: 16,
-      fit: false,
-      animate: false,
-      padding: 0,
-      nodeDimensionsIncludeLabels: true,
-      sort: (left, right) => {
-        const byOrder = numericData(left, 'order') - numericData(right, 'order');
-        if (byOrder !== 0) return byOrder;
-        return numericData(left, 'index') - numericData(right, 'index');
-      },
-    }).run();
-  } finally {
-    added.remove();
-    restoreCompounds(cy, detached);
-    restoreExternalParents(cy, lifted);
-  }
-}
-
-function liftExternalParents(members: cytoscape.NodeCollection, ids: Set<string>): ExternalParent[] {
-  const lifted: ExternalParent[] = [];
-  members.forEach((node) => {
-    const parentId = parentIdOf(node);
-    if (parentId === undefined || ids.has(parentId)) return;
-    lifted.push({ id: node.id(), parentId });
-    node.move({ parent: null });
-  });
-  return lifted;
-}
-
-function restoreExternalParents(cy: cytoscape.Core, lifted: ExternalParent[]): void {
-  for (const link of lifted) {
-    const node = cy.getElementById(link.id);
-    if (!node.isNode()) continue;
-    node.move({ parent: link.parentId });
-  }
-}
-
-function tempEdges(cy: cytoscape.Core, ids: Set<string>): { data: { id: string; source: string; target: string } }[] {
-  const temp: { data: { id: string; source: string; target: string } }[] = [];
-  cy.edges().forEach((edge) => {
-    const source = representative(edge.source(), ids);
-    const target = representative(edge.target(), ids);
-    if (!source || !target || source.id() === target.id()) return;
-    if (source.id() === edge.source().id() && target.id() === edge.target().id()) return;
-    temp.push({
-      data: {
-        id: `layout-${edge.id()}-${source.id()}-${target.id()}`,
-        source: source.id(),
-        target: target.id(),
-      },
-    });
-  });
-  return temp;
-}
-
-interface ExternalParent {
-  id: string;
-  parentId: string;
-}
-
-interface SavedLink {
-  id: string;
-  parentId: string;
-  dx: number;
-  dy: number;
-}
-
-interface DetachedCompound {
-  node: cytoscape.NodeSingular;
-  links: SavedLink[];
-}
-
-function detachCompounds(members: cytoscape.NodeCollection): DetachedCompound[] {
-  const detached: DetachedCompound[] = [];
-  members.forEach((node) => {
-    const descendants = node.descendants();
-    if (descendants.empty()) return;
-    const origin = node.position();
-    const box = node.boundingBox();
-    const links: SavedLink[] = [];
-    descendants.forEach((desc) => {
-      const parentId = parentIdOf(desc);
-      if (parentId === undefined || parentId === '') return;
-      const pos = desc.position();
-      links.push({ id: desc.id(), parentId, dx: pos.x - origin.x, dy: pos.y - origin.y });
-    });
-    descendants.move({ parent: null });
-    node.style('width', Math.max(box.w, 20));
-    node.style('height', Math.max(box.h, 20));
-    detached.push({ node, links });
-  });
-  return detached;
-}
-
-function restoreCompounds(cy: cytoscape.Core, detached: DetachedCompound[]): void {
-  for (const item of detached) {
-    item.node.removeStyle('width');
-    item.node.removeStyle('height');
-    const origin = item.node.position();
-    const parentById = new Map(item.links.map((link) => [link.id, link.parentId]));
-    const ordered = [...item.links].sort((left, right) => attachmentDepth(left.id, parentById) - attachmentDepth(right.id, parentById));
-    for (const link of ordered) {
-      const ele = cy.getElementById(link.id);
-      if (!ele.isNode()) continue;
-      ele.position({ x: origin.x + link.dx, y: origin.y + link.dy });
-      ele.move({ parent: link.parentId });
-    }
-  }
-}
-
-function attachmentDepth(id: string, parentById: Map<string, string>): number {
-  let depth = 0;
-  let cursor = parentById.get(id);
-  const seen = new Set<string>([id]);
-  while (cursor !== undefined && parentById.has(cursor) && !seen.has(cursor)) {
-    seen.add(cursor);
-    depth += 1;
-    cursor = parentById.get(cursor);
-  }
-  return depth;
+  cy.elements().layout({
+    name: 'dagre',
+    rankDir: HIERARCHY_RANK_DIR,
+    align: 'UL',
+    nodeSep: 32,
+    rankSep: 88,
+    edgeSep: 16,
+    fit: false,
+    animate: false,
+    padding: 0,
+    nodeDimensionsIncludeLabels: true,
+    sort: (left, right) => {
+      const byOrder = numericData(left, 'order') - numericData(right, 'order');
+      if (byOrder !== 0) return byOrder;
+      return numericData(left, 'index') - numericData(right, 'index');
+    },
+  }).run();
+  raiseDocument(cy.nodes());
 }
 
 function raiseDocument(members: cytoscape.NodeCollection): void {
@@ -321,24 +171,6 @@ function numericData(element: cytoscape.SingularElementArgument, name: string): 
   return typeof value === 'number' ? value : 0;
 }
 
-function parentIdOf(node: cytoscape.NodeSingular): string | undefined {
-  const parent = node.parent();
-  if (parent.empty()) return undefined;
-  const id = parent.eq(0).id();
-  return id === '' ? undefined : id;
-}
-
-function representative(node: cytoscape.NodeSingular, ids: Set<string>): cytoscape.NodeSingular | null {
-  let current: cytoscape.NodeSingular | undefined = node;
-  while (current !== undefined && current.nonempty() && !ids.has(current.id())) {
-    const parent = current.parent();
-    if (parent.empty()) return null;
-    current = parent.eq(0);
-  }
-  if (current === undefined || current.empty() || !ids.has(current.id())) return null;
-  return current;
-}
-
 function anchorTopLeft(cy: cytoscape.Core): void {
   const box = cy.elements().boundingBox();
   if (!Number.isFinite(box.x1) || !Number.isFinite(box.y1)) return;
@@ -346,26 +178,11 @@ function anchorTopLeft(cy: cytoscape.Core): void {
   cy.pan({ x: VIEWPORT_PADDING - box.x1, y: VIEWPORT_PADDING - box.y1 });
 }
 
-function collapseLargeCompounds(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi): void {
-  if (cy.nodes().length <= LARGE_GRAPH) return;
-  const ordered: cytoscape.NodeSingular[] = [];
-  cy.nodes().forEach((node) => {
-    if (api.isCollapsible(node) && node.children().length > LARGE_COMPOUND) ordered.push(node);
-  });
-  ordered.sort((left, right) => right.ancestors().length - left.ancestors().length);
-  for (const node of ordered) {
-    if (api.isCollapsible(node) && node.children().length > LARGE_COMPOUND) api.collapse(node);
-  }
-}
-
-function applyData(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi, elements: GraphElements): void {
+function applyData(cy: cytoscape.Core, elements: GraphElements): void {
   const nodes = new Map(elements.nodes.map((node) => [node.data.id, node.data]));
   const edges = new Map(elements.edges.map((edge) => [edge.data.id, edge.data]));
-  const hidden = api.getAllCollapsedChildrenRecursively();
   writeNodeData(cy.nodes(), nodes);
-  writeNodeData(hidden.nodes(), nodes);
   writeEdgeData(cy.edges(), edges);
-  writeEdgeData(hidden.edges(), edges);
 }
 
 function writeNodeData(collection: cytoscape.NodeCollection, nodes: Map<string, GraphElements['nodes'][number]['data']>): void {
@@ -394,7 +211,7 @@ function focusOf(selected: cytoscape.CollectionReturnValue): cytoscape.Collectio
 }
 
 function elementSignature(elements: GraphElements): string {
-  const nodes = elements.nodes.map((node) => `${node.data.id}:${node.data.parent ?? ''}:${node.data.side ?? ''}`).join(',');
+  const nodes = elements.nodes.map((node) => `${node.data.id}:${node.data.side ?? ''}`).join(',');
   const edges = elements.edges.map((edge) => `${edge.data.id}:${edge.data.kind}`).join(',');
   return `${nodes}|${edges}`;
 }

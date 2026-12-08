@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
-import { cytoscapeElements, detailElements, detailGraph, FAMILY_COLOR, popupFields, typeFamily } from '../src/model/presentation.ts';
+import { cytoscapeElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupFields, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -43,7 +43,7 @@ describe('visibleGraph', () => {
 });
 
 describe('cytoscapeElements', () => {
-  it('assigns compound parents from contains and records degree', () => {
+  it('draws contains as an edge, records degree, and assigns no parent', () => {
     const doc = parseDocument(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [
@@ -54,7 +54,7 @@ describe('cytoscapeElements', () => {
         { type: 'Relationship', spdxId: 'r2', relationshipType: 'generatedBy', from: 'a', to: ['b'] },
       ],
     }));
-    const elements = cytoscapeElements(doc, { query: '', type: '' }, 'boxed');
+    const elements = cytoscapeElements(doc, { query: '', type: '' });
     const byLabel = new Map(elements.nodes.map((node) => [node.data.label, node.data]));
     const pkg = byLabel.get('pkg');
     const a = byLabel.get('a');
@@ -62,18 +62,22 @@ describe('cytoscapeElements', () => {
     assert.ok(pkg);
     assert.ok(a);
     assert.ok(b);
-    assert.equal(a.parent, pkg.id);
-    assert.equal(b.parent, pkg.id);
-    assert.equal(pkg.parent, undefined);
+    assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
     assert.equal(pkg.degree, 2);
     assert.equal(a.degree, 2);
     assert.equal(b.degree, 2);
-    assert.equal(elements.nodes.findIndex((node) => node.data.id === pkg.id) < elements.nodes.findIndex((node) => node.data.id === a.id), true);
-    assert.equal(elements.edges.find((edge) => edge.data.label === 'contains')?.data.kind, 'structure');
-    assert.equal(elements.edges.find((edge) => edge.data.label === 'generatedBy')?.data.kind, 'provenance');
+    assert.equal(pkg.shape, 'round-rectangle');
+    assert.equal(a.shape, 'rectangle');
+    assert.ok(pkg.size > a.size);
+    const contains = elements.edges.find((edge) => edge.data.label === 'contains');
+    const generated = elements.edges.find((edge) => edge.data.label === 'generatedBy');
+    assert.equal(contains?.data.kind, 'structure');
+    assert.equal(contains?.data.color, edgeColor('contains'));
+    assert.equal(generated?.data.kind, 'provenance');
+    assert.equal(generated?.data.color, edgeColor('generatedBy'));
   });
 
-  it('nests contains and refuses a cycle', () => {
+  it('keeps nested contains as edges', () => {
     const nested = cytoscapeElements(parseDocument(JSON.stringify({
       '@context': 'c',
       '@graph': [
@@ -83,41 +87,28 @@ describe('cytoscapeElements', () => {
         { type: 'Relationship', relationshipType: 'contains', from: 'outer', to: ['inner'] },
         { type: 'Relationship', relationshipType: 'contains', from: 'inner', to: ['leaf'] },
       ],
-    })), { query: '', type: '' }, 'boxed');
-    const byLabel = new Map(nested.nodes.map((node) => [node.data.label, node.data]));
-    assert.equal(byLabel.get('inner')?.parent, byLabel.get('outer')?.id);
-    assert.equal(byLabel.get('leaf')?.parent, byLabel.get('inner')?.id);
-    assert.equal(byLabel.get('outer')?.parent, undefined);
-
-    const cycle = cytoscapeElements(parseDocument(JSON.stringify({
-      '@context': 'c',
-      '@graph': [
-        { type: 'software_Package', name: 'left', spdxId: 'left' },
-        { type: 'software_Package', name: 'right', spdxId: 'right' },
-        { type: 'Relationship', relationshipType: 'contains', from: 'left', to: ['right'] },
-        { type: 'Relationship', relationshipType: 'contains', from: 'right', to: ['left'] },
-      ],
-    })), { query: '', type: '' }, 'boxed');
-    const cycled = new Map(cycle.nodes.map((node) => [node.data.label, node.data]));
-    assert.equal(cycled.get('right')?.parent, cycled.get('left')?.id);
-    assert.equal(cycled.get('left')?.parent, undefined);
+    })), { query: '', type: '' });
+    assert.equal(nested.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
+    assert.equal(nested.edges.filter((edge) => edge.data.label === 'contains').length, 2);
   });
 
-  it('makes the AGL package the parent of each contained file', () => {
+  it('draws the AGL package and files as flat nodes', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
-    const elements = cytoscapeElements(doc, { query: '', type: '' }, 'boxed');
+    const elements = cytoscapeElements(doc, { query: '', type: '' });
     const pkg = elements.nodes.find((node) => node.data.label === 'base-files');
     const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
+    const info = elements.nodes.find((node) => node.data.shape === 'diamond');
     assert.ok(pkg);
     assert.ok(fstab);
-    assert.equal(fstab.data.parent, pkg.data.id);
-    assert.equal(pkg.data.parent, undefined);
+    assert.ok(info);
+    assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
     assert.equal(pkg.data.degree, 13);
     assert.equal(fstab.data.degree, 2);
+    assert.equal(pkg.data.shape, 'round-rectangle');
+    assert.equal(fstab.data.shape, 'rectangle');
+    assert.ok(pkg.data.size > fstab.data.size);
+    assert.ok(fstab.data.size > info.data.size);
     assert.equal(elements.nodes.every((node) => Number.isInteger(node.data.degree)), true);
-    const pkgAt = elements.nodes.findIndex((node) => node.data.id === pkg.data.id);
-    const fstabAt = elements.nodes.findIndex((node) => node.data.id === fstab.data.id);
-    assert.equal(pkgAt < fstabAt, true);
   });
 });
 
@@ -161,30 +152,44 @@ describe('document node', () => {
     assert.equal(elements.edges.some((edge) => edge.data.label === 'creationInfo'
       && edge.data.source === fstab.data.id
       && edge.data.target === `n${info}`), true);
-    assert.equal(elements.nodes.every((node) => node.data.parent === undefined), true);
+    assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
   });
 });
 
-describe('flat graph', () => {
-  it('draws contains as an edge and assigns a parent only in boxed mode', () => {
-    const doc = parseDocument(JSON.stringify({
-      '@context': 'c',
-      '@graph': [
-        { type: 'software_Package', name: 'pkg', spdxId: 'pkg' },
-        { type: 'software_File', name: 'a', spdxId: 'a' },
-        { type: 'Relationship', relationshipType: 'contains', from: 'pkg', to: ['a'] },
-      ],
-    }));
-    const flat = cytoscapeElements(doc, { query: '', type: '' });
-    assert.equal(flat.nodes.every((node) => node.data.parent === undefined), true);
-    assert.equal(flat.edges.some((edge) => edge.data.label === 'contains'), true);
-    const boxed = cytoscapeElements(doc, { query: '', type: '' }, 'boxed');
-    const pkg = boxed.nodes.find((node) => node.data.label === 'pkg');
-    const file = boxed.nodes.find((node) => node.data.label === 'a');
-    assert.ok(pkg);
-    assert.ok(file);
-    assert.equal(file.data.parent, pkg.data.id);
-    assert.equal(pkg.data.parent, undefined);
+describe('edge and shape classification', () => {
+  it('colors the major relationship types and leaves the rest neutral', () => {
+    assert.equal(edgeColor('contains'), '#2a9d8f');
+    assert.notEqual(edgeColor('contains'), edgeColor('dependsOn'));
+    assert.equal(edgeColor('notARealRelationship'), DEFAULT_EDGE_COLOR);
+    for (const name of ['agl-base-files.spdx.json', 'example13.spdx3.json']) {
+      const doc = parseDocument(fixture(name));
+      for (const obj of graphOf(doc)) {
+        const relationshipType = obj['relationshipType'];
+        if (typeof relationshipType !== 'string') continue;
+        assert.notEqual(edgeColor(relationshipType), DEFAULT_EDGE_COLOR, `${name} ${relationshipType}`);
+      }
+    }
+    const entries = legendEntries(['dependsOn', 'mystery', 'contains', 'contains']);
+    assert.deepEqual(entries.map((entry) => entry.type), ['contains', 'dependsOn', 'mystery']);
+    assert.equal(entries.find((entry) => entry.type === 'mystery')?.color, DEFAULT_EDGE_COLOR);
+  });
+
+  it('maps primary elements, files, licenses, agents, and CreationInfo to shapes and sizes', () => {
+    assert.equal(nodeShape('SpdxDocument'), 'round-rectangle');
+    assert.equal(nodeShape('software_Package'), 'round-rectangle');
+    assert.equal(nodeShape('software_File'), 'rectangle');
+    assert.equal(nodeShape('simplelicensing_LicenseExpression'), 'tag');
+    assert.equal(nodeShape('Person'), 'ellipse');
+    assert.equal(nodeShape('Organization'), 'ellipse');
+    assert.equal(nodeShape('SoftwareAgent'), 'ellipse');
+    assert.equal(nodeShape('Tool'), 'ellipse');
+    assert.equal(nodeShape('CreationInfo'), 'diamond');
+    assert.equal(nodeShape('software_Sbom'), 'ellipse');
+    assert.ok(nodeSize('SpdxDocument', 0) > nodeSize('software_File', 10));
+    assert.ok(nodeSize('software_File', 0) > nodeSize('CreationInfo', 10));
+    assert.ok(nodeSize('software_File', 10) > nodeSize('software_File', 0));
+    assert.equal(nodeSize('Person', 3), nodeSize('software_File', 3));
+    assert.equal(nodeSize('simplelicensing_LicenseExpression', 3), nodeSize('software_File', 3));
   });
 });
 
@@ -249,7 +254,7 @@ describe('detailGraph', () => {
     assert.equal(detail.edges.some((edge) => edge.label === 'createdUsing'), true);
     assert.equal(detail.edges.some((edge) => edge.label === 'checksum'), false);
     const elements = detailElements(doc, file);
-    assert.equal(elements.nodes.every((node) => node.data.parent === undefined), true);
+    assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
     assert.equal(elements.nodes.find((node) => node.data.label === 'MIT')?.data.side, 'out');
     assert.equal(elements.nodes.find((node) => node.data.label === 'pkg')?.data.side, 'in');
     const licenseEdge = elements.edges.find((edge) => edge.data.label === 'hasDeclaredLicense');

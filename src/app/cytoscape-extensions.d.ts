@@ -1,25 +1,6 @@
 export {};
 
 declare module 'cytoscape' {
-  interface ExpandCollapseOptions {
-    layoutBy: null;
-    fisheye: boolean;
-    animate: boolean;
-    undoable: boolean;
-    cueEnabled: boolean;
-  }
-
-  interface ExpandCollapseApi {
-    collapse(nodes: NodeCollection | NodeSingular): void;
-    expandAll(): void;
-    isCollapsible(node: NodeSingular): boolean;
-    getAllCollapsedChildrenRecursively(): CollectionReturnValue;
-  }
-
-  interface Core {
-    expandCollapse(options?: ExpandCollapseOptions): ExpandCollapseApi;
-  }
-
   interface DagreHierarchyLayoutOptions {
     name: 'dagre';
     rankDir?: 'TB' | 'BT' | 'LR' | 'RL';
