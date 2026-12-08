@@ -7,8 +7,19 @@
   "engines": {
     "node": ">=22"
   },
+  "bin": {
+    "spdx3tohtml": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "test": "node --test test/document.test.ts test/edit.test.ts test/query.test.ts test/validate.test.ts test/page.test.ts test/cli.test.ts"
+    "build": "node scripts/build.mjs && tsc --noEmit",
+    "pretest": "node scripts/build.mjs",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "ajv": "^8.20.0",

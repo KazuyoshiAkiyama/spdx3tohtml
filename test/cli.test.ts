@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
+import { repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.SPDX_WORKBENCH = true;' };
 
@@ -164,6 +165,33 @@ describe('startServer', () => {
     const first = await startServer('<p>one</p>', 0);
     await assert.rejects(startServer('<p>two</p>', first.port), /使用中/);
     await first.close();
+  });
+});
+
+describe('built cli', () => {
+  it('embeds the AGL fixture without external references', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-bin-'));
+    const output = join(cwd, 'agl.html');
+    const result = spawnSync(process.execPath, [
+      repoPath('dist', 'cli.js'),
+      repoPath('fixtures', 'agl-base-files.spdx.json'),
+      '-o',
+      output,
+    ], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const html = await readFile(output, 'utf8');
+    assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
+    const data = html.match(/id="spdx-data">([\s\S]*?)<\/script>/);
+    assert.ok(data?.[1]);
+    const embedded = JSON.parse(data[1]) as { '@graph': unknown[]; '@context': string };
+    const original = JSON.parse(await readFile(repoPath('fixtures', 'agl-base-files.spdx.json'), 'utf8')) as {
+      '@graph': unknown[];
+      '@context': string;
+    };
+    assert.equal(embedded['@context'], original['@context']);
+    assert.equal(embedded['@graph'].length, original['@graph'].length);
+    assert.deepEqual(embedded['@graph'], original['@graph']);
   });
 });
 
