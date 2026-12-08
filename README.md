@@ -12,7 +12,15 @@ The page can show its controls in English or Japanese. The language control chan
 
 ## Install
 
-The command needs Node.js 22. `package.json` sets `engines.node` to `>=22`. Install the dependencies, then build the command and the embedded application.
+The command needs Node.js 22. `package.json` sets `engines.node` to `>=22`.
+
+Run it without installing:
+
+```sh
+npx spdx3tohtml input.spdx3.json -o output.html
+```
+
+Or install it globally with `npm install -g spdx3tohtml`. To build from source instead, install the dependencies, then build the command and the embedded application.
 
 ```sh
 npm install
