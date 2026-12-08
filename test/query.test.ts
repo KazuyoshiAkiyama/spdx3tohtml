@@ -192,24 +192,95 @@ describe('minimum elements', () => {
     const index = graph.findIndex((obj) => obj['name'] === 'enriched-app');
     const card = popupCard(doc, index);
     assert.ok(card);
+    assert.equal(card.title, 'enriched-app');
+    assert.equal(card.type, 'software_Package');
+    assert.deepEqual(card.core.map((field) => field.key), [
+      'spdxId',
+      'software_packageVersion',
+      'suppliedBy',
+      'software_downloadLocation',
+      'hasConcludedLicense',
+      'hasDeclaredLicense',
+      'software_copyrightText',
+      'verifiedUsing',
+      'externalIdentifier',
+      'externalIdentifier',
+    ]);
     assert.equal(card.core.find((field) => field.key === 'software_packageVersion')?.text, '1.2.3');
     assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.text, 'Example Supplier Inc.');
+    assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.title, 'Example Supplier Inc. (https://example.org/spdx/minimum-elements/agent/example-supplier)');
     assert.equal(card.core.find((field) => field.key === 'software_downloadLocation')?.text, 'https://example.org/dist/enriched-app-1.2.3.tar.gz');
     assert.equal(card.core.find((field) => field.key === 'hasConcludedLicense')?.text, 'Apache-2.0');
+    assert.equal(card.core.find((field) => field.key === 'hasConcludedLicense')?.title, 'https://example.org/spdx/minimum-elements/license/Apache-2.0');
     assert.equal(card.core.find((field) => field.key === 'hasDeclaredLicense')?.text, 'Apache-2.0');
+    assert.equal(card.core.find((field) => field.key === 'hasDeclaredLicense')?.title, 'https://example.org/spdx/minimum-elements/license/Apache-2.0');
     assert.equal(card.core.find((field) => field.key === 'software_copyrightText')?.text, 'Copyright (c) 2026 Example Supplier Inc.');
     const hash = card.core.find((field) => field.key === 'verifiedUsing');
     assert.equal(hash?.text, 'sha256: dad6bcaca591…');
-    assert.equal(hash?.title.startsWith('sha256: dad6bcaca5911cff'), true);
-    assert.equal(card.core.filter((field) => field.key === 'externalIdentifier').map((field) => field.text)[0], 'packageUrl: pkg:generic/enriched-app@1.2.3');
+    assert.equal(hash?.title, 'sha256: dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17');
+    assert.deepEqual(card.core.filter((field) => field.key === 'externalIdentifier').map((field) => field.text), [
+      'packageUrl: pkg:generic/enriched-app@1.2.3',
+      'cpe23: cpe:2.3:a:example:enriched-app:1.2.3:*:*:*:*:*:*:*',
+    ]);
+    assert.equal(card.creation.find((field) => field.key === 'created')?.text, '2026-12-09T00:00:00Z');
     assert.equal(card.creation.find((field) => field.key === 'createdBy')?.text, 'Example Maintainer');
+    assert.equal(card.creation.find((field) => field.key === 'createdBy')?.title, 'Example Maintainer (https://example.org/spdx/minimum-elements/agent/example-maintainer)');
     assert.deepEqual(card.relations.map((relation) => relation.text), ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
+    assert.deepEqual(card.rest.map((field) => field.key), ['software_primaryPurpose', 'summary', 'description', 'software_packageUrl']);
+    assert.equal(card.rest.find((field) => field.key === 'software_packageUrl')?.text, 'pkg:generic/enriched-app@1.2.3');
     const human = cytoscapeElements(doc, { query: '', type: '' });
     assert.equal(human.edges.filter((edge) => edge.data.label === 'creationInfo').length, 1);
     assert.equal(human.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${index}`), false);
     const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
     const rel = graph.findIndex((obj) => obj['relationshipType'] === 'dependsOn');
     assert.equal(pure.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${rel}`), true);
+  });
+
+  it('drills from the package to the in-graph license and not to MIT', () => {
+    const doc = parseDocument(fixture('minimum-elements.spdx.json'));
+    const graph = graphOf(doc);
+    const index = graph.findIndex((obj) => obj['name'] === 'enriched-app');
+    const detail = detailGraph(doc, index);
+    const side = new Map(detail.nodes.map((node) => [graph[node.index]?.['name'], node.side]));
+    assert.equal(side.get('enriched-app'), 'center');
+    assert.equal(side.get('Apache-2.0'), 'out');
+    assert.equal(side.has('MIT'), false);
+    assert.equal(side.get('src/main.c'), 'out');
+    assert.equal(side.get('src/util.c'), 'out');
+    assert.equal(side.get('enriched-lib'), 'out');
+    assert.equal(side.get('Example Supplier Inc.'), 'out');
+    assert.equal(side.get('Example Maintainer'), 'out');
+    assert.equal(side.get('example-sbom-generator 1.0'), 'out');
+    assert.equal(side.get('enriched-app SBOM'), 'in');
+    const elements = detailElements(doc, index);
+    const appId = `n${index}`;
+    const licenseId = elements.nodes.find((node) => node.data.label === 'Apache-2.0')?.data.id;
+    assert.equal(elements.edges.filter((edge) => edge.data.label === 'hasConcludedLicense' && edge.data.source === appId && edge.data.target === licenseId).length, 1);
+    assert.equal(elements.edges.filter((edge) => edge.data.label === 'hasDeclaredLicense' && edge.data.source === appId && edge.data.target === licenseId).length, 1);
+    assert.equal(elements.nodes.find((node) => node.data.label === 'Apache-2.0')?.data.shape, 'tag');
+    assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
+    assert.equal(elements.nodes.some((node) => node.data.label.includes('dad6bcaca591')), false);
+  });
+
+  it('draws each minimum-element tier with its shape', () => {
+    const doc = parseDocument(fixture('minimum-elements.spdx.json'));
+    const human = cytoscapeElements(doc, { query: '', type: '' });
+    const shapeOf = new Map(human.nodes.map((node) => [node.data.label, node.data.shape]));
+    const sizeOf = new Map(human.nodes.map((node) => [node.data.label, node.data.size]));
+    assert.equal(shapeOf.get('Minimum elements example'), 'round-rectangle');
+    assert.equal(shapeOf.get('enriched-app'), 'round-rectangle');
+    assert.equal(shapeOf.get('enriched-lib'), 'round-rectangle');
+    assert.equal(shapeOf.get('src/main.c'), 'rectangle');
+    assert.equal(shapeOf.get('src/util.c'), 'rectangle');
+    assert.equal(shapeOf.get('Apache-2.0'), 'tag');
+    assert.equal(shapeOf.get('MIT'), 'tag');
+    assert.equal(shapeOf.get('Example Maintainer'), 'ellipse');
+    assert.equal(shapeOf.get('Example Supplier Inc.'), 'ellipse');
+    assert.equal(shapeOf.get('example-sbom-generator 1.0'), 'ellipse');
+    assert.equal(shapeOf.get('enriched-app SBOM'), 'ellipse');
+    assert.equal(shapeOf.get('_:CreationInfo0'), 'diamond');
+    assert.ok((sizeOf.get('enriched-app') ?? 0) > (sizeOf.get('src/main.c') ?? 0));
+    assert.ok((sizeOf.get('src/main.c') ?? 0) > (sizeOf.get('_:CreationInfo0') ?? 0));
   });
 });
 

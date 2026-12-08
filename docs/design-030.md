@@ -65,6 +65,10 @@ A referenced agent is shown by `name` when the element exists, and the `title` k
 
 The SPDX 3 names are a deviation from the draft's SPDX 2 names (`versionInfo`, `supplier`, `downloadLocation`, `copyrightText`, `checksums`, `externalIdentifiers`). The fixtures and the schema use the namespaced names. A card that read only the draft names would be empty on every bundled document. The draft names are still read when those keys exist.
 
+`fixtures/minimum-elements.spdx.json` is the document that carries the minimum-element fields the AGL file and example 13 omit. The package `enriched-app` 1.2.3 is supplied by Example Supplier Inc., its download location is `https://example.org/dist/enriched-app-1.2.3.tar.gz`, and its copyright is "Copyright (c) 2026 Example Supplier Inc." The card shows `sha256: dad6bcaca591…` with the full hash in the title, the identifiers `packageUrl: pkg:generic/enriched-app@1.2.3` and `cpe23: cpe:2.3:a:example:enriched-app:1.2.3:*:*:*:*:*:*:*`, and license rows Apache-2.0 for both `hasConcludedLicense` and `hasDeclaredLicense`. `suppliedBy` is one string, the CreationInfo element is keyed by `@id` `_:CreationInfo0` and carries `specVersion` `3.0.1`, and the card shows created `2026-12-09T00:00:00Z` and createdBy Example Maintainer. The remaining keys are `software_primaryPurpose`, `summary`, `description`, and `software_packageUrl`.
+
+That package's relationship counts are `contains → 2`, `dependsOn → 1`, `hasConcludedLicense → 1`, and `hasDeclaredLicense → 1`. Drill-down of the package places Apache-2.0 on the outgoing side for both license relationships. It does not place MIT there, because that license belongs to `enriched-lib`. The outgoing side also includes the two contained files, `enriched-lib`, the supplier, the CreationInfo element, and the agents named on it. The `software_Sbom` element is incoming, because its `rootElement` names the package.
+
 ## Bulk relationships
 
 The toolbar has a box-select checkbox. It starts off. While it is off, dragging the background pans. While it is on, that drag selects the nodes in the rectangle, and panning is off.
@@ -118,5 +122,7 @@ The type color and the degree scaling stay. Shape carries the tier. Size grows w
 | Other | Everything else, including `software_Sbom` and an external id | ellipse | 24–40 |
 
 `Tool` is an agent ellipse. The draft named Person, Organization, and SoftwareAgent. The existing type colors already treat `Tool` as an agent, and the AGL document contains one.
+
+On `fixtures/minimum-elements.spdx.json`, `enriched-app` and `enriched-lib` are round rectangles, and `src/main.c` and `src/util.c` are rectangles. Apache-2.0 and MIT are tags. Example Maintainer, Example Supplier Inc., and example-sbom-generator 1.0 are ellipses, and CreationInfo is the small diamond. The `software_Sbom` element stays an ellipse of the other band.
 
 Labels keep the light halo in the normal, faded, selected, parent, and collapsed states.
