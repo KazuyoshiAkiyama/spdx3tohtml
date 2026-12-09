@@ -1,0 +1,315 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { depthOf } from '../src/model/depth.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { graphElements } from '../src/model/presentation.ts';
+import { scopeElements, scopeMembers } from '../src/model/scope.ts';
+import { cellText, documentPanel, packageIndex, shownRows, TAB_COLUMNS, TAB_IDS, tabCounts, tableFacts, tabRows, type Cell, type GridTab, type Row } from '../src/model/tables.ts';
+import { fixture } from './fixture.ts';
+
+function documentOf(graph: unknown[]): SpdxDocument {
+  return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
+}
+
+function rel(id: string, from: string, relationshipType: string, to: string[], extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { type: 'Relationship', spdxId: id, from, relationshipType, to, ...extra };
+}
+
+function at(doc: SpdxDocument, id: string): number {
+  const found = graphOf(doc).findIndex((obj) => obj['spdxId'] === id || obj['@id'] === id);
+  assert.ok(found >= 0, id);
+  return found;
+}
+
+function names(doc: SpdxDocument, indexes: Iterable<number>): string[] {
+  return [...indexes].map((index) => String(graphOf(doc)[index]?.['name']));
+}
+
+function rowOf(rows: readonly Row[], name: string): Row {
+  const row = rows.find((item) => cellText(item.cells.name) === name);
+  assert.ok(row, name);
+  return row;
+}
+
+function labels(cell: Cell | undefined): string[] {
+  assert.equal(cell?.kind, 'chips');
+  return cell.kind === 'chips' ? cell.chips.map((chip) => chip.label) : [];
+}
+
+// A firmware package that contains a file and a library package, which has
+// a file of its own with a snippet. One more file belongs to nothing.
+const NESTED = [
+  { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
+  { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', creationInfo: '_:info', rootElement: ['urn:sbom'], dataLicense: 'urn:cc0' },
+  { type: 'SpdxDocument', spdxId: 'urn:doc2', name: 'second document' },
+  { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+  { type: 'software_Sbom', spdxId: 'urn:sbom', name: 'sbom', rootElement: ['urn:fw'], element: ['urn:fw', 'urn:loose'] },
+  { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware', suppliedBy: 'urn:ann', software_copyrightText: 'Copyright firmware', software_packageUrl: 'pkg:generic/fw@1' },
+  { type: 'software_Package', spdxId: 'urn:lib', name: 'library', software_copyrightText: 'NOASSERTION', software_attributionText: ['Thanks to the library authors'] },
+  { type: 'ai_AIPackage', spdxId: 'urn:model', name: 'model' },
+  { type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data' },
+  { type: 'software_File', spdxId: 'urn:fw-file', name: 'boot.bin', software_copyrightText: 'Copyright boot' },
+  { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c', software_copyrightText: 'Copyright lib' },
+  { type: 'software_File', spdxId: 'urn:loose', name: 'loose.txt', software_copyrightText: 'NONE' },
+  { type: 'software_File', spdxId: 'urn:stray', name: 'stray.txt' },
+  { type: 'software_Snippet', spdxId: 'urn:snip', name: 'snippet', software_snippetFromFile: 'urn:lib-file' },
+  { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', name: 'MIT License', simplelicensing_licenseExpression: 'MIT' },
+  { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:cc0', simplelicensing_licenseExpression: 'CC0-1.0' },
+  { type: 'expandedlicensing_CustomLicense', spdxId: 'urn:custom', name: 'Custom', simplelicensing_licenseText: 'text' },
+  rel('urn:r1', 'urn:fw', 'contains', ['urn:fw-file', 'urn:lib']),
+  rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+  rel('urn:r3', 'urn:fw', 'dependsOn', ['urn:lib']),
+  rel('urn:r4', 'urn:lib', 'dependsOn', ['urn:model']),
+  rel('urn:r5', 'urn:fw', 'hasDeclaredLicense', ['urn:mit']),
+  rel('urn:r6', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']),
+  rel('urn:r7', 'urn:fw', 'hasConcludedLicense', ['https://spdx.org/rdf/3.0.1/terms/Licensing/NoAssertionLicense']),
+  { type: 'LifecycleScopedRelationship', spdxId: 'urn:r8', from: 'urn:data', relationshipType: 'hasPrerequisite', to: ['urn:fw'], scope: 'build' },
+];
+
+describe('tabs', () => {
+  const doc = documentOf(NESTED);
+  const facts = tableFacts(doc);
+  const tab = (id: string): string | undefined => facts.tabOf[at(doc, id)];
+
+  it('puts every object in exactly one tab', () => {
+    assert.equal(tab('urn:fw'), 'packages');
+    assert.equal(tab('urn:model'), 'packages');
+    assert.equal(tab('urn:data'), 'other');
+    assert.equal(tab('urn:lib-file'), 'files');
+    assert.equal(tab('urn:snip'), 'files');
+    assert.equal(tab('urn:mit'), 'licenses');
+    assert.equal(tab('urn:custom'), 'licenses');
+    assert.equal(tab('urn:r8'), 'relationships');
+    assert.equal(tab('urn:doc'), 'document');
+    assert.equal(tab('urn:doc2'), 'other');
+    assert.equal(tab('_:info'), 'other');
+    assert.equal(tab('urn:sbom'), 'other');
+    assert.equal(facts.tabOf.length, graphOf(doc).length);
+    const held = TAB_IDS.filter((id) => id !== 'relationships').reduce((sum, id) => sum + facts.counts[id], 0);
+    assert.equal(held + graphOf(doc).filter((obj) => 'relationshipType' in obj).length, graphOf(doc).length);
+  });
+
+  it('counts the rows of each tab, one for each pair of a from and a to', () => {
+    assert.deepEqual(tabCounts(doc, null), { packages: 3, files: 5, licenses: 3, relationships: 9, document: 1, other: 5 });
+    for (const id of TAB_IDS) {
+      if (id !== 'document') assert.equal(tabRows(doc, id, null).length, facts.counts[id], id);
+    }
+    assert.deepEqual(tabRows(doc, 'relationships', null).filter((row) => cellText(row.cells.id) === 'urn:r1').map((row) => row.key).length, 2);
+  });
+
+  it('gives each row a cell for every column of its tab', () => {
+    for (const id of Object.keys(TAB_COLUMNS) as GridTab[]) {
+      for (const row of tabRows(doc, id, null)) {
+        for (const column of TAB_COLUMNS[id]) assert.equal(row.cells[column.id]?.kind, column.kind, `${id}.${column.id}`);
+      }
+    }
+  });
+
+  it('derives the facts once for a document and keeps the row array', () => {
+    assert.equal(tableFacts(doc), facts);
+    assert.equal(tabRows(doc, 'files', null), tabRows(doc, 'files', null));
+    assert.notEqual(tabRows(doc, 'files', at(doc, 'urn:fw')), tabRows(doc, 'files', null));
+  });
+});
+
+describe('package rollups', () => {
+  const doc = documentOf(NESTED);
+  const facts = tableFacts(doc);
+  const packages = tabRows(doc, 'packages', null);
+
+  it('stops the own contents of a package at a nested package', () => {
+    assert.deepEqual(names(doc, facts.contents.get(at(doc, 'urn:fw')) ?? []), ['library', 'boot.bin']);
+    assert.deepEqual(names(doc, facts.contents.get(at(doc, 'urn:lib')) ?? []), ['lib.c', 'snippet']);
+    assert.equal(cellText(rowOf(packages, 'firmware').cells.files), '1');
+    assert.equal(cellText(rowOf(packages, 'library').cells.files), '2');
+  });
+
+  it('rolls the notice up from the package and its own contents and leaves out NONE and NOASSERTION', () => {
+    const notice = rowOf(packages, 'firmware').cells.notice;
+    assert.deepEqual(notice, { kind: 'overflow', first: 'Copyright firmware', values: ['Copyright firmware', 'Thanks to the library authors', 'Copyright boot'] });
+    assert.deepEqual(rowOf(packages, 'library').cells.notice, { kind: 'overflow', first: 'Thanks to the library authors', values: ['Thanks to the library authors', 'Copyright lib'] });
+  });
+
+  it('names licenses by expression, agents by name, and an individual by its meaning', () => {
+    const firmware = rowOf(packages, 'firmware');
+    assert.deepEqual(labels(firmware.cells.declared), ['MIT']);
+    assert.deepEqual(firmware.cells.concluded, { kind: 'chips', unowned: false, chips: [{ index: null, id: 'https://spdx.org/rdf/3.0.1/terms/Licensing/NoAssertionLicense', label: 'NOASSERTION' }] });
+    assert.deepEqual(labels(firmware.cells.supplier), ['Ann']);
+    assert.deepEqual(labels(firmware.cells.dependencies), ['library']);
+    assert.equal(cellText(firmware.cells.dependencyCount), '1');
+    assert.equal(cellText(firmware.cells.purl), 'pkg:generic/fw@1');
+    assert.deepEqual(firmware.cells.name, { kind: 'jump', text: 'firmware' });
+  });
+
+  it('reads the package URL, the CPE, and the hashes of the rich sample', () => {
+    const rich = parseDocument(fixture('rich-sample.spdx.json'));
+    const kernel = rowOf(tabRows(rich, 'packages', null), 'aurora-kernel');
+    assert.equal(cellText(kernel.cells.purl), 'pkg:generic/aurora-example/aurora-kernel@6.6.42');
+    assert.match(cellText(kernel.cells.cpe), /^cpe:2\.3:a:aurora-example:aurora-kernel/);
+    const hashes = kernel.cells.hashes;
+    assert.equal(hashes?.kind, 'overflow');
+    if (hashes?.kind === 'overflow') {
+      assert.equal(hashes.first, 'sha256: dd0bd7e164f0…');
+      assert.equal(hashes.values.length, 2);
+      assert.match(hashes.values[1] ?? '', /^sha512: [0-9a-f]{128}$/);
+    }
+    assert.equal(tableFacts(rich).counts.packages, 34);
+    assert.equal(tabRows(rich, 'packages', null).some((row) => cellText(row.cells.id).includes('/dataset/')), false);
+  });
+});
+
+describe('file owners', () => {
+  const doc = documentOf(NESTED);
+  const files = tabRows(doc, 'files', null);
+
+  it('names the owning package, the collection for a file no package owns, and nothing for a stray file', () => {
+    assert.deepEqual(labels(rowOf(files, 'boot.bin').cells.package), ['firmware']);
+    assert.deepEqual(labels(rowOf(files, 'lib.c').cells.package), ['library']);
+    assert.deepEqual(labels(rowOf(files, 'loose.txt').cells.package), ['sbom']);
+    assert.deepEqual(rowOf(files, 'stray.txt').cells.package, { kind: 'chips', chips: [], unowned: true });
+  });
+
+  it('gives a snippet the owners of its file and marks its kind', () => {
+    const snippet = rowOf(files, 'snippet');
+    assert.deepEqual(labels(snippet.cells.package), ['library']);
+    assert.deepEqual(labels(snippet.cells.fromFile), ['lib.c']);
+    assert.equal(cellText(snippet.cells.kind), 'snippet');
+    assert.equal(cellText(rowOf(files, 'lib.c').cells.kind), 'file');
+  });
+});
+
+describe('licenses, relationships, and the other tab', () => {
+  const doc = documentOf(NESTED);
+
+  it('counts the distinct elements that point at a license by a relationship or a property', () => {
+    const licenses = tabRows(doc, 'licenses', null);
+    assert.equal(cellText(rowOf(licenses, 'MIT').cells.usedBy), '2');
+    assert.equal(cellText(rowOf(licenses, 'CC0-1.0').cells.usedBy), '1');
+    assert.equal(cellText(rowOf(licenses, 'Custom').cells.usedBy), '0');
+    assert.equal(cellText(rowOf(licenses, 'Custom').cells.text), 'licenseText');
+    assert.equal(cellText(rowOf(licenses, 'MIT').cells.kind), 'simplelicensing_LicenseExpression');
+  });
+
+  it('flattens a relationship to one row for each target and fills the scope and the class', () => {
+    const rows = tabRows(doc, 'relationships', null);
+    const contains = rows.filter((row) => cellText(row.cells.id) === 'urn:r1');
+    assert.deepEqual(contains.map((row) => [cellText(row.cells.from), cellText(row.cells.relationshipType), cellText(row.cells.to)]), [
+      ['firmware', 'contains', 'boot.bin'],
+      ['firmware', 'contains', 'library'],
+    ]);
+    assert.equal(new Set(contains.map((row) => row.index)).size, 1);
+    assert.equal(new Set(contains.map((row) => row.key)).size, 2);
+    const scoped = rows.find((row) => cellText(row.cells.id) === 'urn:r8');
+    assert.equal(cellText(scoped?.cells.scope), 'build');
+    assert.equal(cellText(scoped?.cells.class), 'LifecycleScopedRelationship');
+    assert.equal(cellText(rows.find((row) => cellText(row.cells.id) === 'urn:r7')?.cells.to), 'NOASSERTION');
+  });
+
+  it('starts the other tab sorted by profile and then by type', () => {
+    const rows = tabRows(doc, 'other', null);
+    assert.deepEqual(rows.map((row) => [cellText(row.cells.profile), cellText(row.cells.type)]), [
+      ['Core', 'CreationInfo'],
+      ['Core', 'Person'],
+      ['Core', 'SpdxDocument'],
+      ['Software', 'software_Sbom'],
+      ['Dataset', 'dataset_DatasetPackage'],
+    ]);
+  });
+});
+
+describe('search and sort of rows', () => {
+  const doc = documentOf(NESTED);
+  const packages = tabRows(doc, 'packages', null);
+
+  it('finds a package by the text of a derived cell', () => {
+    const found = shownRows(doc, packages, { query: 'mit', type: '' }, null);
+    assert.deepEqual(found.map((row) => cellText(row.cells.name)), ['firmware', 'library']);
+    assert.deepEqual(shownRows(doc, packages, { query: 'pkg:generic', type: '' }, null).map((row) => cellText(row.cells.name)), ['firmware']);
+  });
+
+  it('keeps the rows of the chosen type', () => {
+    assert.deepEqual(shownRows(doc, packages, { query: '', type: 'ai_AIPackage' }, null).map((row) => cellText(row.cells.name)), ['model']);
+  });
+
+  it('sorts a number column by value and puts empty cells last in both directions', () => {
+    const byFiles = shownRows(doc, packages, { query: '', type: '' }, { column: 'files', direction: 'desc' });
+    assert.deepEqual(byFiles.map((row) => cellText(row.cells.name)), ['library', 'firmware', 'model']);
+    for (const direction of ['asc', 'desc'] as const) {
+      const bySupplier = shownRows(doc, packages, { query: '', type: '' }, { column: 'supplier', direction });
+      assert.equal(cellText(bySupplier[0]?.cells.name), 'firmware', direction);
+    }
+    assert.equal(shownRows(doc, packages, { query: '', type: '' }, null), packages);
+  });
+});
+
+describe('package scope', () => {
+  const doc = documentOf(NESTED);
+  const firmware = at(doc, 'urn:fw');
+  const library = at(doc, 'urn:lib');
+
+  it('resolves only the identifier of a Packages row', () => {
+    assert.equal(packageIndex(doc, 'urn:fw'), firmware);
+    assert.equal(packageIndex(doc, 'urn:data'), null);
+    assert.equal(packageIndex(doc, 'urn:missing'), null);
+    assert.equal(packageIndex(doc, null), null);
+  });
+
+  it('narrows Files and Relationships to the package and its own contents and marks its row', () => {
+    assert.deepEqual(tabRows(doc, 'files', library).map((row) => cellText(row.cells.name)), ['lib.c', 'snippet']);
+    assert.deepEqual(tabRows(doc, 'files', firmware).map((row) => cellText(row.cells.name)), ['boot.bin']);
+    assert.deepEqual(tabRows(doc, 'relationships', library).map((row) => cellText(row.cells.id)), ['urn:r1', 'urn:r2', 'urn:r3', 'urn:r4', 'urn:r6']);
+    assert.deepEqual(tabCounts(doc, library), { packages: 3, files: 2, licenses: 3, relationships: 5, document: 1, other: 5 });
+    assert.deepEqual(tabRows(doc, 'packages', library).filter((row) => row.marked).map((row) => cellText(row.cells.name)), ['library']);
+    assert.equal(tabRows(doc, 'licenses', library), tabRows(doc, 'licenses', null));
+  });
+
+  it('draws the package, its contents, its dependencies at any distance, and its neighbors', () => {
+    assert.deepEqual(names(doc, [...scopeMembers(doc, firmware)].sort((left, right) => left - right)), ['firmware', 'library', 'model', 'data', 'boot.bin', 'MIT License']);
+    assert.deepEqual(names(doc, [...scopeMembers(doc, library)].sort((left, right) => left - right)), ['firmware', 'library', 'model', 'lib.c', 'snippet', 'MIT License']);
+  });
+
+  it('makes the package the root of the scoped graph in both views', () => {
+    const withDocumentEdge = documentOf([...NESTED, rel('urn:r9', 'urn:doc', 'describes', ['urn:lib'])]);
+    const scope = at(withDocumentEdge, 'urn:lib');
+    for (const canvas of ['human', 'graph'] as const) {
+      const whole = graphElements(withDocumentEdge, { query: '', type: '' }, { canvas });
+      const scoped = scopeElements(withDocumentEdge, whole, scope);
+      assert.deepEqual(scoped.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['library'], canvas);
+      assert.equal(depthOf(scoped).depth.get(`n${scope}`), 0, canvas);
+      assert.ok(scoped.nodes.some((node) => node.data.label === 'doc'), canvas);
+      assert.equal(scoped.nodes.some((node) => node.data.label === 'boot.bin'), false, canvas);
+      assert.ok(scoped.edges.every((edge) => scoped.nodes.some((node) => node.data.id === edge.data.source) && scoped.nodes.some((node) => node.data.id === edge.data.target)), canvas);
+    }
+    const pure = scopeElements(withDocumentEdge, graphElements(withDocumentEdge, { query: '', type: '' }, { canvas: 'graph' }), scope);
+    assert.ok(pure.nodes.some((node) => node.data.index === at(withDocumentEdge, 'urn:r2')));
+    assert.equal(pure.nodes.some((node) => node.data.index === at(withDocumentEdge, 'urn:r8')), false);
+  });
+
+  it('keeps the individual that a scoped license relationship names', () => {
+    const scoped = scopeElements(doc, graphElements(doc, { query: '', type: '' }, { canvas: 'human' }), firmware);
+    assert.ok(scoped.nodes.some((node) => node.data.index < 0 && node.data.label === 'NOASSERTION'));
+  });
+});
+
+describe('document panel', () => {
+  it('shows the first document, its creation information, and the objects by profile', () => {
+    const panel = documentPanel(documentOf(NESTED));
+    assert.deepEqual(panel.map((section) => section.id), ['document', 'creation', 'profiles']);
+    const value = (section: number, key: string): string => cellText(panel[section]?.rows.find((row) => row.key === key)?.cell);
+    assert.equal(value(0, 'name'), 'doc');
+    assert.equal(value(0, 'dataLicense'), 'CC0-1.0');
+    assert.equal(value(0, 'rootElement'), 'sbom');
+    assert.equal(value(1, 'created'), '2026-01-01T00:00:00Z');
+    assert.equal(value(1, 'createdBy'), 'Ann');
+    assert.equal(value(2, 'Core'), '12');
+    assert.equal(value(2, 'Software'), '8');
+    assert.equal(value(2, 'Simple Licensing'), '2');
+    const total = panel[2]?.rows.reduce((sum, row) => sum + Number(cellText(row.cell)), 0);
+    assert.equal(total, NESTED.length);
+  });
+
+  it('counts the profiles of a document that has no SpdxDocument', () => {
+    const panel = documentPanel(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
+    assert.deepEqual(panel.map((section) => section.id), ['profiles']);
+  });
+});

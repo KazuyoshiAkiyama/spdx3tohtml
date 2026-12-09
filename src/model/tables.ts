@@ -1,0 +1,638 @@
+import { MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
+import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
+import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
+import { documentIndex, type DocumentIndex } from './index.ts';
+import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { individualLabel, nodeLabel, shortenId } from './presentation.ts';
+import { objectMatches, type Filter } from './query.ts';
+
+export const TAB_IDS = ['packages', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
+
+export type TabId = (typeof TAB_IDS)[number];
+
+export type GridTab = Exclude<TabId, 'document'>;
+
+// A reference to an element. The index is null when the document holds no
+// object with that identifier, and the chip is then drawn as text.
+export interface Chip {
+  index: number | null;
+  id: string;
+  label: string;
+}
+
+export type Cell =
+  | { kind: 'text'; text: string }
+  | { kind: 'number'; value: number }
+  | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean }
+  | { kind: 'overflow'; first: string; values: readonly string[] }
+  | { kind: 'jump'; text: string };
+
+export type CellKind = Cell['kind'];
+
+export type ColumnId =
+  | 'name' | 'version' | 'supplier' | 'originator' | 'declared' | 'concluded' | 'purl' | 'cpe'
+  | 'notice' | 'download' | 'hashes' | 'files' | 'dependencyCount' | 'dependencies' | 'purpose' | 'id'
+  | 'kind' | 'package' | 'fromFile' | 'contentType' | 'copyright'
+  | 'text' | 'usedBy'
+  | 'from' | 'relationshipType' | 'to' | 'scope' | 'class' | 'comment'
+  | 'type' | 'profile' | 'summary';
+
+export interface Column {
+  id: ColumnId;
+  kind: CellKind;
+}
+
+function columns(...pairs: readonly (readonly [ColumnId, CellKind])[]): readonly Column[] {
+  return pairs.map(([id, kind]) => ({ id, kind }));
+}
+
+export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
+  packages: columns(
+    ['name', 'jump'], ['version', 'text'], ['supplier', 'chips'], ['originator', 'chips'],
+    ['declared', 'chips'], ['concluded', 'chips'], ['purl', 'text'], ['cpe', 'text'],
+    ['notice', 'overflow'], ['download', 'text'], ['hashes', 'overflow'], ['files', 'number'],
+    ['dependencyCount', 'number'], ['dependencies', 'chips'], ['purpose', 'text'], ['id', 'text'],
+  ),
+  files: columns(
+    ['name', 'text'], ['kind', 'text'], ['package', 'chips'], ['fromFile', 'chips'],
+    ['contentType', 'text'], ['purpose', 'text'], ['hashes', 'overflow'], ['concluded', 'chips'],
+    ['declared', 'chips'], ['copyright', 'text'], ['id', 'text'],
+  ),
+  licenses: columns(['name', 'text'], ['kind', 'text'], ['text', 'text'], ['usedBy', 'number'], ['id', 'text']),
+  relationships: columns(
+    ['from', 'chips'], ['relationshipType', 'text'], ['to', 'chips'], ['scope', 'text'],
+    ['class', 'text'], ['comment', 'text'], ['id', 'text'],
+  ),
+  other: columns(['name', 'text'], ['type', 'text'], ['profile', 'text'], ['summary', 'text'], ['id', 'text']),
+};
+
+export interface Row {
+  // Unique in its tab. One relationship element gives several rows.
+  key: string;
+  // The position of the row's element in @graph.
+  index: number;
+  cells: Readonly<Partial<Record<ColumnId, Cell>>>;
+  // The row of the package that is the scope.
+  marked: boolean;
+}
+
+export interface TableFacts {
+  tabOf: readonly TabId[];
+  counts: Readonly<Record<TabId, number>>;
+  // The first SpdxDocument, which the Document tab shows.
+  document: number | null;
+  // Package → its own contents, in document order.
+  contents: ReadonlyMap<number, readonly number[]>;
+  // File or snippet → the packages, or else the collections, that own it.
+  owners: ReadonlyMap<number, readonly number[]>;
+  // Element → the targets of its dependsOn relationships.
+  dependencies: ReadonlyMap<number, readonly number[]>;
+  // Element → the identifiers its license relationships name.
+  declared: ReadonlyMap<number, readonly string[]>;
+  concluded: ReadonlyMap<number, readonly string[]>;
+  // License → the number of distinct elements that point at it.
+  licenseUsers: ReadonlyMap<number, number>;
+}
+
+const factsByRoot = new WeakMap<JsonObject, TableFacts>();
+const rowsByRoot = new WeakMap<JsonObject, Map<string, readonly Row[]>>();
+
+// The facts the tabs share, derived once for each document.
+export function tableFacts(doc: SpdxDocument): TableFacts {
+  const known = factsByRoot.get(doc.root);
+  if (known) return known;
+  const built = deriveFacts(documentIndex(doc));
+  factsByRoot.set(doc.root, built);
+  return built;
+}
+
+function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
+  if (isRelationship(obj)) return 'relationships';
+  const type = primaryType(obj);
+  if (isKindOf(type, 'SpdxDocument')) return firstDocument ? 'document' : 'other';
+  if (isKindOf(type, 'software_Package')) return isKindOf(type, 'dataset_DatasetPackage') ? 'other' : 'packages';
+  if (isKindOf(type, 'software_File') || isKindOf(type, 'software_Snippet')) return 'files';
+  const profile = classAssignment(type)?.profile;
+  if (profile === 'simplelicensing' || profile === 'expandedlicensing') return 'licenses';
+  return 'other';
+}
+
+function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (!list) map.set(key, [value]);
+  else if (!list.includes(value)) list.push(value);
+}
+
+function first(index: DocumentIndex, id: string): number | undefined {
+  return index.byId.get(id)?.[0];
+}
+
+function resolved(index: DocumentIndex, ids: readonly string[]): number[] {
+  const found: number[] = [];
+  for (const id of ids) {
+    const at = first(index, id);
+    if (at !== undefined && !found.includes(at)) found.push(at);
+  }
+  return found;
+}
+
+function deriveFacts(index: DocumentIndex): TableFacts {
+  const graph = index.graph;
+  const tabOf: TabId[] = [];
+  const counts: Record<TabId, number> = { packages: 0, files: 0, licenses: 0, relationships: 0, document: 0, other: 0 };
+  let documentAt: number | null = null;
+  graph.forEach((obj, at) => {
+    const tab = tabFor(obj, documentAt === null);
+    if (tab === 'document') documentAt = at;
+    tabOf.push(tab);
+    if (tab !== 'relationships') counts[tab] += 1;
+  });
+
+  const containsOut = new Map<number, number[]>();
+  const dependencies = new Map<number, number[]>();
+  const declared = new Map<number, string[]>();
+  const concluded = new Map<number, string[]>();
+  const users = new Map<number, Set<string>>();
+  for (const at of index.relationships) {
+    const obj = graph[at];
+    if (!obj) continue;
+    const ends = endpoints(obj);
+    counts.relationships += Math.max(1, ends.from.length) * Math.max(1, ends.to.length);
+    const type = obj['relationshipType'];
+    const sources = resolved(index, ends.from);
+    const targets = resolved(index, ends.to);
+    for (const target of targets) {
+      if (tabOf[target] !== 'licenses') continue;
+      const set = users.get(target) ?? new Set<string>();
+      for (const id of ends.from) set.add(id);
+      users.set(target, set);
+    }
+    for (const source of sources) {
+      if (type === 'contains') for (const target of targets) pushTo(containsOut, source, target);
+      if (type === 'dependsOn') for (const target of targets) pushTo(dependencies, source, target);
+      if (type === 'hasDeclaredLicense') for (const id of ends.to) pushTo(declared, source, id);
+      if (type === 'hasConcludedLicense') for (const id of ends.to) pushTo(concluded, source, id);
+    }
+  }
+
+  const licenseUsers = new Map<number, number>();
+  tabOf.forEach((tab, at) => {
+    if (tab !== 'licenses') return;
+    const obj = graph[at];
+    const id = obj ? elementId(obj) : undefined;
+    const set = users.get(at) ?? new Set<string>();
+    if (id !== undefined) {
+      for (const referrer of index.referrersById.get(id) ?? []) {
+        if (referrer.index === at) continue;
+        const from = graph[referrer.index];
+        set.add((from ? elementId(from) : undefined) ?? `#${referrer.index}`);
+      }
+      set.delete(id);
+    }
+    licenseUsers.set(at, set.size);
+  });
+
+  // The walk passes through files and other elements and stops at a package,
+  // so the files of a nested package belong to that package alone.
+  const reach = (start: number): number[] => {
+    const seen = new Set<number>([start]);
+    const queue = [...(containsOut.get(start) ?? [])];
+    const found: number[] = [];
+    while (queue.length > 0) {
+      const at = queue.shift();
+      if (at === undefined || seen.has(at)) continue;
+      seen.add(at);
+      found.push(at);
+      if (tabOf[at] !== 'packages') queue.push(...(containsOut.get(at) ?? []));
+    }
+    return found;
+  };
+
+  const contents = new Map<number, number[]>();
+  const owners = new Map<number, number[]>();
+  tabOf.forEach((tab, at) => {
+    if (tab !== 'packages') return;
+    const own = reach(at);
+    contents.set(at, own);
+    for (const member of own) if (tabOf[member] === 'files') pushTo(owners, member, at);
+  });
+  graph.forEach((obj, at) => {
+    const type = primaryType(obj);
+    if (tabOf[at] === 'packages' || !isKindOf(type, 'ElementCollection') || isKindOf(type, 'SpdxDocument')) return;
+    const listed = resolved(index, [...refIds(obj['element']), ...refIds(obj['rootElement'])]);
+    for (const member of new Set([...reach(at), ...listed])) {
+      const held = owners.get(member);
+      if (tabOf[member] !== 'files' || member === at) continue;
+      if (held?.some((owner) => tabOf[owner] === 'packages')) continue;
+      pushTo(owners, member, at);
+    }
+  });
+  graph.forEach((obj, at) => {
+    if (tabOf[at] !== 'files' || owners.has(at)) return;
+    const file = resolved(index, refIds(obj['software_snippetFromFile']))[0];
+    if (file === undefined) return;
+    for (const owner of owners.get(file) ?? []) {
+      pushTo(owners, at, owner);
+      const own = contents.get(owner);
+      if (own && !own.includes(at)) own.push(at);
+    }
+  });
+  for (const own of contents.values()) own.sort((left, right) => left - right);
+
+  return { tabOf, counts, document: documentAt, contents, owners, dependencies, declared, concluded, licenseUsers };
+}
+
+// The position of the package that an identifier names, or null when the
+// identifier names no row of the Packages tab.
+export function packageIndex(doc: SpdxDocument, id: string | null): number | null {
+  if (id === null) return null;
+  const at = first(documentIndex(doc), id);
+  return at !== undefined && tableFacts(doc).tabOf[at] === 'packages' ? at : null;
+}
+
+// The package and its own contents: what the scoped tabs show.
+export function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<number> {
+  return new Set([scope, ...(tableFacts(doc).contents.get(scope) ?? [])]);
+}
+
+// The count on each tab button. Files and Relationships follow the scope.
+export function tabCounts(doc: SpdxDocument, scope: number | null): Readonly<Record<TabId, number>> {
+  const counts = tableFacts(doc).counts;
+  if (scope === null) return counts;
+  return { ...counts, files: tabRows(doc, 'files', scope).length, relationships: tabRows(doc, 'relationships', scope).length };
+}
+
+// The rows of a tab before the search, the type filter, and the sort. The
+// same array is returned until the document or the scope changes.
+export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null): readonly Row[] {
+  const cache = rowsByRoot.get(doc.root) ?? new Map<string, readonly Row[]>();
+  rowsByRoot.set(doc.root, cache);
+  const scoped = tab === 'files' || tab === 'relationships' || tab === 'packages' ? scope : null;
+  const key = `${tab}\u0000${scoped ?? ''}`;
+  const known = cache.get(key);
+  if (known) return known;
+  const built = buildRows(doc, tab, scoped);
+  cache.set(key, built);
+  return built;
+}
+
+function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[] {
+  const index = documentIndex(doc);
+  const facts = tableFacts(doc);
+  const within = scope === null ? null : scopeContents(doc, scope);
+  const rows: Row[] = [];
+  if (tab === 'relationships') {
+    for (const at of index.relationships) {
+      const obj = index.graph[at];
+      if (obj) rows.push(...relationshipRows(index, obj, at, within));
+    }
+    return rows;
+  }
+  facts.tabOf.forEach((held, at) => {
+    const obj = index.graph[at];
+    if (held !== tab || !obj) return;
+    if (tab === 'files' && within !== null && !within.has(at)) return;
+    rows.push({ key: String(at), index: at, cells: cellsFor(tab, index, facts, obj, at), marked: tab === 'packages' && at === scope });
+  });
+  if (tab === 'other') {
+    const order = new Intl.Collator('en');
+    const rank = (row: Row): number => profileRank(index.graph[row.index]);
+    rows.sort((left, right) => rank(left) - rank(right)
+      || order.compare(cellText(left.cells.type), cellText(right.cells.type))
+      || left.index - right.index);
+  }
+  return rows;
+}
+
+function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
+  switch (tab) {
+    case 'packages':
+      return packageCells(index, facts, obj, at);
+    case 'files':
+      return fileCells(index, facts, obj, at);
+    case 'licenses':
+      return {
+        name: text(displayName(obj)),
+        kind: text(primaryType(obj)),
+        text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
+        usedBy: { kind: 'number', value: facts.licenseUsers.get(at) ?? 0 },
+        id: text(elementId(obj) ?? ''),
+      };
+    case 'other':
+      return {
+        name: text(nodeLabel(obj)),
+        type: text(primaryType(obj)),
+        profile: text(profileTitle(classAssignment(primaryType(obj))?.profile)),
+        summary: text(firstString(obj, ['summary', 'statement', 'description', 'comment'])),
+        id: text(elementId(obj) ?? ''),
+      };
+    default: {
+      const exhaustive: never = tab;
+      return exhaustive;
+    }
+  }
+}
+
+function text(value: string): Cell {
+  return { kind: 'text', text: value };
+}
+
+function str(obj: JsonObject, key: string): string {
+  const value = obj[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function firstString(obj: JsonObject, keys: readonly string[]): string {
+  for (const key of keys) {
+    const value = str(obj, key);
+    if (value !== '') return value;
+  }
+  return '';
+}
+
+function displayName(obj: JsonObject): string {
+  const expression = str(obj, 'simplelicensing_licenseExpression');
+  return expression !== '' ? expression : nodeLabel(obj);
+}
+
+function chipFor(index: DocumentIndex, id: string): Chip {
+  const at = first(index, id);
+  const obj = at === undefined ? undefined : index.graph[at];
+  if (at === undefined || !obj) return { index: null, id, label: individualLabel(id) ?? shortenId(id) };
+  return { index: at, id, label: displayName(obj) };
+}
+
+function chips(index: DocumentIndex, ids: readonly string[]): Cell {
+  return { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(index, id)), unowned: false };
+}
+
+function chipsAt(index: DocumentIndex, positions: readonly number[]): Chip[] {
+  return positions.flatMap((at) => {
+    const obj = index.graph[at];
+    return obj ? [{ index: at, id: elementId(obj) ?? '', label: displayName(obj) }] : [];
+  });
+}
+
+const HASH_SHOWN = 12;
+
+function hashes(obj: JsonObject): Cell {
+  const value = obj['verifiedUsing'];
+  const values: string[] = [];
+  let brief = '';
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!isJsonObject(item)) continue;
+    const hash = str(item, 'hashValue');
+    if (hash === '') continue;
+    const algorithm = str(item, 'algorithm');
+    const lead = algorithm === '' ? '' : `${algorithm}: `;
+    if (values.length === 0) brief = `${lead}${hash.length > HASH_SHOWN ? `${hash.slice(0, HASH_SHOWN)}…` : hash}`;
+    values.push(`${lead}${hash}`);
+  }
+  return { kind: 'overflow', first: brief, values };
+}
+
+function strings(value: Json | undefined): string[] {
+  if (typeof value === 'string') return [value];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
+const NO_TEXT = new Set(['', 'NONE', 'NOASSERTION']);
+
+function noticeTexts(obj: JsonObject): string[] {
+  return [...strings(obj['software_copyrightText']), ...strings(obj['software_attributionText'])];
+}
+
+function identifiers(obj: JsonObject, types: readonly string[]): string[] {
+  const value = obj['externalIdentifier'];
+  const found: string[] = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!isJsonObject(item) || !types.includes(str(item, 'externalIdentifierType'))) continue;
+    const identifier = str(item, 'identifier');
+    if (identifier !== '') found.push(identifier);
+  }
+  return found;
+}
+
+function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
+  const own = facts.contents.get(at) ?? [];
+  const notices = new Set<string>();
+  for (const holder of [obj, ...own.map((member) => index.graph[member])]) {
+    if (!holder) continue;
+    for (const value of noticeTexts(holder)) if (!NO_TEXT.has(value.trim())) notices.add(value);
+  }
+  const notice = [...notices];
+  const depends = facts.dependencies.get(at) ?? [];
+  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiers(obj, ['packageUrl'])]);
+  return {
+    name: { kind: 'jump', text: nodeLabel(obj) },
+    version: text(str(obj, 'software_packageVersion')),
+    supplier: chips(index, refIds(obj['suppliedBy'])),
+    originator: chips(index, refIds(obj['originatedBy'])),
+    declared: chips(index, facts.declared.get(at) ?? []),
+    concluded: chips(index, facts.concluded.get(at) ?? []),
+    purl: text([...purl].join(', ')),
+    cpe: text(identifiers(obj, ['cpe22', 'cpe23']).join(', ')),
+    notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
+    download: text(str(obj, 'software_downloadLocation')),
+    hashes: hashes(obj),
+    files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
+    dependencyCount: { kind: 'number', value: depends.length },
+    dependencies: { kind: 'chips', chips: chipsAt(index, depends), unowned: false },
+    purpose: text(str(obj, 'software_primaryPurpose')),
+    id: text(elementId(obj) ?? ''),
+  };
+}
+
+function firstLine(value: string): string {
+  return value.split('\n', 1)[0] ?? '';
+}
+
+function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
+  const snippet = isKindOf(primaryType(obj), 'software_Snippet');
+  const owners = facts.owners.get(at) ?? [];
+  return {
+    name: text(nodeLabel(obj)),
+    kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
+    package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },
+    fromFile: chips(index, refIds(obj['software_snippetFromFile'])),
+    contentType: text(str(obj, 'contentType')),
+    purpose: text(str(obj, 'software_primaryPurpose')),
+    hashes: hashes(obj),
+    concluded: chips(index, facts.concluded.get(at) ?? []),
+    declared: chips(index, facts.declared.get(at) ?? []),
+    copyright: text(firstLine(str(obj, 'software_copyrightText'))),
+    id: text(elementId(obj) ?? ''),
+  };
+}
+
+function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, within: ReadonlySet<number> | null): Row[] {
+  const ends = endpoints(obj);
+  const inScope = (id: string | undefined): boolean => {
+    const end = id === undefined ? undefined : first(index, id);
+    return end !== undefined && within !== null && within.has(end);
+  };
+  const shared = {
+    relationshipType: text(str(obj, 'relationshipType')),
+    scope: text(str(obj, 'scope')),
+    class: text(primaryType(obj)),
+    comment: text(firstLine(str(obj, 'comment'))),
+    id: text(elementId(obj) ?? ''),
+  };
+  const rows: Row[] = [];
+  const sources: (string | undefined)[] = ends.from.length > 0 ? ends.from : [undefined];
+  const targets: (string | undefined)[] = ends.to.length > 0 ? ends.to : [undefined];
+  sources.forEach((from, fromAt) => {
+    targets.forEach((to, toAt) => {
+      if (within !== null && !inScope(from) && !inScope(to)) return;
+      rows.push({
+        key: `${at}:${fromAt}:${toAt}`,
+        index: at,
+        cells: { ...shared, from: chips(index, from === undefined ? [] : [from]), to: chips(index, to === undefined ? [] : [to]) },
+        marked: false,
+      });
+    });
+  });
+  return rows;
+}
+
+const PROFILE_ORDER: readonly string[] = MAJOR_PROFILES;
+
+function profileRank(obj: JsonObject | undefined): number {
+  const profile = obj ? classAssignment(primaryType(obj))?.profile : undefined;
+  const rank = profile === undefined ? -1 : PROFILE_ORDER.indexOf(profile);
+  return rank < 0 ? PROFILE_ORDER.length : rank;
+}
+
+const MAJOR_TITLES = new Map<string, string>(Object.entries(PROFILE_TITLE));
+
+function profileTitle(profile: ProfileId | undefined): string {
+  if (profile === undefined) return '';
+  return MAJOR_TITLES.get(profile) ?? 'Extension';
+}
+
+// The text of a cell, which the search reads and the sort compares.
+export function cellText(cell: Cell | undefined): string {
+  if (!cell) return '';
+  switch (cell.kind) {
+    case 'text':
+    case 'jump':
+      return cell.text;
+    case 'number':
+      return String(cell.value);
+    case 'chips':
+      return cell.chips.map((chip) => chip.label).join(', ');
+    case 'overflow':
+      return cell.values.join('\n');
+    default: {
+      const exhaustive: never = cell;
+      return exhaustive;
+    }
+  }
+}
+
+export interface TableSort {
+  column: ColumnId;
+  direction: 'asc' | 'desc';
+}
+
+const CELL_ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+// The rows that the search and the type filter keep, in the sorted order.
+// A row stays when its element matches the search text, or when the text of
+// one of its cells does: a search for a license name finds the packages that
+// declare it.
+export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filter, sort: TableSort | null): readonly Row[] {
+  const graph = documentIndex(doc).graph;
+  const needle = filter.query.trim().toLowerCase();
+  let kept = rows;
+  if (needle !== '' || filter.type !== '') {
+    const typed = { query: '', type: filter.type };
+    kept = rows.filter((row) => {
+      const obj = graph[row.index];
+      if (!obj || !objectMatches(obj, typed)) return false;
+      if (needle === '' || objectMatches(obj, { query: needle, type: '' })) return true;
+      return Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle));
+    });
+  }
+  if (sort === null) return kept;
+  const flip = sort.direction === 'asc' ? 1 : -1;
+  const place = new Map(kept.map((row, at) => [row, at]));
+  return [...kept].sort((left, right) => {
+    const a = left.cells[sort.column];
+    const b = right.cells[sort.column];
+    let compared: number;
+    if (a?.kind === 'number' && b?.kind === 'number') compared = (a.value - b.value) * flip;
+    else {
+      const leftText = cellText(a);
+      const rightText = cellText(b);
+      if (leftText === '' || rightText === '') compared = leftText === rightText ? 0 : leftText === '' ? 1 : -1;
+      else compared = CELL_ORDER.compare(leftText, rightText) * flip;
+    }
+    return compared || (place.get(left) ?? 0) - (place.get(right) ?? 0);
+  });
+}
+
+export type PanelSectionId = 'document' | 'creation' | 'profiles';
+
+export interface PanelSection {
+  id: PanelSectionId;
+  rows: readonly { key: string; cell: Cell }[];
+}
+
+// The Document tab: the first SpdxDocument, the creation information that it
+// names, and the objects of @graph counted by profile.
+export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
+  const index = documentIndex(doc);
+  const facts = tableFacts(doc);
+  const obj = facts.document === null ? undefined : index.graph[facts.document];
+  const sections: PanelSection[] = [];
+  if (obj) {
+    const namespaces = listOf(obj['namespaceMap']).map((item) => `${str(item, 'prefix')} → ${str(item, 'namespace')}`);
+    sections.push({
+      id: 'document',
+      rows: [
+        { key: 'name', cell: text(str(obj, 'name')) },
+        { key: 'spdxId', cell: text(elementId(obj) ?? '') },
+        { key: 'dataLicense', cell: chips(index, refIds(obj['dataLicense'])) },
+        { key: 'rootElement', cell: chips(index, refIds(obj['rootElement'])) },
+        { key: 'profileConformance', cell: text(strings(obj['profileConformance']).join(', ')) },
+        { key: 'namespaceMap', cell: { kind: 'overflow', first: namespaces[0] ?? '', values: namespaces } },
+        { key: 'import', cell: { kind: 'number', value: listOf(obj['import']).length } },
+      ],
+    });
+    const named = obj['creationInfo'];
+    const info = isJsonObject(named) ? named : index.graph[resolved(index, refIds(named))[0] ?? -1];
+    if (info) {
+      sections.push({
+        id: 'creation',
+        rows: [
+          { key: 'created', cell: text(str(info, 'created')) },
+          { key: 'createdBy', cell: chips(index, refIds(info['createdBy'])) },
+          { key: 'createdUsing', cell: chips(index, refIds(info['createdUsing'])) },
+          { key: 'specVersion', cell: text(str(info, 'specVersion')) },
+          { key: 'comment', cell: text(str(info, 'comment')) },
+        ],
+      });
+    }
+  }
+  const tally = new Map<string, number>();
+  for (const item of index.graph) {
+    const title = profileTitle(classAssignment(primaryType(item))?.profile) || 'Other';
+    tally.set(title, (tally.get(title) ?? 0) + 1);
+  }
+  const titles = [...Object.values(PROFILE_TITLE), 'Extension', 'Other'];
+  sections.push({
+    id: 'profiles',
+    rows: titles.flatMap((title) => {
+      const value = tally.get(title);
+      const cell: Cell = { kind: 'number', value: value ?? 0 };
+      return value === undefined ? [] : [{ key: title, cell }];
+    }),
+  });
+  return sections;
+}
+
+function listOf(value: Json | undefined): JsonObject[] {
+  return Array.isArray(value) ? value.filter(isJsonObject) : [];
+}
