@@ -1,0 +1,272 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:CreationInfo0",
+      "created": "2026-12-09T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/zephyr-shape/agent/zspdx"
+      ],
+      "createdUsing": [
+        "https://example.org/spdx/zephyr-shape/tool/zephyr-sdk"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/zephyr-shape/agent/vendor",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Example Vendor"
+    },
+    {
+      "type": "Tool",
+      "spdxId": "https://example.org/spdx/zephyr-shape/tool/zephyr-sdk",
+      "creationInfo": "_:CreationInfo0",
+      "name": "zephyr-sdk 0.16"
+    },
+    {
+      "type": "SoftwareAgent",
+      "spdxId": "https://example.org/spdx/zephyr-shape/agent/zspdx",
+      "creationInfo": "_:CreationInfo0",
+      "name": "zspdx"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/zephyr-shape/license/Apache-2.0",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Apache-2.0",
+      "simplelicensing_licenseExpression": "Apache-2.0",
+      "simplelicensing_licenseListVersion": "3.24.0"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/zephyr-shape/document",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Zephyr-shaped app document",
+      "profileConformance": ["core", "software", "build", "simpleLicensing"],
+      "rootElement": ["https://example.org/spdx/zephyr-shape/sbom"]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/zephyr-shape/sbom",
+      "creationInfo": "_:CreationInfo0",
+      "name": "app SBOM",
+      "profileConformance": ["core", "software", "build", "simpleLicensing"],
+      "rootElement": ["https://example.org/spdx/zephyr-shape/package/app"],
+      "software_sbomType": ["analyzed"]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/zephyr-shape/package/app",
+      "creationInfo": "_:CreationInfo0",
+      "name": "app",
+      "software_packageVersion": "1.0.0",
+      "software_primaryPurpose": "application",
+      "suppliedBy": "https://example.org/spdx/zephyr-shape/agent/vendor",
+      "software_copyrightText": "Copyright (c) 2026 Example Vendor"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/zephyr-shape/package/module",
+      "creationInfo": "_:CreationInfo0",
+      "name": "hal-module",
+      "software_packageVersion": "2.0.0",
+      "software_primaryPurpose": "library"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/zephyr-shape/file/main.c",
+      "creationInfo": "_:CreationInfo0",
+      "name": "src/main.c",
+      "software_fileKind": "file",
+      "software_copyrightText": "Copyright (c) 2026 Example Vendor",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:generic/app@1.0.0#src/main.c"
+        },
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cpe23",
+          "identifier": "cpe:2.3:a:example:app:1.0.0:*:*:*:*:*:*:*"
+        }
+      ],
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "type": "Hash",
+          "algorithm": "sha512",
+          "hashValue": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "type": "Hash",
+          "algorithm": "sha1",
+          "hashValue": "cccccccccccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/zephyr-shape/file/lib.c",
+      "creationInfo": "_:CreationInfo0",
+      "name": "src/lib.c",
+      "software_fileKind": "file"
+    },
+    {
+      "type": "build_Build",
+      "spdxId": "https://example.org/spdx/zephyr-shape/build/app",
+      "creationInfo": "_:CreationInfo0",
+      "name": "app build",
+      "build_buildType": "https://zephyrproject.org/buildType/application",
+      "build_buildId": "app-1",
+      "build_buildStartTime": "2026-12-09T00:00:00Z",
+      "build_buildEndTime": "2026-12-09T00:10:00Z",
+      "build_configSourceEntrypoint": ["app/prj.conf"],
+      "build_parameter": [
+        {
+          "type": "DictionaryEntry",
+          "key": "BOARD",
+          "value": "qemu_x86"
+        }
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/describes",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/document",
+      "to": ["https://example.org/spdx/zephyr-shape/package/app"],
+      "relationshipType": "describes"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/contains-app",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/file/main.c"],
+      "relationshipType": "contains"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/contains-lib",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/file/lib.c"],
+      "relationshipType": "contains"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/depends",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/package/module"],
+      "relationshipType": "dependsOn"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/concluded",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/file/main.c",
+      "to": ["https://example.org/spdx/zephyr-shape/license/Apache-2.0"],
+      "relationshipType": "hasConcludedLicense"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/declared",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/license/Apache-2.0"],
+      "relationshipType": "hasDeclaredLicense"
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/dist",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/build/app",
+      "to": ["https://example.org/spdx/zephyr-shape/package/app"],
+      "relationshipType": "hasDistributionArtifact",
+      "scope": "build"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/dynamic",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/file/main.c",
+      "to": ["https://example.org/spdx/zephyr-shape/file/lib.c"],
+      "relationshipType": "hasDynamicLink"
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/input",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/build/app",
+      "to": ["https://example.org/spdx/zephyr-shape/file/main.c"],
+      "relationshipType": "hasInput",
+      "scope": "build"
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/output",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/build/app",
+      "to": ["https://example.org/spdx/zephyr-shape/package/app"],
+      "relationshipType": "hasOutput",
+      "scope": "build"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/prerequisite",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/package/module"],
+      "relationshipType": "hasPrerequisite"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/static",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/file/main.c",
+      "to": ["https://example.org/spdx/zephyr-shape/file/lib.c"],
+      "relationshipType": "hasStaticLink"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/variant",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/package/module"],
+      "relationshipType": "hasVariant"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/other",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/module",
+      "to": ["https://example.org/spdx/zephyr-shape/package/app"],
+      "relationshipType": "other"
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/tool",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/build/app",
+      "to": ["https://example.org/spdx/zephyr-shape/tool/zephyr-sdk"],
+      "relationshipType": "usesTool",
+      "scope": "build"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/zephyr-shape/rel/generated-from",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/zephyr-shape/package/app",
+      "to": ["https://example.org/spdx/zephyr-shape/file/main.c"],
+      "relationshipType": "generatedFrom"
+    }
+  ]
+}

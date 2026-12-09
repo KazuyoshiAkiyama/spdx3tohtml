@@ -6,3 +6,4 @@ dist/
 .grok-resume-prompt.md
 coverage/
 *.tsbuildinfo
+fixtures/external/

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import cytoscape from 'cytoscape';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { cytoscapeElements, FAMILY_COLOR } from '../src/model/presentation.ts';
-import { HIERARCHY_RANK_DIR, layoutElements } from '../src/app/graph.ts';
+import { collapsesOnOpen, HIERARCHY_RANK_DIR, layoutElements } from '../src/app/graph.ts';
 import { GRAPH_STYLE } from '../src/app/graph-style.ts';
 import { fixture, repoPath } from './fixture.ts';
 
@@ -37,6 +37,11 @@ describe('graph labels', () => {
     const css = readFileSync(repoPath('src/app/style.css'), 'utf8');
     assert.match(css, /\.graph-popup dd \{[^}]*text-overflow: ellipsis;/s);
     assert.match(css, /\.graph-popup dd:focus \{[^}]*white-space: normal;/s);
+    const graph = zIndexOf(css, '#graph');
+    const legend = zIndexOf(css, '.legend-host');
+    const popup = zIndexOf(css, '.popup-host');
+    assert.ok(graph < legend);
+    assert.ok(legend < popup);
   });
 });
 
@@ -103,7 +108,44 @@ describe('graph layout', () => {
     });
     cy.destroy();
   });
+
+  it('keeps compound parents when the radial layout runs', () => {
+    const cy = cytoscape({
+      headless: true,
+      style: GRAPH_STYLE,
+      elements: [
+        { data: { id: 'p', label: 'p', index: 0, degree: 2, color: '#4d5560', size: 44, shape: 'round-rectangle' } },
+        { data: { id: 'c1', label: 'c1', parent: 'p', index: 1, degree: 1, color: '#4d5560', size: 24, shape: 'rectangle' } },
+        { data: { id: 'c2', label: 'c2', parent: 'p', index: 2, degree: 1, color: '#4d5560', size: 24, shape: 'rectangle' } },
+        { data: { id: 'e', source: 'c1', target: 'c2', label: 'dependsOn', index: 3, kind: 'structure', color: '#1f4b99' } },
+      ],
+    });
+    layoutElements(cy, 'concentric');
+    for (const id of ['p', 'c1', 'c2']) {
+      const position = cy.getElementById(id).position();
+      assert.ok(Number.isFinite(position.x), id);
+      assert.ok(Number.isFinite(position.y), id);
+    }
+    assert.deepEqual(cy.getElementById('c1').parent().map((node) => node.id()), ['p']);
+    assert.deepEqual(cy.getElementById('c2').parent().map((node) => node.id()), ['p']);
+    cy.destroy();
+  });
+
+  it('collapses a large compound and leaves a small graph open', () => {
+    assert.equal(collapsesOnOpen(151, 9), true);
+    assert.equal(collapsesOnOpen(151, 8), false);
+    assert.equal(collapsesOnOpen(150, 40), false);
+  });
 });
+
+function zIndexOf(css: string, selector: string): number {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const block = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+  assert.ok(block?.[1], selector);
+  const zIndex = /z-index:\s*(\d+)/.exec(block[1]);
+  assert.ok(zIndex?.[1], selector);
+  return Number(zIndex[1]);
+}
 
 function styleOf(selector: string): Record<string, unknown> {
   const found = GRAPH_STYLE.find((entry) => entry.selector === selector);

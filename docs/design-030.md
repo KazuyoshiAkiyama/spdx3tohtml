@@ -2,9 +2,9 @@
 
 spdx3tohtml 0.3.0 has two graph modes, and both of them view and edit one document. The human view is the default. It is the curated reading of the document: the hierarchy, the shapes, the colors, the property card, drill-down, Boxes, and bulk relationships. The pure graph view is the second mode. It draws the document as stored, with no nesting and no omitted element.
 
-A switch keeps the document, the edits, and the selection when that object is still drawn. An edit made in one mode is in the document, so the other mode shows it. Search and the type filter apply in both modes. A match keeps the matched elements and both ends of each Relationship that touches a match, and the pure view also keeps that Relationship element.
+A switch keeps the document, the edits, and the selection when that object is still drawn. An external terminal selected in the pure overview is absent from the human overview, so that switch clears the selection and closes the card. An edit made in one mode is in the document, so the other mode shows it. Search and the type filter apply in both modes. A match keeps the matched elements and both ends of each Relationship that touches a match, and the pure view also keeps that Relationship element.
 
-Boxes stay off until the person turns them on, and only the human view's hierarchy draws them.
+Boxes stay off until the person turns them on. The human view draws them under the hierarchy layout and under the radial layout. The pure graph view and drill-down leave the graph flat, disable the checkbox, and keep the checked state.
 
 ## Modes
 
@@ -12,7 +12,7 @@ Relationship elements are a large part of the bundled documents: 4 of 15 element
 
 | | Human view | Pure graph view |
 | --- | --- | --- |
-| Element set | Every element that is not a Relationship. | Every element, including each Relationship and each CreationInfo. |
+| Element set | Every element whose type is not `Relationship` and does not end with `Relationship`. A lifecycle-scoped relationship and a security assessment relationship are edges here. | Every element, including each Relationship and each CreationInfo. |
 | Edge derivation | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property is an edge only from an SpdxDocument. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. |
 | External ids | An id with no element is omitted as a node. The property card shows the raw id. | An id with no element is a terminal ellipse. It is not a document object, so the inspector does not edit it. |
 | Layout | Hierarchy (`dagre`, left to right) or radial (`concentric`). | The same two layouts. Hierarchy is the one that keeps `from`, the Relationship, and `to` in that left-to-right order. |
@@ -28,13 +28,13 @@ The sections below define the human view. The pure view uses the same colors, th
 
 ## Boxed mode
 
-Boxed mode is a checkbox in the graph toolbar. It starts unchecked. The hierarchy layout is the only layout that draws boxes. Radial layout disables the checkbox and draws the graph flat. Returning to the hierarchy enables the checkbox and restores the previous choice. The pure graph view disables the checkbox the same way.
+Boxed mode is a checkbox in the graph toolbar. It starts unchecked. The human view draws boxes for both layouts. The pure graph view and drill-down disable the checkbox and draw the graph flat, and the checked state stays so that returning to the human overview shows the same choice.
 
-Only a `contains` relationship can become nesting. Every other relationship type stays an edge in both modes. A `creationInfo` property never becomes a parent.
+Only a `contains` relationship can become nesting. `hasInput`, `hasOutput`, and every other relationship type stay edges. A `creationInfo` property never becomes a parent.
 
 The builder walks `contains` edges in document order. The first container of an element becomes its parent. A later `contains` to that same element stays a normal edge. A `contains` that would make a cycle stays a normal edge. A `contains` from an element to itself stays an edge.
 
-The edge that became a parent link is not also drawn. Edges that stayed edges keep the per-type color from the table below.
+The edge that became a parent link is not also drawn. Edges that stayed edges keep the color of their relationship type.
 
 A collapsed box uses cytoscape-expand-collapse. Collapsing a box removes its children and moves each edge that touched a child onto the box with `edge.move`. That path does not merge edges. The extension's separate edge-merge API is not called, so two types do not become one proxy, and each edge keeps `data(color)`.
 
@@ -42,7 +42,13 @@ The collapse cue is drawn by the extension. The cue canvas does not receive poin
 
 When the rendered graph has more than 150 nodes, a box with more than eight children starts collapsed. Otherwise every box starts expanded. The count is the rendered graph, not the raw document. A filter can hide most of a large document, and collapsing that small remainder would hide a graph the person can already read. This replaces the draft's "document has more than 150 nodes" with the rendered count. The 0.2.0 code used the same rendered count.
 
-Layout in boxed mode is dagre, left to right, over the visible elements. Children of a compound are laid out on their own, then the top level is laid out. A collapsed box is a leaf. The SpdxDocument stays at the top left of its rank.
+For example, a build that contains thousands of files opens as one collapsed box once the rendered graph passes 150 nodes and the box holds more than eight files. A build that only names those files through `hasInput` or `hasOutput` stays a separate hexagon.
+
+A boxed hierarchy lays the children of each compound out on their own, then lays the top level out with dagre, left to right. A collapsed box is a leaf of that layout. The SpdxDocument stays at the top left of its rank. A boxed radial layout uses that same split and then the concentric layout, and it leaves the SpdxDocument where that layout places it.
+
+## Overlay order
+
+The graph pane has a fixed stacking order. The graph canvases and the expand-collapse cue sit inside `#graph`, which is `position: relative` at `z-index: 0`, so the cue stays under the other graph overlays. The legend is `z-index: 2`. The property card is `z-index: 4`. The bulk dialog and the two create dialogs are native `dialog` elements, and the browser top layer places them above the card. The toolbar, which holds the mode switch, Back, and the Boxes checkbox, is in normal flow.
 
 ## Popup
 
@@ -51,11 +57,17 @@ The card opens for a selected node. It scrolls inside a maximum height. The acti
 The card is read from the header down to the actions.
 
 1. Header. The title is `name` when that string is non-empty. Otherwise it is a shortened `spdxId` or `@id`: the id itself when it is at most 28 characters, otherwise the first 12 characters, an ellipsis, and the last 8. The type badge is the element's type and a swatch of its type color.
-2. Core fields that are present, in this order: `spdxId`; version (`software_packageVersion`, then `versionInfo` if that key is also present); supplier (`suppliedBy`, otherwise `supplier`); download location (`software_downloadLocation`, then `downloadLocation`); licenses; copyright (`software_copyrightText`, then `copyrightText`); checksums; external identifiers.
+2. Core fields that are present. The first keys, in order, are `spdxId`; version (`software_packageVersion`, then `versionInfo` when that key is also present); supplier (`suppliedBy`, otherwise `supplier`); download location (`software_downloadLocation`, then `downloadLocation`); licenses; copyright (`software_copyrightText`, then `copyrightText`); checksums; external identifiers. Profile fields that are present follow those keys, in the fixed order below.
 3. Creation summary when `creationInfo` names an element: `created`, then `createdBy` resolved to agent names. When the id is not in the document, the row shows the raw id.
 4. Relationship counts for this element. Outgoing and incoming are separate. The text is `contains → 12` or `← dependsOn 3`. Only types with a count are listed, in document order of first appearance.
 5. Every remaining property, in the object's key order. A nested value is compact JSON. The full text is the `title` of the value.
 6. Actions: drill-down, edit, and close. Edit moves focus to the first field in the detail inspector.
+
+After that sequence, each present profile field is a core line. The keys cover relationship identity (`relationshipType`, `from`, `to`, `scope`, `completeness`), creation (`specVersion`, `created`, `createdBy`), SBOM and file identity, snippet range, license expression text, the identifying AI and dataset fields, build id, type, times, config, and parameters, and the security assessment fields, including score, severity, and vector. An empty value is omitted. `from`, `to`, `createdBy`, `security_assessedElement`, and `software_snippetFromFile` resolve to element names, and the title keeps the raw id. `build_parameter` is one line per dictionary entry, written `key: value`. A list of scalars is joined with commas, so `software_sbomType` shows `analyzed` when the value is `["analyzed"]`.
+
+`software_packageUrl` and `software_primaryPurpose` stay in the remaining-property list, which keeps the minimum-elements card on its existing keys.
+
+A relationship subclass is an edge in the human view and a node in the pure view. That includes `LifecycleScopedRelationship` and each security assessment relationship. The card of an ordinary element still counts that relationship. Selecting the relationship from the table fills the inspector and leaves the card closed, because the human canvas has no node for it. A tap on that node in the pure view opens the card, and the core lines include the type, the ends, the scope, and any assessment score. In the overview, switching from the pure view to the human view while that relationship is selected keeps the selection on its edge and closes the card, while drill-down still draws the relationship as the center node and leaves the card open.
 
 A license row comes from a Relationship whose `from` includes this element and whose type is `hasConcludedLicense` or `hasDeclaredLicense`. Concluded rows come first. When `to` is an element, the visible text is that element's name, and the `title` is the raw id. When `to` is not in the document, the visible text is the raw id. Drill-down in the human view does not invent a node for that external id.
 
@@ -83,26 +95,24 @@ The new objects are ordinary Relationship elements. They use the same creator as
 
 ## Edge colors
 
-Color is the signal. A provenance type stays dashed and keeps its type color. A type with no entry uses `#607089`.
+Color is the signal. Every `relationshipType` value in SPDX 3.0.1 has its own color. That enumeration has 59 values. The map also colors the draft aliases `dependedOnBy`, `generatedBy`, `describedBy`, and `otherRelationship`, the `creationInfo` property edge, and `generatedFrom`. A type with no entry uses `#607089`. The legend lists only the types on the edges of the current canvas.
 
-| Type | Color | Note |
-| --- | --- | --- |
-| contains | `#2a9d8f` | Also the nesting edge, when it stays an edge. |
-| dependsOn | `#1f4b99` | In the schema. |
-| dependedOnBy | `#6d8fd4` | Not a schema value. Kept because the draft named it. |
-| generates | `#c44536` | In the AGL fixture. |
-| generatedBy | `#e07a5f` | Not a schema value. Kept because the draft named it. |
-| hasConcludedLicense | `#8a6a12` | |
-| hasDeclaredLicense | `#c4a35a` | In the AGL fixture. |
-| describes | `#5c3d8f` | |
-| describedBy | `#9b7ec4` | Not a schema value. Kept because the draft named it. |
-| creationInfo | `#0e7490` | A property edge, not one of the 57 types. |
-| other | `#7c5c3a` | The schema value. The draft said `otherRelationship`. |
-| otherRelationship | `#7c5c3a` | Alias of `other`, so the draft name still maps. |
-| hasOutput | `#b4537a` | In the AGL fixture. |
-| availableFrom | `#3d6b4f` | In example 13. |
+`generatedFrom` is absent from the 3.0.1 enumeration. For example, Zephyr emits it, the map colors it `#a33b2c`, and `fixtures/zephyr-shape.spdx.json` includes one such relationship. Schema validation of that file fails on that `relationshipType`, and the other messages are the schema's echo of the same object and of the document that contains it.
 
-The other schema types use the neutral color. The legend lists only the types on the edges of the current canvas.
+`other` and `otherRelationship` share `#7c5c3a`, because the second name is the draft alias of the first. Every other pair of colors differs. `dependsOn` is `#1f4b99` and `dependedOnBy` is `#6d8fd4`. `generates` is `#c44536`, `generatedBy` is `#e07a5f`, and `generatedFrom` is `#a33b2c`. `describes` is `#5c3d8f` and `describedBy` is `#9b7ec4`.
+
+The hex value of each type is the `EDGE_COLOR` table in `src/model/presentation.ts`. The colors fall into these groups.
+
+- Containment, in greens: `contains`, `hasAddedFile`, `hasDeletedFile`, `hasDataFile`, `hasOptionalComponent`, `expandsTo`.
+- Dependency, in blues: `dependsOn`, `dependedOnBy`, `hasOptionalDependency`, `hasProvidedDependency`, `hasDependencyManifest`, `hasPrerequisite`, `hasStaticLink`, `hasDynamicLink`, `hasVariant`, `hasHost`.
+- Generation and build, in reds: `generates`, `generatedBy`, `generatedFrom`, `hasOutput`, `hasInput`, `hasDistributionArtifact`, `serializedInArtifact`, `availableFrom`, `configures`.
+- Licensing, in the two golds named above: `hasConcludedLicense`, `hasDeclaredLicense`.
+- Description, in the two purples named above: `describes`, `describedBy`.
+- Authorship and publication, in browns: `creationInfo`, `other`, `otherRelationship`, `amendedBy`, `ancestorOf`, `descendantOf`, `copiedTo`, `coordinatedBy`, `delegatedTo`, `invokedBy`, `modifiedBy`, `packagedBy`, `publishedBy`, `republishedBy`, `reportedBy`, `usesTool`, `patchedBy`, `fixedBy`, `fixedIn`, `foundBy`.
+- Vulnerability assessment, in reds: `affects`, `doesNotAffect`, `hasAssessmentFor`, `hasAssociatedVulnerability`, `exploitCreatedBy`, `underInvestigationFor`.
+- Documentation and tests, in purples: `hasDocumentation`, `hasEvidence`, `hasExample`, `hasMetadata`, `hasRequirement`, `hasSpecification`, `hasTest`, `hasTestCase`, `testedOn`, `trainedOn`.
+
+A provenance type stays dashed and keeps its type color. The dashed set is authorship, publication, amendment, ancestry, generation, and tool use: `amendedBy`, `ancestorOf`, `copiedTo`, `coordinatedBy`, `creationInfo`, `delegatedTo`, `descendantOf`, `exploitCreatedBy`, `fixedBy`, `fixedIn`, `foundBy`, `generatedBy`, `generatedFrom`, `generates`, `invokedBy`, `modifiedBy`, `packagedBy`, `patchedBy`, `publishedBy`, `reportedBy`, `republishedBy`, and `usesTool`. `hasInput` stays a solid generation edge. `exploitCreatedBy` is dashed and uses the vulnerability color.
 
 `creationInfo` is not an edge from every element in the human view. The dossier counts that property on 14 of 15 elements in example 13 and on 20 of 22 elements in the AGL file. An edge from each of them would be most of the graph, and it would erase the left-to-right reading order. Correction 8 asked for that edge on every node. This design departs from that correction.
 
@@ -110,19 +120,31 @@ The human view draws one provenance edge, from the SpdxDocument to the CreationI
 
 ## Node shapes
 
-The type color and the degree scaling stay. Shape carries the tier. Size grows with degree inside the band. A primary node at degree 0 is still larger than a file at degree 10, and a file at degree 0 is still larger than CreationInfo at degree 10.
+The type color and the degree scaling stay. Shape carries the tier. Size grows with degree inside the band, and degree is clamped from 0 to 10. A primary node at degree 0 is larger than a build at degree 0, a build at degree 0 is larger than a file at degree 10, and a file at degree 0 is larger than a relationship node at degree 0, which is larger than CreationInfo at degree 10. An agent, a license, a file, and a record share the 24–40 band, so a Person and a file of the same degree are the same size.
 
-| Tier | Types | Shape | Size |
+Family and tier are read from the bundled schema `schema/spdx-json-schema-3.0.1.json`. A class is each `$defs` entry whose key ends in `_props`. SPDX 3.0.1 has 90 of those classes. The set includes abstract classes such as `Element` and vocabulary classes such as `HashAlgorithm`. The profile is the prefix before the first underscore, and a core class has no underscore.
+
+The family of a profile class is the family of that profile. Software is `#2f6f4e`, security is `#8f2d2d`, both licensing profiles are `#8a6a12`, ai is `#7c3a6b`, dataset is `#0f6f8a`, build is `#b45309`, extension is `#3f4a3c`, and core is `#4d5560`. `Agent` and `Tool` are the agent family `#1f4b99`, and `SpdxDocument` is the document family `#5c3d8f`. `CreationInfo` stays in the core family. A name that is not in the inventory, and a prefix outside these profiles, is the other family `#607089`.
+
+The tier walks the parent chain and keeps the first anchor it finds. `software_Package`, `Bom`, and `SpdxDocument` are primary, so `software_Sbom`, `ai_AIPackage`, and `dataset_DatasetPackage` are round rectangles. SPDX 3.0.1 names those packages `ai_AIPackage` and `dataset_DatasetPackage`. `software_File` and `software_Snippet` are files, `Agent` and `Tool` are agents, `CreationInfo` is the creation diamond, and `Relationship` is the relationship tier, so a lifecycle-scoped relationship and a security assessment relationship are rhomboids. `build_Build` is a hexagon.
+
+A class with no anchor uses the profile default. Both licensing profiles are tags, and the build profile is a hexagon. Software, security, ai, dataset, extension, and core are record ellipses, so `security_Vulnerability` is a security-colored ellipse. An unknown type is a record ellipse.
+
+When `type` lists more than one class, classification uses every listed string. A name that is not in the inventory is ignored when another listed name is in the inventory. A listed class that is an ancestor of another listed class is dropped. For example, `software_File` wins over `Element` and `Artifact`. When neither of two remaining classes is an ancestor of the other, the more specific profile wins, in this order: ai, dataset, build, security, expanded licensing, simple licensing, software, extension, then core. For instance, `ai_AIPackage` wins over `software_Package`, and the same rank breaks a tie by the English sort of the class name.
+
+| Tier | Shape | Size | Classes |
 | --- | --- | --- | --- |
-| Primary | `SpdxDocument`, `software_Package` | round-rectangle | 44–64 |
-| File | `software_File` | rectangle | 24–40 |
-| License | `simplelicensing_`, `expandedlicensing_`, or a type containing "license" | tag | 24–40 |
-| Agent | `Person`, `Organization`, `Tool`, or a name ending in `Agent` | ellipse | 24–40 |
-| Creation | `CreationInfo` | diamond | 14–20 |
-| Other | Everything else, including `software_Sbom` and an external id | ellipse | 24–40 |
+| Primary | round-rectangle | 44–64 | `SpdxDocument`, `software_Package`, `Bom`, and subclasses such as `software_Sbom` |
+| File | rectangle | 24–40 | `software_File`, `software_Snippet` |
+| License | tag | 24–40 | simple licensing and expanded licensing |
+| Agent | ellipse | 24–40 | `Agent`, `Tool`, and their subclasses |
+| Creation | diamond | 14–20 | `CreationInfo` |
+| Build | hexagon | 42–58 | `build_Build`, and the build profile when it has no earlier anchor |
+| Relationship | rhomboid | 22–32 | `Relationship` and its subclasses |
+| Record | ellipse | 24–40 | the record default, and any unknown name |
 
-`Tool` is an agent ellipse. The draft named Person, Organization, and SoftwareAgent. The existing type colors already treat `Tool` as an agent, and the AGL document contains one.
+`Tool` is an agent ellipse. The draft named Person, Organization, and SoftwareAgent. The AGL document contains a Tool, and the schema places `Tool` under `Element` rather than under `Agent`, so the anchor names `Tool` itself.
 
-On `fixtures/minimum-elements.spdx.json`, `enriched-app` and `enriched-lib` are round rectangles, and `src/main.c` and `src/util.c` are rectangles. Apache-2.0 and MIT are tags. Example Maintainer, Example Supplier Inc., and example-sbom-generator 1.0 are ellipses, and CreationInfo is the small diamond. The `software_Sbom` element stays an ellipse of the other band.
+On `fixtures/minimum-elements.spdx.json`, `enriched-app` and `enriched-lib` are round rectangles, and `src/main.c` and `src/util.c` are rectangles. Apache-2.0 and MIT are tags. Example Maintainer, Example Supplier Inc., and example-sbom-generator 1.0 are ellipses, and CreationInfo is the small diamond. The `software_Sbom` element is a round rectangle in the software color, because `Bom` is a primary anchor.
 
 Labels keep the light halo in the normal, faded, selected, parent, and collapsed states.

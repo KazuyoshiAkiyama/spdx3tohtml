@@ -15,3 +15,11 @@ The file was fetched from this URL.
 ```text
 https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json
 ```
+
+## License and attribution for the sample data
+
+The AGL sample document is data published by the Automotive Grade Linux project as part of its Yocto build output. It is NOT covered by this software's MIT License. Rights in the sample data remain with the original rights holders, and the licenses of the software files the document describes are the ones recorded inside the document itself.
+
+The generated HTML files under `examples/` embed the sample document in full (that is the point of the tool: one self-contained file). Anyone redistributing those example files is redistributing the sample data under its original terms, with this attribution: SPDX 3 sample data from Automotive Grade Linux, master snapshot `2026-12-08-b3947` (qemux86-64), fetched from the URL above.
+
+`scripts/fetch-samples.mjs` downloads a fresh copy of the AGL package document into `fixtures/external/`, which is git-ignored. The tests and the examples keep using the committed copy at `fixtures/agl-base-files.spdx.json`. The other committed fixtures are the official SPDX example and synthetic documents written for this project, including `fixtures/zephyr-shape.spdx.json`.

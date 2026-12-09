@@ -43,11 +43,11 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node. Boxes nest an element under the first container that contains it, and only the hierarchy in the human view draws those boxes.
+In the graph, drag a node to move it, use the wheel to zoom, and drag the background to pan. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node. Boxes nest an element under the first container that contains it. The human view draws those boxes under either layout. The pure graph view and drill-down leave the graph flat.
 
 Edge labels appear for the selection. A selected node opens a property card with the name, the type, the core fields, and the relationship counts. Drill-down replaces the graph with that element's neighbors, and back returns to the previous layout. Box select lets a drag choose several nodes, and Relate adds one relationship from each of them to a chosen target.
 
-The SpdxDocument element and a software package are the largest round rectangles. A file is a rectangle. A license element is a tag, an agent is an ellipse, and CreationInfo is the smallest diamond. Each relationship type has its own edge color, and a legend lists the types in the current view. The SpdxDocument's `creationInfo` is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
+The SpdxDocument element, a software package, and an SBOM are the largest round rectangles. A file is a rectangle, a license element is a tag, an agent is an ellipse, a build is a hexagon, and CreationInfo is the smallest diamond. In the pure graph view a relationship element is a rhomboid. Every SPDX 3.0.1 relationship type has its own edge color, and a legend lists the types in the current view. The SpdxDocument's `creationInfo` is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
 
 Click a table heading to switch that column between ascending and descending order. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
 

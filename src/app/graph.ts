@@ -9,6 +9,10 @@ cytoscape.use(expandCollapse);
 
 const LARGE_GRAPH = 150;
 const LARGE_COMPOUND = 8;
+
+export function collapsesOnOpen(renderedNodes: number, childCount: number): boolean {
+  return renderedNodes > LARGE_GRAPH && childCount > LARGE_COMPOUND;
+}
 const VIEWPORT_PADDING = 28;
 
 export const HIERARCHY_RANK_DIR = 'LR';
@@ -143,7 +147,7 @@ export function attachCytoscape(
 
 export function layoutElements(cy: cytoscape.Core, layout: string): void {
   if (layout === 'detail') layoutDetail(cy);
-  else if (layout === 'concentric') cy.layout({ name: 'concentric', fit: false, animate: false, padding: 0 }).run();
+  else if (layout === 'concentric') layoutRadial(cy);
   else layoutHierarchy(cy);
   anchorTopLeft(cy);
 }
@@ -174,13 +178,21 @@ function layoutDetail(cy: cytoscape.Core): void {
 }
 
 function layoutHierarchy(cy: cytoscape.Core): void {
-  const parents = cy.nodes(':parent').toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
-  for (const parent of parents) layoutGroup(cy, parent.children());
-  layoutGroup(cy, cy.nodes().orphans());
+  layoutCompounds(cy, 'dagre');
   raiseDocument(cy.nodes());
 }
 
-function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): void {
+function layoutRadial(cy: cytoscape.Core): void {
+  layoutCompounds(cy, 'concentric');
+}
+
+function layoutCompounds(cy: cytoscape.Core, layout: 'dagre' | 'concentric'): void {
+  const parents = cy.nodes(':parent').toArray().sort((left, right) => right.ancestors().length - left.ancestors().length);
+  for (const parent of parents) layoutGroup(cy, parent.children(), layout);
+  layoutGroup(cy, cy.nodes().orphans(), layout);
+}
+
+function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection, layout: 'dagre' | 'concentric'): void {
   if (members.empty()) return;
   const ids = new Set(members.map((node) => node.id()));
   const lifted = liftExternalParents(members, ids);
@@ -189,23 +201,34 @@ function layoutGroup(cy: cytoscape.Core, members: cytoscape.NodeCollection): voi
   const added = cy.add(temp);
   try {
     const eles = members.union(members.edgesWith(members)).union(added);
-    eles.layout({
-      name: 'dagre',
-      rankDir: HIERARCHY_RANK_DIR,
-      align: 'UL',
-      nodeSep: 32,
-      rankSep: 88,
-      edgeSep: 16,
-      fit: false,
-      animate: false,
-      padding: 0,
-      nodeDimensionsIncludeLabels: true,
-      sort: (left, right) => {
-        const byOrder = numericData(left, 'order') - numericData(right, 'order');
-        if (byOrder !== 0) return byOrder;
-        return numericData(left, 'index') - numericData(right, 'index');
-      },
-    }).run();
+    if (layout === 'concentric') {
+      eles.layout({
+        name: 'concentric',
+        fit: false,
+        animate: false,
+        padding: 0,
+        minNodeSpacing: 18,
+        spacingFactor: 1.15,
+      }).run();
+    } else {
+      eles.layout({
+        name: 'dagre',
+        rankDir: HIERARCHY_RANK_DIR,
+        align: 'UL',
+        nodeSep: 32,
+        rankSep: 88,
+        edgeSep: 16,
+        fit: false,
+        animate: false,
+        padding: 0,
+        nodeDimensionsIncludeLabels: true,
+        sort: (left, right) => {
+          const byOrder = numericData(left, 'order') - numericData(right, 'order');
+          if (byOrder !== 0) return byOrder;
+          return numericData(left, 'index') - numericData(right, 'index');
+        },
+      }).run();
+    }
   } finally {
     added.remove();
     restoreCompounds(cy, detached);
@@ -375,14 +398,15 @@ function anchorTopLeft(cy: cytoscape.Core): void {
 }
 
 function collapseLargeCompounds(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi): void {
-  if (cy.nodes().length <= LARGE_GRAPH) return;
+  const rendered = cy.nodes().length;
+  if (rendered <= LARGE_GRAPH) return;
   const ordered: cytoscape.NodeSingular[] = [];
   cy.nodes().forEach((node) => {
-    if (api.isCollapsible(node) && node.children().length > LARGE_COMPOUND) ordered.push(node);
+    if (api.isCollapsible(node) && collapsesOnOpen(rendered, node.children().length)) ordered.push(node);
   });
   ordered.sort((left, right) => right.ancestors().length - left.ancestors().length);
   for (const node of ordered) {
-    if (api.isCollapsible(node) && node.children().length > LARGE_COMPOUND) api.collapse(node);
+    if (api.isCollapsible(node) && collapsesOnOpen(rendered, node.children().length)) api.collapse(node);
   }
 }
 

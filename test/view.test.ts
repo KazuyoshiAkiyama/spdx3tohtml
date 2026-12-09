@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { graphOf, parseDocument } from '../src/model/document.ts';
+import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, repoPath } from './fixture.ts';
@@ -293,8 +294,8 @@ describe('graph controls', () => {
     radial.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
     assert.equal(seen.at(-1)?.layout, 'concentric');
-    assert.equal(seen.at(-1)?.flat, true);
-    assert.equal(boxed.disabled, true);
+    assert.equal(seen.at(-1)?.flat, false);
+    assert.equal(boxed.disabled, false);
     assert.equal(boxed.checked, true);
 
     search.value = '';
@@ -341,6 +342,8 @@ describe('graph controls', () => {
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
     const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
+    const bulkTypes = [...root.querySelectorAll('select[data-role="bulk-type"] option')].map((option) => option.textContent);
+    assert.deepEqual(bulkTypes, relationshipTypeValues());
     assert.equal(bulk.disabled, true);
     const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
@@ -373,6 +376,7 @@ describe('graph controls', () => {
     assert.deepEqual(created?.['to'], ['beta']);
     assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 1\. Skipped 0\./);
     assert.match(root.textContent ?? '', /dependsOn/);
+    assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]') !== null, true);
 
     bulk.dispatchEvent(domEvent(document, 'click'));
     const betaAgain = [...target.options].find((option) => option.title === 'beta');
@@ -381,6 +385,77 @@ describe('graph controls', () => {
     apply.dispatchEvent(domEvent(document, 'click'));
     assert.equal(graphOf(mounted.getDocument()).length, 4);
     assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 0\. Skipped 1\./);
+  });
+
+  it('closes a pure-view card that the human overview cannot draw as a node', () => {
+    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
+    const root = document.getElementById('app');
+    assert.ok(root);
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'alpha', spdxId: 'alpha' },
+        { type: 'software_Package', name: 'beta', spdxId: 'beta' },
+        { type: 'Relationship', name: 'link', spdxId: 'link', relationshipType: 'dependsOn', from: 'alpha', to: ['beta'] },
+        { type: 'Relationship', spdxId: 'ext', relationshipType: 'hasDeclaredLicense', from: 'alpha', to: ['http://external.example/mit'] },
+      ],
+    }));
+    const layouts: string[] = [];
+    let selectNode: ((index: number | null, origin: 'node' | 'edge' | 'canvas', externalId?: string) => void) | undefined;
+    mount({
+      root,
+      document: doc,
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      confirm: () => false,
+      attachGraph: (_container, _elements, layout, onSelect) => {
+        selectNode = onSelect;
+        layouts.push(layout);
+        return {
+          update(_next, nextLayout) {
+            layouts.push(nextLayout);
+          },
+          show() {},
+          setBoxSelect() {},
+          destroy() {},
+        };
+      },
+    });
+    const graph = graphOf(doc);
+    const link = graph.findIndex((obj) => obj['name'] === 'link');
+    const alpha = graph.findIndex((obj) => obj['name'] === 'alpha');
+    const graphView = root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement;
+    const humanView = root.querySelector('button[data-role="view-human"]') as HTMLButtonElement;
+    graphView.dispatchEvent(domEvent(document, 'click'));
+    assert.ok(selectNode);
+    selectNode(alpha, 'node');
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /alpha/);
+    humanView.dispatchEvent(domEvent(document, 'click'));
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /alpha/);
+
+    graphView.dispatchEvent(domEvent(document, 'click'));
+    selectNode(link, 'node');
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
+    humanView.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
+    assert.equal((root.querySelector('#inspector input[data-key="name"]') as HTMLInputElement).value, 'link');
+
+    graphView.dispatchEvent(domEvent(document, 'click'));
+    selectNode(link, 'node');
+    const drill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
+    drill.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(layouts.at(-1), 'detail');
+    humanView.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(layouts.at(-1), 'detail');
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
+
+    const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
+    back.dispatchEvent(domEvent(document, 'click'));
+    graphView.dispatchEvent(domEvent(document, 'click'));
+    selectNode(null, 'node', 'http://external.example/mit');
+    assert.match(root.querySelector('[data-role="popup-type"]')?.textContent ?? '', /external/);
+    humanView.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
+    assert.match(root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
   });
 });
 

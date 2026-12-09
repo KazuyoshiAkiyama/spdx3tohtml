@@ -1,8 +1,10 @@
+import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { objectMatches, visibleGraph, type Filter } from './query.ts';
 
-export type TypeFamily = 'software' | 'security' | 'license' | 'agent' | 'document' | 'other';
+export type { NodeTier, TypeFamily };
+export { nodeTier, primaryType, typeFamily };
 
 export const FAMILY_COLOR: Record<TypeFamily, string> = {
   software: '#2f6f4e',
@@ -10,16 +12,19 @@ export const FAMILY_COLOR: Record<TypeFamily, string> = {
   license: '#8a6a12',
   agent: '#1f4b99',
   document: '#5c3d8f',
-  other: '#4d5560',
+  ai: '#7c3a6b',
+  dataset: '#0f6f8a',
+  build: '#b45309',
+  extension: '#3f4a3c',
+  core: '#4d5560',
+  other: '#607089',
 };
 
 export type EdgeKind = 'structure' | 'provenance';
 
 export type DetailSide = 'in' | 'center' | 'out';
 
-export type NodeTier = 'primary' | 'file' | 'license' | 'agent' | 'creation' | 'other';
-
-export type NodeShape = 'round-rectangle' | 'rectangle' | 'tag' | 'ellipse' | 'diamond';
+export type NodeShape = 'round-rectangle' | 'rectangle' | 'tag' | 'ellipse' | 'diamond' | 'hexagon' | 'rhomboid';
 
 export interface CyNodeData {
   id: string;
@@ -50,30 +55,15 @@ export interface GraphElements {
   edges: { data: CyEdgeData }[];
 }
 
-export function typeFamily(type: string): TypeFamily {
-  if (type.startsWith('software_')) return 'software';
-  if (type.startsWith('security_')) return 'security';
-  if (isLicenseType(type)) return 'license';
-  if (isAgentType(type)) return 'agent';
-  if (type === 'SpdxDocument' || type.includes('Document')) return 'document';
-  return 'other';
-}
-
-function isLicenseType(type: string): boolean {
-  return type.startsWith('simplelicensing_') || type.startsWith('expandedlicensing_') || /license/i.test(type);
-}
-
-function isAgentType(type: string): boolean {
-  return type === 'Person' || type === 'Organization' || type === 'Tool' || type.endsWith('Agent');
-}
-
 const SHAPE_BY_TIER: Record<NodeTier, NodeShape> = {
   primary: 'round-rectangle',
   file: 'rectangle',
   license: 'tag',
   agent: 'ellipse',
   creation: 'diamond',
-  other: 'ellipse',
+  build: 'hexagon',
+  relationship: 'rhomboid',
+  record: 'ellipse',
 };
 
 const SIZE_BY_TIER: Record<NodeTier, { min: number; max: number }> = {
@@ -82,17 +72,10 @@ const SIZE_BY_TIER: Record<NodeTier, { min: number; max: number }> = {
   license: { min: 24, max: 40 },
   agent: { min: 24, max: 40 },
   creation: { min: 14, max: 20 },
-  other: { min: 24, max: 40 },
+  build: { min: 42, max: 58 },
+  relationship: { min: 22, max: 32 },
+  record: { min: 24, max: 40 },
 };
-
-export function nodeTier(type: string): NodeTier {
-  if (type === 'SpdxDocument' || type === 'software_Package') return 'primary';
-  if (type === 'software_File') return 'file';
-  if (isLicenseType(type)) return 'license';
-  if (isAgentType(type)) return 'agent';
-  if (type === 'CreationInfo') return 'creation';
-  return 'other';
-}
 
 export function nodeShape(type: string): NodeShape {
   return SHAPE_BY_TIER[nodeTier(type)];
@@ -108,10 +91,30 @@ export const DEFAULT_EDGE_COLOR = '#607089';
 
 export const EDGE_COLOR: Readonly<Record<string, string>> = {
   contains: '#2a9d8f',
+  hasAddedFile: '#1a6f64',
+  hasDeletedFile: '#4ec4b0',
+  hasDataFile: '#0e4f48',
+  hasOptionalComponent: '#7ed9c8',
+  expandsTo: '#2f8f7c',
   dependsOn: '#1f4b99',
   dependedOnBy: '#6d8fd4',
+  hasOptionalDependency: '#142f5e',
+  hasProvidedDependency: '#3e6cb8',
+  hasDependencyManifest: '#9bb6e0',
+  hasPrerequisite: '#2f62b5',
+  hasStaticLink: '#0b2454',
+  hasDynamicLink: '#5c84cc',
+  hasVariant: '#a8bde0',
+  hasHost: '#24508f',
   generates: '#c44536',
   generatedBy: '#e07a5f',
+  generatedFrom: '#a33b2c',
+  hasOutput: '#b4537a',
+  hasInput: '#7a2848',
+  hasDistributionArtifact: '#d98aaa',
+  serializedInArtifact: '#8e3a5c',
+  availableFrom: '#3d6b4f',
+  configures: '#d15a3a',
   hasConcludedLicense: '#8a6a12',
   hasDeclaredLicense: '#c4a35a',
   describes: '#5c3d8f',
@@ -119,8 +122,39 @@ export const EDGE_COLOR: Readonly<Record<string, string>> = {
   creationInfo: '#0e7490',
   other: '#7c5c3a',
   otherRelationship: '#7c5c3a',
-  hasOutput: '#b4537a',
-  availableFrom: '#3d6b4f',
+  amendedBy: '#5c3e28',
+  ancestorOf: '#8a6240',
+  descendantOf: '#c49662',
+  copiedTo: '#4e3428',
+  coordinatedBy: '#6e5344',
+  delegatedTo: '#a07858',
+  invokedBy: '#3f2e24',
+  modifiedBy: '#6a4b38',
+  packagedBy: '#8c6848',
+  publishedBy: '#b48a62',
+  republishedBy: '#d4b48a',
+  reportedBy: '#5a4034',
+  usesTool: '#2e261f',
+  patchedBy: '#7a5530',
+  fixedBy: '#9a7040',
+  fixedIn: '#c4a070',
+  foundBy: '#6b3830',
+  affects: '#9b1d3a',
+  doesNotAffect: '#d16b84',
+  hasAssessmentFor: '#6e1228',
+  hasAssociatedVulnerability: '#e89aab',
+  exploitCreatedBy: '#4c0e1c',
+  underInvestigationFor: '#b24a62',
+  hasDocumentation: '#3d2a6b',
+  hasEvidence: '#6a52a8',
+  hasExample: '#9480c8',
+  hasMetadata: '#2a1c4e',
+  hasRequirement: '#7d62b0',
+  hasSpecification: '#b6a4dc',
+  hasTest: '#241838',
+  hasTestCase: '#564484',
+  testedOn: '#8e7cb4',
+  trainedOn: '#46306e',
 };
 
 export function edgeColor(relationshipType: string): string {
@@ -563,6 +597,69 @@ function line(key: string, text: string, title = text): PopupLine {
   return { key, text, title };
 }
 
+const PROFILE_CORE_KEYS = [
+  'relationshipType',
+  'from',
+  'to',
+  'scope',
+  'completeness',
+  'specVersion',
+  'created',
+  'createdBy',
+  'software_sbomType',
+  'software_fileKind',
+  'contentType',
+  'software_snippetFromFile',
+  'software_byteRange',
+  'software_lineRange',
+  'simplelicensing_licenseExpression',
+  'simplelicensing_licenseListVersion',
+  'simplelicensing_licenseText',
+  'expandedlicensing_listVersionAdded',
+  'expandedlicensing_seeAlso',
+  'ai_typeOfModel',
+  'ai_domain',
+  'ai_safetyRiskAssessment',
+  'ai_autonomyType',
+  'ai_useSensitivePersonalInformation',
+  'dataset_datasetType',
+  'dataset_datasetSize',
+  'dataset_confidentialityLevel',
+  'dataset_datasetAvailability',
+  'dataset_intendedUse',
+  'dataset_hasSensitivePersonalInformation',
+  'build_buildId',
+  'build_buildType',
+  'build_buildStartTime',
+  'build_buildEndTime',
+  'build_configSourceUri',
+  'build_configSourceEntrypoint',
+  'build_parameter',
+  'security_publishedTime',
+  'security_modifiedTime',
+  'security_withdrawnTime',
+  'security_score',
+  'security_severity',
+  'security_vectorString',
+  'security_probability',
+  'security_percentile',
+  'security_catalogType',
+  'security_exploited',
+  'security_locator',
+  'security_decisionType',
+  'security_actionStatement',
+  'security_justificationType',
+  'security_assessedElement',
+] as const;
+
+const ID_CORE_KEYS = new Set([
+  'from',
+  'to',
+  'createdBy',
+  'security_assessedElement',
+  'software_snippetFromFile',
+]);
+
 function coreLines(doc: SpdxDocument, index: number, obj: JsonObject): PopupLine[] {
   const graph = graphOf(doc);
   const lines: PopupLine[] = [];
@@ -579,6 +676,65 @@ function coreLines(doc: SpdxDocument, index: number, obj: JsonObject): PopupLine
   lines.push(...checksumLines(obj, 'checksums'));
   lines.push(...identifierLines(obj, 'externalIdentifier'));
   lines.push(...identifierLines(obj, 'externalIdentifiers'));
+  for (const key of PROFILE_CORE_KEYS) pushCoreValue(lines, graph, obj, key);
+  return lines;
+}
+
+function pushCoreValue(lines: PopupLine[], graph: JsonObject[], obj: JsonObject, key: string): void {
+  const value = obj[key];
+  if (value === undefined || value === '') return;
+  if (key === 'build_parameter') {
+    lines.push(...dictionaryLines(obj, key));
+    return;
+  }
+  if (ID_CORE_KEYS.has(key)) {
+    pushIdList(lines, graph, key, value);
+    return;
+  }
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    lines.push(line(key, String(value)));
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return;
+    if (value.every((item) => typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean')) {
+      lines.push(line(key, value.map((item) => String(item)).join(', ')));
+      return;
+    }
+  }
+  const text = formatPopupValue(value);
+  lines.push(line(key, text, text));
+}
+
+function pushIdList(lines: PopupLine[], graph: JsonObject[], key: string, value: Json): void {
+  const ids = stringIds(value).filter((id) => id !== '');
+  if (ids.length === 0) return;
+  const names = ids.map((id) => resolveName(graph, id) ?? id);
+  const titles = ids.map((id) => {
+    const name = resolveName(graph, id);
+    return name && name !== id ? `${name} (${id})` : id;
+  });
+  lines.push(line(key, names.join(', '), titles.join(', ')));
+}
+
+function dictionaryLines(obj: JsonObject, key: string): PopupLine[] {
+  const value = obj[key];
+  if (!Array.isArray(value)) return [];
+  const lines: PopupLine[] = [];
+  for (const item of value) {
+    if (!isJsonObject(item)) {
+      lines.push(line(key, formatPopupValue(item)));
+      continue;
+    }
+    const entryKey = typeof item['key'] === 'string' ? item['key'] : '';
+    const entryValue = item['value'];
+    if (entryKey === '' || entryValue === undefined) {
+      lines.push(line(key, formatPopupValue(item)));
+      continue;
+    }
+    const text = `${entryKey}: ${formatPopupValue(entryValue)}`;
+    lines.push(line(key, text, text));
+  }
   return lines;
 }
 
@@ -962,12 +1118,4 @@ function dedupeEdges(edges: DetailLink[]): DetailLink[] {
   return result;
 }
 
-export function primaryType(obj: JsonObject): string {
-  const type = obj['type'];
-  if (typeof type === 'string') return type;
-  if (Array.isArray(type)) {
-    const first = type.find((item): item is string => typeof item === 'string');
-    if (first) return first;
-  }
-  return '';
-}
+

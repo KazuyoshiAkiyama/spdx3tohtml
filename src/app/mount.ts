@@ -332,11 +332,22 @@ export function mount(options: MountOptions): Mounted {
   function chooseCanvas(next: CanvasKind): void {
     if (state.canvas === next) return;
     state.canvas = next;
+    if (next === 'human' && state.detail === null) {
+      if (state.externalId !== null) {
+        state.externalId = null;
+        state.selected = null;
+        state.picked = [];
+        state.popup = false;
+      } else {
+        const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
+        if (obj !== undefined && isRelationship(obj)) state.popup = false;
+      }
+    }
     render();
   }
 
   function nestingNow(): Nesting {
-    if (state.canvas !== 'human' || state.detail !== null || state.layout !== 'dagre') return 'flat';
+    if (state.canvas !== 'human' || state.detail !== null) return 'flat';
     return state.boxed ? 'boxed' : 'flat';
   }
 
@@ -436,7 +447,7 @@ export function mount(options: MountOptions): Mounted {
       back.textContent = text(current, 'backToGraph', { name });
     }
     boxed.checked = state.boxed;
-    boxed.disabled = state.canvas !== 'human' || state.layout !== 'dagre' || state.detail !== null;
+    boxed.disabled = state.canvas !== 'human' || state.detail !== null;
     boxSelect.checked = state.boxSelect;
     viewHuman.setAttribute('aria-pressed', state.canvas === 'human' ? 'true' : 'false');
     viewGraph.setAttribute('aria-pressed', state.canvas === 'graph' ? 'true' : 'false');

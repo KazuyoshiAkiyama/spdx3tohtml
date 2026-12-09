@@ -131,7 +131,7 @@ describe('document node', () => {
     assert.equal(provenance[0]?.data.target, `n${infoIndex}`);
     assert.equal(provenance[0]?.data.kind, 'provenance');
     const infoNode = elements.nodes.find((node) => node.data.index === infoIndex);
-    assert.equal(infoNode?.data.color, FAMILY_COLOR.other);
+    assert.equal(infoNode?.data.color, FAMILY_COLOR.core);
     const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
     const packageIndex = graph.findIndex((obj) => obj['name'] === 'base-files');
     assert.equal(pure.edges.some((item) => item.data.label === 'creationInfo' && item.data.source === `n${packageIndex}`), true);
@@ -176,7 +176,14 @@ describe('edge and shape classification', () => {
     assert.equal(nodeShape('SoftwareAgent'), 'ellipse');
     assert.equal(nodeShape('Tool'), 'ellipse');
     assert.equal(nodeShape('CreationInfo'), 'diamond');
-    assert.equal(nodeShape('software_Sbom'), 'ellipse');
+    assert.equal(nodeShape('software_Sbom'), 'round-rectangle');
+    assert.equal(nodeShape('ai_AIPackage'), 'round-rectangle');
+    assert.equal(nodeShape('dataset_DatasetPackage'), 'round-rectangle');
+    assert.equal(nodeShape('software_Snippet'), 'rectangle');
+    assert.equal(nodeShape('build_Build'), 'hexagon');
+    assert.equal(nodeShape('Relationship'), 'rhomboid');
+    assert.ok(nodeSize('build_Build', 0) > nodeSize('software_File', 10));
+    assert.ok(nodeSize('SpdxDocument', 0) > nodeSize('build_Build', 0));
     assert.ok(nodeSize('SpdxDocument', 0) > nodeSize('software_File', 10));
     assert.ok(nodeSize('software_File', 0) > nodeSize('CreationInfo', 10));
     assert.ok(nodeSize('software_File', 10) > nodeSize('software_File', 0));
@@ -277,7 +284,7 @@ describe('minimum elements', () => {
     assert.equal(shapeOf.get('Example Maintainer'), 'ellipse');
     assert.equal(shapeOf.get('Example Supplier Inc.'), 'ellipse');
     assert.equal(shapeOf.get('example-sbom-generator 1.0'), 'ellipse');
-    assert.equal(shapeOf.get('enriched-app SBOM'), 'ellipse');
+    assert.equal(shapeOf.get('enriched-app SBOM'), 'round-rectangle');
     assert.equal(shapeOf.get('_:CreationInfo0'), 'diamond');
     assert.ok((sizeOf.get('enriched-app') ?? 0) > (sizeOf.get('src/main.c') ?? 0));
     assert.ok((sizeOf.get('src/main.c') ?? 0) > (sizeOf.get('_:CreationInfo0') ?? 0));
@@ -468,6 +475,10 @@ describe('typeFamily', () => {
     assert.equal(typeFamily('Person'), 'agent');
     assert.equal(typeFamily('Tool'), 'agent');
     assert.equal(typeFamily('SpdxDocument'), 'document');
-    assert.equal(typeFamily('CreationInfo'), 'other');
+    assert.equal(typeFamily('CreationInfo'), 'core');
+    assert.equal(typeFamily('ai_AIPackage'), 'ai');
+    assert.equal(typeFamily('dataset_DatasetPackage'), 'dataset');
+    assert.equal(typeFamily('build_Build'), 'build');
+    assert.equal(typeFamily('not-a-class'), 'other');
   });
 });
