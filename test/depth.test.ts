@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { ancestorsOf, depthFactor, depthOf, expandMore, EXPANSION_CAP, fogBand, fogOpacity, limitDepth, NO_EXPANSION, snapDepth, startLimit, stepLimit, withDepth, withoutGhosts } from '../src/model/depth.ts';
-import { graphElements, tierSize, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
+import { graphElements, tierSize, typeLegend, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import type { Fog } from '../src/model/depth.ts';
 import { depthSteps, depthValueText, placeOfValue, thumbPlace, valueAtPlace } from '../src/app/depth-control.ts';
 import { mount } from '../src/app/mount.ts';
@@ -92,6 +92,41 @@ describe('depth limit', () => {
     assert.equal(twice.elements.nodes.find((entry) => entry.data.id === 'pkg')?.data.collapsed, undefined);
   });
 
+  it('expands only the children over one relationship type and direction', () => {
+    const typed = (source: string, target: string, label: string): GraphElements['edges'][number] => ({ data: { ...edge(source, target).data, id: `${source}-${label}-${target}`, label } });
+    const mixed: GraphElements = {
+      nodes: [node('doc', 0, { order: 0, type: 'SpdxDocument' }), node('pkg', 1, { type: 'software_Package' }), node('f1', 2), node('f2', 3), node('dep', 4), node('tool', 5)],
+      edges: [edge('doc', 'pkg'), edge('pkg', 'f1'), edge('pkg', 'f2'), typed('pkg', 'f2', 'generates'), typed('pkg', 'dep', 'dependsOn'), typed('tool', 'pkg', 'generates')],
+    };
+    const levels = depthOf(mixed);
+    assert.equal(levels.parent.get('tool'), 'pkg');
+    const closed = limitDepth(mixed, levels, 1).elements.nodes.find((entry) => entry.data.id === 'pkg')?.data;
+    assert.equal(closed?.collapsed, 4);
+    assert.deepEqual(closed?.collapsedBy, [
+      { type: 'contains', direction: 'out', count: 2 },
+      { type: 'dependsOn', direction: 'out', count: 1 },
+      { type: 'generates', direction: 'in', count: 1 },
+      { type: 'generates', direction: 'out', count: 1 },
+    ]);
+    const ids = (cut: GraphElements): string[] => cut.nodes.map((entry) => entry.data.id);
+    const contains = limitDepth(mixed, levels, 1, expandMore(NO_EXPANSION, 'pkg', { type: 'contains', direction: 'out' })).elements;
+    assert.deepEqual(ids(contains), ['doc', 'pkg', 'f1', 'f2']);
+    assert.deepEqual(contains.nodes.find((entry) => entry.data.id === 'pkg')?.data.collapsedBy, [
+      { type: 'dependsOn', direction: 'out', count: 1 },
+      { type: 'generates', direction: 'in', count: 1 },
+    ]);
+    assert.deepEqual(ids(limitDepth(mixed, levels, 1, expandMore(NO_EXPANSION, 'pkg', { type: 'generates', direction: 'in' })).elements), ['doc', 'pkg', 'tool']);
+    assert.deepEqual(ids(limitDepth(mixed, levels, 1, expandMore(NO_EXPANSION, 'pkg', { type: 'generates', direction: 'out' })).elements), ['doc', 'pkg', 'f2']);
+    assert.deepEqual(ids(limitDepth(mixed, levels, 1, expandMore(NO_EXPANSION, 'pkg')).elements), ids(mixed));
+  });
+
+  it('counts each legend type in the scene and in the whole view', () => {
+    const cut = limitDepth(tree, info, 1).elements;
+    assert.deepEqual(typeLegend(cut, tree).map((entry) => [entry.type, entry.count, entry.total]), [['software_Package', 2, 2], ['SpdxDocument', 1, 1]]);
+    assert.deepEqual(typeLegend(tree, tree).find((entry) => entry.type === 'software_File'), { type: 'software_File', color: '#4d5560', shape: 'ellipse', count: 3, total: 3 });
+    assert.equal(typeLegend(cut)[0]?.total, undefined);
+  });
+
   it('keeps a pinned node clear below the depth value', () => {
     const cut = limitDepth(tree, info, 1, { counts: new Map(), pinned: new Set(['a', 'deep']) });
     assert.deepEqual(cut.elements.nodes.map((entry) => entry.data.id), ['doc', 'pkg', 'lib', 'a', 'deep']);
@@ -177,6 +212,7 @@ describe('depth control', () => {
       for (let file = 0; file < 20; file += 1) {
         graph.push({ type: 'software_File', spdxId: `file-${pkg}-${file}`, name: `file-${pkg}-${file}` });
         graph.push({ type: 'Relationship', spdxId: `rel-${pkg}-${file}`, relationshipType: 'contains', from: `pkg-${pkg}`, to: [`file-${pkg}-${file}`] });
+        if (pkg === 5 && file < 5) graph.push({ type: 'Relationship', spdxId: `gen-${file}`, relationshipType: 'generates', from: 'pkg-5', to: [`file-5-${file}`] });
       }
     }
     const source = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
@@ -270,6 +306,23 @@ describe('depth control', () => {
     click('button[data-role="popup-expand"]');
     assert.equal(drawn(), 91);
     assert.equal(root.querySelector('button[data-role="popup-expand"]'), null);
+    const legendCount = (type: string): Element | null | undefined => root.querySelector(`[data-role="legend-type"][data-node-type="${type}"]`)?.querySelector('.legend-count');
+    assert.equal(legendCount('software_File')?.textContent, '40 / 1,000');
+    assert.equal(legendCount('software_File')?.getAttribute('title'), '40 of 1,000 shown');
+    assert.equal(legendCount('software_Package')?.textContent, '50');
+
+    const pkg5 = seen.at(-1)?.nodes.find((entry) => entry.data.label === 'pkg-5');
+    assert.ok(pkg5);
+    onSelect(pkg5.data.index, 'node');
+    const choice = root.querySelector('select[data-role="popup-expand-type"]') as HTMLSelectElement;
+    assert.deepEqual([...choice.querySelectorAll('option')].map((option) => option.textContent), ['Any relationship (20)', 'contains → (20)', 'generates → (5)']);
+    choice.querySelectorAll('option')[2]?.setAttribute('selected', '');
+    choice.dispatchEvent(new view.Event('change'));
+    assert.equal(root.querySelector('button[data-role="popup-expand"]')?.textContent, 'Expand +5');
+    click('button[data-role="popup-expand"]');
+    assert.equal(drawn(), 96);
+    assert.equal(root.querySelector('button[data-role="popup-expand"]')?.textContent, 'Expand +15');
+    assert.equal(root.querySelector('select[data-role="popup-expand-type"]'), null);
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'file-7-4';
@@ -283,7 +336,7 @@ describe('depth control', () => {
     search.dispatchEvent(new view.Event('input'));
     assert.equal(slider.getAttribute('aria-disabled'), 'false');
     assert.ok(seen.at(-1)?.nodes.some((entry) => entry.data.label === 'file-7-4'));
-    assert.equal(drawn(), 92);
+    assert.equal(drawn(), 97);
     assert.equal(seen.at(-1)?.nodes.find((entry) => entry.data.label === 'file-7-4')?.data.zone, 'revealed');
 
     click('[data-role="depth-step"][data-step="1"]');

@@ -110,8 +110,25 @@ export function fogBand(info: DepthInfo, value: number | null, budget: number = 
   return 0;
 }
 
+// One way a collapsed child hangs on its parent: a relationship type and its
+// direction as seen from the parent.
+export interface ExpansionLink {
+  type: string;
+  direction: 'out' | 'in';
+}
+
+export interface CollapsedLink extends ExpansionLink {
+  count: number;
+}
+
+export function linkKey(id: string, link: ExpansionLink): string {
+  return `${id}\u0000${link.direction}\u0000${link.type}`;
+}
+
 export interface Expansion {
-  // How many collapsed children of a node are revealed.
+  // How many collapsed children of a node are revealed. A key is a node id,
+  // for children over any relationship, or a linkKey, for the children over
+  // one relationship type and direction.
   counts: ReadonlyMap<string, number>;
   // Nodes that stay clear below the depth value, such as a search hit.
   pinned: ReadonlySet<string>;
@@ -119,9 +136,12 @@ export interface Expansion {
 
 export const NO_EXPANSION: Expansion = { counts: new Map(), pinned: new Set() };
 
-export function expandMore(expansion: Expansion, id: string): Expansion {
+// Reveals up to EXPANSION_CAP more collapsed children of a node: over any
+// relationship, or with `link`, only over that relationship type and direction.
+export function expandMore(expansion: Expansion, id: string, link?: ExpansionLink): Expansion {
   const counts = new Map(expansion.counts);
-  counts.set(id, (counts.get(id) ?? 0) + EXPANSION_CAP);
+  const key = link ? linkKey(id, link) : id;
+  counts.set(key, (counts.get(key) ?? 0) + EXPANSION_CAP);
   return { counts, pinned: expansion.pinned };
 }
 
@@ -157,6 +177,18 @@ export function limitDepth(
   const ghosts = new Set<string>();
   const taken = new Map<string, number>();
   const collapsed = new Map<string, number>();
+  const collapsedBy = new Map<string, Map<string, CollapsedLink>>();
+  // The relationships that join each node to its parent.
+  const links = new Map<string, ExpansionLink[]>();
+  for (const edge of elements.edges) {
+    const { source, target, label } = edge.data;
+    const child = info.parent.get(target) === source ? target : info.parent.get(source) === target ? source : null;
+    if (child === null) continue;
+    const link: ExpansionLink = { type: label, direction: child === target ? 'out' : 'in' };
+    const known = links.get(child) ?? [];
+    if (!known.some((entry) => entry.type === link.type && entry.direction === link.direction)) known.push(link);
+    links.set(child, known);
+  }
   for (const id of order) {
     const parent = info.parent.get(id);
     const above = parent === undefined ? undefined : carrier.get(parent);
@@ -164,16 +196,25 @@ export function limitDepth(
       carrier.set(id, id);
       continue;
     }
-    const used = taken.get(parent) ?? 0;
-    const open = above === parent && used < (expansion.counts.get(parent) ?? 0);
-    if (expansion.pinned.has(id) || open) {
-      if (open) taken.set(parent, used + 1);
+    const own = links.get(id) ?? [];
+    const quota = above !== parent ? undefined : [parent, ...own.map((link) => linkKey(parent, link))]
+      .find((key) => (taken.get(key) ?? 0) < (expansion.counts.get(key) ?? 0));
+    if (expansion.pinned.has(id) || quota !== undefined) {
+      if (quota !== undefined) taken.set(quota, (taken.get(quota) ?? 0) + 1);
       carrier.set(id, id);
       revealed.add(id);
       continue;
     }
     carrier.set(id, above);
-    if (above === parent) collapsed.set(parent, (collapsed.get(parent) ?? 0) + 1);
+    if (above === parent) {
+      collapsed.set(parent, (collapsed.get(parent) ?? 0) + 1);
+      const tally = collapsedBy.get(parent) ?? new Map<string, CollapsedLink>();
+      for (const link of own) {
+        const key = linkKey('', link);
+        tally.set(key, { ...link, count: (tally.get(key)?.count ?? 0) + 1 });
+      }
+      collapsedBy.set(parent, tally);
+    }
     if (depthOfNode(id) <= limit + band) ghosts.add(id);
   }
   const badges = new Map<string, number>();
@@ -195,13 +236,17 @@ export function limitDepth(
       data: {
         ...node.data,
         ...(badge === undefined ? {} : { badge }),
-        ...(more === undefined ? {} : { collapsed: more }),
+        ...(more === undefined ? {} : { collapsed: more, collapsedBy: byCount(collapsedBy.get(id)) }),
         ...(revealed.has(id) ? { zone: 'revealed' as const } : {}),
       },
     }];
   });
   const edges = elements.edges.filter((edge) => drawn.has(edge.data.source) && drawn.has(edge.data.target));
   return { elements: { nodes, edges }, badges, hidden: elements.nodes.length - nodes.length, ghosts: ghosts.size };
+}
+
+function byCount(tally: ReadonlyMap<string, CollapsedLink> | undefined): CollapsedLink[] {
+  return [...(tally?.values() ?? [])].sort((left, right) => right.count - left.count || left.type.localeCompare(right.type, 'en') || left.direction.localeCompare(right.direction, 'en'));
 }
 
 // The deepest depth value whose clear nodes fit the scene budget, or null

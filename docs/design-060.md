@@ -104,7 +104,11 @@ The depth limit is the largest depth that is drawn. A node below the limit is no
 
 The reduction is a pure function over the elements, and the layout then runs on the reduced set. The alternative was to lay the whole graph out once and hide nodes in the renderer. That alternative keeps every position fixed while the limit moves, but it lays out every node of a large document before the first frame, which is the cost the dossier measured. Laying out the reduced set is what lets a large document open quickly.
 
-A person can open one collapsed node without moving the limit. The property card of a node with collapsed children offers "Expand +N", which draws up to 100 of them. When more remain, the card offers the button again with the number that the next press draws, so an expansion is never truncated silently. Selecting a hidden object from the table or from a validation row pins it and the ancestors below the limit, and a pinned node is drawn clear. The expansions and the pins are cleared when the limit moves.
+A person can open one collapsed node without moving the limit. The property card of a node with collapsed children offers "Expand +N", which draws up to 100 of them. When more remain, the card offers the button again with the number that the next press draws, so an expansion is never truncated silently.
+
+An expansion can be restricted to one relationship type and one direction. SPDX has 59 relationship types, and an expansion over all of them floods the scene. When the collapsed children hang on the node by more than one relationship, the card shows a list beside the button: "Any relationship (342)", then one entry for each type and direction with its count, such as "contains → (120)" for a relationship that leaves the node and "← generates (3)" for one that arrives. The button then draws only the children over the chosen relationship, 100 at a time as before. A child that hangs by two relationships is counted under both. The list is built from the relationships of the collapsed children, so it never offers a type that would draw nothing.
+
+Selecting a hidden object from the table or from a validation row pins it and the ancestors below the limit, and a pinned node is drawn clear. The expansions and the pins are cleared when the limit moves.
 
 ### Fog band
 
@@ -158,7 +162,7 @@ The Human and Graph switch, the zoom buttons, and Box select stay in the graph t
 
 ### Legend and counts
 
-The legend has two parts. The first lists the element types that are drawn, each with its shape, its color, its name, and its count. Clicking a type row sets the type filter to that type, and clicking it again clears the filter. The second part lists the relationship types on the canvas with their colors, as before.
+The legend has two parts. The first lists the element types that are drawn, each with its shape, its color, its name, and its count. When the scene holds fewer nodes of a type than the view does without a filter and without a depth limit, the count is a pair such as "120 / 3,402": the nodes drawn, then the nodes in the view. The pair shows how much the depth limit, an expansion cap, or a filter hides. A type that is drawn in full shows one number. The drill-down graph shows one number, because its neighborhood has no whole to compare with. Clicking a type row sets the type filter to that type, and clicking it again clears the filter. The second part lists the relationship types on the canvas with their colors, as before.
 
 The count line gives the nodes and edges that are drawn and the objects that match out of the total. It adds the depth when a limit is active.
 
@@ -340,6 +344,15 @@ The report's P0 recommendations are all followed. The differences below are in P
 - Phone editing, P2 item 13. The palette and the properties panel stack under the stage on a phone. They do not become bottom sheets, and the verb set is not reduced.
 - Context menus. The report allows them as a duplicate layer. The page has none, so no verb is hidden in one.
 - Inline rename by double-click, section 7.3. A double-click zooms, as Sigma does by default. The name is edited in the properties panel, which takes the focus when an element is created.
+
+## Planned for the next round
+
+The survey of Neo4j's graph tools gave five practices that fit this page. Three are built: the scene budget with the capped expansion, the expansion by relationship type, and the two legend counts. Two are planned and not built.
+
+- Aggregated parallel relationships. In the human view, several relationships between the same two nodes become one edge that carries their count, and selecting it lists the relationships in the property card. A pair such as `hasDeclaredLicense`, `hasConcludedLicense`, and `dependsOn` then costs one edge at the fitted zoom. The pure graph view keeps every relationship, because there each one is a node of its own. The transform is a pure function over the graph elements, placed after the depth reduction.
+- Shortest-path highlighting. With one node selected, a second selection highlights the shortest path between the two and fades the rest. With one node selected and no second, the path runs from the document root, which answers why a package is in the image. The search is a breadth-first walk over the drawn relationships that respects their direction, with a limit on its length.
+
+The survey also sets three constraints on anything this page adopts. The page has no query language and no suggestion that is evaluated as code, because the Content Security Policy forbids `eval`. It fetches no style and no other resource. A layout that runs in a worker or from a blob URL is checked against the policy before it is adopted, because the policy has no worker source.
 
 ## Implementation slices
 

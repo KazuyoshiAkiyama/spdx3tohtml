@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, deleteImpact, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, fogBand, limitDepth, NO_EXPANSION, snapDepth, startLimit, stepLimit, withDepth, withoutGhosts, type DepthInfo, type Expansion, type Fog } from '../model/depth.ts';
+import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, fogBand, limitDepth, NO_EXPANSION, snapDepth, startLimit, stepLimit, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink, type Fog } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
@@ -131,6 +131,7 @@ export function mount(options: MountOptions): Mounted {
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let chooserOpen = false;
   let depthCache: { root: SpdxDocument['root']; info: DepthInfo } | null = null;
+  let wholeCache: { root: SpdxDocument['root']; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
   let live: TableModel | null = null;
   let typeFilter: HTMLSelectElement | null = null;
@@ -206,9 +207,17 @@ export function mount(options: MountOptions): Mounted {
 
   function depthInfo(): DepthInfo {
     if (depthCache?.root === state.doc.root) return depthCache.info;
-    const info = depthOf(graphElements(state.doc, { query: '', type: '' }, { canvas: 'human' }));
+    const info = depthOf(wholeElements('human'));
     depthCache = { root: state.doc.root, info };
     return info;
+  }
+
+  // The graph of a view with no filter and no depth limit.
+  function wholeElements(canvas: CanvasKind): GraphElements {
+    if (wholeCache?.root === state.doc.root && wholeCache.canvas === canvas) return wholeCache.elements;
+    const elements = graphElements(state.doc, { query: '', type: '' }, { canvas });
+    wholeCache = { root: state.doc.root, canvas, elements };
+    return elements;
   }
 
   function depthActive(): boolean {
@@ -792,14 +801,16 @@ export function mount(options: MountOptions): Mounted {
     const elements = withoutGhosts(scene);
     updateDepthControl();
     const layoutName = center === null ? state.layout : 'detail';
-    renderLegend(shell.legendHost, elements, current, center === null ? state.type : null, chooseType);
+    renderLegend(shell.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, chooseType);
     renderTrail(shell.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(shell.emptyHost, emptyReason(elements), current, clearFilter);
     drawGraph(shell.graphHost, scene, layoutName);
     graph?.setFog?.(center === null ? fogNow() : null);
-    const badge = state.selected === null ? 0 : Math.min(EXPANSION_CAP, elements.nodes.find((node) => node.data.index === state.selected)?.data.collapsed ?? 0);
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge, mode: state.mode };
-    if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, badge, current, {
+    const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
+    const badge = chosen?.collapsed ?? 0;
+    const links = chosen?.collapsedBy ?? [];
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge, links: links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n'), mode: state.mode };
+    if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, { count: badge, links }, current, {
       close() {
         state.popup = false;
         state.externalId = null;
@@ -811,9 +822,9 @@ export function mount(options: MountOptions): Mounted {
       table() {
         bus.page('table');
       },
-      expand(index) {
+      expand(index, link) {
         record();
-        state.expansion = expandMore(state.expansion, `n${index}`);
+        state.expansion = expandMore(state.expansion, `n${index}`, link ?? undefined);
         render();
       },
       edit() {
@@ -828,7 +839,7 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     popupKey = paneKey;
-    const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null, badge: 0 };
+    const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null, badge: 0, links: '' };
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, state.mode === 'edit', {
       set(key, value) {
         if (state.selected === null) return;
@@ -857,7 +868,7 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     inspectorKey = inspectorPane;
-    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, mode: 'view' };
+    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
     if (!samePane(validationKey, validationPane)) {
       renderValidation(shell.validation, validateDocument(state.doc), current, select);
     }
@@ -1243,6 +1254,7 @@ function shapeIcon(owner: Document, shape: NodeShape, color: string): Element {
 function renderLegend(
   host: HTMLElement,
   elements: GraphElements,
+  whole: GraphElements | null,
   lang: Lang,
   activeType: string | null,
   onType: (type: string) => void,
@@ -1261,7 +1273,8 @@ function renderLegend(
     details.append(summary, list);
     return { details, list };
   };
-  const types = typeLegend(elements);
+  const types = typeLegend(elements, whole ?? undefined);
+  const number = new Intl.NumberFormat(lang);
   if (types.length > 0) {
     const part = section('types', 'legend-types-summary', text(lang, 'legendTypes'));
     for (const entry of types) {
@@ -1272,7 +1285,10 @@ function renderLegend(
       row.dataset['shape'] = entry.shape;
       row.disabled = activeType === null;
       row.setAttribute('aria-pressed', activeType === entry.type ? 'true' : 'false');
-      row.append(shapeIcon(owner, entry.shape, entry.color), el(owner, 'span', { text: entry.type }), el(owner, 'span', { text: String(entry.count), className: 'legend-count' }));
+      const partial = entry.total !== undefined && entry.total > entry.count;
+      const count = el(owner, 'span', { text: partial ? `${number.format(entry.count)} / ${number.format(entry.total ?? 0)}` : number.format(entry.count), className: 'legend-count' });
+      if (partial) count.title = text(lang, 'legendShown', { shown: number.format(entry.count), total: number.format(entry.total ?? 0) });
+      row.append(shapeIcon(owner, entry.shape, entry.color), el(owner, 'span', { text: entry.type }), count);
       row.addEventListener('click', () => onType(entry.type));
       item.append(row);
       part.list.append(item);
@@ -1331,6 +1347,7 @@ interface PaneKey {
   popup: boolean;
   externalId: string | null;
   badge: number;
+  links: string;
   mode: InteractionMode;
 }
 
@@ -1341,6 +1358,7 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
     && left.lang === right.lang
     && left.popup === right.popup
     && left.externalId === right.externalId
+    && left.links === right.links
     && left.badge === right.badge
     && left.mode === right.mode;
 }
@@ -1403,9 +1421,17 @@ interface PopupHandlers {
   close(): void;
   drill(index: number): void;
   table(): void;
-  expand(index: number): void;
+  expand(index: number, link: ExpansionLink | null): void;
   edit(): void;
 }
+
+// The collapsed children of the selected node, in all and by relationship.
+interface Collapsed {
+  count: number;
+  links: readonly CollapsedLink[];
+}
+
+const NOTHING_COLLAPSED: Collapsed = { count: 0, links: [] };
 
 function renderPopup(
   host: HTMLElement,
@@ -1413,7 +1439,7 @@ function renderPopup(
   index: number | null,
   open: boolean,
   externalId: string | null,
-  badge: number,
+  collapsed: Collapsed,
   lang: Lang,
   handlers: PopupHandlers,
 ): void {
@@ -1422,7 +1448,7 @@ function renderPopup(
   const owner = host.ownerDocument;
   if (externalId) {
     const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), FAMILY_COLOR.other);
-    card.append(popupActions(owner, lang, handlers, null, 0));
+    card.append(popupActions(owner, lang, handlers, null, NOTHING_COLLAPSED));
     host.append(card);
     return;
   }
@@ -1444,7 +1470,7 @@ function renderPopup(
     card.append(list);
   }
   appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index, badge));
+  card.append(popupActions(owner, lang, handlers, index, collapsed));
   host.append(card);
 }
 
@@ -1483,14 +1509,38 @@ function popupActions(
   lang: Lang,
   handlers: PopupHandlers,
   index: number | null,
-  badge: number,
+  collapsed: Collapsed,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
-  if (index !== null && badge > 0) {
-    const expand = button(owner, text(lang, 'expandMore', { count: badge }), 'primary');
+  if (index !== null && collapsed.count > 0) {
+    // An expansion draws at most EXPANSION_CAP children. The button says how
+    // many the next press draws, and it stays while more remain.
+    const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_CAP, count) });
+    const expand = button(owner, step(collapsed.count), 'primary');
     expand.dataset['role'] = 'popup-expand';
-    expand.addEventListener('click', () => handlers.expand(index));
+    let link: CollapsedLink | null = null;
+    expand.addEventListener('click', () => handlers.expand(index, link === null ? null : { type: link.type, direction: link.direction }));
     actions.append(expand);
+    if (collapsed.links.length > 1) {
+      const choice = el(owner, 'select', { className: 'popup-expand-type' });
+      choice.dataset['role'] = 'popup-expand-type';
+      choice.setAttribute('aria-label', text(lang, 'expandBy'));
+      const any = el(owner, 'option', { text: text(lang, 'expandAny', { count: collapsed.count }) });
+      any.value = '';
+      choice.append(any);
+      collapsed.links.forEach((entry, place) => {
+        const option = el(owner, 'option', { text: text(lang, entry.direction === 'out' ? 'expandOut' : 'expandIn', { type: entry.type, count: entry.count }) });
+        option.value = String(place);
+        option.dataset['type'] = entry.type;
+        option.dataset['direction'] = entry.direction;
+        choice.append(option);
+      });
+      choice.addEventListener('change', () => {
+        link = choice.value === '' ? null : collapsed.links[Number(choice.value)] ?? null;
+        expand.textContent = step(link?.count ?? collapsed.count);
+      });
+      actions.append(choice);
+    }
   }
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');

@@ -473,12 +473,19 @@ header input[type="search"] {
 
 .popup-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   position: sticky;
   bottom: 0;
   background: var(--panel);
   padding-top: 8px;
+}
+
+.popup-expand-type {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
 }
 
 .graph-popup dl {

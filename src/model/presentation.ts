@@ -43,6 +43,9 @@ export interface GraphNodeData {
   badge?: number;
   // Direct children that are not clear, which an expansion reveals.
   collapsed?: number;
+  // The same children counted by the relationship that joins them to this
+  // node. A child joined by two relationships is counted under both.
+  collapsedBy?: { type: string; direction: 'out' | 'in'; count: number }[];
   // 'ghost' is drawn faded in the fog band. 'revealed' is clear below the depth value.
   zone?: 'ghost' | 'revealed';
   side?: DetailSide;
@@ -193,9 +196,15 @@ export interface TypeLegendEntry {
   color: string;
   shape: NodeShape;
   count: number;
+  // Nodes of the type in the whole view, where that is known.
+  total?: number;
 }
 
-export function typeLegend(elements: GraphElements): TypeLegendEntry[] {
+// One row for each element type in the scene. With `whole`, the unfiltered
+// and uncollapsed graph of the same view, each row also carries the number of
+// nodes of its type in the document, so that the legend can say how much the
+// depth limit and the filters hide.
+export function typeLegend(elements: GraphElements, whole?: GraphElements): TypeLegendEntry[] {
   const found = new Map<string, TypeLegendEntry>();
   for (const node of elements.nodes) {
     const { type, color, shape } = node.data;
@@ -203,6 +212,14 @@ export function typeLegend(elements: GraphElements): TypeLegendEntry[] {
     const entry = found.get(type);
     if (entry) entry.count += 1;
     else found.set(type, { type, color, shape, count: 1 });
+  }
+  if (whole) {
+    const totals = new Map<string, number>();
+    for (const node of whole.nodes) {
+      const type = node.data.type;
+      if (type !== undefined) totals.set(type, (totals.get(type) ?? 0) + 1);
+    }
+    for (const entry of found.values()) entry.total = Math.max(entry.count, totals.get(entry.type) ?? 0);
   }
   return [...found.values()].sort((left, right) => right.count - left.count || left.type.localeCompare(right.type, 'en'));
 }
