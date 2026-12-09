@@ -513,3 +513,22 @@ dialog menu {
     border-top: 1px solid var(--line);
   }
 }
+
+.box-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.box-layer[hidden] { display: none; }
+
+.box-band {
+  position: absolute;
+  border: 1px dashed var(--accent);
+  background: rgba(31, 75, 153, 0.12);
+  pointer-events: none;
+}
+
+.box-band[hidden] { display: none; }

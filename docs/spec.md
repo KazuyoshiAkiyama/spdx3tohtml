@@ -86,7 +86,7 @@ The human view is the default canvas. It draws every `@graph` element that is no
 
 The SpdxDocument element is one of those nodes. The hierarchy layout places it at the top left when the document contains one. A `creationInfo` property on the SpdxDocument is drawn as a dashed provenance edge to the CreationInfo element it names. Other elements keep that property in the property card and in drill-down, because the same property is present on nearly every element. CreationInfo uses the core type color `#4d5560` and the small diamond.
 
-Graph interaction is dragging a node, zooming with the wheel, panning by dragging the background, and selecting a node or an edge. Box select turns that background drag into a rectangle selection. The page reads that selection after Cytoscape has applied it, because Cytoscape reports the end of the drag first. The layout control offers a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`). After the first layout and after a layout change, the viewport is moved so the graph starts near the top-left of the canvas. A rebuild that keeps the layout, such as a filter change or an edit, keeps the zoom, the pan, and which boxes are open, and opens the boxes around a selected element. Above 2,000 drawn nodes the page places the nodes on a grid and does not run dagre or the radial layout. The hierarchy layout keeps `rankDir` set to `LR` after a filter change and after returning from the detail graph. An arrow points from the relationship's `from` element toward its `to` element.
+Graph interaction is zooming with the wheel, panning by dragging the background, and selecting a node or an edge. A node cannot be dragged, because the layout owns every position. Box select turns the background drag into a rectangle selection. The page decides which nodes are inside the rectangle from the node positions it computes itself, and it reads no selection state from the renderer. A press and release that moves less than four pixels is a click on the nearest node. The layout control offers a hierarchy (`dagre`, the default) and a radial layout (`concentric`). The hierarchy flows left to right when the canvas is wider than it is tall, and top to bottom otherwise, and the page lays the graph out again when that direction changes. A graph smaller than the canvas is drawn at its natural size from the top-left corner, and a larger graph is fitted. A rebuild that keeps the layout, such as a filter change or an edit, keeps the zoom and the pan. Above 2,000 drawn nodes the page places each depth in one column, or one row when the flow is top to bottom, and does not run dagre or the radial layout. An arrow points from the relationship's `from` element toward its `to` element.
 
 Node color and shape follow the class rules in `docs/design-030.md`. The family comes from the profile of the most specific type in `type`, and the tier comes from the first matching ancestor in the schema. `SpdxDocument`, `software_Package`, and `Bom` (so `software_Sbom`) are the largest round rectangles. `software_File` and `software_Snippet` are rectangles, a license element is a tag, and `build_Build` is a hexagon.
 
@@ -94,11 +94,11 @@ Person, Organization, Tool, and other agents are ellipses. CreationInfo is the s
 
 Within a tier, size still grows with the number of connected edges. A primary node stays larger than a file, and a file stays larger than CreationInfo. Node labels use a light text background so the dark type color does not sit under the text. Elements outside the selected neighborhood are dimmed and their labels are hidden.
 
-Boxes start off. Only a `contains` relationship can nest an element, and the parent is the first container in document order. A later `contains`, a `contains` that would cycle, and every other relationship type, including `hasInput`, stay edges. The human view draws boxes under the hierarchy layout and under the radial layout. The pure graph view and drill-down draw the graph flat and disable the checkbox, and they keep the checked state.
+The graph has no nested boxes. A `contains` relationship is an edge like every other relationship type.
 
 Every SPDX 3.0.1 relationship type has a fixed line color. The map also colors the draft aliases, the `creationInfo` property edge, and `generatedFrom`. A type with no entry uses the neutral color `#607089`. Provenance relationships stay dashed, and the color stays the type color.
 
-A legend in the graph lists the relationship types present in the current view, with the color and the type name. The legend sits above the graph canvases and below the property card. When the rendered graph has more than 150 nodes, a box with more than eight children starts collapsed, and an edge into a hidden child is drawn on the box.
+A legend in the graph lists the relationship types present in the current view, with the color and the type name. The legend sits above the graph canvas and below the property card.
 
 Selecting a node opens a property card in the graph area. The card shows the name, or a shortened identifier, and a type badge. The core fields that are present come next, in this order: `spdxId`, version, supplier, download location, licenses, copyright, checksums, and external identifiers.
 
@@ -156,11 +156,11 @@ Validation passes the serialized object to the Ajv 2020-12 implementation. The s
 
 ### Technology choices
 
-The command and the embedded application are both TypeScript ESM. Arguments are parsed with `parseArgs` from `node:util`. Serving uses `node:http`. The page shell is Vue. Vite compiles the single-file components, and the page bundle uses Vue's runtime build. That build does not compile templates when the page opens. The Vite configuration replaces `process.env.NODE_ENV`, because the runtime build reads that name and a browser page has no `process`. Cytoscape.js and Tabulator are islands: a Vue update does not redraw the nodes those libraries own. Text that this application writes uses `textContent`, an input `value`, or a checkbox `checked` state.
+The command and the embedded application are both TypeScript ESM. Arguments are parsed with `parseArgs` from `node:util`. Serving uses `node:http`. The page shell is Vue. Vite compiles the single-file components, and the page bundle uses Vue's runtime build. That build does not compile templates when the page opens. The Vite configuration replaces `process.env.NODE_ENV`, because the runtime build reads that name and a browser page has no `process`. Sigma.js and Tabulator are islands: a Vue update does not redraw the nodes those libraries own. Text that this application writes uses `textContent`, an input `value`, or a checkbox `checked` state.
 
 The single HTML file is assembled by the command. Vite builds the application as one browser IIFE and one CSS file. esbuild builds the command. The command inserts the script and the stylesheet into the page as strings. The page does not refer to a CDN or a package URL at run time. `npm run dev` serves `index.html` through Vite so the interface can be edited with replacement of modules. That page has no Content Security Policy, because the Vite socket would violate `connect-src 'none'`. The file the command writes keeps the policy.
 
-The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and that library is bundled into the HTML file with Cytoscape.js. The radial layout is Cytoscape.js `concentric`. cytoscape-expand-collapse collapses a box, and it is bundled the same way.
+The graph is drawn with Sigma.js 4 on a graphology graph, through WebGL. The layouts are computed outside the renderer: the hierarchy by `@dagrejs/dagre`, and the radial, detail, and depth-column placements by this application. All of these are bundled into the HTML file. A solid edge and a dashed edge share one program, in which a dashed layer paints the gaps in the color of the canvas.
 
 In a browser the table is Tabulator, using the full build so a column formatter is accepted, with virtual rows. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
 
@@ -192,11 +192,11 @@ The Vue build that includes the template compiler was rejected for the same `new
 
 Tabulator is used for the browser table. An earlier pass rejected it because its default formatter returns an HTML string and the library assigns that string with `innerHTML`. The page uses `TabulatorFull` and a formatter that returns an element created with `textContent`. Virtual rows are the reason to take the library: a hand-built table creates one row for every element, and the large fixtures are already past the size where that stays comfortable. Column reordering and CSV stay out of this version. The Node tests do not construct Tabulator, because linkedom does not provide `getComputedStyle` and its `dispatchEvent` cannot host the library's events.
 
-Preact was not added. The shell needs a compiled template and a place to keep mode, page, and notice state. Vue's runtime does that. Cytoscape and Tabulator stay imperative islands, so the virtual DOM does not own their nodes.
+Preact was not added. The shell needs a compiled template and a place to keep mode, page, and notice state. Vue's runtime does that. Sigma and Tabulator stay imperative islands, so the virtual DOM does not own their nodes.
 
 Vite builds the embedded application. vite-plugin-singlefile is not used. That plugin inlines a Vite `index.html`, and this command writes a different HTML file for each SPDX document. The command remains the step that inlines the script and the stylesheet. The production script is an IIFE, not a module, so the page can keep a classic script element under `script-src 'unsafe-inline'`. esbuild still bundles the command, because that entry runs on Node.js and is not part of the page.
 
-Three.js for a 2.5-dimensional view stays a Phase 3 candidate. The graph in the initial release uses only the two-dimensional layouts in Cytoscape.js.
+Three.js for a 2.5-dimensional view stays a Phase 3 candidate. The graph in the initial release uses only two-dimensional layouts.
 
 ## Open questions
 

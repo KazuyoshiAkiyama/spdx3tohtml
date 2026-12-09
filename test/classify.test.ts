@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import schema from '../schema/spdx-json-schema-3.0.1.json' with { type: 'json' };
-import { collapsesOnOpen } from '../src/app/graph.ts';
 import {
   classAssignment,
   PROFILE_DEFAULT_TIER,
@@ -13,7 +12,7 @@ import {
 } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import {
-  cytoscapeElements,
+  graphElements,
   DEFAULT_EDGE_COLOR,
   EDGE_COLOR,
   edgeColor,
@@ -81,7 +80,7 @@ describe('multi-type classification', () => {
         { type: ['software_Package', 'ai_AIPackage'], spdxId: 'model', name: 'model', ai_typeOfModel: 'transformer' },
       ],
     }));
-    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const elements = graphElements(doc, { query: '', type: '' });
     const file = elements.nodes.find((node) => node.data.label === 'main.c');
     const model = elements.nodes.find((node) => node.data.label === 'model');
     assert.equal(file?.data.shape, 'rectangle');
@@ -192,7 +191,7 @@ describe('profile core fields', () => {
     assert.equal(assessment?.core.find((field) => field.key === 'from')?.text, 'rows');
     assert.equal(assessment?.core.find((field) => field.key === 'to')?.text, 'CVE-2026-1');
     assert.equal(dataset?.relations.map((relation) => relation.text).join(', '), 'hasAssessmentFor → 1');
-    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    const pure = graphElements(doc, { query: '', type: '' }, { canvas: 'graph' });
     const assessmentNode = pure.nodes.find((node) => node.data.label === 'cvss');
     assert.equal(assessmentNode?.data.shape, 'rhomboid');
     assert.equal(assessmentNode?.data.color, FAMILY_COLOR.security);
@@ -203,7 +202,7 @@ describe('zephyr-shaped document', () => {
   it('classifies the build, colors the Zephyr relationship set, and validates except generatedFrom', () => {
     const doc = parseDocument(fixture('zephyr-shape.spdx.json'));
     const graph = graphOf(doc);
-    const human = cytoscapeElements(doc, { query: '', type: '' });
+    const human = graphElements(doc, { query: '', type: '' });
     const shapeOf = new Map(human.nodes.map((node) => [node.data.label, node.data.shape]));
     const colorOf = new Map(human.nodes.map((node) => [node.data.label, node.data.color]));
     assert.equal(shapeOf.get('app build'), 'hexagon');
@@ -246,15 +245,14 @@ describe('zephyr-shaped document', () => {
     assert.deepEqual(propertyPaths, [`/@graph/${generated}/relationshipType`]);
     const elementIndexes = [...new Set(issues.flatMap((issue) => (issue.graphIndex === null ? [] : [issue.graphIndex])))];
     assert.deepEqual(elementIndexes, [generated]);
-    const boxed = cytoscapeElements(doc, { query: '', type: '' }, { nesting: 'boxed' });
-    const main = boxed.nodes.find((node) => node.data.label === 'src/main.c');
-    const app = boxed.nodes.find((node) => node.data.label === 'app');
-    assert.equal(main?.data.parent, app?.data.id);
+    const main = human.nodes.find((node) => node.data.label === 'src/main.c');
+    const app = human.nodes.find((node) => node.data.label === 'app');
+    assert.equal(human.edges.some((edge) => edge.data.label === 'contains' && edge.data.source === app?.data.id && edge.data.target === main?.data.id), true);
   });
 });
 
 describe('large contained file set', () => {
-  it('nests files under the build so a large human view can start collapsed', () => {
+  it('draws every contained file as a node with its own contains edge', () => {
     const graph: Record<string, unknown>[] = [
       { type: 'build_Build', spdxId: 'build', name: 'firmware', build_buildType: 'https://example.org/build' },
     ];
@@ -269,11 +267,9 @@ describe('large contained file set', () => {
       });
     }
     const doc = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
-    const elements = cytoscapeElements(doc, { query: '', type: '' }, { nesting: 'boxed' });
+    const elements = graphElements(doc, { query: '', type: '' });
     const files = elements.nodes.filter((node) => node.data.shape === 'rectangle');
     assert.equal(files.length, 160);
-    assert.ok(files.every((node) => node.data.parent === 'n0'));
-    assert.equal(collapsesOnOpen(elements.nodes.length, files.length), true);
-    assert.equal(elements.edges.some((edge) => edge.data.label === 'contains'), false);
+    assert.equal(elements.edges.filter((edge) => edge.data.label === 'contains' && edge.data.source === 'n0').length, 160);
   });
 });

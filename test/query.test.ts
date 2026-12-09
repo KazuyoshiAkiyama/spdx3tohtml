@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, endpoints, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
-import { cytoscapeElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupCard, typeFamily } from '../src/model/presentation.ts';
+import { graphElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupCard, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -42,7 +42,7 @@ describe('visibleGraph', () => {
   });
 });
 
-describe('cytoscapeElements', () => {
+describe('graphElements', () => {
   it('draws contains as an edge, records degree, and assigns no parent', () => {
     const doc = parseDocument(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -54,7 +54,7 @@ describe('cytoscapeElements', () => {
         { type: 'Relationship', spdxId: 'r2', relationshipType: 'generatedBy', from: 'a', to: ['b'] },
       ],
     }));
-    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const elements = graphElements(doc, { query: '', type: '' });
     const byLabel = new Map(elements.nodes.map((node) => [node.data.label, node.data]));
     const pkg = byLabel.get('pkg');
     const a = byLabel.get('a');
@@ -78,7 +78,7 @@ describe('cytoscapeElements', () => {
   });
 
   it('keeps nested contains as edges', () => {
-    const nested = cytoscapeElements(parseDocument(JSON.stringify({
+    const nested = graphElements(parseDocument(JSON.stringify({
       '@context': 'c',
       '@graph': [
         { type: 'software_Package', name: 'outer', spdxId: 'outer' },
@@ -94,7 +94,7 @@ describe('cytoscapeElements', () => {
 
   it('draws the AGL package and files as flat nodes', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
-    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const elements = graphElements(doc, { query: '', type: '' });
     const pkg = elements.nodes.find((node) => node.data.label === 'base-files');
     const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
     const info = elements.nodes.find((node) => node.data.shape === 'diamond');
@@ -116,7 +116,7 @@ describe('document node', () => {
   it('draws a creationInfo edge from the SpdxDocument only', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
     const graph = graphOf(doc);
-    const elements = cytoscapeElements(doc, { query: '', type: '' });
+    const elements = graphElements(doc, { query: '', type: '' });
     const documentIndex = graph.findIndex((obj) => obj['type'] === 'SpdxDocument');
     const documentNode = elements.nodes.find((node) => node.data.index === documentIndex);
     assert.ok(documentNode);
@@ -132,14 +132,14 @@ describe('document node', () => {
     assert.equal(provenance[0]?.data.kind, 'provenance');
     const infoNode = elements.nodes.find((node) => node.data.index === infoIndex);
     assert.equal(infoNode?.data.color, FAMILY_COLOR.core);
-    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    const pure = graphElements(doc, { query: '', type: '' }, { canvas: 'graph' });
     const packageIndex = graph.findIndex((obj) => obj['name'] === 'base-files');
     assert.equal(pure.edges.some((item) => item.data.label === 'creationInfo' && item.data.source === `n${packageIndex}`), true);
   });
 
   it('leaves CreationInfo out of a file search', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
-    const elements = cytoscapeElements(doc, { query: 'fstab', type: '' });
+    const elements = graphElements(doc, { query: 'fstab', type: '' });
     const fstab = elements.nodes.find((node) => node.data.label === 'etc/fstab');
     assert.ok(fstab);
     assert.equal(elements.nodes.some((node) => node.data.shape === 'diamond'), false);
@@ -235,10 +235,10 @@ describe('minimum elements', () => {
     assert.deepEqual(card.relations.map((relation) => relation.text), ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
     assert.deepEqual(card.rest.map((field) => field.key), ['software_primaryPurpose', 'summary', 'description', 'software_packageUrl']);
     assert.equal(card.rest.find((field) => field.key === 'software_packageUrl')?.text, 'pkg:generic/enriched-app@1.2.3');
-    const human = cytoscapeElements(doc, { query: '', type: '' });
+    const human = graphElements(doc, { query: '', type: '' });
     assert.equal(human.edges.filter((edge) => edge.data.label === 'creationInfo').length, 1);
     assert.equal(human.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${index}`), false);
-    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    const pure = graphElements(doc, { query: '', type: '' }, { canvas: 'graph' });
     const rel = graph.findIndex((obj) => obj['relationshipType'] === 'dependsOn');
     assert.equal(pure.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${rel}`), true);
   });
@@ -271,7 +271,7 @@ describe('minimum elements', () => {
 
   it('draws each minimum-element tier with its shape', () => {
     const doc = parseDocument(fixture('minimum-elements.spdx.json'));
-    const human = cytoscapeElements(doc, { query: '', type: '' });
+    const human = graphElements(doc, { query: '', type: '' });
     const shapeOf = new Map(human.nodes.map((node) => [node.data.label, node.data.shape]));
     const sizeOf = new Map(human.nodes.map((node) => [node.data.label, node.data.size]));
     assert.equal(shapeOf.get('Minimum elements example'), 'round-rectangle');
@@ -354,8 +354,8 @@ describe('popupCard', () => {
   });
 });
 
-describe('boxed nesting', () => {
-  it('nests only the first contains and leaves cycles and other types as edges', () => {
+describe('contains cycles', () => {
+  it('keeps every contains relationship as an edge and gives no node a parent', () => {
     const doc = parseDocument(JSON.stringify({
       '@context': 'c',
       '@graph': [
@@ -369,26 +369,11 @@ describe('boxed nesting', () => {
         { type: 'Relationship', relationshipType: 'contains', from: 'first', to: ['loop'] },
       ],
     }));
-    const flat = cytoscapeElements(doc, { query: '', type: '' });
+    const flat = graphElements(doc, { query: '', type: '' });
     assert.equal(flat.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
-    const boxed = cytoscapeElements(doc, { query: '', type: '' }, { nesting: 'boxed' });
-    const byLabel = new Map(boxed.nodes.map((node) => [node.data.label, node.data]));
-    const firstId = byLabel.get('first')?.id;
-    const loopId = byLabel.get('loop')?.id;
-    const childId = byLabel.get('child')?.id;
-    const secondId = byLabel.get('second')?.id;
-    assert.equal(byLabel.get('child')?.parent, firstId);
-    assert.equal(byLabel.get('first')?.parent, loopId);
-    assert.equal(Object.hasOwn(byLabel.get('loop') ?? {}, 'parent'), false);
-    const stayed = boxed.edges.find((edge) => edge.data.label === 'contains' && edge.data.source === secondId && edge.data.target === childId);
-    assert.equal(stayed?.data.color, edgeColor('contains'));
-    const cycle = boxed.edges.find((edge) => edge.data.label === 'contains' && edge.data.source === firstId && edge.data.target === loopId);
-    assert.equal(cycle?.data.color, edgeColor('contains'));
-    assert.equal(boxed.edges.some((edge) => edge.data.label === 'contains' && edge.data.source === loopId && edge.data.target === firstId), false);
-    const loopIndex = boxed.nodes.findIndex((node) => node.data.id === loopId);
-    const firstIndex = boxed.nodes.findIndex((node) => node.data.id === firstId);
-    const childIndex = boxed.nodes.findIndex((node) => node.data.id === childId);
-    assert.equal(loopIndex < firstIndex && firstIndex < childIndex, true);
+    const contains = flat.edges.filter((edge) => edge.data.label === 'contains');
+    assert.equal(contains.length, 4);
+    assert.equal(contains.every((edge) => edge.data.color === edgeColor('contains')), true);
   });
 });
 
@@ -399,12 +384,12 @@ describe('pure graph', () => {
     const relIndex = graph.findIndex((obj) => obj['relationshipType'] === 'hasDeclaredLicense');
     const target = endpoints(graph[relIndex] ?? {}).to[0];
     assert.equal(typeof target, 'string');
-    const human = cytoscapeElements(doc, { query: '', type: '' });
+    const human = graphElements(doc, { query: '', type: '' });
     const relationships = graph.flatMap((obj, index) => isRelationship(obj) ? [index] : []);
     assert.equal(relationships.length, 4);
     assert.equal(human.nodes.length, graph.length - relationships.length);
     assert.equal(human.nodes.some((node) => node.data.index === relIndex), false);
-    const pure = cytoscapeElements(doc, { query: '', type: '' }, { canvas: 'graph' });
+    const pure = graphElements(doc, { query: '', type: '' }, { canvas: 'graph' });
     assert.equal(pure.nodes.filter((node) => node.data.index >= 0).length, graph.length);
     for (const index of relationships) {
       assert.equal(pure.nodes.some((node) => node.data.index === index), true);

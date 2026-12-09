@@ -10,8 +10,6 @@ export interface ShellPatch {
   back: string;
   backHidden: boolean;
   bulkStatus: string;
-  boxed: boolean;
-  boxedDisabled: boolean;
   boxSelect: boolean;
   bulkDisabled: boolean;
   canvas: CanvasKind;
@@ -41,7 +39,6 @@ export interface ShellHandle {
 export interface ShellBus {
   search(value: string): void;
   layout(value: LayoutName): void;
-  boxed(value: boolean): void;
   boxSelect(value: boolean): void;
   canvas(value: CanvasKind): void;
   lang(value: Lang): void;

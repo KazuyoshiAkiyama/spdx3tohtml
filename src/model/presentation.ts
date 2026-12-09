@@ -27,7 +27,7 @@ export type DetailSide = 'in' | 'center' | 'out';
 
 export type NodeShape = 'round-rectangle' | 'rectangle' | 'tag' | 'ellipse' | 'diamond' | 'hexagon' | 'rhomboid';
 
-export interface CyNodeData {
+export interface GraphNodeData {
   id: string;
   label: string;
   color: string;
@@ -37,11 +37,10 @@ export interface CyNodeData {
   degree: number;
   order: number;
   side?: DetailSide;
-  parent?: string;
   external?: string;
 }
 
-export interface CyEdgeData {
+export interface GraphEdgeData {
   id: string;
   source: string;
   target: string;
@@ -52,8 +51,8 @@ export interface CyEdgeData {
 }
 
 export interface GraphElements {
-  nodes: { data: CyNodeData }[];
-  edges: { data: CyEdgeData }[];
+  nodes: { data: GraphNodeData }[];
+  edges: { data: GraphEdgeData }[];
 }
 
 const SHAPE_BY_TIER: Record<NodeTier, NodeShape> = {
@@ -205,21 +204,18 @@ export function edgeKind(relationshipType: string): EdgeKind {
   return 'structure';
 }
 
-export type Nesting = 'flat' | 'boxed';
-
 export type CanvasKind = 'human' | 'graph';
 
 export interface GraphBuild {
-  nesting?: Nesting;
   canvas?: CanvasKind;
 }
 
-export function cytoscapeElements(doc: SpdxDocument, filter: Filter, build: GraphBuild = {}): GraphElements {
+export function graphElements(doc: SpdxDocument, filter: Filter, build: GraphBuild = {}): GraphElements {
   if ((build.canvas ?? 'human') === 'graph') return pureElements(doc, filter);
-  return humanElements(doc, filter, build.nesting ?? 'flat');
+  return humanElements(doc, filter);
 }
 
-function humanElements(doc: SpdxDocument, filter: Filter, nesting: Nesting): GraphElements {
+function humanElements(doc: SpdxDocument, filter: Filter): GraphElements {
   const index = documentIndex(doc);
   const graph = index.graph;
   const view = visibleGraph(doc, filter);
@@ -235,21 +231,16 @@ function humanElements(doc: SpdxDocument, filter: Filter, nesting: Nesting): Gra
     return { data: edgeRecord(`p-${link.key}-${source}-${target}`, source, target, link.key, undefined, 'property') };
   });
   const attached = withCreationInfo(index, view.nodes, [...relationshipEdges, ...linkEdges]);
-  const nested = nestContains(attached.edges, nesting);
   const individuals = individualElements(index, new Set(attached.indexes));
-  const edges = [...nested.edges, ...individuals.edges];
+  const edges = [...attached.edges, ...individuals.edges];
   const degree = degreeByNode(attached.indexes, edges);
-  for (const [child, parent] of nested.parentOf) {
-    addDegree(degree, child);
-    addDegree(degree, parent);
-  }
   const nodes = attached.indexes.flatMap((position) => {
     const obj = graph[position];
     if (!obj) return [];
     const id = `n${position}`;
-    return [{ data: cyNode(obj, position, degree.get(id) ?? 0, undefined, nested.parentOf.get(id)) }];
+    return [{ data: nodeRecord(obj, position, degree.get(id) ?? 0) }];
   });
-  return { nodes: [...parentsFirst(nodes), ...individuals.nodes], edges };
+  return { nodes: [...nodes, ...individuals.nodes], edges };
 }
 
 const INDIVIDUAL = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\/[A-Za-z]+\/(NoneElement|NoAssertionElement|NoneLicense|NoAssertionLicense)$/;
@@ -388,9 +379,9 @@ function isSpdxDocument(obj: JsonObject): boolean {
   return type.some((item) => item === 'SpdxDocument');
 }
 
-function cyNode(obj: JsonObject, index: number, degree: number, side?: DetailSide, parent?: string): CyNodeData {
+function nodeRecord(obj: JsonObject, index: number, degree: number, side?: DetailSide): GraphNodeData {
   const type = primaryType(obj);
-  const data: CyNodeData = {
+  const data: GraphNodeData = {
     id: `n${index}`,
     label: nodeLabel(obj),
     color: FAMILY_COLOR[typeFamily(type)],
@@ -401,54 +392,7 @@ function cyNode(obj: JsonObject, index: number, degree: number, side?: DetailSid
     order: nodeOrder(obj, index),
   };
   if (side !== undefined) data.side = side;
-  if (parent !== undefined) data.parent = parent;
   return data;
-}
-
-function nestContains(
-  edges: GraphElements['edges'],
-  nesting: Nesting,
-): { edges: GraphElements['edges']; parentOf: Map<string, string> } {
-  const parentOf = new Map<string, string>();
-  if (nesting !== 'boxed') return { edges, parentOf };
-  const consumed = new Set<string>();
-  for (const edge of edges) {
-    if (edge.data.label !== 'contains') continue;
-    const parent = edge.data.source;
-    const child = edge.data.target;
-    if (parent === child || parentOf.has(child)) continue;
-    if (containsCycle(child, parent, parentOf)) continue;
-    parentOf.set(child, parent);
-    consumed.add(edge.data.id);
-  }
-  return { edges: edges.filter((edge) => !consumed.has(edge.data.id)), parentOf };
-}
-
-function containsCycle(child: string, parent: string, parentOf: Map<string, string>): boolean {
-  let cursor: string | undefined = parent;
-  const seen = new Set<string>();
-  while (cursor !== undefined) {
-    if (cursor === child || seen.has(cursor)) return true;
-    seen.add(cursor);
-    cursor = parentOf.get(cursor);
-  }
-  return false;
-}
-
-function parentsFirst(nodes: GraphElements['nodes']): GraphElements['nodes'] {
-  const byId = new Map(nodes.map((node) => [node.data.id, node]));
-  const ordered: GraphElements['nodes'] = [];
-  const seen = new Set<string>();
-  const visit = (id: string): void => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    const node = byId.get(id);
-    if (!node) return;
-    if (node.data.parent !== undefined) visit(node.data.parent);
-    ordered.push(node);
-  };
-  for (const node of nodes) visit(node.data.id);
-  return ordered;
 }
 
 function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
@@ -542,7 +486,7 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
   for (const index of [...nodeSet].sort((left, right) => left - right)) {
     const obj = graph[index];
     if (!obj) continue;
-    nodes.push({ data: cyNode(obj, index, degree.get(`n${index}`) ?? 0) });
+    nodes.push({ data: nodeRecord(obj, index, degree.get(`n${index}`) ?? 0) });
   }
   externals.forEach((id, position) => {
     const nodeId = `x${position}`;
@@ -567,8 +511,8 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
   return { nodes, edges };
 }
 
-function edgeRecord(id: string, source: string, target: string, label: string, index?: number, kind?: EdgeKind): CyEdgeData {
-  const data: CyEdgeData = {
+function edgeRecord(id: string, source: string, target: string, label: string, index?: number, kind?: EdgeKind): GraphEdgeData {
+  const data: GraphEdgeData = {
     id,
     source,
     target,
@@ -1134,7 +1078,7 @@ export function detailElements(doc: SpdxDocument, center: number): GraphElements
   const nodes: GraphElements['nodes'] = detail.nodes.flatMap((node) => {
     const obj = graph[node.index];
     if (!obj) return [];
-    return [{ data: cyNode(obj, node.index, degree.get(`n${node.index}`) ?? 0, node.side) }];
+    return [{ data: nodeRecord(obj, node.index, degree.get(`n${node.index}`) ?? 0, node.side) }];
   });
   for (const side of ['in', 'out'] as const) {
     const count = detail.hidden[side];

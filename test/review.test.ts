@@ -6,9 +6,8 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
-import cytoscape from 'cytoscape';
-import { DAGRE_NODE_LIMIT, hierarchyEngine, watchBoxSelection } from '../src/app/graph.ts';
-import { GRAPH_STYLE } from '../src/app/graph-style.ts';
+import { indexesInRect } from '../src/app/hit.ts';
+import { DAGRE_NODE_LIMIT, layoutEngine } from '../src/app/layout.ts';
 import { text } from '../src/app/i18n.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
@@ -18,7 +17,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
 import {
-  cytoscapeElements,
+  graphElements,
   DEFAULT_EDGE_COLOR,
   DETAIL_SIDE_LIMIT,
   detailElements,
@@ -39,44 +38,15 @@ function documentOf(graph: unknown[]): SpdxDocument {
   return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
 }
 
-function tick(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 5));
-}
-
 describe('box selection', () => {
-  it('reports the nodes Cytoscape selects after boxend and not the earlier selection', async () => {
-    const cy = cytoscape({
-      headless: true,
-      style: GRAPH_STYLE,
-      elements: [
-        { data: { id: 'n0', index: 0 } },
-        { data: { id: 'n1', index: 1 } },
-        { data: { id: 'n2', index: 2 } },
-        { data: { id: 'x0', index: -1, external: 'urn:outside' } },
-      ],
-    });
-    const seen: number[][] = [];
-    watchBoxSelection(cy, (indexes) => seen.push(indexes));
-    cy.getElementById('n0').select();
-    cy.emit('boxend');
-    cy.getElementById('n0').unselect();
-    cy.getElementById('n1').select();
-    cy.getElementById('n2').select();
-    cy.getElementById('x0').select();
-    assert.deepEqual(seen, []);
-    await tick();
-    assert.deepEqual(seen, [[1, 2]]);
-    cy.destroy();
-  });
-
-  it('drops the pending read when the graph is destroyed first', async () => {
-    const cy = cytoscape({ headless: true, elements: [{ data: { id: 'n0', index: 0 } }] });
-    const seen: number[][] = [];
-    watchBoxSelection(cy, (indexes) => seen.push(indexes));
-    cy.emit('boxend');
-    cy.destroy();
-    await tick();
-    assert.deepEqual(seen, []);
+  it('reads the selection from node positions and leaves external terminals out', () => {
+    const nodes = [
+      { id: 'n0', index: 0, x: 400, y: 400 },
+      { id: 'n1', index: 1, x: 20, y: 20 },
+      { id: 'n2', index: 2, x: 60, y: 30 },
+      { id: 'x0', index: -1, x: 40, y: 40 },
+    ];
+    assert.deepEqual(indexesInRect(nodes, { x: 0, y: 0 }, { x: 100, y: 100 }), [1, 2]);
   });
 });
 
@@ -96,21 +66,17 @@ describe('repeated endpoints', () => {
     ]);
   });
 
-  it('gives Cytoscape unique element ids in every view', () => {
+  it('gives the renderer unique element ids in every view', () => {
     const views = [
-      cytoscapeElements(doc, ALL),
-      cytoscapeElements(doc, ALL, { nesting: 'boxed' }),
-      cytoscapeElements(doc, ALL, { canvas: 'graph' }),
+      graphElements(doc, ALL),
+      graphElements(doc, ALL, { canvas: 'graph' }),
       detailElements(doc, 0),
     ];
     for (const elements of views) {
       const ids = [...elements.nodes, ...elements.edges].map((item) => item.data.id);
       assert.equal(new Set(ids).size, ids.length);
-      const cy = cytoscape({ headless: true, elements: [...elements.nodes, ...elements.edges] });
-      assert.equal(cy.elements().length, ids.length);
-      cy.destroy();
     }
-    assert.deepEqual(cytoscapeElements(doc, ALL).edges.map((edge) => edge.data.id), ['e2-0-1', 'e3-0-1']);
+    assert.deepEqual(graphElements(doc, ALL).edges.map((edge) => edge.data.id), ['e2-0-1', 'e3-0-1']);
   });
 
   it('writes each target once when a relationship is created', () => {
@@ -130,8 +96,8 @@ describe('render cost', () => {
   });
 
   it('stops using dagre above the node limit', () => {
-    assert.equal(hierarchyEngine(DAGRE_NODE_LIMIT), 'dagre');
-    assert.equal(hierarchyEngine(DAGRE_NODE_LIMIT + 1), 'grid');
+    assert.equal(layoutEngine('dagre', DAGRE_NODE_LIMIT), 'dagre');
+    assert.equal(layoutEngine('dagre', DAGRE_NODE_LIMIT + 1), 'columns');
   });
 
   it('relates many elements in one pass and skips objects that are not elements', () => {
@@ -178,7 +144,7 @@ describe('inline objects', () => {
   });
 
   it('reads the id of an inline endpoint and shows the inline CreationInfo on the card', () => {
-    const pure = cytoscapeElements(doc, ALL, { canvas: 'graph' });
+    const pure = graphElements(doc, ALL, { canvas: 'graph' });
     assert.equal(pure.nodes.some((node) => node.data.external === 'urn:inline'), true);
     const card = popupCard(doc, 1);
     assert.deepEqual(card?.creation.map((line) => `${line.key}=${line.text}`), ['created=2026-01-01T00:00:00Z', 'createdBy=Ann']);
@@ -210,10 +176,10 @@ describe('property references', () => {
   });
 
   it('draws rootElement and subject in the human view and every reference in the pure view', () => {
-    const human = cytoscapeElements(doc, ALL);
+    const human = graphElements(doc, ALL);
     const humanLinks = human.edges.filter((edge) => edge.data.kind === 'property').map((edge) => edge.data.id).sort();
     assert.deepEqual(humanLinks, ['p-rootElement-n2-n3', 'p-subject-n4-n3']);
-    const pure = cytoscapeElements(doc, ALL, { canvas: 'graph' });
+    const pure = graphElements(doc, ALL, { canvas: 'graph' });
     const labels = new Set(pure.edges.map((edge) => edge.data.label));
     for (const key of ['creationInfo', 'createdBy', 'rootElement', 'element', 'subject', 'suppliedBy']) {
       assert.equal(labels.has(key), true, key);
@@ -227,7 +193,7 @@ describe('property references', () => {
       const b = Number(right.split('-')[0]);
       return a - b;
     }));
-    const labels = cytoscapeElements(doc, ALL, { canvas: 'graph' }).edges.map((edge) => edge.data.label);
+    const labels = graphElements(doc, ALL, { canvas: 'graph' }).edges.map((edge) => edge.data.label);
     for (const key of ['summary', 'statement', 'name', 'simplelicensing_licenseExpression']) {
       assert.equal(labels.includes(key), false, key);
     }
@@ -273,13 +239,11 @@ describe('SPDX individuals', () => {
   ]);
 
   it('draws NOASSERTION and NONE as labelled nodes in the human view', () => {
-    const human = cytoscapeElements(doc, ALL);
+    const human = graphElements(doc, ALL);
     const individuals = human.nodes.filter((node) => node.data.external !== undefined);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NONE']);
     assert.deepEqual(human.edges.map((edge) => edge.data.label).sort(), ['contains', 'hasDeclaredLicense']);
     assert.equal(human.edges.every((edge) => edge.data.source === 'n0'), true);
-    const boxed = cytoscapeElements(doc, ALL, { nesting: 'boxed' });
-    assert.equal(boxed.nodes.filter((node) => node.data.external !== undefined).length, 2);
   });
 
   it('names the individual on the license row of the card', () => {

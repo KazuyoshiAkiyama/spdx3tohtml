@@ -1,5 +1,6 @@
 import { DocumentError, parseDocument } from '../model/document.ts';
 import { initialLang, text } from './i18n.ts';
+import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
@@ -17,6 +18,7 @@ if (root) {
       document: parseDocument(data),
       parts: { title: document.title, css, js },
       lang,
+      attachGraph: attachSigma,
     });
   } catch (error) {
     const detail = error instanceof DocumentError ? `: ${error.message}` : '';

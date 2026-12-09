@@ -22,8 +22,6 @@ const counts = ref('');
 const backLabel = ref('');
 const backHidden = ref(true);
 const bulkStatus = ref('');
-const boxed = ref(false);
-const boxedDisabled = ref(false);
 const boxSelect = ref(false);
 const bulkDisabled = ref(true);
 const canvas = ref<'human' | 'graph'>('human');
@@ -62,13 +60,6 @@ function onLayout(event: Event): void {
   props.bus.layout(value);
 }
 
-function onBoxed(event: Event): void {
-  const target = event.target;
-  if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
-  boxed.value = target.checked;
-  props.bus.boxed(target.checked);
-}
-
 function onBoxSelect(event: Event): void {
   const target = event.target;
   if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
@@ -92,8 +83,6 @@ function patch(next: ShellPatch): void {
   backLabel.value = next.back;
   backHidden.value = next.backHidden;
   bulkStatus.value = next.bulkStatus;
-  boxed.value = next.boxed;
-  boxedDisabled.value = next.boxedDisabled;
   boxSelect.value = next.boxSelect;
   bulkDisabled.value = next.bulkDisabled;
   canvas.value = next.canvas;
@@ -175,10 +164,6 @@ onMounted(() => {
             <button type="button" data-role="zoom-out" @click="props.bus.zoom('out')">{{ t('zoomOut') }}</button>
             <button type="button" data-role="zoom-fit" @click="props.bus.zoom('fit')">{{ t('zoomFit') }}</button>
           </div>
-          <label class="check">
-            <input data-role="boxed" type="checkbox" :checked="boxed" :disabled="boxedDisabled" @change="onBoxed">
-            <span data-role="boxed-label">{{ t('boxed') }}</span>
-          </label>
           <label class="check">
             <input data-role="box-select" type="checkbox" :checked="boxSelect" @change="onBoxSelect">
             <span data-role="box-select-label">{{ t('boxSelect') }}</span>

@@ -131,7 +131,7 @@ describe('mount', () => {
     assert.equal(search.placeholder, 'Search');
     assert.equal(hierarchy.textContent, 'Hierarchy');
     assert.equal(radial.textContent, 'Radial');
-    assert.equal(root.querySelector('[data-role="boxed-label"]')?.textContent, 'Boxes');
+    assert.equal(root.querySelector('[data-role="boxed-label"]'), null);
     assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, 'Box select');
     assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, 'Human');
     assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, 'Graph');
@@ -144,7 +144,6 @@ describe('mount', () => {
     assert.equal(search.placeholder, '検索');
     assert.equal(hierarchy.textContent, '階層');
     assert.equal(radial.textContent, '放射');
-    assert.equal(root.querySelector('[data-role="boxed-label"]')?.textContent, '入れ子');
     assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, '範囲選択');
     assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, '見やすく');
     assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, '厳密');
@@ -222,10 +221,9 @@ describe('mount', () => {
   });
 });
 
-function snapshot(elements: GraphElements, layout: string): { layout: string; flat: boolean; nodes: number; externals: number } {
+function snapshot(elements: GraphElements, layout: string): { layout: string; nodes: number; externals: number } {
   return {
     layout,
-    flat: elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')),
     nodes: elements.nodes.length,
     externals: elements.nodes.filter((node) => node.data.index < 0).length,
   };
@@ -234,7 +232,7 @@ function snapshot(elements: GraphElements, layout: string): { layout: string; fl
 describe('graph controls', () => {
   it('opens a property card, drills into the element, and restores the main graph', () => {
     const { document, root } = freshPage();
-    const seen: { layout: string; flat: boolean; nodes: number; externals: number }[] = [];
+    const seen: { layout: string; nodes: number; externals: number }[] = [];
     mount({
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
@@ -259,13 +257,9 @@ describe('graph controls', () => {
     assert.equal(stage.contains(root.querySelector('.popup-host')), true);
     assert.equal(stage.contains(root.querySelector('[data-role="legend"]')), true);
     assert.equal(stage.contains(root.querySelector('#graph')), true);
-    const boxed = root.querySelector('input[data-role="boxed"]') as HTMLInputElement;
-    assert.equal(stage.contains(boxed), false);
+    assert.equal(root.querySelector('input[data-role="boxed"]'), null);
     assert.equal(stage.contains(root.querySelector('[data-role="palette"]')), false);
-    assert.equal(boxed.checked, false);
-    assert.equal(boxed.disabled, false);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.flat, true);
     const contains = root.querySelector('[data-role="legend"] [data-type="contains"]') as HTMLElement;
     assert.equal(contains.dataset['color'], '#2a9d8f');
     assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]'), null);
@@ -298,7 +292,6 @@ describe('graph controls', () => {
     inspectorDrill.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]') !== null, true);
     assert.equal(seen.at(-1)?.layout, 'detail');
-    assert.equal(seen.at(-1)?.flat, true);
     assert.equal(back.hidden, false);
     assert.match(back.textContent ?? '', /fstab/);
 
@@ -316,7 +309,6 @@ describe('graph controls', () => {
     back.dispatchEvent(domEvent(document, 'click'));
     assert.equal(back.hidden, true);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.flat, true);
     assert.equal(root.querySelector('#inspector textarea[data-key="name"]') !== null, true);
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
 
@@ -326,25 +318,15 @@ describe('graph controls', () => {
     radial.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
     assert.equal(seen.at(-1)?.layout, 'concentric');
-    assert.equal(seen.at(-1)?.flat, true);
 
     const hierarchyOption = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     hierarchyOption.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.flat, true);
-
-    boxed.checked = true;
-    boxed.dispatchEvent(domEvent(document, 'change'));
-    assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.flat, false);
 
     radial.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
     assert.equal(seen.at(-1)?.layout, 'concentric');
-    assert.equal(seen.at(-1)?.flat, false);
-    assert.equal(boxed.disabled, false);
-    assert.equal(boxed.checked, true);
 
     search.value = '';
     search.dispatchEvent(domEvent(document, 'input'));
@@ -353,8 +335,6 @@ describe('graph controls', () => {
     const graphView = root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement;
     graphView.dispatchEvent(domEvent(document, 'click'));
     assert.equal(graphView.getAttribute('aria-pressed'), 'true');
-    assert.equal(boxed.disabled, true);
-    assert.equal(seen.at(-1)?.flat, true);
     assert.equal(seen.at(-1)?.layout, 'concentric');
     assert.equal((seen.at(-1)?.nodes ?? 0) > humanNodes, true);
     assert.equal((seen.at(-1)?.externals ?? 0) > 0, true);
@@ -365,10 +345,7 @@ describe('graph controls', () => {
     hierarchyOption.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
     assert.equal(humanView.getAttribute('aria-pressed'), 'true');
-    assert.equal(boxed.disabled, false);
-    assert.equal(boxed.checked, true);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(seen.at(-1)?.flat, false);
   });
 
   it('creates one relationship for each selected row and reports the skip', () => {

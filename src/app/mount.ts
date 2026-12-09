@@ -3,12 +3,12 @@ import { assignRelationships, createElement, createRelationship, EditError, remo
 import { graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
-import { cytoscapeElements, detailElements, FAMILY_COLOR, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, type CanvasKind, type GraphElements, type Nesting, type PopupLine } from '../model/presentation.ts';
+import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, type CanvasKind, type GraphElements, type PopupLine } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
-import { attachCytoscape, type GraphBinding, type GraphSelectOrigin } from './graph.ts';
+import type { GraphAttach, GraphBinding, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
 import { PALETTE_TYPES } from './palette.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
@@ -39,7 +39,6 @@ interface PageState {
   popup: boolean;
   detail: number | null;
   savedSelection: number | null;
-  boxed: boolean;
   boxSelect: boolean;
   canvas: CanvasKind;
   picked: number[];
@@ -66,13 +65,7 @@ export interface MountOptions {
   mode?: InteractionMode;
   confirm?: (message: string) => boolean;
   searchDelay?: number;
-  attachGraph?: (
-    container: HTMLElement,
-    elements: GraphElements,
-    layout: string,
-    onSelect: (index: number | null, origin: GraphSelectOrigin, externalId?: string) => void,
-    onBox: (indexes: number[]) => void,
-  ) => GraphBinding;
+  attachGraph: GraphAttach;
 }
 
 export interface Mounted {
@@ -98,7 +91,6 @@ export function mount(options: MountOptions): Mounted {
     popup: false,
     detail: null,
     savedSelection: null,
-    boxed: false,
     boxSelect: false,
     canvas: 'human',
     picked: [],
@@ -126,7 +118,7 @@ export function mount(options: MountOptions): Mounted {
   let validationKey: PaneKey | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
-  const attach = options.attachGraph ?? attachCytoscape;
+  const attach = options.attachGraph;
   const lang = (): Lang => state.lang;
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
@@ -208,12 +200,7 @@ export function mount(options: MountOptions): Mounted {
 
   function currentElements(): GraphElements {
     if (state.detail !== null) return detailElements(state.doc, state.detail);
-    return cytoscapeElements(state.doc, { query: state.query, type: state.type }, { nesting: nestingNow(), canvas: state.canvas });
-  }
-
-  function nestingNow(): Nesting {
-    if (state.canvas !== 'human' || state.detail !== null) return 'flat';
-    return state.boxed ? 'boxed' : 'flat';
+    return graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas });
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
@@ -318,7 +305,6 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-role="mode-edit"]', text(current, 'modeEdit'));
     writeText('button[data-role="open-element"]', text(current, 'openElement'));
     writeText('button[data-role="open-relationship"]', text(current, 'openRelationship'));
-    writeText('[data-role="boxed-label"]', text(current, 'boxed'));
     writeText('[data-role="box-select-label"]', text(current, 'boxSelect'));
     writeText('button[data-role="bulk"]', text(current, 'bulkRelationship'));
     writeText('button[data-role="view-human"]', text(current, 'viewHuman'));
@@ -377,11 +363,6 @@ export function mount(options: MountOptions): Mounted {
       back.hidden = state.detail === null;
       back.textContent = backText;
     }
-    const boxed = options.root.querySelector('input[data-role="boxed"]');
-    if (boxed instanceof HTMLInputElement) {
-      boxed.checked = state.boxed;
-      boxed.disabled = state.canvas !== 'human' || state.detail !== null;
-    }
     const boxSelect = options.root.querySelector('input[data-role="box-select"]');
     if (boxSelect instanceof HTMLInputElement) boxSelect.checked = state.boxSelect;
     const bulk = options.root.querySelector('button[data-role="bulk"]');
@@ -412,8 +393,6 @@ export function mount(options: MountOptions): Mounted {
       back: backText,
       backHidden: state.detail === null,
       bulkStatus: bulkText,
-      boxed: state.boxed,
-      boxedDisabled: state.canvas !== 'human' || state.detail !== null,
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
       canvas: state.canvas,
@@ -494,7 +473,7 @@ export function mount(options: MountOptions): Mounted {
       live.setRows(records, state.selected);
     }
     const elements = state.detail === null
-      ? cytoscapeElements(state.doc, filter, { nesting: nestingNow(), canvas: state.canvas })
+      ? graphElements(state.doc, filter, { canvas: state.canvas })
       : detailElements(state.doc, state.detail);
     const layoutName = state.detail === null ? state.layout : 'detail';
     renderLegend(shell.legendHost, elements, current);
@@ -638,10 +617,6 @@ export function mount(options: MountOptions): Mounted {
     },
     layout(value) {
       state.layout = value;
-      render();
-    },
-    boxed(value) {
-      state.boxed = value;
       render();
     },
     boxSelect(value) {
