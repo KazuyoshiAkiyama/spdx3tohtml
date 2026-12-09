@@ -1,6 +1,6 @@
 {
   "name": "spdx3tohtml",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Turn SPDX 3 JSON-LD into one self-contained HTML file you can browse and edit",
   "type": "module",
   "license": "MIT",

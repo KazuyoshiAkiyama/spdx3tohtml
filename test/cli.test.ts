@@ -48,7 +48,7 @@ describe('run', () => {
       cwd: tmpdir(),
       stdinIsTTY: true,
     }, assets), 0);
-    assert.equal(version.out(), '0.1.0\n');
+    assert.equal(version.out(), '0.4.0\n');
   });
 
   it('rejects a terminal stdin, extra files, unknown options, and a bad port', async () => {
