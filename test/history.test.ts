@@ -19,6 +19,7 @@ function page(confirm: (message: string) => boolean = () => true) {
     root,
     document: parseDocument(fixture('agl-base-files.spdx.json')),
     parts: { title: 'spdx3tohtml', css: '', js: '' },
+    page: 'graph',
     searchDelay: 0,
     confirm,
     attachGraph: (_container, elements, layout, select) => {

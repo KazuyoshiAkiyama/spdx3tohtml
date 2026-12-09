@@ -1,4 +1,4 @@
-import { elementId, graphOf, isRelationship, endpoints, refIds, type SpdxDocument } from './document.ts';
+import { isRelationship, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 
@@ -7,59 +7,17 @@ export interface Filter {
   type: string;
 }
 
-export type SortColumn = 'type' | 'id' | 'name' | 'relationshipType';
-
-export interface Sort {
-  column: SortColumn;
-  direction: 'asc' | 'desc';
-}
-
 export interface GraphEdgeRef {
   index: number;
   source: number;
   target: number;
 }
 
-const CELL_ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-
 export function objectMatches(obj: JsonObject, filter: Filter): boolean {
   if (filter.type !== '' && !typeNames(obj).includes(filter.type)) return false;
   const needle = filter.query.trim().toLowerCase();
   if (needle === '') return true;
   return containsText(obj, needle);
-}
-
-export function orderedIndexes(doc: SpdxDocument, filter: Filter, sort: Sort): number[] {
-  const graph = graphOf(doc);
-  const indexes = graph.flatMap((obj, index) => objectMatches(obj, filter) ? [index] : []);
-  const cells = new Map<number, string>();
-  for (const index of indexes) {
-    const obj = graph[index];
-    cells.set(index, obj ? cellText(obj, sort.column) : '');
-  }
-  indexes.sort((left, right) => {
-    const compared = compareCell(cells.get(left) ?? '', cells.get(right) ?? '', sort.direction);
-    if (compared !== 0) return compared;
-    return left - right;
-  });
-  return indexes;
-}
-
-export function cellText(obj: JsonObject, column: SortColumn): string {
-  switch (column) {
-    case 'type':
-      return typeNames(obj).join(', ');
-    case 'id':
-      return elementId(obj) ?? '';
-    case 'name':
-      return typeof obj['name'] === 'string' ? obj['name'] : '';
-    case 'relationshipType':
-      return typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
-    default: {
-      const exhaustive: never = column;
-      return exhaustive;
-    }
-  }
 }
 
 export interface GraphLinkRef {
@@ -158,12 +116,4 @@ function containsText(value: Json, needle: string): boolean {
     });
   }
   return false;
-}
-
-function compareCell(left: string, right: string, direction: 'asc' | 'desc'): number {
-  if (left === '' && right === '') return 0;
-  if (left === '') return 1;
-  if (right === '') return -1;
-  const compared = CELL_ORDER.compare(left, right);
-  return direction === 'asc' ? compared : -compared;
 }

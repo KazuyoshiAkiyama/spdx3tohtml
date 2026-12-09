@@ -1,0 +1,339 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseDocument } from '../src/model/document.ts';
+import type { GraphElements } from '../src/model/presentation.ts';
+import { mount, type MountOptions } from '../src/app/mount.ts';
+import { fixture } from './fixture.ts';
+
+function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
+  return { type: 'Relationship', spdxId: id, from, relationshipType, to };
+}
+
+const SAMPLE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'sample document', rootElement: ['urn:fw'] },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+    {
+      type: 'software_Package',
+      spdxId: 'urn:fw',
+      name: 'firmware',
+      suppliedBy: 'urn:ann',
+      software_copyrightText: 'Copyright firmware',
+      verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'a'.repeat(64) }, { type: 'Hash', algorithm: 'sha512', hashValue: 'b'.repeat(128) }],
+    },
+    { type: 'software_Package', spdxId: 'urn:lib', name: 'library' },
+    { type: 'software_Package', spdxId: 'urn:tool', name: 'tool' },
+    { type: 'software_File', spdxId: 'urn:fw-file', name: 'boot.bin', software_copyrightText: 'Copyright boot' },
+    { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c' },
+    { type: 'software_File', spdxId: 'urn:stray', name: 'stray.txt' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', name: 'MIT', simplelicensing_licenseExpression: 'MIT' },
+    rel('urn:r1', 'urn:fw', 'contains', ['urn:fw-file']),
+    rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+    rel('urn:r3', 'urn:fw', 'dependsOn', ['urn:lib', 'urn:tool']),
+    rel('urn:r4', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']),
+  ],
+});
+
+function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
+  const document = globalThis.document;
+  const view = document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  const seen: GraphElements[] = [];
+  let attached = 0;
+  mount({
+    root,
+    document: parseDocument(source),
+    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    searchDelay: 0,
+    confirm: () => false,
+    attachGraph: (_container, elements) => {
+      attached += 1;
+      seen.push(elements);
+      return {
+        update(next) {
+          seen.push(next);
+        },
+        show() {},
+        setBoxSelect() {},
+        destroy() {},
+      };
+    },
+    ...extra,
+  });
+  const find = <T extends Element = HTMLElement>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const fire = (target: Element, type: string, key?: string): void => {
+    const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
+    if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
+    target.dispatchEvent(event);
+  };
+  const click = (selector: string): void => fire(find(selector), 'click');
+  const tab = (id: string): void => click(`button[data-role="tab"][data-tab="${id}"]`);
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
+  const row = (name: string): HTMLElement => {
+    const found = rows().find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    assert.ok(found, name);
+    return found;
+  };
+  const cell = (name: string, column: string): HTMLElement => {
+    const found = row(name).querySelector<HTMLElement>(`td[data-column="${column}"]`);
+    assert.ok(found, `${name}.${column}`);
+    return found;
+  };
+  const names = (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? '');
+  const counts = (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('button[data-role="tab"]')].map((button) => [button.getAttribute('data-tab') ?? '', button.querySelector('.tab-count')?.textContent ?? '']));
+  const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
+  const search = (value: string): void => {
+    const input = find<HTMLInputElement>('input[data-role="search"]');
+    input.value = value;
+    fire(input, 'input');
+  };
+  const page = (): string | null => find('.shell').getAttribute('data-page');
+  const drawn = (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort();
+  return { document, root, seen, find, fire, click, tab, rows, row, cell, names, counts, inspected, search, page, drawn, attached: () => attached };
+}
+
+describe('table page', () => {
+  it('opens on the Packages tab and leaves the graph undrawn until its page is shown', () => {
+    const { find, page, names, counts, attached, click } = open();
+    assert.equal(page(), 'table');
+    assert.equal(find('button[data-role="page-table"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(find('button[data-tab="packages"]').getAttribute('aria-selected'), 'true');
+    assert.deepEqual(names(), ['firmware', 'library', 'tool']);
+    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.equal(find('.shell').getAttribute('data-side'), 'on');
+    assert.equal(attached(), 0);
+    click('button[data-role="page-graph"]');
+    assert.equal(attached(), 1);
+    assert.equal(page(), 'graph');
+  });
+
+  it('opens on the graph when the caller asks for it', () => {
+    const { page, attached } = open(SAMPLE, { page: 'graph' });
+    assert.equal(page(), 'graph');
+    assert.equal(attached(), 1);
+  });
+
+  it('shows the rows of each tab and the document as a panel', () => {
+    const { tab, names, rows, find, root, cell, inspected, click } = open();
+    tab('files');
+    assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
+    assert.equal(cell('boot.bin', 'package').textContent, 'firmware');
+    assert.equal(cell('stray.txt', 'package').textContent, 'Unowned');
+    tab('licenses');
+    assert.deepEqual(names(), ['MIT']);
+    tab('relationships');
+    assert.equal(rows().length, 5);
+    assert.deepEqual(rows().map((item) => item.querySelector('td[data-column="to"]')?.textContent), ['boot.bin', 'lib.c', 'library', 'tool', 'MIT']);
+    tab('other');
+    assert.deepEqual(names(), ['Ann']);
+    tab('document');
+    assert.equal(root.querySelector('tbody'), null);
+    const panel = find('[data-role="document-panel"]');
+    assert.match(panel.textContent ?? '', /sample document/);
+    assert.equal(panel.querySelector('section[data-section="profiles"]') !== null, true);
+    assert.equal(panel.querySelector('button[data-role="chip"]')?.textContent, 'firmware');
+    click('button[data-role="document-details"]');
+    assert.equal(inspected(), 'sample document');
+    assert.equal(find('[data-role="document-panel"]'), panel);
+  });
+
+  it('shows the element of a selected row, of a focused row, and of a clicked chip in the bottom inspector', () => {
+    const { row, cell, fire, inspected, tab, rows, find } = open();
+    assert.match(find('#inspector').textContent ?? '', /No object is selected/);
+    fire(row('library'), 'click');
+    assert.equal(inspected(), 'library');
+    assert.equal(row('library').getAttribute('aria-selected'), 'true');
+    const kept = row('tool');
+    fire(kept, 'focus');
+    assert.equal(inspected(), 'tool');
+    assert.equal(row('tool'), kept);
+    assert.equal(row('library').hasAttribute('aria-selected'), false);
+    fire(row('firmware'), 'keydown', 'Enter');
+    assert.equal(inspected(), 'firmware');
+    const chip = cell('firmware', 'supplier').querySelector('button[data-role="chip"]');
+    assert.ok(chip);
+    fire(chip, 'click');
+    assert.equal(inspected(), 'Ann');
+    assert.equal(rows().some((item) => item.hasAttribute('aria-selected')), false);
+    tab('relationships');
+    const targets = rows().filter((item) => item.querySelector('td[data-column="id"]')?.textContent === 'urn:r3');
+    assert.equal(targets.length, 2);
+    fire(targets[1] ?? targets[0]!, 'click');
+    assert.deepEqual(rows().filter((item) => item.hasAttribute('aria-selected')), targets);
+  });
+
+  it('opens the full content of an overflow cell in a popup that Escape closes', () => {
+    const { cell, fire, find, root, document, inspected } = open();
+    const hashes = cell('firmware', 'hashes').querySelector('button[data-role="cell-overflow"]');
+    assert.ok(hashes);
+    assert.equal(hashes.textContent, `sha256: ${'a'.repeat(12)}…+1`);
+    fire(hashes, 'click');
+    const popup = find('[data-role="cell-popup"]');
+    assert.deepEqual([...popup.querySelectorAll('li')].map((item) => item.textContent), [`sha256: ${'a'.repeat(64)}`, `sha512: ${'b'.repeat(128)}`]);
+    assert.match(popup.textContent ?? '', /Hashes/);
+    assert.match(popup.textContent ?? '', /firmware/);
+    assert.equal(inspected(), '');
+    fire(document.body, 'keydown', 'Escape');
+    assert.equal(root.querySelector('[data-role="cell-popup"]'), null);
+    const notice = cell('firmware', 'notice').querySelector('button[data-role="cell-overflow"]');
+    assert.ok(notice);
+    fire(notice, 'click');
+    assert.deepEqual([...find('[data-role="cell-popup"]').querySelectorAll('li')].map((item) => item.textContent), ['Copyright firmware', 'Copyright boot']);
+    fire(find('button[data-role="cell-popup-close"]'), 'click');
+    assert.equal(root.querySelector('[data-role="cell-popup"]'), null);
+  });
+
+  it('sorts each tab by a clicked heading and keeps the sort of another tab', () => {
+    const { click, names, tab, find } = open();
+    click('thead button[data-column="name"]');
+    click('thead button[data-column="name"]');
+    assert.deepEqual(names(), ['tool', 'library', 'firmware']);
+    assert.equal(find('thead button[data-column="name"]').textContent, 'Name ↓');
+    click('thead button[data-column="files"]');
+    assert.deepEqual(names(), ['tool', 'firmware', 'library']);
+    tab('files');
+    assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
+    tab('packages');
+    assert.equal(find('thead button[data-column="files"]').textContent, 'Files ↑');
+  });
+
+  it('narrows every tab by the search, by a derived cell too, and keeps the tab counts', () => {
+    const { search, names, tab, counts, find } = open();
+    search('mit');
+    assert.deepEqual(names(), ['library']);
+    assert.equal(find('[data-role="table-shown"]').textContent, 'Showing 1 of 3');
+    assert.equal(counts()['packages'], '3');
+    tab('files');
+    assert.deepEqual(names(), []);
+    search('');
+    assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
+  });
+});
+
+describe('row menu and package scope', () => {
+  it('opens the row menu from the button, a right click, and the context menu key', () => {
+    const { row, fire, find, root, document, tab } = open();
+    const items = (): (string | undefined)[] => [...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']);
+    fire(find('tbody tr button[data-role="row-menu-open"]'), 'click');
+    assert.deepEqual(items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
+    assert.equal(find('[data-role="row-menu"]').getAttribute('role'), 'menu');
+    fire(document.body, 'keydown', 'Escape');
+    assert.equal(root.querySelector('[data-role="row-menu"]'), null);
+    fire(row('library'), 'contextmenu');
+    assert.equal(items().length, 3);
+    fire(find('button[data-role="menu-details"]'), 'click');
+    assert.equal(root.querySelector('[data-role="row-menu"]'), null);
+    assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'library');
+    fire(row('tool'), 'keydown', 'ContextMenu');
+    assert.equal(items().length, 3);
+    tab('files');
+    assert.equal(root.querySelector('[data-role="row-menu"]'), null);
+    fire(row('lib.c'), 'contextmenu');
+    assert.deepEqual(items(), ['menu-details', 'menu-show-graph']);
+  });
+
+  it('scopes Files and Relationships to a package, marks its row, and clears with the chip or Undo', () => {
+    const { row, fire, find, root, tab, names, counts, click, rows } = open();
+    fire(row('library'), 'contextmenu');
+    fire(find('button[data-role="menu-scope"]'), 'click');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(row('library').className, 'row-marked');
+    assert.deepEqual(counts(), { packages: '3', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
+    tab('files');
+    assert.deepEqual(names(), ['lib.c']);
+    tab('relationships');
+    assert.deepEqual(rows().map((item) => item.querySelector('td[data-column="id"]')?.textContent), ['urn:r2', 'urn:r3', 'urn:r4']);
+    click('.table-status button[data-role="scope-clear"]');
+    assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
+    assert.equal(rows().length, 5);
+    click('button[data-role="undo"]');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(rows().length, 3);
+    click('button[data-role="undo"]');
+    assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
+    assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
+  });
+});
+
+describe('graph of a package', () => {
+  it('opens the graph scoped to the package from its name and from the row menu', () => {
+    const { cell, fire, find, page, drawn, seen, row, click, root, attached } = open();
+    const link = cell('library', 'name').querySelector('button[data-role="package-graph"]');
+    assert.ok(link);
+    fire(link, 'click');
+    assert.equal(page(), 'graph');
+    assert.equal(attached(), 1);
+    assert.deepEqual(drawn(), ['MIT', 'firmware', 'lib.c', 'library']);
+    assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['library']);
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'library');
+    click('#graph-pane button[data-role="scope-clear"]');
+    assert.equal(drawn().length, 9);
+    assert.equal(find('#graph-pane .scope-host').hidden, true);
+
+    click('button[data-role="page-table"]');
+    fire(row('firmware'), 'contextmenu');
+    fire(find('button[data-role="menu-package-graph"]'), 'click');
+    assert.equal(page(), 'graph');
+    assert.deepEqual(drawn(), ['boot.bin', 'firmware', 'library', 'tool']);
+    click('button[data-role="undo"]');
+    assert.equal(drawn().length, 9);
+  });
+
+  it('keeps the depth machinery inside the scope of a large package', () => {
+    const { tab, cell, fire, seen, find, search, names } = open(fixture('agl-base-files.spdx.json'));
+    tab('packages');
+    search('base-files');
+    assert.deepEqual(names(), ['base-files']);
+    search('');
+    const link = cell('base-files', 'name').querySelector('button[data-role="package-graph"]');
+    assert.ok(link);
+    fire(link, 'click');
+    const scene = seen.at(-1);
+    assert.equal(scene?.nodes.find((node) => node.data.label === 'base-files')?.data.depth, 0);
+    assert.equal(scene?.nodes.filter((node) => node.data.type === 'software_File').every((node) => node.data.depth === 1), true);
+    assert.equal(scene?.nodes.some((node) => node.data.type === 'SpdxDocument'), false);
+    assert.match(find('[data-role="counts"]').textContent ?? '', /^Nodes 1[34] /);
+  });
+
+  it('shows the selection of the graph in the tab that holds it, and clears a scope that hides it', () => {
+    const { cell, fire, click, find, tab, row, page, root, drawn, names } = open();
+    tab('files');
+    fire(row('stray.txt'), 'click');
+    tab('packages');
+    const link = cell('library', 'name').querySelector('button[data-role="package-graph"]');
+    assert.ok(link);
+    fire(link, 'click');
+    assert.equal(find('button[data-tab="packages"]').getAttribute('aria-selected'), 'true');
+    click('button[data-role="show-table"]');
+    assert.equal(page(), 'table');
+    assert.equal(row('library').getAttribute('aria-selected'), 'true');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
+
+    tab('files');
+    assert.deepEqual(names(), ['lib.c']);
+    fire(row('lib.c'), 'contextmenu');
+    fire(find('button[data-role="menu-show-graph"]'), 'click');
+    assert.equal(page(), 'graph');
+    assert.deepEqual(drawn(), ['MIT', 'firmware', 'lib.c', 'library']);
+    click('button[data-role="page-table"]');
+    tab('other');
+    fire(row('Ann'), 'click');
+    click('button[data-role="show-graph"]');
+    assert.equal(page(), 'graph');
+    assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
+    assert.equal(drawn().length, 9);
+    click('button[data-role="show-table"]');
+    assert.equal(find('button[data-tab="other"]').getAttribute('aria-selected'), 'true');
+    assert.equal(row('Ann').getAttribute('aria-selected'), 'true');
+  });
+});

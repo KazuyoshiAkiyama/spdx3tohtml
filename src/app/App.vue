@@ -10,13 +10,14 @@ import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } fro
 const props = defineProps<{
   initialLang: 'en' | 'ja';
   initialMode: InteractionMode;
+  initialPage: PageName;
   bus: ShellBus;
   onReady: (handle: ShellHandle) => void;
 }>();
 
 const lang = ref<'en' | 'ja'>(props.initialLang);
 const mode = ref<InteractionMode>(props.initialMode);
-const page = ref<PageName>('graph');
+const page = ref<PageName>(props.initialPage);
 const notice = ref(false);
 const menuOpen = ref(false);
 const counts = ref('');
@@ -36,6 +37,7 @@ const typeIsland = ref<{ $el: HTMLElement } | null>(null);
 const popupIsland = ref<{ $el: HTMLElement } | null>(null);
 const legendIsland = ref<{ $el: HTMLElement } | null>(null);
 const trailIsland = ref<{ $el: HTMLElement } | null>(null);
+const scopeIsland = ref<{ $el: HTMLElement } | null>(null);
 const emptyIsland = ref<{ $el: HTMLElement } | null>(null);
 const depthIsland = ref<{ $el: HTMLElement } | null>(null);
 const chooserIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -140,6 +142,7 @@ onMounted(() => {
   const popupHost = popupIsland.value?.$el;
   const legendHost = legendIsland.value?.$el;
   const trailHost = trailIsland.value?.$el;
+  const scopeHost = scopeIsland.value?.$el;
   const emptyHost = emptyIsland.value?.$el;
   const depthHost = depthIsland.value?.$el;
   const chooserHost = chooserIsland.value?.$el;
@@ -148,7 +151,7 @@ onMounted(() => {
   const inspector = inspectorIsland.value?.$el;
   const validation = validationIsland.value?.$el;
   const dialogHost = dialogIsland.value?.$el;
-  if (!typeHost || !popupHost || !legendHost || !trailHost || !emptyHost || !depthHost || !chooserHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
+  if (!typeHost || !popupHost || !legendHost || !trailHost || !scopeHost || !emptyHost || !depthHost || !chooserHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
     throw new Error('The page shell did not mount');
   }
   props.onReady({
@@ -156,6 +159,7 @@ onMounted(() => {
     popupHost,
     legendHost,
     trailHost,
+    scopeHost,
     emptyHost,
     depthHost,
     chooserHost,
@@ -178,8 +182,8 @@ onMounted(() => {
       <button type="button" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="menuOpen = !menuOpen">{{ t('menu') }}</button>
       <h1>{{ t('product') }}</h1>
       <div class="view-switch" data-role="pages">
-        <button type="button" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')">{{ t('pageGraph') }}</button>
         <button type="button" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')">{{ t('pageTable') }}</button>
+        <button type="button" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')">{{ t('pageGraph') }}</button>
       </div>
       <input data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch" @compositionend="onSearch">
       <div class="view-switch" data-role="modes">
@@ -217,6 +221,7 @@ onMounted(() => {
         <div class="graph-toolbar">
           <p data-role="counts">{{ counts }}</p>
           <button type="button" class="action" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ t('back') }}</button>
+          <Island ref="scopeIsland" class="scope-host" />
           <Island ref="trailIsland" class="trail-host" />
           <div class="view-switch">
             <button type="button" data-role="view-human" :aria-pressed="canvas === 'human' ? 'true' : 'false'" @click="props.bus.canvas('human')">{{ t('viewHuman') }}</button>

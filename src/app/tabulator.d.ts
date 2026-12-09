@@ -2,14 +2,11 @@ declare module 'tabulator-tables' {
   export interface TabulatorCell {
     getValue(): unknown;
     getElement(): HTMLElement;
-  }
-
-  export interface TabulatorColumn {
-    updateDefinition(definition: { title?: string }): void;
+    getRow(): TabulatorRow;
   }
 
   export interface TabulatorRow {
-    getData(): { index?: unknown };
+    getData(): { key?: unknown };
     getElement(): HTMLElement;
   }
 
@@ -19,8 +16,8 @@ declare module 'tabulator-tables' {
     on(event: string, callback: (event: unknown, row: TabulatorRow) => void): void;
     selectRow(id?: unknown): void;
     deselectRow(id?: unknown): void;
+    scrollToRow(id: unknown, position?: string, ifVisible?: boolean): unknown;
     redraw(force?: boolean): void;
     destroy(): void;
-    getColumn(field: string): TabulatorColumn | false;
   }
 }

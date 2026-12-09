@@ -1,0 +1,364 @@
+import type { Lang } from '../html/page.ts';
+import { cellText, TAB_COLUMNS, TAB_IDS, type Cell, type ColumnId, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { drawCell, drawFullCell } from './cells.ts';
+import { text, type CopyKey } from './i18n.ts';
+import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
+
+const TAB_LABEL = {
+  packages: 'tabPackages',
+  files: 'tabFiles',
+  licenses: 'tabLicenses',
+  relationships: 'tabRelationships',
+  document: 'tabDocument',
+  other: 'tabOther',
+} as const satisfies Record<TabId, CopyKey>;
+
+const COLUMN_LABEL = {
+  name: 'columnName',
+  version: 'columnVersion',
+  supplier: 'columnSupplier',
+  originator: 'columnOriginator',
+  declared: 'columnDeclared',
+  concluded: 'columnConcluded',
+  purl: 'columnPurl',
+  cpe: 'columnCpe',
+  notice: 'columnNotice',
+  download: 'columnDownload',
+  hashes: 'columnHashes',
+  files: 'columnFiles',
+  dependencyCount: 'columnDependencyCount',
+  dependencies: 'columnDependencies',
+  purpose: 'columnPurpose',
+  id: 'columnId',
+  kind: 'columnKind',
+  package: 'columnPackage',
+  fromFile: 'columnFromFile',
+  contentType: 'columnContentType',
+  copyright: 'columnCopyright',
+  text: 'columnText',
+  usedBy: 'columnUsedBy',
+  from: 'relationshipFrom',
+  relationshipType: 'columnRelationshipType',
+  to: 'relationshipTo',
+  scope: 'columnScope',
+  class: 'columnClass',
+  comment: 'columnComment',
+  type: 'columnType',
+  profile: 'columnProfile',
+  summary: 'columnSummary',
+} as const satisfies Record<ColumnId, CopyKey>;
+
+const SECTION_LABEL = {
+  document: 'tabDocument',
+  creation: 'sectionCreation',
+  profiles: 'sectionProfiles',
+} as const satisfies Record<PanelSectionId, CopyKey>;
+
+const WIDE = 260;
+const COLUMN_WIDTH: Partial<Record<ColumnId, number>> = {
+  name: 200, version: 96, declared: 180, concluded: 180, purl: 240, cpe: 240, notice: WIDE, download: WIDE,
+  hashes: 190, files: 72, dependencyCount: 110, dependencies: WIDE, purpose: 120, id: WIDE, kind: 90,
+  contentType: 130, copyright: WIDE, text: 110, usedBy: 90, from: 220, to: 220, relationshipType: 180,
+  scope: 100, class: 220, comment: WIDE, type: 220, profile: 140, summary: 320,
+};
+const DEFAULT_WIDTH = 170;
+const NARROW_SCREEN = 720;
+const NARROW_FIRST = 150;
+
+export interface TablePageModel {
+  lang: Lang;
+  tab: TabId;
+  counts: Readonly<Record<TabId, number>>;
+  // The rows after the search, the type filter, and the sort.
+  rows: readonly Row[];
+  // The number of rows of the tab before the search and the type filter.
+  total: number;
+  sort: TableSort | null;
+  selected: number | null;
+  // The name of the package that is the scope.
+  scope: string | null;
+  panel: readonly PanelSection[];
+  document: number | null;
+}
+
+export interface TablePageHandlers {
+  tab(id: TabId): void;
+  select(index: number): void;
+  sort(column: ColumnId): void;
+  // Opens the graph page scoped to a package.
+  packageGraph(index: number): void;
+  // Scopes the tables to a package and stays on the table page.
+  scope(index: number): void;
+  clearScope(): void;
+  showInGraph(index: number): void;
+}
+
+export interface TablePage {
+  update(model: TablePageModel): void;
+  // Scrolls the first row of an element into view.
+  reveal(index: number): void;
+  redraw(): void;
+  // Closes the row menu or the cell popup. False when neither was open.
+  dismiss(): boolean;
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(owner: Document, tag: K, className = '', role = ''): HTMLElementTagNameMap[K] {
+  const made = owner.createElement(tag);
+  if (className !== '') made.className = className;
+  if (role !== '') made.dataset['role'] = role;
+  return made;
+}
+
+function action(owner: Document, role: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
+  const made = node(owner, 'button', className, role);
+  made.type = 'button';
+  made.textContent = label;
+  made.addEventListener('click', act);
+  return made;
+}
+
+function isColumn(tab: GridTab, id: string): id is ColumnId {
+  return TAB_COLUMNS[tab].some((column) => column.id === id);
+}
+
+// The chip that names the package scope, with the button that clears it.
+export function scopeChip(owner: Document, lang: Lang, name: string, onClear: () => void): HTMLElement {
+  const chip = node(owner, 'span', 'scope-chip', 'scope-chip');
+  const label = node(owner, 'span');
+  label.textContent = text(lang, 'scopeLabel', { name });
+  const clear = action(owner, 'scope-clear', '×', onClear, 'scope-clear');
+  clear.setAttribute('aria-label', text(lang, 'clearScope'));
+  clear.title = text(lang, 'clearScope');
+  chip.append(label, clear);
+  return chip;
+}
+
+export function createTablePage(host: HTMLElement, live: boolean, handlers: TablePageHandlers): TablePage {
+  const owner = host.ownerDocument;
+  const page = node(owner, 'div', 'table-page');
+  const tabs = node(owner, 'div', 'tab-bar', 'tabs');
+  tabs.setAttribute('role', 'tablist');
+  const status = node(owner, 'div', 'table-status');
+  const body = node(owner, 'div', 'table-body');
+  const floating = node(owner, 'div', 'table-floating');
+  page.append(tabs, status, body, floating);
+  host.append(page);
+
+  let model: TablePageModel | null = null;
+  let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
+  let closeFloating: (() => void) | null = null;
+
+  function dismiss(): boolean {
+    if (!closeFloating) return false;
+    closeFloating();
+    return true;
+  }
+
+  // Shows a menu or a popup over the grid. Escape and a press outside close it.
+  function float(box: HTMLElement, returnTo: Element | null): void {
+    dismiss();
+    const outside = (event: Event): void => {
+      if (event.target instanceof Node && box.contains(event.target)) return;
+      dismiss();
+    };
+    box.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      dismiss();
+      if (returnTo instanceof HTMLElement) returnTo.focus();
+    });
+    floating.append(box);
+    owner.addEventListener('pointerdown', outside, true);
+    closeFloating = () => {
+      closeFloating = null;
+      owner.removeEventListener('pointerdown', outside, true);
+      box.remove();
+    };
+  }
+
+  function openMenu(row: Row, at: GridPoint): void {
+    if (!model) return;
+    const lang = model.lang;
+    const menu = node(owner, 'div', 'row-menu', 'row-menu');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', text(lang, 'rowMenu'));
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      const view = owner.defaultView;
+      const width = view?.innerWidth ?? 0;
+      const height = view?.innerHeight ?? 0;
+      menu.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - 232) : at.x)}px`;
+      menu.style.top = `${Math.max(4, height > 0 ? Math.min(at.y, height - 140) : at.y)}px`;
+    }
+    const item = (role: string, key: CopyKey, act: (index: number) => void): void => {
+      const entry = action(owner, role, text(lang, key), () => {
+        dismiss();
+        act(row.index);
+      }, '');
+      entry.setAttribute('role', 'menuitem');
+      menu.append(entry);
+    };
+    if (model.tab === 'packages') {
+      item('menu-package-graph', 'menuPackageGraph', handlers.packageGraph);
+      item('menu-scope', 'menuScope', handlers.scope);
+    }
+    item('menu-details', 'details', handlers.select);
+    if (model.tab !== 'packages') item('menu-show-graph', 'showInGraph', handlers.showInGraph);
+    const focused = owner.activeElement;
+    float(menu, focused);
+    menu.querySelector('button')?.focus();
+  }
+
+  function openPopup(row: Row, column: ColumnId, cell: Extract<Cell, { kind: 'overflow' }>): void {
+    if (!model) return;
+    const lang = model.lang;
+    const popup = node(owner, 'div', 'cell-popup', 'cell-popup');
+    popup.setAttribute('role', 'dialog');
+    const title = node(owner, 'h3');
+    title.textContent = text(lang, COLUMN_LABEL[column]);
+    const name = node(owner, 'p', 'cell-popup-row');
+    name.textContent = cellText(row.cells.name ?? row.cells.id);
+    popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
+    const list = node(owner, 'ul');
+    for (const value of cell.values) {
+      const entry = node(owner, 'li');
+      entry.textContent = value;
+      list.append(entry);
+    }
+    const close = action(owner, 'cell-popup-close', text(lang, 'close'), () => dismiss());
+    popup.append(title, name, list, close);
+    float(popup, owner.activeElement);
+    close.focus();
+  }
+
+  const tabButtons = TAB_IDS.map((id) => {
+    const tab = action(owner, 'tab', '', () => handlers.tab(id), 'tab');
+    tab.setAttribute('role', 'tab');
+    tab.dataset['tab'] = id;
+    const label = node(owner, 'span');
+    const count = node(owner, 'span', 'tab-count');
+    tab.append(label, count);
+    tabs.append(tab);
+    return { id, tab, label, count };
+  });
+
+  function drawTabs(next: TablePageModel): void {
+    const number = new Intl.NumberFormat(next.lang);
+    for (const { id, tab, label, count } of tabButtons) {
+      tab.setAttribute('aria-selected', id === next.tab ? 'true' : 'false');
+      label.textContent = text(next.lang, TAB_LABEL[id]);
+      count.textContent = number.format(next.counts[id]);
+    }
+  }
+
+  function drawStatus(next: TablePageModel): void {
+    status.replaceChildren();
+    if (next.scope !== null) status.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
+    if (next.tab === 'document') return;
+    const shown = node(owner, 'p', '', 'table-shown');
+    shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
+    status.append(shown);
+  }
+
+  function drawPanel(next: TablePageModel): void {
+    const panel = node(owner, 'div', 'document-panel', 'document-panel');
+    for (const section of next.panel) {
+      const part = node(owner, 'section');
+      part.dataset['section'] = section.id;
+      const heading = node(owner, 'h3');
+      heading.textContent = text(next.lang, SECTION_LABEL[section.id]);
+      part.append(heading);
+      const at = next.document;
+      if (section.id === 'document' && at !== null) {
+        part.append(action(owner, 'document-details', text(next.lang, 'details'), () => handlers.select(at)));
+      }
+      const list = node(owner, 'dl');
+      for (const row of section.rows) {
+        const pair = node(owner, 'div');
+        const key = node(owner, 'dt');
+        key.textContent = row.key;
+        const value = node(owner, 'dd');
+        value.append(drawFullCell(owner, row.cell, { lang: next.lang, chip: handlers.select }));
+        pair.append(key, value);
+        list.append(pair);
+      }
+      part.append(list);
+      panel.append(part);
+    }
+    body.append(panel);
+  }
+
+  function gridFor(tab: GridTab): Grid<Row> {
+    if (grid?.tab === tab) return grid.grid;
+    grid?.grid.destroy();
+    body.replaceChildren();
+    const holder = node(owner, 'div', 'grid-host');
+    body.append(holder);
+    // The first column stays in place, so a phone gives it less of its width.
+    const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
+    const columns: GridColumn[] = TAB_COLUMNS[tab].map((column, place) => ({
+      id: column.id,
+      width: place === 0 && narrow ? NARROW_FIRST : COLUMN_WIDTH[column.id] ?? DEFAULT_WIDTH,
+      numeric: column.kind === 'number',
+    }));
+    const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, columns, {
+      select: (row) => handlers.select(row.index),
+      sort(column) {
+        if (isColumn(tab, column)) handlers.sort(column);
+      },
+      menu: openMenu,
+      cell(row, column) {
+        if (!isColumn(tab, column)) return owner.createTextNode('');
+        const cell = row.cells[column];
+        return drawCell(owner, cell, {
+          lang: model?.lang ?? 'en',
+          chip: handlers.select,
+          jump: () => handlers.packageGraph(row.index),
+          overflow() {
+            if (cell?.kind === 'overflow') openPopup(row, column, cell);
+          },
+        });
+      },
+    });
+    grid = { tab, grid: made };
+    return made;
+  }
+
+  return {
+    update(next) {
+      const before = model;
+      const relabeled = before?.lang !== next.lang;
+      if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) dismiss();
+      model = next;
+      drawTabs(next);
+      drawStatus(next);
+      // A cell holds text in the interface language, so a new language draws the grid again.
+      if (grid && (relabeled || next.tab === 'document')) {
+        grid.grid.destroy();
+        grid = null;
+      }
+      if (next.tab === 'document') {
+        if (before?.tab === 'document' && before.panel === next.panel && !relabeled) return;
+        body.replaceChildren();
+        drawPanel(next);
+        return;
+      }
+      const titles: Record<string, string> = {};
+      for (const column of TAB_COLUMNS[next.tab]) titles[column.id] = text(next.lang, COLUMN_LABEL[column.id]);
+      gridFor(next.tab).update({
+        rows: next.rows,
+        selected: next.selected,
+        sort: next.sort,
+        titles,
+        menuLabel: text(next.lang, 'rowMenu'),
+      });
+    },
+    reveal(index) {
+      const row = model?.rows.find((entry) => entry.index === index);
+      if (row) grid?.grid.reveal(row.key);
+    },
+    redraw() {
+      grid?.grid.redraw();
+    },
+    dismiss,
+  };
+}

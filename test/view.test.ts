@@ -17,6 +17,7 @@ describe('mount', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, elements) => {
@@ -48,6 +49,7 @@ describe('mount', () => {
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'fstab';
     search.dispatchEvent(domEvent(document, 'input'));
+    openTab(root, document, 'files');
     const rows = [...root.querySelectorAll('tbody tr')];
     assert.equal(rows.length, 1);
     assert.match(rows[0]?.textContent ?? '', /etc\/fstab/);
@@ -77,6 +79,7 @@ describe('mount', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => true,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
@@ -101,6 +104,7 @@ describe('mount', () => {
         }],
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
@@ -117,6 +121,7 @@ describe('mount', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: (message) => {
         asked = message;
@@ -155,6 +160,7 @@ describe('mount', () => {
 
     search.value = 'fstab';
     search.dispatchEvent(domEvent(document, 'input'));
+    openTab(root, document, 'files');
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     editMode(root, document);
@@ -184,6 +190,7 @@ describe('mount', () => {
         '@graph': [{ type: 'software_Package', name: 'fstab', spdxId: 'urn:fstab' }],
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
@@ -237,6 +244,7 @@ describe('graph controls', () => {
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, elements, layout) => {
@@ -269,6 +277,7 @@ describe('graph controls', () => {
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'fstab';
     search.dispatchEvent(domEvent(document, 'input'));
+    openTab(root, document, 'files');
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const popup = root.querySelector('[data-role="graph-popup"]');
@@ -364,6 +373,7 @@ describe('graph controls', () => {
         ],
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
@@ -432,6 +442,7 @@ describe('graph controls', () => {
       root,
       document: doc,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, _elements, layout, onSelect) => {
@@ -496,6 +507,7 @@ describe('navigation', () => {
       root,
       document: parseDocument(source),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, elements, _layout, select) => {
@@ -649,6 +661,12 @@ function freshPage(): { document: Document; root: HTMLElement } {
   root.id = 'app';
   document.body.append(root);
   return { document, root };
+}
+
+function openTab(root: ParentNode, document: Document, tab: string): void {
+  const button = root.querySelector(`button[data-role="tab"][data-tab="${tab}"]`);
+  if (!button) throw new Error(`The ${tab} tab is missing`);
+  button.dispatchEvent(domEvent(document, 'click'));
 }
 
 function editMode(root: ParentNode, document: Document): void {

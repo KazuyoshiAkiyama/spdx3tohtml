@@ -229,6 +229,7 @@ describe('depth control', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
       searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, elements, _layout, select, _box, onDepthWheel) => {
@@ -329,7 +330,8 @@ describe('depth control', () => {
     search.dispatchEvent(new view.Event('input'));
     assert.equal(slider.getAttribute('aria-disabled'), 'true');
     assert.ok(seen.at(-1)?.nodes.some((entry) => entry.data.label === 'file-7-4'));
-    const fileRow = [...root.querySelectorAll('tbody tr')].find((row) => row.firstElementChild?.textContent === 'software_File');
+    click('button[data-role="tab"][data-tab="files"]');
+    const fileRow = root.querySelector('tbody tr');
     assert.ok(fileRow);
     fileRow.dispatchEvent(new view.Event('click', { bubbles: true }));
     search.value = '';

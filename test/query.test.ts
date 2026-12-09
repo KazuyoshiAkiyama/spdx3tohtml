@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, endpoints, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
-import { orderedIndexes, visibleGraph } from '../src/model/query.ts';
+import { visibleGraph } from '../src/model/query.ts';
+import { shownRows, tabRows } from '../src/model/tables.ts';
 import { graphElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupCard, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
@@ -33,10 +34,10 @@ describe('visibleGraph', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
     const graph = graphOf(doc);
     const filter = { query: '', type: 'software_File' };
-    const rows = orderedIndexes(doc, filter, { column: 'name', direction: 'asc' });
+    const rows = shownRows(doc, tabRows(doc, 'files', null), filter, { column: 'name', direction: 'asc' });
     assert.equal(rows.length, 12);
-    assert.equal(rows.every((index) => graph[index]?.['type'] === 'software_File'), true);
-    assert.equal(graph[rows[0]!]?.['name'], 'etc/fstab');
+    assert.equal(graph[rows[0]?.index ?? -1]?.['name'], 'etc/fstab');
+    assert.equal(shownRows(doc, tabRows(doc, 'packages', null), filter, null).length, 0);
     const view = visibleGraph(doc, filter);
     assert.equal(view.nodes.some((index) => graph[index]?.['type'] === 'software_Package'), true);
   });

@@ -28,6 +28,7 @@ export interface ShellHandle {
   popupHost: HTMLElement;
   legendHost: HTMLElement;
   trailHost: HTMLElement;
+  scopeHost: HTMLElement;
   emptyHost: HTMLElement;
   depthHost: HTMLElement;
   chooserHost: HTMLElement;

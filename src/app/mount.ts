@@ -6,7 +6,9 @@ import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
-import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
+import { objectMatches } from '../model/query.ts';
+import { scopeElements } from '../model/scope.ts';
+import { documentPanel, packageIndex, shownRows, tabCounts, tableFacts, tabRows, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -16,9 +18,9 @@ import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
-import { canMountTabulator, mountTabulator, type TableModel, type TableRecord } from './table.ts';
+import { canMountTabulator } from './table.ts';
+import { createTablePage, scopeChip, type TablePage, type TablePageModel } from './table-page.ts';
 
-const COLUMNS: readonly SortColumn[] = ['type', 'id', 'name', 'relationshipType'];
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
 const SEARCH_DELAY = 200;
@@ -40,7 +42,10 @@ interface PageState {
   selected: number | null;
   query: string;
   type: string;
-  sort: Sort;
+  tab: TabId;
+  sorts: Partial<Record<TabId, TableSort>>;
+  // The identifier of the package that narrows both pages, or null.
+  scope: string | null;
   layout: LayoutValue;
   lang: Lang;
   popup: boolean;
@@ -61,7 +66,7 @@ interface PageState {
   graphFailed: boolean;
 }
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'layout' | 'canvas' | 'depthLimit' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
 
 export interface PageParts {
   title: string;
@@ -75,6 +80,8 @@ export interface MountOptions {
   parts: PageParts;
   lang?: Lang;
   mode?: InteractionMode;
+  // The page the document opens on. The table is the default.
+  page?: PageName;
   confirm?: (message: string) => boolean;
   searchDelay?: number;
   attachGraph: GraphAttach;
@@ -97,7 +104,9 @@ export function mount(options: MountOptions): Mounted {
     selected: null,
     query: '',
     type: '',
-    sort: { column: 'type', direction: 'asc' },
+    tab: 'packages',
+    sorts: {},
+    scope: null,
     layout: 'dagre',
     lang: options.lang ?? 'en',
     popup: false,
@@ -112,7 +121,7 @@ export function mount(options: MountOptions): Mounted {
     externalId: null,
     report: null,
     mode: options.mode ?? 'view',
-    page: 'graph',
+    page: options.page ?? 'table',
     notice: false,
     unsaved: false,
     graphFailed: false,
@@ -130,13 +139,14 @@ export function mount(options: MountOptions): Mounted {
   let depthValue: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let chooserOpen = false;
-  let depthCache: { root: SpdxDocument['root']; info: DepthInfo } | null = null;
-  let wholeCache: { root: SpdxDocument['root']; canvas: CanvasKind; elements: GraphElements } | null = null;
+  let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
+  let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
-  let live: TableModel | null = null;
+  let tablePage: TablePage | null = null;
+  let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; rows: readonly Row[] } | null = null;
+  let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
+  let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
-  let headRow: HTMLTableRowElement | null = null;
-  let tbody: HTMLTableSectionElement | null = null;
   let elementDialog: ReturnType<typeof buildElementDialog> | null = null;
   let relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null = null;
   let bulkDialog: ReturnType<typeof buildBulkDialog> | null = null;
@@ -161,8 +171,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
-    return { doc, query, type, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup };
+    const { doc, query, type, scope, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
+    return { doc, query, type, scope, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup };
   }
 
   function record(): void {
@@ -205,19 +215,92 @@ export function mount(options: MountOptions): Mounted {
     return state.side || state.mode === 'edit' || state.page === 'table';
   }
 
+  // The position of the package that is the scope, or null.
+  function scopeAt(): number | null {
+    return packageIndex(state.doc, state.scope);
+  }
+
+  function inScope(elements: GraphElements): GraphElements {
+    const scope = scopeAt();
+    return scope === null ? elements : scopeElements(state.doc, elements, scope);
+  }
+
   function depthInfo(): DepthInfo {
-    if (depthCache?.root === state.doc.root) return depthCache.info;
+    const scope = scopeAt();
+    if (depthCache?.root === state.doc.root && depthCache.scope === scope) return depthCache.info;
     const info = depthOf(wholeElements('human'));
-    depthCache = { root: state.doc.root, info };
+    depthCache = { root: state.doc.root, scope, info };
     return info;
   }
 
-  // The graph of a view with no filter and no depth limit.
+  // The graph of a view with no filter and no depth limit: the whole
+  // document, or the package that is the scope.
   function wholeElements(canvas: CanvasKind): GraphElements {
-    if (wholeCache?.root === state.doc.root && wholeCache.canvas === canvas) return wholeCache.elements;
-    const elements = graphElements(state.doc, { query: '', type: '' }, { canvas });
-    wholeCache = { root: state.doc.root, canvas, elements };
+    const scope = scopeAt();
+    if (wholeCache?.root === state.doc.root && wholeCache.scope === scope && wholeCache.canvas === canvas) return wholeCache.elements;
+    const elements = inScope(graphElements(state.doc, { query: '', type: '' }, { canvas }));
+    wholeCache = { root: state.doc.root, scope, canvas, elements };
     return elements;
+  }
+
+  // Sets or clears the package scope. The depth limit starts again, because
+  // the depths are counted from the package.
+  function setScope(index: number | null): void {
+    const obj = index === null ? undefined : graphOf(state.doc)[index];
+    const id = (obj ? elementId(obj) : undefined) ?? null;
+    if (packageIndex(state.doc, id) === scopeAt()) return;
+    record();
+    state.scope = id;
+    dropTrail();
+    depthValue = null;
+    state.depthLimit = startLimit(depthInfo());
+    state.expansion = NO_EXPANSION;
+  }
+
+  function goPage(next: PageName): void {
+    state.page = next;
+    shell?.setPage(next);
+    showPage(next);
+    render();
+    if (next === 'graph') graph?.resize?.();
+    else tablePage?.redraw();
+  }
+
+  // Opens the graph page drawn with one package as the scope.
+  function openPackageGraph(index: number): void {
+    setScope(index);
+    state.report = null;
+    state.externalId = null;
+    state.selected = index;
+    state.picked = [index];
+    state.popup = false;
+    goPage('graph');
+  }
+
+  // Opens the tab that holds the selected element and scrolls to its row.
+  function showInTable(): void {
+    const selected = state.selected;
+    const tab = selected === null ? undefined : tableFacts(state.doc).tabOf[selected];
+    if (selected !== null && tab !== undefined) {
+      state.tab = tab;
+      const scope = scopeAt();
+      if (scope !== null && tab !== 'document' && !tabRows(state.doc, tab, scope).some((row) => row.index === selected)) setScope(null);
+    }
+    goPage('table');
+    if (selected !== null) tablePage?.reveal(selected);
+  }
+
+  // Opens the graph with the selection drawn. A selection outside the
+  // package scope clears the scope.
+  function showInGraph(): void {
+    const selected = state.selected;
+    if (selected !== null && scopeAt() !== null) {
+      const whole = wholeElements(state.canvas);
+      const drawn = whole.nodes.some((node) => node.data.index === selected) || whole.edges.some((edge) => edge.data.index === selected);
+      if (!drawn) setScope(null);
+    }
+    if (selected !== null) reveal(selected);
+    goPage('graph');
   }
 
   function depthActive(): boolean {
@@ -320,13 +403,35 @@ export function mount(options: MountOptions): Mounted {
     if (tableWrap instanceof HTMLElement) tableWrap.style.display = next === 'table' ? 'flex' : 'none';
   }
 
-  function toggleSort(column: SortColumn): void {
-    if (state.sort.column === column) {
-      state.sort = { column, direction: state.sort.direction === 'asc' ? 'desc' : 'asc' };
-    } else {
-      state.sort = { column, direction: 'asc' };
-    }
+  // Each tab keeps its own sort.
+  function toggleSort(column: ColumnId): void {
+    const current = state.sorts[state.tab];
+    const direction = current?.column === column && current.direction === 'asc' ? 'desc' : 'asc';
+    state.sorts = { ...state.sorts, [state.tab]: { column, direction } };
     render();
+  }
+
+  function tableModel(): TablePageModel {
+    const scope = scopeAt();
+    const scopeObj = scope === null ? undefined : graphOf(state.doc)[scope];
+    const shared = {
+      lang: state.lang,
+      tab: state.tab,
+      counts: tabCounts(state.doc, scope),
+      selected: state.selected,
+      scope: scopeObj ? nodeLabel(scopeObj) : null,
+      document: tableFacts(state.doc).document,
+    };
+    if (state.tab === 'document') {
+      if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
+      return { ...shared, rows: [], total: 0, sort: null, panel: panelCache.panel };
+    }
+    const base = tabRows(state.doc, state.tab, scope);
+    const sort = state.sorts[state.tab] ?? null;
+    if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort) {
+      shownCache = { base, query: state.query, type: state.type, sort, rows: shownRows(state.doc, base, { query: state.query, type: state.type }, sort) };
+    }
+    return { ...shared, rows: shownCache.rows, total: base.length, sort, panel: [] };
   }
 
   function chooseLang(next: Lang): void {
@@ -374,7 +479,7 @@ export function mount(options: MountOptions): Mounted {
   function currentElements(): GraphElements {
     const center = detailOf();
     if (center !== null) return detailElements(state.doc, center);
-    const drawn = graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas });
+    const drawn = inScope(graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas }));
     if (state.canvas !== 'human') return drawn;
     const info = depthInfo();
     const sized = withDepth(drawn, info);
@@ -502,6 +607,11 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
+  function clearScope(): void {
+    setScope(null);
+    render();
+  }
+
   function chooseType(type: string): void {
     record();
     state.type = state.type === type ? '' : type;
@@ -573,12 +683,20 @@ export function mount(options: MountOptions): Mounted {
     bulkDialog?.apply();
   }
 
-  function paint(elements: GraphElements, rows: number[]): void {
+  // The line above the graph: what is drawn, and what matches the filter.
+  function countsLine(elements: GraphElements): string {
     const current = state.lang;
-    const countsText = `${text(current, 'counts', {
+    const filter = { query: state.query, type: state.type };
+    const objects = graphOf(state.doc);
+    const shown = objects.reduce((sum, obj) => (objectMatches(obj, filter) ? sum + 1 : sum), 0);
+    return `${text(current, 'counts', {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
-    })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}${depthText(current, elements)}${noticeText(current)}`;
+    })} · ${text(current, 'showing', { shown, total: objects.length })}${depthText(current, elements)}${noticeText(current)}`;
+  }
+
+  function paint(): void {
+    const current = state.lang;
     const bulkText = reportText(state.report, current);
     writeText('[data-role="counts"]', countsText);
     writeText('[data-role="bulk-status"]', bulkText);
@@ -760,57 +878,24 @@ export function mount(options: MountOptions): Mounted {
     noteDirty();
   }
 
-  function render(): void {
+  function renderGraph(api: ShellHandle, center: number | null): void {
     const current = state.lang;
-    if (!typeFilter || !shell) return;
-    closeChooser();
-    if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
-    const center = detailOf();
-    state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
-    const filter = { query: state.query, type: state.type };
-    const rows = orderedIndexes(state.doc, filter, state.sort);
-    if (tbody && headRow) {
-      renderSortLabels(headRow, state.sort, current);
-      renderRows(tbody, state.doc, rows, state.selected, (index) => select(index));
-    } else if (liveTable && state.page === 'table') {
-      live ??= mountTabulator(shell.tableHost, (index) => select(index), toggleSort);
-      const titles: Record<SortColumn, string> = {
-        type: columnLabel('type', current),
-        id: columnLabel('id', current),
-        name: columnLabel('name', current),
-        relationshipType: columnLabel('relationshipType', current),
-      };
-      live.setTitles(titles);
-      const records: TableRecord[] = [];
-      const objects = graphOf(state.doc);
-      for (const index of rows) {
-        const obj = objects[index];
-        records.push({
-          index,
-          type: obj ? cellText(obj, 'type') : '',
-          id: obj ? cellText(obj, 'id') : '',
-          name: obj ? cellText(obj, 'name') : '',
-          relationshipType: obj ? cellText(obj, 'relationshipType') : '',
-        });
-      }
-      live.setRows(records, state.selected);
-    }
     const depthMax = depthInfo().max;
     if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
     const scene = currentElements();
     const elements = withoutGhosts(scene);
     updateDepthControl();
     const layoutName = center === null ? state.layout : 'detail';
-    renderLegend(shell.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, chooseType);
-    renderTrail(shell.trailHost, state.doc, state.trail, current, leaveTo);
-    renderEmpty(shell.emptyHost, emptyReason(elements), current, clearFilter);
-    drawGraph(shell.graphHost, scene, layoutName);
+    renderLegend(api.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, chooseType);
+    renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
+    renderEmpty(api.emptyHost, emptyReason(elements), current, clearFilter);
+    drawGraph(api.graphHost, scene, layoutName);
     graph?.setFog?.(center === null ? fogNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const badge = chosen?.collapsed ?? 0;
     const links = chosen?.collapsedBy ?? [];
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge, links: links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n'), mode: state.mode };
-    if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, { count: badge, links }, current, {
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, state.popup, state.externalId, { count: badge, links }, current, {
       close() {
         state.popup = false;
         state.externalId = null;
@@ -820,7 +905,7 @@ export function mount(options: MountOptions): Mounted {
         drillInto(index);
       },
       table() {
-        bus.page('table');
+        showInTable();
       },
       expand(index, link) {
         record();
@@ -839,7 +924,24 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     popupKey = paneKey;
-    const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null, badge: 0, links: '' };
+    countsText = countsLine(elements);
+  }
+
+  function render(): void {
+    const current = state.lang;
+    if (!typeFilter || !shell) return;
+    closeChooser();
+    if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
+    const center = detailOf();
+    state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
+    if (state.scope !== null && scopeAt() === null) state.scope = null;
+    // Where the DOM has no layout the page cannot tell a hidden pane, so the
+    // plain table follows every render. A browser builds the grid on its page.
+    if (tablePage && (!liveTable || state.page === 'table')) tablePage.update(tableModel());
+    renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope);
+    // The graph is drawn only while its page is shown.
+    if (state.page === 'graph') renderGraph(shell, center);
+    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: state.mode };
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, state.mode === 'edit', {
       set(key, value) {
         if (state.selected === null) return;
@@ -864,7 +966,9 @@ export function mount(options: MountOptions): Mounted {
         allowEdit();
       },
       drill() {
-        if (state.selected !== null) drillInto(state.selected);
+        if (state.selected === null) return;
+        drillInto(state.selected);
+        if (state.page !== 'graph') goPage('graph');
       },
     });
     inspectorKey = inspectorPane;
@@ -873,7 +977,7 @@ export function mount(options: MountOptions): Mounted {
       renderValidation(shell.validation, validateDocument(state.doc), current, select);
     }
     validationKey = validationPane;
-    paint(elements, rows);
+    paint();
   }
 
   function wire(api: ShellHandle): void {
@@ -900,11 +1004,24 @@ export function mount(options: MountOptions): Mounted {
         depthDrag = 'idle';
       },
     });
-    if (!liveTable) {
-      const built = buildPlainTable(api.tableHost, toggleSort);
-      headRow = built.head;
-      tbody = built.body;
-    }
+    tablePage = createTablePage(api.tableHost, liveTable, {
+      tab(id) {
+        state.tab = id;
+        render();
+      },
+      select: (index) => select(index),
+      sort: toggleSort,
+      packageGraph: openPackageGraph,
+      scope(index) {
+        setScope(index);
+        render();
+      },
+      clearScope,
+      showInGraph(index) {
+        select(index);
+        showInGraph();
+      },
+    });
     elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
       const next = createElement(state.doc, { type, name });
       edited(next);
@@ -947,7 +1064,8 @@ export function mount(options: MountOptions): Mounted {
         removeSelected();
         return;
       }
-      if (event.key !== 'Escape' || !state.popup) return;
+      if (event.key !== 'Escape') return;
+      if (tablePage?.dismiss() || !state.popup) return;
       state.popup = false;
       state.externalId = null;
       render();
@@ -998,14 +1116,7 @@ export function mount(options: MountOptions): Mounted {
       if (next === 'edit') shell?.setNotice(false);
       render();
     },
-    page(next) {
-      state.page = next;
-      shell?.setPage(next);
-      showPage(next);
-      render();
-      if (next === 'graph') graph?.resize?.();
-      if (next === 'table') live?.redraw();
-    },
+    page: goPage,
     saveJson() {
       download(doc, `${fileStem(options.parts.title)}.json`, serializeDocument(state.doc), 'application/ld+json');
       rememberSave();
@@ -1070,7 +1181,8 @@ export function mount(options: MountOptions): Mounted {
       }
     },
     show(next) {
-      bus.page(next);
+      if (next === 'table') showInTable();
+      else showInGraph();
     },
     noticeEdit() {
       bus.mode('edit');
@@ -1082,35 +1194,13 @@ export function mount(options: MountOptions): Mounted {
   const app = createApp(App, {
     initialLang: state.lang,
     initialMode: state.mode,
+    initialPage: state.page,
     bus,
     onReady: wire,
   });
   app.mount(options.root);
   activeApp = app;
   return { getDocument: () => state.doc };
-}
-
-function buildPlainTable(
-  host: HTMLElement,
-  onSort: (column: SortColumn) => void,
-): { head: HTMLTableRowElement; body: HTMLTableSectionElement } {
-  const owner = host.ownerDocument;
-  const table = el(owner, 'table');
-  const thead = el(owner, 'thead');
-  const head = el(owner, 'tr');
-  for (const column of COLUMNS) {
-    const cell = el(owner, 'th');
-    const sortButton = button(owner, '');
-    sortButton.dataset['column'] = column;
-    sortButton.addEventListener('click', () => onSort(column));
-    cell.append(sortButton);
-    head.append(cell);
-  }
-  thead.append(head);
-  const body = el(owner, 'tbody');
-  table.append(thead, body);
-  host.append(table);
-  return { head, body };
 }
 
 interface InspectorHandlers {
@@ -1189,6 +1279,13 @@ function renderChooser(host: HTMLElement, model: ChooserModel): void {
   box.append(el(owner, 'p', { text: model.title }), kind, filter, list, cancel);
   host.append(box);
   filter.focus();
+}
+
+function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void): void {
+  clear(host);
+  const obj = scope === null ? undefined : graphOf(doc)[scope];
+  host.hidden = !obj;
+  if (obj) host.append(scopeChip(host.ownerDocument, lang, nodeLabel(obj), onClear));
 }
 
 type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
@@ -1366,55 +1463,6 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
 function fileStem(title: string): string {
   const cleaned = title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80);
   return cleaned === '' ? 'spdx3tohtml' : cleaned;
-}
-
-function renderRows(
-  tbody: HTMLTableSectionElement,
-  doc: SpdxDocument,
-  rows: number[],
-  selected: number | null,
-  onSelect: (index: number) => void,
-): void {
-  clear(tbody);
-  const owner = tbody.ownerDocument;
-  const graph = graphOf(doc);
-  for (const index of rows) {
-    const obj = graph[index];
-    if (!obj) continue;
-    const row = el(owner, 'tr');
-    if (index === selected) row.setAttribute('aria-selected', 'true');
-    for (const column of COLUMNS) {
-      row.append(el(owner, 'td', { text: cellText(obj, column) }));
-    }
-    row.tabIndex = 0;
-    row.addEventListener('click', () => onSelect(index));
-    row.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      onSelect(index);
-    });
-    tbody.append(row);
-  }
-}
-
-const COLUMN_LABEL = {
-  type: 'columnType',
-  id: 'columnId',
-  name: 'columnName',
-  relationshipType: 'columnRelationshipType',
-} as const satisfies Record<SortColumn, CopyKey>;
-
-function columnLabel(column: SortColumn, lang: Lang): string {
-  return text(lang, COLUMN_LABEL[column]);
-}
-
-function renderSortLabels(row: HTMLTableRowElement, sort: Sort, lang: Lang): void {
-  for (const button of row.querySelectorAll('button')) {
-    const column = button.dataset['column'];
-    if (column !== 'type' && column !== 'id' && column !== 'name' && column !== 'relationshipType') continue;
-    const mark = sort.column === column ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
-    button.textContent = `${columnLabel(column, lang)}${mark}`;
-  }
 }
 
 interface PopupHandlers {

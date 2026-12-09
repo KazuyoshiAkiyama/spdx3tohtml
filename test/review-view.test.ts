@@ -40,6 +40,7 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     root,
     document: source,
     parts: { title: 'spdx3tohtml', css: '', js: '' },
+    page: 'graph',
     searchDelay: 0,
     mode: 'edit',
     confirm: (message) => {
@@ -110,10 +111,30 @@ function pick(select: HTMLSelectElement, value: string): void {
   option.selected = true;
 }
 
+const GRID_TABS = ['packages', 'files', 'licenses', 'relationships', 'other'] as const;
+
+function rowsOf(page: Page, tab: (typeof GRID_TABS)[number]): Element[] {
+  click(page, `button[data-role="tab"][data-tab="${tab}"]`);
+  return [...page.root.querySelectorAll('tbody tr')];
+}
+
+// The rows of every tab together: one for each object that is not a
+// relationship with several targets.
+function rowCount(page: Page): number {
+  return GRID_TABS.reduce((sum, tab) => sum + rowsOf(page, tab).length, 0);
+}
+
+// Opens the tab that holds a row with this name, or else with this text in
+// any cell, and returns the row.
 function rowNamed(page: Page, name: string): Element {
-  const row = [...page.root.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes(name));
-  if (!row) throw new Error(`Missing row ${name}`);
-  return row;
+  const named = (row: Element): boolean => row.querySelector('td[data-column="name"]')?.textContent === name;
+  for (const matches of [named, (row: Element) => row.textContent?.includes(name) === true]) {
+    for (const tab of GRID_TABS) {
+      const row = rowsOf(page, tab).find(matches);
+      if (row) return row;
+    }
+  }
+  throw new Error(`Missing row ${name}`);
 }
 
 function counts(page: Page): string {
@@ -162,7 +183,7 @@ describe('graph pane failure', () => {
         throw new Error('Can not create second element with ID `e2-0-1`');
       },
     });
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 2);
+    assert.equal(rowCount(page), 2);
     assert.match(counts(page), /The graph cannot be drawn/);
     rowNamed(page, 'beta').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]').value, 'beta');
@@ -180,13 +201,13 @@ describe('type filter', () => {
     const filter = find<HTMLSelectElement>(page.root, 'select[data-role="type-filter"]');
     pick(filter, 'software_File');
     filter.dispatchEvent(event(page.document, 'change'));
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+    assert.equal(rowCount(page), 1);
     rowNamed(page, 'beta').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     const type = find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="type"]');
     type.value = 'software_Snippet';
     type.dispatchEvent(event(page.document, 'change'));
     assert.equal(find<HTMLSelectElement>(page.root, 'select[data-role="type-filter"]').value, '');
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 2);
+    assert.equal(rowCount(page), 2);
     assert.equal(page.seen.at(-1)?.nodes.length, 2);
   });
 });
@@ -303,9 +324,11 @@ describe('interface language', () => {
   it('localizes the column headings and the dialog labels', () => {
     const page = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
     const headings = (): string[] => [...page.root.querySelectorAll('thead button')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
-    assert.deepEqual(headings(), ['Type', 'ID', 'Name', 'Relationship type']);
+    assert.deepEqual(headings().slice(0, 5), ['Name', 'Version', 'Supplier', 'Originator', 'Declared license']);
+    assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
     click(page, 'button[data-lang="ja"]');
-    assert.deepEqual(headings(), ['型', '識別子', '名前', '関係の種類']);
+    assert.deepEqual(headings().slice(0, 5), ['名前', 'バージョン', '供給者', '作成元', '宣言ライセンス']);
+    assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'ファイル0');
     assert.equal(find(page.root, 'select[data-role="relationship-from"]').getAttribute('aria-label'), '起点');
     assert.equal(find(page.root, 'select[data-role="relationship-to"]').getAttribute('aria-label'), '終点');
   });
@@ -318,14 +341,15 @@ describe('search', () => {
       { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
     ]), { searchDelay: 20 });
     const search = find<HTMLInputElement>(page.root, 'input[data-role="search"]');
+    assert.equal(rowsOf(page, 'packages').length, 1);
     const renders = page.seen.length;
     for (const value of ['b', 'be', 'bet']) {
       search.value = value;
       search.dispatchEvent(event(page.document, 'input'));
     }
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 2);
-    await new Promise((resolve) => setTimeout(resolve, 60));
     assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
     assert.equal(page.seen.length, renders + 1);
   });
 
@@ -339,9 +363,9 @@ describe('search', () => {
     const composing = event(page.document, 'input');
     Object.defineProperty(composing, 'isComposing', { value: true });
     search.dispatchEvent(composing);
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 2);
+    assert.equal(rowCount(page), 2);
     search.dispatchEvent(event(page.document, 'compositionend'));
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+    assert.equal(rowCount(page), 1);
   });
 });
 

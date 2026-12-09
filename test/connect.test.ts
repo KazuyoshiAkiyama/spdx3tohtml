@@ -24,6 +24,7 @@ function page() {
     root,
     document: parseDocument(fixture('agl-base-files.spdx.json')),
     parts: { title: 'spdx3tohtml', css: '', js: '' },
+    page: 'graph',
     searchDelay: 0,
     confirm: () => true,
     attachGraph: (_container, elements, _layout, select, _box, _wheel, connect) => {
