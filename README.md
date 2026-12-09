@@ -5,15 +5,18 @@
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22-green.svg)](package.json)
 [![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.ja.html)
 
-spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-contained HTML file, and it is the viewer embedded in that file. The file holds the input document and the viewer together. Opening it in a browser shows the tables, the graph, and the detail inspector with no network connection.
+An SPDX 3 SBOM needs to be readable by non-engineers too. The information attached to a package — its licenses, PURL, CPE, NOTICE text — is best checked in a table, while a large number of relationships is much easier to follow in a graph. Excel is strong for tables but becomes inefficient and unwieldy with many relationships. Server-side rendering will likely become the mainstream approach, but when an SBOM is distributed, not every stakeholder has access to that server.
 
-## What it reads and what you can change
+So spdx3tohtml wraps the SPDX 3 document in HTML instead. It is a command that turns an SPDX 3 JSON-LD document into one self-contained HTML file, with the viewer embedded in that file. Anyone who receives the file opens the same view in a browser — no server, no installation, no network connection. The page is not read-only: you can edit in place and save back to JSON-LD or HTML.
 
-The command reads SPDX 3 JSON-LD whose `@graph` is an array. Each object in `@graph` keeps unknown properties and extension-profile keys. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. A document that does not match the schema can still be saved as JSON-LD and as HTML.
+## What it does
 
-Version 0.4.0 can search, filter by type, change a property, create an Element, add a Relationship, assign one relationship to many selected elements, delete an object, and write the result as JSON-LD or HTML. The page opens on a table of the packages, with the license, the package URL, the CPE, and the notice text of each package in its row. The graph opens in the human view, as a left-to-right hierarchy. A contains relationship is an ordinary edge. Selecting a node opens its properties in the graph, and drill-down shows that element with the elements one hop away. Undo and Redo cover edits and view changes. SHACL validation, license analysis, and vulnerability analysis are outside this version.
+- The page opens on a **table of the packages**, each row rolling up what is attached to the package: supplier, declared and concluded license, package URL, CPE, notice text, hashes, file count, and direct dependencies. Five more tabs — Files, Licenses, Relationships, Document, Other — hold the rest of the document.
+- The **graph** shows the same document as a hierarchy flowing from the top left. Clicking a package name in the table opens the graph scoped to that package.
+- **Editing**: search, filter by type or by column, change a property, create an element of any instantiable class of the major profiles (Core, Software, Simple Licensing, Expanded Licensing, AI, Dataset, Build, Security), add relationships — including one relationship assigned to many selected elements at once — and delete objects. Undo and Redo cover edits and view changes.
+- The controls are in English or Japanese, switchable in the page. The switch changes only the controls, never the document.
 
-The page can show its controls in English or Japanese. The language control changes only those controls. It does not change the SPDX document.
+The command reads SPDX 3 JSON-LD whose `@graph` is an array. Unknown properties and extension-profile keys are kept as they are. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool; a document that does not match the schema can still be saved. SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
 ## Install
 
@@ -33,34 +36,56 @@ npm install -g spdx3tohtml
 
 ## Use
 
-Pass an input file. The command writes a file in the current directory, replacing a `.json` or `.jsonld` suffix with `.html`. Omit the file name to read standard input. That path writes `spdx3tohtml.html`.
-
 ```sh
 spdx3tohtml fixtures/example13.spdx3.json
 spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-files"
 ```
 
-`-o -` writes the HTML to standard output. `--serve` serves that HTML on `127.0.0.1` only. After the server starts, the command writes the URL as one line on standard output.
+Pass an input file and the command writes an HTML file in the current directory, replacing a `.json` or `.jsonld` suffix with `.html`. Omit the file name to read standard input; that path writes `spdx3tohtml.html`.
 
-`-p` sets the port. The default port is 4173. `0` asks the operating system for a free port. `-h` prints usage. `-v` prints version `0.4.0`. `--serve` and `-o -` cannot be used together.
+### Options
 
-`--lang ja` or `--lang en` sets the language shown when the page opens. The default is `en`. The language control in the page can switch to the other language later.
+| Option | What it does | Default |
+| --- | --- | --- |
+| `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with an `.html` suffix |
+| `-t, --title <text>` | Title of the generated page. | `spdx3tohtml` |
+| `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
+| `--serve` | Serve the HTML on `127.0.0.1` only, and print the URL as one line on standard output. Cannot be combined with `-o -`. | Off |
+| `-p, --port <number>` | Port for `--serve`. `0` asks the operating system for a free port. | `4173` |
+| `-h, --help` | Print usage and exit. | |
+| `-v, --version` | Print the version (`0.4.0`) and exit. | |
 
-Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
+### Exit codes
 
-The page opens on the table. Table and Graph are separate pages. The header shows both, the search field, and the save buttons. The header and the graph toolbar draw their actions as icons, and the tooltip of an icon names its action. View is the starting mode. Edit is the other control in that header. Menu holds the layout, the language, and short notes. An edit in View mode asks for a switch to Edit and does not change the document. In Edit mode, click a type in the palette to create an element, and drag from the handle of the selected node to another node to connect them. The palette lists every element class of the Core, Software, Simple Licensing, Expanded Licensing, AI, Dataset, Build, and Security profiles that a document can instantiate, grouped by profile, and a new element starts with the required properties of its class, so it is schema-valid at once. The inspector offers the other fields that the schema gives the class. The page offers only the relationship types that SPDX allows between those two types, and the chooser can create a `LifecycleScopedRelationship` or a vulnerability assessment relationship in place of a plain `Relationship`. Deleting an element also removes the relationships that would dangle, and Undo brings them back. Unsaved stays visible until the document is saved.
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | The arguments are wrong |
+| 2 | The input is wrong — not JSON, or `@graph` is not an array. No HTML is produced |
+| 3 | Writing or serving failed |
 
-In the graph, use the wheel to zoom and drag the background to pan. The layout places every node, so a node cannot be dragged. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node.
+### The generated page
 
-An edge carries no text: its color names the relationship type, the legend lists the colors, and the inspector shows the type of a selected edge. A selected node opens a property card with the name, the type, the core fields, and the relationship counts. Drill-down replaces the graph with that element's neighbors, and back returns to the previous layout. Box select lets a drag choose several nodes, and Relate adds one relationship from each of them to a chosen target.
+**Table page** (the page the file opens on)
 
-The SpdxDocument element, a software package, and an SBOM are the largest round rectangles. A file is a rectangle, a license element is a tag, an agent is an ellipse, a build is a hexagon, and CreationInfo is the smallest diamond. In the pure graph view a relationship element is a rhomboid. Every SPDX 3.0.1 relationship type has its own edge color, and a legend lists the types in the current view. The SpdxDocument's `creationInfo` is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
+- Six tabs — Packages, Files, Licenses, Relationships, Document, Other — each showing its row count. Every object of the document is in exactly one tab.
+- A Files row names the package that owns the file. A cell whose content does not fit on one line, such as the notice text, opens its full content in a popup.
+- Click a column heading to sort by it. The funnel button of a heading, or a right click on the heading, opens that column's filter: a text the cell must contain, plus the distinct values of the column, each with a count and a checkbox. Filters of several columns combine, a filtered heading is marked, and one control above the grid clears them all.
+- The inspector along the bottom shows the element of the selected row. A string, a number, or a boolean is edited directly; an array or an object is edited as JSON, and while that JSON is invalid the property is left unchanged.
+- Click a package name to open its graph. The "…" button of a row, a right click, or a long press opens a menu with the same jump, and with a scope that narrows the Files and Relationships tabs to that package. A chip names the active scope and clears it.
 
-The table page has six tabs: Packages, Files, Licenses, Relationships, Document, and Other. Each tab button shows the number of its rows, and every object of the document is in exactly one tab. A Packages row rolls up what is attached to the package: the supplier, the declared and the concluded license, the package URL, the CPE, the notice text of the package and its files, the hashes, the number of files, and the direct dependencies. A Files row names the package that owns the file. The inspector is a panel along the bottom of the table page, and it shows the element of the selected row. A cell whose content does not fit on one line, such as the notice text, opens the full content in a popup.
+**Graph page**
 
-Click a package name to open the graph of that package: the package, its contents, the packages it depends on, and its direct neighbors. The "…" button of a row, a right click, or a long press opens a menu with the same jump and with a scope that narrows the Files and the Relationships tabs to the package. A chip names the scope on both pages and clears it.
+- Two views: Human, the readable view, and Graph, which draws every element — including each Relationship — as a node. The layout starts as a hierarchy and can switch to radial. The wheel zooms, dragging the background pans; the layout places every node, so a node cannot be dragged.
+- An edge carries no text: its color names the relationship type, the legend lists the colors, and the inspector shows the type of a selected edge. Node shapes separate the kinds at a glance: the SpdxDocument, a package, and an SBOM are the largest round rectangles; a file is a rectangle, a license element a tag, an agent an ellipse, a build a hexagon, CreationInfo the smallest diamond.
+- Selecting a node opens a property card with its name, type, core fields, and relationship counts. Drill-down replaces the graph with that element's neighbors; Back returns to the previous layout. A drag box-selects several nodes, and Relate adds one relationship from each of them to a chosen target.
 
-Click a table heading to switch that column between ascending and descending order. The funnel button of a heading, or a right click on the heading, opens the filter of that column: a text that the cell must contain, and the distinct values of the column with a count and a box each. The filters of several columns combine, the heading of a filtered column is marked, and one control above the grid clears them all. In a browser the table draws the visible rows, and a cell shows its value as text. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
+**View and Edit modes**
+
+- The page starts in View. An edit attempted in View asks for a switch to Edit and does not change the document. The header shows the current mode, the search field, and the save buttons; the header and the graph toolbar draw their actions as icons whose tooltips name the action.
+- In Edit, the palette lists every instantiable element class of the major profiles, grouped by profile. Click a type to create an element; it starts with the required properties of its class, so it is schema-valid at once, and the inspector offers the other fields the schema gives the class.
+- Drag from the handle of the selected node to another node to connect them. Only the relationship types SPDX allows between those two types are offered, and the chooser can create a `LifecycleScopedRelationship` or a vulnerability assessment relationship in place of a plain `Relationship`.
+- Deleting an element also removes the relationships that would dangle; Undo brings them back. An unsaved-changes marker stays visible until the document is saved.
 
 ## Examples
 
