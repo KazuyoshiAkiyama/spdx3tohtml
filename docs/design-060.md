@@ -48,7 +48,7 @@ Edge labels are drawn only for the selected edge and for the edges that touch th
 
 ### Sizes and the camera
 
-Node sizes are in layout units, not in screen pixels, so a node covers the same share of the layout at every zoom. As a result, a fitted large graph has small nodes, and Sigma hides a label whose node is drawn smaller than a threshold. That is the label rule the dossier asks for, and it needs no code of its own.
+Node sizes are in layout units, not in screen pixels, so a node covers the same share of the layout at every zoom. As a result, a fitted large graph has small nodes. A label is text of one size, 12 pixels, at every zoom, so labels crowd as the camera moves out. The section on node labels describes which of them are drawn.
 
 The page fixes the bounding box that Sigma normalizes. When the layout is smaller than the canvas, the box is the size of the canvas and starts at the top-left node, so a small graph is drawn at its natural size from the top left. Without that box, a two-node document would be magnified until two nodes filled the canvas. When the layout is larger than the canvas, the box has the aspect ratio of the canvas and the graph is fitted.
 
@@ -56,7 +56,7 @@ Camera rotation is off. Zoom in, zoom out, and Fit animate the camera.
 
 ### Selection and hover
 
-A selected node gets a light backdrop behind the node and its label. The selected neighborhood keeps its colors and its labels, and everything else is faded, not hidden. Hovering a node shows its label and nothing else, so hover stays a preview.
+A selected node gets a light backdrop behind the node and its label. The selected neighborhood keeps its colors, and everything else is faded, not hidden. The label of the selected node is always drawn. A neighbor's label is drawn where it collides with no label that ranks before it. Hovering a node shows its label and nothing else, so hover stays a preview.
 
 ### Box selection
 
@@ -68,10 +68,12 @@ A press and release that moves less than four pixels is a click. It selects the 
 
 Layouts stay outside the renderer. `src/app/layout.ts` takes the elements, a layout name, and a flow direction, and returns one position per node. It imports no renderer, so the Node tests call it directly.
 
-- Hierarchy runs `@dagrejs/dagre` with `rankdir` set to the flow direction. The SpdxDocument is raised to the first place of its rank, as before.
+- Hierarchy runs `@dagrejs/dagre` with `rankdir` set to the flow direction. The SpdxDocument is raised to the first place of its rank, as before. A long rank is then folded, as described below.
 - Radial places each node on a ring whose radius is its depth. A ring grows when its nodes would overlap.
 - Detail places the incoming neighbors, the center, and the outgoing neighbors in three bands along the flow direction.
 - Above 2,000 drawn nodes, hierarchy and radial give way to depth columns: each depth is one column, or one row in portrait, filled in document order. That placement is linear in the number of nodes.
+
+A rank that holds many nodes is folded into lanes. A package with 300 files puts 300 nodes on one rank, and the layout becomes a strip 300 nodes long: the fit shrinks every node to a dot, no label is drawn, and a few wheel steps land in empty space. The owner reported exactly that on the rich sample. The capacity of a lane is the square root of twice the node count when the graph flows left to right, and the square root of the node count divided by 2.5 when it flows top to bottom, and never less than 8. A rank over the capacity is split into lanes of equal length, side by side along the flow, and the later ranks move along to make room. Dagre had spread the other ranks along the strip, so after a fold every rank is packed toward the start: its nodes keep their order, and no gap between two of them stays wider than one pitch. A graph with no rank over the capacity keeps the positions that dagre gave it. The depth columns are folded the same way. The rich sample was 4,200 by 18,700 layout units before the fold and is 4,200 by 2,800 after it.
 
 The flow direction follows the canvas. A canvas that is wider than it is tall flows left to right, and a taller canvas flows top to bottom. The binding watches the size of its container and runs the layout again when the direction changes.
 
@@ -94,7 +96,21 @@ Rule 4 is the documented fallback for unreachable nodes. For example, a license 
 
 The size of a node in the human view is its tier size multiplied by a depth factor: 1 at depth 0 and 1, then 0.85, 0.72, 0.62, and 0.55 from depth 5 on. Degree no longer changes the size in that view, because one visual variable should not carry two meanings.
 
-At the fitted camera, a label is eligible when the node's depth is 2 or less. Each halving of the camera ratio makes one more depth eligible. The selected node, its neighbors, and a hovered node are always labelled. An eligible label still goes through Sigma's size threshold and its collision grid.
+At the fitted camera, a label is eligible when the node's depth is 2 or less. Each halving of the camera ratio makes one more depth eligible. The selected node, its neighbors, and a hovered node are eligible at every zoom. While a node is selected, only that node, its neighbors, and a hovered node are eligible.
+
+### Node labels
+
+Two node labels never overlap. The first version left the choice to Sigma, whose label grid limits the number of labels in each screen cell. That grid does not compare label boxes, so two long file names in neighboring cells were drawn on top of each other, and the page had forced the labels of a whole selected neighborhood past the grid. The owner reported labels stacked until they could not be read.
+
+The page now chooses the labels itself, in `src/app/labels.ts`, a module with no renderer in it. After each frame the binding gives it the eligible nodes that are in the viewport, each with its position and radius in pixels and the measured width of its text. The module takes them in priority order and draws a label only where its box, with 3 pixels of clear space, touches no box that is already drawn. A label that loses is not drawn. It is never moved and never stacked. The order is: the selected node, the hovered node, the neighbors of the selection, and then every other node, the shallower first and, at one depth, the better connected first. The first label in that order has nothing to collide with, so the label of the selected node is always drawn.
+
+The binding passes the result to Sigma through the node reducer: a chosen label is `visible`, which also takes it out of Sigma's grid and its size threshold, and every other label is `hidden`. When the choice differs from the last frame, only the changed nodes are drawn again. The rule holds in both views and at every size of the canvas, because it works on pixels and not on the layout.
+
+The label box follows Sigma's placement: below the node, centered, 5 pixels from the node's radius, 12 pixels tall, with 2 pixels of background on each side. The text is measured on a 2D canvas in the same font.
+
+The binding exposes the boxes it drew as `labelBoxes()` on the graph container. The browser smoke reads them, zooms with the wheel in both views and on both viewports, and fails if two boxes overlap at any step. The unit tests check the choice directly: for a dense column at nine zoom levels the drawn set is free of collisions.
+
+Three things are not covered. An edge label is drawn only for a selected edge or the edges of the selected node, and those labels can still cross each other or a node label. A label can run under the legend, the depth control, or the property card, which are drawn above the canvas. A label is centered under its node, so the label of a node at the left edge of the fitted graph can be cut by the edge of the stage.
 
 The pure graph view keeps degree as the size cue and makes every label eligible. The detail graph does the same.
 

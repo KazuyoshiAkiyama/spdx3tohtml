@@ -133,6 +133,63 @@ async function interactions(page, name) {
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
+// Reads the label boxes the page drew and counts the pairs that overlap.
+// The check is made here, on the boxes, and not by the page's own selection.
+async function labelFacts(page) {
+  return page.evaluate(() => {
+    const boxes = document.querySelector('#graph').labelBoxes?.();
+    if (!boxes) return null;
+    let collisions = 0;
+    for (let left = 0; left < boxes.length; left += 1) {
+      for (let right = left + 1; right < boxes.length; right += 1) {
+        const a = boxes[left];
+        const b = boxes[right];
+        if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) collisions += 1;
+      }
+    }
+    return { labels: boxes.length, collisions };
+  });
+}
+
+// Zooms into the graph with the wheel, in the human view and in the pure
+// graph view, and fails if two node labels overlap at any step.
+async function labels(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  for (const canvas of ['human', 'graph']) {
+    await page.click(`[data-role="view-${canvas}"]`);
+    await page.click('[data-role="zoom-fit"]');
+    // A view switch lays the graph out again before the fit animates.
+    await page.waitForTimeout(2000);
+    const fitted = await labelFacts(page);
+    if (fitted === null) {
+      fail('the graph does not report its label boxes');
+      return;
+    }
+    if (fitted.labels < 1) fail(`${canvas} view: no label is drawn at the initial fit`);
+    if (fitted.collisions > 0) fail(`${canvas} view: ${fitted.collisions} label collisions at the initial fit`);
+    const box = await page.locator('#graph').boundingBox();
+    const seen = [fitted.labels];
+    for (const [fx, fy] of [[0.3, 0.3], [0.55, 0.5]]) {
+      await page.click('[data-role="zoom-fit"]');
+      await page.waitForTimeout(400);
+      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+      for (let step = 1; step <= 6; step += 1) {
+        await page.mouse.wheel(0, -240);
+        await page.waitForTimeout(350);
+        const facts = await labelFacts(page);
+        seen.push(facts.labels);
+        if (facts.collisions > 0) fail(`${canvas} view: ${facts.collisions} label collisions after ${step} wheel steps at ${fx},${fy}`);
+        if (step === 3 && fx === 0.3) await page.screenshot({ path: `${shotPrefix}-${name}-${canvas}-zoom.png` });
+      }
+    }
+    console.log(name, `labels (${canvas}):`, JSON.stringify(seen));
+    if (Math.max(...seen) < 2) fail(`${canvas} view: zooming in never showed two labels`);
+  }
+  await page.click('[data-role="view-human"]');
+  await page.click('[data-role="zoom-fit"]');
+  await page.waitForTimeout(400);
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -162,6 +219,7 @@ for (const view of [
   });
   console.log(view.name, 'legend:', JSON.stringify(hosts.legend), 'popup:', JSON.stringify(hosts.popup));
   await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
+  await labels(page, view.name, shotPrefix);
   await page.click('[data-role="page-table"]');
   await page.waitForSelector('.tabulator-row', { timeout: 15000 }).catch(() => {
     problems.push(`[${view.name}] no .tabulator-row appeared`);

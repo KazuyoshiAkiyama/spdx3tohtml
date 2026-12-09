@@ -5,6 +5,7 @@ import { fogOpacity, LABEL_DEPTH, type Fog } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
+import { chooseLabels, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank } from './labels.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
 import { BADGE_FILL, BADGE_INK, DASH, FADED, HALO, HALO_COLOR, INK, labelDepth, SELECTED_BACKDROP, STAGE_INSET_LEFT } from './paint.ts';
 import { NODE_SHAPES, shapeName } from './shapes.ts';
@@ -21,6 +22,7 @@ interface NodeAttributes {
   index: number;
   external: string | null;
   depth: number;
+  degree: number;
   badge: number;
   revealed: boolean;
 }
@@ -44,6 +46,14 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   let focus = new Set<string>();
   let wanted: readonly number[] = [];
   let labelLimit = LABEL_DEPTH;
+  // The nodes whose labels are drawn, and the boxes of those labels. The
+  // page chooses them after each frame, so that no two labels overlap.
+  let labelled = new Set<string>();
+  let labelBoxes: LabelBox[] = [];
+  let hovered: string | null = null;
+  // The nodes in the order in which plain labels claim space.
+  let labelOrder: string[] = [];
+  const measure = textMeasure(container);
   let fog: Fog | null = null;
   // How clear the fog leaves a node: 1 above the depth value, less in the band.
   const clarity = (attributes: NodeAttributes): number => {
@@ -53,12 +63,13 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   const edgeClarity = (key: string): number => Math.min(...graph.extremities(key).map((end) => clarity(graph.getNodeAttributes(end))));
 
   fill(graph, current, layoutName, direction);
+  labelOrder = priorityOrder(graph);
 
   const sigma = new Sigma(graph, container, {
     primitives: {
       nodes: {
         shapes: [...NODE_SHAPES],
-        label: { color: INK, font: { size: 11 } },
+        label: { color: INK, font: { size: LABEL_SIZE } },
       },
       edges: {
         paths: [pathLine(), pathCurved(), pathLoop()],
@@ -83,6 +94,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
         size: { attribute: 'size' },
         color: { attribute: 'color' },
         label: { attribute: 'label' },
+        labelSize: LABEL_SIZE,
         shape: { attribute: 'shape', defaultValue: 'ellipse' },
         labelPosition: 'below',
         labelBackgroundColor: HALO,
@@ -118,12 +130,13 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     nodeReducer(key, data, attributes, state) {
       const clear = clarity(attributes);
       if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
-      const selected = selectedNodes.has(key);
-      if (focus.has(key)) return { ...data, labelVisibility: 'visible', backdropVisibility: selected ? 'visible' : data.backdropVisibility ?? 'hidden' };
-      if (state.isHovered) return { ...data, labelVisibility: 'visible', backdropVisibility: 'hidden' };
+      // The label is drawn only if the page chose it. 'visible' also takes
+      // the label out of Sigma's own grid, which does not avoid collisions.
+      const labelVisibility = labelled.has(key) ? 'visible' : 'hidden';
+      if (focus.has(key)) return { ...data, labelVisibility, backdropVisibility: selectedNodes.has(key) ? 'visible' : data.backdropVisibility ?? 'hidden' };
+      if (state.isHovered) return { ...data, labelVisibility, backdropVisibility: 'hidden' };
       if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
-      if (attributes.depth > labelLimit) return { ...data, labelVisibility: 'hidden' };
-      return data;
+      return { ...data, labelVisibility };
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
       const clear = edgeClarity(key);
@@ -147,16 +160,21 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     if (next !== direction) {
       direction = next;
       fill(graph, current, layoutName, direction);
-      mark();
+      refill();
     }
     frame();
   });
+  sigma.on('enterNode', ({ node }) => {
+    hovered = node;
+    relabel();
+  });
+  sigma.on('leaveNode', ({ node }) => {
+    if (hovered === node) hovered = null;
+    relabel();
+  });
 
   sigma.getCamera().on('updated', ({ ratio }) => {
-    const next = labelDepth(LABEL_DEPTH, ratio);
-    if (next === labelLimit) return;
-    labelLimit = next;
-    sigma.refresh({ skipIndexation: true });
+    labelLimit = labelDepth(LABEL_DEPTH, ratio);
   });
 
   const badges = badgeLayer(container, () => graph.reduceNodes<Badge[]>((found, _id, attributes) => {
@@ -175,7 +193,9 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     return { x: at.x, y: at.y, radius: Math.abs(edge.x - at.x) };
   };
   const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
+  Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
   sigma.on('afterRender', () => {
+    relabel();
     badges.draw();
     linker?.place();
   });
@@ -203,7 +223,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       current = next;
       layoutName = nextLayout;
       fill(graph, current, layoutName, direction);
-      mark();
+      refill();
       frame();
       if (layoutChanged) sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
       sigma.refresh();
@@ -260,6 +280,65 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
     const index = graph.getNodeAttribute(node, 'index');
     if (index >= 0) onSelect(index, 'node');
+  }
+
+  // After the graph is filled again, nothing of the earlier scene holds.
+  function refill(): void {
+    labelOrder = priorityOrder(graph);
+    labelled = new Set();
+    labelBoxes = [];
+    if (hovered !== null && !graph.hasNode(hovered)) hovered = null;
+    mark();
+  }
+
+  // Chooses the labels for the frame that was just drawn. A label is a
+  // candidate if its node is selected, hovered, or a neighbor of the
+  // selection, or if nothing is selected and the zoom has reached its depth.
+  // Among the candidates a label is drawn only where it collides with no
+  // label of a higher priority. When the choice changes, the changed nodes
+  // are drawn again.
+  function relabel(): void {
+    const { width, height } = sigma.getDimensions();
+    const origin = sigma.graphToViewport({ x: 0, y: 0 });
+    const unitX = sigma.graphToViewport({ x: 1, y: 0 });
+    const unitY = sigma.graphToViewport({ x: 0, y: 1 });
+    const scale = Math.abs(unitX.x - origin.x);
+    const candidates: LabelCandidate[] = [];
+    const offer = (id: string, rank: LabelRank): void => {
+      const attributes = graph.getNodeAttributes(id);
+      if (attributes.label === '' || clarity(attributes) < 1) return;
+      const x = origin.x + attributes.x * (unitX.x - origin.x) + attributes.y * (unitY.x - origin.x);
+      const y = origin.y + attributes.x * (unitX.y - origin.y) + attributes.y * (unitY.y - origin.y);
+      const radius = attributes.size * scale;
+      if (y + radius < -LABEL_SIZE * 2 || y - radius > height || x < -LABEL_REACH || x > width + LABEL_REACH) return;
+      const labelWidth = measure(attributes.label);
+      if (x + labelWidth / 2 < 0 || x - labelWidth / 2 > width) return;
+      candidates.push({ id, x, y, radius, width: labelWidth, rank, depth: Math.max(0, attributes.depth), degree: attributes.degree });
+    };
+    const special = new Set<string>();
+    const first = (ids: Iterable<string>, rank: LabelRank): void => {
+      for (const id of ids) {
+        if (special.has(id) || !graph.hasNode(id)) continue;
+        special.add(id);
+        offer(id, rank);
+      }
+    };
+    first(selectedNodes, RANK_SELECTED);
+    if (hovered !== null) first([hovered], RANK_HOVERED);
+    first(labelOrder.filter((id) => focus.has(id)), RANK_NEIGHBOR);
+    if (focus.size === 0) {
+      for (const id of labelOrder) {
+        if (!special.has(id) && graph.getNodeAttribute(id, 'depth') <= labelLimit) offer(id, RANK_PLAIN);
+      }
+    }
+    labelBoxes = chooseLabels(candidates, true);
+    const next = new Set(labelBoxes.map((box) => box.id));
+    const changed = [...next].filter((id) => !labelled.has(id));
+    for (const id of labelled) {
+      if (!next.has(id) && graph.hasNode(id)) changed.push(id);
+    }
+    labelled = next;
+    if (changed.length > 0) sigma.scheduleRefresh({ partialGraph: { nodes: changed }, skipIndexation: true });
   }
 
   function mark(): void {
@@ -336,6 +415,7 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
       index: data.index,
       external: data.external ?? null,
       depth: data.depth ?? -1,
+      degree: data.degree,
       badge: data.badge ?? 0,
       revealed: data.zone === 'revealed',
     });
@@ -351,6 +431,33 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
       ...DASH[data.kind],
     });
   }
+}
+
+// A label is never wider than this, so a node this far outside the
+// viewport cannot reach into it.
+const LABEL_REACH = 600;
+
+// The nodes sorted the way plain labels claim space: the shallower first
+// and, at one depth, the better connected first.
+function priorityOrder(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>): string[] {
+  const depth = (id: string): number => Math.max(0, graph.getNodeAttribute(id, 'depth'));
+  const degree = (id: string): number => graph.getNodeAttribute(id, 'degree');
+  return graph.nodes().sort((left, right) => depth(left) - depth(right) || degree(right) - degree(left) || (left < right ? -1 : left > right ? 1 : 0));
+}
+
+// Measures label text in the font Sigma draws it in. The result is cached,
+// because the same labels are measured at every frame.
+function textMeasure(container: HTMLElement): (label: string) => number {
+  const context = container.ownerDocument.createElement('canvas').getContext('2d');
+  if (context) context.font = `${LABEL_SIZE}px sans-serif`;
+  const known = new Map<string, number>();
+  return (label) => {
+    const cached = known.get(label);
+    if (cached !== undefined) return cached;
+    const width = Math.min(LABEL_REACH, context ? context.measureText(label).width : label.length * LABEL_SIZE * 0.6);
+    known.set(label, width);
+    return width;
+  };
 }
 
 interface Badge extends Point {

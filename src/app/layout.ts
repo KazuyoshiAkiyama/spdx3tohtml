@@ -17,6 +17,7 @@ const RING_GAP = 150;
 const COLUMN_GAP = 180;
 const COLUMN_ROW = 56;
 const DETAIL_BAND = 320;
+const RANK_MIN = 8;
 const DETAIL_ROW = { LR: 76, TB: 150 } as const;
 
 export function flowDirection(width: number, height: number): FlowDirection {
@@ -67,8 +68,70 @@ function hierarchy(elements: GraphElements, direction: FlowDirection): Map<strin
     const placed = graph.node(node.data.id);
     positions.set(node.data.id, { x: placed.x, y: placed.y });
   }
+  wrapRanks(elements, positions, direction);
   raiseDocument(elements, positions, direction);
   return positions;
+}
+
+// The most nodes that one lane of a rank holds. It grows with the square
+// root of the graph, so that the whole layout keeps the proportions of the
+// screen it flows across: wider than tall for LR, taller than wide for TB.
+export function rankCapacity(nodeCount: number, direction: FlowDirection): number {
+  return Math.max(RANK_MIN, Math.ceil(Math.sqrt(direction === 'LR' ? nodeCount * 2 : nodeCount / 2.5)));
+}
+
+// Folds a rank that holds more nodes than the capacity into several lanes
+// side by side, and moves the later ranks along to make room. Without this
+// a package with three hundred files makes the layout a strip three hundred
+// nodes long, the fit shrinks every node to a dot, and a zoom lands in empty
+// space. The layout had spread the other ranks along that strip, so once a
+// rank is folded every rank is packed toward the start: its nodes keep their
+// order, and no gap between two of them stays wider than one pitch. A graph
+// with no rank over the capacity keeps the places the layout gave it.
+function wrapRanks(elements: GraphElements, positions: Map<string, Point>, direction: FlowDirection): void {
+  const along = direction === 'LR' ? 'x' : 'y';
+  const across = direction === 'LR' ? 'y' : 'x';
+  const capacity = rankCapacity(elements.nodes.length, direction);
+  const ranks = new Map<number, { at: Point; order: number; index: number }[]>();
+  let widest = 0;
+  for (const node of elements.nodes) {
+    const at = positions.get(node.data.id);
+    if (!at) continue;
+    widest = Math.max(widest, node.data.size);
+    const rank = Math.round(at[along]);
+    const members = ranks.get(rank) ?? [];
+    members.push({ at, order: node.data.order, index: node.data.index });
+    ranks.set(rank, members);
+  }
+  if (![...ranks.values()].some((members) => members.length > capacity)) return;
+  const tall = widest + LABEL_HEIGHT + NODE_GAP;
+  const wide = Math.max(widest, LABEL_MAX) + NODE_GAP;
+  const lane = direction === 'LR' ? wide : tall;
+  const pitch = direction === 'LR' ? tall : wide;
+  let shift = 0;
+  for (const rank of [...ranks.keys()].sort((left, right) => left - right)) {
+    const members = ranks.get(rank) ?? [];
+    members.sort((left, right) => left.at[across] - right.at[across] || left.order - right.order || left.index - right.index);
+    if (members.length <= capacity) {
+      let before: number | null = null;
+      let place = 0;
+      for (const member of members) {
+        const was = member.at[across];
+        if (before !== null) place += Math.min(pitch, was - before);
+        before = was;
+        member.at[along] += shift;
+        member.at[across] = place;
+      }
+      continue;
+    }
+    const lanes = Math.ceil(members.length / capacity);
+    const rows = Math.ceil(members.length / lanes);
+    members.forEach((member, place) => {
+      member.at[along] = rank + shift + Math.floor(place / rows) * lane;
+      member.at[across] = (place % rows) * pitch;
+    });
+    shift += (lanes - 1) * lane;
+  }
 }
 
 function raiseDocument(elements: GraphElements, positions: Map<string, Point>, direction: FlowDirection): void {
@@ -134,6 +197,7 @@ function depthColumns(elements: GraphElements, direction: FlowDirection): Map<st
       ? { x: level * COLUMN_GAP, y: place * COLUMN_ROW }
       : { x: place * (LABEL_MAX + NODE_GAP), y: level * COLUMN_GAP });
   }
+  wrapRanks(elements, positions, direction);
   return positions;
 }
 
