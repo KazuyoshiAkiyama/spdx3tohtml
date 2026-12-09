@@ -1,7 +1,7 @@
 import type { ErrorObject } from 'ajv';
-import schemaJson from '../../schema/spdx-json-schema-3.0.1.json' with { type: 'json' };
 import type { SpdxDocument } from './document.ts';
-import { cloneJson } from './json.ts';
+import type { JsonObject } from './json.ts';
+import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
 import validateSpdx from './validate-spdx.generated.js';
 
 export interface ValidationIssue {
@@ -10,38 +10,69 @@ export interface ValidationIssue {
   graphIndex: number | null;
 }
 
+const issuesByRoot = new WeakMap<JsonObject, ValidationIssue[]>();
+
 export function validateDocument(doc: SpdxDocument): ValidationIssue[] {
-  const valid = validateSpdx(cloneJson(doc.root));
-  if (valid) return [];
-  return (validateSpdx.errors ?? []).map(toIssue);
+  const known = issuesByRoot.get(doc.root);
+  if (known) return known;
+  const issues = validateSpdx(doc.root) ? [] : focusIssues((validateSpdx.errors ?? []).map(toIssue));
+  issuesByRoot.set(doc.root, issues);
+  return issues;
 }
 
 export function relationshipTypeValues(): string[] {
-  const values = readPath(schemaJson, ['$defs', 'prop_Relationship_relationshipType', 'enum']);
-  if (!Array.isArray(values)) return [];
-  return values.filter((item): item is string => typeof item === 'string');
+  return [...RELATIONSHIP_TYPES];
 }
+
+const DETAIL_PARAMS = ['unevaluatedProperty', 'missingProperty', 'additionalProperty', 'allowedValues', 'allowedValue', 'pattern'] as const;
 
 function toIssue(error: ErrorObject): ValidationIssue {
   return {
     instancePath: error.instancePath,
-    message: error.message ?? error.keyword,
+    message: describe(error),
     graphIndex: graphIndex(error.instancePath),
   };
+}
+
+function describe(error: ErrorObject): string {
+  const message = error.message ?? error.keyword;
+  const params: unknown = error.params;
+  if (typeof params !== 'object' || params === null) return message;
+  for (const name of DETAIL_PARAMS) {
+    if (!Object.hasOwn(params, name)) continue;
+    const value: unknown = Reflect.get(params, name);
+    const shown = typeof value === 'string' ? value : JSON.stringify(value);
+    if (shown === undefined || message.includes(shown)) continue;
+    return `${message}: ${shown}`;
+  }
+  return message;
+}
+
+function focusIssues(issues: ValidationIssue[]): ValidationIssue[] {
+  const seen = new Set<string>();
+  const unique = issues.filter((issue) => {
+    const mark = `${issue.instancePath}\0${issue.message}`;
+    if (seen.has(mark)) return false;
+    seen.add(mark);
+    return true;
+  });
+  const located = unique.filter((issue) => issue.graphIndex !== null);
+  if (located.length === 0) return unique;
+  const specific = new Set<number>();
+  for (const issue of located) {
+    if (issue.graphIndex !== null && !isUmbrella(issue)) specific.add(issue.graphIndex);
+  }
+  return located.filter((issue) => issue.graphIndex === null || !specific.has(issue.graphIndex) || !isUmbrella(issue));
+}
+
+const UMBRELLA = /^must match "(?:then|else|if)" schema$|^must match a schema in anyOf$|^must match exactly one schema in oneOf$|^must be equal to constant: Not a /;
+
+function isUmbrella(issue: ValidationIssue): boolean {
+  return UMBRELLA.test(issue.message);
 }
 
 function graphIndex(instancePath: string): number | null {
   const match = /^\/@graph\/(\d+)(?:\/|$)/.exec(instancePath);
   if (!match?.[1]) return null;
   return Number(match[1]);
-}
-
-function readPath(value: unknown, path: string[]): unknown {
-  let current = value;
-  for (const key of path) {
-    if (typeof current !== 'object' || current === null || Array.isArray(current)) return undefined;
-    if (!Object.hasOwn(current, key)) return undefined;
-    current = Reflect.get(current, key);
-  }
-  return current;
 }

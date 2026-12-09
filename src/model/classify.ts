@@ -1,5 +1,5 @@
-import schemaJson from '../../schema/spdx-json-schema-3.0.1.json' with { type: 'json' };
 import type { JsonObject } from './json.ts';
+import { CLASS_PARENTS } from './schema-facts.generated.ts';
 
 export const PROFILES = [
   'ai',
@@ -89,11 +89,7 @@ const TIER_ANCHOR: Readonly<Record<string, NodeTier>> = {
 
 const PROFILE_NAMES = new Set<string>(PROFILES);
 
-interface ClassRecord {
-  parents: readonly string[];
-}
-
-const classes = readInventory(schemaJson);
+const classes = new Map<string, readonly string[]>(CLASS_PARENTS);
 
 export function schemaClassNames(): string[] {
   return [...classes.keys()].sort((left, right) => left.localeCompare(right, 'en'));
@@ -203,46 +199,7 @@ function chain(name: string): string[] {
     if (current === undefined || seen.has(current)) continue;
     seen.add(current);
     ordered.push(current);
-    for (const parent of classes.get(current)?.parents ?? []) queue.push(parent);
+    for (const parent of classes.get(current) ?? []) queue.push(parent);
   }
   return ordered;
-}
-
-function readInventory(schema: unknown): Map<string, ClassRecord> {
-  const inventory = new Map<string, ClassRecord>();
-  const defs = defsOf(schema);
-  if (!defs) return inventory;
-  for (const key of Object.keys(defs)) {
-    if (!key.endsWith('_props')) continue;
-    const name = key.slice(0, -'_props'.length);
-    if (name === '') continue;
-    inventory.set(name, { parents: parentNames(defs[key]) });
-  }
-  return inventory;
-}
-
-function parentNames(props: unknown): string[] {
-  if (!isRecord(props)) return [];
-  const allOf = props['allOf'];
-  if (!Array.isArray(allOf)) return [];
-  const parents: string[] = [];
-  for (const item of allOf) {
-    if (!isRecord(item)) continue;
-    const ref = item['$ref'];
-    if (typeof ref !== 'string' || !ref.endsWith('_props')) continue;
-    const leaf = ref.slice(ref.lastIndexOf('/') + 1).replace(/_props$/, '');
-    if (leaf !== '' && !parents.includes(leaf)) parents.push(leaf);
-  }
-  return parents;
-}
-
-function defsOf(schema: unknown): Record<string, unknown> | undefined {
-  if (!isRecord(schema)) return undefined;
-  const defs = schema['$defs'];
-  if (!isRecord(defs)) return undefined;
-  return defs;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

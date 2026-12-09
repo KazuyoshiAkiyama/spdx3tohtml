@@ -1,7 +1,7 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
 
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'";
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 export type Lang = 'en' | 'ja';
 

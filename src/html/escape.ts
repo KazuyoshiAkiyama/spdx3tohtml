@@ -11,7 +11,7 @@ export function escapeJsonForScript(json: string): string {
 }
 
 export function escapeEmbeddedSource(source: string): string {
-  return source.replaceAll('</', '<\\/');
+  return source.replaceAll('</', '<\\/').replace(/<!-{2}/g, '<\\!--');
 }
 
 export function escapeHtmlText(text: string): string {

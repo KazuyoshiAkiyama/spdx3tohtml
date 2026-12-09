@@ -13,16 +13,16 @@ Relationship elements are a large part of the bundled documents: 4 of 15 element
 | | Human view | Pure graph view |
 | --- | --- | --- |
 | Element set | Every element whose type is not `Relationship` and does not end with `Relationship`. A lifecycle-scoped relationship and a security assessment relationship are edges here. | Every element, including each Relationship and each CreationInfo. |
-| Edge derivation | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property is an edge only from an SpdxDocument. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. |
-| External ids | An id with no element is omitted as a node. The property card shows the raw id. | An id with no element is a terminal ellipse. It is not a document object, so the inspector does not edit it. |
+| Edge derivation | A Relationship is a direct edge from `from` to each `to`. A `creationInfo` property is an edge only from an SpdxDocument. | Each `from` connects to the Relationship element, and the Relationship element connects to each `to`. The edge label is `relationshipType`. `creationInfo` is an edge from every element that names one, including a Relationship. Every other property that the schema defines as a reference is a dotted edge labelled with the property name. |
+| External ids | An id with no element is omitted as a node. The property card shows the raw id. The SPDX individuals are the exception: `NoneElement`, `NoAssertionElement`, `NoneLicense`, and `NoAssertionLicense` are small nodes labelled `NONE` or `NOASSERTION`, one per relationship end. | An id with no element is a terminal ellipse. It is not a document object, so the inspector does not edit it. |
 | Layout | Hierarchy (`dagre`, left to right) or radial (`concentric`). | The same two layouts. Hierarchy is the one that keeps `from`, the Relationship, and `to` in that left-to-right order. |
 | Editing | Inspector, table, create dialogs, and bulk relationship assignment. A node tap opens the property card. | The same operations. A new Relationship appears as a node on the path, and a tap on that node opens the property card. |
-| Shown | Elements other than Relationships, direct relationship edges, and the document's `creationInfo` edge. | Every document element, the path through each Relationship, every `creationInfo` edge, and external terminals. |
-| Hidden on purpose | Relationship objects as nodes, and external endpoints as nodes. | Readability nesting. Nothing in the document is hidden. |
+| Shown | Elements other than Relationships, direct relationship edges, the document's `creationInfo` edge, and dotted `rootElement` and Annotation `subject` edges. | Every top-level document element, the path through each Relationship, every reference property, and external terminals. |
+| Hidden on purpose | Relationship objects as nodes, external endpoints as nodes, reference properties other than the three above, and a Relationship whose end is another Relationship. | Readability nesting, and objects written inline inside a property. The count line says how many inline objects there are. |
 
 Hierarchy (`dagre`, left to right) is the layout for checking structure, in both modes. Radial (`concentric`) is available in both modes. It does not keep the path in one direction, so it is not the layout for that check.
 
-Drill-down is the same three-column detail graph in both modes. It is always flat. Back restores the layout and the selection. The mode and the Boxes choice are not changed by drill-down, and the detail graph does not draw boxes.
+Drill-down is the same three-column detail graph in both modes. It is always flat. A side holds at most 50 neighbors, in document order, and one node labelled `+N` stands for the rest. A reference is read only from the properties the schema defines as references, so a name or a license expression that happens to equal an identifier adds no edge. Back restores the layout and the selection. The mode and the Boxes choice are not changed by drill-down, and the detail graph does not draw boxes.
 
 The sections below define the human view. The pure view uses the same colors, the same shapes, the same property card, the same drill-down, and the same editing. It does not nest, and it draws every `creationInfo` edge.
 
@@ -87,9 +87,9 @@ The toolbar has a box-select checkbox. It starts off. While it is off, dragging 
 
 A click still selects one node. In box-select mode a click adds or removes that node from the set. The table selection replaces the set with that one object.
 
-When the set is not empty, the Relate button is enabled. The dialog has the relationship type, the target, and the direction. The type list is the schema enumeration, and the default is `dependsOn`. The target list is every element that has an id, except the elements in the set. A search field filters that list by name, type, and id. The direction is selected → target, or target → selected.
+When the set is not empty, the Relate button is enabled. The dialog has the relationship type, the target, and the direction. The type list is the schema enumeration, and the default is `dependsOn`. The target list is every element that has an `spdxId`, except the elements in the set. A CreationInfo is not an Element, so it is neither a target nor a source. A search field filters that list by name, type, and id. The direction is selected → target, or target → selected.
 
-Apply creates one Relationship per selected element. `from` is a string and `to` is a one-element array. A pair is skipped when it is a self-pair, when the element has no id, or when a Relationship already has that type and those two ends. The dialog closes. The toolbar reports how many were created and how many were skipped.
+Apply creates one Relationship per selected element. `from` is a string and `to` is a one-element array. A pair is skipped when it is a self-pair, when the element has no `spdxId`, or when a Relationship already has that type and those two ends. The dialog closes. The toolbar reports how many were created and how many were skipped.
 
 The new objects are ordinary Relationship elements. They use the same creator as the one-at-a-time dialog, including `creationInfo` when the document has one. They show up in the graph, the table, and both exports.
 
@@ -159,7 +159,7 @@ The tier shapes are a round rectangle, a rectangle, a tag, an ellipse, a diamond
 
 Box selection is `boxSelectionEnabled` on the Cytoscape instance. Sigma does not provide that gesture. It would be a mouse captor that converts camera coordinates into a rectangle and then into a node set.
 
-The hierarchy is cytoscape-dagre, split so each compound's children are laid out before the top level, and the viewport then moves to the top left. A radial layout uses the same split with Cytoscape's concentric layout. Sigma can take positions from dagre, since dagre does not require Cytoscape. That move does not remove the cost measured with the current build. On this machine, converting 53,755 elements to HTML took under a second, a 10,755-element page spent most of a 58-second two-viewport load in layout and drawing, and the 53,755-element page did not reach `load` within 30 seconds. WebGL would help the draw. It would not make the synchronous layout cheap. The human view already drops relationship nodes and can open a large box collapsed. Sigma becomes worth another look when viewing the pure graph at 10,000 nodes or more is a primary case, and the layout strategy changes in that same change.
+The hierarchy is cytoscape-dagre, split so each compound's children are laid out before the top level, and the viewport then moves to the top left. That move happens on the first layout and on a layout change. A rebuild under the same layout keeps the zoom, the pan, and the open boxes. Above 2,000 drawn nodes both layouts give way to a grid, because dagre on that many nodes blocks the page for longer than a filter keystroke can justify. A radial layout uses the same split with Cytoscape's concentric layout. Sigma can take positions from dagre, since dagre does not require Cytoscape. That move does not remove the cost measured with the current build. On this machine, converting 53,755 elements to HTML took under a second, a 10,755-element page spent most of a 58-second two-viewport load in layout and drawing, and the 53,755-element page did not reach `load` within 30 seconds. WebGL would help the draw. It would not make the synchronous layout cheap. The human view already drops relationship nodes and can open a large box collapsed. Sigma becomes worth another look when viewing the pure graph at 10,000 nodes or more is a primary case, and the layout strategy changes in that same change.
 
 ## Pages and modes
 
@@ -178,7 +178,7 @@ Alpine.js was not used. Its standard build calls `new Function`, and its CSP bui
 ## Not in this round
 
 - Drag-to-connect that offers only legal relationship types, with a chooser when several fit and a cannot-connect state when none do. The palette opens the create dialog.
-- Undo and redo. Delete still asks for confirmation and says when a referring Relationship remains. History is not stored in the SPDX document.
+- Undo and redo. Delete still asks for confirmation and says how many Relationship objects and properties still refer to the object. History is not stored in the SPDX document.
 - A minimap.
 - A drill-down trail longer than the one Back step.
 - Depth as the size cue, and labels limited to shallow nodes in the human view. Size still follows degree. The initial reduction is still the existing collapse: more than 150 rendered nodes, and a box with more than eight children, starts collapsed.

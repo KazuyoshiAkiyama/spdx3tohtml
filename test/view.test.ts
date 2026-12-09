@@ -17,6 +17,7 @@ describe('mount', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, elements) => {
         seen.push(elements);
@@ -57,7 +58,7 @@ describe('mount', () => {
 
     rows[0]?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     editMode(root, document);
-    const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;
+    const name = root.querySelector('textarea[data-key="name"]') as HTMLInputElement;
     name.value = 'etc/fstab-renamed';
     name.dispatchEvent(domEvent(document, 'change'));
     const updated = graphOf(mounted.getDocument()).find((obj) => obj['name'] === 'etc/fstab-renamed');
@@ -76,13 +77,14 @@ describe('mount', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => true,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
     const issue = root.querySelector('button[data-role="issue"]') as HTMLButtonElement;
     assert.ok(issue);
     issue.dispatchEvent(domEvent(document, 'click'));
-    const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;
+    const name = root.querySelector('textarea[data-key="name"]') as HTMLInputElement;
     assert.equal(name.value, 'broken');
   });
 
@@ -99,6 +101,7 @@ describe('mount', () => {
         }],
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
@@ -114,6 +117,7 @@ describe('mount', () => {
       root,
       document: source,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: (message) => {
         asked = message;
         return false;
@@ -181,6 +185,7 @@ describe('mount', () => {
         '@graph': [{ type: 'software_Package', name: 'fstab', spdxId: 'urn:fstab' }],
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
@@ -190,7 +195,7 @@ describe('mount', () => {
     const before = JSON.stringify(mounted.getDocument());
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
-    const blocked = root.querySelector('input[data-key="name"]') as HTMLInputElement;
+    const blocked = root.querySelector('textarea[data-key="name"]') as HTMLInputElement;
     blocked.value = 'fstab-renamed';
     blocked.dispatchEvent(domEvent(document, 'change'));
     assert.equal(JSON.stringify(mounted.getDocument()), before);
@@ -204,7 +209,7 @@ describe('mount', () => {
     const noticeEdit = root.querySelector('button[data-role="notice-edit"]') as HTMLButtonElement;
     noticeEdit.dispatchEvent(domEvent(document, 'click'));
     assert.equal(shell?.getAttribute('data-mode'), 'edit');
-    const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;
+    const name = root.querySelector('textarea[data-key="name"]') as HTMLInputElement;
     name.value = 'fstab-renamed';
     name.dispatchEvent(domEvent(document, 'change'));
     assert.equal(graphOf(mounted.getDocument()).some((obj) => obj['name'] === 'fstab-renamed'), true);
@@ -234,6 +239,7 @@ describe('graph controls', () => {
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, elements, layout) => {
         seen.push(snapshot(elements, layout));
@@ -281,12 +287,12 @@ describe('graph controls', () => {
     const identity = popup.querySelector('[data-role="popup-core"] dd') as HTMLElement;
     assert.equal(identity.title, identity.textContent);
     assert.ok(popup.querySelector('button[data-role="popup-edit"]'));
-    assert.ok(root.querySelector('#inspector input[data-key="name"]'));
+    assert.ok(root.querySelector('#inspector textarea[data-key="name"]'));
 
     const close = popup.querySelector('button[data-role="popup-close"]') as HTMLButtonElement;
     close.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.ok(root.querySelector('#inspector input[data-key="name"]'));
+    assert.ok(root.querySelector('#inspector textarea[data-key="name"]'));
 
     const inspectorDrill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
     inspectorDrill.dispatchEvent(domEvent(document, 'click'));
@@ -311,7 +317,7 @@ describe('graph controls', () => {
     assert.equal(back.hidden, true);
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.equal(seen.at(-1)?.flat, true);
-    assert.equal(root.querySelector('#inspector input[data-key="name"]') !== null, true);
+    assert.equal(root.querySelector('#inspector textarea[data-key="name"]') !== null, true);
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
 
     const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
@@ -352,7 +358,7 @@ describe('graph controls', () => {
     assert.equal(seen.at(-1)?.layout, 'concentric');
     assert.equal((seen.at(-1)?.nodes ?? 0) > humanNodes, true);
     assert.equal((seen.at(-1)?.externals ?? 0) > 0, true);
-    assert.match((root.querySelector('#inspector input[data-key="name"]') as HTMLInputElement).value, /fstab/);
+    assert.match((root.querySelector('#inspector textarea[data-key="name"]') as HTMLTextAreaElement).value, /fstab/);
 
     const humanView = root.querySelector('button[data-role="view-human"]') as HTMLButtonElement;
     humanView.dispatchEvent(domEvent(document, 'click'));
@@ -378,6 +384,7 @@ describe('graph controls', () => {
         ],
       })),
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
@@ -445,6 +452,7 @@ describe('graph controls', () => {
       root,
       document: doc,
       parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
       confirm: () => false,
       attachGraph: (_container, _elements, layout, onSelect) => {
         selectNode = onSelect;
@@ -476,7 +484,7 @@ describe('graph controls', () => {
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
     humanView.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.equal((root.querySelector('#inspector input[data-key="name"]') as HTMLInputElement).value, 'link');
+    assert.equal((root.querySelector('#inspector textarea[data-key="name"]') as HTMLInputElement).value, 'link');
 
     graphView.dispatchEvent(domEvent(document, 'click'));
     selectNode(link, 'node');

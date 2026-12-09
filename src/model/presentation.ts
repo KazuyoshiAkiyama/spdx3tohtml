@@ -1,5 +1,6 @@
 import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
-import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
+import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
+import { documentIndex, firstById, propertyRefs, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { objectMatches, visibleGraph, type Filter } from './query.ts';
 
@@ -20,7 +21,7 @@ export const FAMILY_COLOR: Record<TypeFamily, string> = {
   other: '#607089',
 };
 
-export type EdgeKind = 'structure' | 'provenance';
+export type EdgeKind = 'structure' | 'provenance' | 'property';
 
 export type DetailSide = 'in' | 'center' | 'out';
 
@@ -158,6 +159,7 @@ export const EDGE_COLOR: Readonly<Record<string, string>> = {
 };
 
 export function edgeColor(relationshipType: string): string {
+  if (!Object.hasOwn(EDGE_COLOR, relationshipType)) return DEFAULT_EDGE_COLOR;
   return EDGE_COLOR[relationshipType] ?? DEFAULT_EDGE_COLOR;
 }
 
@@ -169,7 +171,7 @@ export interface LegendEntry {
 export function legendEntries(types: readonly string[]): LegendEntry[] {
   const present = new Set(types.filter((type) => type !== ''));
   const known = Object.keys(EDGE_COLOR).filter((type) => present.has(type));
-  const rest = [...present].filter((type) => EDGE_COLOR[type] === undefined).sort((left, right) => left.localeCompare(right, 'en'));
+  const rest = [...present].filter((type) => !Object.hasOwn(EDGE_COLOR, type)).sort((left, right) => left.localeCompare(right, 'en'));
   return [...known, ...rest].map((type) => ({ type, color: edgeColor(type) }));
 }
 
@@ -218,7 +220,8 @@ export function cytoscapeElements(doc: SpdxDocument, filter: Filter, build: Grap
 }
 
 function humanElements(doc: SpdxDocument, filter: Filter, nesting: Nesting): GraphElements {
-  const graph = graphOf(doc);
+  const index = documentIndex(doc);
+  const graph = index.graph;
   const view = visibleGraph(doc, filter);
   const relationshipEdges = view.edges.flatMap((edge) => {
     const obj = graph[edge.index];
@@ -226,33 +229,109 @@ function humanElements(doc: SpdxDocument, filter: Filter, nesting: Nesting): Gra
     const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
     return [{ data: edgeRecord(`e${edge.index}-${edge.source}-${edge.target}`, `n${edge.source}`, `n${edge.target}`, label, edge.index) }];
   });
-  const attached = withCreationInfo(graph, view.nodes, relationshipEdges);
+  const linkEdges = view.links.map((link) => {
+    const source = `n${link.source}`;
+    const target = `n${link.target}`;
+    return { data: edgeRecord(`p-${link.key}-${source}-${target}`, source, target, link.key, undefined, 'property') };
+  });
+  const attached = withCreationInfo(index, view.nodes, [...relationshipEdges, ...linkEdges]);
   const nested = nestContains(attached.edges, nesting);
-  const degree = degreeByNode(attached.indexes, nested.edges);
+  const individuals = individualElements(index, new Set(attached.indexes));
+  const edges = [...nested.edges, ...individuals.edges];
+  const degree = degreeByNode(attached.indexes, edges);
   for (const [child, parent] of nested.parentOf) {
     addDegree(degree, child);
     addDegree(degree, parent);
   }
-  const nodes = attached.indexes.flatMap((index) => {
-    const obj = graph[index];
+  const nodes = attached.indexes.flatMap((position) => {
+    const obj = graph[position];
     if (!obj) return [];
-    const id = `n${index}`;
-    return [{ data: cyNode(obj, index, degree.get(id) ?? 0, undefined, nested.parentOf.get(id)) }];
+    const id = `n${position}`;
+    return [{ data: cyNode(obj, position, degree.get(id) ?? 0, undefined, nested.parentOf.get(id)) }];
   });
-  return { nodes: parentsFirst(nodes), edges: nested.edges };
+  return { nodes: [...parentsFirst(nodes), ...individuals.nodes], edges };
 }
 
-export function relationshipReferences(doc: SpdxDocument, index: number): number {
-  const obj = graphOf(doc)[index];
-  const id = obj ? elementId(obj) : undefined;
-  if (!id) return 0;
-  let refs = 0;
-  for (const item of graphOf(doc)) {
-    if (!isRelationship(item) || item === obj) continue;
-    const ends = endpoints(item);
-    if (ends.from.includes(id) || ends.to.includes(id)) refs += 1;
+const INDIVIDUAL = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\/[A-Za-z]+\/(NoneElement|NoAssertionElement|NoneLicense|NoAssertionLicense)$/;
+
+export function individualLabel(id: string): string | undefined {
+  const name = INDIVIDUAL.exec(id)?.[1];
+  if (name === undefined) return undefined;
+  return name.startsWith('NoAssertion') ? 'NOASSERTION' : 'NONE';
+}
+
+function individualElements(index: DocumentIndex, drawn: ReadonlySet<number>): GraphElements {
+  const nodes: GraphElements['nodes'] = [];
+  const edges: GraphElements['edges'] = [];
+  const seen = new Set<string>();
+  const attach = (relIndex: number, anchor: number, id: string, label: string, relationshipType: string, outward: boolean): void => {
+    const nodeId = `i${relIndex}-${anchor}-${outward ? 't' : 'f'}-${label}`;
+    if (seen.has(nodeId)) return;
+    seen.add(nodeId);
+    nodes.push({
+      data: {
+        id: nodeId,
+        label,
+        color: FAMILY_COLOR.other,
+        shape: 'ellipse',
+        size: nodeSize('external', 1),
+        index: -1,
+        external: id,
+        degree: 1,
+        order: 1_000_000 + nodes.length,
+      },
+    });
+    const anchorId = `n${anchor}`;
+    const source = outward ? anchorId : nodeId;
+    const target = outward ? nodeId : anchorId;
+    edges.push({ data: edgeRecord(`e${relIndex}-${source}-${target}`, source, target, relationshipType, relIndex) });
+  };
+  for (const relIndex of index.relationships) {
+    const obj = index.graph[relIndex];
+    if (!obj) continue;
+    const ends = endpoints(obj);
+    const special = [...ends.from, ...ends.to].some((id) => individualLabel(id) !== undefined);
+    if (!special) continue;
+    const relationshipType = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const sources = drawnElements(index, ends.from, drawn);
+    const targets = drawnElements(index, ends.to, drawn);
+    for (const id of ends.to) {
+      const label = individualLabel(id);
+      if (label === undefined || index.byId.has(id)) continue;
+      for (const source of sources) attach(relIndex, source, id, label, relationshipType, true);
+    }
+    for (const id of ends.from) {
+      const label = individualLabel(id);
+      if (label === undefined || index.byId.has(id)) continue;
+      for (const target of targets) attach(relIndex, target, id, label, relationshipType, false);
+    }
   }
-  return refs;
+  return { nodes, edges };
+}
+
+function drawnElements(index: DocumentIndex, ids: readonly string[], drawn: ReadonlySet<number>): number[] {
+  const found = new Set<number>();
+  for (const id of ids) {
+    for (const position of index.byId.get(id) ?? []) {
+      if (drawn.has(position)) found.add(position);
+    }
+  }
+  return [...found];
+}
+
+export interface ReferenceCount {
+  relationships: number;
+  properties: number;
+}
+
+export function references(doc: SpdxDocument, position: number): ReferenceCount {
+  const index = documentIndex(doc);
+  const obj = index.graph[position];
+  const id = obj ? elementId(obj) : undefined;
+  if (!id) return { relationships: 0, properties: 0 };
+  const relationships = (index.relationshipsById.get(id) ?? []).filter((item) => item !== position).length;
+  const properties = (index.referrersById.get(id) ?? []).filter((item) => item.index !== position).length;
+  return { relationships, properties };
 }
 
 export function nodeLabel(obj: JsonObject): string {
@@ -261,38 +340,30 @@ export function nodeLabel(obj: JsonObject): string {
 }
 
 function withCreationInfo(
-  graph: JsonObject[],
+  index: DocumentIndex,
   indexes: number[],
   edges: GraphElements['edges'],
 ): { indexes: number[]; edges: GraphElements['edges'] } {
-  const idToIndexes = new Map<string, number[]>();
-  graph.forEach((obj, index) => {
-    if (isRelationship(obj)) return;
-    const id = elementId(obj);
-    if (!id) return;
-    const list = idToIndexes.get(id);
-    if (list) list.push(index);
-    else idToIndexes.set(id, [index]);
-  });
-
+  const graph = index.graph;
   const nodeIndexes = [...indexes];
   const seenNodes = new Set(nodeIndexes);
   const nextEdges = [...edges];
   const seenEdges = new Set(nextEdges.map((edge) => `${edge.data.source}\0${edge.data.target}\0${edge.data.label}`));
 
   for (let cursor = 0; cursor < nodeIndexes.length; cursor += 1) {
-    const index = nodeIndexes[cursor];
-    if (index === undefined) continue;
-    const obj = graph[index];
+    const position = nodeIndexes[cursor];
+    if (position === undefined) continue;
+    const obj = graph[position];
     if (!obj || !isSpdxDocument(obj)) continue;
-    for (const id of stringIds(obj['creationInfo'])) {
-      for (const target of idToIndexes.get(id) ?? []) {
-        if (target === index) continue;
+    for (const id of refIds(obj['creationInfo'])) {
+      for (const target of index.byId.get(id) ?? []) {
+        const info = graph[target];
+        if (target === position || !info || isRelationship(info)) continue;
         if (!seenNodes.has(target)) {
           seenNodes.add(target);
           nodeIndexes.push(target);
         }
-        const sourceId = `n${index}`;
+        const sourceId = `n${position}`;
         const targetId = `n${target}`;
         const key = `${sourceId}\0${targetId}\0creationInfo`;
         if (seenEdges.has(key)) continue;
@@ -381,15 +452,7 @@ function parentsFirst(nodes: GraphElements['nodes']): GraphElements['nodes'] {
 }
 
 function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
-  const graph = graphOf(doc);
-  const ids = new Map<string, number[]>();
-  graph.forEach((obj, index) => {
-    const id = elementId(obj);
-    if (!id) return;
-    const list = ids.get(id);
-    if (list) list.push(index);
-    else ids.set(id, [index]);
-  });
+  const { graph, byId: ids } = documentIndex(doc);
   const matched = new Set<number>();
   graph.forEach((obj, index) => {
     if (objectMatches(obj, filter)) matched.add(index);
@@ -420,6 +483,7 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
     target: string;
     label: string;
     index?: number;
+    kind?: EdgeKind;
   }
   const drafts: DraftEdge[] = [];
   const seen = new Set<string>();
@@ -455,11 +519,13 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
   for (const index of [...nodeSet]) {
     const obj = graph[index];
     if (!obj) continue;
-    for (const id of stringIds(obj['creationInfo'])) {
-      for (const target of resolveAll(id)) {
+    for (const ref of propertyRefs(obj)) {
+      for (const target of resolveAll(ref.id)) {
         const source = `n${index}`;
         if (source === target) continue;
-        pushEdge({ id: `p-creationInfo-${source}-${target}`, source, target, label: 'creationInfo' });
+        const draft: DraftEdge = { id: `p-${ref.key}-${source}-${target}`, source, target, label: ref.key };
+        if (ref.key !== 'creationInfo') draft.kind = 'property';
+        pushEdge(draft);
       }
     }
   }
@@ -484,7 +550,7 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
     nodes.push({
       data: {
         id: nodeId,
-        label: id,
+        label: individualLabel(id) ?? id,
         color: FAMILY_COLOR.other,
         shape: 'ellipse',
         size: nodeSize('external', connected),
@@ -496,19 +562,19 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
     });
   });
   const edges = drafts.map((edge) => ({
-    data: edgeRecord(edge.id, edge.source, edge.target, edge.label, edge.index),
+    data: edgeRecord(edge.id, edge.source, edge.target, edge.label, edge.index, edge.kind),
   }));
   return { nodes, edges };
 }
 
-function edgeRecord(id: string, source: string, target: string, label: string, index?: number): CyEdgeData {
+function edgeRecord(id: string, source: string, target: string, label: string, index?: number, kind?: EdgeKind): CyEdgeData {
   const data: CyEdgeData = {
     id,
     source,
     target,
     label,
     color: edgeColor(label),
-    kind: edgeKind(label),
+    kind: kind ?? edgeKind(label),
   };
   if (index !== undefined) data.index = index;
   return data;
@@ -552,14 +618,14 @@ export interface PopupCard {
   rest: PopupLine[];
 }
 
-export function popupCard(doc: SpdxDocument, index: number): PopupCard | undefined {
-  const graph = graphOf(doc);
-  const obj = graph[index];
+export function popupCard(doc: SpdxDocument, position: number): PopupCard | undefined {
+  const index = documentIndex(doc);
+  const obj = index.graph[position];
   if (!obj) return undefined;
   const type = primaryType(obj);
-  const core = coreLines(doc, index, obj);
-  const creation = creationLines(graph, obj);
-  const relations = relationLines(graph, obj);
+  const core = coreLines(index, obj);
+  const creation = creationLines(index, obj);
+  const relations = relationLines(index, obj);
   const consumed = new Set<string>(['name', 'type', ...core.map((line) => line.key)]);
   if (creation.length > 0) consumed.add('creationInfo');
   const rest: PopupLine[] = [];
@@ -588,7 +654,7 @@ function popupTitle(obj: JsonObject): string {
   return primaryType(obj);
 }
 
-function shortenId(id: string): string {
+export function shortenId(id: string): string {
   if (id.length <= 28) return id;
   return `${id.slice(0, 12)}…${id.slice(-8)}`;
 }
@@ -660,8 +726,7 @@ const ID_CORE_KEYS = new Set([
   'software_snippetFromFile',
 ]);
 
-function coreLines(doc: SpdxDocument, index: number, obj: JsonObject): PopupLine[] {
-  const graph = graphOf(doc);
+function coreLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   const lines: PopupLine[] = [];
   pushString(lines, obj, 'spdxId');
   pushString(lines, obj, 'software_packageVersion');
@@ -669,7 +734,7 @@ function coreLines(doc: SpdxDocument, index: number, obj: JsonObject): PopupLine
   pushResolved(lines, graph, obj, 'suppliedBy', 'supplier');
   pushString(lines, obj, 'software_downloadLocation');
   pushString(lines, obj, 'downloadLocation');
-  lines.push(...licenseLines(graph, index));
+  lines.push(...licenseLines(graph, obj));
   pushString(lines, obj, 'software_copyrightText');
   pushString(lines, obj, 'copyrightText');
   lines.push(...checksumLines(obj, 'verifiedUsing'));
@@ -680,7 +745,7 @@ function coreLines(doc: SpdxDocument, index: number, obj: JsonObject): PopupLine
   return lines;
 }
 
-function pushCoreValue(lines: PopupLine[], graph: JsonObject[], obj: JsonObject, key: string): void {
+function pushCoreValue(lines: PopupLine[], graph: DocumentIndex, obj: JsonObject, key: string): void {
   const value = obj[key];
   if (value === undefined || value === '') return;
   if (key === 'build_parameter') {
@@ -706,8 +771,8 @@ function pushCoreValue(lines: PopupLine[], graph: JsonObject[], obj: JsonObject,
   lines.push(line(key, text, text));
 }
 
-function pushIdList(lines: PopupLine[], graph: JsonObject[], key: string, value: Json): void {
-  const ids = stringIds(value).filter((id) => id !== '');
+function pushIdList(lines: PopupLine[], graph: DocumentIndex, key: string, value: Json): void {
+  const ids = refIds(value).filter((id) => id !== '');
   if (ids.length === 0) return;
   const names = ids.map((id) => resolveName(graph, id) ?? id);
   const titles = ids.map((id) => {
@@ -744,7 +809,7 @@ function pushString(lines: PopupLine[], obj: JsonObject, key: string): void {
   lines.push(line(key, value));
 }
 
-function pushResolved(lines: PopupLine[], graph: JsonObject[], obj: JsonObject, key: string, alternate: string): void {
+function pushResolved(lines: PopupLine[], graph: DocumentIndex, obj: JsonObject, key: string, alternate: string): void {
   const chosen = typeof obj[key] === 'string' ? key : alternate;
   const value = obj[chosen];
   if (typeof value !== 'string' || value === '') return;
@@ -752,21 +817,21 @@ function pushResolved(lines: PopupLine[], graph: JsonObject[], obj: JsonObject, 
   lines.push(line(chosen, resolved ?? value, resolved ? `${resolved} (${value})` : value));
 }
 
-function licenseLines(graph: JsonObject[], index: number): PopupLine[] {
-  const obj = graph[index];
-  const id = obj ? elementId(obj) : undefined;
+function licenseLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
+  const id = elementId(obj);
   if (!id) return [];
   const lines: PopupLine[] = [];
+  const touching = graph.relationshipsById.get(id) ?? [];
   for (const type of ['hasConcludedLicense', 'hasDeclaredLicense']) {
-    graph.forEach((item) => {
-      if (!isRelationship(item) || item['relationshipType'] !== type) return;
+    for (const position of touching) {
+      const item = graph.graph[position];
+      if (!item || item['relationshipType'] !== type) continue;
       const ends = endpoints(item);
-      if (!ends.from.includes(id)) return;
+      if (!ends.from.includes(id)) continue;
       for (const target of ends.to) {
-        const resolved = resolveName(graph, target);
-        lines.push(line(type, resolved ?? target, target));
+        lines.push(line(type, resolveName(graph, target) ?? individualLabel(target) ?? target, target));
       }
-    });
+    }
   }
   return lines;
 }
@@ -831,14 +896,18 @@ function identifierLines(obj: JsonObject, key: string): PopupLine[] {
   return lines;
 }
 
-function creationLines(graph: JsonObject[], obj: JsonObject): PopupLine[] {
+function creationLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   const value = obj['creationInfo'];
-  if (typeof value !== 'string' || value === '') return [];
-  const info = findById(graph, value);
-  if (!info) return [line('creationInfo', value)];
+  let info: JsonObject | undefined;
+  if (isJsonObject(value)) info = value;
+  else if (typeof value === 'string' && value !== '') {
+    info = firstById(graph, value);
+    if (!info) return [line('creationInfo', value)];
+  }
+  if (!info) return [];
   const lines: PopupLine[] = [];
   if (typeof info['created'] === 'string' && info['created'] !== '') lines.push(line('created', info['created']));
-  const agents = stringIds(info['createdBy']);
+  const agents = refIds(info['createdBy']);
   if (agents.length > 0) {
     const names = agents.map((id) => resolveName(graph, id) ?? id);
     const titles = agents.map((id) => {
@@ -850,15 +919,16 @@ function creationLines(graph: JsonObject[], obj: JsonObject): PopupLine[] {
   return lines;
 }
 
-function relationLines(graph: JsonObject[], obj: JsonObject): PopupRelation[] {
+function relationLines(graph: DocumentIndex, obj: JsonObject): PopupRelation[] {
   const id = elementId(obj);
   if (!id) return [];
   const outgoing = new Map<string, number>();
   const incoming = new Map<string, number>();
   const outgoingOrder: string[] = [];
   const incomingOrder: string[] = [];
-  for (const item of graph) {
-    if (!isRelationship(item)) continue;
+  for (const position of graph.relationshipsById.get(id) ?? []) {
+    const item = graph.graph[position];
+    if (!item) continue;
     const type = typeof item['relationshipType'] === 'string' ? item['relationshipType'] : '';
     if (type === '') continue;
     const ends = endpoints(item);
@@ -883,15 +953,11 @@ function addCount(counts: Map<string, number>, order: string[], type: string, am
   counts.set(type, (counts.get(type) ?? 0) + amount);
 }
 
-function resolveName(graph: JsonObject[], id: string): string | undefined {
-  const found = findById(graph, id);
+function resolveName(graph: DocumentIndex, id: string): string | undefined {
+  const found = firstById(graph, id);
   if (!found) return undefined;
   if (typeof found['name'] === 'string' && found['name'] !== '') return found['name'];
   return elementId(found) ?? primaryType(found);
-}
-
-function findById(graph: JsonObject[], id: string): JsonObject | undefined {
-  return graph.find((obj) => elementId(obj) === id);
 }
 
 function formatPopupValue(value: Json): string {
@@ -916,27 +982,22 @@ export interface DetailGraph {
   center: number;
   nodes: DetailNode[];
   edges: DetailLink[];
+  hidden: { in: number; out: number };
 }
 
-export function detailGraph(doc: SpdxDocument, index: number): DetailGraph {
-  const graph = graphOf(doc);
-  const centerObj = graph[index];
-  if (!centerObj) return { center: index, nodes: [], edges: [] };
+export const DETAIL_SIDE_LIMIT = 50;
 
-  const idToIndexes = new Map<string, number[]>();
-  graph.forEach((obj, item) => {
-    const id = elementId(obj);
-    if (!id) return;
-    const list = idToIndexes.get(id);
-    if (list) list.push(item);
-    else idToIndexes.set(id, [item]);
-  });
-  const known = new Set(idToIndexes.keys());
-  const sideOf = new Map<number, DetailSide>([[index, 'center']]);
+export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
+  const index = documentIndex(doc);
+  const graph = index.graph;
+  const centerObj = graph[center];
+  if (!centerObj) return { center, nodes: [], edges: [], hidden: { in: 0, out: 0 } };
+
+  const sideOf = new Map<number, DetailSide>([[center, 'center']]);
   const edges: DetailLink[] = [];
 
   const place = (neighbor: number, side: 'in' | 'out'): void => {
-    if (neighbor === index) return;
+    if (neighbor === center) return;
     const current = sideOf.get(neighbor);
     if (current === undefined) sideOf.set(neighbor, side);
     else if (current === 'in' && side === 'out') sideOf.set(neighbor, 'out');
@@ -947,62 +1008,62 @@ export function detailGraph(doc: SpdxDocument, index: number): DetailGraph {
     edges.push(edge);
   };
 
-  graph.forEach((obj, relIndex) => {
-    if (!isRelationship(obj)) return;
+  const centerId = elementId(centerObj);
+  const touching = new Set<number>(centerId === undefined ? [] : index.relationshipsById.get(centerId) ?? []);
+  if (isRelationship(centerObj)) touching.add(center);
+  for (const relIndex of [...touching].sort((left, right) => left - right)) {
+    const obj = graph[relIndex];
+    if (!obj) continue;
     const ends = endpoints(obj);
-    const sources = resolveIds(ends.from, idToIndexes);
-    const targets = resolveIds(ends.to, idToIndexes);
+    const sources = resolveIds(ends.from, index.byId);
+    const targets = resolveIds(ends.to, index.byId);
     const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
-    if (relIndex === index) {
+    if (relIndex === center) {
       for (const source of sources) place(source, 'in');
       for (const target of targets) place(target, 'out');
-      for (const source of sources) addEdge({ index: relIndex, source, target: index, label });
-      for (const target of targets) addEdge({ index: relIndex, source: index, target, label });
-      return;
+      for (const source of sources) addEdge({ index: relIndex, source, target: center, label });
+      for (const target of targets) addEdge({ index: relIndex, source: center, target, label });
+      continue;
     }
-    if (sources.includes(index)) {
+    if (sources.includes(center)) {
       for (const target of targets) {
         place(target, 'out');
-        addEdge({ index: relIndex, source: index, target, label });
+        addEdge({ index: relIndex, source: center, target, label });
       }
     }
-    if (targets.includes(index)) {
+    if (targets.includes(center)) {
       for (const source of sources) {
         place(source, 'in');
-        addEdge({ index: relIndex, source, target: index, label });
+        addEdge({ index: relIndex, source, target: center, label });
       }
-    }
-  });
-
-  for (const ref of propertyRefs(centerObj, known)) {
-    for (const neighbor of idToIndexes.get(ref.id) ?? []) {
-      place(neighbor, 'out');
-      addEdge({ source: index, target: neighbor, label: ref.key });
     }
   }
 
-  const centerId = elementId(centerObj);
+  for (const ref of propertyRefs(centerObj)) {
+    for (const neighbor of index.byId.get(ref.id) ?? []) {
+      place(neighbor, 'out');
+      addEdge({ source: center, target: neighbor, label: ref.key });
+    }
+  }
+
   if (centerId !== undefined) {
-    graph.forEach((obj, other) => {
-      if (other === index || isRelationship(obj)) return;
-      for (const ref of propertyRefs(obj, known)) {
-        if (ref.id !== centerId) continue;
-        place(other, 'in');
-        addEdge({ source: other, target: index, label: ref.key });
-      }
-    });
+    for (const referrer of index.referrersById.get(centerId) ?? []) {
+      const obj = graph[referrer.index];
+      if (referrer.index === center || !obj || isRelationship(obj)) continue;
+      place(referrer.index, 'in');
+      addEdge({ source: referrer.index, target: center, label: referrer.key });
+    }
   }
 
   const infoIndexes = edges
-    .filter((edge) => edge.source === index && edge.label === 'creationInfo')
+    .filter((edge) => edge.source === center && edge.label === 'creationInfo')
     .map((edge) => edge.target);
   for (const infoIndex of infoIndexes) {
     const info = graph[infoIndex];
     if (!info) continue;
     for (const key of ['createdBy', 'createdUsing']) {
-      for (const id of stringIds(info[key])) {
-        if (!known.has(id)) continue;
-        for (const agent of idToIndexes.get(id) ?? []) {
+      for (const id of refIds(info[key])) {
+        for (const agent of index.byId.get(id) ?? []) {
           place(agent, 'out');
           addEdge({ source: infoIndex, target: agent, label: key });
         }
@@ -1010,36 +1071,55 @@ export function detailGraph(doc: SpdxDocument, index: number): DetailGraph {
     }
   }
 
-  const nodeSet = new Set(sideOf.keys());
-  graph.forEach((obj, relIndex) => {
-    if (!isRelationship(obj) || relIndex === index) return;
+  const kept = new Set<number>([center]);
+  const hidden = { in: 0, out: 0 };
+  const placed = [...sideOf.entries()].sort((left, right) => left[0] - right[0]);
+  for (const side of ['in', 'out'] as const) {
+    const members = placed.filter(([, where]) => where === side).map(([position]) => position);
+    for (const position of members.slice(0, DETAIL_SIDE_LIMIT)) kept.add(position);
+    hidden[side] = Math.max(0, members.length - DETAIL_SIDE_LIMIT);
+  }
+
+  const between = new Set<number>();
+  for (const position of kept) {
+    if (position === center) continue;
+    const obj = graph[position];
+    const id = obj ? elementId(obj) : undefined;
+    if (id === undefined) continue;
+    for (const relIndex of index.relationshipsById.get(id) ?? []) {
+      if (relIndex !== center && !touching.has(relIndex)) between.add(relIndex);
+    }
+  }
+  for (const relIndex of between) {
+    const obj = graph[relIndex];
+    if (!obj) continue;
     const ends = endpoints(obj);
-    const sources = resolveIds(ends.from, idToIndexes);
-    const targets = resolveIds(ends.to, idToIndexes);
-    if (sources.includes(index) || targets.includes(index)) return;
+    const sources = resolveIds(ends.from, index.byId);
+    const targets = resolveIds(ends.to, index.byId);
     const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
     for (const source of sources) {
-      if (!nodeSet.has(source)) continue;
+      if (!kept.has(source)) continue;
       for (const target of targets) {
-        if (!nodeSet.has(target)) continue;
+        if (!kept.has(target)) continue;
         addEdge({ index: relIndex, source, target, label });
       }
     }
-  });
+  }
 
-  const nodes = [...sideOf.entries()]
-    .map(([nodeIndex, side]) => ({ index: nodeIndex, side }))
-    .sort((left, right) => left.index - right.index);
-  edges.sort((left, right) => left.source - right.source
+  const nodes = placed
+    .filter(([position]) => kept.has(position))
+    .map(([position, side]) => ({ index: position, side }));
+  const shown = edges.filter((edge) => kept.has(edge.source) && kept.has(edge.target));
+  shown.sort((left, right) => left.source - right.source
     || left.target - right.target
     || left.label.localeCompare(right.label)
     || (left.index ?? -1) - (right.index ?? -1));
-  return { center: index, nodes, edges: dedupeEdges(edges) };
+  return { center, nodes, edges: dedupeEdges(shown), hidden };
 }
 
-export function detailElements(doc: SpdxDocument, index: number): GraphElements {
-  const detail = detailGraph(doc, index);
-  const graph = graphOf(doc);
+export function detailElements(doc: SpdxDocument, center: number): GraphElements {
+  const detail = detailGraph(doc, center);
+  const graph = documentIndex(doc).graph;
   const degree = new Map<string, number>();
   for (const node of detail.nodes) degree.set(`n${node.index}`, 0);
   const edges = detail.edges.flatMap((edge) => {
@@ -1051,59 +1131,37 @@ export function detailElements(doc: SpdxDocument, index: number): GraphElements 
     const id = edge.index === undefined ? `p-${edge.label}-${source}-${target}` : `e${edge.index}-${source}-${target}`;
     return [{ data: edgeRecord(id, source, target, edge.label, edge.index) }];
   });
-  const nodes = detail.nodes.flatMap((node) => {
+  const nodes: GraphElements['nodes'] = detail.nodes.flatMap((node) => {
     const obj = graph[node.index];
     if (!obj) return [];
     return [{ data: cyNode(obj, node.index, degree.get(`n${node.index}`) ?? 0, node.side) }];
   });
+  for (const side of ['in', 'out'] as const) {
+    const count = detail.hidden[side];
+    if (count === 0) continue;
+    nodes.push({
+      data: {
+        id: `more-${side}`,
+        label: `+${count}`,
+        color: FAMILY_COLOR.other,
+        shape: 'round-rectangle',
+        size: nodeSize('external', 10),
+        index: -1,
+        degree: 0,
+        order: 2_000_000,
+        side,
+      },
+    });
+  }
   return { nodes, edges };
 }
 
-function resolveIds(ids: string[], idToIndexes: Map<string, number[]>): number[] {
-  const found: number[] = [];
+function resolveIds(ids: readonly string[], byId: ReadonlyMap<string, readonly number[]>): number[] {
+  const found = new Set<number>();
   for (const id of ids) {
-    for (const index of idToIndexes.get(id) ?? []) {
-      if (!found.includes(index)) found.push(index);
-    }
+    for (const position of byId.get(id) ?? []) found.add(position);
   }
-  return found;
-}
-
-function propertyRefs(obj: JsonObject, known: ReadonlySet<string>): { key: string; id: string }[] {
-  const found: { key: string; id: string }[] = [];
-  for (const key of Object.keys(obj)) {
-    if (key === 'from' || key === 'to' || key === 'spdxId' || key === '@id' || key === 'type') continue;
-    const value = obj[key];
-    if (value !== undefined) collectRefs(value, key, known, found);
-  }
-  return found;
-}
-
-function collectRefs(value: Json, key: string, known: ReadonlySet<string>, found: { key: string; id: string }[]): void {
-  if (typeof value === 'string') {
-    if (known.has(value)) found.push({ key, id: value });
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) collectRefs(item, key, known, found);
-    return;
-  }
-  if (isJsonObject(value)) {
-    for (const childKey of Object.keys(value)) {
-      const child = value[childKey];
-      if (child !== undefined) collectRefs(child, childKey, known, found);
-    }
-  }
-}
-
-function stringIds(value: Json | undefined): string[] {
-  if (typeof value === 'string') return [value];
-  if (!Array.isArray(value)) return [];
-  const ids: string[] = [];
-  for (const item of value) {
-    if (typeof item === 'string') ids.push(item);
-  }
-  return ids;
+  return [...found];
 }
 
 function dedupeEdges(edges: DetailLink[]): DetailLink[] {
@@ -1117,5 +1175,3 @@ function dedupeEdges(edges: DetailLink[]): DetailLink[] {
   }
   return result;
 }
-
-

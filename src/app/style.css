@@ -439,6 +439,24 @@ tbody tr { cursor: pointer; }
 
 textarea { min-height: 5rem; }
 
+textarea.text-value {
+  min-height: 0;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  field-sizing: content;
+  max-height: 14rem;
+}
+
+.add-property textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+.warn:empty { display: none; }
+
 .warn {
   background: var(--warn-bg);
   color: var(--warn);

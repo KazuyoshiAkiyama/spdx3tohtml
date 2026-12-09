@@ -31,6 +31,15 @@ const en = {
   openElement: 'Create Element',
   openRelationship: 'Create Relationship',
   columnId: 'ID',
+  columnType: 'Type',
+  columnName: 'Name',
+  columnRelationshipType: 'Relationship type',
+  relationshipFrom: 'From',
+  relationshipTo: 'To',
+  inlineNotice: '{count} inline objects are not drawn',
+  graphFailed: 'The graph cannot be drawn',
+  identifierEmpty: 'This identifier was not changed because it cannot be empty',
+  propertyExists: 'This property was not added because it already exists. Edit it above.',
   counts: 'Nodes {nodes} / edges {edges}',
   details: 'Details',
   noneSelected: 'No object is selected',
@@ -57,7 +66,7 @@ const en = {
   'empty-to': 'to is empty',
   'empty-relationship-type': 'relationshipType is empty',
   deleteConfirm: 'Delete this object.',
-  deleteRemain: 'Delete this object. {count} referring Relationship objects will remain.',
+  referencesRemain: '{relationships} Relationship objects and {properties} properties refer to this object and will remain.',
   language: 'Language',
   english: 'English',
   japanese: 'Japanese',
@@ -116,6 +125,15 @@ const ja: Catalog = {
   openElement: 'Element を作成',
   openRelationship: 'Relationship を作成',
   columnId: '識別子',
+  columnType: '型',
+  columnName: '名前',
+  columnRelationshipType: '関係の種類',
+  relationshipFrom: '起点',
+  relationshipTo: '終点',
+  inlineNotice: '埋め込みオブジェクト {count} 件は描画していません',
+  graphFailed: 'グラフを描画できません',
+  identifierEmpty: '識別子は空にできないため、変更していません',
+  propertyExists: '同じ名前の Property があるため、追加していません。上の欄で編集してください。',
   counts: 'ノード {nodes} / 辺 {edges}',
   details: '詳細',
   noneSelected: 'オブジェクトが選択されていません',
@@ -142,7 +160,7 @@ const ja: Catalog = {
   'empty-to': 'to が空です',
   'empty-relationship-type': 'relationshipType が空です',
   deleteConfirm: 'このオブジェクトを削除します。',
-  deleteRemain: 'このオブジェクトを削除します。参照している Relationship が {count} 件残ります。',
+  referencesRemain: 'このオブジェクトを参照する Relationship が {relationships} 件、Property が {properties} 件残ります。',
   language: '言語',
   english: 'English',
   japanese: '日本語',
@@ -177,7 +195,7 @@ export function text(lang: Lang, key: CopyKey, vars?: Readonly<Record<string, st
   for (const name of Object.keys(vars)) {
     const replacement = vars[name];
     if (replacement === undefined) continue;
-    value = value.replaceAll(`{${name}}`, String(replacement));
+    value = value.replaceAll(`{${name}}`, () => String(replacement));
   }
   return value;
 }

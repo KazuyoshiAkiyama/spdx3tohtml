@@ -1,4 +1,5 @@
-import { DocumentError, elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
+import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
+import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
 export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
@@ -18,7 +19,6 @@ export class EditError extends DocumentError {
     this.failure = failure;
   }
 }
-import { bareObject, cloneJson, type Json, type JsonObject } from './json.ts';
 
 export function setProperty(doc: SpdxDocument, index: number, key: string, value: Json): SpdxDocument {
   const graph = graphOf(doc);
@@ -38,7 +38,7 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   if (!replaced) next[key] = cloneJson(value);
   const copied = graph.slice();
   copied[index] = next;
-  return replaceGraph(doc, copied);
+  return withGraph(doc, copied);
 }
 
 export function removeProperty(doc: SpdxDocument, index: number, key: string): SpdxDocument {
@@ -53,13 +53,13 @@ export function removeProperty(doc: SpdxDocument, index: number, key: string): S
   }
   const copied = graph.slice();
   copied[index] = next;
-  return replaceGraph(doc, copied);
+  return withGraph(doc, copied);
 }
 
 export function removeElement(doc: SpdxDocument, index: number): SpdxDocument {
   const graph = graphOf(doc);
   if (index < 0 || index >= graph.length) return doc;
-  return replaceGraph(doc, graph.filter((_, item) => item !== index));
+  return withGraph(doc, graph.filter((_, item) => item !== index));
 }
 
 export function createElement(
@@ -74,9 +74,9 @@ export function createElement(
   obj['spdxId'] = newId();
   const name = input.name?.trim();
   if (name) obj['name'] = name;
-  const info = creationInfoId(doc);
-  if (info) obj['creationInfo'] = info;
-  return append(doc, obj);
+  const info = creationInfoValue(doc);
+  if (info !== undefined) obj['creationInfo'] = info;
+  return withGraph(doc, [...graphOf(doc), obj]);
 }
 
 export function createRelationship(
@@ -84,6 +84,15 @@ export function createRelationship(
   input: { from: string; to: string[]; relationshipType: string },
   newId: () => string = newSpdxId,
 ): SpdxDocument {
+  const obj = relationshipObject(input, creationInfoValue(doc), newId);
+  return withGraph(doc, [...graphOf(doc), obj]);
+}
+
+function relationshipObject(
+  input: { from: string; to: string[]; relationshipType: string },
+  info: Json | undefined,
+  newId: () => string,
+): JsonObject {
   if (input.from.trim() === '') throw new EditError('empty-from');
   if (input.to.length === 0 || input.to.some((id) => id.trim() === '')) {
     throw new EditError('empty-to');
@@ -93,11 +102,10 @@ export function createRelationship(
   obj['type'] = 'Relationship';
   obj['spdxId'] = newId();
   obj['from'] = input.from;
-  obj['to'] = [...input.to];
+  obj['to'] = [...new Set(input.to)];
   obj['relationshipType'] = input.relationshipType;
-  const info = creationInfoId(doc);
-  if (info) obj['creationInfo'] = info;
-  return append(doc, obj);
+  if (info !== undefined) obj['creationInfo'] = cloneJson(info);
+  return obj;
 }
 
 export type AssignmentDirection = 'out' | 'in';
@@ -122,63 +130,74 @@ export function assignRelationships(
 ): AssignmentResult {
   const relationshipType = request.relationshipType.trim();
   if (relationshipType === '') throw new EditError('empty-relationship-type');
-  const targetId = elementId(graphOf(doc)[request.target] ?? {}) ;
+  const graph = graphOf(doc);
+  const targetObj = graph[request.target];
+  const targetId = targetObj && isRelatable(targetObj) ? elementId(targetObj) : undefined;
   const chosen = [...new Set(request.selected)].filter((index) => index >= 0).sort((left, right) => left - right);
   if (!targetId) return { document: doc, created: 0, skipped: chosen.length };
-  let current = doc;
-  let created = 0;
+  const existing = new Set<string>();
+  for (const obj of graph) {
+    if (!isRelationship(obj) || obj['relationshipType'] !== relationshipType) continue;
+    const ends = endpoints(obj);
+    for (const from of ends.from) {
+      for (const to of ends.to) existing.add(pairKey(from, to));
+    }
+  }
+  const info = creationInfoValue(doc);
+  const added: JsonObject[] = [];
   let skipped = 0;
   for (const index of chosen) {
-    const id = elementId(graphOf(current)[index] ?? {});
+    const obj = graph[index];
+    const id = obj && isRelatable(obj) ? elementId(obj) : undefined;
     if (!id || id === targetId) {
       skipped += 1;
       continue;
     }
     const from = request.direction === 'out' ? id : targetId;
     const to = request.direction === 'out' ? targetId : id;
-    if (relationshipPairExists(current, from, to, relationshipType)) {
+    const key = pairKey(from, to);
+    if (existing.has(key)) {
       skipped += 1;
       continue;
     }
-    current = createRelationship(current, { from, to: [to], relationshipType }, newId);
-    created += 1;
+    existing.add(key);
+    added.push(relationshipObject({ from, to: [to], relationshipType }, info, newId));
   }
-  return { document: current, created, skipped };
+  if (added.length === 0) return { document: doc, created: 0, skipped };
+  return { document: withGraph(doc, [...graph, ...added]), created: added.length, skipped };
 }
 
-function relationshipPairExists(doc: SpdxDocument, from: string, to: string, relationshipType: string): boolean {
-  for (const obj of graphOf(doc)) {
-    if (!isRelationship(obj) || obj['relationshipType'] !== relationshipType) continue;
-    const ends = endpoints(obj);
-    if (ends.from.includes(from) && ends.to.includes(to)) return true;
-  }
-  return false;
+function pairKey(from: string, to: string): string {
+  return `${from}\0${to}`;
 }
 
-function creationInfoId(doc: SpdxDocument): string | undefined {
-  for (const obj of graphOf(doc)) {
+function creationInfoValue(doc: SpdxDocument): Json | undefined {
+  const graph = graphOf(doc);
+  for (const obj of graph) {
     if (obj['type'] === 'CreationInfo' && typeof obj['@id'] === 'string') return obj['@id'];
   }
-  return undefined;
-}
-
-function append(doc: SpdxDocument, obj: JsonObject): SpdxDocument {
-  return replaceGraph(doc, [...graphOf(doc), obj]);
-}
-
-function replaceGraph(doc: SpdxDocument, graph: JsonObject[]): SpdxDocument {
-  const root = bareObject();
-  for (const key of Object.keys(doc.root)) {
-    if (key === '@graph') {
-      root[key] = graph;
-      continue;
+  let inline: JsonObject | undefined;
+  for (const obj of graph) {
+    const value = obj['creationInfo'];
+    if (isJsonObject(value)) {
+      inline = value;
+      break;
     }
-    const value = doc.root[key];
-    if (value !== undefined) root[key] = value;
   }
-  return { root };
+  if (inline === undefined) return undefined;
+  if (typeof inline['@id'] === 'string') return inline['@id'];
+  return inline;
 }
 
 function newSpdxId(): string {
-  return `urn:spdx:spdx3tohtml:${crypto.randomUUID()}`;
+  return `urn:spdx:spdx3tohtml:${randomUuid()}`;
+}
+
+function randomUuid(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

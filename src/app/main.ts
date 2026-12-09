@@ -1,4 +1,4 @@
-import { parseDocument } from '../model/document.ts';
+import { DocumentError, parseDocument } from '../model/document.ts';
 import { initialLang, text } from './i18n.ts';
 import { mount } from './mount.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
@@ -19,6 +19,7 @@ if (root) {
       lang,
     });
   } catch (error) {
-    root.textContent = error instanceof Error ? error.message : text(lang, 'unreadable');
+    const detail = error instanceof DocumentError ? `: ${error.message}` : '';
+    root.textContent = `${text(lang, 'unreadable')}${detail}`;
   }
 }

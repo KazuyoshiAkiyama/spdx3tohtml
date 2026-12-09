@@ -1,12 +1,13 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, EditError, removeElement, removeProperty, setProperty, type AssignmentResult } from '../model/edit.ts';
-import { elementId, graphOf, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
-import { parseJsonValue, type Json } from '../model/json.ts';
-import { cytoscapeElements, detailElements, FAMILY_COLOR, legendEntries, nodeLabel, popupCard, primaryType, relationshipReferences, type CanvasKind, type GraphElements, type Nesting, type PopupLine } from '../model/presentation.ts';
+import { graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
+import { documentIndex } from '../model/index.ts';
+import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
+import { cytoscapeElements, detailElements, FAMILY_COLOR, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, type CanvasKind, type GraphElements, type Nesting, type PopupLine } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
-import { text } from './i18n.ts';
+import { text, type CopyKey } from './i18n.ts';
 import { attachCytoscape, type GraphBinding, type GraphSelectOrigin } from './graph.ts';
 import App from './App.vue';
 import { PALETTE_TYPES } from './palette.ts';
@@ -15,6 +16,11 @@ import { canMountTabulator, mountTabulator, type TableModel, type TableRecord } 
 
 const COLUMNS: readonly SortColumn[] = ['type', 'id', 'name', 'relationshipType'];
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
+const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
+const SEARCH_DELAY = 200;
+const REVOKE_DELAY = 1000;
+const TEXT_COLUMNS = 16;
+const TEXT_ROWS_LIMIT = 8;
 const LAYOUTS = [
   { value: 'dagre', key: 'layoutHierarchy' },
   { value: 'concentric', key: 'layoutRadial' },
@@ -43,6 +49,7 @@ interface PageState {
   page: PageName;
   notice: boolean;
   unsaved: boolean;
+  graphFailed: boolean;
 }
 
 export interface PageParts {
@@ -58,6 +65,7 @@ export interface MountOptions {
   lang?: Lang;
   mode?: InteractionMode;
   confirm?: (message: string) => boolean;
+  searchDelay?: number;
   attachGraph?: (
     container: HTMLElement,
     elements: GraphElements,
@@ -100,6 +108,7 @@ export function mount(options: MountOptions): Mounted {
     page: 'graph',
     notice: false,
     unsaved: false,
+    graphFailed: false,
   };
   let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
@@ -111,6 +120,10 @@ export function mount(options: MountOptions): Mounted {
   let elementDialog: ReturnType<typeof buildElementDialog> | null = null;
   let relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null = null;
   let bulkDialog: ReturnType<typeof buildBulkDialog> | null = null;
+  let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let inspectorKey: PaneKey | null = null;
+  let popupKey: PaneKey | null = null;
+  let validationKey: PaneKey | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const attach = options.attachGraph ?? attachCytoscape;
@@ -164,18 +177,38 @@ export function mount(options: MountOptions): Mounted {
   function chooseCanvas(next: CanvasKind): void {
     if (state.canvas === next) return;
     state.canvas = next;
-    if (next === 'human' && state.detail === null) {
-      if (state.externalId !== null) {
-        state.externalId = null;
-        state.selected = null;
-        state.picked = [];
-        state.popup = false;
-      } else {
-        const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
-        if (obj !== undefined && isRelationship(obj)) state.popup = false;
-      }
-    }
+    if (state.detail === null) keepDrawnSelection();
     render();
+  }
+
+  function keepDrawnSelection(): void {
+    if (state.externalId !== null) {
+      const id = state.externalId;
+      if (currentElements().nodes.some((node) => node.data.external === id)) return;
+      clearSelection();
+      return;
+    }
+    const selected = state.selected;
+    if (selected === null) return;
+    const elements = currentElements();
+    if (elements.nodes.some((node) => node.data.index === selected)) return;
+    if (elements.edges.some((edge) => edge.data.index === selected)) {
+      state.popup = false;
+      return;
+    }
+    clearSelection();
+  }
+
+  function clearSelection(): void {
+    state.externalId = null;
+    state.selected = null;
+    state.picked = [];
+    state.popup = false;
+  }
+
+  function currentElements(): GraphElements {
+    if (state.detail !== null) return detailElements(state.doc, state.detail);
+    return cytoscapeElements(state.doc, { query: state.query, type: state.type }, { nesting: nestingNow(), canvas: state.canvas });
   }
 
   function nestingNow(): Nesting {
@@ -184,6 +217,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
+    state.bulkReport = null;
     if (externalId) {
       state.externalId = externalId;
       state.selected = null;
@@ -223,6 +257,7 @@ export function mount(options: MountOptions): Mounted {
 
   function applyBox(indexes: number[]): void {
     state.externalId = null;
+    state.bulkReport = null;
     const unique = [...new Set(indexes)].filter((item) => item >= 0).sort((left, right) => left - right);
     state.picked = unique;
     if (state.selected === null || !unique.includes(state.selected)) {
@@ -328,7 +363,7 @@ export function mount(options: MountOptions): Mounted {
     const countsText = `${text(current, 'counts', {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
-    })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}`;
+    })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}${noticeText(current)}`;
     let backText = '';
     if (state.detail !== null) {
       const center = graphOf(state.doc)[state.detail];
@@ -390,6 +425,38 @@ export function mount(options: MountOptions): Mounted {
     });
   }
 
+  function noticeText(current: Lang): string {
+    const parts: string[] = [];
+    const inline = documentIndex(state.doc).inlineObjects;
+    if (inline > 0) parts.push(text(current, 'inlineNotice', { count: inline }));
+    if (state.graphFailed) parts.push(text(current, 'graphFailed'));
+    return parts.map((part) => ` · ${part}`).join('');
+  }
+
+  function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
+    try {
+      if (!graph) graph = attach(host, elements, layoutName, select, applyBox);
+      else graph.update(elements, layoutName);
+      graph.show(state.picked);
+      graph.setBoxSelect(state.boxSelect);
+      state.graphFailed = false;
+    } catch {
+      state.graphFailed = true;
+      try {
+        graph?.destroy();
+      } catch {
+        state.graphFailed = true;
+      }
+      graph = null;
+    }
+  }
+
+  function edited(next: SpdxDocument): void {
+    state.doc = next;
+    state.bulkReport = null;
+    noteDirty();
+  }
+
   function render(): void {
     const current = state.lang;
     if (!typeFilter || !shell) return;
@@ -397,8 +464,8 @@ export function mount(options: MountOptions): Mounted {
       state.detail = null;
       state.savedSelection = null;
     }
+    state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     const filter = { query: state.query, type: state.type };
-    fillTypeFilter(typeFilter, state.doc, state.type, current);
     const rows = orderedIndexes(state.doc, filter, state.sort);
     if (tbody && headRow) {
       renderSortLabels(headRow, state.sort, current);
@@ -431,11 +498,9 @@ export function mount(options: MountOptions): Mounted {
       : detailElements(state.doc, state.detail);
     const layoutName = state.detail === null ? state.layout : 'detail';
     renderLegend(shell.legendHost, elements, current);
-    if (!graph) graph = attach(shell.graphHost, elements, layoutName, select, applyBox);
-    else graph.update(elements, layoutName);
-    graph.show(state.picked);
-    graph.setBoxSelect(state.boxSelect);
-    renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, current, {
+    drawGraph(shell.graphHost, elements, layoutName);
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId };
+    if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, current, {
       close() {
         state.popup = false;
         state.externalId = null;
@@ -450,22 +515,23 @@ export function mount(options: MountOptions): Mounted {
         if (focus instanceof HTMLElement) focus.focus();
       },
     });
-    renderInspector(shell.inspector, state.doc, state.selected, current, {
+    popupKey = paneKey;
+    const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null };
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, {
       set(key, value) {
         if (state.selected === null) return;
         if (!allowEdit()) {
+          inspectorKey = null;
           render();
           return;
         }
-        state.doc = setProperty(state.doc, state.selected, key, value);
-        noteDirty();
+        edited(setProperty(state.doc, state.selected, key, value));
         render();
       },
       removeKey(key) {
         if (state.selected === null) return;
         if (!allowEdit()) return;
-        state.doc = removeProperty(state.doc, state.selected, key);
-        noteDirty();
+        edited(removeProperty(state.doc, state.selected, key));
         render();
       },
       removeObject() {
@@ -473,21 +539,25 @@ export function mount(options: MountOptions): Mounted {
         if (!allowEdit()) return;
         const message = confirmText(state.doc, state.selected, state.lang);
         if (!ask(message)) return;
-        state.doc = removeElement(state.doc, state.selected);
+        edited(removeElement(state.doc, state.selected));
         state.selected = null;
         state.picked = [];
         state.externalId = null;
         state.popup = false;
         state.detail = null;
         state.savedSelection = null;
-        noteDirty();
         render();
       },
       drill() {
         if (state.selected !== null) drillInto(state.selected);
       },
     });
-    renderValidation(shell.validation, validateDocument(state.doc), current, select);
+    inspectorKey = inspectorPane;
+    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null };
+    if (!samePane(validationKey, validationPane)) {
+      renderValidation(shell.validation, validateDocument(state.doc), current, select);
+    }
+    validationKey = validationPane;
     paint(elements, rows);
   }
 
@@ -508,32 +578,29 @@ export function mount(options: MountOptions): Mounted {
     }
     elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
       const next = createElement(state.doc, { type, name });
-      state.doc = next;
+      edited(next);
       state.detail = null;
       state.savedSelection = null;
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
       state.popup = true;
-      noteDirty();
       render();
     });
     relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
       const next = createRelationship(state.doc, { from, to, relationshipType });
-      state.doc = next;
+      edited(next);
       state.detail = null;
       state.savedSelection = null;
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
       state.popup = false;
-      noteDirty();
       render();
     });
     bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
-      state.doc = result.document;
+      edited(result.document);
       state.bulkReport = { created: result.created, skipped: result.skipped };
-      noteDirty();
       render();
     });
     api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog);
@@ -545,15 +612,29 @@ export function mount(options: MountOptions): Mounted {
       render();
     };
     doc.addEventListener('keydown', onKeyDown);
-    releasePage = () => doc.removeEventListener('keydown', onKeyDown);
+    releasePage = () => {
+      doc.removeEventListener('keydown', onKeyDown);
+      if (searchTimer !== null) clearTimeout(searchTimer);
+    };
     applyLabels();
     render();
   }
 
   const bus: ShellBus = {
     search(value) {
-      state.query = value;
-      render();
+      const delay = options.searchDelay ?? SEARCH_DELAY;
+      if (searchTimer !== null) clearTimeout(searchTimer);
+      searchTimer = null;
+      if (delay <= 0) {
+        state.query = value;
+        render();
+        return;
+      }
+      searchTimer = setTimeout(() => {
+        searchTimer = null;
+        state.query = value;
+        render();
+      }, delay);
     },
     layout(value) {
       state.layout = value;
@@ -589,7 +670,7 @@ export function mount(options: MountOptions): Mounted {
       if (next === 'table') live?.redraw();
     },
     saveJson() {
-      download(doc, 'spdx3tohtml.json', serializeDocument(state.doc), 'application/ld+json');
+      download(doc, `${fileStem(options.parts.title)}.json`, serializeDocument(state.doc), 'application/ld+json');
       rememberSave();
       render();
     },
@@ -601,7 +682,7 @@ export function mount(options: MountOptions): Mounted {
         documentJson: serializeDocument(state.doc),
         lang: state.lang,
       });
-      download(doc, 'spdx3tohtml.html', html, 'text/html');
+      download(doc, `${fileStem(options.parts.title)}.html`, html, 'text/html');
       rememberSave();
       render();
     },
@@ -704,9 +785,37 @@ function renderLegend(host: HTMLElement, elements: GraphElements, lang: Lang): v
 }
 
 function confirmText(doc: SpdxDocument, index: number, lang: Lang): string {
-  const refs = relationshipReferences(doc, index);
-  if (refs > 0) return text(lang, 'deleteRemain', { count: refs });
-  return text(lang, 'deleteConfirm');
+  const warning = referenceWarning(doc, index, lang);
+  if (warning === '') return text(lang, 'deleteConfirm');
+  return `${text(lang, 'deleteConfirm')} ${warning}`;
+}
+
+function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
+  const refs = references(doc, index);
+  if (refs.relationships === 0 && refs.properties === 0) return '';
+  return text(lang, 'referencesRemain', { relationships: refs.relationships, properties: refs.properties });
+}
+
+interface PaneKey {
+  root: SpdxDocument['root'];
+  selected: number | null;
+  lang: Lang;
+  popup: boolean;
+  externalId: string | null;
+}
+
+function samePane(left: PaneKey | null, right: PaneKey): boolean {
+  return left !== null
+    && left.root === right.root
+    && left.selected === right.selected
+    && left.lang === right.lang
+    && left.popup === right.popup
+    && left.externalId === right.externalId;
+}
+
+function fileStem(title: string): string {
+  const cleaned = title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80);
+  return cleaned === '' ? 'spdx3tohtml' : cleaned;
 }
 
 function renderRows(
@@ -727,14 +836,26 @@ function renderRows(
     for (const column of COLUMNS) {
       row.append(el(owner, 'td', { text: cellText(obj, column) }));
     }
+    row.tabIndex = 0;
     row.addEventListener('click', () => onSelect(index));
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      onSelect(index);
+    });
     tbody.append(row);
   }
 }
 
+const COLUMN_LABEL = {
+  type: 'columnType',
+  id: 'columnId',
+  name: 'columnName',
+  relationshipType: 'columnRelationshipType',
+} as const satisfies Record<SortColumn, CopyKey>;
+
 function columnLabel(column: SortColumn, lang: Lang): string {
-  if (column === 'id') return text(lang, 'columnId');
-  return column;
+  return text(lang, COLUMN_LABEL[column]);
 }
 
 function renderSortLabels(row: HTMLTableRowElement, sort: Sort, lang: Lang): void {
@@ -759,7 +880,7 @@ function renderPopup(
   if (!open) return;
   const owner = host.ownerDocument;
   if (externalId) {
-    const card = popupShell(owner, shortenExternal(externalId), text(lang, 'external'), FAMILY_COLOR.other);
+    const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), FAMILY_COLOR.other);
     card.append(popupActions(owner, lang, handlers, null));
     host.append(card);
     return;
@@ -839,11 +960,6 @@ function popupActions(
   return actions;
 }
 
-function shortenExternal(id: string): string {
-  if (id.length <= 28) return id;
-  return `${id.slice(0, 12)}…${id.slice(-8)}`;
-}
-
 function renderInspector(
   section: HTMLElement,
   doc: SpdxDocument,
@@ -864,9 +980,11 @@ function renderInspector(
   drill.dataset['role'] = 'drill-down';
   drill.addEventListener('click', () => handlers.drill());
   section.append(drill);
-  const refs = relationshipReferences(doc, index);
-  if (refs > 0) {
-    section.append(el(owner, 'p', { text: text(lang, 'deleteRemain', { count: refs }), className: 'warn' }));
+  const warning = referenceWarning(doc, index, lang);
+  if (warning !== '') {
+    const note = el(owner, 'p', { text: warning, className: 'warn' });
+    note.dataset['role'] = 'reference-warning';
+    section.append(note);
   }
   for (const key of Object.keys(obj)) {
     const value = obj[key];
@@ -882,7 +1000,7 @@ function renderInspector(
     }
     section.append(row);
   }
-  section.append(addPropertyForm(owner, lang, (key, value) => handlers.set(key, value)));
+  section.append(addPropertyForm(owner, lang, (key) => Object.hasOwn(obj, key), (key, value) => handlers.set(key, value)));
   const removeObject = button(owner, text(lang, 'removeObject'), 'action');
   removeObject.dataset['role'] = 'delete-object';
   removeObject.addEventListener('click', () => handlers.removeObject());
@@ -897,12 +1015,23 @@ function editorFor(
   onChange: (value: Json) => void,
 ): HTMLElement {
   if (typeof value === 'string') {
-    const input = el(owner, 'input');
-    input.type = 'text';
-    input.value = value;
-    input.dataset['key'] = key;
-    input.addEventListener('change', () => onChange(input.value));
-    return input;
+    const wrap = el(owner, 'div');
+    const area = el(owner, 'textarea', { className: 'text-value' });
+    area.rows = textRows(value);
+    area.value = value;
+    area.dataset['key'] = key;
+    const error = el(owner, 'p', { className: 'warn' });
+    area.addEventListener('change', () => {
+      if (PROTECTED.has(key) && area.value.trim() === '') {
+        error.textContent = text(lang, 'identifierEmpty');
+        area.value = value;
+        return;
+      }
+      error.textContent = '';
+      onChange(area.value);
+    });
+    wrap.append(area, error);
+    return wrap;
   }
   if (typeof value === 'number') {
     const input = el(owner, 'input');
@@ -942,12 +1071,24 @@ function editorFor(
   return wrap;
 }
 
-function addPropertyForm(owner: Document, lang: Lang, onAdd: (key: string, value: Json) => void): HTMLElement {
+function textRows(value: string): number {
+  let rows = 0;
+  for (const part of value.split('\n')) rows += Math.max(1, Math.ceil(part.length / TEXT_COLUMNS));
+  return Math.min(TEXT_ROWS_LIMIT, rows);
+}
+
+function addPropertyForm(
+  owner: Document,
+  lang: Lang,
+  exists: (key: string) => boolean,
+  onAdd: (key: string, value: Json) => void,
+): HTMLElement {
   const form = el(owner, 'form', { className: 'add-property' });
   const name = el(owner, 'input');
   name.placeholder = text(lang, 'propertyName');
   name.setAttribute('aria-label', text(lang, 'propertyName'));
-  const value = el(owner, 'input');
+  const value = el(owner, 'textarea', { className: 'text-value' });
+  value.rows = 1;
   value.placeholder = text(lang, 'propertyValue');
   value.setAttribute('aria-label', text(lang, 'propertyValue'));
   const jsonLabel = el(owner, 'label');
@@ -961,6 +1102,10 @@ function addPropertyForm(owner: Document, lang: Lang, onAdd: (key: string, value
     event.preventDefault();
     const key = name.value.trim();
     if (key === '') return;
+    if (exists(key)) {
+      error.textContent = text(lang, 'propertyExists');
+      return;
+    }
     if (asJson.checked) {
       try {
         onAdd(key, parseJsonValue(value.value));
@@ -1003,7 +1148,7 @@ function renderValidation(
   section.append(list);
 }
 
-function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): void {
+function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {
   const types = new Set<string>();
   for (const obj of graphOf(doc)) {
     const type = obj['type'];
@@ -1027,6 +1172,7 @@ function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: s
     select.append(option);
   }
   all.selected = chosen === '';
+  return chosen;
 }
 
 type DialogFailure = EditError['failure'] | 'cannot-create' | 'cannot-add';
@@ -1041,13 +1187,10 @@ function buildElementDialog(
   const dialog = el(owner, 'dialog');
   const heading = el(owner, 'h2');
   const type = el(owner, 'input');
-  type.setAttribute('aria-label', 'type');
   type.setAttribute('list', 'element-types');
   const list = el(owner, 'datalist');
   list.id = 'element-types';
   const name = el(owner, 'input');
-  name.setAttribute('aria-label', 'name');
-  name.placeholder = 'name';
   const error = el(owner, 'p', { className: 'warn' });
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
@@ -1061,7 +1204,6 @@ function buildElementDialog(
   cancel.addEventListener('click', () => dialog.close());
   create.addEventListener('click', () => {
     if (!allow()) return;
-    fillSuggestions(list, current());
     try {
       onCreate(type.value, name.value);
       showError(null);
@@ -1075,9 +1217,6 @@ function buildElementDialog(
   dialog.addEventListener('close', () => {
     showError(null);
   });
-  dialog.addEventListener('toggle', () => {
-    if (dialog.open) fillSuggestions(list, current());
-  });
   menu.append(cancel, create);
   dialog.append(heading, type, name, list, error, menu);
   return {
@@ -1085,10 +1224,15 @@ function buildElementDialog(
     open(typeName?: string) {
       if (typeName !== undefined) type.value = typeName;
       showError(null);
+      fillSuggestions(list, current());
       dialog.showModal();
     },
     apply() {
       heading.textContent = text(lang(), 'elementDialog');
+      type.placeholder = text(lang(), 'columnType');
+      type.setAttribute('aria-label', text(lang(), 'columnType'));
+      name.placeholder = text(lang(), 'columnName');
+      name.setAttribute('aria-label', text(lang(), 'columnName'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'create');
       if (failure) error.textContent = failureText(lang(), failure);
@@ -1113,7 +1257,7 @@ function buildBulkDialog(
   for (const value of relationshipTypeValues()) {
     const option = el(owner, 'option', { text: value });
     option.value = value;
-    option.selected = value === 'dependsOn';
+    option.selected = value === DEFAULT_RELATIONSHIP_TYPE;
     relationshipType.append(option);
   }
   const targetLabel = el(owner, 'label');
@@ -1133,6 +1277,13 @@ function buildBulkDialog(
   inward.value = 'in';
   inward.dataset['label'] = 'bulkDirectionIn';
   direction.append(outward, inward);
+  const error = el(owner, 'p', { className: 'warn' });
+  error.dataset['role'] = 'bulk-error';
+  let failed = false;
+  const showError = (next: boolean): void => {
+    failed = next;
+    error.textContent = next ? text(lang(), 'cannotAdd') : '';
+  };
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
   const applyButton = button(owner, '', 'primary');
@@ -1170,17 +1321,25 @@ function buildBulkDialog(
     const targetIndex = Number(chosen.value);
     if (!Number.isInteger(targetIndex)) return;
     const way = direction.value === 'in' ? 'in' : 'out';
-    const result = assignRelationships(current(), {
-      selected: picked(),
-      target: targetIndex,
-      relationshipType: relationshipType.value,
-      direction: way,
-    });
+    let result: AssignmentResult;
+    try {
+      result = assignRelationships(current(), {
+        selected: picked(),
+        target: targetIndex,
+        relationshipType: relationshipType.value,
+        direction: way,
+      });
+    } catch {
+      showError(true);
+      return;
+    }
+    showError(false);
     dialog.close();
     onApply(result);
   });
+  dialog.addEventListener('close', () => showError(false));
   menu.append(cancel, applyButton);
-  dialog.append(heading, typeLabel, relationshipType, targetLabel, search, target, directionLabel, direction, menu);
+  dialog.append(heading, typeLabel, relationshipType, targetLabel, search, target, directionLabel, direction, error, menu);
 
   return {
     dialog,
@@ -1188,11 +1347,10 @@ function buildBulkDialog(
       const excluded = new Set(picked());
       candidates = [];
       graphOf(current()).forEach((obj, index) => {
-        if (excluded.has(index)) return;
-        const id = elementId(obj);
-        if (!id) return;
-        const name = nodeLabel(obj);
-        candidates.push({ index, id, label: `${name} (${id})`, type: primaryType(obj) });
+        if (excluded.has(index) || !isRelatable(obj)) return;
+        const id = obj['spdxId'];
+        if (typeof id !== 'string') return;
+        candidates.push({ index, id, label: candidateLabel(obj, id), type: primaryType(obj) });
       });
       fillTargets();
     },
@@ -1207,6 +1365,7 @@ function buildBulkDialog(
       inward.textContent = text(lang(), 'bulkDirectionIn');
       cancel.textContent = text(lang(), 'close');
       applyButton.textContent = text(lang(), 'bulkApply');
+      if (failed) error.textContent = text(lang(), 'cannotAdd');
     },
   };
 }
@@ -1219,21 +1378,27 @@ function buildRelationshipDialog(
   onCreate: (from: string, to: string[], relationshipType: string) => void,
 ): { dialog: HTMLDialogElement; refresh(): void; apply(): void } {
   const dialog = el(owner, 'dialog');
+  dialog.dataset['role'] = 'relationship-dialog';
   const heading = el(owner, 'h2');
+  const search = el(owner, 'input');
+  search.type = 'search';
+  search.dataset['role'] = 'relationship-search';
   const fromLabel = el(owner, 'label');
   const from = el(owner, 'select');
-  from.setAttribute('aria-label', 'from');
+  from.size = 6;
+  from.dataset['role'] = 'relationship-from';
   const toLabel = el(owner, 'label');
   const to = el(owner, 'select');
   to.multiple = true;
   to.size = 6;
-  to.setAttribute('aria-label', 'to');
+  to.dataset['role'] = 'relationship-to';
   const relationshipLabel = el(owner, 'label');
   const relationshipType = el(owner, 'select');
-  relationshipType.setAttribute('aria-label', 'relationshipType');
+  relationshipType.dataset['role'] = 'relationship-type';
   for (const value of relationshipTypeValues()) {
     const option = el(owner, 'option', { text: value });
     option.value = value;
+    option.selected = value === DEFAULT_RELATIONSHIP_TYPE;
     relationshipType.append(option);
   }
   const error = el(owner, 'p', { className: 'warn' });
@@ -1242,37 +1407,48 @@ function buildRelationshipDialog(
   const create = button(owner, '', 'primary');
   create.dataset['role'] = 'create-relationship';
   let failure: DialogFailure | null = null;
+  let candidates: IdCandidate[] = [];
   const showError = (next: DialogFailure | null): void => {
     failure = next;
     error.textContent = next === null ? '' : failureText(lang(), next);
   };
+  const fill = (): void => {
+    fillIdSelect(from, candidates, search.value);
+    fillIdSelect(to, candidates, search.value);
+  };
+  search.addEventListener('input', () => fill());
   cancel.addEventListener('click', () => dialog.close());
   create.addEventListener('click', () => {
     if (!allow()) return;
-    const targets = [...to.selectedOptions].map((option) => option.value);
+    const targets = selectedValues(to);
     try {
-      onCreate(from.value, targets, relationshipType.value);
+      onCreate(selectedValues(from)[0] ?? '', targets, relationshipType.value);
       showError(null);
       dialog.close();
     } catch (caught) {
       showError(caught instanceof EditError ? caught.failure : 'cannot-add');
     }
   });
+  dialog.addEventListener('close', () => showError(null));
   menu.append(cancel, create);
-  dialog.append(heading, fromLabel, from, toLabel, to, relationshipLabel, relationshipType, error, menu);
+  dialog.append(heading, search, fromLabel, from, toLabel, to, relationshipLabel, relationshipType, error, menu);
 
-  function refresh(): void {
-    fillIdSelect(from, current(), false);
-    fillIdSelect(to, current(), true);
-  }
   return {
     dialog,
-    refresh,
+    refresh() {
+      candidates = idCandidates(current());
+      fill();
+    },
     apply() {
       heading.textContent = text(lang(), 'relationshipDialog');
-      fromLabel.textContent = 'from';
-      toLabel.textContent = 'to';
-      relationshipLabel.textContent = 'relationshipType';
+      search.placeholder = text(lang(), 'bulkTargetSearch');
+      search.setAttribute('aria-label', text(lang(), 'bulkTargetSearch'));
+      fromLabel.textContent = text(lang(), 'relationshipFrom');
+      from.setAttribute('aria-label', text(lang(), 'relationshipFrom'));
+      toLabel.textContent = text(lang(), 'relationshipTo');
+      to.setAttribute('aria-label', text(lang(), 'relationshipTo'));
+      relationshipLabel.textContent = text(lang(), 'bulkType');
+      relationshipType.setAttribute('aria-label', text(lang(), 'bulkType'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'add');
       if (failure) error.textContent = failureText(lang(), failure);
@@ -1286,24 +1462,48 @@ function failureText(lang: Lang, failure: DialogFailure): string {
   return text(lang, failure);
 }
 
-function fillIdSelect(select: HTMLSelectElement, doc: SpdxDocument, multiple: boolean): void {
-  const previous = new Set([...select.selectedOptions].map((option) => option.value));
+interface IdCandidate {
+  id: string;
+  label: string;
+  haystack: string;
+}
+
+function candidateLabel(obj: JsonObject, id: string): string {
+  const name = nodeLabel(obj);
+  return name === id ? id : `${name} (${id})`;
+}
+
+function idCandidates(doc: SpdxDocument): IdCandidate[] {
+  const seen = new Set<string>();
+  const found: IdCandidate[] = [];
+  for (const obj of graphOf(doc)) {
+    if (!isRelatable(obj)) continue;
+    const id = obj['spdxId'];
+    if (typeof id !== 'string' || seen.has(id)) continue;
+    seen.add(id);
+    const label = candidateLabel(obj, id);
+    found.push({ id, label, haystack: `${label}\n${primaryType(obj)}`.toLowerCase() });
+  }
+  return found;
+}
+
+function selectedValues(select: HTMLSelectElement): string[] {
+  return [...select.options].filter((option) => option.selected).map((option) => option.value);
+}
+
+function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string): void {
+  const previous = new Set(selectedValues(select));
+  const needle = query.trim().toLowerCase();
   clear(select);
   const owner = select.ownerDocument;
-  const ids: string[] = [];
-  for (const obj of graphOf(doc)) {
-    const id = elementId(obj);
-    if (id && !ids.includes(id)) ids.push(id);
-  }
-  for (const id of ids) {
-    const option = el(owner, 'option', { text: id });
-    option.value = id;
-    if (previous.has(id)) option.selected = true;
+  for (const item of candidates) {
+    const chosen = previous.has(item.id);
+    if (!chosen && needle !== '' && !item.haystack.includes(needle)) continue;
+    const option = el(owner, 'option', { text: item.label });
+    option.value = item.id;
+    option.title = item.id;
     select.append(option);
-  }
-  if (!multiple && select.selectedOptions.length === 0) {
-    const first = select.options[0];
-    if (first) first.selected = true;
+    if (chosen) option.selected = true;
   }
 }
 
@@ -1330,7 +1530,7 @@ function download(owner: Document, filename: string, content: string, type: stri
   owner.body.append(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY);
 }
 
 function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefined {

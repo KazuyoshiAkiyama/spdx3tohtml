@@ -11,7 +11,6 @@ await esbuild.build({
   legalComments: 'none',
   banner: { js: '#!/usr/bin/env node' },
   logLevel: 'warning',
-  logOverride: { 'duplicate-object-key': 'silent' },
 });
 
 chmodSync('dist/cli.js', 0o755);

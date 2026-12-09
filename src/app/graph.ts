@@ -73,24 +73,17 @@ export function attachCytoscape(
   cy.on('tap', (event) => {
     if (event.target === cy) onSelect(null, 'canvas');
   });
-  cy.on('boxend', () => {
-    const indexes: number[] = [];
-    cy.nodes(':selected').forEach((node) => {
-      const external: unknown = node.data('external');
-      if (typeof external === 'string') return;
-      const index: unknown = node.data('index');
-      if (typeof index === 'number' && index >= 0) indexes.push(index);
-    });
-    onBox(indexes);
-  });
+  watchBoxSelection(cy, onBox);
   cy.on('expandcollapse.aftercollapse expandcollapse.afterexpand', () => {
     if (quiet) return;
+    const view = { zoom: cy.zoom(), pan: { ...cy.pan() } };
     layoutElements(cy, layoutName);
+    keepView(cy, view);
     showSelection();
   });
 
   quiet = true;
-  collapseLargeCompounds(cy, api);
+  collapseCompounds(cy, api, null);
   quiet = false;
   layoutElements(cy, layoutName);
 
@@ -101,13 +94,16 @@ export function attachCytoscape(
       layoutName = nextLayout;
       if (nextSignature !== signature) {
         signature = nextSignature;
+        const view = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+        const before = layoutChanged ? null : compoundState(cy, api);
         quiet = true;
         api.expandAll();
         cy.elements().remove();
         cy.add([...next.nodes, ...next.edges]);
-        collapseLargeCompounds(cy, api);
+        collapseCompounds(cy, api, before);
         quiet = false;
         layoutElements(cy, layoutName);
+        if (!layoutChanged) keepView(cy, view);
         return;
       }
       applyData(cy, api, next);
@@ -142,10 +138,18 @@ export function attachCytoscape(
   };
 
   function showSelection(): void {
+    const wanted = new Set(selectedIndexes);
+    quiet = true;
+    const revealed = revealHidden(cy, api, wanted);
+    quiet = false;
+    if (revealed) {
+      const view = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+      layoutElements(cy, layoutName);
+      keepView(cy, view);
+    }
     quiet = true;
     cy.elements().removeClass('faded labeled');
     cy.elements().unselect();
-    const wanted = new Set(selectedIndexes);
     const selected = cy.elements().filter((element) => {
       const index: unknown = element.data('index');
       return typeof index === 'number' && wanted.has(index);
@@ -160,6 +164,28 @@ export function attachCytoscape(
     }
     quiet = false;
   }
+}
+
+export function watchBoxSelection(cy: cytoscape.Core, onBox: (indexes: number[]) => void): void {
+  cy.on('boxend', () => {
+    setTimeout(() => {
+      if (cy.destroyed()) return;
+      const indexes: number[] = [];
+      cy.nodes(':selected').forEach((node) => {
+        const external: unknown = node.data('external');
+        if (typeof external === 'string') return;
+        const index: unknown = node.data('index');
+        if (typeof index === 'number' && index >= 0) indexes.push(index);
+      });
+      onBox(indexes);
+    }, 0);
+  });
+}
+
+export const DAGRE_NODE_LIMIT = 2000;
+
+export function hierarchyEngine(nodeCount: number): 'dagre' | 'grid' {
+  return nodeCount > DAGRE_NODE_LIMIT ? 'grid' : 'dagre';
 }
 
 export function layoutElements(cy: cytoscape.Core, layout: string): void {
@@ -195,11 +221,31 @@ function layoutDetail(cy: cytoscape.Core): void {
 }
 
 function layoutHierarchy(cy: cytoscape.Core): void {
+  if (hierarchyEngine(cy.nodes().length) === 'grid') {
+    layoutGrid(cy);
+    return;
+  }
   layoutCompounds(cy, 'dagre');
   raiseDocument(cy.nodes());
 }
 
+function layoutGrid(cy: cytoscape.Core): void {
+  cy.elements().layout({
+    name: 'grid',
+    fit: false,
+    animate: false,
+    avoidOverlap: true,
+    avoidOverlapPadding: 24,
+    condense: true,
+    sort: (left, right) => numericData(left, 'order') - numericData(right, 'order'),
+  }).run();
+}
+
 function layoutRadial(cy: cytoscape.Core): void {
+  if (hierarchyEngine(cy.nodes().length) === 'grid') {
+    layoutGrid(cy);
+    return;
+  }
   layoutCompounds(cy, 'concentric');
 }
 
@@ -407,6 +453,17 @@ function numericData(element: cytoscape.SingularElementArgument, name: string): 
   return typeof value === 'number' ? value : 0;
 }
 
+function keepView(cy: cytoscape.Core, view: { zoom: number; pan: cytoscape.Position }): void {
+  cy.viewport(view);
+  const extent = cy.extent();
+  let inside = false;
+  cy.nodes().forEach((node) => {
+    const at = node.position();
+    if (at.x >= extent.x1 && at.x <= extent.x2 && at.y >= extent.y1 && at.y <= extent.y2) inside = true;
+  });
+  if (!inside) anchorTopLeft(cy);
+}
+
 function anchorTopLeft(cy: cytoscape.Core): void {
   const box = cy.elements().boundingBox();
   if (!Number.isFinite(box.x1) || !Number.isFinite(box.y1)) return;
@@ -414,17 +471,81 @@ function anchorTopLeft(cy: cytoscape.Core): void {
   cy.pan({ x: VIEWPORT_PADDING - box.x1, y: VIEWPORT_PADDING - box.y1 });
 }
 
-function collapseLargeCompounds(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi): void {
+interface CompoundState {
+  known: Set<string>;
+  collapsed: Set<string>;
+}
+
+function compoundState(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi): CompoundState {
+  const known = new Set<string>();
+  const collapsed = new Set<string>();
+  const note = (node: cytoscape.NodeSingular): void => {
+    if (api.isExpandable(node)) {
+      known.add(node.id());
+      collapsed.add(node.id());
+    } else if (api.isCollapsible(node)) known.add(node.id());
+  };
+  cy.nodes().forEach(note);
+  api.getAllCollapsedChildrenRecursively().nodes().forEach(note);
+  return { known, collapsed };
+}
+
+function collapseCompounds(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi, before: CompoundState | null): void {
   const rendered = cy.nodes().length;
-  if (rendered <= LARGE_GRAPH) return;
+  const wanted = (node: cytoscape.NodeSingular): boolean => {
+    if (!api.isCollapsible(node)) return false;
+    if (before?.known.has(node.id())) return before.collapsed.has(node.id());
+    return collapsesOnOpen(rendered, node.children().length);
+  };
   const ordered: cytoscape.NodeSingular[] = [];
   cy.nodes().forEach((node) => {
-    if (api.isCollapsible(node) && collapsesOnOpen(rendered, node.children().length)) ordered.push(node);
+    if (wanted(node)) ordered.push(node);
   });
   ordered.sort((left, right) => right.ancestors().length - left.ancestors().length);
   for (const node of ordered) {
-    if (api.isCollapsible(node) && collapsesOnOpen(rendered, node.children().length)) api.collapse(node);
+    if (wanted(node)) api.collapse(node);
   }
+}
+
+function revealHidden(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi, wanted: ReadonlySet<number>): boolean {
+  if (wanted.size === 0) return false;
+  let revealed = false;
+  for (let round = 0; round < 64; round += 1) {
+    const hidden = api.getAllCollapsedChildrenRecursively().nodes();
+    if (hidden.empty()) return revealed;
+    const parentOf = new Map<string, string>();
+    hidden.forEach((node) => {
+      const parent: unknown = node.data('parent');
+      if (typeof parent === 'string') parentOf.set(node.id(), parent);
+    });
+    const holders = new Set<string>();
+    hidden.forEach((node) => {
+      const index: unknown = node.data('index');
+      if (typeof index !== 'number' || !wanted.has(index)) return;
+      let cursor = parentOf.get(node.id());
+      const seen = new Set<string>();
+      while (cursor !== undefined && !seen.has(cursor)) {
+        seen.add(cursor);
+        if (cy.getElementById(cursor).nonempty()) {
+          holders.add(cursor);
+          return;
+        }
+        cursor = parentOf.get(cursor);
+      }
+    });
+    if (holders.size === 0) return revealed;
+    let opened = false;
+    for (const id of holders) {
+      const node = cy.getElementById(id);
+      if (node.nonempty() && api.isExpandable(node)) {
+        api.expand(node);
+        opened = true;
+      }
+    }
+    if (!opened) return revealed;
+    revealed = true;
+  }
+  return revealed;
 }
 
 function applyData(cy: cytoscape.Core, api: cytoscape.ExpandCollapseApi, elements: GraphElements): void {
@@ -452,14 +573,9 @@ function writeEdgeData(collection: cytoscape.EdgeCollection, edges: Map<string, 
 }
 
 function focusOf(selected: cytoscape.CollectionReturnValue): cytoscape.CollectionReturnValue {
-  let focus = selected;
-  selected.nodes().forEach((node) => {
-    focus = focus.union(node.closedNeighborhood());
-  });
-  selected.edges().forEach((edge) => {
-    focus = focus.union(edge.connectedNodes().closedNeighborhood()).union(edge);
-  });
-  return focus;
+  return selected
+    .union(selected.nodes().closedNeighborhood())
+    .union(selected.edges().connectedNodes().closedNeighborhood());
 }
 
 function elementSignature(elements: GraphElements): string {

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
@@ -75,6 +75,9 @@ export async function run(
   if (destination === null) {
     io.stdout.write(html);
   } else {
+    if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
+      return fail(io, 1, 'The output path is the input file');
+    }
     try {
       await writeFile(destination, html);
     } catch {
@@ -105,6 +108,14 @@ async function serveUntilStop(signal: AbortSignal | undefined, close: () => Prom
       void close().then(() => resolve());
     }, { once: true });
   });
+}
+
+async function samePath(left: string, right: string): Promise<boolean> {
+  try {
+    return await realpath(left) === await realpath(right);
+  } catch {
+    return false;
+  }
 }
 
 async function readStdin(stdin: AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>): Promise<string> {

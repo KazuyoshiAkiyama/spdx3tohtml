@@ -52,6 +52,13 @@ export const GRAPH_STYLE: cytoscape.StylesheetStyle[] = [
     },
   },
   {
+    selector: 'edge[kind = "property"]',
+    style: {
+      'line-style': 'dotted',
+      width: 1.25,
+    },
+  },
+  {
     selector: ':parent',
     style: {
       ...LABEL_HALO,

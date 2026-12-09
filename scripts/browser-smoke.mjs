@@ -1,0 +1,151 @@
+import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const candidates = [
+  process.env.PLAYWRIGHT_PATH,
+  join(homedir(), 'workspace/tools/browser-test/node_modules/playwright'),
+  '/tmp/bt/node_modules/playwright',
+].filter(Boolean);
+let chromium;
+for (const candidate of candidates) {
+  if (!existsSync(candidate)) continue;
+  const require = createRequire(join(candidate, 'noop.js'));
+  ({ chromium } = require(candidate));
+  break;
+}
+if (!chromium) {
+  console.error('playwright not found; set PLAYWRIGHT_PATH or install it in ~/workspace/tools/browser-test');
+  process.exit(2);
+}
+
+const target = process.argv[2];
+if (!target) {
+  console.error('usage: node smoke.mjs <generated.html> [screenshot-prefix] [interact]');
+  process.exit(2);
+}
+const shotPrefix = process.argv[3] ?? '/tmp/smoke';
+const interact = process.argv[4] === 'interact';
+
+async function interactions(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="mode-edit"]');
+  const bulkBefore = await page.isDisabled('[data-role="bulk"]');
+  if (!bulkBefore) fail('Relate is enabled before any selection');
+  await page.check('[data-role="box-select"]');
+  const box = await page.locator('#graph').boundingBox();
+  await page.mouse.move(box.x + 4, box.y + box.height - 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.move(box.x + box.width - 4, box.y + 4, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  if (await page.isDisabled('[data-role="bulk"]')) {
+    fail('Relate stayed disabled after a box select over the whole canvas');
+    return;
+  }
+  await page.click('[data-role="bulk"]');
+  const offered = await page.locator('[data-role="bulk-target"] option').count();
+  const total = await page.evaluate(() => JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'].length);
+  if (offered >= total) fail(`the box selected nothing: ${offered} targets offered for ${total} objects`);
+  await page.click('[data-role="bulk-apply"]');
+  await page.waitForTimeout(300);
+  const status = await page.textContent('[data-role="bulk-status"]');
+  const created = Number(/\d+/.exec(status ?? '')?.[0] ?? 0);
+  console.log(name, 'box select:', JSON.stringify({ total, offered, status }));
+  if (created < 1) fail(`Relate created nothing after a box select: ${status}`);
+  await page.mouse.move(box.x + 2, box.y + box.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 6, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  if (!(await page.isDisabled('[data-role="bulk"]'))) fail('an empty box kept the earlier selection for Relate');
+  await page.uncheck('[data-role="box-select"]');
+
+  await page.click('[data-role="page-table"]');
+  const field = page.locator('#inspector textarea[data-key="name"]');
+  const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);
+  for (let row = 0; row < rowCount && (await field.count()) === 0; row += 1) {
+    await page.locator('.tabulator-row').nth(row).locator('.tabulator-cell').first().click();
+  }
+  if ((await field.count()) === 0) {
+    fail('no table row opened an object with a name');
+    return;
+  }
+  const key = 'name';
+  const original = await field.inputValue();
+  await field.fill(`${original}\nsecond line`);
+  await field.blur();
+  await page.waitForTimeout(300);
+  const stored = await page.locator(`#inspector textarea[data-key="${key}"]`).inputValue();
+  console.log(name, 'multi-line edit:', JSON.stringify({ key, stored }));
+  if (stored !== `${original}\nsecond line`) fail(`a line break was lost in ${key}: ${JSON.stringify(stored)}`);
+  await page.locator('.tabulator-row').first().focus();
+  await page.keyboard.press('Enter');
+  if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
+}
+
+const problems = [];
+const browser = await chromium.launch();
+for (const view of [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'iphone', width: 390, height: 844 },
+]) {
+  const page = await browser.newPage({ viewport: view });
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => problems.push(`[${view.name}] pageerror: ${err.message}`));
+  await page.goto(pathToFileURL(target).href);
+  await page.waitForSelector('canvas', { timeout: 15000 }).catch(() => {
+    problems.push(`[${view.name}] no canvas appeared (graph did not render)`);
+  });
+  await page.waitForTimeout(1000);
+  const hosts = await page.evaluate(() => {
+    const pick = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    return { legend: pick('.legend-host'), popup: pick('.popup-host') };
+  });
+  console.log(view.name, 'legend:', JSON.stringify(hosts.legend), 'popup:', JSON.stringify(hosts.popup));
+  await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
+  await page.click('[data-role="page-table"]');
+  await page.waitForSelector('.tabulator-row', { timeout: 15000 }).catch(() => {
+    problems.push(`[${view.name}] no .tabulator-row appeared`);
+  });
+  const tableFacts = await page.evaluate(() => {
+    const text = document.querySelector('.tabulator')?.textContent ?? '';
+    const payload = document.querySelector('#spdx-data')?.textContent ?? '';
+    return {
+      rows: document.querySelectorAll('.tabulator-row').length,
+      images: document.querySelectorAll('img').length,
+      evilInData: payload.includes('evil.example'),
+      evilAsText: text.includes('<img src="https://evil.example/x">'),
+    };
+  });
+  console.log(view.name, 'table:', JSON.stringify(tableFacts));
+  if (tableFacts.rows < 1) problems.push(`[${view.name}] table has no rows`);
+  if (tableFacts.images !== 0) problems.push(`[${view.name}] the page built an img`);
+  if (tableFacts.evilInData && !tableFacts.evilAsText) {
+    problems.push(`[${view.name}] the evil value was not shown as text`);
+  }
+  await page.screenshot({ path: `${shotPrefix}-${view.name}-table.png` });
+  if (interact && view.name === 'desktop') {
+    await interactions(page, view.name);
+    await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
+  }
+  await page.close();
+}
+await browser.close();
+if (problems.length > 0) {
+  console.error('SMOKE FAIL');
+  for (const p of problems) console.error(' -', p);
+  process.exit(1);
+}
+console.log('SMOKE OK');

@@ -102,7 +102,7 @@ describe('cytoscapeElements', () => {
     assert.ok(fstab);
     assert.ok(info);
     assert.equal(elements.nodes.every((node) => !Object.hasOwn(node.data, 'parent')), true);
-    assert.equal(pkg.data.degree, 12);
+    assert.equal(pkg.data.degree, 13);
     assert.equal(fstab.data.degree, 1);
     assert.equal(pkg.data.shape, 'round-rectangle');
     assert.equal(fstab.data.shape, 'rectangle');

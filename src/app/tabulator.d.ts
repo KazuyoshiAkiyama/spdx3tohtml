@@ -10,6 +10,7 @@ declare module 'tabulator-tables' {
 
   export interface TabulatorRow {
     getData(): { index?: unknown };
+    getElement(): HTMLElement;
   }
 
   export class TabulatorFull {

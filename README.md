@@ -71,6 +71,12 @@ npm run build
 node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html
 ```
 
+The Node tests use a DOM without browser form behavior and a headless graph. `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright, which is installed outside this repository and found through `PLAYWRIGHT_PATH`. With `interact` as the third argument it also box-selects, runs Relate, and edits a multi-line string.
+
+```sh
+PLAYWRIGHT_PATH=/path/to/node_modules/playwright node scripts/browser-smoke.mjs /tmp/example13.html /tmp/smoke interact
+```
+
 `docs/spec.md` is the specification. `docs/implementation-plan.md` records what this version builds and what it leaves out. `docs/sample-sources.md` records where the real sample came from. `fixtures/example13.spdx3.json` is the official example. `fixtures/agl-base-files.spdx.json` is the AGL package document.
 
 ## License

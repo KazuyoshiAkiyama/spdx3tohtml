@@ -12,8 +12,10 @@ declare module 'cytoscape' {
 
   interface ExpandCollapseApi {
     collapse(nodes: NodeCollection | NodeSingular): void;
+    expand(nodes: NodeCollection | NodeSingular): void;
     expandAll(): void;
     isCollapsible(node: NodeSingular): boolean;
+    isExpandable(node: NodeSingular): boolean;
     getAllCollapsedChildrenRecursively(): CollectionReturnValue;
   }
 

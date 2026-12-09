@@ -1,0 +1,410 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { describe, it } from 'node:test';
+import { Script } from 'node:vm';
+import cytoscape from 'cytoscape';
+import { DAGRE_NODE_LIMIT, hierarchyEngine, watchBoxSelection } from '../src/app/graph.ts';
+import { GRAPH_STYLE } from '../src/app/graph-style.ts';
+import { text } from '../src/app/i18n.ts';
+import { run } from '../src/cli/run.ts';
+import { startServer } from '../src/cli/serve.ts';
+import { escapeEmbeddedSource } from '../src/html/escape.ts';
+import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
+import { documentIndex } from '../src/model/index.ts';
+import {
+  cytoscapeElements,
+  DEFAULT_EDGE_COLOR,
+  DETAIL_SIDE_LIMIT,
+  detailElements,
+  detailGraph,
+  edgeColor,
+  legendEntries,
+  popupCard,
+  references,
+} from '../src/model/presentation.ts';
+import { visibleGraph } from '../src/model/query.ts';
+import { validateDocument } from '../src/model/validate.ts';
+import { fixture, repoPath } from './fixture.ts';
+
+const ALL = { query: '', type: '' };
+const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';
+
+function documentOf(graph: unknown[]): SpdxDocument {
+  return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
+}
+
+function tick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 5));
+}
+
+describe('box selection', () => {
+  it('reports the nodes Cytoscape selects after boxend and not the earlier selection', async () => {
+    const cy = cytoscape({
+      headless: true,
+      style: GRAPH_STYLE,
+      elements: [
+        { data: { id: 'n0', index: 0 } },
+        { data: { id: 'n1', index: 1 } },
+        { data: { id: 'n2', index: 2 } },
+        { data: { id: 'x0', index: -1, external: 'urn:outside' } },
+      ],
+    });
+    const seen: number[][] = [];
+    watchBoxSelection(cy, (indexes) => seen.push(indexes));
+    cy.getElementById('n0').select();
+    cy.emit('boxend');
+    cy.getElementById('n0').unselect();
+    cy.getElementById('n1').select();
+    cy.getElementById('n2').select();
+    cy.getElementById('x0').select();
+    assert.deepEqual(seen, []);
+    await tick();
+    assert.deepEqual(seen, [[1, 2]]);
+    cy.destroy();
+  });
+
+  it('drops the pending read when the graph is destroyed first', async () => {
+    const cy = cytoscape({ headless: true, elements: [{ data: { id: 'n0', index: 0 } }] });
+    const seen: number[][] = [];
+    watchBoxSelection(cy, (indexes) => seen.push(indexes));
+    cy.emit('boxend');
+    cy.destroy();
+    await tick();
+    assert.deepEqual(seen, []);
+  });
+});
+
+describe('repeated endpoints', () => {
+  const doc = documentOf([
+    { type: 'software_Package', spdxId: 'urn:a', name: 'a' },
+    { type: 'software_File', spdxId: 'urn:x', name: 'x' },
+    { type: 'Relationship', spdxId: 'urn:r', from: 'urn:a', to: ['urn:x', 'urn:x'], relationshipType: 'contains' },
+    { type: 'Relationship', spdxId: 'urn:s', from: ['urn:a', 'urn:a'], to: ['urn:x'], relationshipType: 'dependsOn' },
+  ]);
+
+  it('yields one edge per relationship, source, and target', () => {
+    const view = visibleGraph(doc, ALL);
+    assert.deepEqual(view.edges, [
+      { index: 2, source: 0, target: 1 },
+      { index: 3, source: 0, target: 1 },
+    ]);
+  });
+
+  it('gives Cytoscape unique element ids in every view', () => {
+    const views = [
+      cytoscapeElements(doc, ALL),
+      cytoscapeElements(doc, ALL, { nesting: 'boxed' }),
+      cytoscapeElements(doc, ALL, { canvas: 'graph' }),
+      detailElements(doc, 0),
+    ];
+    for (const elements of views) {
+      const ids = [...elements.nodes, ...elements.edges].map((item) => item.data.id);
+      assert.equal(new Set(ids).size, ids.length);
+      const cy = cytoscape({ headless: true, elements: [...elements.nodes, ...elements.edges] });
+      assert.equal(cy.elements().length, ids.length);
+      cy.destroy();
+    }
+    assert.deepEqual(cytoscapeElements(doc, ALL).edges.map((edge) => edge.data.id), ['e2-0-1', 'e3-0-1']);
+  });
+
+  it('writes each target once when a relationship is created', () => {
+    const next = createRelationship(doc, { from: 'urn:a', to: ['urn:x', 'urn:x'], relationshipType: 'other' }, () => 'urn:new');
+    assert.deepEqual(graphOf(next).at(-1)?.['to'], ['urn:x']);
+  });
+});
+
+describe('render cost', () => {
+  it('validates one document version once', () => {
+    const doc = documentOf([{ type: 'software_Package', name: 'x' }]);
+    const first = validateDocument(doc);
+    assert.ok(first.length > 0);
+    assert.equal(validateDocument(doc), first);
+    assert.equal(documentIndex(doc), documentIndex(doc));
+    assert.equal(graphOf(doc), graphOf(doc));
+  });
+
+  it('stops using dagre above the node limit', () => {
+    assert.equal(hierarchyEngine(DAGRE_NODE_LIMIT), 'dagre');
+    assert.equal(hierarchyEngine(DAGRE_NODE_LIMIT + 1), 'grid');
+  });
+
+  it('relates many elements in one pass and skips objects that are not elements', () => {
+    const files = Array.from({ length: 400 }, (_, index) => ({ type: 'software_File', spdxId: `urn:f${index}`, name: `f${index}` }));
+    const doc = documentOf([
+      { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:agent'], specVersion: '3.0.1' },
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      ...files,
+    ]);
+    let made = 0;
+    const result = assignRelationships(doc, {
+      selected: [0, ...files.map((_, index) => index + 2)],
+      target: 1,
+      relationshipType: 'contains',
+      direction: 'in',
+    }, () => `urn:rel${made++}`);
+    assert.equal(result.created, 400);
+    assert.equal(result.skipped, 1);
+    const added = graphOf(result.document).slice(-400);
+    assert.equal(added.every((obj) => obj['from'] === 'urn:p' && obj['creationInfo'] === '_:info'), true);
+    const toInfo = assignRelationships(doc, { selected: [1], target: 0, relationshipType: 'contains', direction: 'out' });
+    assert.deepEqual({ created: toInfo.created, skipped: toInfo.skipped }, { created: 0, skipped: 1 });
+  });
+});
+
+describe('inline objects', () => {
+  const info = { type: 'CreationInfo', created: '2026-01-01T00:00:00Z', createdBy: ['urn:agent'], specVersion: '3.0.1' };
+  const doc = documentOf([
+    { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: info },
+    { type: 'software_Package', spdxId: 'urn:p', name: 'p', creationInfo: info },
+    {
+      type: 'Relationship',
+      spdxId: 'urn:r',
+      creationInfo: info,
+      from: 'urn:p',
+      to: [{ type: 'software_File', spdxId: 'urn:inline', name: 'inline', creationInfo: info }],
+      relationshipType: 'contains',
+    },
+  ]);
+
+  it('counts them so the page can say they are not drawn', () => {
+    assert.equal(documentIndex(doc).inlineObjects, 5);
+    assert.equal(documentIndex(documentOf([{ type: 'Person', spdxId: 'urn:a', creationInfo: '_:i' }])).inlineObjects, 0);
+  });
+
+  it('reads the id of an inline endpoint and shows the inline CreationInfo on the card', () => {
+    const pure = cytoscapeElements(doc, ALL, { canvas: 'graph' });
+    assert.equal(pure.nodes.some((node) => node.data.external === 'urn:inline'), true);
+    const card = popupCard(doc, 1);
+    assert.deepEqual(card?.creation.map((line) => `${line.key}=${line.text}`), ['created=2026-01-01T00:00:00Z', 'createdBy=Ann']);
+  });
+
+  it('copies the inline CreationInfo onto a created element', () => {
+    const next = createElement(doc, { type: 'software_File', name: 'new' }, () => 'urn:new');
+    const created = graphOf(next).at(-1);
+    assert.equal(JSON.stringify(created?.['creationInfo']), JSON.stringify(info));
+    assert.deepEqual(validateDocument(next).filter((issue) => issue.graphIndex === 3), []);
+  });
+});
+
+describe('property references', () => {
+  const doc = documentOf([
+    { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:agent'], specVersion: '3.0.1' },
+    { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: '_:info' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', rootElement: ['urn:p'], element: ['urn:p', 'MIT'] },
+    { type: 'software_Package', spdxId: 'urn:p', name: 'MIT', creationInfo: '_:info', suppliedBy: 'urn:agent', summary: 'urn:agent' },
+    { type: 'Annotation', spdxId: 'urn:note', creationInfo: '_:info', annotationType: 'review', subject: 'urn:p', statement: 'urn:p' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'MIT', creationInfo: '_:info', simplelicensing_licenseExpression: 'MIT' },
+  ]);
+
+  it('counts property references in the delete warning', () => {
+    assert.deepEqual(references(doc, 0), { relationships: 0, properties: 5 });
+    assert.deepEqual(references(doc, 1), { relationships: 0, properties: 2 });
+    assert.deepEqual(references(doc, 3), { relationships: 0, properties: 3 });
+    assert.deepEqual(references(doc, 4), { relationships: 0, properties: 0 });
+  });
+
+  it('draws rootElement and subject in the human view and every reference in the pure view', () => {
+    const human = cytoscapeElements(doc, ALL);
+    const humanLinks = human.edges.filter((edge) => edge.data.kind === 'property').map((edge) => edge.data.id).sort();
+    assert.deepEqual(humanLinks, ['p-rootElement-n2-n3', 'p-subject-n4-n3']);
+    const pure = cytoscapeElements(doc, ALL, { canvas: 'graph' });
+    const labels = new Set(pure.edges.map((edge) => edge.data.label));
+    for (const key of ['creationInfo', 'createdBy', 'rootElement', 'element', 'subject', 'suppliedBy']) {
+      assert.equal(labels.has(key), true, key);
+    }
+  });
+
+  it('does not treat free text that equals an id as a reference', () => {
+    const detail = detailGraph(doc, 5);
+    assert.deepEqual(detail.edges.map((edge) => `${edge.source}-${edge.label}-${edge.target}`), ['2-element-5', '5-creationInfo-0', '0-createdBy-1'].sort((left, right) => {
+      const a = Number(left.split('-')[0]);
+      const b = Number(right.split('-')[0]);
+      return a - b;
+    }));
+    const labels = cytoscapeElements(doc, ALL, { canvas: 'graph' }).edges.map((edge) => edge.data.label);
+    for (const key of ['summary', 'statement', 'name', 'simplelicensing_licenseExpression']) {
+      assert.equal(labels.includes(key), false, key);
+    }
+  });
+});
+
+describe('drill-down into a hub', () => {
+  it('caps each side and reports how many neighbors are hidden', () => {
+    const files = Array.from({ length: 300 }, (_, index) => ({
+      type: 'software_File',
+      spdxId: `urn:f${index}`,
+      name: `f${index}`,
+      creationInfo: '_:info',
+    }));
+    const doc = documentOf([
+      { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:agent'], specVersion: '3.0.1' },
+      { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: '_:info' },
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p', creationInfo: '_:info' },
+      ...files,
+      { type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:p', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
+    ]);
+    const hub = detailGraph(doc, 0);
+    assert.equal(hub.nodes.filter((node) => node.side === 'in').length, DETAIL_SIDE_LIMIT);
+    assert.equal(hub.hidden.in, 301 - DETAIL_SIDE_LIMIT);
+    assert.ok(hub.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 1);
+    const container = detailGraph(doc, 2);
+    assert.equal(container.nodes.filter((node) => node.side === 'out').length, DETAIL_SIDE_LIMIT);
+    assert.ok(container.hidden.out > 0);
+    const elements = detailElements(doc, 0);
+    assert.equal(elements.nodes.some((node) => node.data.id === 'more-in' && node.data.label === `+${hub.hidden.in}`), true);
+    assert.ok(elements.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 3);
+    const known = new Set(elements.nodes.map((node) => node.data.id));
+    assert.equal(elements.edges.every((edge) => known.has(edge.data.source) && known.has(edge.data.target)), true);
+  });
+});
+
+describe('SPDX individuals', () => {
+  const doc = documentOf([
+    { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+    { type: 'Relationship', spdxId: 'urn:r', from: 'urn:p', to: [NO_ASSERTION], relationshipType: 'hasDeclaredLicense' },
+    { type: 'Relationship', spdxId: 'urn:s', from: 'urn:p', to: ['https://spdx.org/rdf/3.0.1/terms/Core/NoneElement'], relationshipType: 'contains' },
+    { type: 'Relationship', spdxId: 'urn:t', from: 'urn:p', to: ['urn:elsewhere'], relationshipType: 'dependsOn' },
+  ]);
+
+  it('draws NOASSERTION and NONE as labelled nodes in the human view', () => {
+    const human = cytoscapeElements(doc, ALL);
+    const individuals = human.nodes.filter((node) => node.data.external !== undefined);
+    assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NONE']);
+    assert.deepEqual(human.edges.map((edge) => edge.data.label).sort(), ['contains', 'hasDeclaredLicense']);
+    assert.equal(human.edges.every((edge) => edge.data.source === 'n0'), true);
+    const boxed = cytoscapeElements(doc, ALL, { nesting: 'boxed' });
+    assert.equal(boxed.nodes.filter((node) => node.data.external !== undefined).length, 2);
+  });
+
+  it('names the individual on the license row of the card', () => {
+    const row = popupCard(doc, 0)?.core.find((line) => line.key === 'hasDeclaredLicense');
+    assert.equal(row?.text, 'NOASSERTION');
+    assert.equal(row?.title, NO_ASSERTION);
+  });
+});
+
+describe('edge colors', () => {
+  it('treats an inherited property name as an unknown type', () => {
+    assert.equal(edgeColor('constructor'), DEFAULT_EDGE_COLOR);
+    assert.equal(edgeColor('__proto__'), DEFAULT_EDGE_COLOR);
+    assert.deepEqual(legendEntries(['constructor', 'contains']).map((entry) => entry.type), ['contains', 'constructor']);
+  });
+});
+
+describe('validation messages', () => {
+  it('names the offending key and drops the umbrella errors', () => {
+    const doc = parseDocument(fixture('agl-base-files.spdx.json'));
+    const graph = graphOf(doc).map((obj, index) => index === 3 ? { ...obj, notInSchema: 1 } : obj);
+    const issues = validateDocument(documentOf(graph));
+    assert.ok(issues.length > 0);
+    assert.equal(issues.every((issue) => issue.graphIndex === 3), true);
+    assert.equal(issues.some((issue) => issue.message.includes('notInSchema')), true);
+    assert.equal(issues.some((issue) => /must match "(then|else|if)" schema/.test(issue.message)), false);
+  });
+});
+
+describe('interface text', () => {
+  it('inserts a value that holds replacement patterns as plain text', () => {
+    assert.equal(text('en', 'backToGraph', { name: 'a$&b$$c' }), '← Graph / a$&b$$c');
+  });
+});
+
+describe('embedded source', () => {
+  it('escapes comment openers as well as closing tags', () => {
+    assert.equal(escapeEmbeddedSource('a</script>b<!--c'), 'a<\\/script>b<\\!--c');
+    assert.equal(escapeEmbeddedSource(escapeEmbeddedSource('<!--</')), escapeEmbeddedSource('<!--</'));
+  });
+
+  it('forbids base and form targets in the page policy', () => {
+    assert.match(CONTENT_SECURITY_POLICY, /base-uri 'none'/);
+    assert.match(CONTENT_SECURITY_POLICY, /form-action 'none'/);
+  });
+
+  it('embeds a bundle that cannot leave its script element and still parses', async () => {
+    const bundle = await readFile(repoPath('dist/app.js'), 'utf8');
+    const embedded = escapeEmbeddedSource(bundle);
+    assert.equal(embedded.includes('<!--'), false);
+    assert.equal(/<\/script/i.test(embedded), false);
+    assert.doesNotThrow(() => new Script(embedded));
+    assert.equal(/\bset(?:Timeout|Interval)\(\s*["'`]/.test(bundle), false);
+  });
+});
+
+describe('input files', () => {
+  const assets = { css: '', js: '' };
+  const io = (cwd: string): { stdin: never[]; stdout: PassThrough; stderr: PassThrough; cwd: string; stdinIsTTY: boolean } => ({
+    stdin: [],
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    cwd,
+    stdinIsTTY: false,
+  });
+
+  it('reads a document that starts with a byte order mark', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-bom-'));
+    await writeFile(join(cwd, 'bom.json'), `﻿${JSON.stringify({ '@context': 'c', '@graph': [] })}`);
+    assert.equal(await run(['bom.json'], io(cwd), assets), 0);
+    assert.match(await readFile(join(cwd, 'bom.html'), 'utf8'), /<!DOCTYPE html>/);
+  });
+
+  it('refuses to write the page over its own input', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-same-'));
+    const source = JSON.stringify({ '@context': 'c', '@graph': [] });
+    await writeFile(join(cwd, 'sbom.json'), source);
+    const streams = io(cwd);
+    let message = '';
+    streams.stderr.on('data', (chunk: Buffer) => {
+      message += chunk.toString();
+    });
+    assert.equal(await run(['sbom.json', '-o', './sbom.json'], streams, assets), 1);
+    assert.match(message, /input file/);
+    assert.equal(await readFile(join(cwd, 'sbom.json'), 'utf8'), source);
+  });
+});
+
+describe('local server', () => {
+  it('answers only requests addressed to the loopback host', async () => {
+    const server = await startServer('<p>page</p>', 0);
+    try {
+      assert.equal(await statusFor(server.port, `127.0.0.1:${server.port}`), 200);
+      assert.equal(await statusFor(server.port, `localhost:${server.port}`), 200);
+      assert.equal(await statusFor(server.port, `attacker.example:${server.port}`), 421);
+      assert.equal(await statusFor(server.port, '127.0.0.1'), 421);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('identifiers', () => {
+  it('creates an id where crypto.randomUUID is not available', () => {
+    const original = Object.getOwnPropertyDescriptor(Crypto.prototype, 'randomUUID');
+    assert.ok(original);
+    Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true, writable: true });
+    try {
+      const next = createElement(documentOf([]), { type: 'software_File' });
+      const id = graphOf(next)[0]?.['spdxId'];
+      assert.equal(typeof id, 'string');
+      assert.match(String(id), /^urn:spdx:spdx3tohtml:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    } finally {
+      Object.defineProperty(Crypto.prototype, 'randomUUID', original);
+    }
+  });
+});
+
+function statusFor(port: number, host: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const pending = request({ host: '127.0.0.1', port, path: '/', headers: { Host: host } }, (response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    });
+    pending.on('error', reject);
+    pending.end();
+  });
+}

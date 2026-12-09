@@ -50,6 +50,7 @@ function colorFor(type: string): string {
 function onSearch(event: Event): void {
   const target = event.target;
   if (!target || !('value' in target) || typeof target.value !== 'string') return;
+  if ('isComposing' in event && event.isComposing === true) return;
   props.bus.search(target.value);
 }
 
@@ -141,7 +142,7 @@ onMounted(() => {
         <button type="button" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')">{{ t('pageGraph') }}</button>
         <button type="button" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')">{{ t('pageTable') }}</button>
       </div>
-      <input data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch">
+      <input data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch" @compositionend="onSearch">
       <button type="button" class="primary" data-role="save-json" @click="props.bus.saveJson()">{{ t('saveJson') }}</button>
       <button type="button" class="action" data-role="save-html" @click="props.bus.saveHtml()">{{ t('saveHtml') }}</button>
       <span data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>

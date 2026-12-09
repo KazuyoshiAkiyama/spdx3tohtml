@@ -5,10 +5,7 @@ export interface JsonObject {
 }
 
 export function bareObject(): JsonObject {
-  const value: unknown = Object.create(null);
-  if (!isBareObject(value)) {
-    throw new Error('Cannot create an empty object');
-  }
+  const value: JsonObject = Object.create(null);
   return value;
 }
 
@@ -52,12 +49,4 @@ export function cloneObject(value: JsonObject): JsonObject {
     if (child !== undefined) copy[key] = cloneJson(child);
   }
   return copy;
-}
-
-function isBareObject(value: unknown): value is JsonObject {
-  return typeof value === 'object'
-    && value !== null
-    && !Array.isArray(value)
-    && Object.getPrototypeOf(value) === null
-    && Object.keys(value).length === 0;
 }

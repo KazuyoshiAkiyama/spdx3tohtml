@@ -1,0 +1,119 @@
+import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
+import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { REFERENCE_KEYS } from './schema-facts.generated.ts';
+
+export interface PropertyRef {
+  key: string;
+  id: string;
+}
+
+export interface Referrer {
+  index: number;
+  key: string;
+}
+
+export interface DocumentIndex {
+  graph: JsonObject[];
+  byId: ReadonlyMap<string, readonly number[]>;
+  relationships: readonly number[];
+  relationshipsById: ReadonlyMap<string, readonly number[]>;
+  referrersById: ReadonlyMap<string, readonly Referrer[]>;
+  inlineObjects: number;
+}
+
+const ENDPOINT_KEYS = new Set(['from', 'to']);
+const PROPERTY_REFERENCE_KEYS = new Set(REFERENCE_KEYS.filter((key) => !ENDPOINT_KEYS.has(key)));
+const indexes = new WeakMap<JsonObject, DocumentIndex>();
+
+export function documentIndex(doc: SpdxDocument): DocumentIndex {
+  const known = indexes.get(doc.root);
+  if (known) return known;
+  const built = buildIndex(graphOf(doc));
+  indexes.set(doc.root, built);
+  return built;
+}
+
+export function propertyRefs(obj: JsonObject): PropertyRef[] {
+  const found: PropertyRef[] = [];
+  collectObjectRefs(obj, found);
+  return found;
+}
+
+export function firstById(index: DocumentIndex, id: string): JsonObject | undefined {
+  const position = index.byId.get(id)?.[0];
+  return position === undefined ? undefined : index.graph[position];
+}
+
+function buildIndex(graph: JsonObject[]): DocumentIndex {
+  const byId = new Map<string, number[]>();
+  const relationships: number[] = [];
+  const relationshipsById = new Map<string, number[]>();
+  const referrersById = new Map<string, Referrer[]>();
+  let inlineObjects = 0;
+  graph.forEach((obj, index) => {
+    const id = elementId(obj);
+    if (id !== undefined) push(byId, id, index);
+    if (isRelationship(obj)) {
+      relationships.push(index);
+      const ends = endpoints(obj);
+      for (const end of new Set([...ends.from, ...ends.to])) push(relationshipsById, end, index);
+    }
+    const seen = new Set<string>();
+    for (const ref of propertyRefs(obj)) {
+      const mark = `${ref.key}\0${ref.id}`;
+      if (seen.has(mark)) continue;
+      seen.add(mark);
+      push(referrersById, ref.id, { index, key: ref.key });
+    }
+    inlineObjects += countInline(obj, true);
+  });
+  return { graph, byId, relationships, relationshipsById, referrersById, inlineObjects };
+}
+
+function push<T>(map: Map<string, T[]>, key: string, value: T): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+function collectObjectRefs(obj: JsonObject, found: PropertyRef[]): void {
+  for (const key of Object.keys(obj)) {
+    if (!PROPERTY_REFERENCE_KEYS.has(key)) continue;
+    const value = obj[key];
+    if (value !== undefined) collectValueRefs(value, key, found);
+  }
+}
+
+function collectValueRefs(value: Json, key: string, found: PropertyRef[]): void {
+  if (typeof value === 'string') {
+    found.push({ key, id: value });
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectValueRefs(item, key, found);
+    return;
+  }
+  if (!isJsonObject(value)) return;
+  const id = elementId(value);
+  if (id !== undefined) found.push({ key, id });
+  collectObjectRefs(value, found);
+}
+
+function countInline(value: Json, top: boolean): number {
+  if (Array.isArray(value)) {
+    let total = 0;
+    for (const item of value) total += countInline(item, false);
+    return total;
+  }
+  if (!isJsonObject(value)) return 0;
+  let total = !top && isInlineNode(value) ? 1 : 0;
+  for (const key of Object.keys(value)) {
+    const child = value[key];
+    if (child !== undefined && typeof child === 'object') total += countInline(child, false);
+  }
+  return total;
+}
+
+function isInlineNode(obj: JsonObject): boolean {
+  return typeof obj['spdxId'] === 'string' || obj['type'] === 'CreationInfo';
+}

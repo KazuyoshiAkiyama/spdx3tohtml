@@ -1,5 +1,5 @@
 import type { SortColumn } from '../model/query.ts';
-import { TabulatorFull, type TabulatorCell } from 'tabulator-tables';
+import { TabulatorFull, type TabulatorCell, type TabulatorRow } from 'tabulator-tables';
 
 export interface TableRecord {
   index: number;
@@ -48,6 +48,21 @@ export function mountTabulator(
     reactiveData: false,
     debugInvalidOptions: false,
     data: [],
+    rowFormatter(row: TabulatorRow) {
+      const element = row.getElement();
+      if (element.tabIndex === 0) return;
+      element.tabIndex = 0;
+      const choose = (): void => {
+        const index = row.getData().index;
+        if (typeof index === 'number') onSelect(index);
+      };
+      element.addEventListener('click', choose);
+      element.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        choose();
+      });
+    },
     columns: FIELDS.map((field) => ({
       field,
       title: field,
@@ -60,11 +75,6 @@ export function mountTabulator(
       },
     })),
   });
-  table.on('rowClick', (_event: unknown, row: { getData(): { index?: unknown } }) => {
-    const index = row.getData().index;
-    if (typeof index === 'number') onSelect(index);
-  });
-
   function selectPending(): void {
     table.deselectRow();
     if (pendingSelected !== null && pendingRows?.some((row) => row.index === pendingSelected)) {

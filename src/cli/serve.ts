@@ -16,6 +16,11 @@ export interface ServerHandle {
 
 export function startServer(html: string, port: number): Promise<ServerHandle> {
   const server = createServer((request, response) => {
+    if (!isLocalHost(request.headers.host, server.address())) {
+      response.writeHead(421, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Misdirected request');
+      return;
+    }
     const path = (request.url ?? '/').split('?')[0] ?? '/';
     if (request.method === 'GET' && (path === '/' || path === '/index.html')) {
       response.writeHead(200, {
@@ -33,6 +38,12 @@ export function startServer(html: string, port: number): Promise<ServerHandle> {
   });
 
   return listen(server, port);
+}
+
+function isLocalHost(host: string | undefined, address: ReturnType<Server['address']>): boolean {
+  if (host === undefined || typeof address !== 'object' || address === null) return false;
+  const port = address.port;
+  return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 }
 
 function listen(server: Server, port: number): Promise<ServerHandle> {
