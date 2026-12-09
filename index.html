@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spdx3tohtml</title>
+</head>
+<body>
+<div id="app"></div>
+<script type="application/ld+json" id="spdx-data">{"@context":"https://spdx.org/rdf/3.0.1/spdx-context.jsonld","@graph":[{"type":"SpdxDocument","spdxId":"urn:spdx3tohtml:dev:document","name":"dev"},{"type":"software_Package","spdxId":"urn:spdx3tohtml:dev:package","name":"dev-package"},{"type":"Relationship","spdxId":"urn:spdx3tohtml:dev:describes","relationshipType":"describes","from":"urn:spdx3tohtml:dev:document","to":["urn:spdx3tohtml:dev:package"]}]}</script>
+<script type="module" src="/src/app/main.ts"></script>
+</body>
+</html>

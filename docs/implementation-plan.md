@@ -4,9 +4,9 @@
 
 **Goal:** Ship the initial release of the `spdx3tohtml` command, which turns SPDX 3 JSON-LD into one self-contained HTML file that can browse and edit the graph, the table, and the detail inspector, validate with JSON Schema, and write JSON-LD again.
 
-**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. The command uses esbuild to make a browser IIFE of the application and a CSS bundle, then embeds both with the input JSON in one HTML file. The page is drawn only with the DOM API and Cytoscape.js. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
+**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. Vite makes a browser IIFE of the application and one CSS file. esbuild makes the command. The command embeds both assets with the input JSON in one HTML file. The page is drawn only with the DOM API and Cytoscape.js. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
 
-**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, esbuild, Cytoscape.js, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
+**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, Vite, esbuild, Cytoscape.js, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
 
 **Spec:** `docs/spec.md` (the plan is `docs/plan.md`)
 
@@ -46,7 +46,7 @@
 - `src/app/i18n.ts` holds the English catalog and the Japanese catalog of interface strings.
 - `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, and `src/cli/main.ts` are the command.
 - `src/app/mount.ts`, `src/app/graph.ts`, `src/app/style.css`, and `src/app/main.ts` are the embedded application.
-- `scripts/build.mjs` writes the application IIFE, the CSS, and the command into `dist/`.
+- `vite.config.ts` writes the application IIFE and the CSS into `dist/`. `scripts/build.mjs` writes the command into `dist/`. `index.html` is the Vite development page.
 - `fixtures/example13.spdx3.json` is the official example. `fixtures/agl-base-files.spdx.json` is a complete AGL package document.
 - `examples/agl-base-files.en.html` and `examples/agl-base-files.ja.html` are that AGL document rendered with `--lang en` and `--lang ja`.
 

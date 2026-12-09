@@ -61,7 +61,7 @@ Both files embed the same SPDX graph. The language control changes the interface
 
 ## Develop
 
-The tests run on the TypeScript sources through the test runner built into Node.js. `npm test` builds the bundles before it runs them. `npm run build` builds those bundles and then typechecks the sources.
+The tests run on the TypeScript sources through the test runner built into Node.js. `npm test` builds the bundles before it runs them. `npm run build` builds those bundles and then typechecks the sources. `npm run dev` serves the interface through Vite. The page it serves is for editing. The file the command writes is still the self-contained HTML.
 
 ```sh
 npm test

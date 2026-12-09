@@ -156,7 +156,7 @@ Validation passes the serialized object to the Ajv 2020-12 implementation. The s
 
 The command and the embedded application are both TypeScript ESM. Arguments are parsed with `parseArgs` from `node:util`. Serving uses `node:http`. There is no UI framework. The page is drawn with the DOM API and `textContent`.
 
-The single HTML file is produced with esbuild. The application becomes a browser IIFE in that bundle. The CSS is a separate bundle. The command inserts both into the page as strings. The page does not refer to a CDN or a package URL at run time.
+The single HTML file is assembled by the command. Vite builds the application as one browser IIFE and one CSS file. esbuild builds the command. The command inserts the script and the stylesheet into the page as strings. The page does not refer to a CDN or a package URL at run time. `npm run dev` serves `index.html` through Vite so the interface can be edited with replacement of modules. That page has no Content Security Policy, because the Vite socket would violate `connect-src 'none'`. The file the command writes keeps the policy.
 
 The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and that library is bundled into the HTML file with Cytoscape.js. The radial layout is Cytoscape.js `concentric`. cytoscape-expand-collapse collapses a box, and it is bundled the same way.
 
@@ -188,7 +188,7 @@ Using Tabulator for the table was rejected. The acceptance criteria ask for a li
 
 Using a virtual DOM such as Preact was rejected. Cytoscape has an imperative API. A virtual DOM does not make the updates outside that API easier. Limiting drawing to the DOM API keeps the HTML-injection path visible in the source.
 
-Using Vite and vite-plugin-singlefile to make the single file was rejected. There are two entries, the command and the application, and two esbuild calls are enough. `--serve` is the development server.
+Vite builds the embedded application. vite-plugin-singlefile is not used. That plugin inlines a Vite `index.html`, and this command writes a different HTML file for each SPDX document. The command remains the step that inlines the script and the stylesheet. The production script is an IIFE, not a module, so the page can keep a classic script element under `script-src 'unsafe-inline'`. esbuild still bundles the command, because that entry runs on Node.js and is not part of the page.
 
 Three.js for a 2.5-dimensional view stays a Phase 3 candidate. The graph in the initial release uses only the two-dimensional layouts in Cytoscape.js.
 

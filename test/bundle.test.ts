@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 
@@ -8,5 +8,11 @@ describe('app bundle', () => {
     const bundle = await readFile(repoPath('dist/app.js'), 'utf8');
     assert.equal(bundle.includes('new Function('), false);
     assert.equal(bundle.includes('eval('), false);
+    assert.equal(bundle.includes('import.meta'), false);
+    assert.equal(/^\s*import\s/m.test(bundle), false);
+    const css = await readFile(repoPath('dist/app.css'), 'utf8');
+    assert.match(css, /\.popup-host\s*\{[^}]*z-index:\s*4/s);
+    const names = (await readdir(repoPath('dist'))).sort((left, right) => left.localeCompare(right, 'en'));
+    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js']);
   });
 });

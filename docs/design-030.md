@@ -148,3 +148,15 @@ When `type` lists more than one class, classification uses every listed string. 
 On `fixtures/minimum-elements.spdx.json`, `enriched-app` and `enriched-lib` are round rectangles, and `src/main.c` and `src/util.c` are rectangles. Apache-2.0 and MIT are tags. Example Maintainer, Example Supplier Inc., and example-sbom-generator 1.0 are ellipses, and CreationInfo is the small diamond. The `software_Sbom` element is a round rectangle in the software color, because `Bom` is a primary anchor.
 
 Labels keep the light halo in the normal, faded, selected, parent, and collapsed states.
+
+## Renderer
+
+The graph stays on Cytoscape.js. Sigma.js was compared for the same display and was not adopted.
+
+Boxed mode is a compound node. The parent is the first `contains` container, cytoscape-expand-collapse hides the children, and an edge that touched a hidden child moves onto the box. Graphology, which Sigma draws, has no parent on a node. A Sigma port would keep that nesting in a second structure, paint the boxes on another layer, and replace the collapse extension. That is a new implementation of a feature the page already has.
+
+The tier shapes are a round rectangle, a rectangle, a tag, an ellipse, a diamond, a hexagon, and a rhomboid. Cytoscape selects each of those by name. The November 2026 Sigma v4 shape documentation ships signed-distance circle, square, triangle, diamond, and rectangle. A square can take a corner radius, so a round rectangle is close. A tag, a hexagon, and a rhomboid are still custom fragment shaders. Width and height are the same value today, so an ellipse and a circle look alike, and that pair is not a reason to stay.
+
+Box selection is `boxSelectionEnabled` on the Cytoscape instance. Sigma does not provide that gesture. It would be a mouse captor that converts camera coordinates into a rectangle and then into a node set.
+
+The hierarchy is cytoscape-dagre, split so each compound's children are laid out before the top level, and the viewport then moves to the top left. A radial layout uses the same split with Cytoscape's concentric layout. Sigma can take positions from dagre, since dagre does not require Cytoscape. That move does not remove the cost measured with the current build. On this machine, converting 53,755 elements to HTML took under a second, a 10,755-element page spent most of a 58-second two-viewport load in layout and drawing, and the 53,755-element page did not reach `load` within 30 seconds. WebGL would help the draw. It would not make the synchronous layout cheap. The human view already drops relationship nodes and can open a large box collapsed. Sigma becomes worth another look when viewing the pure graph at 10,000 nodes or more is a primary case, and the layout strategy changes in that same change.

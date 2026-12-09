@@ -17,9 +17,10 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs && tsc --noEmit",
+    "build": "vite build && node scripts/build.mjs && tsc --noEmit",
+    "dev": "vite",
     "generate-validator": "node scripts/generate-validator.mjs",
-    "pretest": "node scripts/build.mjs",
+    "pretest": "vite build && node scripts/build.mjs",
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
@@ -33,6 +34,7 @@
     "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "linkedom": "^0.18.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
   }
 }
