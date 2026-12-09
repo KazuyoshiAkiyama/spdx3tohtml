@@ -204,3 +204,13 @@ The values listed for a column are those of the rows that the search and the fil
 A column with a filter shows its funnel filled and its title in the accent color. While any filter is set, the status line shows a control that clears all filters of the tab, and the count says how many rows are shown of how many. Each tab keeps its own filters, as it keeps its own sort. Showing an element in the table clears the filters of its tab when they would hide its row.
 
 The search runs first, then the column filters, and the sort keeps its order. `src/model/tables.ts` holds the filter model: `filterRows`, `columnFacets`, `filterValues`, and `withFilter`. The grid of `src/app/table.ts` draws the funnel and reports the gesture, and `src/app/table-page.ts` builds the popup. The popup is plain DOM built by the page, so it needs nothing that the content security policy forbids.
+
+### Inspector layout
+
+The owner reported text and boxes that overlap in the bottom inspector. Two causes were found by measuring the boxes in a browser at 1280 by 800 and at 390 by 844, on both pages, with a package of the rich sample selected.
+
+A property name is one unbroken word, such as `software_downloadLocation`. The row of a property is a grid whose first column is at most 9rem wide, and the name did not break, so it ran over the field beside it. The name now breaks inside its column, and at a width of 720px or less the name takes a line of its own above the field.
+
+The form that adds a property had no layout of its own. Its checkbox took the full width that the rule for text fields gives, so the words beside the checkbox wrapped under it and ran over the Add button. The form is now a grid with one control on each line, and the checkbox keeps its own size.
+
+The browser smoke measures the same thing on every run: with the inspector open on the table page and on the graph page, in View and in Edit, no two of its texts and boxes may overlap, none may run outside the panel, and no text may be wider than its own box. It takes a screenshot of the properties and of the end of the panel at both widths.

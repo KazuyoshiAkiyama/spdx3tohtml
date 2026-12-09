@@ -886,6 +886,42 @@ tbody tr { cursor: pointer; }
   margin-bottom: 8px;
 }
 
+/* A property name is one long word, such as software_downloadLocation. It
+   breaks inside its column, so that it never runs under the field. */
+.property label {
+  min-width: 0;
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .property { grid-template-columns: minmax(0, 1fr) auto; }
+
+  .property label { grid-column: 1 / -1; padding-top: 0; }
+}
+
+/* The form that adds a property: one control on each line. */
+.add-property {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin: 12px 0;
+}
+
+.add-property label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-property input[type="checkbox"] { width: auto; }
+
+#inspector, #validation { min-width: 0; overflow-wrap: anywhere; }
+
+#inspector .warn { margin: 8px 0; }
+
+.property .warn { margin: 4px 0 0; }
+
 .property input, .property textarea, .add-property input, dialog input, dialog select {
   width: 100%;
   border: 1px solid var(--line);

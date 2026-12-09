@@ -82,7 +82,7 @@ npm run build
 node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html
 ```
 
-The Node tests use a DOM without browser form behavior and a stand-in for the graph renderer. `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright, which is installed outside this repository and found through `PLAYWRIGHT_PATH`. It checks that the page opens on the Packages tab, that each tab shows its rows, that a column filter narrows the rows and clears, that a selected package fills the bottom inspector, and that a package name opens a scoped graph. With `interact` as the third argument it also box-selects, runs Relate, and edits a multi-line string.
+The Node tests use a DOM without browser form behavior and a stand-in for the graph renderer. `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright, which is installed outside this repository and found through `PLAYWRIGHT_PATH`. It checks that the page opens on the Packages tab, that each tab shows its rows, that a column filter narrows the rows and clears, that a selected package fills the bottom inspector, that no text or box of the open inspector overlaps another, and that a package name opens a scoped graph. With `interact` as the third argument it also box-selects, runs Relate, and edits a multi-line string.
 
 ```sh
 PLAYWRIGHT_PATH=/path/to/node_modules/playwright node scripts/browser-smoke.mjs /tmp/example13.html /tmp/smoke interact

@@ -196,6 +196,61 @@ async function labels(page, name, shotPrefix) {
   await page.waitForTimeout(400);
 }
 
+// Checks the open inspector, in View and in Edit: no two of its texts and
+// boxes overlap, none runs outside the panel, and no text is wider than its
+// own box. It takes a screenshot of the properties and one of the end of the
+// panel, where the form that adds a property and the delete button are.
+async function inspectorLayout(page, name, shotPrefix, where) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  for (const mode of ['edit', 'view']) {
+    await page.click(`[data-role="mode-${mode}"]`);
+    await page.waitForTimeout(200);
+    const facts = await page.evaluate(() => {
+      const side = document.querySelector('#side');
+      const label = (el) => `${el.tagName.toLowerCase()}[${(el.dataset.key ?? el.dataset.role ?? el.textContent ?? '').trim().slice(0, 24)}]`;
+      const items = [...side.querySelectorAll('label, textarea, input, button, p, li, h2, h3, select')].filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      });
+      const overlaps = [];
+      for (let left = 0; left < items.length; left += 1) {
+        for (let right = left + 1; right < items.length; right += 1) {
+          const a = items[left];
+          const b = items[right];
+          if (a.contains(b) || b.contains(a)) continue;
+          const ra = a.getBoundingClientRect();
+          const rb = b.getBoundingClientRect();
+          const width = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+          const height = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+          if (width > 1 && height > 1) overlaps.push(`${label(a)} over ${label(b)}`);
+        }
+      }
+      const panel = side.getBoundingClientRect();
+      const outside = items.filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.right > panel.right + 1 || box.left < panel.left - 1;
+      }).map(label);
+      const spilled = items.filter((el) => !['TEXTAREA', 'INPUT', 'SELECT'].includes(el.tagName) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible').map(label);
+      return { properties: side.querySelectorAll('.property').length, overlaps, outside, spilled };
+    });
+    console.log(name, `inspector (${where}, ${mode}):`, JSON.stringify({ properties: facts.properties, overlaps: facts.overlaps.length, outside: facts.outside.length, spilled: facts.spilled.length }));
+    if (facts.properties < 5) fail(`the inspector shows ${facts.properties} properties on the ${where} page`);
+    if (facts.overlaps.length > 0) fail(`${where} page, ${mode}: inspector boxes overlap: ${facts.overlaps.slice(0, 5).join('; ')}`);
+    if (facts.outside.length > 0) fail(`${where} page, ${mode}: inspector boxes run outside the panel: ${facts.outside.slice(0, 5).join('; ')}`);
+    if (facts.spilled.length > 0) fail(`${where} page, ${mode}: inspector text runs out of its box: ${facts.spilled.slice(0, 5).join('; ')}`);
+    if (mode !== 'edit') continue;
+    const scroll = (top) => page.evaluate((to) => {
+      const side = document.querySelector('#side');
+      side.scrollTop = to === 'end' ? side.scrollHeight : to === 'properties' ? Math.max(0, (side.querySelector('.property')?.offsetTop ?? 0) - side.offsetTop - 8) : 0;
+    }, top);
+    await scroll('properties');
+    await page.screenshot({ path: `${shotPrefix}-${name}-inspector-${where}.png` });
+    await scroll('end');
+    await page.screenshot({ path: `${shotPrefix}-${name}-inspector-${where}-end.png` });
+    await scroll('start');
+  }
+}
+
 // Checks the filter of a column on the Packages tab: the funnel button and a
 // right click on the heading open it, a checked value narrows the rows, the
 // heading shows the filter, and one control clears it.
@@ -308,6 +363,7 @@ async function tablePage(page, name, shotPrefix) {
   if (detail.selected !== 1) fail(`${detail.selected} rows are marked as selected`);
   if (!detail.below || detail.sideHeight < 80) fail('the inspector is not a panel along the bottom of the table page');
   await page.screenshot({ path: `${shotPrefix}-${name}-table-selected.png` });
+  await inspectorLayout(page, name, shotPrefix, 'table');
 
   if (start.counts.packages > 1) {
     await first.focus();
@@ -351,6 +407,15 @@ async function tablePage(page, name, shotPrefix) {
   if (nodes < 1) fail('the scoped graph draws no node');
   if (jump.total > 100 && nodes >= jump.total) fail('the scoped graph draws the whole document');
   await page.screenshot({ path: `${shotPrefix}-${name}-scoped.png` });
+  if (!(await page.locator('#side').isVisible())) {
+    await page.click('[data-role="menu"]');
+    await page.check('[data-role="side-toggle"]');
+    await inspectorLayout(page, name, shotPrefix, 'graph');
+    await page.uncheck('[data-role="side-toggle"]');
+    await page.click('[data-role="menu"]');
+  } else {
+    await inspectorLayout(page, name, shotPrefix, 'graph');
+  }
   await page.click('#graph-pane [data-role="scope-clear"]');
   if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
 }
