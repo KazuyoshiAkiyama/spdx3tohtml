@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/spdx3tohtml.svg)](https://www.npmjs.com/package/spdx3tohtml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22-green.svg)](package.json)
-[![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/agl-base-files.ja.html)
+[![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.ja.html)
 
 spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-contained HTML file, and it is the viewer embedded in that file. The file holds the input document and the viewer together. Opening it in a browser shows the graph, the table, and the detail inspector with no network connection.
 
@@ -48,7 +48,7 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-The page opens on the graph. Graph and Table are separate pages. The header shows both, the search field, and the save buttons. View is the starting mode. Edit is the other control in that header. Menu holds the layout, the language, and short notes. An edit in View mode asks for a switch to Edit and does not change the document. In Edit mode, click a type in the palette to create an element, and drag from the handle of the selected node to another node to connect them. The page offers only the relationship types that SPDX allows between those two types. Deleting an element also removes the relationships that would dangle, and Undo brings them back. Unsaved stays visible until the document is saved.
+The page opens on the graph. Graph and Table are separate pages. The header shows both, the search field, and the save buttons. View is the starting mode. Edit is the other control in that header. Menu holds the layout, the language, and short notes. An edit in View mode asks for a switch to Edit and does not change the document. In Edit mode, click a type in the palette to create an element, and drag from the handle of the selected node to another node to connect them. The palette lists every element class of the Core, Software, Simple Licensing, Expanded Licensing, AI, Dataset, Build, and Security profiles that a document can instantiate, grouped by profile, and a new element starts with the required properties of its class, so it is schema-valid at once. The inspector offers the other fields that the schema gives the class. The page offers only the relationship types that SPDX allows between those two types, and the chooser can create a `LifecycleScopedRelationship` or a vulnerability assessment relationship in place of a plain `Relationship`. Deleting an element also removes the relationships that would dangle, and Undo brings them back. Unsaved stays visible until the document is saved.
 
 In the graph, use the wheel to zoom and drag the background to pan. The layout places every node, so a node cannot be dragged. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node.
 
@@ -60,11 +60,13 @@ Click a table heading to switch that column between ascending and descending ord
 
 ## Examples
 
+[examples/rich-sample.ja.html](examples/rich-sample.ja.html) is the main demo, generated with `--lang ja`, and it is published as a [live demo on GitHub Pages](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.ja.html). [examples/rich-sample.en.html](examples/rich-sample.en.html) is the same document generated with `--lang en`. The document is synthetic: `scripts/gen-rich-sample.mjs` writes it, and every name, hash, and vulnerability in it is invented. It describes a fictional firmware product in about 650 objects, and it holds at least one element of every class that the edit screen creates: packages, files, snippets, an AI package and its datasets, builds, license elements of both licensing profiles, agents, vulnerabilities with their assessment relationships, and annotations.
+
 [examples/agl-base-files.en.html](examples/agl-base-files.en.html) is the AGL base-files document generated with `--lang en`. The page opens in English.
 
-[examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same document generated with `--lang ja`. The page opens in Japanese. It is also published as a [live demo on GitHub Pages](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/agl-base-files.ja.html).
+[examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same AGL document generated with `--lang ja`. The page opens in Japanese.
 
-Both files embed the same SPDX graph. The language control changes the interface text and leaves the graph as it was.
+The two files of a pair embed the same SPDX graph. The language control changes the interface text and leaves the graph as it was.
 
 ## Develop
 

@@ -191,7 +191,39 @@ Switching the mode never changes the document, the selection, or the history.
 
 ### Palette
 
-The palette is a column on the left of the stage in Edit mode. It is the closed list of element types that the page already offered, drawn with the legend's shapes, colors, and names: `software_Package`, `software_File`, `software_Sbom`, `SpdxDocument`, `Person`, `Organization`, `Tool`, and `security_Vulnerability`.
+The palette is a column on the left of the stage in Edit mode. It lists every class that the page creates as a node, under a heading for its profile, and draws each with the legend's shape, color, and name. A filter field above the list narrows it by class name or profile name, and the list scrolls.
+
+The list is not written by hand. `src/model/catalog.ts` derives it from the bundled SPDX 3.0.1 schema: a class is in scope when the schema lets a document instantiate it, when it is a subclass of `Element`, and when it belongs to one of the major profiles, which are Core, Software, Simple Licensing, Expanded Licensing, AI, Dataset, Build, and Security. The schema marks a class as instantiable by giving it a definition of its own beside its property definition. The Extension profile is out of scope, because its classes carry no fixed properties to edit, and "Other type" still creates them.
+
+| Profile | Classes in the palette |
+| --- | --- |
+| Core | `Agent`, `Annotation`, `Bom`, `Bundle`, `Organization`, `Person`, `SoftwareAgent`, `SpdxDocument`, `Tool` |
+| Software | `software_File`, `software_Package`, `software_Sbom`, `software_Snippet` |
+| Simple Licensing | `simplelicensing_LicenseExpression`, `simplelicensing_SimpleLicensingText` |
+| Expanded Licensing | `expandedlicensing_ConjunctiveLicenseSet`, `expandedlicensing_CustomLicense`, `expandedlicensing_CustomLicenseAddition`, `expandedlicensing_DisjunctiveLicenseSet`, `expandedlicensing_ListedLicense`, `expandedlicensing_ListedLicenseException`, `expandedlicensing_OrLaterOperator`, `expandedlicensing_WithAdditionOperator` |
+| AI | `ai_AIPackage` |
+| Dataset | `dataset_DatasetPackage` |
+| Build | `build_Build` |
+| Security | `security_Vulnerability` |
+
+Three groups of classes are not in the palette.
+
+- Abstract classes. The schema does not let a document instantiate `Element`, `Artifact`, `ElementCollection`, `software_SoftwareArtifact`, `simplelicensing_AnyLicenseInfo`, `expandedlicensing_License`, `expandedlicensing_ExtendableLicense`, `expandedlicensing_LicenseAddition`, `security_VulnAssessmentRelationship`, or `security_VexVulnAssessmentRelationship`. Their properties still reach the page through their subclasses.
+- Individual-only classes. The schema accepts `IndividualElement` and `expandedlicensing_IndividualLicensingInfo`, but the specification gives them meaning only through its named individuals: `NoneElement`, `NoAssertionElement`, `expandedlicensing_NoneLicense`, and `expandedlicensing_NoAssertionLicense`. A document refers to those by name and does not create them, so the palette does not create the classes.
+- Relationship classes. `Relationship`, `LifecycleScopedRelationship`, and the ten `security_…VulnAssessmentRelationship` classes need two ends, so the connect interaction creates them. See "Connecting".
+
+A created element is schema-valid before the user fills it in. Besides a new `spdxId` and the `creationInfo` link that other elements of the document use, it carries every property that the schema requires of its class, with a placeholder value of the right kind.
+
+| Kind of required property | Placeholder |
+| --- | --- |
+| Text | `TODO`, and `NOASSERTION` for a license expression |
+| IRI | `urn:spdx:spdx3tohtml:todo` |
+| Number | The schema minimum, or 0 |
+| Boolean | `false` |
+| Enumeration | `noAssertion`, `none`, or `other` when the enumeration has one of them, and its first value otherwise |
+| Reference to an element | The selected element when it is of the wanted class. Otherwise a named individual when the wanted class has one, and `urn:spdx:spdx3tohtml:todo` when it has none. |
+
+The rule for a reference makes the common case one click: with a package selected, clicking `Annotation` creates an annotation whose `subject` is that package. A license set, which needs two members, gets the two license individuals, because two equal members would collapse into one in JSON-LD.
 
 Clicking a type, or dragging it onto the canvas, creates an element of that type at once. The new element is selected, and the name field of the inspector takes the focus. The element is created with the name "New" followed by its type, because an element without a name has no name field to focus, and that name is selected so that typing replaces it. The drop position is ignored, because the layout owns every position.
 
@@ -206,7 +238,9 @@ A relationship is created by connecting two nodes, in either of two ways that sh
 
 While a connection is pending, the page finds the node nearest the pointer from its own geometry and asks `legalRelationshipTypes` which types may run from the source to that target. A target with a legal type gets a green ring. A target with none gets a red ring and the text "Cannot connect".
 
-On release over a legal target, the result depends on the number of legal types. One type creates the relationship. Several types open a chooser at the drop point, which lists them with the common ones first and has a filter field. Release over an illegal target, or over the background, creates nothing. Escape cancels a pending connection.
+On release over a legal target, the result depends on the number of legal types. One type creates the relationship. Several types open a chooser at the drop point, which lists them with the common ones first and has a filter field.
+
+The chooser also has a class field, which starts on `Relationship`. It lists every relationship class that is legal for the pair. `LifecycleScopedRelationship` takes any type that `Relationship` takes. Each assessment class takes one type, which the specification fixes: the four VEX classes take `affects`, `doesNotAffect`, `fixedIn`, and `underInvestigationFor`, and the CVSS, EPSS, exploit-catalog, and SSVC classes take `hasAssessmentFor`. Those types run from a `security_Vulnerability`, so the assessment classes appear only when the source is one. Choosing a class narrows the type list to the types of that class. The created relationship carries the required properties of its class with the placeholders of the palette, so a CVSS assessment starts with score 0 and severity `none`. Release over an illegal target, or over the background, creates nothing. Escape cancels a pending connection.
 
 ### Legal relationship types
 
@@ -223,16 +257,23 @@ The JSON Schema does not carry these constraints, so the table is written from t
 | `hasAddedFile`, `hasDeletedFile` | `Element` | `software_File` |
 | `hasInput`, `hasOutput`, `hasHost` | `build_Build` | `Element` |
 | `invokedBy` | `Element` | `Agent` |
+| `usesTool` | `Element` | `Tool` |
 | `delegatedTo` | `Agent` | `Relationship` |
 | `serializedInArtifact` | `SpdxDocument` | `Artifact` |
 
-Three further rules apply to every type. Both ends must be elements with an `spdxId`, so a CreationInfo is never a legal end. A node cannot connect to itself. A type that already connects the pair in that direction is not offered again.
+The table answers for every pair of classes, because a type that it does not narrow falls back to `Element` to `Element`. That fallback is deliberate: the specification words most types without naming a class, and a rule that the specification does not state would refuse documents that are valid. `test/catalog.test.ts` checks every relationship of the rich sample against the table.
+
+Three further rules apply to every type. Both ends must be elements with an `spdxId`, so a CreationInfo is never a legal end. A node cannot connect to itself. A type that already connects the pair in that direction as the same relationship class is not offered again, so a CVSS assessment and an EPSS assessment of one pair can coexist.
 
 An element whose type is not in the schema is treated as an `Element`, so an extension type can still take the general relationship types. The create-relationship dialog and Relate keep the full enumeration, because they are the paths for a case the table does not foresee.
 
 ### Properties panel
 
 In Edit mode the side panel answers what the selected object is. It shows the type as a badge that cannot be edited through the palette, the editable properties, the relationship counts with their consequences for a delete, and the actions for the selection: drill down, show in table or graph, and delete. It has no control for color, size, or shape, because the type decides those.
+
+Below the properties that the object has, the panel lists the fields that the schema gives its class and that the object lacks, each as a button. The list comes from the schema through `classFields`, with the fields of the class first and those of each ancestor after. The properties of `Element` and `ElementCollection` are left out of the buttons, because every element has them and the free-form add row reaches them. A button adds the field with an empty value of the right JSON kind, so the matching editor opens: a text area for text, a number field for a number, a checkbox for a boolean, and JSON for a list. The tooltip of a button names the class that declares the field and the kind of its value.
+
+The property card shows the same schema fields as core fields. The card first shows the fields that it formats in its own way, then the best-known profile fields in a fixed order, and then every other field of the class in schema order. A field whose value is a reference shows the name of the element it refers to.
 
 ### Delete
 
@@ -302,5 +343,6 @@ Each slice is one or more commits, and `npm run build`, `npm test`, and the brow
 2. Navigation and pages. The header order, the labelled Menu with secondary items only, the full-viewport stage, the side panel rule, the two-part legend with counts, the empty states, and the drill-down trail with a restored camera.
 3. Depth. The depth model, size and label level of detail, the depth limit with badges and expand, the reduced start, the vertical control, and both wheel paths.
 4. Modes and editing. Undo and redo, the four mode signals, read-only fields in View, the palette that creates at once, the relationship rules, connecting by drag and by click, the chooser, and the cascading delete.
+5. Major-profile coverage. The class catalog derived from the schema, the grouped palette, the valid skeletons, the class fields in the inspector and the card, the relationship classes in the chooser, and the rich sample with its coverage test.
 
 The examples under `examples/` are regenerated in every commit that changes the bundle, because the smoke command reads them.
