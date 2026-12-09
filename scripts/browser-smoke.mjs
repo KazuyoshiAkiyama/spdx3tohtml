@@ -32,6 +32,8 @@ const interact = process.argv[4] === 'interact';
 async function interactions(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
+  await page.waitForSelector('canvas', { timeout: 15000 });
+  await page.waitForTimeout(1000);
   await page.click('[data-role="mode-edit"]');
   const bulkBefore = await page.isDisabled('[data-role="bulk"]');
   if (!bulkBefore) fail('Relate is enabled before any selection');
@@ -114,7 +116,7 @@ async function interactions(page, name) {
   const field = page.locator('#inspector textarea[data-key="name"]');
   const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);
   for (let row = 0; row < rowCount && (await field.count()) === 0; row += 1) {
-    await page.locator('.tabulator-row').nth(row).locator('.tabulator-cell').first().click();
+    await page.locator('.tabulator-row').nth(row).locator('.tabulator-cell').nth(2).click();
   }
   if ((await field.count()) === 0) {
     fail('no table row opened an object with a name');
@@ -190,6 +192,113 @@ async function labels(page, name, shotPrefix) {
   await page.waitForTimeout(400);
 }
 
+// Checks the table page, which the document opens on: the Packages tab, the
+// rows of every tab, the bottom inspector, the cell popup, the row menu, and
+// the jump from a package to its scoped graph. It leaves the page on the
+// graph of the whole document.
+async function tablePage(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.waitForSelector('.tabulator-row', { timeout: 15000 }).catch(() => fail('no .tabulator-row appeared on the start page'));
+  const start = await page.evaluate(() => ({
+    page: document.querySelector('.shell')?.getAttribute('data-page'),
+    tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab'),
+    canvases: document.querySelectorAll('canvas').length,
+    counts: Object.fromEntries([...document.querySelectorAll('[data-role="tab"]')].map((tab) => [tab.dataset.tab, Number((tab.querySelector('.tab-count')?.textContent ?? '').replace(/\D/g, ''))])),
+  }));
+  console.log(name, 'start:', JSON.stringify(start));
+  if (start.page !== 'table' || start.tab !== 'packages') fail(`the page opened on ${start.page}/${start.tab}, not on the Packages tab`);
+  if (start.canvases !== 0) fail('the graph was drawn before its page was shown');
+  await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
+
+  const tableFacts = await page.evaluate(() => {
+    const text = document.querySelector('.tabulator')?.textContent ?? '';
+    const payload = document.querySelector('#spdx-data')?.textContent ?? '';
+    return {
+      rows: document.querySelectorAll('.tabulator-row').length,
+      images: document.querySelectorAll('img').length,
+      evilInData: payload.includes('evil.example'),
+      evilAsText: text.includes('<img src="https://evil.example/x">'),
+    };
+  });
+  console.log(name, 'table:', JSON.stringify(tableFacts));
+  if (tableFacts.rows < 1) fail('the Packages tab has no rows');
+  if (tableFacts.images !== 0) fail('the page built an img');
+  if (tableFacts.evilInData && !tableFacts.evilAsText) fail('the evil value was not shown as text');
+
+  for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'packages']) {
+    await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    if (tab === 'document') {
+      if ((await page.locator('[data-role="document-panel"] dt').count()) < 1) fail('the Document tab shows no panel');
+      continue;
+    }
+    if (start.counts[tab] === 0) continue;
+    await page.waitForSelector('.tabulator-row', { timeout: 5000 }).catch(() => fail(`the ${tab} tab shows no rows`));
+    const shown = await page.textContent('[data-role="table-shown"]');
+    const numbers = (shown ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g) ?? [];
+    if (!numbers.includes(String(start.counts[tab]))) fail(`the ${tab} tab says "${shown}" for ${start.counts[tab]} rows`);
+  }
+
+  const first = page.locator('.tabulator-row').first();
+  await first.locator('.tabulator-cell').nth(2).click();
+  const picked = await first.locator('[data-role="package-graph"]').textContent();
+  const detail = await page.evaluate(() => {
+    const field = document.querySelector('#inspector textarea[data-key="name"]');
+    const grid = document.querySelector('.table-page')?.getBoundingClientRect();
+    const side = document.querySelector('#side')?.getBoundingClientRect();
+    return { name: field?.value ?? null, selected: document.querySelectorAll('.tabulator-row.tabulator-selected').length, below: !!grid && !!side && side.top >= grid.bottom - 1, sideHeight: side?.height ?? 0 };
+  });
+  console.log(name, 'selection:', JSON.stringify({ picked, ...detail }));
+  if (detail.name !== picked) fail(`selecting the package ${picked} showed ${detail.name} in the inspector`);
+  if (detail.selected !== 1) fail(`${detail.selected} rows are marked as selected`);
+  if (!detail.below || detail.sideHeight < 80) fail('the inspector is not a panel along the bottom of the table page');
+  await page.screenshot({ path: `${shotPrefix}-${name}-table-selected.png` });
+
+  if (start.counts.packages > 1) {
+    await first.focus();
+    await page.keyboard.press('ArrowDown');
+    const moved = await page.evaluate(() => document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null);
+    if (moved === picked || moved === null) fail('the arrow key did not move the selection to the next row');
+  }
+
+  const overflow = page.locator('[data-role="cell-overflow"]').first();
+  if ((await overflow.count()) > 0) {
+    await overflow.scrollIntoViewIfNeeded();
+    await overflow.click();
+    if ((await page.locator('[data-role="cell-popup"] li').count()) < 1) fail('an overflow cell opened no popup');
+    await page.keyboard.press('Escape');
+    if ((await page.locator('[data-role="cell-popup"]').count()) !== 0) fail('Escape did not close the cell popup');
+  }
+
+  await first.locator('[data-role="row-menu-open"]').click();
+  const items = await page.locator('[data-role="row-menu"] [role="menuitem"]').count();
+  if (items !== 3) fail(`the row menu of a package offers ${items} items`);
+  await page.keyboard.press('Escape');
+  await first.locator('.tabulator-cell').nth(2).click({ button: 'right' });
+  if ((await page.locator('[data-role="row-menu"]').count()) !== 1) fail('a right click opened no row menu');
+  await page.click('[data-role="menu-scope"]');
+  if (!(await page.locator('.table-status [data-role="scope-chip"]').isVisible())) fail('scoping the tables showed no scope chip');
+  await page.click('.table-status [data-role="scope-clear"]');
+
+  await page.locator('.tabulator-row').first().locator('[data-role="package-graph"]').click();
+  await page.waitForSelector('canvas', { timeout: 15000 }).catch(() => fail('no canvas appeared after the graph jump'));
+  await page.waitForTimeout(800);
+  const jump = await page.evaluate(() => ({
+    page: document.querySelector('.shell')?.getAttribute('data-page'),
+    chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
+    counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
+    total: JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'].length,
+  }));
+  console.log(name, 'graph jump:', JSON.stringify(jump));
+  if (jump.page !== 'graph') fail('the package name did not open the graph page');
+  if (!jump.chip || !jump.chip.includes(picked ?? '\u0000')) fail(`the graph is not scoped to ${picked}: ${jump.chip}`);
+  const nodes = Number(/\d+/.exec(jump.counts)?.[0] ?? -1);
+  if (nodes < 1) fail('the scoped graph draws no node');
+  if (jump.total > 100 && nodes >= jump.total) fail('the scoped graph draws the whole document');
+  await page.screenshot({ path: `${shotPrefix}-${name}-scoped.png` });
+  await page.click('#graph-pane [data-role="scope-clear"]');
+  if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -204,9 +313,7 @@ for (const view of [
   await page.goto(pathToFileURL(target).href);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
-  await page.waitForSelector('canvas', { timeout: 15000 }).catch(() => {
-    problems.push(`[${view.name}] no canvas appeared (graph did not render)`);
-  });
+  await tablePage(page, view.name, shotPrefix);
   await page.waitForTimeout(1000);
   const hosts = await page.evaluate(() => {
     const pick = (sel) => {
@@ -220,28 +327,9 @@ for (const view of [
   console.log(view.name, 'legend:', JSON.stringify(hosts.legend), 'popup:', JSON.stringify(hosts.popup));
   await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
   await labels(page, view.name, shotPrefix);
-  await page.click('[data-role="page-table"]');
-  await page.waitForSelector('.tabulator-row', { timeout: 15000 }).catch(() => {
-    problems.push(`[${view.name}] no .tabulator-row appeared`);
-  });
-  const tableFacts = await page.evaluate(() => {
-    const text = document.querySelector('.tabulator')?.textContent ?? '';
-    const payload = document.querySelector('#spdx-data')?.textContent ?? '';
-    return {
-      rows: document.querySelectorAll('.tabulator-row').length,
-      images: document.querySelectorAll('img').length,
-      evilInData: payload.includes('evil.example'),
-      evilAsText: text.includes('<img src="https://evil.example/x">'),
-    };
-  });
-  console.log(view.name, 'table:', JSON.stringify(tableFacts));
-  if (tableFacts.rows < 1) problems.push(`[${view.name}] table has no rows`);
-  if (tableFacts.images !== 0) problems.push(`[${view.name}] the page built an img`);
-  if (tableFacts.evilInData && !tableFacts.evilAsText) {
-    problems.push(`[${view.name}] the evil value was not shown as text`);
-  }
-  await page.screenshot({ path: `${shotPrefix}-${view.name}-table.png` });
   if (interact && view.name === 'desktop') {
+    // A fresh page, so that the selection of the table checks is gone.
+    await page.reload();
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }
