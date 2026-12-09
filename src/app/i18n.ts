@@ -101,6 +101,8 @@ const en = {
   depthAll: 'All depths',
   depthCount: 'Showing {shown} of {total} nodes · depth {depth}',
   expandMore: 'Expand +{count}',
+  undo: 'Undo',
+  redo: 'Redo',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -206,6 +208,8 @@ const ja: Catalog = {
   depthAll: 'すべての深さ',
   depthCount: '{total} ノード中 {shown} ノードを表示 · 深さ {depth}',
   expandMore: '展開 +{count}',
+  undo: '元に戻す',
+  redo: 'やり直す',
 };
 
 export type CopyKey = keyof typeof en;

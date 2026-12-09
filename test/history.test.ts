@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { graphOf, parseDocument } from '../src/model/document.ts';
+import { mount } from '../src/app/mount.ts';
+import type { GraphElements } from '../src/model/presentation.ts';
+import { fixture } from './fixture.ts';
+
+function page(confirm: (message: string) => boolean = () => true) {
+  const document = globalThis.document;
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  const view = document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  const seen: { elements: GraphElements; layout: string }[] = [];
+  let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  const mounted = mount({
+    root,
+    document: parseDocument(fixture('agl-base-files.spdx.json')),
+    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    searchDelay: 0,
+    confirm,
+    attachGraph: (_container, elements, layout, select) => {
+      seen.push({ elements, layout });
+      onSelect = select;
+      return { update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }), show() {}, setBoxSelect() {}, destroy() {} };
+    },
+  });
+  const find = <T extends Element>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const click = (selector: string): void => {
+    find(selector).dispatchEvent(new view.Event('click', { bubbles: true }));
+  };
+  const key = (name: string, more: { ctrlKey?: boolean; shiftKey?: boolean } = {}, target: EventTarget = document): Event => {
+    const event = new view.Event('keydown', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'key', { value: name });
+    Object.defineProperty(event, 'ctrlKey', { value: more.ctrlKey ?? false });
+    Object.defineProperty(event, 'metaKey', { value: false });
+    Object.defineProperty(event, 'shiftKey', { value: more.shiftKey ?? false });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const search = (value: string): void => {
+    const field = find<HTMLInputElement>('input[data-role="search"]');
+    field.value = value;
+    field.dispatchEvent(new view.Event('input'));
+  };
+  const nodeOf = (label: string): number => {
+    const found = seen.at(-1)?.elements.nodes.find((node) => node.data.label === label);
+    assert.ok(found, label);
+    return found.data.index;
+  };
+  return {
+    root, view, mounted, seen, find, click, key, search, nodeOf,
+    select: (index: number) => onSelect(index, 'node'),
+    drawn: () => seen.at(-1)?.elements.nodes.length ?? 0,
+    names: () => graphOf(mounted.getDocument()).map((obj) => obj['name']),
+  };
+}
+
+describe('undo and redo', () => {
+  it('starts with both buttons disabled in the header', () => {
+    const { find } = page();
+    const undo = find<HTMLButtonElement>('header button[data-role="undo"]');
+    const redo = find<HTMLButtonElement>('header button[data-role="redo"]');
+    assert.equal(undo.textContent, 'Undo');
+    assert.equal(undo.disabled, true);
+    assert.equal(redo.disabled, true);
+  });
+
+  it('undoes a search, a view switch, and a drill, and redoes them', () => {
+    const { find, click, search, seen, drawn, select, nodeOf, root } = page();
+    const all = drawn();
+    search('fstab');
+    assert.equal(drawn(), 2);
+    assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, false);
+    click('button[data-role="undo"]');
+    assert.equal(drawn(), all);
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, '');
+    assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
+    click('button[data-role="redo"]');
+    assert.equal(drawn(), 2);
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, 'fstab');
+    click('button[data-role="undo"]');
+
+    click('button[data-role="view-graph"]');
+    assert.ok(drawn() > all);
+    click('button[data-role="undo"]');
+    assert.equal(drawn(), all);
+    assert.equal(find('button[data-role="view-human"]').getAttribute('aria-pressed'), 'true');
+
+    select(nodeOf('base-files'));
+    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    assert.equal(seen.at(-1)?.layout, 'detail');
+    click('button[data-role="undo"]');
+    assert.equal(seen.at(-1)?.layout, 'dagre');
+    assert.equal(root.querySelector('[data-role="trail"]'), null);
+    click('button[data-role="redo"]');
+    assert.equal(seen.at(-1)?.layout, 'detail');
+  });
+
+  it('brings back a deleted element with one undo and clears the unsaved mark', () => {
+    const { find, click, select, nodeOf, names, key } = page();
+    click('button[data-role="mode-edit"]');
+    select(nodeOf('etc/fstab'));
+    click('button[data-role="delete-object"]');
+    assert.equal(names().includes('etc/fstab'), false);
+    assert.equal(find<HTMLElement>('[data-role="unsaved"]').hidden, false);
+    key('z', { ctrlKey: true });
+    assert.equal(names().includes('etc/fstab'), true);
+    assert.equal(find<HTMLElement>('[data-role="unsaved"]').hidden, true);
+    assert.match(find('[data-role="popup-title"]').textContent ?? '', /fstab/);
+    key('z', { ctrlKey: true, shiftKey: true });
+    assert.equal(names().includes('etc/fstab'), false);
+    key('z', { ctrlKey: true });
+    key('y', { ctrlKey: true });
+    assert.equal(names().includes('etc/fstab'), false);
+  });
+
+  it('leaves Ctrl+Z to the browser while the focus is in a text field', () => {
+    const { find, search, drawn, key } = page();
+    search('fstab');
+    const event = key('z', { ctrlKey: true }, find('input[data-role="search"]'));
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(drawn(), 2);
+  });
+
+  it('records nothing for a selection, a mode switch, or a language switch', () => {
+    const { find, click, select, nodeOf } = page();
+    select(nodeOf('base-files'));
+    click('button[data-role="mode-edit"]');
+    click('button[data-lang="ja"]');
+    click('button[data-role="page-table"]');
+    assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
+  });
+});
+
+describe('view mode', () => {
+  it('locks the inspector fields and answers an attempt with the notice', () => {
+    const { find, click, select, nodeOf, key, mounted, view } = page(() => {
+      throw new Error('View mode must not ask to delete');
+    });
+    const before = JSON.stringify(mounted.getDocument());
+    select(nodeOf('etc/fstab'));
+    const name = find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
+    assert.equal(name.hasAttribute('readonly'), true);
+    assert.equal(find('#inspector').getAttribute('data-editable'), 'false');
+    assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, true);
+    key('x', {}, name);
+    assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, false);
+
+    click('button[data-role="notice-edit"]');
+    assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, true);
+    assert.equal(find('#inspector textarea[data-key="name"]').hasAttribute('readonly'), false);
+    assert.equal(find('#inspector').getAttribute('data-editable'), 'true');
+    click('button[data-role="mode-view"]');
+
+    const blocked = key('Delete');
+    assert.equal(blocked.defaultPrevented, true);
+    assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, false);
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
+    assert.equal(view.document.querySelector('dialog[open]'), null);
+  });
+
+  it('deletes the selection with the Delete key in Edit mode', () => {
+    const { click, select, nodeOf, key, names } = page();
+    click('button[data-role="mode-edit"]');
+    select(nodeOf('etc/fstab'));
+    key('Delete');
+    assert.equal(names().includes('etc/fstab'), false);
+  });
+});

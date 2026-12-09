@@ -10,6 +10,8 @@ export interface ShellPatch {
   backHidden: boolean;
   side: boolean;
   sideOn: boolean;
+  undoDisabled: boolean;
+  redoDisabled: boolean;
   bulkStatus: string;
   boxSelect: boolean;
   bulkDisabled: boolean;
@@ -58,5 +60,7 @@ export interface ShellBus {
   palette(type: string): void;
   show(page: PageName): void;
   side(value: boolean): void;
+  undo(): void;
+  redo(): void;
   noticeEdit(): void;
 }

@@ -6,7 +6,7 @@ spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-con
 
 The command reads SPDX 3 JSON-LD whose `@graph` is an array. Each object in `@graph` keeps unknown properties and extension-profile keys. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. A document that does not match the schema can still be saved as JSON-LD and as HTML.
 
-Version 0.1.0 can search, filter by type, change a property, create an Element, add a Relationship, assign one relationship to many selected elements, delete an object, and write the result as JSON-LD or HTML. The graph opens in the human view, as a left-to-right hierarchy. A contains relationship is an ordinary edge. Selecting a node opens its properties in the graph, and drill-down shows that element with the elements one hop away. Undo, SHACL validation, license analysis, and vulnerability analysis are outside this version.
+Version 0.1.0 can search, filter by type, change a property, create an Element, add a Relationship, assign one relationship to many selected elements, delete an object, and write the result as JSON-LD or HTML. The graph opens in the human view, as a left-to-right hierarchy. A contains relationship is an ordinary edge. Selecting a node opens its properties in the graph, and drill-down shows that element with the elements one hop away. Undo and Redo cover edits and view changes. SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
 The page can show its controls in English or Japanese. The language control changes only those controls. It does not change the SPDX document.
 

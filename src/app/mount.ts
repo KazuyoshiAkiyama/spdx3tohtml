@@ -22,6 +22,7 @@ const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
 const SEARCH_DELAY = 200;
 const REVOKE_DELAY = 1000;
+const HISTORY_LIMIT = 100;
 const TEXT_COLUMNS = 16;
 const TEXT_ROWS_LIMIT = 8;
 const LAYOUTS = [
@@ -56,6 +57,8 @@ interface PageState {
   unsaved: boolean;
   graphFailed: boolean;
 }
+
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'layout' | 'canvas' | 'depthLimit' | 'expanded' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
 
 export interface PageParts {
   title: string;
@@ -116,6 +119,9 @@ export function mount(options: MountOptions): Mounted {
   let graph: GraphBinding | null = null;
   let savedView: GraphView | null = null;
   let depthControl: DepthControl | null = null;
+  let undoStack: Snapshot[] = [];
+  let redoStack: Snapshot[] = [];
+  let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
   let depthCache: { root: SpdxDocument['root']; info: DepthInfo } | null = null;
   let pendingView: GraphView | null = null;
   let live: TableModel | null = null;
@@ -145,6 +151,42 @@ export function mount(options: MountOptions): Mounted {
     return false;
   }
 
+  function snapshot(): Snapshot {
+    const { doc, query, type, layout, canvas, depthLimit, expanded, trail, savedSelection, selected, picked, externalId, popup } = state;
+    return { doc, query, type, layout, canvas, depthLimit, expanded, trail, savedSelection, selected, picked, externalId, popup };
+  }
+
+  function record(): void {
+    undoStack.push(snapshot());
+    if (undoStack.length > HISTORY_LIMIT) undoStack = undoStack.slice(-HISTORY_LIMIT);
+    redoStack = [];
+  }
+
+  function restore(saved: Snapshot): void {
+    Object.assign(state, saved);
+    state.bulkReport = null;
+    savedView = null;
+    pendingView = null;
+    const search = options.root.querySelector('input[data-role="search"]');
+    if (search instanceof HTMLInputElement) search.value = state.query;
+    noteDirty();
+    render();
+  }
+
+  function undo(): void {
+    const saved = undoStack.pop();
+    if (!saved) return;
+    redoStack.push(snapshot());
+    restore(saved);
+  }
+
+  function redo(): void {
+    const saved = redoStack.pop();
+    if (!saved) return;
+    undoStack.push(snapshot());
+    restore(saved);
+  }
+
   function detailOf(): number | null {
     return state.trail.at(-1) ?? null;
   }
@@ -168,6 +210,8 @@ export function mount(options: MountOptions): Mounted {
     const max = depthInfo().max;
     const next = limit !== null && limit >= max ? null : limit;
     if (next === state.depthLimit || !depthActive()) return;
+    if (depthDrag !== 'recorded') record();
+    if (depthDrag === 'pending') depthDrag = 'recorded';
     state.depthLimit = next;
     state.expanded = new Set();
     keepDrawnSelection();
@@ -227,6 +271,7 @@ export function mount(options: MountOptions): Mounted {
 
   function chooseCanvas(next: CanvasKind): void {
     if (state.canvas === next) return;
+    record();
     state.canvas = next;
     if (detailOf() === null) keepDrawnSelection();
     render();
@@ -322,6 +367,7 @@ export function mount(options: MountOptions): Mounted {
 
   function drillInto(index: number): void {
     if (graphOf(state.doc)[index] === undefined) return;
+    if (detailOf() !== index) record();
     if (state.trail.length === 0) {
       state.savedSelection = state.selected;
       savedView = graph?.view?.() ?? null;
@@ -338,6 +384,7 @@ export function mount(options: MountOptions): Mounted {
 
   function leaveTo(level: number): void {
     if (level >= state.trail.length) return;
+    record();
     state.trail = state.trail.slice(0, Math.max(0, level));
     state.externalId = null;
     const center = detailOf();
@@ -372,6 +419,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function clearFilter(): void {
+    record();
     state.query = '';
     state.type = '';
     const search = options.root.querySelector('input[data-role="search"]');
@@ -380,6 +428,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function chooseType(type: string): void {
+    record();
     state.type = state.type === type ? '' : type;
     render();
   }
@@ -421,6 +470,8 @@ export function mount(options: MountOptions): Mounted {
     writeText('[data-role="about"]', `${text(current, 'about')} ${text(current, 'aboutBody')}`);
     writeText('[data-role="side-toggle-label"]', text(current, 'sidePanel'));
     writeText('button[data-role="graph-back"]', text(current, 'back'));
+    writeText('button[data-role="undo"]', text(current, 'undo'));
+    writeText('button[data-role="redo"]', text(current, 'redo'));
     writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, 'shortcutsBody')}`);
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) {
@@ -458,6 +509,10 @@ export function mount(options: MountOptions): Mounted {
     writeText('[data-role="bulk-status"]', bulkText);
     const back = options.root.querySelector('button[data-role="graph-back"]');
     if (back instanceof HTMLButtonElement) back.hidden = state.trail.length === 0;
+    const undoButton = options.root.querySelector('button[data-role="undo"]');
+    if (undoButton instanceof HTMLButtonElement) undoButton.disabled = undoStack.length === 0;
+    const redoButton = options.root.querySelector('button[data-role="redo"]');
+    if (redoButton instanceof HTMLButtonElement) redoButton.disabled = redoStack.length === 0;
     const sideToggle = options.root.querySelector('input[data-role="side-toggle"]');
     if (sideToggle instanceof HTMLInputElement) sideToggle.checked = state.side;
     const boxSelect = options.root.querySelector('input[data-role="box-select"]');
@@ -491,6 +546,8 @@ export function mount(options: MountOptions): Mounted {
       backHidden: state.trail.length === 0,
       side: sideShown(),
       sideOn: state.side,
+      undoDisabled: undoStack.length === 0,
+      redoDisabled: redoStack.length === 0,
       bulkStatus: bulkText,
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
@@ -538,6 +595,20 @@ export function mount(options: MountOptions): Mounted {
     }
   }
 
+  function removeSelected(): void {
+    if (state.selected === null) return;
+    if (!allowEdit()) return;
+    const message = confirmText(state.doc, state.selected, state.lang);
+    if (!ask(message)) return;
+    edited(removeElement(state.doc, state.selected));
+    state.selected = null;
+    state.picked = [];
+    state.externalId = null;
+    state.popup = false;
+    dropTrail();
+    render();
+  }
+
   function emptyReason(elements: GraphElements): EmptyReason | null {
     if (graphOf(state.doc).length === 0) return { kind: 'document' };
     if (elements.nodes.length > 0 || detailOf() !== null) return null;
@@ -546,6 +617,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function edited(next: SpdxDocument): void {
+    if (next !== state.doc) record();
     state.doc = next;
     state.bulkReport = null;
     noteDirty();
@@ -595,7 +667,7 @@ export function mount(options: MountOptions): Mounted {
     renderEmpty(shell.emptyHost, emptyReason(elements), current, clearFilter);
     drawGraph(shell.graphHost, elements, layoutName);
     const badge = state.selected === null ? 0 : elements.nodes.find((node) => node.data.index === state.selected)?.data.badge ?? 0;
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge };
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge, mode: state.mode };
     if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, badge, current, {
       close() {
         state.popup = false;
@@ -609,6 +681,7 @@ export function mount(options: MountOptions): Mounted {
         bus.page('table');
       },
       expand(index) {
+        record();
         state.expanded = new Set([...state.expanded, `n${index}`]);
         render();
       },
@@ -625,7 +698,7 @@ export function mount(options: MountOptions): Mounted {
     });
     popupKey = paneKey;
     const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null, badge: 0 };
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, state.mode === 'edit', {
       set(key, value) {
         if (state.selected === null) return;
         if (!allowEdit()) {
@@ -643,24 +716,17 @@ export function mount(options: MountOptions): Mounted {
         render();
       },
       removeObject() {
-        if (state.selected === null) return;
-        if (!allowEdit()) return;
-        const message = confirmText(state.doc, state.selected, state.lang);
-        if (!ask(message)) return;
-        edited(removeElement(state.doc, state.selected));
-        state.selected = null;
-        state.picked = [];
-        state.externalId = null;
-        state.popup = false;
-        dropTrail();
-        render();
+        removeSelected();
+      },
+      attempt() {
+        allowEdit();
       },
       drill() {
         if (state.selected !== null) drillInto(state.selected);
       },
     });
     inspectorKey = inspectorPane;
-    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0 };
+    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, mode: 'view' };
     if (!samePane(validationKey, validationPane)) {
       renderValidation(shell.validation, validateDocument(state.doc), current, select);
     }
@@ -675,10 +741,20 @@ export function mount(options: MountOptions): Mounted {
     api.typeHost.append(typeFilter);
     typeFilter.addEventListener('change', () => {
       if (!typeFilter) return;
+      record();
       state.type = typeFilter.value;
       render();
     });
-    depthControl = createDepthControl(api.depthHost, { set: setDepth, step: stepDepth });
+    depthControl = createDepthControl(api.depthHost, {
+      set: setDepth,
+      step: stepDepth,
+      begin() {
+        depthDrag = 'pending';
+      },
+      end() {
+        depthDrag = 'idle';
+      },
+    });
     if (!liveTable) {
       const built = buildPlainTable(api.tableHost, toggleSort);
       headRow = built.head;
@@ -711,8 +787,22 @@ export function mount(options: MountOptions): Mounted {
     });
     api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog);
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !state.popup) return;
       if (elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open) return;
+      const typing = isTextTarget(event.target);
+      const command = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (command && !typing && (key === 'z' || key === 'y')) {
+        event.preventDefault();
+        if (key === 'y' || event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && state.selected !== null) {
+        event.preventDefault();
+        removeSelected();
+        return;
+      }
+      if (event.key !== 'Escape' || !state.popup) return;
       state.popup = false;
       state.externalId = null;
       render();
@@ -731,18 +821,18 @@ export function mount(options: MountOptions): Mounted {
       const delay = options.searchDelay ?? SEARCH_DELAY;
       if (searchTimer !== null) clearTimeout(searchTimer);
       searchTimer = null;
-      if (delay <= 0) {
-        state.query = value;
-        render();
-        return;
-      }
-      searchTimer = setTimeout(() => {
+      const apply = (): void => {
         searchTimer = null;
+        if (value === state.query) return;
+        record();
         state.query = value;
         render();
-      }, delay);
+      };
+      if (delay <= 0) apply();
+      else searchTimer = setTimeout(apply, delay);
     },
     layout(value) {
+      if (value !== state.layout) record();
       state.layout = value;
       render();
     },
@@ -809,6 +899,8 @@ export function mount(options: MountOptions): Mounted {
       state.side = value;
       render();
     },
+    undo,
+    redo,
     zoom(kind) {
       graph?.zoom?.(kind);
     },
@@ -864,6 +956,7 @@ interface InspectorHandlers {
   set(key: string, value: Json): void;
   removeKey(key: string): void;
   removeObject(): void;
+  attempt(): void;
   drill(): void;
 }
 
@@ -1000,6 +1093,7 @@ interface PaneKey {
   popup: boolean;
   externalId: string | null;
   badge: number;
+  mode: InteractionMode;
 }
 
 function samePane(left: PaneKey | null, right: PaneKey): boolean {
@@ -1009,7 +1103,8 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
     && left.lang === right.lang
     && left.popup === right.popup
     && left.externalId === right.externalId
-    && left.badge === right.badge;
+    && left.badge === right.badge
+    && left.mode === right.mode;
 }
 
 function fileStem(title: string): string {
@@ -1183,9 +1278,11 @@ function renderInspector(
   doc: SpdxDocument,
   index: number | null,
   lang: Lang,
+  editable: boolean,
   handlers: InspectorHandlers,
 ): void {
   clear(section);
+  section.dataset['editable'] = editable ? 'true' : 'false';
   const owner = section.ownerDocument;
   const heading = el(owner, 'h2', { text: text(lang, 'details') });
   section.append(heading);
@@ -1209,7 +1306,9 @@ function renderInspector(
     if (value === undefined) continue;
     const row = el(owner, 'div', { className: 'property' });
     row.append(el(owner, 'label', { text: key }));
-    row.append(editorFor(owner, key, value, lang, (next) => handlers.set(key, next)));
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next));
+    if (!editable) lockEditor(editor, handlers.attempt);
+    row.append(editor);
     if (!PROTECTED.has(key)) {
       const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;
@@ -1223,6 +1322,35 @@ function renderInspector(
   removeObject.dataset['role'] = 'delete-object';
   removeObject.addEventListener('click', () => handlers.removeObject());
   section.append(removeObject);
+}
+
+function lockEditor(editor: HTMLElement, onAttempt: () => void): void {
+  const fields = editor.matches('input, textarea') ? [editor] : [...editor.querySelectorAll<HTMLElement>('input, textarea')];
+  for (const field of fields) {
+    field.setAttribute('readonly', '');
+    field.setAttribute('aria-readonly', 'true');
+    field.addEventListener('beforeinput', (event) => {
+      event.preventDefault();
+      onAttempt();
+    });
+    field.addEventListener('keydown', (event: Event) => {
+      if (!('key' in event) || typeof event.key !== 'string') return;
+      const command = ('ctrlKey' in event && event.ctrlKey === true) || ('metaKey' in event && event.metaKey === true);
+      if ((event.key.length === 1 && !command) || event.key === 'Backspace' || event.key === 'Delete') onAttempt();
+    });
+    if (field.getAttribute('type') === 'checkbox') {
+      field.addEventListener('click', (event) => {
+        event.preventDefault();
+        onAttempt();
+      });
+    }
+  }
+}
+
+function isTextTarget(target: EventTarget | null): boolean {
+  if (!target || !('tagName' in target) || typeof target.tagName !== 'string') return false;
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
+  return 'isContentEditable' in target && target.isContentEditable === true;
 }
 
 function editorFor(

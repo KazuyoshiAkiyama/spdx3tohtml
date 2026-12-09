@@ -22,6 +22,8 @@ const counts = ref('');
 const backHidden = ref(true);
 const side = ref(false);
 const sideOn = ref(false);
+const undoDisabled = ref(true);
+const redoDisabled = ref(true);
 const bulkStatus = ref('');
 const boxSelect = ref(false);
 const bulkDisabled = ref(true);
@@ -94,6 +96,8 @@ function patch(next: ShellPatch): void {
   backHidden.value = next.backHidden;
   side.value = next.side;
   sideOn.value = next.sideOn;
+  undoDisabled.value = next.undoDisabled;
+  redoDisabled.value = next.redoDisabled;
   bulkStatus.value = next.bulkStatus;
   boxSelect.value = next.boxSelect;
   bulkDisabled.value = next.bulkDisabled;
@@ -154,11 +158,15 @@ onMounted(() => {
         <button type="button" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="chooseMode('view')">{{ t('modeView') }}</button>
         <button type="button" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="chooseMode('edit')">{{ t('modeEdit') }}</button>
       </div>
+      <div class="view-switch" data-role="history">
+        <button type="button" data-role="undo" :disabled="undoDisabled" @click="props.bus.undo()">{{ t('undo') }}</button>
+        <button type="button" data-role="redo" :disabled="redoDisabled" @click="props.bus.redo()">{{ t('redo') }}</button>
+      </div>
       <button type="button" class="primary" data-role="save-json" @click="props.bus.saveJson()">{{ t('saveJson') }}</button>
       <button type="button" class="action" data-role="save-html" @click="props.bus.saveHtml()">{{ t('saveHtml') }}</button>
       <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
-      <button type="button" class="action" data-role="open-element" @click="props.bus.openElement()">{{ t('openElement') }}</button>
-      <button type="button" class="action" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
+      <button type="button" class="action edit-only" data-role="open-element" @click="props.bus.openElement()">{{ t('openElement') }}</button>
+      <button type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
     </header>
     <div class="menu-panel" data-role="menu-panel" :hidden="!menuOpen">
       <Island ref="typeIsland" class="type-host" />
@@ -192,11 +200,11 @@ onMounted(() => {
             <button type="button" data-role="zoom-out" @click="props.bus.zoom('out')">{{ t('zoomOut') }}</button>
             <button type="button" data-role="zoom-fit" @click="props.bus.zoom('fit')">{{ t('zoomFit') }}</button>
           </div>
-          <label class="check">
+          <label class="check edit-only">
             <input data-role="box-select" type="checkbox" :checked="boxSelect" @change="onBoxSelect">
             <span data-role="box-select-label">{{ t('boxSelect') }}</span>
           </label>
-          <button type="button" class="action" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
+          <button type="button" class="action edit-only" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
           <p class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
         </div>
         <div class="graph-stage">
