@@ -1,0 +1,57 @@
+# Page shell, validation, and saving
+
+The generated page opens on the table in View mode. Its header switches between the Table and Graph pages, searches, switches between View and Edit, and saves. A details panel holds the inspector and the validation lists. Save JSON-LD downloads the edited document, and Save HTML downloads the whole page with that document inside.
+
+## Sub-features
+
+- `shell-start` opens on the Table page, on the Packages tab, in View mode, in the language of `<html lang>`.
+- `shell-pages` switches between Table and Graph and keeps the selection. The graph is drawn when its page is first shown.
+- `shell-menu` holds the type filter, the layout, the language buttons, the switch for the details panel, About, and Shortcuts.
+- `shell-lang` switches every label between English and Japanese and leaves the document unchanged.
+- `shell-panel` shows the details panel along the bottom on the Table page. On the Graph page it is a side column, shown in Edit mode or when the Menu switch is on. Below 720 pixels of width it sits under the page.
+- `shell-search` filters 200 milliseconds after the last keystroke, by a case-insensitive partial match on string, number, and boolean properties.
+- `validation-schema` lists what the bundled SPDX 3.0.1 JSON Schema rejects. A row that names `/@graph/<n>` selects that object.
+- `validation-model` lists, under its own heading, each element that lacks a property the SPDX 3.0.1 model makes mandatory for its class, or holds more values than the model allows. A row selects its element. A document with no such element shows one line that says so.
+- `validation-nonblocking` lets a document with issues in either list be edited and saved.
+- `save-json` downloads `<stem>.json`: the document as JSON indented by two spaces, with the root keys, the `@graph` order, and unknown properties kept.
+- `save-html` downloads `<stem>.html`: the same page with the current document embedded, opening in the language that was on screen.
+- `save-stem` derives the file name from the page title: characters outside letters, digits, `.`, `_`, and `-` become `-`, the result is cut to 80 characters, and an empty result becomes `spdx3tohtml`.
+- `save-unsaved` shows the unsaved mark while the document differs from the one last saved. Either save clears it, and so does an Undo back to the saved document.
+
+## How to get to it (user POV)
+
+- Open the generated HTML file in a browser.
+- Use the header: Menu, Table, Graph, the search field, View, Edit, Undo, Redo, Save JSON-LD, Save HTML.
+- Read the validation lists in the details panel, below the inspector on the Graph page and beside it on the Table page.
+
+## Driving it with Playwright
+
+Preconditions:
+
+- `.claude/skills/verify/doctor.sh` exits 0.
+- `VERIFY_DIR/titled.html` was written by `node dist/cli.js fixtures/example13.spdx3.json -o "$VERIFY_DIR/titled.html" -t "My SBOM/v1"`.
+- The page is freshly loaded in Chromium at 1280 by 800.
+
+Handles: `.shell[data-page]`, `.shell[data-mode]`, `.shell[data-side=on|off]`, `#side`, `#inspector`, `#validation`, and the `data-role` values `menu`, `page-table`, `page-graph`, `search`, `mode-view`, `mode-edit`, `undo`, `redo`, `save-json`, `save-html`, `unsaved`, `side-toggle`, `lang` (with `button[data-lang=en|ja]`), `schema-issues`, `issue`, `model-issues`, `model-issue`.
+
+- **Start.** Load the file. `.shell` has `data-page="table"` and `data-mode="view"`, and `#side` lies below the grid.
+- **Validation lists.** Read `#validation`. It holds exactly one `[data-role="schema-issues"]` and one `[data-role="model-issues"]`. On `rich.html` and `agl.html` neither holds a button.
+- **Model issue appears and selects.** In Edit mode select a package row, remove its `name` with the remove button of that property, and read `#validation`. One `button[data-role="model-issue"]` names the class, the identifier, and `name`. Click it: the inspector shows that package. Undo restores the name and the button disappears.
+- **Unsaved mark.** In Edit mode change `#inspector textarea[data-key="name"]` and leave the field. `[data-role="unsaved"]` is visible. Click `[data-role="undo"]`: it is hidden. Click `[data-role="redo"]`: it is visible again.
+- **Language.** Click `[data-role="menu"]`, then `[data-role="lang"] button[data-lang="ja"]`. `<html lang>` is `ja`, the labels are Japanese, and `#spdx-data` is unchanged.
+- **Save JSON-LD.** Wait for the download event and click `[data-role="save-json"]`. The suggested file name is `My-SBOM-v1.json`, the file parses as JSON with the edited name in `@graph`, and the unsaved mark is hidden.
+- **Save HTML.** Wait for the download event and click `[data-role="save-html"]`. The file name is `My-SBOM-v1.html`. Open the downloaded file: it starts on the Table page, in Japanese, and `#spdx-data` holds the edited name.
+- **Details panel on the graph.** In View mode click `[data-role="page-graph"]`. `.shell` has `data-side="off"`. Open Menu and check `[data-role="side-toggle"]`: it becomes `on`.
+- **Narrow screen.** Repeat the start at 390 by 844. `#side` sits under the page.
+
+`scripts/browser-smoke.mjs` checks the two validation lists, the start page, and the layout of the open inspector at both viewports. `test/view.test.ts`, `test/review-view.test.ts`, `test/history.test.ts`, `test/validate.test.ts`, and `test/conformance.test.ts` cover the logic in Node.
+
+## Gotchas
+
+- Save JSON-LD writes a `.json` name, not `.jsonld`.
+- A number written as `1.0` in the input is saved as `1`. That is JSON, not a lost edit.
+- The buttons show icons. Their names are in `title` and `aria-label`, and they follow the language, so select by `data-role`.
+- The two validation lists never repeat each other: a property that the schema already requires is reported only in the schema list.
+- The model list judges cardinality, not content. A created element carries placeholders such as `TODO`, and it raises no issue.
+- The messages of the schema list are the validator's English text in both languages.
+- A document from another tool can raise many model issues, one button each. That is the purpose of the list.

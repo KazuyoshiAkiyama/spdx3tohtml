@@ -1,0 +1,53 @@
+# Graph page: views, depth, fog, and drill-down
+
+The Graph page draws the document as a hierarchy that flows from the SpdxDocument at the top left. A user zooms and pans, limits the depth, expands a collapsed node, selects a node to read its property card, and drills down into one element and its neighbors.
+
+## Sub-features
+
+- `graph-views` offers Human, where a relationship is an edge, and Graph, where every element is a node, each Relationship included.
+- `graph-layout` offers the hierarchy and the radial layout from Menu. The layout owns every position, so a node cannot be dragged.
+- `graph-zoom` zooms with the wheel and with the In, Out, and Fit buttons, and pans with a drag of the background.
+- `graph-edges` draws no text on an edge. The color names the relationship type, and a provenance edge is dashed.
+- `graph-legend` lists the drawn types with shape, color, and count, and the relationship colors of the view. Clicking a type sets the type filter, and clicking it again clears the filter.
+- `graph-card` opens a property card for the selected node: name, type, core fields, and relationship counts, with Expand, Drill down, Show in table, Edit, and Close.
+- `depth-limit` hides the nodes below the chosen depth. The nearest drawn ancestor carries a `+N` badge that counts them.
+- `depth-fog` draws up to two depths just below the limit as faded ghosts without labels, which cannot be selected.
+- `depth-input` sets the depth by a click on a step, the arrow keys, Home, and End in whole steps; by a drag; by the wheel over the control in quarter steps; and by Alt with the wheel over the canvas in whole steps.
+- `depth-expand` draws up to 100 hidden children of a node from Expand in its card and offers the rest again.
+- `graph-drill` replaces the graph with one element and its neighbors, at most 50 on each side, and adds a step to the trail. Back or a trail step returns to the previous graph with its camera and selection.
+- `graph-scope` shows a chip for the package that the table scoped the graph to. The chip clears the scope.
+- `graph-filter` shows, under a search or a type filter, the matches and both ends of each edge that touches one. The depth control is disabled then, and also in the Graph view and in drill-down.
+
+## How to get to it (user POV)
+
+- Choose Graph in the header.
+- Click a package name in the Packages tab, or Open graph in a row menu, to arrive with that package as the scope.
+- Choose Show in graph in the row menu of another tab.
+
+## Driving it with Playwright
+
+Preconditions:
+
+- `.claude/skills/verify/doctor.sh` exits 0.
+- `VERIFY_DIR/agl.html` is freshly loaded in Chromium at 1280 by 800, and `[data-role="page-graph"]` was clicked. A `canvas` appears within 15 seconds.
+
+Handles: `[data-role="view-human"]`, `[data-role="view-graph"]`, `[data-role="layout"]`, `[data-role="zoom-in"]`, `[data-role="zoom-out"]`, `[data-role="zoom-fit"]`, `[data-role="counts"]`, `[data-role="depth"]` with `role="slider"`, `aria-valuetext`, and `aria-disabled`, `[data-role="depth-step"][data-step=<n>]`, `[data-role="legend"]`, `[data-role="legend-type"][data-node-type=<type>]`, `[data-role="graph-popup"]` with `popup-title`, `popup-type`, `popup-expand`, `drill-down`, `popup-table`, `popup-edit`, `popup-close`, `[data-role="graph-back"]`, `[data-role="trail"]`, and `#graph-pane [data-role="scope-chip"]`. The nodes are drawn on a canvas and have no DOM element. The `#graph` element carries two functions for a harness: `labelBoxes()` returns the label boxes that are drawn, with their positions, and `edgeLabels()` returns `{ rendered, labelled }`.
+
+- **The whole recipe in one command.** Run `node scripts/browser-smoke.mjs "$VERIFY_DIR/agl.html" "$VERIFY_DIR/smoke"`. Its `labels` check zooms in both views and fails on overlapping labels, its `toolbar` check finds the view and zoom buttons, and its `tablePage` check ends with a jump to a scoped graph. It ends with `SMOKE OK`.
+- **No text on an edge.** Evaluate `document.getElementById('graph').edgeLabels()`. It returns `rendered: false` and `labelled: 0`.
+- **Depth.** Read the number of nodes from `[data-role="counts"]`. Click `[data-role="depth-step"][data-step="1"]`. The node count is smaller, and `aria-valuetext` of `[data-role="depth"]` names depth 1. Click the last step: the count is back.
+- **Views.** Click `[data-role="view-graph"]`. The node count rises, because each Relationship is a node, and `[data-role="depth"]` has `aria-disabled="true"`. Click `[data-role="view-human"]`.
+- **Card and drill-down.** Take a box from `labelBoxes()`, which has `id`, `left`, `top`, `right`, and `bottom` in pixels of the `#graph` element, and click the middle of its width about 10 pixels above its `top`, where its node is. `[data-role="graph-popup"]` opens with the name in `popup-title`. Click `[data-role="drill-down"]`: `[data-role="graph-back"]` is visible. Click it: the previous node count is back.
+- **Legend filter.** Click a `[data-role="legend-type"]`. The node count falls to the matches and their neighbors. Click it again: the count is back.
+
+`test/graph.test.ts`, `test/depth.test.ts`, `test/labels.test.ts`, and `test/view.test.ts` cover the elements passed to the renderer, the depth rules, and the label choice in Node, with a stand-in for the renderer.
+
+## Gotchas
+
+- The renderer is Sigma.js on WebGL. A headless browser without WebGL shows the notice that the graph cannot be drawn, and the table, the inspector, validation, and saving keep working. That notice on a normal browser is a failure.
+- The graph is drawn when its page is first shown, so wait for the canvas after the first switch.
+- A node has no DOM element. Reach it through `labelBoxes()` or through the table: select a row and choose Show in graph.
+- A fog ghost looks like a node and does not answer a click.
+- Moving the depth clears what Expand drew. Setting a scope resets the depth and the expansions.
+- Above 2,000 nodes the hierarchy places each depth in one column, so a large document looks different from the samples.
+- On a screen narrower than 720 pixels the property card is a sheet at the bottom of the graph.
