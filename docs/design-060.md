@@ -44,7 +44,7 @@ A custom shape is a GLSL function of the form `float sdf_name(vec2 uv, float siz
 
 An edge keeps the color of its relationship type and ends in an arrow. A provenance edge is dashed and a property edge is dotted, as before. Both come from one dashed layer whose dash and gap lengths are edge attributes, so a solid edge is the same layer with a gap of zero. Two relationships between one pair of nodes are drawn as curves that spread apart, which keeps a declared license and a concluded license distinguishable.
 
-Edge labels are drawn only for the selected edge and for the edges that touch the selected node.
+An edge carries no text. The round first drew a label on the selected edge and on the edges of the selected node, and a later fix removed those labels: the color names the type, the legend lists the colors, and the inspector shows the type of a selected edge.
 
 ### Sizes and the camera
 
@@ -110,7 +110,7 @@ The label box follows Sigma's placement: below the node, centered, 5 pixels from
 
 The binding exposes the boxes it drew as `labelBoxes()` on the graph container. The browser smoke reads them, zooms with the wheel in both views and on both viewports, and fails if two boxes overlap at any step. The unit tests check the choice directly: for a dense column at nine zoom levels the drawn set is free of collisions.
 
-Three things are not covered. An edge label is drawn only for a selected edge or the edges of the selected node, and those labels can still cross each other or a node label. A label can run under the legend, the depth control, or the property card, which are drawn above the canvas. A label is centered under its node, so the label of a node at the left edge of the fitted graph can be cut by the edge of the stage.
+Two things are not covered. A label can run under the legend, the depth control, or the property card, which are drawn above the canvas. A label is centered under its node, so the label of a node at the left edge of the fitted graph can be cut by the edge of the stage.
 
 The pure graph view keeps degree as the size cue and makes every label eligible. The detail graph does the same.
 
@@ -152,11 +152,11 @@ The wheel changes the depth in two places. Over the control, each wheel notch mo
 
 ## Page layout
 
-The graph page is the first screen. Its stage fills the viewport under the header, and the fitted graph, the legend, the counts, and the search field are visible before any interaction.
+The graph page was the first screen in this round. Since round 070 the page opens on the table, as `docs/design-070.md` says, and the rest of this section still describes the graph page. Its stage fills the viewport under the header, and the fitted graph, the legend, the counts, and the search field are visible before any interaction.
 
 ```text
 +--------------------------------------------------------------------+
-| Menu | title | Graph Table | search | View Edit | Undo Redo | Save  |
+| Menu | title | Table Graph | search | View Edit | Undo Redo | Save  |
 +--------------------------------------------------------------------+
 | counts, showing X of Y | trail | Human Graph | zoom | box select     |
 +----+-----------------------------------------------+---------------+
@@ -170,9 +170,9 @@ The graph page is the first screen. Its stage fills the viewport under the heade
 
 ### Navigation
 
-The header holds the primary controls, and each is visible on every page: the Graph and Table segmented control, the search field, the View and Edit segmented control, Undo and Redo, Save JSON-LD, and Save HTML. An unsaved mark sits beside the save buttons in both modes.
+The header holds the primary controls, and each is visible on every page: the Table and Graph segmented control, the search field, the View and Edit segmented control, Undo and Redo, Save JSON-LD, and Save HTML. An unsaved mark sits beside the save buttons in both modes.
 
-Menu is the first control of the header and carries the word "Menu". It holds only secondary items: the type filter, the layout, the language, the validation list toggle, About, and Shortcuts. No primary function is reachable only through Menu.
+Menu is the first control of the header and carries the word "Menu". It holds only secondary items: the type filter, the layout, the language, the switch for the details panel, which holds the inspector and the validation lists, About, and Shortcuts. No primary function is reachable only through Menu.
 
 The Human and Graph switch, the zoom buttons, and Box select stay in the graph toolbar, because they act on the canvas.
 
@@ -246,7 +246,7 @@ A created element is schema-valid before the user fills it in. Besides a new `sp
 | IRI | `urn:spdx:spdx3tohtml:todo` |
 | Number | The schema minimum, or 0 |
 | Boolean | `false` |
-| Enumeration | `noAssertion`, `none`, or `other` when the enumeration has one of them, and its first value otherwise |
+| Enumeration | `noAssertion`, `none`, or `other` when the enumeration has one of them, and its first value otherwise. `security_decisionType` has none of them and starts as `track` |
 | Reference to an element | The selected element when it is of the wanted class. Otherwise a named individual when the wanted class has one, and `urn:spdx:spdx3tohtml:todo` when it has none. |
 
 The rule for a reference makes the common case one click: with a package selected, clicking `Annotation` creates an annotation whose `subject` is that package. A license set, which needs two members, gets the two license individuals, because two equal members would collapse into one in JSON-LD.
@@ -264,7 +264,7 @@ A relationship is created by connecting two nodes, in either of two ways that sh
 
 While a connection is pending, the page finds the node nearest the pointer from its own geometry and asks `legalRelationshipTypes` which types may run from the source to that target. A target with a legal type gets a green ring. A target with none gets a red ring and the text "Cannot connect".
 
-On release over a legal target, the result depends on the number of legal types. One type creates the relationship. Several types open a chooser at the drop point, which lists them with the common ones first and has a filter field.
+On release over a legal target, the result depends on the number of legal types. One type of the plain `Relationship` class creates the relationship. Several types open a chooser at the drop point, which lists them with the common ones first and has a filter field.
 
 The chooser also has a class field, which starts on `Relationship`. It lists every relationship class that is legal for the pair. `LifecycleScopedRelationship` takes any type that `Relationship` takes. Each assessment class takes one type, which the specification fixes: the four VEX classes take `affects`, `doesNotAffect`, `fixedIn`, and `underInvestigationFor`, and the CVSS, EPSS, exploit-catalog, and SSVC classes take `hasAssessmentFor`. Those types run from a `security_Vulnerability`, so the assessment classes appear only when the source is one. Choosing a class narrows the type list to the types of that class. The created relationship carries the required properties of its class with the placeholders of the palette, so a CVSS assessment starts with score 0 and severity `none`. Release over an illegal target, or over the background, creates nothing. Escape cancels a pending connection.
 

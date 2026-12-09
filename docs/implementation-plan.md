@@ -2,11 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
+> **Status.** This plan records each round as it was built, in order. A later round replaces parts of an earlier one, and the task text of the earlier round is not rewritten. `docs/spec.md` describes the page as it is now. The larger replacements are these: Sigma.js replaced Cytoscape.js and the Boxes mode was withdrawn (`docs/design-060.md`), the page opens on the table and the table has six tabs (`docs/design-070.md`), a delete cascades to relationships, undo and redo exist, an edge carries no text, and the model conformance check stands beside the schema validation (`docs/design-conformance.md`).
+
 **Goal:** Ship the initial release of the `spdx3tohtml` command, which turns SPDX 3 JSON-LD into one self-contained HTML file that can browse and edit the graph, the table, and the detail inspector, validate with JSON Schema, and write JSON-LD again.
 
-**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. Vite makes a browser IIFE of the application and one CSS file. esbuild makes the command. The command embeds both assets with the input JSON in one HTML file. The page shell is Vue, compiled ahead of time so the bundle does not include the template compiler. Cytoscape.js draws the graph. Tabulator draws the table in a browser. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
+**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. Vite makes a browser IIFE of the application and one CSS file. esbuild makes the command. The command embeds both assets with the input JSON in one HTML file. The page shell is Vue, compiled ahead of time so the bundle does not include the template compiler. Sigma.js draws the graph on a graphology graph, with dagre for the hierarchy positions. Tabulator draws the table in a browser. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
 
-**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, Vite, esbuild, Vue 3 runtime, Cytoscape.js, Tabulator, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
+**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, Vite, esbuild, Vue 3 runtime, Sigma.js, graphology, dagre, Tabulator, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
 
 **Spec:** `docs/spec.md` (the plan is `docs/plan.md`)
 
@@ -41,7 +43,7 @@
 - `src/model/edit.ts` changes and deletes a property, adds an Element or a Relationship, assigns one relationship to many elements, and deletes an object.
 - `src/model/query.ts` searches, limits by type, orders the table, and builds the filtered graph.
 - `src/model/validate.ts` validates with Ajv and lists `relationshipType` values.
-- `src/model/presentation.ts` colors nodes, chooses a node shape and size, converts the document to Cytoscape elements for the human view and the pure graph view, nests `contains` when Boxes are on, colors edges by relationship type, records node degree, formats the property card, collects the one-hop detail graph, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
+- `src/model/presentation.ts` colors nodes, chooses a node shape and size, converts the document to graph elements for the human view and the pure graph view, colors edges by relationship type, records node degree, formats the property card, collects the one-hop detail graph, and counts the Relationship objects that refer to an element. The page turns that count into a sentence.
 - `src/html/escape.ts` and `src/html/page.ts` build the self-contained HTML. `page.ts` also names the `en` and `ja` language values.
 - `src/app/i18n.ts` holds the English catalog and the Japanese catalog of interface strings.
 - `src/cli/args.ts`, `src/cli/serve.ts`, `src/cli/run.ts`, and `src/cli/main.ts` are the command.
@@ -164,15 +166,15 @@ The task exposes these interfaces.
 - The task consumes the model, `renderPage`, and `relationshipTypeValues`.
 - The task produces `mount(options): { getDocument(): SpdxDocument }`. The browser entry is `src/app/main.ts`.
 
-The page opens on the graph. Graph and Table are separate pages, with the inspector beside them. View is the default mode, and Edit is a header control. The table columns are `type`, the identifier, `name`, and `relationshipType`. In a browser those rows are virtual. The layouts are a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`).
+The initial release opened on the graph, with the inspector beside the page and the table columns `type`, the identifier, `name`, and `relationshipType`. Since round 070 the page opens on the table, whose tabs and columns are in `docs/design-070.md`, and the inspector runs along the bottom of the table page. Graph and Table are separate pages. View is the default mode, and Edit is a header control. In a browser those rows are virtual. The layouts are a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`).
 
-A new property is a string unless the person asks to store it as JSON, in which case the value is passed to `JSON.parse`. Invalid JSON does not update that property. `type`, `spdxId`, and `@id` have no delete button. Deletion asks for confirmation, and the page says when a referring Relationship remains.
+A new property is a string unless the person asks to store it as JSON, in which case the value is passed to `JSON.parse`. Invalid JSON does not update that property. `type`, `spdxId`, and `@id` have no delete button. Deletion removes the relationships that would be left without an end and rewrites the others, and it asks for confirmation only when a relationship is touched.
 
 The interface strings live in the English catalog and the Japanese catalog. The page opens in the language given to `mount`, which `src/app/main.ts` reads from the `lang` attribute of the HTML element. A control switches the catalog. The switch does not replace the document. Saving HTML calls `renderPage` again with the CSS and JavaScript read at startup, the serialized document, and the language that is on screen.
 
 - [x] **Step 1: Write a failing test**
 
-Mount the AGL fixture and check that the package name appears in the table, that search reduces the rows, that renaming writes back to the document and keeps the extension keys, and that a validation failure row can select the object. The test replaces the graph attachment and checks how many elements would be passed to Cytoscape.
+Mount the AGL fixture and check that the package name appears in the table, that search reduces the rows, that renaming writes back to the document and keeps the extension keys, and that a validation failure row can select the object. The test replaces the graph attachment and checks how many elements would be passed to the graph renderer.
 
 - [x] **Step 2: Run the test and see it fail**
 
@@ -221,7 +223,7 @@ git commit -m "docs: describe install and CLI usage"
 
 ## Planned, and not built in the initial release
 
-Bulk property edit and undo / redo from Phase 2 are not implemented. Relationship assignment for a selected set is part of 0.3.0. Column reordering, CSV export, copy and paste, and a form made only for External Identifier are not implemented.
+Bulk property edit from Phase 2 is not implemented. Undo and redo were not part of the initial release and were added in round 060. Relationship assignment for a selected set is part of 0.3.0. Column reordering, CSV export, copy and paste, and a form made only for External Identifier are not implemented.
 
 The 2.5-dimensional view, compound filters, N-hop search, SHACL, the full set of reference checks, and a diff of two documents from Phase 3 are not implemented. JSON Schema validation is part of the initial release.
 
@@ -239,7 +241,7 @@ In that version, a `contains` relationship makes the `from` element the parent o
 
 Version 0.3.0 keeps the left-to-right hierarchy and adds a pure graph view beside the human view. The human view draws every element that is not a Relationship as a node, and it draws a Relationship as an edge. The pure graph view draws every element, including each Relationship, as a node, and it draws an unknown endpoint as a terminal that is not a document object. It also draws a `creationInfo` edge from every element that names one. Switching views keeps the document and the selection when that object is still drawn. The mode table and the deviations from the draft names are in `docs/design-030.md`.
 
-Boxes are off until the person turns them on. The human view draws them under either layout. The pure graph view and drill-down leave the graph flat, disable the checkbox, and keep the checked state. A `contains` relationship nests the target under the first container in document order, and a later `contains`, or one that would cycle, stays an edge with the `contains` color. Every other relationship type stays an edge. When the rendered graph has more than 150 nodes, a box with more than eight children starts collapsed, and an edge that touched a hidden child moves onto the box without merging types.
+Round 060 withdrew the Boxes mode that this paragraph describes, and the page has no compound nodes now. Boxes were off until the person turned them on. The human view draws them under either layout. The pure graph view and drill-down leave the graph flat, disable the checkbox, and keep the checked state. A `contains` relationship nests the target under the first container in document order, and a later `contains`, or one that would cycle, stays an edge with the `contains` color. Every other relationship type stays an edge. When the rendered graph has more than 150 nodes, a box with more than eight children starts collapsed, and an edge that touched a hidden child moves onto the box without merging types.
 
 The layout control offers the hierarchy and the radial layout. The page does not offer the organic layout. Each of the 59 SPDX 3.0.1 relationship types has a line color, the map also colors the draft aliases and `generatedFrom`, and a type with no entry uses one neutral color. Provenance edges stay dashed in the type color. A legend lists the relationship types in the current view. Family, tier, and the property-card profile fields are specified in `docs/design-030.md`.
 
@@ -247,7 +249,7 @@ The SpdxDocument element is a node, and the hierarchy places that node at the to
 
 Node shape follows the tier in `docs/design-030.md`. `SpdxDocument`, `software_Package`, and `software_Sbom` are the largest round rectangles, and `software_File` is a rectangle. A license element is a tag. Person, Organization, Tool, and a name ending in Agent are ellipses. `build_Build` is a hexagon.
 
-Within a tier, size still grows with degree. A primary node stays larger than a build, a build stays larger than a file, and a file stays larger than CreationInfo.
+Within a tier, size grew with degree in 0.3.0. Since round 060 the human view sizes a node by its depth, and only the pure graph view and drill-down size it by degree. A primary node stays larger than a build, a build stays larger than a file, and a file stays larger than CreationInfo.
 
 Node labels use a light text background so they stay readable on the dark type colors. Dimmed elements keep that background and hide their labels.
 

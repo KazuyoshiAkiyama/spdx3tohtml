@@ -1,5 +1,7 @@
 # Graph design for 0.3.0
 
+> **Status.** Later rounds replaced parts of this document, and its text is kept as the record of 0.3.0. `docs/design-060.md` withdrew the section "Boxed mode", replaced the sections "Renderer" and "Overlay order", and moved the graph from Cytoscape.js to Sigma.js. `docs/design-070.md` made the table the first screen. An edge no longer carries the relationship type as text in any mode: its color names the type. The sections "Modes", "Popup", "Bulk relationships", and "Edge colors" still hold, except for every mention of Boxes and of edge labels. `docs/spec.md` describes the page as it is now.
+
 spdx3tohtml 0.3.0 has two graph modes, and both of them view and edit one document. The human view is the default. It is the curated reading of the document: the hierarchy, the shapes, the colors, the property card, drill-down, Boxes, and bulk relationships. The pure graph view is the second mode. It draws the document as stored, with no nesting and no omitted element.
 
 A switch keeps the document, the edits, and the selection when that object is still drawn. An external terminal selected in the pure overview is absent from the human overview, so that switch clears the selection and closes the card. An edit made in one mode is in the document, so the other mode shows it. Search and the type filter apply in both modes. A match keeps the matched elements and both ends of each Relationship that touches a match, and the pure view also keeps that Relationship element.

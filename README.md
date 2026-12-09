@@ -13,10 +13,10 @@ So spdx3tohtml wraps the SPDX 3 document in HTML instead. It is a command that t
 
 - The page opens on a **table of the packages**, each row rolling up what is attached to the package: supplier, declared and concluded license, package URL, CPE, notice text, hashes, file count, and direct dependencies. Five more tabs — Files, Licenses, Relationships, Document, Other — hold the rest of the document.
 - The **graph** shows the same document as a hierarchy flowing from the top left. Clicking a package name in the table opens the graph scoped to that package.
-- **Editing**: search, filter by type or by column, change a property, create an element of any instantiable class of the major profiles (Core, Software, Simple Licensing, Expanded Licensing, AI, Dataset, Build, Security), add relationships — including one relationship assigned to many selected elements at once — and delete objects. Undo and Redo cover edits and view changes.
+- **Editing**: search, filter by type or by column, change a property, create an element of the instantiable classes of the major profiles (Core, Software, Simple Licensing, Expanded Licensing, AI, Dataset, Build, Security), add relationships — including one relationship assigned to many selected elements at once — and delete objects. Undo and Redo cover edits and view changes.
 - The controls are in English or Japanese, switchable in the page. The switch changes only the controls, never the document.
 
-The command reads SPDX 3 JSON-LD whose `@graph` is an array. Unknown properties and extension-profile keys are kept as they are. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool; a document that does not match the schema can still be saved. SHACL validation, license analysis, and vulnerability analysis are outside this version.
+The command reads SPDX 3 JSON-LD whose `@graph` is an array. Unknown properties and extension-profile keys are kept as they are. Validation uses the SPDX 3.0.1 JSON Schema shipped with the tool. The SPDX 3.0.1 model is stricter than that schema: a class can make a property that it inherits mandatory, such as the name of a package or the primary purpose of an AI package. The page lists the elements that lack such a property under Model conformance, apart from the schema result. Neither list blocks saving, so a document that fails either check can still be saved. SHACL validation, license analysis, and vulnerability analysis are outside this version.
 
 ## Install
 
@@ -47,7 +47,7 @@ Pass an input file and the command writes an HTML file in the current directory,
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with an `.html` suffix |
+| `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory |
 | `-t, --title <text>` | Title of the generated page. | `spdx3tohtml` |
 | `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
 | `--serve` | Serve the HTML on `127.0.0.1` only, and print the URL as one line on standard output. Cannot be combined with `-o -`. | Off |
@@ -61,7 +61,7 @@ Pass an input file and the command writes an HTML file in the current directory,
 | --- | --- |
 | 0 | Success |
 | 1 | The arguments are wrong |
-| 2 | The input is wrong — not JSON, or `@graph` is not an array. No HTML is produced |
+| 2 | The input is wrong — it cannot be read, it is not JSON, or `@graph` is not an array of objects. No HTML is produced |
 | 3 | Writing or serving failed |
 
 ### The generated page
@@ -69,7 +69,7 @@ Pass an input file and the command writes an HTML file in the current directory,
 **Table page** (the page the file opens on)
 
 - Six tabs — Packages, Files, Licenses, Relationships, Document, Other — each showing its row count. Every object of the document is in exactly one tab.
-- A Files row names the package that owns the file. A cell whose content does not fit on one line, such as the notice text, opens its full content in a popup.
+- A Files row names the package that owns the file. A notice cell and a hashes cell hold one line and open every value in full in a popup. Any other long cell is cut short and shows its full text as a tooltip.
 - Click a column heading to sort by it. The funnel button of a heading, or a right click on the heading, opens that column's filter: a text the cell must contain, plus the distinct values of the column, each with a count and a checkbox. Filters of several columns combine, a filtered heading is marked, and one control above the grid clears them all.
 - The inspector along the bottom shows the element of the selected row. A string, a number, or a boolean is edited directly; an array or an object is edited as JSON, and while that JSON is invalid the property is left unchanged.
 - Click a package name to open its graph. The "…" button of a row, a right click, or a long press opens a menu with the same jump, and with a scope that narrows the Files and Relationships tabs to that package. A chip names the active scope and clears it.
@@ -78,14 +78,14 @@ Pass an input file and the command writes an HTML file in the current directory,
 
 - Two views: Human, the readable view, and Graph, which draws every element — including each Relationship — as a node. The layout starts as a hierarchy and can switch to radial. The wheel zooms, dragging the background pans; the layout places every node, so a node cannot be dragged.
 - An edge carries no text: its color names the relationship type, the legend lists the colors, and the inspector shows the type of a selected edge. Node shapes separate the kinds at a glance: the SpdxDocument, a package, and an SBOM are the largest round rectangles; a file is a rectangle, a license element a tag, an agent an ellipse, a build a hexagon, CreationInfo the smallest diamond.
-- Selecting a node opens a property card with its name, type, core fields, and relationship counts. Drill-down replaces the graph with that element's neighbors; Back returns to the previous layout. A drag box-selects several nodes, and Relate adds one relationship from each of them to a chosen target.
+- Selecting a node opens a property card with its name, type, core fields, and relationship counts. Drill-down replaces the graph with that element's neighbors; Back returns to the previous layout. In Edit, with Box select turned on, a drag selects several nodes, and Relate adds one relationship from each of them to a chosen target.
 
 **View and Edit modes**
 
 - The page starts in View. An edit attempted in View asks for a switch to Edit and does not change the document. The header shows the current mode, the search field, and the save buttons; the header and the graph toolbar draw their actions as icons whose tooltips name the action.
-- In Edit, the palette lists every instantiable element class of the major profiles, grouped by profile. Click a type to create an element; it starts with the required properties of its class, so it is schema-valid at once, and the inspector offers the other fields the schema gives the class.
+- In Edit, the palette lists the instantiable element classes of the major profiles, grouped by profile. Two instantiable classes are left out, `IndividualElement` and `expandedlicensing_IndividualLicensingInfo`, because SPDX gives them meaning only through its named individuals such as `NoneElement` and `NoAssertionLicense`. Click a type to create an element. It starts with the properties that the JSON Schema requires of its class and with those that the SPDX 3.0.1 model makes mandatory for it, each filled with a placeholder such as `TODO`. It therefore passes the schema and the model cardinality check at once, but the placeholders are yours to replace. The inspector offers the other fields the schema gives the class.
 - Drag from the handle of the selected node to another node to connect them. Only the relationship types SPDX allows between those two types are offered, and the chooser can create a `LifecycleScopedRelationship` or a vulnerability assessment relationship in place of a plain `Relationship`.
-- Deleting an element also removes the relationships that would dangle; Undo brings them back. An unsaved-changes marker stays visible until the document is saved.
+- Deleting an element also removes the relationships that would dangle; Undo brings them back. An unsaved-changes marker stays visible until the document is saved, or until Undo brings back the document that was last saved.
 
 ## Examples
 
