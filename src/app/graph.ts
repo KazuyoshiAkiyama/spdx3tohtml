@@ -1,14 +1,16 @@
 import { MultiDirectedGraph } from 'graphology';
 import Sigma from 'sigma';
 import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop } from 'sigma/rendering';
+import { LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import type { GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
-import { DASH, FADED, HALO, HALO_COLOR, INK, SELECTED_BACKDROP } from './paint.ts';
+import { BADGE_FILL, BADGE_INK, DASH, FADED, HALO, HALO_COLOR, INK, labelDepth, SELECTED_BACKDROP, STAGE_INSET_LEFT } from './paint.ts';
 import { NODE_SHAPES, shapeName } from './shapes.ts';
 
 const STAGE_PADDING = 28;
+const BADGE_MIN_RADIUS = 7;
 interface NodeAttributes {
   x: number;
   y: number;
@@ -18,6 +20,8 @@ interface NodeAttributes {
   shape: string;
   index: number;
   external: string | null;
+  depth: number;
+  badge: number;
 }
 
 interface EdgeAttributes {
@@ -29,7 +33,7 @@ interface EdgeAttributes {
   index: number;
 }
 
-export const attachSigma: GraphAttach = (container, elements, layout, onSelect, onBox) => {
+export const attachSigma: GraphAttach = (container, elements, layout, onSelect, onBox, onDepthWheel) => {
   const graph = new MultiDirectedGraph<NodeAttributes, EdgeAttributes>();
   let current = elements;
   let layoutName = layout;
@@ -38,6 +42,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   let selectedEdges = new Set<string>();
   let focus = new Set<string>();
   let wanted: readonly number[] = [];
+  let labelLimit = LABEL_DEPTH;
 
   fill(graph, current, layoutName, direction);
 
@@ -102,10 +107,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       minCameraRatio: 0.02,
       maxCameraRatio: 4,
     },
-    nodeReducer(key, data) {
+    nodeReducer(key, data, attributes, state) {
       const selected = selectedNodes.has(key);
-      if (focus.size > 0 && !focus.has(key)) return { ...data, opacity: FADED, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
       if (focus.has(key)) return { ...data, labelVisibility: 'visible', backdropVisibility: selected ? 'visible' : data.backdropVisibility ?? 'hidden' };
+      if (state.isHovered) return { ...data, labelVisibility: 'visible', backdropVisibility: 'hidden' };
+      if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
+      if (attributes.depth > labelLimit) return { ...data, labelVisibility: 'hidden' };
       return data;
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
@@ -132,6 +139,30 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
     frame();
   });
+
+  sigma.getCamera().on('updated', ({ ratio }) => {
+    const next = labelDepth(LABEL_DEPTH, ratio);
+    if (next === labelLimit) return;
+    labelLimit = next;
+    sigma.refresh({ skipIndexation: true });
+  });
+
+  const badges = badgeLayer(container, () => graph.reduceNodes<Badge[]>((found, _id, attributes) => {
+    if (attributes.badge <= 0) return found;
+    const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
+    const edge = sigma.graphToViewport({ x: attributes.x + attributes.size, y: attributes.y });
+    found.push({ x: at.x, y: at.y, radius: Math.abs(edge.x - at.x), count: attributes.badge });
+    return found;
+  }, []));
+  sigma.on('afterRender', badges.draw);
+
+  const onWheel = (event: WheelEvent): void => {
+    if (!event.altKey || !onDepthWheel || event.deltaY === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onDepthWheel(event.deltaY < 0 ? 1 : -1);
+  };
+  container.addEventListener('wheel', onWheel, { capture: true, passive: false });
 
   const Observer = container.ownerDocument.defaultView?.ResizeObserver;
   const watcher = Observer ? new Observer(() => {
@@ -181,6 +212,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     },
     destroy() {
       watcher?.disconnect();
+      container.removeEventListener('wheel', onWheel, { capture: true });
+      badges.remove();
       box.remove();
       sigma.kill();
     },
@@ -218,7 +251,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
 
   function frame(): void {
     const { width, height } = sigma.getDimensions();
-    const innerWidth = Math.max(1, width - STAGE_PADDING * 2);
+    const fullWidth = Math.max(1, width - STAGE_PADDING * 2);
+    const innerWidth = Math.max(1, fullWidth - STAGE_INSET_LEFT);
     const innerHeight = Math.max(1, height - STAGE_PADDING * 2);
     let left = Infinity;
     let right = -Infinity;
@@ -235,7 +269,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       return;
     }
     const scale = Math.max(1, (right - left) / innerWidth, (top - bottom) / innerHeight);
-    sigma.setCustomBBox({ x: [left, left + innerWidth * scale], y: [top - innerHeight * scale, top] });
+    const start = left - STAGE_INSET_LEFT * scale;
+    sigma.setCustomBBox({ x: [start, start + fullWidth * scale], y: [top - innerHeight * scale, top] });
   }
 };
 
@@ -265,6 +300,8 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
       shape: shapeName(data.shape),
       index: data.index,
       external: data.external ?? null,
+      depth: data.depth ?? -1,
+      badge: data.badge ?? 0,
     });
   }
   for (const edge of elements.edges) {
@@ -278,6 +315,58 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
       ...DASH[data.kind],
     });
   }
+}
+
+interface Badge extends Point {
+  radius: number;
+  count: number;
+}
+
+function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): void; remove(): void } {
+  const owner = container.ownerDocument;
+  const canvas = owner.createElement('canvas');
+  canvas.className = 'badge-layer';
+  container.append(canvas);
+  return {
+    draw() {
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      const scale = owner.defaultView?.devicePixelRatio ?? 1;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+      }
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.font = '600 10px ui-sans-serif, system-ui, sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      for (const badge of badges()) {
+        if (badge.radius < BADGE_MIN_RADIUS) {
+          context.fillStyle = BADGE_FILL;
+          context.beginPath();
+          context.arc(badge.x + badge.radius + 2, badge.y - badge.radius - 2, 2.5, 0, Math.PI * 2);
+          context.fill();
+          continue;
+        }
+        const label = `+${badge.count}`;
+        const wide = Math.max(16, context.measureText(label).width + 8);
+        const x = badge.x + badge.radius * 0.7 + wide / 2 - 4;
+        const y = badge.y - badge.radius * 0.7 - 3;
+        context.fillStyle = BADGE_FILL;
+        context.beginPath();
+        context.roundRect(x - wide / 2, y - 7, wide, 14, 7);
+        context.fill();
+        context.fillStyle = BADGE_INK;
+        context.fillText(label, x, y + 0.5);
+      }
+    },
+    remove() {
+      canvas.remove();
+    },
+  };
 }
 
 function boxLayer(

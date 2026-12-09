@@ -27,4 +27,5 @@ export type GraphAttach = (
   layout: string,
   onSelect: GraphSelect,
   onBox: (indexes: number[]) => void,
+  onDepthWheel?: (delta: number) => void,
 ) => GraphBinding;

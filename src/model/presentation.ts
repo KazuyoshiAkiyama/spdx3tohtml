@@ -37,6 +37,8 @@ export interface GraphNodeData {
   degree: number;
   order: number;
   type?: string;
+  depth?: number;
+  badge?: number;
   side?: DetailSide;
   external?: string;
 }
@@ -86,6 +88,11 @@ export function nodeSize(type: string, degree: number): number {
   const band = SIZE_BY_TIER[nodeTier(type)];
   const clamped = Math.min(10, Math.max(0, degree));
   return Math.round(band.min + ((band.max - band.min) * clamped) / 10);
+}
+
+export function tierSize(type: string): number {
+  const band = SIZE_BY_TIER[nodeTier(type)];
+  return Math.round((band.min + band.max) / 2);
 }
 
 export const DEFAULT_EDGE_COLOR = '#607089';

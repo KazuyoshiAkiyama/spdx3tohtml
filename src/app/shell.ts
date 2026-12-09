@@ -27,6 +27,7 @@ export interface ShellHandle {
   legendHost: HTMLElement;
   trailHost: HTMLElement;
   emptyHost: HTMLElement;
+  depthHost: HTMLElement;
   graphHost: HTMLElement;
   tableHost: HTMLElement;
   inspector: HTMLElement;

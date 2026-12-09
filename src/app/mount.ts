@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, EditError, removeElement, removeProperty, setProperty, type AssignmentResult } from '../model/edit.ts';
 import { graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
+import { ancestorsOf, depthOf, limitDepth, startLimit, stepLimit, withDepth, type DepthInfo } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
@@ -8,6 +9,7 @@ import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/q
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
+import { createDepthControl, type DepthControl } from './depth-control.ts';
 import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { PALETTE_TYPES } from './palette.ts';
@@ -41,6 +43,8 @@ interface PageState {
   trail: number[];
   savedSelection: number | null;
   side: boolean;
+  depthLimit: number | null;
+  expanded: ReadonlySet<string>;
   boxSelect: boolean;
   canvas: CanvasKind;
   picked: number[];
@@ -94,6 +98,8 @@ export function mount(options: MountOptions): Mounted {
     trail: [],
     savedSelection: null,
     side: false,
+    depthLimit: null,
+    expanded: new Set(),
     boxSelect: false,
     canvas: 'human',
     picked: [],
@@ -109,6 +115,8 @@ export function mount(options: MountOptions): Mounted {
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
   let savedView: GraphView | null = null;
+  let depthControl: DepthControl | null = null;
+  let depthCache: { root: SpdxDocument['root']; info: DepthInfo } | null = null;
   let pendingView: GraphView | null = null;
   let live: TableModel | null = null;
   let typeFilter: HTMLSelectElement | null = null;
@@ -143,6 +151,44 @@ export function mount(options: MountOptions): Mounted {
 
   function sideShown(): boolean {
     return state.side || state.mode === 'edit' || state.page === 'table';
+  }
+
+  function depthInfo(): DepthInfo {
+    if (depthCache?.root === state.doc.root) return depthCache.info;
+    const info = depthOf(graphElements(state.doc, { query: '', type: '' }, { canvas: 'human' }));
+    depthCache = { root: state.doc.root, info };
+    return info;
+  }
+
+  function depthActive(): boolean {
+    return detailOf() === null && state.canvas === 'human' && state.query.trim() === '' && state.type === '';
+  }
+
+  function setDepth(limit: number | null): void {
+    const max = depthInfo().max;
+    const next = limit !== null && limit >= max ? null : limit;
+    if (next === state.depthLimit || !depthActive()) return;
+    state.depthLimit = next;
+    state.expanded = new Set();
+    keepDrawnSelection();
+    render();
+  }
+
+  function stepDepth(delta: number): void {
+    setDepth(stepLimit(state.depthLimit, delta, depthInfo().max));
+  }
+
+  function reveal(index: number): void {
+    const limit = state.depthLimit;
+    if (limit === null) return;
+    const info = depthInfo();
+    const id = `n${index}`;
+    if ((info.depth.get(id) ?? 0) <= limit) return;
+    const next = new Set(state.expanded);
+    for (const ancestor of ancestorsOf(info, id)) {
+      if ((info.depth.get(ancestor) ?? 0) >= limit) next.add(ancestor);
+    }
+    state.expanded = next;
   }
 
   function noteDirty(): void {
@@ -214,7 +260,12 @@ export function mount(options: MountOptions): Mounted {
   function currentElements(): GraphElements {
     const center = detailOf();
     if (center !== null) return detailElements(state.doc, center);
-    return graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas });
+    const drawn = graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas });
+    if (state.canvas !== 'human') return drawn;
+    const info = depthInfo();
+    const sized = withDepth(drawn, info);
+    if (!depthActive()) return sized;
+    return limitDepth(sized, info, state.depthLimit, state.expanded).elements;
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
@@ -247,6 +298,7 @@ export function mount(options: MountOptions): Mounted {
     }
     state.picked = [index];
     state.selected = index;
+    if (origin === 'table') reveal(index);
     if (origin === 'edge') state.popup = false;
     else if (origin === 'node') state.popup = true;
     else {
@@ -400,7 +452,7 @@ export function mount(options: MountOptions): Mounted {
     const countsText = `${text(current, 'counts', {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
-    })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}${noticeText(current)}`;
+    })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}${depthText(current, elements)}${noticeText(current)}`;
     const bulkText = state.bulkReport ? text(current, 'bulkResult', state.bulkReport) : '';
     writeText('[data-role="counts"]', countsText);
     writeText('[data-role="bulk-status"]', bulkText);
@@ -451,6 +503,13 @@ export function mount(options: MountOptions): Mounted {
     });
   }
 
+  function depthText(current: Lang, elements: GraphElements): string {
+    if (!depthActive() || state.depthLimit === null) return '';
+    const total = depthInfo().depth.size;
+    if (elements.nodes.length >= total) return '';
+    return ` · ${text(current, 'depthCount', { shown: elements.nodes.length, total, depth: state.depthLimit })}`;
+  }
+
   function noticeText(current: Lang): string {
     const parts: string[] = [];
     const inline = documentIndex(state.doc).inlineObjects;
@@ -461,7 +520,7 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = attach(host, elements, layoutName, select, applyBox);
+      if (!graph) graph = attach(host, elements, layoutName, select, applyBox, stepDepth);
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
@@ -526,16 +585,18 @@ export function mount(options: MountOptions): Mounted {
       }
       live.setRows(records, state.selected);
     }
-    const elements = center === null
-      ? graphElements(state.doc, filter, { canvas: state.canvas })
-      : detailElements(state.doc, center);
+    const depthMax = depthInfo().max;
+    if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
+    const elements = currentElements();
+    depthControl?.update({ max: depthMax, limit: state.depthLimit, disabled: !depthActive() }, current);
     const layoutName = center === null ? state.layout : 'detail';
     renderLegend(shell.legendHost, elements, current, center === null ? state.type : null, chooseType);
     renderTrail(shell.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(shell.emptyHost, emptyReason(elements), current, clearFilter);
     drawGraph(shell.graphHost, elements, layoutName);
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId };
-    if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, current, {
+    const badge = state.selected === null ? 0 : elements.nodes.find((node) => node.data.index === state.selected)?.data.badge ?? 0;
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge };
+    if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, badge, current, {
       close() {
         state.popup = false;
         state.externalId = null;
@@ -546,6 +607,10 @@ export function mount(options: MountOptions): Mounted {
       },
       table() {
         bus.page('table');
+      },
+      expand(index) {
+        state.expanded = new Set([...state.expanded, `n${index}`]);
+        render();
       },
       edit() {
         state.side = true;
@@ -559,7 +624,7 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     popupKey = paneKey;
-    const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null };
+    const inspectorPane: PaneKey = { ...paneKey, popup: false, externalId: null, badge: 0 };
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, {
       set(key, value) {
         if (state.selected === null) return;
@@ -595,7 +660,7 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     inspectorKey = inspectorPane;
-    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null };
+    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0 };
     if (!samePane(validationKey, validationPane)) {
       renderValidation(shell.validation, validateDocument(state.doc), current, select);
     }
@@ -613,6 +678,7 @@ export function mount(options: MountOptions): Mounted {
       state.type = typeFilter.value;
       render();
     });
+    depthControl = createDepthControl(api.depthHost, { set: setDepth, step: stepDepth });
     if (!liveTable) {
       const built = buildPlainTable(api.tableHost, toggleSort);
       headRow = built.head;
@@ -758,6 +824,7 @@ export function mount(options: MountOptions): Mounted {
     },
   };
 
+  state.depthLimit = startLimit(depthInfo());
   clear(options.root);
   const app = createApp(App, {
     initialLang: state.lang,
@@ -932,6 +999,7 @@ interface PaneKey {
   lang: Lang;
   popup: boolean;
   externalId: string | null;
+  badge: number;
 }
 
 function samePane(left: PaneKey | null, right: PaneKey): boolean {
@@ -940,7 +1008,8 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
     && left.selected === right.selected
     && left.lang === right.lang
     && left.popup === right.popup
-    && left.externalId === right.externalId;
+    && left.externalId === right.externalId
+    && left.badge === right.badge;
 }
 
 function fileStem(title: string): string {
@@ -1001,6 +1070,7 @@ interface PopupHandlers {
   close(): void;
   drill(index: number): void;
   table(): void;
+  expand(index: number): void;
   edit(): void;
 }
 
@@ -1010,6 +1080,7 @@ function renderPopup(
   index: number | null,
   open: boolean,
   externalId: string | null,
+  badge: number,
   lang: Lang,
   handlers: PopupHandlers,
 ): void {
@@ -1018,7 +1089,7 @@ function renderPopup(
   const owner = host.ownerDocument;
   if (externalId) {
     const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), FAMILY_COLOR.other);
-    card.append(popupActions(owner, lang, handlers, null));
+    card.append(popupActions(owner, lang, handlers, null, 0));
     host.append(card);
     return;
   }
@@ -1040,7 +1111,7 @@ function renderPopup(
     card.append(list);
   }
   appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index));
+  card.append(popupActions(owner, lang, handlers, index, badge));
   host.append(card);
 }
 
@@ -1079,8 +1150,15 @@ function popupActions(
   lang: Lang,
   handlers: PopupHandlers,
   index: number | null,
+  badge: number,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
+  if (index !== null && badge > 0) {
+    const expand = button(owner, text(lang, 'expandMore', { count: badge }), 'primary');
+    expand.dataset['role'] = 'popup-expand';
+    expand.addEventListener('click', () => handlers.expand(index));
+    actions.append(expand);
+  }
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';

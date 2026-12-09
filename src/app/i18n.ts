@@ -96,6 +96,11 @@ const en = {
   emptyDocument: 'This document has no objects',
   emptyFilter: 'Nothing matches {filter}',
   clearFilter: 'Clear filter',
+  depth: 'Depth',
+  depthValue: 'Depth {depth} of {max}',
+  depthAll: 'All depths',
+  depthCount: 'Showing {shown} of {total} nodes · depth {depth}',
+  expandMore: 'Expand +{count}',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -196,6 +201,11 @@ const ja: Catalog = {
   emptyDocument: 'この文書にはオブジェクトがありません',
   emptyFilter: '{filter} に一致するものがありません',
   clearFilter: '絞り込みを解除',
+  depth: '深さ',
+  depthValue: '深さ {depth}（最大 {max}）',
+  depthAll: 'すべての深さ',
+  depthCount: '{total} ノード中 {shown} ノードを表示 · 深さ {depth}',
+  expandMore: '展開 +{count}',
 };
 
 export type CopyKey = keyof typeof en;

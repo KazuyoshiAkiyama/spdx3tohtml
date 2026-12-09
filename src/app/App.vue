@@ -34,6 +34,7 @@ const popupIsland = ref<{ $el: HTMLElement } | null>(null);
 const legendIsland = ref<{ $el: HTMLElement } | null>(null);
 const trailIsland = ref<{ $el: HTMLElement } | null>(null);
 const emptyIsland = ref<{ $el: HTMLElement } | null>(null);
+const depthIsland = ref<{ $el: HTMLElement } | null>(null);
 const graphIsland = ref<{ $el: HTMLElement } | null>(null);
 const tableIsland = ref<{ $el: HTMLElement } | null>(null);
 const inspectorIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -110,12 +111,13 @@ onMounted(() => {
   const legendHost = legendIsland.value?.$el;
   const trailHost = trailIsland.value?.$el;
   const emptyHost = emptyIsland.value?.$el;
+  const depthHost = depthIsland.value?.$el;
   const graphHost = graphIsland.value?.$el;
   const tableHost = tableIsland.value?.$el;
   const inspector = inspectorIsland.value?.$el;
   const validation = validationIsland.value?.$el;
   const dialogHost = dialogIsland.value?.$el;
-  if (!typeHost || !popupHost || !legendHost || !trailHost || !emptyHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
+  if (!typeHost || !popupHost || !legendHost || !trailHost || !emptyHost || !depthHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
     throw new Error('The page shell did not mount');
   }
   props.onReady({
@@ -124,6 +126,7 @@ onMounted(() => {
     legendHost,
     trailHost,
     emptyHost,
+    depthHost,
     graphHost,
     tableHost,
     inspector,
@@ -200,6 +203,7 @@ onMounted(() => {
           <Island ref="popupIsland" class="popup-host" />
           <Island ref="legendIsland" class="legend-host" data-role="legend" />
           <Island ref="emptyIsland" class="empty-host" />
+          <Island ref="depthIsland" class="depth-host" />
           <Island ref="graphIsland" id="graph" />
         </div>
         <div class="palette" data-role="palette">

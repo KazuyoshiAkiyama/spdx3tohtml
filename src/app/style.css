@@ -230,9 +230,67 @@ header input[type="search"] {
   min-height: 0;
 }
 
+.depth-host {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+}
+
+.depth-host[hidden] { display: none; }
+
+.depth-control {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow: hidden;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.depth-control:focus-visible { outline: 2px solid var(--accent); }
+
+.depth-control[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.depth-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  border-left: 3px solid transparent;
+}
+
+.depth-step[data-filled="true"] { border-left-color: var(--accent); }
+
+.depth-step[data-current="true"] { background: var(--selected); }
+
+.depth-glyph {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.depth-layer {
+  fill: var(--panel);
+  stroke: var(--muted);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.depth-step[data-filled="true"] .depth-layer { stroke: var(--accent); }
+
+.depth-layer-full { fill: var(--accent); }
+
 .legend-host {
   position: absolute;
-  left: 8px;
+  left: 52px;
   bottom: 8px;
   z-index: 2;
   display: flex;
@@ -625,6 +683,14 @@ dialog menu {
   justify-content: flex-end;
   gap: 8px;
   padding: 0;
+}
+
+.badge-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .box-layer {

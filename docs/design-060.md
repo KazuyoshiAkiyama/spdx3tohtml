@@ -120,7 +120,9 @@ The control has `role="slider"`. A click or a tap on a step selects it, a drag a
 
 A document deeper than seven levels shows steps 1 to 7 and All, because a longer column would not fit a phone screen. The wheel still reaches the levels between 7 and All, and the thumb then rests on the last numbered step.
 
-The wheel changes the depth in two places. Over the control, each wheel notch moves one step. Over the canvas, a wheel notch with Alt held moves one step, and the page stops Sigma from zooming on that event. A plain wheel over the canvas zooms. Both paths call the same function as the control, so the thumb always shows the depth that is drawn.
+The deepest level draws the same graph as All, so it has no step of its own: a document of depth 5 shows steps 1 to 4 and All.
+
+The wheel changes the depth in two places. Over the control, each wheel notch moves one step. Over the canvas, a wheel notch with Alt held moves one step, and the page stops Sigma from zooming on that event. A plain wheel over the canvas zooms. Both paths call the same function as the control, so the thumb always shows the depth that is drawn. Over the control a notch toward the bottom goes deeper, because the deep end is at the bottom. Over the canvas a notch upward goes deeper, because the same notch without Alt zooms in.
 
 ## Page layout
 
@@ -275,7 +277,7 @@ Every new string has an English and a Japanese entry in `src/app/i18n.ts`. The c
 
 ## Security
 
-The Content Security Policy of the generated file does not change. Sigma draws with WebGL and renders its labels from a glyph atlas that it builds on a canvas, so it needs no image, font, or worker source. The page does not use Sigma's label attachments, which would create object URLs. The `+N` badges are drawn by the page on a canvas layer above the stage.
+The Content Security Policy of the generated file does not change. Sigma draws with WebGL and renders its labels from a glyph atlas that it builds on a canvas, so it needs no image, font, or worker source. The page does not use Sigma's label attachments, which would create object URLs. The `+N` badges are drawn by the page on a canvas layer above the stage. A badge shrinks to a dot while its node is drawn smaller than seven pixels, so the badges of a fitted large graph do not cover it.
 
 Text from the document still reaches the page only through `textContent`, an input value, or a canvas text call.
 
