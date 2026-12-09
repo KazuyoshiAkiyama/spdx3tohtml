@@ -3,14 +3,15 @@ import { assignRelationships, createElement, createRelationship, EditError, remo
 import { graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
-import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, type CanvasKind, type GraphElements, type PopupLine } from '../model/presentation.ts';
+import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
-import type { GraphAttach, GraphBinding, GraphSelectOrigin } from './graph-binding.ts';
+import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { PALETTE_TYPES } from './palette.ts';
+import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { canMountTabulator, mountTabulator, type TableModel, type TableRecord } from './table.ts';
 
@@ -37,8 +38,9 @@ interface PageState {
   layout: LayoutValue;
   lang: Lang;
   popup: boolean;
-  detail: number | null;
+  trail: number[];
   savedSelection: number | null;
+  side: boolean;
   boxSelect: boolean;
   canvas: CanvasKind;
   picked: number[];
@@ -89,8 +91,9 @@ export function mount(options: MountOptions): Mounted {
     layout: 'dagre',
     lang: options.lang ?? 'en',
     popup: false,
-    detail: null,
+    trail: [],
     savedSelection: null,
+    side: false,
     boxSelect: false,
     canvas: 'human',
     picked: [],
@@ -105,6 +108,8 @@ export function mount(options: MountOptions): Mounted {
   let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
+  let savedView: GraphView | null = null;
+  let pendingView: GraphView | null = null;
   let live: TableModel | null = null;
   let typeFilter: HTMLSelectElement | null = null;
   let headRow: HTMLTableRowElement | null = null;
@@ -130,6 +135,14 @@ export function mount(options: MountOptions): Mounted {
     if (banner instanceof HTMLElement) banner.hidden = false;
     shell?.setNotice(true);
     return false;
+  }
+
+  function detailOf(): number | null {
+    return state.trail.at(-1) ?? null;
+  }
+
+  function sideShown(): boolean {
+    return state.side || state.mode === 'edit' || state.page === 'table';
   }
 
   function noteDirty(): void {
@@ -169,7 +182,7 @@ export function mount(options: MountOptions): Mounted {
   function chooseCanvas(next: CanvasKind): void {
     if (state.canvas === next) return;
     state.canvas = next;
-    if (state.detail === null) keepDrawnSelection();
+    if (detailOf() === null) keepDrawnSelection();
     render();
   }
 
@@ -199,7 +212,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function currentElements(): GraphElements {
-    if (state.detail !== null) return detailElements(state.doc, state.detail);
+    const center = detailOf();
+    if (center !== null) return detailElements(state.doc, center);
     return graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas });
   }
 
@@ -256,8 +270,13 @@ export function mount(options: MountOptions): Mounted {
 
   function drillInto(index: number): void {
     if (graphOf(state.doc)[index] === undefined) return;
-    if (state.detail === null) state.savedSelection = state.selected;
-    state.detail = index;
+    if (state.trail.length === 0) {
+      state.savedSelection = state.selected;
+      savedView = graph?.view?.() ?? null;
+    }
+    const known = state.trail.indexOf(index);
+    if (known >= 0) state.trail = state.trail.slice(0, known + 1);
+    else state.trail = [...state.trail, index];
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
@@ -265,11 +284,20 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
-  function leaveDetail(): void {
-    const saved = state.savedSelection;
-    state.detail = null;
-    state.savedSelection = null;
+  function leaveTo(level: number): void {
+    if (level >= state.trail.length) return;
+    state.trail = state.trail.slice(0, Math.max(0, level));
     state.externalId = null;
+    const center = detailOf();
+    if (center !== null) {
+      state.selected = center;
+      state.picked = [center];
+      state.popup = true;
+      render();
+      return;
+    }
+    const saved = state.savedSelection;
+    state.savedSelection = null;
     const obj = saved !== null ? graphOf(state.doc)[saved] : undefined;
     if (saved !== null && obj !== undefined) {
       state.selected = saved;
@@ -280,6 +308,27 @@ export function mount(options: MountOptions): Mounted {
       state.picked = [];
       state.popup = false;
     }
+    pendingView = savedView;
+    savedView = null;
+    render();
+  }
+
+  function dropTrail(): void {
+    state.trail = [];
+    state.savedSelection = null;
+    savedView = null;
+  }
+
+  function clearFilter(): void {
+    state.query = '';
+    state.type = '';
+    const search = options.root.querySelector('input[data-role="search"]');
+    if (search instanceof HTMLInputElement) search.value = '';
+    render();
+  }
+
+  function chooseType(type: string): void {
+    state.type = state.type === type ? '' : type;
     render();
   }
 
@@ -318,6 +367,8 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-role="show-table"]', text(current, 'showInTable'));
     writeText('button[data-role="show-graph"]', text(current, 'showInGraph'));
     writeText('[data-role="about"]', `${text(current, 'about')} ${text(current, 'aboutBody')}`);
+    writeText('[data-role="side-toggle-label"]', text(current, 'sidePanel'));
+    writeText('button[data-role="graph-back"]', text(current, 'back'));
     writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, 'shortcutsBody')}`);
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) {
@@ -350,19 +401,13 @@ export function mount(options: MountOptions): Mounted {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
     })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}${noticeText(current)}`;
-    let backText = '';
-    if (state.detail !== null) {
-      const center = graphOf(state.doc)[state.detail];
-      backText = text(current, 'backToGraph', { name: center ? nodeLabel(center) : '' });
-    }
     const bulkText = state.bulkReport ? text(current, 'bulkResult', state.bulkReport) : '';
     writeText('[data-role="counts"]', countsText);
     writeText('[data-role="bulk-status"]', bulkText);
     const back = options.root.querySelector('button[data-role="graph-back"]');
-    if (back instanceof HTMLButtonElement) {
-      back.hidden = state.detail === null;
-      back.textContent = backText;
-    }
+    if (back instanceof HTMLButtonElement) back.hidden = state.trail.length === 0;
+    const sideToggle = options.root.querySelector('input[data-role="side-toggle"]');
+    if (sideToggle instanceof HTMLInputElement) sideToggle.checked = state.side;
     const boxSelect = options.root.querySelector('input[data-role="box-select"]');
     if (boxSelect instanceof HTMLInputElement) boxSelect.checked = state.boxSelect;
     const bulk = options.root.querySelector('button[data-role="bulk"]');
@@ -375,6 +420,7 @@ export function mount(options: MountOptions): Mounted {
     if (shellEl) {
       shellEl.setAttribute('data-mode', state.mode);
       shellEl.setAttribute('data-page', state.page);
+      shellEl.setAttribute('data-side', sideShown() ? 'on' : 'off');
     }
     const layoutSelect = options.root.querySelector('select[data-role="layout"]');
     if (layoutSelect instanceof HTMLSelectElement) {
@@ -390,8 +436,9 @@ export function mount(options: MountOptions): Mounted {
     press('button[data-role="page-table"]', state.page === 'table');
     shell?.patch({
       counts: countsText,
-      back: backText,
-      backHidden: state.detail === null,
+      backHidden: state.trail.length === 0,
+      side: sideShown(),
+      sideOn: state.side,
       bulkStatus: bulkText,
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
@@ -418,6 +465,8 @@ export function mount(options: MountOptions): Mounted {
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
+      if (pendingView) graph.setView?.(pendingView);
+      pendingView = null;
       state.graphFailed = false;
     } catch {
       state.graphFailed = true;
@@ -430,6 +479,13 @@ export function mount(options: MountOptions): Mounted {
     }
   }
 
+  function emptyReason(elements: GraphElements): EmptyReason | null {
+    if (graphOf(state.doc).length === 0) return { kind: 'document' };
+    if (elements.nodes.length > 0 || detailOf() !== null) return null;
+    const filter = [state.query.trim(), state.type].filter((part) => part !== '').join(' · ');
+    return filter === '' ? null : { kind: 'filter', filter };
+  }
+
   function edited(next: SpdxDocument): void {
     state.doc = next;
     state.bulkReport = null;
@@ -439,10 +495,8 @@ export function mount(options: MountOptions): Mounted {
   function render(): void {
     const current = state.lang;
     if (!typeFilter || !shell) return;
-    if (state.detail !== null && graphOf(state.doc)[state.detail] === undefined) {
-      state.detail = null;
-      state.savedSelection = null;
-    }
+    if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
+    const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     const filter = { query: state.query, type: state.type };
     const rows = orderedIndexes(state.doc, filter, state.sort);
@@ -472,11 +526,13 @@ export function mount(options: MountOptions): Mounted {
       }
       live.setRows(records, state.selected);
     }
-    const elements = state.detail === null
+    const elements = center === null
       ? graphElements(state.doc, filter, { canvas: state.canvas })
-      : detailElements(state.doc, state.detail);
-    const layoutName = state.detail === null ? state.layout : 'detail';
-    renderLegend(shell.legendHost, elements, current);
+      : detailElements(state.doc, center);
+    const layoutName = center === null ? state.layout : 'detail';
+    renderLegend(shell.legendHost, elements, current, center === null ? state.type : null, chooseType);
+    renderTrail(shell.trailHost, state.doc, state.trail, current, leaveTo);
+    renderEmpty(shell.emptyHost, emptyReason(elements), current, clearFilter);
     drawGraph(shell.graphHost, elements, layoutName);
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId };
     if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, current, {
@@ -488,8 +544,16 @@ export function mount(options: MountOptions): Mounted {
       drill(index) {
         drillInto(index);
       },
+      table() {
+        bus.page('table');
+      },
       edit() {
-        if (!allowEdit()) return;
+        state.side = true;
+        if (!allowEdit()) {
+          render();
+          return;
+        }
+        render();
         const focus = shell?.inspector.querySelector('input, textarea, select');
         if (focus instanceof HTMLElement) focus.focus();
       },
@@ -523,8 +587,7 @@ export function mount(options: MountOptions): Mounted {
         state.picked = [];
         state.externalId = null;
         state.popup = false;
-        state.detail = null;
-        state.savedSelection = null;
+        dropTrail();
         render();
       },
       drill() {
@@ -558,8 +621,7 @@ export function mount(options: MountOptions): Mounted {
     elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
       const next = createElement(state.doc, { type, name });
       edited(next);
-      state.detail = null;
-      state.savedSelection = null;
+      dropTrail();
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
@@ -569,8 +631,7 @@ export function mount(options: MountOptions): Mounted {
     relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
       const next = createRelationship(state.doc, { from, to, relationshipType });
       edited(next);
-      state.detail = null;
-      state.savedSelection = null;
+      dropTrail();
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
@@ -676,7 +737,11 @@ export function mount(options: MountOptions): Mounted {
       bulkDialog?.dialog.showModal();
     },
     back() {
-      leaveDetail();
+      leaveTo(state.trail.length - 1);
+    },
+    side(value) {
+      state.side = value;
+      render();
     },
     zoom(kind) {
       graph?.zoom?.(kind);
@@ -735,17 +800,108 @@ interface InspectorHandlers {
   drill(): void;
 }
 
-function renderLegend(host: HTMLElement, elements: GraphElements, lang: Lang): void {
-  const open = host.querySelector('details')?.open ?? true;
+type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
+
+function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang: Lang, onClear: () => void): void {
   clear(host);
+  host.hidden = reason === null;
+  if (reason === null) return;
+  const owner = host.ownerDocument;
+  const box = el(owner, 'div', { className: 'empty-state' });
+  box.dataset['role'] = 'empty';
+  box.dataset['kind'] = reason.kind;
+  if (reason.kind === 'document') {
+    box.append(el(owner, 'p', { text: text(lang, 'emptyDocument') }));
+  } else {
+    box.append(el(owner, 'p', { text: text(lang, 'emptyFilter', { filter: reason.filter }) }));
+    const reset = button(owner, text(lang, 'clearFilter'), 'primary');
+    reset.dataset['role'] = 'clear-filter';
+    reset.addEventListener('click', () => onClear());
+    box.append(reset);
+  }
+  host.append(box);
+}
+
+function renderTrail(host: HTMLElement, doc: SpdxDocument, trail: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
+  clear(host);
+  host.hidden = trail.length === 0;
+  if (trail.length === 0) return;
+  const owner = host.ownerDocument;
+  const nav = el(owner, 'nav', { className: 'trail' });
+  nav.dataset['role'] = 'trail';
+  nav.setAttribute('aria-label', text(lang, 'trail'));
+  const root = button(owner, text(lang, 'trailRoot'));
+  root.dataset['role'] = 'trail-root';
+  root.addEventListener('click', () => onLevel(0));
+  nav.append(root);
+  trail.forEach((index, place) => {
+    const obj = graphOf(doc)[index];
+    nav.append(el(owner, 'span', { text: '›', className: 'trail-gap' }));
+    const step = button(owner, obj ? nodeLabel(obj) : '');
+    step.dataset['role'] = 'trail-step';
+    if (place === trail.length - 1) step.setAttribute('aria-current', 'location');
+    step.addEventListener('click', () => onLevel(place + 1));
+    nav.append(step);
+  });
+  host.append(nav);
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function shapeIcon(owner: Document, shape: NodeShape, color: string): Element {
+  const svg = owner.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('class', 'shape-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = owner.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', SHAPE_OUTLINE[shape]);
+  path.setAttribute('fill', color);
+  svg.append(path);
+  return svg;
+}
+
+function renderLegend(
+  host: HTMLElement,
+  elements: GraphElements,
+  lang: Lang,
+  activeType: string | null,
+  onType: (type: string) => void,
+): void {
+  const wasOpen = new Map<string, boolean>();
+  for (const part of host.querySelectorAll('details')) wasOpen.set(part.dataset['part'] ?? '', part.open);
+  clear(host);
+  const owner = host.ownerDocument;
+  const section = (part: string, summaryRole: string, label: string): { details: HTMLDetailsElement; list: HTMLUListElement } => {
+    const details = el(owner, 'details');
+    details.dataset['part'] = part;
+    details.open = wasOpen.get(part) ?? true;
+    const summary = el(owner, 'summary', { text: label });
+    summary.dataset['role'] = summaryRole;
+    const list = el(owner, 'ul');
+    details.append(summary, list);
+    return { details, list };
+  };
+  const types = typeLegend(elements);
+  if (types.length > 0) {
+    const part = section('types', 'legend-types-summary', text(lang, 'legendTypes'));
+    for (const entry of types) {
+      const item = el(owner, 'li');
+      const row = button(owner, '', 'legend-type');
+      row.dataset['role'] = 'legend-type';
+      row.dataset['nodeType'] = entry.type;
+      row.dataset['shape'] = entry.shape;
+      row.disabled = activeType === null;
+      row.setAttribute('aria-pressed', activeType === entry.type ? 'true' : 'false');
+      row.append(shapeIcon(owner, entry.shape, entry.color), el(owner, 'span', { text: entry.type }), el(owner, 'span', { text: String(entry.count), className: 'legend-count' }));
+      row.addEventListener('click', () => onType(entry.type));
+      item.append(row);
+      part.list.append(item);
+    }
+    host.append(part.details);
+  }
   const entries = legendEntries(elements.edges.map((edge) => edge.data.label));
   if (entries.length === 0) return;
-  const owner = host.ownerDocument;
-  const details = el(owner, 'details');
-  details.open = open;
-  const summary = el(owner, 'summary', { text: text(lang, 'legend') });
-  summary.dataset['role'] = 'legend-summary';
-  const list = el(owner, 'ul');
+  const part = section('relationships', 'legend-summary', text(lang, 'legend'));
   for (const entry of entries) {
     const item = el(owner, 'li');
     item.dataset['type'] = entry.type;
@@ -753,10 +909,9 @@ function renderLegend(host: HTMLElement, elements: GraphElements, lang: Lang): v
     const swatch = el(owner, 'span', { className: 'swatch' });
     swatch.style.backgroundColor = entry.color;
     item.append(swatch, el(owner, 'span', { text: entry.type }));
-    list.append(item);
+    part.list.append(item);
   }
-  details.append(summary, list);
-  host.append(details);
+  host.append(part.details);
 }
 
 function confirmText(doc: SpdxDocument, index: number, lang: Lang): string {
@@ -842,6 +997,13 @@ function renderSortLabels(row: HTMLTableRowElement, sort: Sort, lang: Lang): voi
   }
 }
 
+interface PopupHandlers {
+  close(): void;
+  drill(index: number): void;
+  table(): void;
+  edit(): void;
+}
+
 function renderPopup(
   host: HTMLElement,
   doc: SpdxDocument,
@@ -849,7 +1011,7 @@ function renderPopup(
   open: boolean,
   externalId: string | null,
   lang: Lang,
-  handlers: { close(): void; drill(index: number): void; edit(): void },
+  handlers: PopupHandlers,
 ): void {
   clear(host);
   if (!open) return;
@@ -915,7 +1077,7 @@ function appendLines(card: HTMLElement, lines: PopupLine[], role: string): void 
 function popupActions(
   owner: Document,
   lang: Lang,
-  handlers: { close(): void; drill(index: number): void; edit(): void },
+  handlers: PopupHandlers,
   index: number | null,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
@@ -926,7 +1088,10 @@ function popupActions(
     const edit = button(owner, text(lang, 'popupEdit'), 'action');
     edit.dataset['role'] = 'popup-edit';
     edit.addEventListener('click', () => handlers.edit());
-    actions.append(drill, edit);
+    const table = button(owner, text(lang, 'showInTable'), 'action');
+    table.dataset['role'] = 'popup-table';
+    table.addEventListener('click', () => handlers.table());
+    actions.append(drill, table, edit);
   }
   const close = button(owner, text(lang, 'close'), 'action');
   close.dataset['role'] = 'popup-close';

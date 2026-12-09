@@ -19,8 +19,9 @@ const page = ref<PageName>('graph');
 const notice = ref(false);
 const menuOpen = ref(false);
 const counts = ref('');
-const backLabel = ref('');
 const backHidden = ref(true);
+const side = ref(false);
+const sideOn = ref(false);
 const bulkStatus = ref('');
 const boxSelect = ref(false);
 const bulkDisabled = ref(true);
@@ -31,6 +32,8 @@ const layout = ref<'dagre' | 'concentric'>('dagre');
 const typeIsland = ref<{ $el: HTMLElement } | null>(null);
 const popupIsland = ref<{ $el: HTMLElement } | null>(null);
 const legendIsland = ref<{ $el: HTMLElement } | null>(null);
+const trailIsland = ref<{ $el: HTMLElement } | null>(null);
+const emptyIsland = ref<{ $el: HTMLElement } | null>(null);
 const graphIsland = ref<{ $el: HTMLElement } | null>(null);
 const tableIsland = ref<{ $el: HTMLElement } | null>(null);
 const inspectorIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -60,6 +63,13 @@ function onLayout(event: Event): void {
   props.bus.layout(value);
 }
 
+function onSide(event: Event): void {
+  const target = event.target;
+  if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
+  sideOn.value = target.checked;
+  props.bus.side(target.checked);
+}
+
 function onBoxSelect(event: Event): void {
   const target = event.target;
   if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
@@ -80,8 +90,9 @@ function choosePage(next: PageName): void {
 
 function patch(next: ShellPatch): void {
   counts.value = next.counts;
-  backLabel.value = next.back;
   backHidden.value = next.backHidden;
+  side.value = next.side;
+  sideOn.value = next.sideOn;
   bulkStatus.value = next.bulkStatus;
   boxSelect.value = next.boxSelect;
   bulkDisabled.value = next.bulkDisabled;
@@ -97,18 +108,22 @@ onMounted(() => {
   const typeHost = typeIsland.value?.$el;
   const popupHost = popupIsland.value?.$el;
   const legendHost = legendIsland.value?.$el;
+  const trailHost = trailIsland.value?.$el;
+  const emptyHost = emptyIsland.value?.$el;
   const graphHost = graphIsland.value?.$el;
   const tableHost = tableIsland.value?.$el;
   const inspector = inspectorIsland.value?.$el;
   const validation = validationIsland.value?.$el;
   const dialogHost = dialogIsland.value?.$el;
-  if (!typeHost || !popupHost || !legendHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
+  if (!typeHost || !popupHost || !legendHost || !trailHost || !emptyHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
     throw new Error('The page shell did not mount');
   }
   props.onReady({
     typeHost,
     popupHost,
     legendHost,
+    trailHost,
+    emptyHost,
     graphHost,
     tableHost,
     inspector,
@@ -123,22 +138,22 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="shell" :data-mode="mode" :data-page="page">
+  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'">
     <header>
-      <h1>{{ t('product') }}</h1>
       <button type="button" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="menuOpen = !menuOpen">{{ t('menu') }}</button>
+      <h1>{{ t('product') }}</h1>
       <div class="view-switch" data-role="pages">
         <button type="button" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')">{{ t('pageGraph') }}</button>
         <button type="button" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')">{{ t('pageTable') }}</button>
       </div>
       <input data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch" @compositionend="onSearch">
-      <button type="button" class="primary" data-role="save-json" @click="props.bus.saveJson()">{{ t('saveJson') }}</button>
-      <button type="button" class="action" data-role="save-html" @click="props.bus.saveHtml()">{{ t('saveHtml') }}</button>
-      <span data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
       <div class="view-switch" data-role="modes">
         <button type="button" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="chooseMode('view')">{{ t('modeView') }}</button>
         <button type="button" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="chooseMode('edit')">{{ t('modeEdit') }}</button>
       </div>
+      <button type="button" class="primary" data-role="save-json" @click="props.bus.saveJson()">{{ t('saveJson') }}</button>
+      <button type="button" class="action" data-role="save-html" @click="props.bus.saveHtml()">{{ t('saveHtml') }}</button>
+      <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
       <button type="button" class="action" data-role="open-element" @click="props.bus.openElement()">{{ t('openElement') }}</button>
       <button type="button" class="action" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
     </header>
@@ -152,6 +167,10 @@ onMounted(() => {
         <button type="button" data-lang="en" :aria-pressed="lang === 'en' ? 'true' : 'false'" @click="props.bus.lang('en')">{{ t('english') }}</button>
         <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
       </div>
+      <label class="check">
+        <input data-role="side-toggle" type="checkbox" :checked="sideOn" @change="onSide">
+        <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
+      </label>
       <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
       <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t('shortcutsBody') }}</p>
     </div>
@@ -159,6 +178,12 @@ onMounted(() => {
       <section v-show="page === 'graph'" id="graph-pane">
         <div class="graph-toolbar">
           <p data-role="counts">{{ counts }}</p>
+          <button type="button" class="action" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ t('back') }}</button>
+          <Island ref="trailIsland" class="trail-host" />
+          <div class="view-switch">
+            <button type="button" data-role="view-human" :aria-pressed="canvas === 'human' ? 'true' : 'false'" @click="props.bus.canvas('human')">{{ t('viewHuman') }}</button>
+            <button type="button" data-role="view-graph" :aria-pressed="canvas === 'graph' ? 'true' : 'false'" @click="props.bus.canvas('graph')">{{ t('viewGraph') }}</button>
+          </div>
           <div class="view-switch" data-role="zoom">
             <button type="button" data-role="zoom-in" @click="props.bus.zoom('in')">{{ t('zoomIn') }}</button>
             <button type="button" data-role="zoom-out" @click="props.bus.zoom('out')">{{ t('zoomOut') }}</button>
@@ -169,16 +194,12 @@ onMounted(() => {
             <span data-role="box-select-label">{{ t('boxSelect') }}</span>
           </label>
           <button type="button" class="action" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
-          <div class="view-switch">
-            <button type="button" data-role="view-human" :aria-pressed="canvas === 'human' ? 'true' : 'false'" @click="props.bus.canvas('human')">{{ t('viewHuman') }}</button>
-            <button type="button" data-role="view-graph" :aria-pressed="canvas === 'graph' ? 'true' : 'false'" @click="props.bus.canvas('graph')">{{ t('viewGraph') }}</button>
-          </div>
-          <button type="button" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ backLabel }}</button>
           <p class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
         </div>
         <div class="graph-stage">
           <Island ref="popupIsland" class="popup-host" />
           <Island ref="legendIsland" class="legend-host" data-role="legend" />
+          <Island ref="emptyIsland" class="empty-host" />
           <Island ref="graphIsland" id="graph" />
         </div>
         <div class="palette" data-role="palette">

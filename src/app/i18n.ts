@@ -24,7 +24,9 @@ const en = {
   popupEdit: 'Edit',
   external: 'external',
   drillDown: 'Drill down',
-  backToGraph: '← Graph / {name}',
+  back: '← Back',
+  trail: 'Location',
+  trailRoot: 'Graph',
   saveJson: 'Save JSON-LD',
   saveHtml: 'Save HTML',
   openElement: 'Create Element',
@@ -89,6 +91,11 @@ const en = {
   showInTable: 'Show in table',
   showInGraph: 'Show in graph',
   palette: 'Palette',
+  legendTypes: 'Elements',
+  sidePanel: 'Details panel',
+  emptyDocument: 'This document has no objects',
+  emptyFilter: 'Nothing matches {filter}',
+  clearFilter: 'Clear filter',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -117,7 +124,9 @@ const ja: Catalog = {
   popupEdit: '編集',
   external: '外部',
   drillDown: '詳細グラフ',
-  backToGraph: '← グラフ / {name}',
+  back: '← 戻る',
+  trail: '現在の位置',
+  trailRoot: 'グラフ',
   saveJson: 'JSON-LD を保存',
   saveHtml: 'HTML を保存',
   openElement: 'Element を作成',
@@ -182,6 +191,11 @@ const ja: Catalog = {
   showInTable: '表で表示',
   showInGraph: 'グラフで表示',
   palette: '部品',
+  legendTypes: '要素',
+  sidePanel: '詳細パネル',
+  emptyDocument: 'この文書にはオブジェクトがありません',
+  emptyFilter: '{filter} に一致するものがありません',
+  clearFilter: '絞り込みを解除',
 };
 
 export type CopyKey = keyof typeof en;

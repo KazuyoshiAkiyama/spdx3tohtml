@@ -78,7 +78,7 @@ An expected failure writes one line of explanation to standard error. It does no
 
 ### Embedded application
 
-The page opens on the graph. Graph and Table are separate pages. The header shows both, the search field, Save JSON-LD, Save HTML, and a View/Edit control. View is the default. Menu holds the type filter, the layout, the language, and short notes. The detail inspector and the validation panel stay beside the current page. They share one graph model. An edit is shown in each region.
+The page opens on the graph, which fills the viewport under the header. Graph and Table are separate pages. The header starts with Menu and then shows the Graph and Table control, the search field, the View and Edit control, Save JSON-LD, and Save HTML. View is the default. Menu holds only secondary items: the type filter, the layout, the language, the switch for the details panel, and short notes. The details panel holds the detail inspector and the validation list. It is shown in Edit mode, on the Table page, and when the person turns it on from Menu or presses Edit in the property card. Otherwise the graph has the whole width. Below 720 pixels of width the panel sits under the page, and the property card is a sheet at the bottom of the graph. The graph, the table, and the panel share one graph model, and an edit is shown in each region.
 
 An attempt to change the document in View mode does not change it. The page shows a notice and a control that switches to Edit. Switching mode keeps the document. Unsaved stays visible until Save JSON-LD or Save HTML. In Edit, the graph frame uses the accent color, the pointer over the graph is a crosshair, and a palette lists a closed set of SPDX types. Choosing a type opens the element dialog with that type filled in. The palette uses the same type names and family colors as the graph.
 
@@ -98,7 +98,9 @@ The graph has no nested boxes. A `contains` relationship is an edge like every o
 
 Every SPDX 3.0.1 relationship type has a fixed line color. The map also colors the draft aliases, the `creationInfo` property edge, and `generatedFrom`. A type with no entry uses the neutral color `#607089`. Provenance relationships stay dashed, and the color stays the type color.
 
-A legend in the graph lists the relationship types present in the current view, with the color and the type name. The legend sits above the graph canvas and below the property card.
+A legend in the graph has two parts. The first lists the element types that are drawn, each with its shape, its color, its name, and its count. Clicking a type sets the type filter to that type, and clicking it again clears the filter. The second lists the relationship types present in the current view, with the color and the type name. The legend sits above the graph canvas and below the property card.
+
+When the document has no object, the graph says so. When a search or a type filter matches nothing, the graph names the filter and offers a button that clears it.
 
 Selecting a node opens a property card in the graph area. The card shows the name, or a shortened identifier, and a type badge. The core fields that are present come next, in this order: `spdxId`, version, supplier, download location, licenses, copyright, checksums, and external identifiers.
 
@@ -108,7 +110,7 @@ The card closes from its close control, from Escape, or when the selection is cl
 
 Drill-down, from the card or from the inspector, shows that element and the elements one hop away in either direction. Incoming relations are on the left, the element is in the middle, and outgoing relations are on the right. The columns are placed directly, and the detail graph is flat in both views. A property that holds another element's identifier, including `creationInfo`, `createdBy`, `hasConcludedLicense`, and `hasDeclaredLicense`, contributes a node. `createdBy` and `createdUsing` on the CreationInfo reached through `creationInfo` are included as well. Each side shows at most 50 neighbors. A node labelled with the remaining count stands for the rest, so drilling into a shared CreationInfo or a document that lists every element stays readable.
 
-A checksum, a version, or another value that is not an element identifier stays in the card and the inspector. Drill-down on a neighbor re-centers that graph. Back returns to the main graph and restores the layout and the selection when the object is still present.
+A checksum, a version, or another value that is not an element identifier stays in the card and the inspector. Drill-down on a neighbor adds that neighbor to a trail, for example "Graph › base-files › etc/fstab". Each entry of the trail is a button that returns to that level, and Back returns one level. Returning to the main graph restores the layout, the camera, and the selection when the object is still present. Show in table in the card opens the Table page with the same object selected.
 
 Edge labels stay hidden until the edge is selected or touches the selected node. Node labels disappear when the view is zoomed out, except on the selected node and its neighbors.
 

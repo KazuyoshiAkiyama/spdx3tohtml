@@ -275,7 +275,7 @@ describe('validation messages', () => {
 
 describe('interface text', () => {
   it('inserts a value that holds replacement patterns as plain text', () => {
-    assert.equal(text('en', 'backToGraph', { name: 'a$&b$$c' }), '← Graph / a$&b$$c');
+    assert.equal(text('en', 'emptyFilter', { filter: 'a$&b$$c' }), 'Nothing matches a$&b$$c');
   });
 });
 

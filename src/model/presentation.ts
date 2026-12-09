@@ -36,6 +36,7 @@ export interface GraphNodeData {
   index: number;
   degree: number;
   order: number;
+  type?: string;
   side?: DetailSide;
   external?: string;
 }
@@ -172,6 +173,25 @@ export function legendEntries(types: readonly string[]): LegendEntry[] {
   const known = Object.keys(EDGE_COLOR).filter((type) => present.has(type));
   const rest = [...present].filter((type) => !Object.hasOwn(EDGE_COLOR, type)).sort((left, right) => left.localeCompare(right, 'en'));
   return [...known, ...rest].map((type) => ({ type, color: edgeColor(type) }));
+}
+
+export interface TypeLegendEntry {
+  type: string;
+  color: string;
+  shape: NodeShape;
+  count: number;
+}
+
+export function typeLegend(elements: GraphElements): TypeLegendEntry[] {
+  const found = new Map<string, TypeLegendEntry>();
+  for (const node of elements.nodes) {
+    const { type, color, shape } = node.data;
+    if (type === undefined) continue;
+    const entry = found.get(type);
+    if (entry) entry.count += 1;
+    else found.set(type, { type, color, shape, count: 1 });
+  }
+  return [...found.values()].sort((left, right) => right.count - left.count || left.type.localeCompare(right.type, 'en'));
 }
 
 const PROVENANCE_RELATIONSHIPS = new Set([
@@ -390,6 +410,7 @@ function nodeRecord(obj: JsonObject, index: number, degree: number, side?: Detai
     index,
     degree,
     order: nodeOrder(obj, index),
+    type,
   };
   if (side !== undefined) data.side = side;
   return data;

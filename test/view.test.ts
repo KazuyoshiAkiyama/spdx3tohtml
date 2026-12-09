@@ -293,7 +293,9 @@ describe('graph controls', () => {
     assert.equal(root.querySelector('[data-role="graph-popup"]') !== null, true);
     assert.equal(seen.at(-1)?.layout, 'detail');
     assert.equal(back.hidden, false);
-    assert.match(back.textContent ?? '', /fstab/);
+    assert.equal(back.textContent, '← Back');
+    const trail = (): string[] => [...root.querySelectorAll('[data-role="trail"] button')].map((step) => step.textContent ?? '');
+    assert.deepEqual(trail(), ['Graph', 'etc/fstab']);
 
     document.dispatchEvent(keyEvent(document, 'Escape'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
@@ -303,11 +305,12 @@ describe('graph controls', () => {
     popupDrill.dispatchEvent(domEvent(document, 'click'));
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
     japanese.dispatchEvent(domEvent(document, 'click'));
-    assert.match(back.textContent ?? '', /グラフ/);
-    assert.match(back.textContent ?? '', /fstab/);
+    assert.equal(back.textContent, '← 戻る');
+    assert.deepEqual(trail(), ['グラフ', 'etc/fstab']);
 
     back.dispatchEvent(domEvent(document, 'click'));
     assert.equal(back.hidden, true);
+    assert.equal(root.querySelector('[data-role="trail"]'), null);
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.equal(root.querySelector('#inspector textarea[data-key="name"]') !== null, true);
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
@@ -480,6 +483,149 @@ describe('graph controls', () => {
     humanView.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
     assert.match(root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
+  });
+});
+
+describe('navigation', () => {
+  function page(source: string = fixture('agl-base-files.spdx.json')) {
+    const { document, root } = freshPage();
+    const seen: GraphElements[] = [];
+    const views: unknown[] = [];
+    let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+    mount({
+      root,
+      document: parseDocument(source),
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      searchDelay: 0,
+      confirm: () => false,
+      attachGraph: (_container, elements, _layout, select) => {
+        seen.push(elements);
+        onSelect = select;
+        return {
+          update(next) {
+            seen.push(next);
+          },
+          show() {},
+          setBoxSelect() {},
+          view: () => ({ x: 0.2, y: 0.7, ratio: 0.5 }),
+          setView(view) {
+            views.push(view);
+          },
+          destroy() {},
+        };
+      },
+    });
+    const click = (selector: string): void => {
+      const target = root.querySelector(selector);
+      assert.ok(target, selector);
+      target.dispatchEvent(domEvent(document, 'click'));
+    };
+    const nodeOf = (label: string): number => {
+      const found = seen.at(-1)?.nodes.find((node) => node.data.label === label);
+      assert.ok(found, label);
+      return found.data.index;
+    };
+    return { document, root, seen, views, click, nodeOf, select: (index: number) => onSelect(index, 'node') };
+  }
+
+  it('puts Menu first and keeps the primary controls out of it', () => {
+    const { root } = page();
+    const header = root.querySelector('header');
+    assert.ok(header);
+    assert.equal(header.firstElementChild?.getAttribute('data-role'), 'menu');
+    assert.equal(header.firstElementChild?.textContent, 'Menu');
+    for (const role of ['page-graph', 'page-table', 'search', 'mode-view', 'mode-edit', 'save-json', 'save-html']) {
+      assert.ok(header.querySelector(`[data-role="${role}"]`), role);
+    }
+    const menu = root.querySelector('[data-role="menu-panel"]');
+    assert.ok(menu);
+    for (const role of ['type-filter', 'layout', 'lang', 'side-toggle', 'about', 'shortcuts']) {
+      assert.ok(menu.querySelector(`[data-role="${role}"]`), role);
+    }
+    assert.equal(menu.querySelector('[data-role^="save"], [data-role^="mode"], [data-role="search"]'), null);
+  });
+
+  it('gives the graph the whole width until a panel is asked for', () => {
+    const { root, click, select, nodeOf, document } = page();
+    const shell = root.querySelector('.shell');
+    assert.ok(shell);
+    assert.equal(shell.getAttribute('data-side'), 'off');
+    select(nodeOf('base-files'));
+    assert.ok(root.querySelector('[data-role="graph-popup"]'));
+    assert.equal(shell.getAttribute('data-side'), 'off');
+    click('button[data-role="popup-edit"]');
+    assert.equal(shell.getAttribute('data-side'), 'on');
+    const toggle = root.querySelector('input[data-role="side-toggle"]') as HTMLInputElement;
+    assert.equal(toggle.checked, true);
+    toggle.checked = false;
+    toggle.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(shell.getAttribute('data-side'), 'off');
+    click('button[data-role="popup-table"]');
+    assert.equal(shell.getAttribute('data-page'), 'table');
+    assert.equal(shell.getAttribute('data-side'), 'on');
+    click('button[data-role="page-graph"]');
+    assert.equal(shell.getAttribute('data-side'), 'off');
+    click('button[data-role="mode-edit"]');
+    assert.equal(shell.getAttribute('data-side'), 'on');
+  });
+
+  it('lists the drawn element types with a shape and a count, and filters by a clicked type', () => {
+    const { root, seen, click } = page();
+    const rows = [...root.querySelectorAll('[data-role="legend-type"]')];
+    const facts = rows.map((row) => [row.getAttribute('data-node-type'), row.getAttribute('data-shape'), row.querySelector('.legend-count')?.textContent]);
+    assert.deepEqual(facts[0], ['software_File', 'rectangle', '12']);
+    assert.ok(facts.some((fact) => fact[0] === 'SpdxDocument' && fact[2] === '1'));
+    assert.ok(rows[0]?.querySelector('svg path')?.getAttribute('d'));
+    assert.equal(root.querySelector('[data-role="legend-types-summary"]')?.textContent, 'Elements');
+    click('[data-role="legend-type"][data-node-type="software_Package"]');
+    assert.equal(root.querySelector('[data-role="legend-type"][data-node-type="software_Package"]')?.getAttribute('aria-pressed'), 'true');
+    const filtered = seen.at(-1)?.nodes.length ?? 0;
+    click('[data-role="legend-type"][data-node-type="software_Package"]');
+    assert.ok((seen.at(-1)?.nodes.length ?? 0) > filtered);
+  });
+
+  it('names the filter that matches nothing and clears it', () => {
+    const { root, document, seen, click } = page();
+    assert.equal(root.querySelector('[data-role="empty"]'), null);
+    const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
+    search.value = 'no-such-thing';
+    search.dispatchEvent(domEvent(document, 'input'));
+    const empty = root.querySelector('[data-role="empty"]');
+    assert.equal(empty?.getAttribute('data-kind'), 'filter');
+    assert.match(empty?.textContent ?? '', /Nothing matches no-such-thing/);
+    click('button[data-role="clear-filter"]');
+    assert.equal(root.querySelector('[data-role="empty"]'), null);
+    assert.equal(search.value, '');
+    assert.equal(seen.at(-1)?.nodes.length, 18);
+  });
+
+  it('says that a document without objects is empty', () => {
+    const { root } = page(JSON.stringify({ '@context': 'c', '@graph': [] }));
+    const empty = root.querySelector('[data-role="empty"]');
+    assert.equal(empty?.getAttribute('data-kind'), 'document');
+    assert.equal(empty?.querySelector('button'), null);
+  });
+
+  it('keeps a trail through two drills and restores the overview camera', () => {
+    const { root, views, click, select, nodeOf } = page();
+    const trail = (): string[] => [...root.querySelectorAll('[data-role="trail"] button')].map((step) => step.textContent ?? '');
+    const pkg = nodeOf('base-files');
+    select(pkg);
+    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    select(nodeOf('etc/fstab'));
+    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    assert.deepEqual(trail(), ['Graph', 'base-files', 'etc/fstab']);
+    assert.equal(root.querySelector('[data-role="trail-step"][aria-current="location"]')?.textContent, 'etc/fstab');
+    click('button[data-role="graph-back"]');
+    assert.deepEqual(trail(), ['Graph', 'base-files']);
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
+    assert.deepEqual(views, []);
+    select(nodeOf('etc/fstab'));
+    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    click('button[data-role="trail-root"]');
+    assert.deepEqual(trail(), []);
+    assert.deepEqual(views, [{ x: 0.2, y: 0.7, ratio: 0.5 }]);
+    assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
   });
 });
 

@@ -133,6 +133,13 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     frame();
   });
 
+  const Observer = container.ownerDocument.defaultView?.ResizeObserver;
+  const watcher = Observer ? new Observer(() => {
+    sigma.resize();
+    sigma.refresh();
+  }) : null;
+  watcher?.observe(container);
+
   const box = boxLayer(container, () => placed(), choose, () => onSelect(null, 'canvas'), onBox);
 
   return {
@@ -165,7 +172,15 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       else if (kind === 'in') void camera.zoomIn({ factor: 1.4, duration: 150 });
       else void camera.zoomOut({ factor: 1.4, duration: 150 });
     },
+    view() {
+      const { x, y, ratio } = sigma.getCamera().getState();
+      return { x, y, ratio };
+    },
+    setView(view) {
+      sigma.getCamera().setState({ x: view.x, y: view.y, ratio: view.ratio, angle: 0 });
+    },
     destroy() {
+      watcher?.disconnect();
       box.remove();
       sigma.kill();
     },

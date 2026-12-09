@@ -7,8 +7,9 @@ export type LayoutName = 'dagre' | 'concentric';
 
 export interface ShellPatch {
   counts: string;
-  back: string;
   backHidden: boolean;
+  side: boolean;
+  sideOn: boolean;
   bulkStatus: string;
   boxSelect: boolean;
   bulkDisabled: boolean;
@@ -24,6 +25,8 @@ export interface ShellHandle {
   typeHost: HTMLElement;
   popupHost: HTMLElement;
   legendHost: HTMLElement;
+  trailHost: HTMLElement;
+  emptyHost: HTMLElement;
   graphHost: HTMLElement;
   tableHost: HTMLElement;
   inspector: HTMLElement;
@@ -53,5 +56,6 @@ export interface ShellBus {
   zoom(kind: 'in' | 'out' | 'fit'): void;
   palette(type: string): void;
   show(page: PageName): void;
+  side(value: boolean): void;
   noticeEdit(): void;
 }
