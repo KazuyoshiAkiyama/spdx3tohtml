@@ -141,7 +141,7 @@ describe('mount', () => {
     assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, 'Human');
     assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, 'Graph');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationships');
-    assert.match(root.textContent ?? '', /Save JSON-LD/);
+    assert.equal(root.querySelector('button[data-role="save-json"]')?.getAttribute('title'), 'Save JSON-LD');
     assert.equal(document.documentElement.lang, 'en');
 
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
@@ -153,8 +153,9 @@ describe('mount', () => {
     assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, '見やすく');
     assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, '厳密');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
-    assert.match(root.textContent ?? '', /JSON-LD を保存/);
-    assert.equal(root.textContent?.includes('Save JSON-LD'), false);
+    assert.equal(root.querySelector('button[data-role="save-json"]')?.getAttribute('title'), 'JSON-LD を保存');
+    assert.equal(root.querySelector('button[data-role="save-json"]')?.getAttribute('aria-label'), 'JSON-LD を保存');
+    assert.equal(root.textContent?.includes('Zoom in'), false);
     assert.equal(document.documentElement.lang, 'ja');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 

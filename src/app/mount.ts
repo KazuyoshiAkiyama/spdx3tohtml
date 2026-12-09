@@ -650,6 +650,19 @@ export function mount(options: MountOptions): Mounted {
     if (found) found.textContent = value;
   }
 
+  // Names a toolbar button that shows an icon. The name is the tooltip and
+  // the accessible name, and the button shows it, or a shorter text, only
+  // where the icon alone would not say enough.
+  function nameTool(role: string, name: string, shown = name): void {
+    const found = options.root.querySelector(`button[data-role="${role}"]`);
+    if (!found) return;
+    const label = found.querySelector('[data-label]');
+    if (label) label.textContent = shown;
+    else found.textContent = shown;
+    found.setAttribute('title', name);
+    found.setAttribute('aria-label', name);
+  }
+
   function press(selector: string, on: boolean): void {
     options.root.querySelector(selector)?.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
@@ -657,23 +670,23 @@ export function mount(options: MountOptions): Mounted {
   function applyLabels(): void {
     const current = state.lang;
     writeText('h1', text(current, 'product'));
-    writeText('button[data-role="menu"]', text(current, 'menu'));
-    writeText('button[data-role="page-graph"]', text(current, 'pageGraph'));
-    writeText('button[data-role="page-table"]', text(current, 'pageTable'));
-    writeText('button[data-role="save-json"]', text(current, 'saveJson'));
-    writeText('button[data-role="save-html"]', text(current, 'saveHtml'));
+    nameTool('menu', text(current, 'menu'));
+    nameTool('page-graph', text(current, 'pageGraph'));
+    nameTool('page-table', text(current, 'pageTable'));
+    nameTool('save-json', text(current, 'saveJson'), text(current, 'saveJsonShort'));
+    nameTool('save-html', text(current, 'saveHtml'), text(current, 'saveHtmlShort'));
     writeText('[data-role="unsaved"]', text(current, 'unsaved'));
-    writeText('button[data-role="mode-view"]', text(current, 'modeView'));
-    writeText('button[data-role="mode-edit"]', text(current, 'modeEdit'));
+    nameTool('mode-view', text(current, 'modeView'));
+    nameTool('mode-edit', text(current, 'modeEdit'));
     writeText('button[data-role="open-element"]', text(current, 'otherType'));
     writeText('button[data-role="open-relationship"]', text(current, 'openRelationship'));
     writeText('[data-role="box-select-label"]', text(current, 'boxSelect'));
     writeText('button[data-role="bulk"]', text(current, 'bulkRelationship'));
-    writeText('button[data-role="view-human"]', text(current, 'viewHuman'));
-    writeText('button[data-role="view-graph"]', text(current, 'viewGraph'));
-    writeText('button[data-role="zoom-in"]', text(current, 'zoomIn'));
-    writeText('button[data-role="zoom-out"]', text(current, 'zoomOut'));
-    writeText('button[data-role="zoom-fit"]', text(current, 'zoomFit'));
+    nameTool('view-human', text(current, 'viewHuman'));
+    nameTool('view-graph', text(current, 'viewGraph'));
+    nameTool('zoom-in', text(current, 'zoomIn'));
+    nameTool('zoom-out', text(current, 'zoomOut'));
+    nameTool('zoom-fit', text(current, 'zoomFit'));
     writeText('[data-role="palette-label"]', text(current, 'palette'));
     writeText('[data-role="view-notice-text"]', text(current, 'viewNotice'));
     writeText('button[data-role="notice-edit"]', text(current, 'switchToEdit'));
@@ -682,8 +695,8 @@ export function mount(options: MountOptions): Mounted {
     writeText('[data-role="about"]', `${text(current, 'about')} ${text(current, 'aboutBody')}`);
     writeText('[data-role="side-toggle-label"]', text(current, 'sidePanel'));
     writeText('button[data-role="graph-back"]', text(current, 'back'));
-    writeText('button[data-role="undo"]', text(current, 'undo'));
-    writeText('button[data-role="redo"]', text(current, 'redo'));
+    nameTool('undo', text(current, 'undo'));
+    nameTool('redo', text(current, 'redo'));
     writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, 'shortcutsBody')}`);
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) {

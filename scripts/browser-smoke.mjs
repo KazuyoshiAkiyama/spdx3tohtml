@@ -196,6 +196,43 @@ async function labels(page, name, shotPrefix) {
   await page.waitForTimeout(400);
 }
 
+// Checks the toolbar of the shown page: every action is a button with an
+// icon, a tooltip, and an accessible name, an icon-only button is small, and
+// Undo is visibly disabled while there is nothing to undo.
+async function toolbar(page, name, roles) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const facts = await page.evaluate((wanted) => wanted.map((role) => {
+    const button = document.querySelector(`button[data-role="${role}"]`);
+    if (!button) return { role, missing: true };
+    const icon = button.querySelector('svg.icon');
+    const label = button.querySelector('[data-label]');
+    const box = button.getBoundingClientRect();
+    const iconBox = icon?.getBoundingClientRect();
+    return {
+      role,
+      icon: !!iconBox && iconBox.width >= 12 && iconBox.height >= 12,
+      title: button.title,
+      label: button.getAttribute('aria-label'),
+      hiddenText: !!label && label.getBoundingClientRect().width <= 2,
+      width: box.width,
+      height: box.height,
+      emoji: /\p{Extended_Pictographic}/u.test(button.textContent ?? ''),
+      disabled: button.disabled,
+      opacity: Number(getComputedStyle(button).opacity),
+    };
+  }), roles);
+  for (const fact of facts) {
+    if (fact.missing) fail(`the toolbar has no ${fact.role} button`);
+    else if (!fact.icon) fail(`the ${fact.role} button draws no icon`);
+    else if (!fact.title || fact.title !== fact.label) fail(`the ${fact.role} button has no tooltip that is also its name`);
+    else if (fact.emoji) fail(`the ${fact.role} button shows an emoji`);
+    else if (fact.width < 24 || fact.height < 24) fail(`the ${fact.role} button is ${fact.width}x${fact.height}`);
+    else if (fact.hiddenText && fact.width > 48) fail(`the icon-only ${fact.role} button is ${fact.width}px wide`);
+  }
+  const undo = facts.find((fact) => fact.role === 'undo');
+  if (undo && !undo.missing && !(undo.disabled && undo.opacity < 0.8)) fail('Undo does not look disabled before any change');
+}
+
 // Checks the open inspector, in View and in Edit: no two of its texts and
 // boxes overlap, none runs outside the panel, and no text is wider than its
 // own box. It takes a screenshot of the properties and one of the end of the
@@ -287,14 +324,17 @@ async function columnFilter(page, name, shotPrefix) {
     return { pressed: button?.getAttribute('aria-pressed'), focused: document.activeElement === button, rows: document.querySelectorAll('.tabulator-row').length };
   });
   console.log(name, 'filter:', JSON.stringify({ before, after, offered, ...state }));
-  if (offered > 1 && !(after >= 1 && after < before)) fail(`one checked value of ${offered} left ${after} of ${before} rows`);
-  if (state.pressed !== 'true') fail('the heading does not show its filter as active');
+  // With one value in the column, checking it checks them all, which is no filter.
+  const narrows = offered > 1;
+  if (narrows && !(after >= 1 && after < before)) fail(`one checked value of ${offered} left ${after} of ${before} rows`);
+  if (narrows && state.pressed !== 'true') fail('the heading does not show its filter as active');
   if (!state.focused) fail('the focus did not return to the funnel button');
   await page.locator('.tabulator-col [data-column="name"]').click({ button: 'right' });
   if ((await popups()) !== 1) fail('a right click on a heading opened no filter');
   await page.keyboard.press('Escape');
   if ((await popups()) !== 0) fail('Escape did not close the filter');
   await page.screenshot({ path: `${shotPrefix}-${name}-filtered.png` });
+  if (!narrows) return;
   await page.click('[data-role="filters-clear"]');
   await page.waitForTimeout(200);
   if ((await shownCount()) !== before) fail('clearing the filters did not bring every row back');
@@ -317,6 +357,7 @@ async function tablePage(page, name, shotPrefix) {
   console.log(name, 'start:', JSON.stringify(start));
   if (start.page !== 'table' || start.tab !== 'packages') fail(`the page opened on ${start.page}/${start.tab}, not on the Packages tab`);
   if (start.canvases !== 0) fail('the graph was drawn before its page was shown');
+  await toolbar(page, name, ['menu', 'page-table', 'page-graph', 'mode-view', 'mode-edit', 'undo', 'redo', 'save-json', 'save-html']);
   await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
 
   const tableFacts = await page.evaluate(() => {
@@ -407,6 +448,7 @@ async function tablePage(page, name, shotPrefix) {
   if (nodes < 1) fail('the scoped graph draws no node');
   if (jump.total > 100 && nodes >= jump.total) fail('the scoped graph draws the whole document');
   await page.screenshot({ path: `${shotPrefix}-${name}-scoped.png` });
+  await toolbar(page, name, ['view-human', 'view-graph', 'zoom-in', 'zoom-out', 'zoom-fit']);
   if (!(await page.locator('#side').isVisible())) {
     await page.click('[data-role="menu"]');
     await page.check('[data-role="side-toggle"]');

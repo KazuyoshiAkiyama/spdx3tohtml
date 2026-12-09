@@ -73,6 +73,43 @@ describe('undo and redo', () => {
     assert.equal(redo.disabled, true);
   });
 
+  it('draws every toolbar action as an icon whose name is the tooltip, in both languages', () => {
+    const { find, click } = page();
+    const names: Record<string, [string, string]> = {
+      menu: ['Menu', 'メニュー'],
+      'page-table': ['Table', '表'],
+      'page-graph': ['Graph', 'グラフ'],
+      'mode-view': ['View', '表示'],
+      'mode-edit': ['Edit', '編集'],
+      undo: ['Undo', '元に戻す'],
+      redo: ['Redo', 'やり直す'],
+      'save-json': ['Save JSON-LD', 'JSON-LD を保存'],
+      'save-html': ['Save HTML', 'HTML を保存'],
+      'view-human': ['Human', '見やすく'],
+      'view-graph': ['Graph', '厳密'],
+      'zoom-in': ['Zoom in', '拡大'],
+      'zoom-out': ['Zoom out', '縮小'],
+      'zoom-fit': ['Fit', '全体'],
+    };
+    const check = (lang: 0 | 1): void => {
+      for (const [role, name] of Object.entries(names)) {
+        const button = find<HTMLButtonElement>(`button[data-role="${role}"]`);
+        assert.ok(button.querySelector('svg.icon path')?.getAttribute('d'), `${role} has no icon`);
+        assert.equal(button.querySelector('svg')?.getAttribute('aria-hidden'), 'true', role);
+        assert.equal(button.getAttribute('title'), name[lang], role);
+        assert.equal(button.getAttribute('aria-label'), name[lang], role);
+      }
+      // The save buttons share one icon, so each also shows what it saves.
+      assert.equal(find('button[data-role="save-json"]').textContent, 'JSON-LD');
+      assert.equal(find('button[data-role="save-html"]').textContent, 'HTML');
+      assert.equal(find('button[data-role="undo"] [data-label]').className, 'tool-label sr-only');
+    };
+    check(0);
+    click('button[data-lang="ja"]');
+    check(1);
+    assert.notEqual(find('button[data-role="undo"] path').getAttribute('d'), find('button[data-role="redo"] path').getAttribute('d'));
+  });
+
   it('undoes a search, a view switch, and a drill, and redoes them', () => {
     const { find, click, search, seen, drawn, select, nodeOf, root } = page();
     const all = drawn();

@@ -214,3 +214,11 @@ A property name is one unbroken word, such as `software_downloadLocation`. The r
 The form that adds a property had no layout of its own. Its checkbox took the full width that the rule for text fields gives, so the words beside the checkbox wrapped under it and ran over the Add button. The form is now a grid with one control on each line, and the checkbox keeps its own size.
 
 The browser smoke measures the same thing on every run: with the inspector open on the table page and on the graph page, in View and in Edit, no two of its texts and boxes may overlap, none may run outside the panel, and no text may be wider than its own box. It takes a screenshot of the properties and of the end of the panel at both widths.
+
+### Icon toolbar
+
+The actions of the header and of the graph toolbar are drawn as icons: the menu, the table and graph pages, View and Edit, Undo and Redo, the two save actions, the human and pure graph views, and the three zoom actions. Undo and Redo are the usual curved arrows. The name of each action is its tooltip and its accessible name, and it follows the interface language.
+
+A button shows text beside its icon only where the icon alone would not say enough. The two save buttons share one icon, so they show JSON-LD and HTML. The two graph views have no icon that everyone knows, so they keep their names. Every other button shows the icon alone, and its name stays inside it, hidden from sight, for a screen reader.
+
+`src/app/icons.ts` holds the path of each icon. The icons are line drawings in a 24 by 24 box that take the color of the text, like the layer icons of the depth control, and none is an emoji. A disabled button, such as Undo with nothing to undo, is drawn muted and at about half opacity. The funnel of a column heading comes from the same module.
