@@ -55,10 +55,10 @@ describe('graph labels', () => {
     const css = readFileSync(repoPath('src/app/style.css'), 'utf8');
     assert.match(css, /\.graph-popup dd \{[^}]*text-overflow: ellipsis;/s);
     assert.match(css, /\.graph-popup dd:focus \{[^}]*white-space: normal;/s);
-    const graph = zIndexOf(css, '#graph');
     const legend = zIndexOf(css, '.legend-host');
     const popup = zIndexOf(css, '.popup-host');
-    assert.ok(graph < legend);
+    assert.doesNotMatch(css, /#graph\s*\{[^}]*z-index/s);
+    assert.ok(legend < zIndexOf(css, '.connect-handle'));
     assert.ok(legend < popup);
     assert.match(css, /\.graph-stage\s*\{[^}]*position:\s*relative/s);
     assert.match(css, /\.popup-host\s*\{[^}]*top:\s*8px/s);
