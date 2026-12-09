@@ -53,7 +53,7 @@ Pass an input file and the command writes an HTML file in the current directory,
 | `--serve` | Serve the HTML on `127.0.0.1` only, and print the URL as one line on standard output. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` asks the operating system for a free port. | `4173` |
 | `-h, --help` | Print usage and exit. | |
-| `-v, --version` | Print the version (`0.4.0`) and exit. | |
+| `-v, --version` | Print the version (`0.4.1`) and exit. | |
 
 ### Exit codes
 
