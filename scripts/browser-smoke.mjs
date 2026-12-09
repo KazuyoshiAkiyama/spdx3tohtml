@@ -154,7 +154,8 @@ async function labelFacts(page) {
 }
 
 // Zooms into the graph with the wheel, in the human view and in the pure
-// graph view, and fails if two node labels overlap at any step.
+// graph view, and fails if two node labels overlap at any step. It also
+// fails if either view can draw relationship text on an edge.
 async function labels(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   for (const canvas of ['human', 'graph']) {
@@ -167,6 +168,9 @@ async function labels(page, name, shotPrefix) {
       fail('the graph does not report its label boxes');
       return;
     }
+    const edgeText = await page.evaluate(() => document.querySelector('#graph').edgeLabels?.() ?? null);
+    if (edgeText === null) fail('the graph does not report its edge label settings');
+    else if (edgeText.rendered !== false || edgeText.labelled !== 0) fail(`${canvas} view: edges can carry text: ${JSON.stringify(edgeText)}`);
     if (fitted.labels < 1) fail(`${canvas} view: no label is drawn at the initial fit`);
     if (fitted.collisions > 0) fail(`${canvas} view: ${fitted.collisions} label collisions at the initial fit`);
     const box = await page.locator('#graph').boundingBox();

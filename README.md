@@ -52,7 +52,7 @@ The page opens on the table. Table and Graph are separate pages. The header show
 
 In the graph, use the wheel to zoom and drag the background to pan. The layout places every node, so a node cannot be dragged. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node.
 
-Edge labels appear for the selection. A selected node opens a property card with the name, the type, the core fields, and the relationship counts. Drill-down replaces the graph with that element's neighbors, and back returns to the previous layout. Box select lets a drag choose several nodes, and Relate adds one relationship from each of them to a chosen target.
+An edge carries no text: its color names the relationship type, the legend lists the colors, and the inspector shows the type of a selected edge. A selected node opens a property card with the name, the type, the core fields, and the relationship counts. Drill-down replaces the graph with that element's neighbors, and back returns to the previous layout. Box select lets a drag choose several nodes, and Relate adds one relationship from each of them to a chosen target.
 
 The SpdxDocument element, a software package, and an SBOM are the largest round rectangles. A file is a rectangle, a license element is a tag, an agent is an ellipse, a build is a hexagon, and CreationInfo is the smallest diamond. In the pure graph view a relationship element is a rhomboid. Every SPDX 3.0.1 relationship type has its own edge color, and a legend lists the types in the current view. The SpdxDocument's `creationInfo` is an edge to its CreationInfo element, and the hierarchy places the SpdxDocument at the top left.
 

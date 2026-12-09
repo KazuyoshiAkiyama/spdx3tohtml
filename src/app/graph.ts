@@ -30,7 +30,6 @@ interface NodeAttributes {
 interface EdgeAttributes {
   size: number;
   color: string;
-  label: string;
   dash: number;
   gap: number;
   index: number;
@@ -84,7 +83,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
           dashSize: { attribute: 'dash', default: 0, mode: 'pixels' },
           gapSize: { attribute: 'gap', default: 0, mode: 'pixels' },
         })],
-        label: { color: INK },
       },
     },
     styles: {
@@ -105,12 +103,9 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       edges: {
         size: { attribute: 'size' },
         color: { attribute: 'color' },
-        label: { attribute: 'label' },
         dash: { attribute: 'dash' },
         gap: { attribute: 'gap' },
         parallelPath: 'curved',
-        labelBackgroundColor: HALO,
-        labelBackgroundPadding: 2,
       },
     },
     settings: {
@@ -121,7 +116,9 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       enableCameraRotation: false,
       enableCameraMouseRotation: false,
       enableEdgeEvents: true,
-      renderEdgeLabels: true,
+      // An edge never carries text. The inspector and the legend name the
+      // relationship type of an edge.
+      renderEdgeLabels: false,
       nodePickingPadding: 6,
       labelRenderedSizeThreshold: 5,
       minCameraRatio: 0.02,
@@ -140,11 +137,11 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
       const clear = edgeClarity(key);
-      if (clear < 1) return { ...data, opacity: clear * 0.8, labelVisibility: 'hidden' };
+      if (clear < 1) return { ...data, opacity: clear * 0.8 };
       const lit = selectedEdges.has(key) || source.extremities(key).some((end) => selectedNodes.has(end));
-      if (lit) return { ...data, labelVisibility: 'visible', zIndex: 1 };
-      if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden' };
-      return { ...data, labelVisibility: 'hidden' };
+      if (lit) return { ...data, zIndex: 1 };
+      if (focus.size > 0) return { ...data, opacity: FADED };
+      return data;
     },
   });
   frame();
@@ -194,6 +191,14 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   };
   const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
+  // What a browser check reads to see that no edge can carry text.
+  Object.defineProperty(container, 'edgeLabels', {
+    value: () => ({
+      rendered: sigma.getSetting('renderEdgeLabels'),
+      labelled: graph.filterEdges((_edge, attributes) => 'label' in attributes).length,
+    }),
+    configurable: true,
+  });
   sigma.on('afterRender', () => {
     relabel();
     badges.draw();
@@ -426,7 +431,6 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
     graph.addEdgeWithKey(data.id, data.source, data.target, {
       size: 1.4,
       color: data.color,
-      label: data.label,
       index: data.index ?? -1,
       ...DASH[data.kind],
     });
