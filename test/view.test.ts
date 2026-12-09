@@ -91,6 +91,34 @@ describe('mount', () => {
     assert.equal(name.value, 'broken');
   });
 
+  it('lists what the model requires beyond the schema apart from the schema issues', () => {
+    const { document, root } = freshPage();
+    const source = parseDocument(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:v:ann'] },
+        { type: 'Person', spdxId: 'urn:v:ann', name: 'Ann', creationInfo: '_:info' },
+        { type: 'software_Package', spdxId: 'urn:v:pkg', summary: 'nameless', creationInfo: '_:info' },
+      ],
+    }));
+    const mounted = mount({
+      root,
+      document: source,
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
+      searchDelay: 0,
+      confirm: () => true,
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    });
+    assert.equal(root.querySelectorAll('[data-role="schema-issues"] button').length, 0);
+    const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')] as HTMLButtonElement[];
+    assert.deepEqual(issues.map((issue) => issue.textContent), ['software_Package urn:v:pkg: name is missing (the model requires at least 1)']);
+    issues[0]?.dispatchEvent(domEvent(document, 'click'));
+    const summary = root.querySelector('textarea[data-key="summary"]') as HTMLInputElement;
+    assert.equal(summary.value, 'nameless');
+    assert.ok(graphOf(mounted.getDocument()).some((obj) => obj['spdxId'] === 'urn:v:pkg'));
+  });
+
   it('does not inject markup from a property value', () => {
     const { document, root } = freshPage();
     mount({

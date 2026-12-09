@@ -7515,6 +7515,8 @@
       "originatedBy": [
         "https://example.org/spdx/rich-sample/agent/aurora-devices"
       ],
+      "builtTime": "2026-09-12T06:00:00Z",
+      "releaseTime": "2026-09-15T00:00:00Z",
       "software_packageUrl": "pkg:generic/aurora-example/aurora-scenes@2026.09",
       "verifiedUsing": [
         {
@@ -7568,6 +7570,8 @@
       "originatedBy": [
         "https://example.org/spdx/rich-sample/agent/aurora-devices"
       ],
+      "builtTime": "2026-10-06T06:00:00Z",
+      "releaseTime": "2026-10-08T00:00:00Z",
       "software_packageUrl": "pkg:generic/aurora-example/aurora-lowlight@2026.10",
       "verifiedUsing": [
         {
@@ -7578,6 +7582,7 @@
       ],
       "summary": "Fine-tuning images taken at night.",
       "software_packageVersion": "2026.10",
+      "software_downloadLocation": "https://data.aurora-devices.example.org/aurora-lowlight/2026.10",
       "dataset_datasetType": [
         "image"
       ],
@@ -7607,6 +7612,8 @@
       "originatedBy": [
         "https://example.org/spdx/rich-sample/agent/lattice-contributors"
       ],
+      "builtTime": "2025-03-03T06:00:00Z",
+      "releaseTime": "2025-03-10T00:00:00Z",
       "software_packageUrl": "pkg:generic/aurora-example/open-dock-benchmark@1.0",
       "verifiedUsing": [
         {

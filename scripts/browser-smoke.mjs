@@ -476,6 +476,14 @@ for (const view of [
   await page.goto(pathToFileURL(target).href);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
+  const validation = await page.evaluate(() => ({
+    schema: document.querySelectorAll('#validation [data-role="schema-issues"]').length,
+    model: document.querySelectorAll('#validation [data-role="model-issues"]').length,
+    schemaIssues: document.querySelectorAll('#validation button[data-role="issue"]').length,
+    modelIssues: document.querySelectorAll('#validation button[data-role="model-issue"]').length,
+  }));
+  console.log(view.name, 'validation:', JSON.stringify(validation));
+  if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation pane does not hold one schema list and one model conformance list`);
   await tablePage(page, view.name, shotPrefix);
   await page.waitForTimeout(1000);
   const hosts = await page.evaluate(() => {

@@ -11,7 +11,9 @@ import {
   RELATIONSHIP_CLASSES,
 } from '../src/model/catalog.ts';
 import { classAssignment, isKindOf, primaryType } from '../src/model/classify.ts';
+import { checkModelConformance, modelBounds } from '../src/model/conformance.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import type { Json } from '../src/model/json.ts';
 import { createElement, createRelationship } from '../src/model/edit.ts';
 import { legalRelationshipClasses, relationshipClassTypes, relationshipRule } from '../src/model/relationship-rules.ts';
 import { CLASS_PARENTS, CONCRETE_CLASSES, RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
@@ -74,7 +76,7 @@ describe('in-scope classes', () => {
   const richTypes = new Set(rich.map((obj) => primaryType(obj)));
 
   for (const cls of IN_SCOPE_CLASSES) {
-    it(`${cls} is classified, creatable, valid when created, and in the rich sample`, () => {
+    it(`${cls} is classified, creatable, schema-valid and model-conformant when created, and in the rich sample`, () => {
       const assignment = classAssignment(cls);
       assert.ok(assignment);
       assert.notEqual(assignment.family, 'other');
@@ -86,6 +88,12 @@ describe('in-scope classes', () => {
       assert.equal(made?.['spdxId'], 'urn:seed:new');
       assert.equal(made?.['creationInfo'], '_:info');
       assert.deepEqual(validateDocument(doc), []);
+      assert.deepEqual(checkModelConformance(doc), []);
+      for (const bound of modelBounds(cls)) {
+        const value: Json | undefined = made?.[bound.key];
+        const count: number = Array.isArray(value) ? value.length : value === undefined ? 0 : 1;
+        assert.ok(count >= bound.minCount && count <= (bound.maxCount ?? Infinity), `${cls} ${bound.key}`);
+      }
       assert.equal(richTypes.has(cls), true, 'missing from fixtures/rich-sample.spdx.json');
     });
   }
@@ -109,6 +117,32 @@ describe('skeletons', () => {
     assert.deepEqual(set?.['expandedlicensing_member'], ['expandedlicensing_NoAssertionLicense', 'expandedlicensing_NoneLicense']);
     const expression = graphOf(createElement(seed(), { type: 'simplelicensing_LicenseExpression' }, () => 'urn:e')).at(-1);
     assert.equal(expression?.['simplelicensing_licenseExpression'], 'NOASSERTION');
+  });
+
+  it('seed every property the model makes mandatory, with the usual placeholders', () => {
+    const model = graphOf(createElement(seed(), { type: 'ai_AIPackage', now: '2026-01-02T03:04:05Z' }, () => 'urn:m')).at(-1);
+    assert.equal(model?.['name'], 'TODO');
+    assert.equal(model?.['software_packageVersion'], 'TODO');
+    assert.equal(model?.['software_downloadLocation'], 'urn:spdx:spdx3tohtml:todo');
+    assert.equal(model?.['software_primaryPurpose'], 'other');
+    assert.equal(model?.['releaseTime'], '2026-01-02T03:04:05Z');
+    assert.equal(model?.['suppliedBy'], 'urn:spdx:spdx3tohtml:todo');
+    const data = graphOf(createElement(seed(), { type: 'dataset_DatasetPackage', name: 'set', now: '2026-01-02T03:04:05Z' }, () => 'urn:d')).at(-1);
+    assert.equal(data?.['name'], 'set');
+    assert.deepEqual(data?.['originatedBy'], ['urn:spdx:spdx3tohtml:todo']);
+    assert.equal(data?.['builtTime'], '2026-01-02T03:04:05Z');
+    const file = graphOf(createElement(seed(), { type: 'software_File' }, () => 'urn:f')).at(-1);
+    assert.equal(file?.['name'], 'TODO');
+    const plain = graphOf(createElement(seed(), { type: 'Person' }, () => 'urn:p')).at(-1);
+    assert.equal(Object.hasOwn(plain ?? {}, 'name'), false);
+  });
+
+  it('mark a field the model makes mandatory as required', () => {
+    const required = (cls: string, key: string): boolean | undefined => classFields(cls).find((field) => field.key === key)?.required;
+    assert.equal(required('software_Package', 'name'), true);
+    assert.equal(required('ai_AIPackage', 'software_primaryPurpose'), true);
+    assert.equal(required('software_Package', 'software_primaryPurpose'), false);
+    assert.equal(required('Person', 'name'), false);
   });
 
   it('add nothing to a class the schema does not know', () => {

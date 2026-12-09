@@ -86,7 +86,7 @@ describe('edits', () => {
     assert.equal(graphOf(next).length, graphOf(doc).length + 1);
   });
 
-  it('omits creationInfo when the document has none', () => {
+  it('omits creationInfo when the document has none and still seeds the name the model requires', () => {
     const doc = parseDocument(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'p' }],
@@ -94,7 +94,7 @@ describe('edits', () => {
     const next = createElement(doc, { type: 'software_File' }, () => 'urn:f');
     const created = graphOf(next).at(-1) as JsonObject;
     assert.equal(Object.hasOwn(created, 'creationInfo'), false);
-    assert.equal(Object.hasOwn(created, 'name'), false);
+    assert.equal(created['name'], 'TODO');
   });
 
   it('appends a relationship with a string from and an array to', () => {

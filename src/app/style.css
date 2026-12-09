@@ -971,6 +971,8 @@ button.primary {
   border-color: transparent;
 }
 
+#validation h3 { margin: 12px 0 6px; font-size: 13px; }
+
 #validation li { margin: 0 0 6px; }
 
 #validation button { text-align: left; }

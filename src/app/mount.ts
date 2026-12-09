@@ -9,7 +9,8 @@ import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
 import { activeColumns, columnFacets, documentPanel, filterRows, packageIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
-import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
+import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
+import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
@@ -1019,7 +1020,7 @@ export function mount(options: MountOptions): Mounted {
     inspectorKey = inspectorPane;
     const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
     if (!samePane(validationKey, validationPane)) {
-      renderValidation(shell.validation, validateDocument(state.doc), current, select);
+      renderValidation(shell.validation, validateDocument(state.doc), checkModelConformance(state.doc), current, select);
     }
     validationKey = validationPane;
     paint();
@@ -1894,32 +1895,55 @@ function addPropertyForm(
   return form;
 }
 
+// Two lists that never mix: what the JSON Schema rejects, and what the SPDX
+// model requires beyond the schema. Neither blocks an edit or a save.
 function renderValidation(
   section: HTMLElement,
-  issues: { instancePath: string; message: string; graphIndex: number | null }[],
+  issues: readonly ValidationIssue[],
+  modelIssues: readonly ModelIssue[],
   lang: Lang,
   onSelect: (index: number) => void,
 ): void {
   clear(section);
   const owner = section.ownerDocument;
   section.append(el(owner, 'h2', { text: text(lang, 'validation') }));
-  if (issues.length === 0) {
-    section.append(el(owner, 'p', { text: text(lang, 'schemaOk') }));
-    return;
-  }
-  const list = el(owner, 'ul');
-  for (const issue of issues) {
-    const item = el(owner, 'li');
-    const control = button(owner, `${issue.instancePath} ${issue.message}`);
-    control.dataset['role'] = 'issue';
-    const graphIndex = issue.graphIndex;
-    if (graphIndex !== null) {
-      control.addEventListener('click', () => onSelect(graphIndex));
+  const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; graphIndex: number | null }[]): void => {
+    const box = el(owner, 'div');
+    box.dataset['role'] = role;
+    box.append(el(owner, 'h3', { text: title }));
+    if (items.length === 0) {
+      box.append(el(owner, 'p', { text: ok }));
+    } else {
+      const list = el(owner, 'ul');
+      for (const entry of items) {
+        const item = el(owner, 'li');
+        const control = button(owner, entry.label);
+        control.dataset['role'] = entry.role;
+        const graphIndex = entry.graphIndex;
+        if (graphIndex !== null) control.addEventListener('click', () => onSelect(graphIndex));
+        item.append(control);
+        list.append(item);
+      }
+      box.append(list);
     }
-    item.append(control);
-    list.append(item);
-  }
-  section.append(list);
+    section.append(box);
+  };
+  issueList('schema-issues', text(lang, 'schemaIssues'), text(lang, 'schemaOk'), issues.map((issue) => ({
+    label: `${issue.instancePath} ${issue.message}`,
+    role: 'issue',
+    graphIndex: issue.graphIndex,
+  })));
+  issueList('model-issues', text(lang, 'modelIssues'), text(lang, 'modelOk'), modelIssues.map((issue) => ({
+    label: modelIssueText(lang, issue),
+    role: 'model-issue',
+    graphIndex: issue.graphIndex,
+  })));
+}
+
+function modelIssueText(lang: Lang, issue: ModelIssue): string {
+  const vars = { cls: issue.cls, id: issue.id ?? `@graph/${issue.graphIndex}`, key: issue.key, count: issue.count, min: issue.minCount, max: issue.maxCount ?? '' };
+  if (issue.count === 0) return text(lang, 'modelMissing', vars);
+  return text(lang, issue.count < issue.minCount ? 'modelTooFew' : 'modelTooMany', vars);
 }
 
 function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {

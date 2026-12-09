@@ -1,4 +1,5 @@
 import { classAssignment, isKindOf, type ProfileId } from './classify.ts';
+import { modelMinCount } from './conformance.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
 
@@ -85,12 +86,16 @@ export const PALETTE_GROUPS: readonly PaletteGroup[] = MAJOR_PROFILES.map((profi
 
 export interface ClassField extends PropertyFact {
   owner: string;
+  // The least number of values the class must carry: what the schema
+  // requires or what the SPDX model sets on top of it, whichever is larger.
+  least: number;
 }
 
 const fieldCache = new Map<string, readonly ClassField[]>();
 
 // The properties the schema gives a class, its own first and then each
-// ancestor's, so the most specific fields lead.
+// ancestor's, so the most specific fields lead. A field is required when the
+// schema requires it or when the SPDX model makes it mandatory for the class.
 export function classFields(type: string): readonly ClassField[] {
   const known = fieldCache.get(type);
   if (known) return known;
@@ -100,7 +105,8 @@ export function classFields(type: string): readonly ClassField[] {
     for (const fact of ownProperties.get(owner) ?? []) {
       if (seen.has(fact.key)) continue;
       seen.add(fact.key);
-      fields.push({ ...fact, owner });
+      const least = Math.max(fact.required ? 1 : 0, fact.minItems ?? 0, modelMinCount(type, fact.key));
+      fields.push({ ...fact, required: least > 0, owner, least });
     }
   }
   fieldCache.set(type, fields);
@@ -175,7 +181,7 @@ function scalar(field: PropertyFact, position: number, options: SkeletonOptions)
   }
 }
 
-function placeholder(field: PropertyFact, options: SkeletonOptions, count: number): Json | undefined {
+function placeholder(field: PropertyFact, options: SkeletonOptions, count = 1): Json | undefined {
   if (!field.many) return scalar(field, 0, options);
   const items: Json[] = [];
   for (let position = 0; position < count; position += 1) {
@@ -186,16 +192,16 @@ function placeholder(field: PropertyFact, options: SkeletonOptions, count: numbe
 }
 
 // The required properties of a class with placeholder values, so that a
-// newly created element is schema-valid before the user fills it in.
+// newly created element passes the schema and satisfies the cardinality of
+// the SPDX model before the user fills it in.
 // creationInfo is left to the caller, which links it as the document does.
 export function requiredSkeleton(type: string, options: SkeletonOptions = {}): JsonObject {
   const obj = bareObject();
   const skip = new Set<string>(['creationInfo', ...(options.skip ?? [])]);
   for (const field of classFields(type)) {
     if (skip.has(field.key)) continue;
-    const least = field.minItems ?? 0;
-    if (!field.required && least === 0) continue;
-    const value = placeholder(field, options, Math.max(1, least));
+    if (field.least === 0) continue;
+    const value = placeholder(field, options, field.least);
     if (value !== undefined) obj[field.key] = value;
   }
   return obj;

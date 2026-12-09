@@ -438,15 +438,17 @@ const TRAIN_SCRIPT = element('software_File', 'file/aurora-detect/train.py', {
 });
 const dataset = (slug, props) => element('dataset_DatasetPackage', `dataset/${slug}`, {
   name: slug, software_primaryPurpose: 'data', suppliedBy: ORG.aurora, originatedBy: [ORG.aurora],
+  builtTime: `${props.built}T06:00:00Z`, releaseTime: `${props.released}T00:00:00Z`,
   software_packageUrl: `pkg:generic/aurora-example/${slug}@${props.software_packageVersion}`,
   verifiedUsing: [hash('sha256', sha256(`dataset/${slug}`))],
-  ...props,
+  ...Object.fromEntries(Object.entries(props).filter(([key]) => key !== 'built' && key !== 'released')),
 });
 const DATASET = {
   scenes: dataset('aurora-scenes', {
     summary: 'Training images of loading docks.',
     description: 'Annotated still images recorded at fictional Aurora pilot sites. Faces and license plates are blurred before storage.',
     software_packageVersion: '2026.09',
+    built: '2026-09-12', released: '2026-09-15',
     software_downloadLocation: 'https://data.aurora-devices.example.org/aurora-scenes/2026.09',
     dataset_datasetType: ['image', 'structured'],
     dataset_datasetSize: 48_000_000_000,
@@ -465,6 +467,8 @@ const DATASET = {
   lowlight: dataset('aurora-lowlight', {
     summary: 'Fine-tuning images taken at night.',
     software_packageVersion: '2026.10',
+    built: '2026-10-06', released: '2026-10-08',
+    software_downloadLocation: 'https://data.aurora-devices.example.org/aurora-lowlight/2026.10',
     dataset_datasetType: ['image'],
     dataset_datasetSize: 6_500_000_000,
     dataset_datasetAvailability: 'registration',
@@ -477,6 +481,7 @@ const DATASET = {
   benchmark: dataset('open-dock-benchmark', {
     summary: 'Public benchmark used to test the model.',
     software_packageVersion: '1.0',
+    built: '2025-03-03', released: '2025-03-10',
     suppliedBy: ORG.lattice,
     originatedBy: [COMMUNITY],
     software_downloadLocation: 'https://open-lattice.example.org/datasets/open-dock-benchmark-1.0.tar',
