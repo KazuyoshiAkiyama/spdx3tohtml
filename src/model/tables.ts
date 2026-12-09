@@ -48,14 +48,14 @@ function columns(...pairs: readonly (readonly [ColumnId, CellKind])[]): readonly
 
 export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
   packages: columns(
-    ['name', 'jump'], ['version', 'text'], ['supplier', 'chips'], ['originator', 'chips'],
+    ['name', 'jump'], ['purpose', 'text'], ['version', 'text'], ['supplier', 'chips'], ['originator', 'chips'],
     ['declared', 'chips'], ['concluded', 'chips'], ['purl', 'text'], ['cpe', 'text'],
     ['notice', 'overflow'], ['download', 'text'], ['hashes', 'overflow'], ['files', 'number'],
-    ['dependencyCount', 'number'], ['dependencies', 'chips'], ['purpose', 'text'], ['id', 'text'],
+    ['dependencyCount', 'number'], ['dependencies', 'chips'], ['id', 'text'],
   ),
   files: columns(
-    ['name', 'text'], ['kind', 'text'], ['package', 'chips'], ['fromFile', 'chips'],
-    ['contentType', 'text'], ['purpose', 'text'], ['hashes', 'overflow'], ['concluded', 'chips'],
+    ['name', 'text'], ['kind', 'text'], ['purpose', 'text'], ['package', 'chips'], ['fromFile', 'chips'],
+    ['contentType', 'text'], ['hashes', 'overflow'], ['concluded', 'chips'],
     ['declared', 'chips'], ['copyright', 'text'], ['id', 'text'],
   ),
   licenses: columns(['name', 'text'], ['kind', 'text'], ['text', 'text'], ['usedBy', 'number'], ['id', 'text']),
@@ -63,7 +63,7 @@ export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
     ['from', 'chips'], ['relationshipType', 'text'], ['to', 'chips'], ['scope', 'text'],
     ['class', 'text'], ['comment', 'text'], ['id', 'text'],
   ),
-  other: columns(['name', 'text'], ['type', 'text'], ['profile', 'text'], ['summary', 'text'], ['id', 'text']),
+  other: columns(['name', 'text'], ['type', 'text'], ['purpose', 'text'], ['profile', 'text'], ['summary', 'text'], ['id', 'text']),
 };
 
 export interface Row {
@@ -322,6 +322,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, 
       return {
         name: text(nodeLabel(obj)),
         type: text(primaryType(obj)),
+        purpose: purpose(obj),
         profile: text(profileTitle(classAssignment(primaryType(obj))?.profile)),
         summary: text(firstString(obj, ['summary', 'statement', 'description', 'comment'])),
         id: text(elementId(obj) ?? ''),
@@ -348,6 +349,12 @@ function firstString(obj: JsonObject, keys: readonly string[]): string {
     if (value !== '') return value;
   }
   return '';
+}
+
+// The primary purpose of a software artifact, such as install, archive, or
+// library. An element of another class has none, and its cell is empty.
+function purpose(obj: JsonObject): Cell {
+  return text(str(obj, 'software_primaryPurpose'));
 }
 
 function displayName(obj: JsonObject): string {
@@ -426,6 +433,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
   const purl = new Set([...strings(obj['software_packageUrl']), ...identifiers(obj, ['packageUrl'])]);
   return {
     name: { kind: 'jump', text: nodeLabel(obj) },
+    purpose: purpose(obj),
     version: text(str(obj, 'software_packageVersion')),
     supplier: chips(index, refIds(obj['suppliedBy'])),
     originator: chips(index, refIds(obj['originatedBy'])),
@@ -439,7 +447,6 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
     files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
     dependencies: { kind: 'chips', chips: chipsAt(index, depends), unowned: false },
-    purpose: text(str(obj, 'software_primaryPurpose')),
     id: text(elementId(obj) ?? ''),
   };
 }
@@ -454,10 +461,10 @@ function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at:
   return {
     name: text(nodeLabel(obj)),
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
+    purpose: purpose(obj),
     package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },
     fromFile: chips(index, refIds(obj['software_snippetFromFile'])),
     contentType: text(str(obj, 'contentType')),
-    purpose: text(str(obj, 'software_primaryPurpose')),
     hashes: hashes(obj),
     concluded: chips(index, facts.concluded.get(at) ?? []),
     declared: chips(index, facts.declared.get(at) ?? []),

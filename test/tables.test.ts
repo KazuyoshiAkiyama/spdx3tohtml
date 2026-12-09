@@ -313,3 +313,27 @@ describe('document panel', () => {
     assert.deepEqual(panel.map((section) => section.id), ['profiles']);
   });
 });
+
+describe('purpose column', () => {
+  const doc = documentOf([
+    { type: 'software_Package', spdxId: 'urn:p1', name: 'installer', software_primaryPurpose: 'install' },
+    { type: 'software_Package', spdxId: 'urn:p2', name: 'plain' },
+    { type: 'software_File', spdxId: 'urn:f1', name: 'a.tar', software_primaryPurpose: 'archive' },
+    { type: 'dataset_DatasetPackage', spdxId: 'urn:d1', name: 'corpus', software_primaryPurpose: 'data' },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+  ]);
+
+  it('comes right after the name of a package', () => {
+    assert.deepEqual(TAB_COLUMNS.packages.slice(0, 2).map((column) => column.id), ['name', 'purpose']);
+  });
+
+  it('holds the primary purpose of a package, a file, and an element of the Other tab, and is empty without one', () => {
+    const packages = tabRows(doc, 'packages', null);
+    assert.equal(cellText(rowOf(packages, 'installer').cells.purpose), 'install');
+    assert.equal(cellText(rowOf(packages, 'plain').cells.purpose), '');
+    assert.equal(cellText(rowOf(tabRows(doc, 'files', null), 'a.tar').cells.purpose), 'archive');
+    const other = tabRows(doc, 'other', null);
+    assert.equal(cellText(rowOf(other, 'corpus').cells.purpose), 'data');
+    assert.equal(cellText(rowOf(other, 'Ann').cells.purpose), '');
+  });
+});

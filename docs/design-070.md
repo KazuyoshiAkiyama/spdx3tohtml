@@ -39,7 +39,7 @@ The columns of a tab are fixed. A cell is one of five kinds, and the kind decide
 
 ### Packages
 
-The Packages columns are name, version, supplier, originator, declared license, concluded license, package URL, CPE, notice, download location, hashes, files, dependency count, dependencies, primary purpose, and identifier.
+The Packages columns are name, purpose, version, supplier, originator, declared license, concluded license, package URL, CPE, notice, download location, hashes, files, dependency count, dependencies, and identifier. The purpose is `software_primaryPurpose`, and it comes right after the name because it is a first way to narrow the packages.
 
 - The supplier is `suppliedBy` and the originator is `originatedBy`, each as chips that name the agent.
 - A license column lists the targets of the `hasDeclaredLicense` or `hasConcludedLicense` relationships that leave the package. A license element is named by its expression when it has one, and by its name otherwise.
@@ -53,7 +53,7 @@ The notice and the hashes are overflow cells. The cell shows the first value, an
 
 ### Files
 
-The Files columns are name, kind, package, from file, content type, primary purpose, hashes, concluded license, declared license, copyright, and identifier. The kind is `file`, `directory`, or `snippet`. The package column holds the owners of the row as chips, or the word Unowned (未所属 in Japanese) when the row has none. For a snippet, the from-file column names `software_snippetFromFile`.
+The Files columns are name, kind, purpose, package, from file, content type, hashes, concluded license, declared license, copyright, and identifier. The kind is `file`, `directory`, or `snippet`. The package column holds the owners of the row as chips, or the word Unowned (未所属 in Japanese) when the row has none. For a snippet, the from-file column names `software_snippetFromFile`.
 
 ### Licenses
 
@@ -65,7 +65,7 @@ The Relationships columns are from, relationship type, to, scope, class, comment
 
 ### Other
 
-The Other columns are name, type, profile, summary, and identifier. The rows start sorted by profile and then by type, so that the elements of one profile stand together, in the order of the palette and the legend.
+The Other columns are name, type, purpose, profile, summary, and identifier. The purpose is filled for an element that carries `software_primaryPurpose`, such as a dataset package, and is empty for the others. The rows start sorted by profile and then by type, so that the elements of one profile stand together, in the order of the palette and the legend.
 
 ### Document
 
