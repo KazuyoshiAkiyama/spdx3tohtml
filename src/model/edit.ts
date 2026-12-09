@@ -1,4 +1,5 @@
 import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
+import { documentIndex } from './index.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
 export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
@@ -60,6 +61,71 @@ export function removeElement(doc: SpdxDocument, index: number): SpdxDocument {
   const graph = graphOf(doc);
   if (index < 0 || index >= graph.length) return doc;
   return withGraph(doc, graph.filter((_, item) => item !== index));
+}
+
+export interface DeleteImpact {
+  removed: number;
+  changed: number;
+  properties: number;
+}
+
+interface DeletePlan {
+  drop: Set<number>;
+  rewrite: Map<number, JsonObject>;
+  impact: DeleteImpact;
+}
+
+export function deleteImpact(doc: SpdxDocument, index: number): DeleteImpact {
+  return planDelete(doc, index).impact;
+}
+
+export function removeElementCascade(doc: SpdxDocument, index: number): { document: SpdxDocument; impact: DeleteImpact } {
+  const graph = graphOf(doc);
+  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0 } };
+  const plan = planDelete(doc, index);
+  const next = graph.flatMap((obj, position) => {
+    if (plan.drop.has(position)) return [];
+    return [plan.rewrite.get(position) ?? obj];
+  });
+  return { document: withGraph(doc, next), impact: plan.impact };
+}
+
+function planDelete(doc: SpdxDocument, index: number): DeletePlan {
+  const found = documentIndex(doc);
+  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0 } };
+  const target = found.graph[index];
+  const id = target ? elementId(target) : undefined;
+  if (!target || id === undefined || (found.byId.get(id)?.length ?? 0) > 1) return plan;
+  plan.impact.properties = (found.referrersById.get(id) ?? []).filter((item) => item.index !== index).length;
+  for (const position of found.relationshipsById.get(id) ?? []) {
+    if (position === index) continue;
+    const relationship = found.graph[position];
+    if (!relationship) continue;
+    const from = withoutId(relationship['from'], id);
+    const to = withoutId(relationship['to'], id);
+    if (from.left === 0 || to.left === 0) {
+      plan.drop.add(position);
+      plan.impact.removed += 1;
+      continue;
+    }
+    const next = bareObject();
+    for (const key of Object.keys(relationship)) {
+      const kept = key === 'from' ? from.value : key === 'to' ? to.value : relationship[key];
+      if (kept !== undefined) next[key] = kept;
+    }
+    plan.rewrite.set(position, next);
+    plan.impact.changed += 1;
+  }
+  return plan;
+}
+
+function withoutId(value: Json | undefined, id: string): { value: Json | undefined; left: number } {
+  if (Array.isArray(value)) {
+    const kept = value.filter((item) => item !== id);
+    return { value: kept, left: kept.length };
+  }
+  if (value === id || value === undefined) return { value, left: 0 };
+  return { value, left: 1 };
 }
 
 export function createElement(

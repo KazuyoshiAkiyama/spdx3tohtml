@@ -248,18 +248,24 @@ describe('inspector editing', () => {
     assert.equal(after.value, 'half typed');
   });
 
-  it('warns about property references as well as relationships before a delete', () => {
+  it('states what a delete removes and asks only when a relationship is touched', () => {
     const page = open(source);
-    rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.match(find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '', /0 Relationship objects and 3 properties refer/);
-    click(page, 'button[data-role="delete-object"]');
-    assert.match(page.confirms.at(-1) ?? '', /^Delete this object\. 0 Relationship objects and 3 properties refer/);
+    click(page, 'button[data-role="mode-edit"]');
     rowNamed(page, 'Ann').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.match(find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '', /1 Relationship objects and 2 properties refer/);
+    const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
+    assert.match(warning, /^Deleting this object removes \d+ relationships and changes \d+\. 2 properties of other objects name it/);
+    const asked = page.confirms.length;
+    click(page, 'button[data-role="delete-object"]');
+    assert.equal(page.confirms.length, asked + 1);
+    assert.match(page.confirms.at(-1) ?? '', /^Delete Ann\. This also removes \d+ relationships and changes \d+\. 2 properties/);
+    rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
+    assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects name it and stay as they are.');
     rowNamed(page, 'urn:r').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(page.root.querySelector('#inspector [data-role="reference-warning"]') === null, true);
+    const before = page.confirms.length;
     click(page, 'button[data-role="delete-object"]');
-    assert.equal(page.confirms.at(-1), 'Delete this object.');
+    assert.equal(page.confirms.length, before);
+    assert.match(find(page.root, '[data-role="bulk-status"]').textContent ?? '', /^Deleted /);
   });
 });
 

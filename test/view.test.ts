@@ -160,7 +160,7 @@ describe('mount', () => {
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
-    assert.match(asked, /このオブジェクトを削除します/);
+    assert.equal(asked, 'etc/fstab を削除します。あわせて Relationship 0 件を削除し、1 件を変更します。');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
     const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;

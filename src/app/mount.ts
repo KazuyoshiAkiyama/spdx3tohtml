@@ -1,10 +1,10 @@
 import { createApp } from 'vue';
-import { assignRelationships, createElement, createRelationship, EditError, removeElement, removeProperty, setProperty, type AssignmentResult } from '../model/edit.ts';
+import { assignRelationships, createElement, createRelationship, deleteImpact, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, depthOf, limitDepth, startLimit, stepLimit, withDepth, type DepthInfo } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
-import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, references, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
+import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -50,7 +50,7 @@ interface PageState {
   canvas: CanvasKind;
   picked: number[];
   externalId: string | null;
-  bulkReport: { created: number; skipped: number } | null;
+  report: Report | null;
   mode: InteractionMode;
   page: PageName;
   notice: boolean;
@@ -107,7 +107,7 @@ export function mount(options: MountOptions): Mounted {
     canvas: 'human',
     picked: [],
     externalId: null,
-    bulkReport: null,
+    report: null,
     mode: options.mode ?? 'view',
     page: 'graph',
     notice: false,
@@ -164,7 +164,7 @@ export function mount(options: MountOptions): Mounted {
 
   function restore(saved: Snapshot): void {
     Object.assign(state, saved);
-    state.bulkReport = null;
+    state.report = null;
     savedView = null;
     pendingView = null;
     const search = options.root.querySelector('input[data-role="search"]');
@@ -314,7 +314,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
-    state.bulkReport = null;
+    state.report = null;
     if (externalId) {
       state.externalId = externalId;
       state.selected = null;
@@ -355,7 +355,7 @@ export function mount(options: MountOptions): Mounted {
 
   function applyBox(indexes: number[]): void {
     state.externalId = null;
-    state.bulkReport = null;
+    state.report = null;
     const unique = [...new Set(indexes)].filter((item) => item >= 0).sort((left, right) => left - right);
     state.picked = unique;
     if (state.selected === null || !unique.includes(state.selected)) {
@@ -504,7 +504,7 @@ export function mount(options: MountOptions): Mounted {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
     })} · ${text(current, 'showing', { shown: rows.length, total: graphOf(state.doc).length })}${depthText(current, elements)}${noticeText(current)}`;
-    const bulkText = state.bulkReport ? text(current, 'bulkResult', state.bulkReport) : '';
+    const bulkText = reportText(state.report, current);
     writeText('[data-role="counts"]', countsText);
     writeText('[data-role="bulk-status"]', bulkText);
     const back = options.root.querySelector('button[data-role="graph-back"]');
@@ -598,9 +598,13 @@ export function mount(options: MountOptions): Mounted {
   function removeSelected(): void {
     if (state.selected === null) return;
     if (!allowEdit()) return;
-    const message = confirmText(state.doc, state.selected, state.lang);
-    if (!ask(message)) return;
-    edited(removeElement(state.doc, state.selected));
+    const target = graphOf(state.doc)[state.selected];
+    if (!target) return;
+    const name = nodeLabel(target);
+    const impact = deleteImpact(state.doc, state.selected);
+    if (impact.removed + impact.changed > 0 && !ask(confirmText(name, impact, state.lang))) return;
+    edited(removeElementCascade(state.doc, state.selected).document);
+    state.report = { kind: 'deleted', name, impact };
     state.selected = null;
     state.picked = [];
     state.externalId = null;
@@ -619,7 +623,7 @@ export function mount(options: MountOptions): Mounted {
   function edited(next: SpdxDocument): void {
     if (next !== state.doc) record();
     state.doc = next;
-    state.bulkReport = null;
+    state.report = null;
     noteDirty();
   }
 
@@ -782,7 +786,7 @@ export function mount(options: MountOptions): Mounted {
     });
     bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
       edited(result.document);
-      state.bulkReport = { created: result.created, skipped: result.skipped };
+      state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
       render();
     });
     api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog);
@@ -1074,16 +1078,32 @@ function renderLegend(
   host.append(part.details);
 }
 
-function confirmText(doc: SpdxDocument, index: number, lang: Lang): string {
-  const warning = referenceWarning(doc, index, lang);
-  if (warning === '') return text(lang, 'deleteConfirm');
-  return `${text(lang, 'deleteConfirm')} ${warning}`;
+type Report =
+  | { kind: 'bulk'; created: number; skipped: number }
+  | { kind: 'deleted'; name: string; impact: DeleteImpact };
+
+function reportText(report: Report | null, lang: Lang): string {
+  if (report === null) return '';
+  if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
+  const parts = [text(lang, 'deleted', { name: report.name })];
+  const { removed, changed, properties } = report.impact;
+  if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
+  if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
+  return parts.join(' ');
+}
+
+function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
+  const parts = [text(lang, 'deleteCascade', { name, removed: impact.removed, changed: impact.changed })];
+  if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
+  return parts.join(' ');
 }
 
 function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
-  const refs = references(doc, index);
-  if (refs.relationships === 0 && refs.properties === 0) return '';
-  return text(lang, 'referencesRemain', { relationships: refs.relationships, properties: refs.properties });
+  const impact = deleteImpact(doc, index);
+  const parts: string[] = [];
+  if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
+  if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
+  return parts.join(' ');
 }
 
 interface PaneKey {

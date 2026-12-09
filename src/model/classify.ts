@@ -185,6 +185,11 @@ function anchoredTier(name: string): NodeTier | undefined {
   return undefined;
 }
 
+export function isKindOf(type: string, cls: string): boolean {
+  if (!classes.has(type)) return cls === 'Element';
+  return chain(type).includes(cls);
+}
+
 function isAncestor(ancestor: string, descendant: string): boolean {
   if (ancestor === descendant) return false;
   return chain(descendant).includes(ancestor);
