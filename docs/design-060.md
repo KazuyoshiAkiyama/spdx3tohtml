@@ -104,25 +104,31 @@ The depth limit is the largest depth that is drawn. A node below the limit is no
 
 The reduction is a pure function over the elements, and the layout then runs on the reduced set. The alternative was to lay the whole graph out once and hide nodes in the renderer. That alternative keeps every position fixed while the limit moves, but it lays out every node of a large document before the first frame, which is the cost the dossier measured. Laying out the reduced set is what lets a large document open quickly.
 
-A person can open one collapsed node without moving the limit. The property card of a node with a badge offers "Expand +N", which draws that node's children. Selecting a hidden object from the table or from a validation row expands its ancestors. The set of expanded nodes is cleared when the limit moves.
+A person can open one collapsed node without moving the limit. The property card of a node with collapsed children offers "Expand +N", which draws up to 100 of them. When more remain, the card offers the button again with the number that the next press draws, so an expansion is never truncated silently. Selecting a hidden object from the table or from a validation row pins it and the ancestors below the limit, and a pinned node is drawn clear. The expansions and the pins are cleared when the limit moves.
+
+### Fog band
+
+The nodes just below the limit are drawn as ghosts: faded, without labels, and out of reach of the pointer. The fog band is the number of depths below the limit that are drawn this way. It is two depths, or one, or none: the widest band whose nodes, together with the clear nodes, fit the scene budget. A ghost's opacity falls with its distance below the depth value, and an edge takes the opacity of its fainter end. A node past the band is not drawn and is counted in a `+N` badge as before. The count line, the legend, and the selection count only the clear nodes.
+
+The ghosts show what the next step of the control would add, and they let the control move continuously. While the control is dragged or wheeled, the depth value is a fraction. The reduction draws the nodes of the next whole depth, and the renderer fades them by the fraction, so a new layout runs only when the value crosses a whole depth. On release, or 200 ms after the last wheel notch, the value settles on the nearest whole depth. Only the settled depth is announced and recorded for undo.
 
 The limit applies to the human overview with no filter. While a search or a type filter is active, the graph shows the matches and their neighbors at any depth, and the control is disabled. The pure graph view and the detail graph also disable it.
 
 ### Reduced start
 
-A document whose human view has more than 300 nodes opens at the largest limit that draws 300 nodes or fewer, and never below 1. The UX report asks for this cap and gives no number, so 300 is the working value, chosen as the point where the AGL-sized layouts stop being readable on a laptop screen. The count line states the reduction, for example "Showing 120 of 4,312 nodes · depth 2".
+The scene budget is 1,000 nodes. A document whose human view has more nodes than the budget opens at the largest limit whose clear nodes fit the budget, and never below 1. The first working value was 300. The budget replaced it after a survey of Neo4j's graph tools, which never draw a whole large graph and start scenes on the order of 1,000 nodes. The count line states the reduction, for example "Showing 120 of 4,312 nodes · depth 2".
 
 ### The depth control
 
 The depth control is a vertical slider on the left edge of the graph. Each step is a layer-stack glyph: one layer for depth 1, one more layer for each step, and a full stack for All. The shallow end is at the top. The control shows no numbers, and its `aria-valuetext` reads "Depth 2 of 5" or "All depths".
 
-The control has `role="slider"`. A click or a tap on a step selects it, a drag along the track selects the step under the pointer while the drag continues, and the arrow keys, Home, and End move it. The graph follows each change at once.
+The control has `role="slider"`. A click or a tap on a step selects it, and the arrow keys, Home, and End move it by whole depths. A drag along the track moves a thumb continuously and settles on the nearest step at release. A wheel notch over the control moves the value by a quarter of a depth. The graph follows each change at once.
 
 A document deeper than seven levels shows steps 1 to 7 and All, because a longer column would not fit a phone screen. The wheel still reaches the levels between 7 and All, and the thumb then rests on the last numbered step.
 
 The deepest level draws the same graph as All, so it has no step of its own: a document of depth 5 shows steps 1 to 4 and All.
 
-The wheel changes the depth in two places. Over the control, each wheel notch moves one step. Over the canvas, a wheel notch with Alt held moves one step, and the page stops Sigma from zooming on that event. A plain wheel over the canvas zooms. Both paths call the same function as the control, so the thumb always shows the depth that is drawn. Over the control a notch toward the bottom goes deeper, because the deep end is at the bottom. Over the canvas a notch upward goes deeper, because the same notch without Alt zooms in.
+The wheel changes the depth in two places. Over the control, each wheel notch moves the value a quarter of a depth. Over the canvas, a wheel notch with Alt held moves one whole step, and the page stops Sigma from zooming on that event. A plain wheel over the canvas zooms. Both paths end in the same function as a click on a step, so the thumb always shows the depth that is drawn. Over the control a notch toward the bottom goes deeper, because the deep end is at the bottom. Over the canvas a notch upward goes deeper, because the same notch without Alt zooms in.
 
 ## Page layout
 

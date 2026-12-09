@@ -257,6 +257,7 @@ header input[type="search"] {
 .depth-host[hidden] { display: none; }
 
 .depth-control {
+  position: relative;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
@@ -287,6 +288,24 @@ header input[type="search"] {
 .depth-step[data-filled="true"] { border-left-color: var(--accent); }
 
 .depth-step[data-current="true"] { background: var(--selected); }
+
+.depth-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  transition: top 120ms ease-out;
+}
+
+.depth-control[data-moving="true"] .depth-thumb { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .depth-thumb { transition: none; }
+}
 
 .depth-glyph {
   width: 22px;

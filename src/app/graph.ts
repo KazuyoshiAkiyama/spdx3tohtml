@@ -1,7 +1,7 @@
 import { MultiDirectedGraph } from 'graphology';
 import Sigma from 'sigma';
 import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop } from 'sigma/rendering';
-import { LABEL_DEPTH } from '../model/depth.ts';
+import { fogOpacity, LABEL_DEPTH, type Fog } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
@@ -22,6 +22,7 @@ interface NodeAttributes {
   external: string | null;
   depth: number;
   badge: number;
+  revealed: boolean;
 }
 
 interface EdgeAttributes {
@@ -43,6 +44,13 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   let focus = new Set<string>();
   let wanted: readonly number[] = [];
   let labelLimit = LABEL_DEPTH;
+  let fog: Fog | null = null;
+  // How clear the fog leaves a node: 1 above the depth value, less in the band.
+  const clarity = (attributes: NodeAttributes): number => {
+    if (fog === null || attributes.revealed || attributes.depth < 0) return 1;
+    return fogOpacity(attributes.depth - fog.value, fog.band);
+  };
+  const edgeClarity = (key: string): number => Math.min(...graph.extremities(key).map((end) => clarity(graph.getNodeAttributes(end))));
 
   fill(graph, current, layoutName, direction);
 
@@ -108,6 +116,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       maxCameraRatio: 4,
     },
     nodeReducer(key, data, attributes, state) {
+      const clear = clarity(attributes);
+      if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
       const selected = selectedNodes.has(key);
       if (focus.has(key)) return { ...data, labelVisibility: 'visible', backdropVisibility: selected ? 'visible' : data.backdropVisibility ?? 'hidden' };
       if (state.isHovered) return { ...data, labelVisibility: 'visible', backdropVisibility: 'hidden' };
@@ -116,6 +126,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       return data;
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
+      const clear = edgeClarity(key);
+      if (clear < 1) return { ...data, opacity: clear * 0.8, labelVisibility: 'hidden' };
       const lit = selectedEdges.has(key) || source.extremities(key).some((end) => selectedNodes.has(end));
       if (lit) return { ...data, labelVisibility: 'visible', zIndex: 1 };
       if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden' };
@@ -127,7 +139,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   sigma.on('clickNode', ({ node }) => choose(node));
   sigma.on('clickEdge', ({ edge }) => {
     const index = graph.getEdgeAttribute(edge, 'index');
-    if (index >= 0) onSelect(index, 'edge');
+    if (index >= 0 && edgeClarity(edge) >= 1) onSelect(index, 'edge');
   });
   sigma.on('clickStage', () => onSelect(null, 'canvas'));
   sigma.on('resize', () => {
@@ -207,6 +219,10 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     setConnect(source) {
       linker?.setSource(source);
     },
+    setFog(next) {
+      fog = next;
+      sigma.refresh({ skipIndexation: true });
+    },
     resize() {
       sigma.resize();
       frame();
@@ -236,6 +252,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   };
 
   function choose(node: string): void {
+    if (clarity(graph.getNodeAttributes(node)) < 1) return;
     const external = graph.getNodeAttribute(node, 'external');
     if (external !== null) {
       onSelect(null, 'node', external);
@@ -258,8 +275,10 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
   }
 
+  // The nodes a pointer can reach. A ghost in the fog is not one of them.
   function placed(): PlacedNode[] {
-    return graph.mapNodes((id, attributes) => {
+    return graph.filterNodes((_id, attributes) => clarity(attributes) >= 1).map((id) => {
+      const attributes = graph.getNodeAttributes(id);
       const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
       return { id, index: attributes.index, x: at.x, y: at.y };
     });
@@ -318,6 +337,7 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
       external: data.external ?? null,
       depth: data.depth ?? -1,
       badge: data.badge ?? 0,
+      revealed: data.zone === 'revealed',
     });
   }
   for (const edge of elements.edges) {

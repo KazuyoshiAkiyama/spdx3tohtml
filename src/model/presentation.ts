@@ -39,7 +39,12 @@ export interface GraphNodeData {
   order: number;
   type?: string;
   depth?: number;
+  // Nodes hidden below this one, which the +N badge shows.
   badge?: number;
+  // Direct children that are not clear, which an expansion reveals.
+  collapsed?: number;
+  // 'ghost' is drawn faded in the fog band. 'revealed' is clear below the depth value.
+  zone?: 'ghost' | 'revealed';
   side?: DetailSide;
   external?: string;
 }

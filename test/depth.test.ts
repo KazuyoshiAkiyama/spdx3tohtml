@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
-import { ancestorsOf, depthFactor, depthOf, limitDepth, startLimit, stepLimit, withDepth } from '../src/model/depth.ts';
+import { ancestorsOf, depthFactor, depthOf, expandMore, EXPANSION_CAP, fogBand, fogOpacity, limitDepth, NO_EXPANSION, snapDepth, startLimit, stepLimit, withDepth, withoutGhosts } from '../src/model/depth.ts';
 import { graphElements, tierSize, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
-import { depthSteps, depthValueText, thumbPlace } from '../src/app/depth-control.ts';
+import type { Fog } from '../src/model/depth.ts';
+import { depthSteps, depthValueText, placeOfValue, thumbPlace, valueAtPlace } from '../src/app/depth-control.ts';
 import { mount } from '../src/app/mount.ts';
 import { labelDepth } from '../src/app/paint.ts';
 
@@ -63,11 +64,70 @@ describe('depth limit', () => {
   });
 
   it('draws the children of an expanded node and moves the rest of the count down', () => {
-    const cut = limitDepth(tree, info, 1, new Set(['pkg']));
+    const cut = limitDepth(tree, info, 1, expandMore(NO_EXPANSION, 'pkg'));
     assert.deepEqual(cut.elements.nodes.map((entry) => entry.data.id), ['doc', 'pkg', 'lib', 'a', 'b']);
     assert.deepEqual(Object.fromEntries(cut.badges), { a: 1 });
+    assert.equal(cut.elements.nodes.find((entry) => entry.data.id === 'a')?.data.zone, 'revealed');
     assert.ok(cut.elements.edges.some((entry) => entry.data.id === 'lib-b'));
     assert.deepEqual(ancestorsOf(info, 'deep'), ['a', 'pkg', 'doc']);
+  });
+
+  it('reveals an expansion a capped number of children at a time and says how many are left', () => {
+    const many: GraphElements = {
+      nodes: [node('doc', 0, { order: 0, type: 'SpdxDocument' }), node('pkg', 1, { type: 'software_Package' })],
+      edges: [edge('doc', 'pkg')],
+    };
+    for (let file = 0; file < EXPANSION_CAP + 30; file += 1) {
+      many.nodes.push(node(`f${file}`, 2 + file));
+      many.edges.push(edge('pkg', `f${file}`));
+    }
+    const wide = depthOf(many);
+    const closed = limitDepth(many, wide, 1);
+    assert.equal(closed.elements.nodes.find((entry) => entry.data.id === 'pkg')?.data.collapsed, EXPANSION_CAP + 30);
+    const once = limitDepth(many, wide, 1, expandMore(NO_EXPANSION, 'pkg'));
+    assert.equal(once.elements.nodes.length, 2 + EXPANSION_CAP);
+    assert.equal(once.elements.nodes.find((entry) => entry.data.id === 'pkg')?.data.collapsed, 30);
+    const twice = limitDepth(many, wide, 1, expandMore(expandMore(NO_EXPANSION, 'pkg'), 'pkg'));
+    assert.equal(twice.elements.nodes.length, many.nodes.length);
+    assert.equal(twice.elements.nodes.find((entry) => entry.data.id === 'pkg')?.data.collapsed, undefined);
+  });
+
+  it('keeps a pinned node clear below the depth value', () => {
+    const cut = limitDepth(tree, info, 1, { counts: new Map(), pinned: new Set(['a', 'deep']) });
+    assert.deepEqual(cut.elements.nodes.map((entry) => entry.data.id), ['doc', 'pkg', 'lib', 'a', 'deep']);
+    assert.ok(cut.elements.edges.some((entry) => entry.data.id === 'a-deep'));
+  });
+
+  it('draws the nodes of the fog band as ghosts and counts only the nodes beyond it', () => {
+    const cut = limitDepth(tree, info, 1, NO_EXPANSION, 1);
+    assert.deepEqual(cut.elements.nodes.filter((entry) => entry.data.zone === 'ghost').map((entry) => entry.data.id), ['a', 'b']);
+    assert.equal(cut.ghosts, 2);
+    assert.equal(cut.hidden, 1);
+    assert.deepEqual(Object.fromEntries(cut.badges), { pkg: 1 });
+    assert.deepEqual(withoutGhosts(cut.elements).nodes.map((entry) => entry.data.id), ['doc', 'pkg', 'lib']);
+    assert.deepEqual(withoutGhosts(cut.elements).edges.map((entry) => entry.data.id), ['doc-pkg', 'doc-lib']);
+    assert.equal(withoutGhosts(tree), tree);
+    const moving = limitDepth(tree, info, 1.5, NO_EXPANSION, 0);
+    assert.deepEqual(moving.elements.nodes.map((entry) => entry.data.id), ['doc', 'pkg', 'lib', 'a', 'b']);
+  });
+
+  it('fades a node with its distance past the depth value and narrows the band to fit the budget', () => {
+    assert.equal(fogOpacity(0, 2), 1);
+    assert.equal(fogOpacity(-1, 2), 1);
+    assert.equal(fogOpacity(3, 2), 0);
+    assert.ok(fogOpacity(1, 2) > fogOpacity(2, 2));
+    assert.ok(fogOpacity(2, 2) > 0);
+    assert.equal(fogBand(info, null), 0);
+    assert.equal(fogBand(info, 1), 2);
+    assert.equal(fogBand(info, 1, 5), 1);
+    assert.equal(fogBand(info, 1, 4), 0);
+  });
+
+  it('settles a continuous value on the nearest whole depth', () => {
+    assert.equal(snapDepth(1.4, 5), 1);
+    assert.equal(snapDepth(1.5, 5), 2);
+    assert.equal(snapDepth(4.6, 5), null);
+    assert.equal(snapDepth(0.2, 5), 1);
   });
 
   it('opens a large document at the deepest limit that stays under the cap', () => {
@@ -95,16 +155,23 @@ describe('depth control', () => {
     assert.equal(thumbPlace(steps, 3), 2);
     assert.equal(thumbPlace(steps, 9), 6);
     assert.equal(thumbPlace(steps, null), 7);
+    assert.equal(valueAtPlace(steps, 12, 0), 1);
+    assert.equal(valueAtPlace(steps, 12, 2.5), 3.5);
+    assert.equal(valueAtPlace(steps, 12, 6), 7);
+    assert.equal(valueAtPlace(steps, 12, 6.5), 9.5);
+    assert.equal(valueAtPlace(steps, 12, 7), 12);
+    for (const value of [1, 3.5, 7, 9.5, 12]) assert.equal(valueAtPlace(steps, 12, placeOfValue(steps, 12, value)), value);
+    assert.equal(placeOfValue(steps, 12, null), 7);
     assert.equal(depthValueText('en', { max: 5, limit: 2, disabled: false }), 'Depth 2 of 5');
     assert.equal(depthValueText('en', { max: 5, limit: null, disabled: false }), 'All depths');
     assert.equal(depthValueText('ja', { max: 5, limit: null, disabled: false }), 'すべての深さ');
   });
 
-  it('opens a large document reduced, follows the control, expands a node, and reveals a table row', () => {
+  it('opens a large document reduced, follows the control, expands a node, and reveals a table row', async () => {
     const graph: Record<string, unknown>[] = [
       { type: 'SpdxDocument', spdxId: 'doc', name: 'doc', rootElement: ['pkg-0'] },
     ];
-    for (let pkg = 0; pkg < 20; pkg += 1) {
+    for (let pkg = 0; pkg < 50; pkg += 1) {
       graph.push({ type: 'software_Package', spdxId: `pkg-${pkg}`, name: `pkg-${pkg}` });
       if (pkg > 0) graph.push({ type: 'Relationship', spdxId: `dep-${pkg}`, relationshipType: 'dependsOn', from: 'pkg-0', to: [`pkg-${pkg}`] });
       for (let file = 0; file < 20; file += 1) {
@@ -113,12 +180,13 @@ describe('depth control', () => {
       }
     }
     const source = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
-    assert.equal(graphElements(source, { query: '', type: '' }).nodes.length, 421);
+    assert.equal(graphElements(source, { query: '', type: '' }).nodes.length, 1051);
     const document = globalThis.document;
     document.body.replaceChildren();
     const root = document.createElement('div');
     document.body.append(root);
     const seen: GraphElements[] = [];
+    const fogs: (Fog | null)[] = [];
     let wheel: (delta: number) => void = () => {};
     let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
     mount({
@@ -131,7 +199,7 @@ describe('depth control', () => {
         seen.push(elements);
         onSelect = select;
         if (onDepthWheel) wheel = onDepthWheel;
-        return { update: (next) => void seen.push(next), show() {}, setBoxSelect() {}, destroy() {} };
+        return { update: (next) => void seen.push(next), show() {}, setBoxSelect() {}, setFog: (next) => void fogs.push(next), destroy() {} };
       },
     });
     const view = document.defaultView;
@@ -143,28 +211,53 @@ describe('depth control', () => {
     };
     const slider = root.querySelector('[data-role="depth"]');
     assert.ok(slider);
-    const drawn = (): number => seen.at(-1)?.nodes.length ?? 0;
+    const drawn = (): number => seen.at(-1)?.nodes.filter((entry) => entry.data.zone !== 'ghost').length ?? 0;
+    const ghosts = (): number => seen.at(-1)?.nodes.filter((entry) => entry.data.zone === 'ghost').length ?? 0;
 
-    assert.equal(drawn(), 41);
+    assert.equal(drawn(), 71);
+    assert.equal(ghosts(), 0);
+    assert.deepEqual(fogs.at(-1), { value: 2, band: 0 });
     assert.equal(slider.getAttribute('role'), 'slider');
     assert.equal(slider.getAttribute('aria-valuetext'), 'Depth 2 of 3');
     assert.equal(slider.getAttribute('aria-disabled'), 'false');
     assert.equal(slider.textContent, '');
     assert.deepEqual([...root.querySelectorAll('[data-role="depth-step"]')].map((step) => step.getAttribute('data-step')), ['1', '2', 'all']);
     assert.equal(root.querySelector('[data-role="depth-step"][data-current="true"]')?.getAttribute('data-step'), '2');
-    assert.match(root.querySelector('[data-role="counts"]')?.textContent ?? '', /Showing 41 of 421 nodes · depth 2/);
+    assert.match(root.querySelector('[data-role="counts"]')?.textContent ?? '', /Showing 71 of 1,?051 nodes · depth 2/);
     const badged = seen.at(-1)?.nodes.filter((entry) => entry.data.badge === 20).map((entry) => entry.data.label);
-    assert.equal(badged?.length, 19);
+    assert.equal(badged?.length, 49);
     assert.equal(badged?.includes('pkg-0'), false);
 
     click('[data-role="depth-step"][data-step="1"]');
     assert.equal(drawn(), 2);
+    assert.equal(ghosts(), 69);
+    assert.deepEqual(fogs.at(-1), { value: 1, band: 1 });
+    assert.match(root.querySelector('[data-role="counts"]')?.textContent ?? '', /Showing 2 of 1,?051 nodes · depth 1/);
     assert.equal(slider.getAttribute('aria-valuetext'), 'Depth 1 of 3');
+
+    const notch = (): void => {
+      slider.dispatchEvent(Object.assign(new view.Event('wheel', { cancelable: true }), { deltaY: 100 }));
+    };
+    notch();
+    assert.deepEqual(fogs.at(-1), { value: 1.25, band: 0 });
+    assert.equal(seen.at(-1)?.nodes.length, 71);
+    const laidOut = seen.length;
+    notch();
+    assert.deepEqual(fogs.at(-1), { value: 1.5, band: 0 });
+    assert.equal(seen.length, laidOut);
+    assert.equal(slider.getAttribute('data-moving'), 'true');
+    assert.equal(slider.getAttribute('aria-valuetext'), 'Depth 1 of 3');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(slider.getAttribute('data-moving'), 'false');
+    assert.equal(slider.getAttribute('aria-valuetext'), 'Depth 2 of 3');
+    assert.deepEqual(fogs.at(-1), { value: 2, band: 0 });
+    click('[data-role="depth-step"][data-step="1"]');
     wheel(1);
-    assert.equal(drawn(), 41);
+    assert.equal(drawn(), 71);
     assert.equal(root.querySelector('[data-role="depth-step"][data-current="true"]')?.getAttribute('data-step'), '2');
     wheel(1);
-    assert.equal(drawn(), 421);
+    assert.equal(drawn(), 1051);
+    assert.equal(fogs.at(-1), null);
     assert.equal(slider.getAttribute('aria-valuetext'), 'All depths');
     assert.doesNotMatch(root.querySelector('[data-role="counts"]')?.textContent ?? '', /depth/);
     click('[data-role="depth-step"][data-step="2"]');
@@ -175,7 +268,7 @@ describe('depth control', () => {
     const expand = root.querySelector('button[data-role="popup-expand"]');
     assert.equal(expand?.textContent, 'Expand +20');
     click('button[data-role="popup-expand"]');
-    assert.equal(drawn(), 61);
+    assert.equal(drawn(), 91);
     assert.equal(root.querySelector('button[data-role="popup-expand"]'), null);
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
@@ -190,13 +283,15 @@ describe('depth control', () => {
     search.dispatchEvent(new view.Event('input'));
     assert.equal(slider.getAttribute('aria-disabled'), 'false');
     assert.ok(seen.at(-1)?.nodes.some((entry) => entry.data.label === 'file-7-4'));
-    assert.equal(drawn(), 81);
+    assert.equal(drawn(), 92);
+    assert.equal(seen.at(-1)?.nodes.find((entry) => entry.data.label === 'file-7-4')?.data.zone, 'revealed');
 
     click('[data-role="depth-step"][data-step="1"]');
     click('[data-role="depth-step"][data-step="2"]');
-    assert.equal(drawn(), 41);
+    assert.equal(drawn(), 71);
     click('button[data-role="view-graph"]');
     assert.equal(slider.getAttribute('aria-disabled'), 'true');
-    assert.ok(drawn() > 421);
+    assert.ok(drawn() > 1051);
+    assert.equal(fogs.at(-1), null);
   });
 });

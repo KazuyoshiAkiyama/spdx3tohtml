@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, deleteImpact, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, depthOf, limitDepth, startLimit, stepLimit, withDepth, type DepthInfo } from '../model/depth.ts';
+import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, fogBand, limitDepth, NO_EXPANSION, snapDepth, startLimit, stepLimit, withDepth, withoutGhosts, type DepthInfo, type Expansion, type Fog } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
@@ -22,6 +22,8 @@ const COLUMNS: readonly SortColumn[] = ['type', 'id', 'name', 'relationshipType'
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
 const SEARCH_DELAY = 200;
+// A wheel on the depth control settles this long after its last notch.
+const DEPTH_SETTLE_DELAY = 200;
 const REVOKE_DELAY = 1000;
 const HISTORY_LIMIT = 100;
 const TEXT_COLUMNS = 16;
@@ -46,7 +48,7 @@ interface PageState {
   savedSelection: number | null;
   side: boolean;
   depthLimit: number | null;
-  expanded: ReadonlySet<string>;
+  expansion: Expansion;
   boxSelect: boolean;
   canvas: CanvasKind;
   picked: number[];
@@ -59,7 +61,7 @@ interface PageState {
   graphFailed: boolean;
 }
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'layout' | 'canvas' | 'depthLimit' | 'expanded' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'layout' | 'canvas' | 'depthLimit' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
 
 export interface PageParts {
   title: string;
@@ -103,7 +105,7 @@ export function mount(options: MountOptions): Mounted {
     savedSelection: null,
     side: false,
     depthLimit: null,
-    expanded: new Set(),
+    expansion: NO_EXPANSION,
     boxSelect: false,
     canvas: 'human',
     picked: [],
@@ -123,6 +125,10 @@ export function mount(options: MountOptions): Mounted {
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
+  // The continuous depth value while the control moves. Null at rest, when
+  // state.depthLimit is the value.
+  let depthValue: number | null = null;
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let chooserOpen = false;
   let depthCache: { root: SpdxDocument['root']; info: DepthInfo } | null = null;
   let pendingView: GraphView | null = null;
@@ -154,8 +160,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, layout, canvas, depthLimit, expanded, trail, savedSelection, selected, picked, externalId, popup } = state;
-    return { doc, query, type, layout, canvas, depthLimit, expanded, trail, savedSelection, selected, picked, externalId, popup };
+    const { doc, query, type, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
+    return { doc, query, type, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup };
   }
 
   function record(): void {
@@ -166,6 +172,7 @@ export function mount(options: MountOptions): Mounted {
 
   function restore(saved: Snapshot): void {
     Object.assign(state, saved);
+    depthValue = null;
     state.report = null;
     savedView = null;
     pendingView = null;
@@ -211,13 +218,63 @@ export function mount(options: MountOptions): Mounted {
   function setDepth(limit: number | null): void {
     const max = depthInfo().max;
     const next = limit !== null && limit >= max ? null : limit;
-    if (next === state.depthLimit || !depthActive()) return;
+    const moving = depthValue !== null;
+    depthValue = null;
+    if (!depthActive()) return;
+    if (next === state.depthLimit) {
+      if (moving) render();
+      return;
+    }
     if (depthDrag !== 'recorded') record();
     if (depthDrag === 'pending') depthDrag = 'recorded';
     state.depthLimit = next;
-    state.expanded = new Set();
+    state.expansion = NO_EXPANSION;
     keepDrawnSelection();
     render();
+  }
+
+  function depthAt(): number | null {
+    return depthValue ?? state.depthLimit;
+  }
+
+  // The fog for the scene, or null where the depth limit does not apply.
+  function fogNow(): Fog | null {
+    const value = depthAt();
+    if (!depthActive() || value === null) return null;
+    return { value, band: fogBand(depthInfo(), value) };
+  }
+
+  function updateDepthControl(): void {
+    depthControl?.update({ max: depthInfo().max, limit: state.depthLimit, value: depthValue, disabled: !depthActive() }, state.lang);
+  }
+
+  // Moves the continuous value. The scene is laid out again only when the
+  // value crosses a whole depth; between two depths only the fog moves.
+  function slideDepth(value: number): void {
+    if (!depthActive()) return;
+    const before = fogNow();
+    depthValue = Math.max(1, Math.min(depthInfo().max, value));
+    const after = fogNow();
+    if (before !== null && after !== null && Math.ceil(before.value) === Math.ceil(after.value) && before.band === after.band) {
+      graph?.setFog?.(after);
+      updateDepthControl();
+      return;
+    }
+    render();
+  }
+
+  function settleDepth(): void {
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = null;
+    if (depthValue === null) return;
+    setDepth(snapDepth(depthValue, depthInfo().max));
+  }
+
+  function nudgeDepth(delta: number): void {
+    if (!depthActive()) return;
+    slideDepth((depthAt() ?? depthInfo().max) + delta);
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = setTimeout(settleDepth, DEPTH_SETTLE_DELAY);
   }
 
   function stepDepth(delta: number): void {
@@ -230,11 +287,12 @@ export function mount(options: MountOptions): Mounted {
     const info = depthInfo();
     const id = `n${index}`;
     if ((info.depth.get(id) ?? 0) <= limit) return;
-    const next = new Set(state.expanded);
+    const pinned = new Set(state.expansion.pinned);
+    pinned.add(id);
     for (const ancestor of ancestorsOf(info, id)) {
-      if ((info.depth.get(ancestor) ?? 0) >= limit) next.add(ancestor);
+      if ((info.depth.get(ancestor) ?? 0) > limit) pinned.add(ancestor);
     }
-    state.expanded = next;
+    state.expansion = { counts: state.expansion.counts, pinned };
   }
 
   function noteDirty(): void {
@@ -282,13 +340,13 @@ export function mount(options: MountOptions): Mounted {
   function keepDrawnSelection(): void {
     if (state.externalId !== null) {
       const id = state.externalId;
-      if (currentElements().nodes.some((node) => node.data.external === id)) return;
+      if (clearElements().nodes.some((node) => node.data.external === id)) return;
       clearSelection();
       return;
     }
     const selected = state.selected;
     if (selected === null) return;
-    const elements = currentElements();
+    const elements = clearElements();
     if (elements.nodes.some((node) => node.data.index === selected)) return;
     if (elements.edges.some((edge) => edge.data.index === selected)) {
       state.popup = false;
@@ -312,7 +370,13 @@ export function mount(options: MountOptions): Mounted {
     const info = depthInfo();
     const sized = withDepth(drawn, info);
     if (!depthActive()) return sized;
-    return limitDepth(sized, info, state.depthLimit, state.expanded).elements;
+    const value = depthAt();
+    return limitDepth(sized, info, value, state.expansion, fogBand(info, value)).elements;
+  }
+
+  // The scene without the ghosts of the fog band: what counts as shown.
+  function clearElements(): GraphElements {
+    return withoutGhosts(currentElements());
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
@@ -724,14 +788,16 @@ export function mount(options: MountOptions): Mounted {
     }
     const depthMax = depthInfo().max;
     if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
-    const elements = currentElements();
-    depthControl?.update({ max: depthMax, limit: state.depthLimit, disabled: !depthActive() }, current);
+    const scene = currentElements();
+    const elements = withoutGhosts(scene);
+    updateDepthControl();
     const layoutName = center === null ? state.layout : 'detail';
     renderLegend(shell.legendHost, elements, current, center === null ? state.type : null, chooseType);
     renderTrail(shell.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(shell.emptyHost, emptyReason(elements), current, clearFilter);
-    drawGraph(shell.graphHost, elements, layoutName);
-    const badge = state.selected === null ? 0 : elements.nodes.find((node) => node.data.index === state.selected)?.data.badge ?? 0;
+    drawGraph(shell.graphHost, scene, layoutName);
+    graph?.setFog?.(center === null ? fogNow() : null);
+    const badge = state.selected === null ? 0 : Math.min(EXPANSION_CAP, elements.nodes.find((node) => node.data.index === state.selected)?.data.collapsed ?? 0);
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge, mode: state.mode };
     if (!samePane(popupKey, paneKey)) renderPopup(shell.popupHost, state.doc, state.selected, state.popup, state.externalId, badge, current, {
       close() {
@@ -747,7 +813,7 @@ export function mount(options: MountOptions): Mounted {
       },
       expand(index) {
         record();
-        state.expanded = new Set([...state.expanded, `n${index}`]);
+        state.expansion = expandMore(state.expansion, `n${index}`);
         render();
       },
       edit() {
@@ -813,6 +879,9 @@ export function mount(options: MountOptions): Mounted {
     depthControl = createDepthControl(api.depthHost, {
       set: setDepth,
       step: stepDepth,
+      slide: slideDepth,
+      nudge: nudgeDepth,
+      settle: settleDepth,
       begin() {
         depthDrag = 'pending';
       },
