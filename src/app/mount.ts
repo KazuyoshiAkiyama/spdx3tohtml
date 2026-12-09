@@ -1,16 +1,17 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, deleteImpact, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
-import { graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, depthOf, limitDepth, startLimit, stepLimit, withDepth, type DepthInfo } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
-import { detailElements, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, popupCard, primaryType, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
+import { legalRelationshipTypes } from '../model/relationship-rules.ts';
+import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
-import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
+import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { PALETTE_TYPES } from './palette.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
@@ -122,6 +123,7 @@ export function mount(options: MountOptions): Mounted {
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
+  let chooserOpen = false;
   let depthCache: { root: SpdxDocument['root']; info: DepthInfo } | null = null;
   let pendingView: GraphView | null = null;
   let live: TableModel | null = null;
@@ -453,7 +455,7 @@ export function mount(options: MountOptions): Mounted {
     writeText('[data-role="unsaved"]', text(current, 'unsaved'));
     writeText('button[data-role="mode-view"]', text(current, 'modeView'));
     writeText('button[data-role="mode-edit"]', text(current, 'modeEdit'));
-    writeText('button[data-role="open-element"]', text(current, 'openElement'));
+    writeText('button[data-role="open-element"]', text(current, 'otherType'));
     writeText('button[data-role="open-relationship"]', text(current, 'openRelationship'));
     writeText('[data-role="box-select-label"]', text(current, 'boxSelect'));
     writeText('button[data-role="bulk"]', text(current, 'bulkRelationship'));
@@ -577,10 +579,11 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = attach(host, elements, layoutName, select, applyBox, stepDepth);
+      if (!graph) graph = attach(host, elements, layoutName, select, applyBox, stepDepth, connectHooks);
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
+      graph.setConnect?.(connectSource());
       if (pendingView) graph.setView?.(pendingView);
       pendingView = null;
       state.graphFailed = false;
@@ -594,6 +597,62 @@ export function mount(options: MountOptions): Mounted {
       graph = null;
     }
   }
+
+  function relatableId(index: number): string | undefined {
+    const obj = graphOf(state.doc)[index];
+    return obj && isRelatable(obj) ? elementId(obj) : undefined;
+  }
+
+  function connectSource(): number | null {
+    if (state.mode !== 'edit' || state.selected === null) return null;
+    return relatableId(state.selected) === undefined ? null : state.selected;
+  }
+
+  function closeChooser(): void {
+    if (!chooserOpen || !shell) return;
+    chooserOpen = false;
+    clear(shell.chooserHost);
+  }
+
+  function connect(source: number, target: number, relationshipType: string): void {
+    const from = relatableId(source);
+    const to = relatableId(target);
+    const objects = graphOf(state.doc);
+    const fromObj = objects[source];
+    const toObj = objects[target];
+    if (from === undefined || to === undefined || !fromObj || !toObj) return;
+    edited(createRelationship(state.doc, { from, to: [to], relationshipType }));
+    state.report = { kind: 'connected', type: relationshipType, from: nodeLabel(fromObj), to: nodeLabel(toObj) };
+    render();
+  }
+
+  const connectHooks: ConnectHooks = {
+    probe: (source, target) => legalRelationshipTypes(state.doc, source, target).length > 0,
+    complete(source, target, at) {
+      if (!allowEdit() || !shell) return;
+      const types = legalRelationshipTypes(state.doc, source, target);
+      const only = types[0];
+      if (only === undefined) return;
+      if (types.length === 1) {
+        connect(source, target, only);
+        return;
+      }
+      const objects = graphOf(state.doc);
+      const fromObj = objects[source];
+      const toObj = objects[target];
+      closeChooser();
+      chooserOpen = true;
+      renderChooser(shell.chooserHost, {
+        title: `${fromObj ? nodeLabel(fromObj) : ''} → ${toObj ? nodeLabel(toObj) : ''}`,
+        types,
+        at,
+        lang: state.lang,
+        choose: (type) => connect(source, target, type),
+        cancel: closeChooser,
+      });
+    },
+    label: (key) => text(state.lang, key),
+  };
 
   function removeSelected(): void {
     if (state.selected === null) return;
@@ -630,6 +689,7 @@ export function mount(options: MountOptions): Mounted {
   function render(): void {
     const current = state.lang;
     if (!typeFilter || !shell) return;
+    closeChooser();
     if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
     const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
@@ -910,7 +970,19 @@ export function mount(options: MountOptions): Mounted {
     },
     palette(type) {
       if (!allowEdit()) return;
-      elementDialog?.open(type);
+      const next = createElement(state.doc, { type, name: text(state.lang, 'newElementName', { type }) });
+      edited(next);
+      dropTrail();
+      state.externalId = null;
+      state.selected = graphOf(next).length - 1;
+      state.picked = [state.selected];
+      state.popup = false;
+      render();
+      const name = shell?.inspector.querySelector('textarea[data-key="name"]');
+      if (name instanceof HTMLElement) {
+        name.focus();
+        if ('select' in name && typeof name.select === 'function') name.select();
+      }
     },
     show(next) {
       bus.page(next);
@@ -962,6 +1034,64 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   drill(): void;
+}
+
+interface ChooserModel {
+  title: string;
+  types: readonly string[];
+  at: { x: number; y: number };
+  lang: Lang;
+  choose(type: string): void;
+  cancel(): void;
+}
+
+function renderChooser(host: HTMLElement, model: ChooserModel): void {
+  clear(host);
+  const owner = host.ownerDocument;
+  const box = el(owner, 'div', { className: 'connect-chooser' });
+  box.dataset['role'] = 'connect-chooser';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', text(model.lang, 'chooseType'));
+  const width = host.clientWidth;
+  const height = host.clientHeight;
+  box.style.left = `${Math.max(8, Math.min(model.at.x, width > 0 ? width - 280 : model.at.x))}px`;
+  box.style.top = `${Math.max(8, Math.min(model.at.y, height > 0 ? height - 328 : model.at.y))}px`;
+  const filter = el(owner, 'input');
+  filter.type = 'search';
+  filter.dataset['role'] = 'connect-filter';
+  filter.placeholder = text(model.lang, 'filterTypes');
+  filter.setAttribute('aria-label', text(model.lang, 'filterTypes'));
+  const list = el(owner, 'ul');
+  const fill = (): void => {
+    clear(list);
+    const needle = filter.value.trim().toLowerCase();
+    for (const type of model.types) {
+      if (needle !== '' && !type.toLowerCase().includes(needle)) continue;
+      const item = el(owner, 'li');
+      const pick = button(owner, '');
+      pick.dataset['role'] = 'connect-type';
+      pick.dataset['type'] = type;
+      const swatch = el(owner, 'span', { className: 'swatch' });
+      swatch.style.backgroundColor = edgeColor(type);
+      pick.append(swatch, el(owner, 'span', { text: type }));
+      pick.addEventListener('click', () => model.choose(type));
+      item.append(pick);
+      list.append(item);
+    }
+  };
+  filter.addEventListener('input', fill);
+  box.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    model.cancel();
+  });
+  const cancel = button(owner, text(model.lang, 'close'), 'action');
+  cancel.dataset['role'] = 'connect-cancel';
+  cancel.addEventListener('click', () => model.cancel());
+  fill();
+  box.append(el(owner, 'p', { text: model.title }), filter, list, cancel);
+  host.append(box);
+  filter.focus();
 }
 
 type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
@@ -1080,11 +1210,13 @@ function renderLegend(
 
 type Report =
   | { kind: 'bulk'; created: number; skipped: number }
-  | { kind: 'deleted'; name: string; impact: DeleteImpact };
+  | { kind: 'deleted'; name: string; impact: DeleteImpact }
+  | { kind: 'connected'; type: string; from: string; to: string };
 
 function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
   if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
+  if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
   const parts = [text(lang, 'deleted', { name: report.name })];
   const { removed, changed, properties } = report.impact;
   if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
@@ -1310,6 +1442,18 @@ function renderInspector(
   if (index === null || !obj) {
     section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
     return;
+  }
+  const typeName = primaryType(obj);
+  const badge = el(owner, 'p', { className: 'inspector-type' });
+  badge.dataset['role'] = 'inspector-type';
+  badge.append(shapeIcon(owner, nodeShape(typeName), FAMILY_COLOR[typeFamily(typeName)]), el(owner, 'span', { text: typeName }));
+  section.append(badge);
+  const relations = popupCard(doc, index)?.relations ?? [];
+  if (relations.length > 0) {
+    const list = el(owner, 'ul', { className: 'inspector-relations' });
+    list.dataset['role'] = 'inspector-relations';
+    for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
+    section.append(list);
   }
   const drill = button(owner, text(lang, 'drillDown'), 'action');
   drill.dataset['role'] = 'drill-down';

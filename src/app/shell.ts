@@ -30,6 +30,7 @@ export interface ShellHandle {
   trailHost: HTMLElement;
   emptyHost: HTMLElement;
   depthHost: HTMLElement;
+  chooserHost: HTMLElement;
   graphHost: HTMLElement;
   tableHost: HTMLElement;
   inspector: HTMLElement;

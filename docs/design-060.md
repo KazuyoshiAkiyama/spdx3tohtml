@@ -193,7 +193,7 @@ Switching the mode never changes the document, the selection, or the history.
 
 The palette is a column on the left of the stage in Edit mode. It is the closed list of element types that the page already offered, drawn with the legend's shapes, colors, and names: `software_Package`, `software_File`, `software_Sbom`, `SpdxDocument`, `Person`, `Organization`, `Tool`, and `security_Vulnerability`.
 
-Clicking a type, or dragging it onto the canvas, creates an element of that type at once. The new element is selected, and the name field of the inspector takes the focus. The drop position is ignored, because the layout owns every position.
+Clicking a type, or dragging it onto the canvas, creates an element of that type at once. The new element is selected, and the name field of the inspector takes the focus. The element is created with the name "New" followed by its type, because an element without a name has no name field to focus, and that name is selected so that typing replaces it. The drop position is ignored, because the layout owns every position.
 
 The last palette entry, "Other type", opens the element dialog, which accepts a type name as free text. It stays because `docs/spec.md` promises that a type from an extension profile can be created.
 

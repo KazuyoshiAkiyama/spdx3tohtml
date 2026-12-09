@@ -3,7 +3,7 @@ import Sigma from 'sigma';
 import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop } from 'sigma/rendering';
 import { LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
-import type { GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
+import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
 import { BADGE_FILL, BADGE_INK, DASH, FADED, HALO, HALO_COLOR, INK, labelDepth, SELECTED_BACKDROP, STAGE_INSET_LEFT } from './paint.ts';
@@ -33,7 +33,7 @@ interface EdgeAttributes {
   index: number;
 }
 
-export const attachSigma: GraphAttach = (container, elements, layout, onSelect, onBox, onDepthWheel) => {
+export const attachSigma: GraphAttach = (container, elements, layout, onSelect, onBox, onDepthWheel, connect) => {
   const graph = new MultiDirectedGraph<NodeAttributes, EdgeAttributes>();
   let current = elements;
   let layoutName = layout;
@@ -154,7 +154,19 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     found.push({ x: at.x, y: at.y, radius: Math.abs(edge.x - at.x), count: attributes.badge });
     return found;
   }, []));
-  sigma.on('afterRender', badges.draw);
+  const locate = (index: number): Located | null => {
+    const id = graph.findNode((_node, attributes) => attributes.index === index);
+    if (id === undefined) return null;
+    const attributes = graph.getNodeAttributes(id);
+    const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
+    const edge = sigma.graphToViewport({ x: attributes.x + attributes.size, y: attributes.y });
+    return { x: at.x, y: at.y, radius: Math.abs(edge.x - at.x) };
+  };
+  const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
+  sigma.on('afterRender', () => {
+    badges.draw();
+    linker?.place();
+  });
 
   const onWheel = (event: WheelEvent): void => {
     if (!event.altKey || !onDepthWheel || event.deltaY === 0) return;
@@ -192,6 +204,9 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     setBoxSelect(enabled) {
       box.enable(enabled);
     },
+    setConnect(source) {
+      linker?.setSource(source);
+    },
     resize() {
       sigma.resize();
       frame();
@@ -214,6 +229,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       watcher?.disconnect();
       container.removeEventListener('wheel', onWheel, { capture: true });
       badges.remove();
+      linker?.remove();
       box.remove();
       sigma.kill();
     },
@@ -365,6 +381,162 @@ function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): vo
     },
     remove() {
       canvas.remove();
+    },
+  };
+}
+
+interface Located extends Point {
+  radius: number;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function connectLayer(
+  container: HTMLElement,
+  hooks: ConnectHooks,
+  locate: (index: number) => Located | null,
+  placed: () => PlacedNode[],
+): { setSource(index: number | null): void; place(): void; remove(): void } {
+  const owner = container.ownerDocument;
+  const handle = owner.createElement('button');
+  handle.type = 'button';
+  handle.className = 'connect-handle';
+  handle.dataset['role'] = 'connect-handle';
+  handle.hidden = true;
+  const layer = owner.createElement('div');
+  layer.className = 'connect-layer';
+  layer.dataset['role'] = 'connect-layer';
+  layer.hidden = true;
+  const svg = owner.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'connect-line');
+  const line = owner.createElementNS(SVG_NS, 'line');
+  svg.append(line);
+  const ring = owner.createElement('div');
+  ring.className = 'connect-ring';
+  ring.dataset['role'] = 'connect-ring';
+  ring.hidden = true;
+  const note = owner.createElement('div');
+  note.className = 'connect-note';
+  note.hidden = true;
+  layer.append(svg, ring, note);
+  container.append(layer, handle);
+  let source: number | null = null;
+  let pending = false;
+  let pressed: Point | null = null;
+
+  const pointOf = (event: PointerEvent): Point => {
+    const bounds = container.getBoundingClientRect();
+    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  };
+  const targetAt = (at: Point): PlacedNode | undefined => nearestNode(placed().filter((node) => node.index >= 0 && node.index !== source), at);
+  const stop = (): void => {
+    pending = false;
+    pressed = null;
+    layer.hidden = true;
+    ring.hidden = true;
+    note.hidden = true;
+    handle.removeAttribute('data-pending');
+    owner.removeEventListener('keydown', onKey, true);
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    stop();
+  };
+  const start = (): void => {
+    pending = true;
+    layer.hidden = false;
+    handle.setAttribute('data-pending', 'true');
+    owner.addEventListener('keydown', onKey, true);
+  };
+  const track = (at: Point): void => {
+    const from = source === null ? null : locate(source);
+    if (!from) return;
+    line.setAttribute('x1', String(from.x));
+    line.setAttribute('y1', String(from.y));
+    line.setAttribute('x2', String(at.x));
+    line.setAttribute('y2', String(at.y));
+    const target = targetAt(at);
+    ring.hidden = target === undefined;
+    note.hidden = true;
+    if (!target || source === null) return;
+    const legal = hooks.probe(source, target.index);
+    const size = Math.max(14, (locate(target.index)?.radius ?? 0) + 8);
+    ring.dataset['state'] = legal ? 'legal' : 'illegal';
+    ring.style.left = `${target.x - size}px`;
+    ring.style.top = `${target.y - size}px`;
+    ring.style.width = `${size * 2}px`;
+    ring.style.height = `${size * 2}px`;
+    if (legal) return;
+    note.hidden = false;
+    note.textContent = hooks.label('cannotConnect');
+    note.style.left = `${target.x + size + 4}px`;
+    note.style.top = `${target.y - 10}px`;
+  };
+  const finish = (at: Point): void => {
+    const from = source;
+    const target = targetAt(at);
+    stop();
+    if (from === null || !target || !hooks.probe(from, target.index)) return;
+    hooks.complete(from, target.index, at);
+  };
+
+  handle.addEventListener('pointerdown', (event) => {
+    if (source === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (pending) {
+      stop();
+      return;
+    }
+    pressed = pointOf(event);
+    handle.setPointerCapture(event.pointerId);
+    start();
+    track(pressed);
+  });
+  handle.addEventListener('pointermove', (event) => {
+    if (pending && pressed) track(pointOf(event));
+  });
+  handle.addEventListener('pointerup', (event) => {
+    if (!pending || !pressed) return;
+    const at = pointOf(event);
+    const from = pressed;
+    pressed = null;
+    if (!isClick(from, at)) finish(at);
+  });
+  handle.addEventListener('pointercancel', stop);
+  layer.addEventListener('pointermove', (event) => {
+    if (pending && !pressed) track(pointOf(event));
+  });
+  layer.addEventListener('pointerup', (event) => {
+    if (pending && !pressed) finish(pointOf(event));
+  });
+
+  const place = (): void => {
+    const at = source === null ? null : locate(source);
+    handle.hidden = at === null;
+    if (!at) {
+      if (pending) stop();
+      return;
+    }
+    const label = hooks.label('connect');
+    handle.title = label;
+    handle.setAttribute('aria-label', label);
+    handle.style.left = `${at.x + Math.max(8, at.radius * 0.75)}px`;
+    handle.style.top = `${at.y - Math.max(8, at.radius * 0.75) - 22}px`;
+  };
+
+  return {
+    setSource(index) {
+      if (index !== source && pending) stop();
+      source = index;
+      place();
+    },
+    place,
+    remove() {
+      stop();
+      layer.remove();
+      handle.remove();
     },
   };
 }

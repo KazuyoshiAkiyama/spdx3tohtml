@@ -10,10 +10,17 @@ export interface GraphView {
   ratio: number;
 }
 
+export interface ConnectHooks {
+  probe(source: number, target: number): boolean;
+  complete(source: number, target: number, at: { x: number; y: number }): void;
+  label(key: 'connect' | 'cannotConnect'): string;
+}
+
 export interface GraphBinding {
   update(elements: GraphElements, layout: string): void;
   show(indexes: readonly number[]): void;
   setBoxSelect(enabled: boolean): void;
+  setConnect?(source: number | null): void;
   resize?(): void;
   zoom?(kind: 'in' | 'out' | 'fit'): void;
   view?(): GraphView;
@@ -28,4 +35,5 @@ export type GraphAttach = (
   onSelect: GraphSelect,
   onBox: (indexes: number[]) => void,
   onDepthWheel?: (delta: number) => void,
+  connect?: ConnectHooks,
 ) => GraphBinding;

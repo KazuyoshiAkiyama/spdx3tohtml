@@ -65,6 +65,51 @@ async function interactions(page, name) {
   if (!(await page.isDisabled('[data-role="bulk"]'))) fail('an empty box kept the earlier selection for Relate');
   await page.uncheck('[data-role="box-select"]');
 
+  const objectCount = () => page.evaluate(() => {
+    const shown = /(\d+)\D+(\d+)\D*$/.exec(document.querySelector('[data-role="counts"]').textContent.split(' · ')[1] ?? '');
+    return shown ? Math.max(Number(shown[1]), Number(shown[2])) : -1;
+  });
+  const beforeCreate = await objectCount();
+  await page.click('[data-role="palette-type"][data-type="software_File"]');
+  await page.waitForTimeout(300);
+  if ((await objectCount()) !== beforeCreate + 1) fail('a palette click did not create an element');
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-key'));
+  if (focused !== 'name') fail(`the name field did not take the focus after a palette click: ${focused}`);
+  if (!(await page.locator('[data-role="connect-handle"]').isVisible())) {
+    fail('the new element shows no connect handle');
+    return;
+  }
+  await page.click('[data-role="connect-handle"]');
+  let target = null;
+  for (let y = box.y + 20; y < box.y + box.height && !target; y += 16) {
+    for (let x = box.x + 50; x < box.x + Math.min(box.width, 520) && !target; x += 16) {
+      await page.mouse.move(x, y);
+      const state = await page.evaluate(() => {
+        const ring = document.querySelector('[data-role="connect-ring"]');
+        return ring && !ring.hidden ? ring.dataset.state : null;
+      });
+      if (state === 'legal') target = { x, y };
+    }
+  }
+  if (!target) {
+    fail('no legal target got a ring while a connection was pending');
+    return;
+  }
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const offeredTypes = await page.locator('[data-role="connect-type"]').count();
+  if (offeredTypes < 2) fail(`the chooser offered ${offeredTypes} relationship types`);
+  await page.locator('[data-role="connect-type"]').first().click();
+  await page.waitForTimeout(300);
+  const connected = await page.textContent('[data-role="bulk-status"]');
+  console.log(name, 'connect:', JSON.stringify({ target, offeredTypes, connected }));
+  if ((await objectCount()) !== beforeCreate + 2) fail('choosing a type did not add a relationship');
+  await page.click('[data-role="undo"]');
+  await page.click('[data-role="undo"]');
+  await page.waitForTimeout(300);
+  if ((await objectCount()) !== beforeCreate) fail('two undos did not remove the new element and its relationship');
+
   await page.click('[data-role="page-table"]');
   const field = page.locator('#inspector textarea[data-key="name"]');
   const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);

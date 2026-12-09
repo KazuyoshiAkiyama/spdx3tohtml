@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { FAMILY_COLOR, typeFamily } from '../model/presentation.ts';
+import { FAMILY_COLOR, nodeShape, typeFamily } from '../model/presentation.ts';
 import { text, type CopyKey } from './i18n.ts';
 import Island from './Island.vue';
 import { PALETTE_TYPES } from './palette.ts';
+import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } from './shell.ts';
 
 const props = defineProps<{
@@ -37,6 +38,7 @@ const legendIsland = ref<{ $el: HTMLElement } | null>(null);
 const trailIsland = ref<{ $el: HTMLElement } | null>(null);
 const emptyIsland = ref<{ $el: HTMLElement } | null>(null);
 const depthIsland = ref<{ $el: HTMLElement } | null>(null);
+const chooserIsland = ref<{ $el: HTMLElement } | null>(null);
 const graphIsland = ref<{ $el: HTMLElement } | null>(null);
 const tableIsland = ref<{ $el: HTMLElement } | null>(null);
 const inspectorIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -49,6 +51,21 @@ function t(key: CopyKey): string {
 
 function colorFor(type: string): string {
   return FAMILY_COLOR[typeFamily(type)];
+}
+
+function outlineFor(type: string): string {
+  return SHAPE_OUTLINE[nodeShape(type)];
+}
+
+function onPaletteDrag(event: DragEvent, type: string): void {
+  event.dataTransfer?.setData('text/plain', type);
+}
+
+function onStageDrop(event: DragEvent): void {
+  const type = event.dataTransfer?.getData('text/plain') ?? '';
+  if (!PALETTE_TYPES.some((known) => known === type)) return;
+  event.preventDefault();
+  props.bus.palette(type);
 }
 
 function onSearch(event: Event): void {
@@ -116,12 +133,13 @@ onMounted(() => {
   const trailHost = trailIsland.value?.$el;
   const emptyHost = emptyIsland.value?.$el;
   const depthHost = depthIsland.value?.$el;
+  const chooserHost = chooserIsland.value?.$el;
   const graphHost = graphIsland.value?.$el;
   const tableHost = tableIsland.value?.$el;
   const inspector = inspectorIsland.value?.$el;
   const validation = validationIsland.value?.$el;
   const dialogHost = dialogIsland.value?.$el;
-  if (!typeHost || !popupHost || !legendHost || !trailHost || !emptyHost || !depthHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
+  if (!typeHost || !popupHost || !legendHost || !trailHost || !emptyHost || !depthHost || !chooserHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
     throw new Error('The page shell did not mount');
   }
   props.onReady({
@@ -131,6 +149,7 @@ onMounted(() => {
     trailHost,
     emptyHost,
     depthHost,
+    chooserHost,
     graphHost,
     tableHost,
     inspector,
@@ -165,7 +184,6 @@ onMounted(() => {
       <button type="button" class="primary" data-role="save-json" @click="props.bus.saveJson()">{{ t('saveJson') }}</button>
       <button type="button" class="action" data-role="save-html" @click="props.bus.saveHtml()">{{ t('saveHtml') }}</button>
       <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
-      <button type="button" class="action edit-only" data-role="open-element" @click="props.bus.openElement()">{{ t('openElement') }}</button>
       <button type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
     </header>
     <div class="menu-panel" data-role="menu-panel" :hidden="!menuOpen">
@@ -207,19 +225,23 @@ onMounted(() => {
           <button type="button" class="action edit-only" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
           <p class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
         </div>
-        <div class="graph-stage">
-          <Island ref="popupIsland" class="popup-host" />
-          <Island ref="legendIsland" class="legend-host" data-role="legend" />
-          <Island ref="emptyIsland" class="empty-host" />
-          <Island ref="depthIsland" class="depth-host" />
-          <Island ref="graphIsland" id="graph" />
-        </div>
-        <div class="palette" data-role="palette">
-          <span data-role="palette-label">{{ t('palette') }}</span>
-          <button v-for="type in PALETTE_TYPES" :key="type" type="button" data-role="palette-type" :data-type="type" @click="props.bus.palette(type)">
-            <span class="swatch" :style="{ backgroundColor: colorFor(type) }"></span>
-            <span>{{ type }}</span>
-          </button>
+        <div class="graph-body">
+          <div class="palette" data-role="palette">
+            <span class="palette-label" data-role="palette-label">{{ t('palette') }}</span>
+            <button v-for="type in PALETTE_TYPES" :key="type" type="button" data-role="palette-type" :data-type="type" draggable="true" @click="props.bus.palette(type)" @dragstart="onPaletteDrag($event, type)">
+              <svg class="shape-icon" viewBox="0 0 20 20" aria-hidden="true"><path :d="outlineFor(type)" :fill="colorFor(type)" /></svg>
+              <span>{{ type }}</span>
+            </button>
+            <button type="button" data-role="open-element" @click="props.bus.openElement()">{{ t('otherType') }}</button>
+          </div>
+          <div class="graph-stage" @dragover.prevent @drop="onStageDrop">
+            <Island ref="popupIsland" class="popup-host" />
+            <Island ref="legendIsland" class="legend-host" data-role="legend" />
+            <Island ref="emptyIsland" class="empty-host" />
+            <Island ref="depthIsland" class="depth-host" />
+            <Island ref="chooserIsland" class="chooser-host" />
+            <Island ref="graphIsland" id="graph" />
+          </div>
         </div>
       </section>
       <div v-show="page === 'table'" id="table-wrap">

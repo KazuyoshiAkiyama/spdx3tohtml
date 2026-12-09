@@ -43,7 +43,7 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 Exit code 0 means success. Exit code 1 means the arguments are wrong. Exit code 2 means the input is wrong. Exit code 3 means writing or serving failed. Input that is not JSON, and input whose `@graph` is not an array, produce no HTML and exit 2.
 
-The page opens on the graph. Graph and Table are separate pages. The header shows both, the search field, and the save buttons. View is the starting mode. Edit is the other control in that header. Menu holds the layout, the language, and short notes. An edit in View mode asks for a switch to Edit and does not change the document. Unsaved stays visible until the document is saved.
+The page opens on the graph. Graph and Table are separate pages. The header shows both, the search field, and the save buttons. View is the starting mode. Edit is the other control in that header. Menu holds the layout, the language, and short notes. An edit in View mode asks for a switch to Edit and does not change the document. In Edit mode, click a type in the palette to create an element, and drag from the handle of the selected node to another node to connect them. The page offers only the relationship types that SPDX allows between those two types. Deleting an element also removes the relationships that would dangle, and Undo brings them back. Unsaved stays visible until the document is saved.
 
 In the graph, use the wheel to zoom and drag the background to pan. The layout places every node, so a node cannot be dragged. The layout control starts on the hierarchy and can switch to a radial layout. Human is the readable view, and Graph draws every element, including each Relationship, as a node.
 
