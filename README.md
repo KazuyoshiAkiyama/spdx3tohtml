@@ -1,5 +1,10 @@
 # spdx3tohtml
 
+[![npm version](https://img.shields.io/npm/v/spdx3tohtml.svg)](https://www.npmjs.com/package/spdx3tohtml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22-green.svg)](package.json)
+[![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/agl-base-files.ja.html)
+
 spdx3tohtml is a command that turns an SPDX 3 JSON-LD document into one self-contained HTML file, and it is the viewer embedded in that file. The file holds the input document and the viewer together. Opening it in a browser shows the graph, the table, and the detail inspector with no network connection.
 
 ## What it reads and what you can change
@@ -57,7 +62,7 @@ Click a table heading to switch that column between ascending and descending ord
 
 [examples/agl-base-files.en.html](examples/agl-base-files.en.html) is the AGL base-files document generated with `--lang en`. The page opens in English.
 
-[examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same document generated with `--lang ja`. The page opens in Japanese.
+[examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same document generated with `--lang ja`. The page opens in Japanese. It is also published as a [live demo on GitHub Pages](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/agl-base-files.ja.html).
 
 Both files embed the same SPDX graph. The language control changes the interface text and leaves the graph as it was.
 
