@@ -1,3 +1,4 @@
+import { icon } from './icons.ts';
 import { TabulatorFull, type TabulatorCell, type TabulatorRow } from 'tabulator-tables';
 
 export interface GridColumn {
@@ -22,6 +23,9 @@ export interface GridHandlers<R extends GridRow> {
   select(row: R): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint): void;
+  // Opens the filter of a column. The anchor is the funnel button of the
+  // column, which takes the focus back when the filter closes.
+  filter(column: string, at: GridPoint, anchor: HTMLElement): void;
   cell(row: R, column: string): Node;
 }
 
@@ -31,6 +35,10 @@ export interface GridModel<R extends GridRow> {
   selected: number | null;
   sort: { column: string; direction: 'asc' | 'desc' } | null;
   titles: Readonly<Record<string, string>>;
+  // The columns whose filter narrows the rows.
+  filtered: ReadonlySet<string>;
+  // The name of the funnel button of each column.
+  filterTitles: Readonly<Record<string, string>>;
   menuLabel: string;
 }
 
@@ -52,6 +60,39 @@ export function canMountTabulator(view: Window | null): boolean {
 function headTitle<R extends GridRow>(model: GridModel<R>, column: string): string {
   const mark = model.sort?.column === column ? (model.sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
   return `${model.titles[column] ?? column}${mark}`;
+}
+
+interface Head {
+  title: HTMLElement;
+  funnel: HTMLButtonElement;
+}
+
+// The funnel button of a column heading. A click opens the filter and does
+// not sort the column.
+function funnelButton<R extends GridRow>(owner: Document, column: string, handlers: GridHandlers<R>): HTMLButtonElement {
+  const funnel = owner.createElement('button');
+  funnel.type = 'button';
+  funnel.className = 'column-filter';
+  funnel.dataset['role'] = 'column-filter';
+  funnel.dataset['filterColumn'] = column;
+  funnel.setAttribute('aria-haspopup', 'dialog');
+  funnel.append(icon(owner, 'funnel'));
+  funnel.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const box = funnel.getBoundingClientRect();
+    handlers.filter(column, { x: box.left, y: box.bottom }, funnel);
+  });
+  return funnel;
+}
+
+function writeHead<R extends GridRow>(head: Head, model: GridModel<R>, column: string): void {
+  head.title.textContent = headTitle(model, column);
+  const active = model.filtered.has(column);
+  const label = model.filterTitles[column] ?? column;
+  head.funnel.title = label;
+  head.funnel.setAttribute('aria-label', label);
+  head.funnel.setAttribute('aria-pressed', active ? 'true' : 'false');
+  head.funnel.closest('th, .tabulator-col')?.classList.toggle('column-filtered', active);
 }
 
 // Makes a row element selectable and gives it the row menu. Focus selects,
@@ -139,7 +180,7 @@ function menuButton<R extends GridRow>(owner: Document, label: string, current: 
 export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: readonly GridColumn[], handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const byKey = new Map<string, R>();
-  const heads = new Map<string, HTMLElement>();
+  const heads = new Map<string, Head>();
   let ready = false;
   let pending: GridModel<R> | null = null;
   let shown: readonly R[] | null = null;
@@ -188,11 +229,16 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
         headerSort: false,
         hozAlign: column.numeric ? 'right' : 'left',
         titleFormatter() {
+          const holder = owner.createElement('span');
+          holder.className = 'column-head';
           const title = owner.createElement('span');
+          title.className = 'column-title';
           title.dataset['column'] = column.id;
-          heads.set(column.id, title);
-          if (pending) title.textContent = headTitle(pending, column.id);
-          return title;
+          const head = { title, funnel: funnelButton(owner, column.id, handlers) };
+          holder.append(title, head.funnel);
+          heads.set(column.id, head);
+          if (pending) writeHead(head, pending, column.id);
+          return holder;
         },
         formatter(cell: TabulatorCell) {
           const row = rowOf(cell.getRow());
@@ -200,6 +246,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
         },
         headerClick() {
           handlers.sort(column.id);
+        },
+        headerContext(event: MouseEvent) {
+          const funnel = heads.get(column.id)?.funnel;
+          if (!funnel) return;
+          event.preventDefault();
+          handlers.filter(column.id, { x: event.clientX, y: event.clientY }, funnel);
         },
       })),
     ],
@@ -225,7 +277,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
     if (!pending) return;
     const model = pending;
     menuLabel = model.menuLabel;
-    for (const [id, title] of heads) title.textContent = headTitle(model, id);
+    for (const [id, head] of heads) writeHead(head, model, id);
     if (model.rows === shown) {
       mark();
       scroll();
@@ -272,15 +324,20 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: re
   const table = owner.createElement('table');
   const head = owner.createElement('tr');
   head.append(owner.createElement('th'));
-  const heads = new Map<string, HTMLButtonElement>();
+  const heads = new Map<string, Head>();
   for (const column of columns) {
     const cell = owner.createElement('th');
     const sort = owner.createElement('button');
     sort.type = 'button';
     sort.dataset['column'] = column.id;
     sort.addEventListener('click', () => handlers.sort(column.id));
-    heads.set(column.id, sort);
-    cell.append(sort);
+    const funnel = funnelButton(owner, column.id, handlers);
+    cell.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      handlers.filter(column.id, { x: event.clientX, y: event.clientY }, funnel);
+    });
+    heads.set(column.id, { title: sort, funnel });
+    cell.append(sort, funnel);
     head.append(cell);
   }
   const thead = owner.createElement('thead');
@@ -315,7 +372,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: re
 
   return {
     update(model) {
-      for (const [id, sort] of heads) sort.textContent = headTitle(model, id);
+      for (const [id, entry] of heads) writeHead(entry, model, id);
       if (model.rows !== shown) {
         shown = model.rows;
         draw(model);

@@ -196,6 +196,56 @@ async function labels(page, name, shotPrefix) {
   await page.waitForTimeout(400);
 }
 
+// Checks the filter of a column on the Packages tab: the funnel button and a
+// right click on the heading open it, a checked value narrows the rows, the
+// heading shows the filter, and one control clears it.
+async function columnFilter(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const shownCount = async () => Number(((await page.textContent('[data-role="table-shown"]')) ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g)?.map(Number).sort((a, b) => a - b)[0] ?? -1);
+  const popups = () => page.locator('[data-role="filter-popup"]').count();
+  const funnel = page.locator('[data-role="column-filter"][data-filter-column="purpose"]');
+  if ((await funnel.count()) !== 1) {
+    fail('the purpose column has no funnel button');
+    return;
+  }
+  const before = await shownCount();
+  await funnel.click();
+  if ((await popups()) !== 1) {
+    fail('the funnel button opened no filter');
+    return;
+  }
+  const offered = await page.locator('[data-role="filter-value"]').count();
+  if (offered < 1) fail('the filter of the purpose column lists no value');
+  const inside = await page.evaluate(() => {
+    const box = document.querySelector('[data-role="filter-popup"]').getBoundingClientRect();
+    return box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+  });
+  if (!inside) fail('the filter runs outside the viewport');
+  await page.locator('[data-role="filter-all"]').uncheck();
+  await page.locator('[data-role="filter-value"]').first().check();
+  await page.screenshot({ path: `${shotPrefix}-${name}-filter.png` });
+  await page.click('[data-role="filter-apply"]');
+  await page.waitForTimeout(200);
+  const after = await shownCount();
+  const state = await page.evaluate(() => {
+    const button = document.querySelector('[data-role="column-filter"][data-filter-column="purpose"]');
+    return { pressed: button?.getAttribute('aria-pressed'), focused: document.activeElement === button, rows: document.querySelectorAll('.tabulator-row').length };
+  });
+  console.log(name, 'filter:', JSON.stringify({ before, after, offered, ...state }));
+  if (offered > 1 && !(after >= 1 && after < before)) fail(`one checked value of ${offered} left ${after} of ${before} rows`);
+  if (state.pressed !== 'true') fail('the heading does not show its filter as active');
+  if (!state.focused) fail('the focus did not return to the funnel button');
+  await page.locator('.tabulator-col [data-column="name"]').click({ button: 'right' });
+  if ((await popups()) !== 1) fail('a right click on a heading opened no filter');
+  await page.keyboard.press('Escape');
+  if ((await popups()) !== 0) fail('Escape did not close the filter');
+  await page.screenshot({ path: `${shotPrefix}-${name}-filtered.png` });
+  await page.click('[data-role="filters-clear"]');
+  await page.waitForTimeout(200);
+  if ((await shownCount()) !== before) fail('clearing the filters did not bring every row back');
+  if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
+}
+
 // Checks the table page, which the document opens on: the Packages tab, the
 // rows of every tab, the bottom inspector, the cell popup, the row menu, and
 // the jump from a package to its scoped graph. It leaves the page on the
@@ -241,6 +291,8 @@ async function tablePage(page, name, shotPrefix) {
     const numbers = (shown ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g) ?? [];
     if (!numbers.includes(String(start.counts[tab]))) fail(`the ${tab} tab says "${shown}" for ${start.counts[tab]} rows`);
   }
+
+  await columnFilter(page, name, shotPrefix);
 
   const first = page.locator('.tabulator-row').first();
   await first.locator('.tabulator-cell').nth(2).click();

@@ -180,3 +180,27 @@ The browser smoke opens the rich sample at the desktop and the phone widths. It 
 ## Not in this round
 
 Editing a cell in the grid, exporting a tab as CSV or XLSX, and the follow-ups to the Neo4j survey are outside round 070. The dependency columns count only `dependsOn`, which the owner named. The other dependency-like types, such as `hasStaticLink`, appear in the Relationships tab and in the graph.
+
+## Addendum: the fix round after the first review
+
+The owner reviewed round 070 and asked for five changes. This section records what each one changed.
+
+### No text on an edge
+
+The graph draws no relationship type on an edge, in the human view and in the pure graph view. The renderer has edge labels switched off and an edge carries no label attribute. The color of an edge still names its type, the legend lists the colors, and selecting an edge shows the relationship in the inspector.
+
+### Purpose
+
+The purpose column holds `software_primaryPurpose`. It comes right after the name on the Packages tab and after the kind on the Files tab, and the Other tab has it too, for an element such as a dataset package.
+
+### Column filters
+
+Every column heading has a funnel button. The button, or a right click on the heading, opens the filter of that column. A touch screen has no right click, so the button is always there.
+
+The filter of a column has two parts, and a row must pass both. The first is a text that the cell must contain, compared without case. The second is the list of the distinct values of the column, each with the number of rows under it and a box. A box at the top checks or unchecks them all. A cell of chips counts under each chip, and an empty cell counts under the value shown as (blank). The columns whose values are long or nearly unique offer the text only: package URL, CPE, download location, identifier, copyright, comment, summary, notice, and hashes. A list longer than 300 values shows the first 300, and the text narrows it.
+
+The values listed for a column are those of the rows that the search and the filters of the other columns leave, as in a spreadsheet. The filters of several columns combine with AND. Apply sets the filter and closes it, and Escape or a press outside closes it and changes nothing. In both cases the focus goes back to the funnel button.
+
+A column with a filter shows its funnel filled and its title in the accent color. While any filter is set, the status line shows a control that clears all filters of the tab, and the count says how many rows are shown of how many. Each tab keeps its own filters, as it keeps its own sort. Showing an element in the table clears the filters of its tab when they would hide its row.
+
+The search runs first, then the column filters, and the sort keeps its order. `src/model/tables.ts` holds the filter model: `filterRows`, `columnFacets`, `filterValues`, and `withFilter`. The grid of `src/app/table.ts` draws the funnel and reports the gesture, and `src/app/table-page.ts` builds the popup. The popup is plain DOM built by the page, so it needs nothing that the content security policy forbids.

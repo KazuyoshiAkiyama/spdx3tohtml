@@ -60,7 +60,7 @@ The table page has six tabs: Packages, Files, Licenses, Relationships, Document,
 
 Click a package name to open the graph of that package: the package, its contents, the packages it depends on, and its direct neighbors. The "…" button of a row, a right click, or a long press opens a menu with the same jump and with a scope that narrows the Files and the Relationships tabs to the package. A chip names the scope on both pages and clears it.
 
-Click a table heading to switch that column between ascending and descending order. In a browser the table draws the visible rows, and a cell shows its value as text. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
+Click a table heading to switch that column between ascending and descending order. The funnel button of a heading, or a right click on the heading, opens the filter of that column: a text that the cell must contain, and the distinct values of the column with a count and a box each. The filters of several columns combine, the heading of a filtered column is marked, and one control above the grid clears them all. In a browser the table draws the visible rows, and a cell shows its value as text. The detail inspector edits a string, a number, or a boolean directly. An array or an object is edited as JSON. While that JSON is invalid, the property is left unchanged.
 
 ## Examples
 
@@ -82,7 +82,7 @@ npm run build
 node dist/cli.js fixtures/example13.spdx3.json -o /tmp/example13.html
 ```
 
-The Node tests use a DOM without browser form behavior and a stand-in for the graph renderer. `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright, which is installed outside this repository and found through `PLAYWRIGHT_PATH`. It checks that the page opens on the Packages tab, that each tab shows its rows, that a selected package fills the bottom inspector, and that a package name opens a scoped graph. With `interact` as the third argument it also box-selects, runs Relate, and edits a multi-line string.
+The Node tests use a DOM without browser form behavior and a stand-in for the graph renderer. `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright, which is installed outside this repository and found through `PLAYWRIGHT_PATH`. It checks that the page opens on the Packages tab, that each tab shows its rows, that a column filter narrows the rows and clears, that a selected package fills the bottom inspector, and that a package name opens a scoped graph. With `interact` as the third argument it also box-selects, runs Relate, and edits a multi-line string.
 
 ```sh
 PLAYWRIGHT_PATH=/path/to/node_modules/playwright node scripts/browser-smoke.mjs /tmp/example13.html /tmp/smoke interact

@@ -90,7 +90,7 @@ const en = {
   about: 'About',
   aboutBody: 'spdx3tohtml shows one SPDX 3 document as tables and a graph.',
   shortcuts: 'Shortcuts',
-  shortcutsBody: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. Click a node to inspect it. Alt+wheel over the graph changes the depth. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit, click a type in the palette to create an element, click the handle of the selected node and then a target to connect them, and press Delete to remove the selection. Escape cancels.',
+  shortcutsBody: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click on the heading, filters the column. Click a node to inspect it. Alt+wheel over the graph changes the depth. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit, click a type in the palette to create an element, click the handle of the selected node and then a target to connect them, and press Delete to remove the selection. Escape cancels.',
   showInTable: 'Show in table',
   showInGraph: 'Show in graph',
   palette: 'Palette',
@@ -161,6 +161,14 @@ const en = {
   rowMenu: 'Row menu',
   menuPackageGraph: 'Graph of this package',
   menuScope: 'Show only this package in the tables',
+  filterColumn: 'Filter: {column}',
+  filterContains: 'Contains text',
+  filterSelectAll: 'Select all',
+  filterApply: 'Apply',
+  filterClear: 'Clear filter',
+  filterBlank: '(blank)',
+  filterMore: '{count} more values. Narrow them with the text.',
+  clearFilters: 'Clear all filters',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -255,7 +263,7 @@ const ja: Catalog = {
   about: 'このツール',
   aboutBody: 'spdx3tohtml は、1 つの SPDX 3 文書をグラフと表で表示します。',
   shortcuts: '操作',
-  shortcutsBody: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。ノードをクリックすると内容を表示します。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集では、部品の型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると接続します。Delete で選択を削除し、Escape で取り消します。',
+  shortcutsBody: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックで、その列を絞り込みます。ノードをクリックすると内容を表示します。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集では、部品の型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると接続します。Delete で選択を削除し、Escape で取り消します。',
   showInTable: '表で表示',
   showInGraph: 'グラフで表示',
   palette: '部品',
@@ -326,6 +334,14 @@ const ja: Catalog = {
   rowMenu: '行のメニュー',
   menuPackageGraph: 'このパッケージのグラフ',
   menuScope: '表をこのパッケージに絞り込む',
+  filterColumn: 'フィルター: {column}',
+  filterContains: '含む文字列',
+  filterSelectAll: 'すべて選択',
+  filterApply: '適用',
+  filterClear: 'フィルターを解除',
+  filterBlank: '(空白)',
+  filterMore: 'ほか {count} 件の値があります。文字列で絞り込めます。',
+  clearFilters: 'すべてのフィルターを解除',
 };
 
 export type CopyKey = keyof typeof en;

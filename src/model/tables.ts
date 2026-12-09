@@ -580,6 +580,87 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
   });
 }
 
+// What one column asks of a row. Both parts must hold.
+export interface ColumnFilter {
+  // Text that the cell must contain, compared without case. Empty asks nothing.
+  contains: string;
+  // The values the cell may hold. Null allows every value.
+  values: readonly string[] | null;
+}
+
+export type ColumnFilters = Readonly<Partial<Record<ColumnId, ColumnFilter>>>;
+
+export interface Facet {
+  value: string;
+  count: number;
+}
+
+// The columns whose values are long or nearly unique. A list of their
+// distinct values would be as long as the tab, so they filter by text only.
+const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<ColumnId>(['purl', 'cpe', 'download', 'id', 'copyright', 'comment', 'summary']);
+
+// True when the filter of a column offers its distinct values to check.
+export function offersValues(column: Column): boolean {
+  return column.kind !== 'overflow' && !TEXT_ONLY.has(column.id);
+}
+
+// The values a cell counts under. A cell of chips counts under each chip,
+// and an empty cell counts under the empty value.
+export function filterValues(cell: Cell | undefined): readonly string[] {
+  if (cell?.kind === 'chips') {
+    const labels = cell.unowned ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
+    return labels.length > 0 ? labels : [''];
+  }
+  return [cellText(cell)];
+}
+
+export function filterActive(filter: ColumnFilter | undefined): filter is ColumnFilter {
+  return filter !== undefined && (filter.contains.trim() !== '' || filter.values !== null);
+}
+
+// The columns that narrow the rows, in no particular order.
+export function activeColumns(filters: ColumnFilters): ColumnId[] {
+  return (Object.keys(filters) as ColumnId[]).filter((column) => filterActive(filters[column]));
+}
+
+// The filters with one column set, or cleared when the filter asks nothing.
+export function withFilter(filters: ColumnFilters, column: ColumnId, filter: ColumnFilter | null): ColumnFilters {
+  const next: Partial<Record<ColumnId, ColumnFilter>> = { ...filters };
+  if (filter !== null && filterActive(filter)) next[column] = { contains: filter.contains.trim(), values: filter.values === null ? null : [...filter.values] };
+  else delete next[column];
+  return next;
+}
+
+// The rows that pass the filter of every column, in the order given. The
+// column named by `except` is left out: its popup lists the values that the
+// other filters leave.
+export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?: ColumnId): readonly Row[] {
+  const tests = activeColumns(filters).filter((column) => column !== except).map((column) => {
+    const filter = filters[column];
+    const needle = filter?.contains.trim().toLowerCase() ?? '';
+    const allowed = filter?.values ? new Set(filter.values) : null;
+    return (row: Row): boolean => {
+      const cell = row.cells[column];
+      if (needle !== '' && !cellText(cell).toLowerCase().includes(needle)) return false;
+      return allowed === null || filterValues(cell).some((value) => allowed.has(value));
+    };
+  });
+  if (tests.length === 0) return rows;
+  return rows.filter((row) => tests.every((test) => test(row)));
+}
+
+// The distinct values of a column with the number of rows under each, in
+// reading order with the empty value last.
+export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {
+  const tally = new Map<string, number>();
+  for (const row of rows) {
+    for (const value of filterValues(row.cells[column])) tally.set(value, (tally.get(value) ?? 0) + 1);
+  }
+  return [...tally]
+    .map(([value, count]) => ({ value, count }))
+    .sort((left, right) => (left.value === '' ? 1 : 0) - (right.value === '' ? 1 : 0) || CELL_ORDER.compare(left.value, right.value));
+}
+
 export type PanelSectionId = 'document' | 'creation' | 'profiles';
 
 export interface PanelSection {

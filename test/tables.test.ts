@@ -4,7 +4,7 @@ import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { graphElements } from '../src/model/presentation.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
-import { cellText, documentPanel, packageIndex, shownRows, TAB_COLUMNS, TAB_IDS, tabCounts, tableFacts, tabRows, type Cell, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, offersValues, packageIndex, shownRows, TAB_COLUMNS, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -335,5 +335,60 @@ describe('purpose column', () => {
     const other = tabRows(doc, 'other', null);
     assert.equal(cellText(rowOf(other, 'corpus').cells.purpose), 'data');
     assert.equal(cellText(rowOf(other, 'Ann').cells.purpose), '');
+  });
+});
+
+describe('column filters', () => {
+  const doc = documentOf([
+    { type: 'Organization', spdxId: 'urn:acme', name: 'Acme' },
+    { type: 'Organization', spdxId: 'urn:blue', name: 'Blue' },
+    { type: 'software_Package', spdxId: 'urn:p1', name: 'installer', software_primaryPurpose: 'install', suppliedBy: 'urn:acme', software_packageVersion: '1.0' },
+    { type: 'software_Package', spdxId: 'urn:p2', name: 'libfoo', software_primaryPurpose: 'library', suppliedBy: 'urn:acme', software_packageVersion: '2.0' },
+    { type: 'software_Package', spdxId: 'urn:p3', name: 'libbar', software_primaryPurpose: 'library', suppliedBy: 'urn:blue', software_packageVersion: '10.0' },
+    { type: 'software_Package', spdxId: 'urn:p4', name: 'plain' },
+    rel('urn:r1', 'urn:p1', 'dependsOn', ['urn:p2', 'urn:p3']),
+  ]);
+  const rows = tabRows(doc, 'packages', null);
+  const shown = (filters: ColumnFilters, except?: ColumnId): string[] => filterRows(rows, filters, except).map((row) => cellText(row.cells.name));
+
+  it('lists the distinct values of a column with their counts, the empty value last', () => {
+    assert.deepEqual(columnFacets(rows, 'purpose'), [{ value: 'install', count: 1 }, { value: 'library', count: 2 }, { value: '', count: 1 }]);
+    assert.deepEqual(columnFacets(rows, 'version').map((facet) => facet.value), ['1.0', '2.0', '10.0', '']);
+  });
+
+  it('counts a row of chips under each chip and under the empty value without one', () => {
+    assert.deepEqual(columnFacets(rows, 'dependencies'), [{ value: 'libbar', count: 1 }, { value: 'libfoo', count: 1 }, { value: '', count: 3 }]);
+    assert.deepEqual(shown({ dependencies: { contains: '', values: ['libbar'] } }), ['installer']);
+    assert.deepEqual(shown({ supplier: { contains: '', values: [''] } }), ['plain']);
+  });
+
+  it('keeps the rows whose value is checked or whose text contains the input, without case', () => {
+    assert.deepEqual(shown({ purpose: { contains: '', values: ['library'] } }), ['libfoo', 'libbar']);
+    assert.deepEqual(shown({ name: { contains: 'LIB', values: null } }), ['libfoo', 'libbar']);
+    assert.deepEqual(shown({ purpose: { contains: '', values: [] } }), []);
+    assert.equal(filterRows(rows, {}), rows);
+  });
+
+  it('combines the filters of several columns and leaves one out for its own popup', () => {
+    const filters: ColumnFilters = { purpose: { contains: '', values: ['library'] }, supplier: { contains: '', values: ['Acme'] } };
+    assert.deepEqual(shown(filters), ['libfoo']);
+    assert.deepEqual(shown(filters, 'purpose'), ['installer', 'libfoo']);
+    assert.deepEqual(columnFacets(filterRows(rows, filters, 'purpose'), 'purpose'), [{ value: 'install', count: 1 }, { value: 'library', count: 1 }]);
+  });
+
+  it('drops a filter that asks nothing and names the columns that narrow', () => {
+    let filters = withFilter({}, 'purpose', { contains: '  ', values: ['library'] });
+    filters = withFilter(filters, 'name', { contains: ' lib ', values: null });
+    assert.deepEqual(activeColumns(filters).sort(), ['name', 'purpose']);
+    assert.equal(filters.name?.contains, 'lib');
+    filters = withFilter(filters, 'name', { contains: '', values: null });
+    filters = withFilter(filters, 'purpose', null);
+    assert.deepEqual(filters, {});
+  });
+
+  it('offers a value list for a short column and text only for a long one', () => {
+    const offered = (tab: GridTab): string[] => TAB_COLUMNS[tab].filter((column) => !offersValues(column)).map((column) => column.id);
+    assert.deepEqual(offered('packages'), ['purl', 'cpe', 'notice', 'download', 'hashes', 'id']);
+    assert.deepEqual(offered('relationships'), ['comment', 'id']);
   });
 });

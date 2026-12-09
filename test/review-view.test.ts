@@ -323,7 +323,7 @@ describe('create relationship dialog', () => {
 describe('interface language', () => {
   it('localizes the column headings and the dialog labels', () => {
     const page = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
-    const headings = (): string[] => [...page.root.querySelectorAll('thead button')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
+    const headings = (): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
     assert.deepEqual(headings().slice(0, 5), ['Name', 'Purpose', 'Version', 'Supplier', 'Originator']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
     click(page, 'button[data-lang="ja"]');

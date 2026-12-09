@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import { cellText, TAB_COLUMNS, TAB_IDS, type Cell, type ColumnId, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellText, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, type Cell, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { drawCell, drawFullCell } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
@@ -64,6 +64,9 @@ const COLUMN_WIDTH: Partial<Record<ColumnId, number>> = {
 const DEFAULT_WIDTH = 170;
 const NARROW_SCREEN = 720;
 const NARROW_FIRST = 150;
+const FILTER_WIDTH = 288;
+// The most values a filter lists. The text input narrows a longer list.
+const FACET_LIMIT = 300;
 
 export interface TablePageModel {
   lang: Lang;
@@ -71,8 +74,13 @@ export interface TablePageModel {
   counts: Readonly<Record<TabId, number>>;
   // The rows after the search, the type filter, and the sort.
   rows: readonly Row[];
-  // The number of rows of the tab before the search and the type filter.
+  // The number of rows of the tab before the search and the filters.
   total: number;
+  // The column filters of the tab.
+  filters: ColumnFilters;
+  // The distinct values of a column among the rows that the search and the
+  // filters of the other columns leave.
+  facets(column: ColumnId): readonly Facet[];
   sort: TableSort | null;
   selected: number | null;
   // The name of the package that is the scope.
@@ -85,6 +93,9 @@ export interface TablePageHandlers {
   tab(id: TabId): void;
   select(index: number): void;
   sort(column: ColumnId): void;
+  // Sets the filter of a column of the shown tab. Null clears it.
+  filter(column: ColumnId, filter: ColumnFilter | null): void;
+  clearFilters(): void;
   // Opens the graph page scoped to a package.
   packageGraph(index: number): void;
   // Scopes the tables to a package and stays on the table page.
@@ -230,6 +241,117 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     close.focus();
   }
 
+  // The filter of one column, in the manner of a spreadsheet: a text that
+  // the cell must contain, and the distinct values with a box for each.
+  // Apply sets the filter, and Escape leaves it as it was.
+  function openFilter(column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
+    if (!model || model.tab === 'document') return;
+    const lang = model.lang;
+    const definition = TAB_COLUMNS[model.tab].find((entry) => entry.id === column);
+    if (!definition) return;
+    const current = model.filters[column];
+    const facets = offersValues(definition) ? model.facets(column) : [];
+    const checked = new Set(facets.map((facet) => facet.value).filter((value) => !current?.values || current.values.includes(value)));
+    const box = node(owner, 'form', 'filter-popup', 'filter-popup');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', text(lang, 'filterColumn', { column: text(lang, COLUMN_LABEL[column]) }));
+    box.dataset['column'] = column;
+    const view = owner.defaultView;
+    const width = view?.innerWidth ?? 0;
+    const height = view?.innerHeight ?? 0;
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      const top = Math.max(4, height > 0 ? Math.min(at.y, height - 260) : at.y);
+      box.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - FILTER_WIDTH - 4) : at.x)}px`;
+      box.style.top = `${top}px`;
+      if (height > 0) box.style.maxHeight = `${Math.max(200, height - top - 8)}px`;
+    }
+    const title = node(owner, 'h3');
+    title.textContent = text(lang, COLUMN_LABEL[column]);
+    const contains = node(owner, 'input', '', 'filter-contains');
+    contains.type = 'search';
+    contains.value = current?.contains ?? '';
+    contains.placeholder = text(lang, 'filterContains');
+    contains.setAttribute('aria-label', text(lang, 'filterContains'));
+    box.append(title, contains);
+
+    const all = node(owner, 'input', '', 'filter-all');
+    all.type = 'checkbox';
+    const entries: { value: string; item: HTMLElement; check: HTMLInputElement }[] = [];
+    const syncAll = (): void => {
+      all.checked = checked.size === facets.length;
+      all.indeterminate = checked.size > 0 && checked.size < facets.length;
+    };
+    const narrow = (): void => {
+      const needle = contains.value.trim().toLowerCase();
+      for (const entry of entries) entry.item.hidden = needle !== '' && !entry.value.toLowerCase().includes(needle);
+    };
+    if (facets.length > 0) {
+      const allLabel = node(owner, 'label', 'check filter-all');
+      const allText = node(owner, 'span');
+      allText.textContent = text(lang, 'filterSelectAll');
+      allLabel.append(all, allText);
+      all.addEventListener('change', () => {
+        checked.clear();
+        if (all.checked) for (const facet of facets) checked.add(facet.value);
+        for (const entry of entries) entry.check.checked = all.checked;
+        syncAll();
+      });
+      const list = node(owner, 'ul', 'filter-values', 'filter-values');
+      const number = new Intl.NumberFormat(lang);
+      for (const facet of facets.slice(0, FACET_LIMIT)) {
+        const item = node(owner, 'li');
+        const label = node(owner, 'label', 'check');
+        const check = node(owner, 'input', '', 'filter-value');
+        check.type = 'checkbox';
+        check.dataset['value'] = facet.value;
+        check.checked = checked.has(facet.value);
+        check.addEventListener('change', () => {
+          if (check.checked) checked.add(facet.value);
+          else checked.delete(facet.value);
+          syncAll();
+        });
+        const name = node(owner, 'span', facet.value === '' ? 'filter-name cell-muted' : 'filter-name');
+        name.textContent = facet.value === '' ? text(lang, 'filterBlank') : facet.value;
+        name.title = name.textContent;
+        const count = node(owner, 'span', 'tab-count');
+        count.textContent = number.format(facet.count);
+        label.append(check, name, count);
+        item.append(label);
+        list.append(item);
+        entries.push({ value: facet.value, item, check });
+      }
+      box.append(allLabel, list);
+      if (facets.length > FACET_LIMIT) {
+        const more = node(owner, 'p', 'filter-more', 'filter-more');
+        more.textContent = text(lang, 'filterMore', { count: facets.length - FACET_LIMIT });
+        box.append(more);
+      }
+      syncAll();
+      narrow();
+      contains.addEventListener('input', narrow);
+    }
+
+    const finish = (filter: ColumnFilter | null): void => {
+      dismiss();
+      handlers.filter(column, filter);
+      if (anchor.isConnected) anchor.focus();
+    };
+    const apply = node(owner, 'button', 'primary', 'filter-apply');
+    apply.type = 'submit';
+    apply.textContent = text(lang, 'filterApply');
+    const clear = action(owner, 'filter-clear', text(lang, 'filterClear'), () => finish(null));
+    clear.disabled = !filterActive(current);
+    const buttons = node(owner, 'div', 'filter-actions');
+    buttons.append(apply, clear);
+    box.append(buttons);
+    box.addEventListener('submit', (event) => {
+      event.preventDefault();
+      finish({ contains: contains.value, values: checked.size === facets.length ? null : facets.filter((facet) => checked.has(facet.value)).map((facet) => facet.value) });
+    });
+    float(box, anchor);
+    contains.focus();
+  }
+
   const tabButtons = TAB_IDS.map((id) => {
     const tab = action(owner, 'tab', '', () => handlers.tab(id), 'tab');
     tab.setAttribute('role', 'tab');
@@ -257,6 +379,9 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     const shown = node(owner, 'p', '', 'table-shown');
     shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
     status.append(shown);
+    if (activeColumns(next.filters).length > 0) {
+      status.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
+    }
   }
 
   function drawPanel(next: TablePageModel): void {
@@ -306,6 +431,9 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
         if (isColumn(tab, column)) handlers.sort(column);
       },
       menu: openMenu,
+      filter(column, at, anchor) {
+        if (isColumn(tab, column)) openFilter(column, at, anchor);
+      },
       cell(row, column) {
         if (!isColumn(tab, column)) return owner.createTextNode('');
         const cell = row.cells[column];
@@ -343,12 +471,18 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
         return;
       }
       const titles: Record<string, string> = {};
-      for (const column of TAB_COLUMNS[next.tab]) titles[column.id] = text(next.lang, COLUMN_LABEL[column.id]);
+      const filterTitles: Record<string, string> = {};
+      for (const column of TAB_COLUMNS[next.tab]) {
+        titles[column.id] = text(next.lang, COLUMN_LABEL[column.id]);
+        filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
+      }
       gridFor(next.tab).update({
         rows: next.rows,
         selected: next.selected,
         sort: next.sort,
         titles,
+        filtered: new Set(activeColumns(next.filters)),
+        filterTitles,
         menuLabel: text(next.lang, 'rowMenu'),
       });
     },

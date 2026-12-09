@@ -8,7 +8,7 @@ import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClas
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
-import { documentPanel, packageIndex, shownRows, tabCounts, tableFacts, tabRows, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, documentPanel, filterRows, packageIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -35,6 +35,8 @@ const LAYOUTS = [
   { value: 'concentric', key: 'layoutRadial' },
 ] as const;
 
+const NO_FILTERS: ColumnFilters = {};
+
 type LayoutValue = (typeof LAYOUTS)[number]['value'];
 
 interface PageState {
@@ -44,6 +46,8 @@ interface PageState {
   type: string;
   tab: TabId;
   sorts: Partial<Record<TabId, TableSort>>;
+  // Each tab keeps its own column filters.
+  filters: Partial<Record<TabId, ColumnFilters>>;
   // The identifier of the package that narrows both pages, or null.
   scope: string | null;
   layout: LayoutValue;
@@ -110,6 +114,7 @@ export function mount(options: MountOptions): Mounted {
     type: '',
     tab: 'packages',
     sorts: {},
+    filters: {},
     scope: null,
     layout: 'dagre',
     lang: options.lang ?? 'en',
@@ -148,7 +153,7 @@ export function mount(options: MountOptions): Mounted {
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
   let tablePage: TablePage | null = null;
-  let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; rows: readonly Row[] } | null = null;
+  let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; searched: readonly Row[]; rows: readonly Row[] } | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
@@ -291,6 +296,11 @@ export function mount(options: MountOptions): Mounted {
       state.tab = tab;
       const scope = scopeAt();
       if (scope !== null && tab !== 'document' && !tabRows(state.doc, tab, scope).some((row) => row.index === selected)) setScope(null);
+      // A column filter that hides the row of the selection is cleared too.
+      const filters = state.filters[tab];
+      if (tab !== 'document' && filters && !filterRows(tabRows(state.doc, tab, scopeAt()), filters).some((row) => row.index === selected)) {
+        state.filters = { ...state.filters, [tab]: NO_FILTERS };
+      }
     }
     goPage('table');
     if (selected !== null) tablePage?.reveal(selected);
@@ -429,14 +439,25 @@ export function mount(options: MountOptions): Mounted {
     };
     if (state.tab === 'document') {
       if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
-      return { ...shared, rows: [], total: 0, sort: null, panel: panelCache.panel };
+      return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, facets: () => [], panel: panelCache.panel };
     }
     const base = tabRows(state.doc, state.tab, scope);
     const sort = state.sorts[state.tab] ?? null;
-    if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort) {
-      shownCache = { base, query: state.query, type: state.type, sort, rows: shownRows(state.doc, base, { query: state.query, type: state.type }, sort) };
+    const filters = state.filters[state.tab] ?? NO_FILTERS;
+    if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters) {
+      const searched = shownRows(state.doc, base, { query: state.query, type: state.type }, sort);
+      shownCache = { base, query: state.query, type: state.type, sort, filters, searched, rows: filterRows(searched, filters) };
     }
-    return { ...shared, rows: shownCache.rows, total: base.length, sort, panel: [] };
+    const searched = shownCache.searched;
+    return {
+      ...shared,
+      rows: shownCache.rows,
+      total: base.length,
+      sort,
+      filters,
+      facets: (column) => columnFacets(filterRows(searched, filters, column), column),
+      panel: [],
+    };
   }
 
   function chooseLang(next: Lang): void {
@@ -1022,6 +1043,15 @@ export function mount(options: MountOptions): Mounted {
       },
       select: (index) => select(index),
       sort: toggleSort,
+      filter(column, filter) {
+        const next = withFilter(state.filters[state.tab] ?? NO_FILTERS, column, filter);
+        state.filters = { ...state.filters, [state.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
+        render();
+      },
+      clearFilters() {
+        state.filters = { ...state.filters, [state.tab]: NO_FILTERS };
+        render();
+      },
       packageGraph: openPackageGraph,
       scope(index) {
         setScope(index);
