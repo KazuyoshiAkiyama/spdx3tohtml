@@ -1,4 +1,6 @@
 import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
+import { requiredSkeleton } from './catalog.ts';
+import { isKindOf, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
@@ -128,9 +130,18 @@ function withoutId(value: Json | undefined, id: string): { value: Json | undefin
   return { value, left: 1 };
 }
 
+export interface ElementInput {
+  type: string;
+  name?: string;
+  // Graph index of the element the new one is about, usually the selected
+  // one. A required reference of a fitting class points at it.
+  about?: number;
+  now?: string;
+}
+
 export function createElement(
   doc: SpdxDocument,
-  input: { type: string; name?: string },
+  input: ElementInput,
   newId: () => string = newSpdxId,
 ): SpdxDocument {
   const type = input.type.trim();
@@ -140,22 +151,43 @@ export function createElement(
   obj['spdxId'] = newId();
   const name = input.name?.trim();
   if (name) obj['name'] = name;
+  const about = input.about === undefined ? undefined : graphOf(doc)[input.about];
+  const aboutId = about && isRelatable(about) ? elementId(about) : undefined;
+  const aboutType = about ? primaryType(about) : '';
+  const required = requiredSkeleton(type, {
+    refer: (cls) => (aboutId !== undefined && isKindOf(aboutType, cls) ? aboutId : undefined),
+    ...(input.now === undefined ? {} : { now: input.now }),
+  });
+  for (const key of Object.keys(required)) {
+    const value = required[key];
+    if (value !== undefined && !Object.hasOwn(obj, key)) obj[key] = value;
+  }
   const info = creationInfoValue(doc);
   if (info !== undefined) obj['creationInfo'] = info;
   return withGraph(doc, [...graphOf(doc), obj]);
 }
 
+export interface RelationshipInput {
+  from: string;
+  to: string[];
+  relationshipType: string;
+  // The relationship class to create; Relationship when left out.
+  type?: string;
+}
+
 export function createRelationship(
   doc: SpdxDocument,
-  input: { from: string; to: string[]; relationshipType: string },
+  input: RelationshipInput,
   newId: () => string = newSpdxId,
 ): SpdxDocument {
   const obj = relationshipObject(input, creationInfoValue(doc), newId);
   return withGraph(doc, [...graphOf(doc), obj]);
 }
 
+const RELATIONSHIP_ENDS = ['from', 'to', 'relationshipType'];
+
 function relationshipObject(
-  input: { from: string; to: string[]; relationshipType: string },
+  input: RelationshipInput,
   info: Json | undefined,
   newId: () => string,
 ): JsonObject {
@@ -165,11 +197,17 @@ function relationshipObject(
   }
   if (input.relationshipType.trim() === '') throw new EditError('empty-relationship-type');
   const obj = bareObject();
-  obj['type'] = 'Relationship';
+  const type = input.type ?? 'Relationship';
+  obj['type'] = type;
   obj['spdxId'] = newId();
   obj['from'] = input.from;
   obj['to'] = [...new Set(input.to)];
   obj['relationshipType'] = input.relationshipType;
+  const required = requiredSkeleton(type, { skip: RELATIONSHIP_ENDS });
+  for (const key of Object.keys(required)) {
+    const value = required[key];
+    if (value !== undefined) obj[key] = value;
+  }
   if (info !== undefined) obj['creationInfo'] = cloneJson(info);
   return obj;
 }

@@ -4,7 +4,7 @@ import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, typ
 import { ancestorsOf, depthOf, limitDepth, startLimit, stepLimit, withDepth, type DepthInfo } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
-import { legalRelationshipTypes } from '../model/relationship-rules.ts';
+import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { cellText, orderedIndexes, type Sort, type SortColumn } from '../model/query.ts';
 import { relationshipTypeValues, validateDocument } from '../model/validate.ts';
@@ -13,7 +13,7 @@ import { text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
-import { PALETTE_TYPES } from './palette.ts';
+import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { canMountTabulator, mountTabulator, type TableModel, type TableRecord } from './table.ts';
@@ -614,14 +614,14 @@ export function mount(options: MountOptions): Mounted {
     clear(shell.chooserHost);
   }
 
-  function connect(source: number, target: number, relationshipType: string): void {
+  function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {
     const from = relatableId(source);
     const to = relatableId(target);
     const objects = graphOf(state.doc);
     const fromObj = objects[source];
     const toObj = objects[target];
     if (from === undefined || to === undefined || !fromObj || !toObj) return;
-    edited(createRelationship(state.doc, { from, to: [to], relationshipType }));
+    edited(createRelationship(state.doc, { from, to: [to], relationshipType, type }));
     state.report = { kind: 'connected', type: relationshipType, from: nodeLabel(fromObj), to: nodeLabel(toObj) };
     render();
   }
@@ -630,10 +630,11 @@ export function mount(options: MountOptions): Mounted {
     probe: (source, target) => legalRelationshipTypes(state.doc, source, target).length > 0,
     complete(source, target, at) {
       if (!allowEdit() || !shell) return;
-      const types = legalRelationshipTypes(state.doc, source, target);
+      const classes = legalRelationshipClasses(state.doc, source, target);
+      const types = classes.find((choice) => choice.cls === 'Relationship')?.types ?? [];
       const only = types[0];
-      if (only === undefined) return;
-      if (types.length === 1) {
+      if (classes.length === 0) return;
+      if (types.length === 1 && only !== undefined) {
         connect(source, target, only);
         return;
       }
@@ -644,10 +645,10 @@ export function mount(options: MountOptions): Mounted {
       chooserOpen = true;
       renderChooser(shell.chooserHost, {
         title: `${fromObj ? nodeLabel(fromObj) : ''} → ${toObj ? nodeLabel(toObj) : ''}`,
-        types,
+        classes,
         at,
         lang: state.lang,
-        choose: (type) => connect(source, target, type),
+        choose: (type, cls) => connect(source, target, type, cls),
         cancel: closeChooser,
       });
     },
@@ -970,7 +971,11 @@ export function mount(options: MountOptions): Mounted {
     },
     palette(type) {
       if (!allowEdit()) return;
-      const next = createElement(state.doc, { type, name: text(state.lang, 'newElementName', { type }) });
+      const next = createElement(state.doc, {
+        type,
+        name: text(state.lang, 'newElementName', { type }),
+        ...(state.selected === null ? {} : { about: state.selected }),
+      });
       edited(next);
       dropTrail();
       state.externalId = null;
@@ -1038,10 +1043,10 @@ interface InspectorHandlers {
 
 interface ChooserModel {
   title: string;
-  types: readonly string[];
+  classes: readonly RelationshipClassChoice[];
   at: { x: number; y: number };
   lang: Lang;
-  choose(type: string): void;
+  choose(type: string, cls: string): void;
   cancel(): void;
 }
 
@@ -1061,11 +1066,22 @@ function renderChooser(host: HTMLElement, model: ChooserModel): void {
   filter.dataset['role'] = 'connect-filter';
   filter.placeholder = text(model.lang, 'filterTypes');
   filter.setAttribute('aria-label', text(model.lang, 'filterTypes'));
+  const kind = el(owner, 'select');
+  kind.dataset['role'] = 'connect-class';
+  kind.setAttribute('aria-label', text(model.lang, 'relationshipClass'));
+  for (const choice of model.classes) {
+    const option = el(owner, 'option', { text: choice.cls });
+    option.value = choice.cls;
+    kind.append(option);
+  }
+  kind.hidden = model.classes.length < 2;
   const list = el(owner, 'ul');
   const fill = (): void => {
     clear(list);
     const needle = filter.value.trim().toLowerCase();
-    for (const type of model.types) {
+    const chosen = model.classes.find((choice) => choice.cls === selectedOption(kind)?.value) ?? model.classes[0];
+    if (!chosen) return;
+    for (const type of chosen.types) {
       if (needle !== '' && !type.toLowerCase().includes(needle)) continue;
       const item = el(owner, 'li');
       const pick = button(owner, '');
@@ -1074,12 +1090,13 @@ function renderChooser(host: HTMLElement, model: ChooserModel): void {
       const swatch = el(owner, 'span', { className: 'swatch' });
       swatch.style.backgroundColor = edgeColor(type);
       pick.append(swatch, el(owner, 'span', { text: type }));
-      pick.addEventListener('click', () => model.choose(type));
+      pick.addEventListener('click', () => model.choose(type, chosen.cls));
       item.append(pick);
       list.append(item);
     }
   };
   filter.addEventListener('input', fill);
+  kind.addEventListener('change', fill);
   box.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -1089,7 +1106,7 @@ function renderChooser(host: HTMLElement, model: ChooserModel): void {
   cancel.dataset['role'] = 'connect-cancel';
   cancel.addEventListener('click', () => model.cancel());
   fill();
-  box.append(el(owner, 'p', { text: model.title }), filter, list, cancel);
+  box.append(el(owner, 'p', { text: model.title }), kind, filter, list, cancel);
   host.append(box);
   filter.focus();
 }
@@ -1481,6 +1498,8 @@ function renderInspector(
     }
     section.append(row);
   }
+  const absent = profileFields(typeName).filter((field) => !Object.hasOwn(obj, field.key));
+  if (editable && absent.length > 0) section.append(classFieldList(owner, lang, absent, (field) => handlers.set(field.key, emptyValue(field))));
   section.append(addPropertyForm(owner, lang, (key) => Object.hasOwn(obj, key), (key, value) => handlers.set(key, value)));
   const removeObject = button(owner, text(lang, 'removeObject'), 'action');
   removeObject.dataset['role'] = 'delete-object';
@@ -1585,6 +1604,31 @@ function textRows(value: string): number {
   let rows = 0;
   for (const part of value.split('\n')) rows += Math.max(1, Math.ceil(part.length / TEXT_COLUMNS));
   return Math.min(TEXT_ROWS_LIMIT, rows);
+}
+
+function classFieldList(
+  owner: Document,
+  lang: Lang,
+  fields: readonly ClassField[],
+  onAdd: (field: ClassField) => void,
+): HTMLElement {
+  const box = el(owner, 'div', { className: 'class-fields' });
+  box.dataset['role'] = 'class-fields';
+  box.append(el(owner, 'p', { text: text(lang, 'classFields') }));
+  for (const field of fields) {
+    const add = button(owner, `+ ${field.key}`);
+    add.dataset['role'] = 'class-field';
+    add.dataset['key'] = field.key;
+    add.title = fieldHint(field);
+    add.addEventListener('click', () => onAdd(field));
+    box.append(add);
+  }
+  return box;
+}
+
+function fieldHint(field: ClassField): string {
+  const kind = field.of ?? (field.values ? field.values.join(' | ') : field.kind);
+  return `${field.owner}: ${kind}${field.many ? '[]' : ''}${field.required ? ' *' : ''}`;
 }
 
 function addPropertyForm(
@@ -2019,7 +2063,7 @@ function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidat
 
 function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
   clear(list);
-  const types = new Set<string>(PALETTE_TYPES);
+  const types = new Set<string>(PALETTE_CLASSES);
   for (const obj of graphOf(doc)) {
     const type = obj['type'];
     if (typeof type === 'string') types.add(type);

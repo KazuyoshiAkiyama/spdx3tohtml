@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { PALETTE_CLASSES } from '../src/model/catalog.ts';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
+import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
@@ -59,10 +61,18 @@ function page() {
 }
 
 describe('palette', () => {
-  it('lists the closed type set with the legend shapes and sits beside the stage only in Edit mode', () => {
+  it('lists every creatable class under its profile with the legend shapes and sits beside the stage only in Edit mode', () => {
     const { root, find } = page();
     const types = [...root.querySelectorAll('[data-role="palette-type"]')].map((entry) => entry.getAttribute('data-type'));
-    assert.deepEqual(types, ['software_Package', 'software_File', 'software_Sbom', 'SpdxDocument', 'Person', 'Organization', 'Tool', 'security_Vulnerability']);
+    assert.deepEqual(types, [...PALETTE_CLASSES].sort((left, right) => types.indexOf(left) - types.indexOf(right)));
+    assert.equal(types.length, PALETTE_CLASSES.length);
+    const groups = [...root.querySelectorAll('[data-role="palette-group"]')];
+    assert.deepEqual(groups.map((group) => group.querySelector('h3')?.textContent), ['Core', 'Software', 'Simple Licensing', 'Expanded Licensing', 'AI', 'Dataset', 'Build', 'Security']);
+    assert.deepEqual(
+      [...(groups[1]?.querySelectorAll('[data-role="palette-type"]') ?? [])].map((entry) => entry.getAttribute('data-type')),
+      ['software_File', 'software_Package', 'software_Sbom', 'software_Snippet'],
+    );
+    assert.ok(root.querySelector('[data-role="palette-filter"]'));
     for (const entry of root.querySelectorAll('[data-role="palette-type"]')) {
       assert.ok(entry.querySelector('svg path')?.getAttribute('d'), entry.textContent ?? '');
       assert.equal(entry.getAttribute('draggable'), 'true');
@@ -92,6 +102,69 @@ describe('palette', () => {
     assert.equal(find('[data-role="inspector-type"]').textContent, 'software_Package');
     click('button[data-role="undo"]');
     assert.equal(graphOf(mounted.getDocument()).length, before);
+  });
+});
+
+describe('creating any class', () => {
+  it('filters the palette by class or profile name', async () => {
+    const { root, find, view } = page();
+    const filter = find<HTMLInputElement>('[data-role="palette-filter"]');
+    filter.value = 'dataset';
+    filter.dispatchEvent(new view.Event('input'));
+    await Promise.resolve();
+    assert.deepEqual([...root.querySelectorAll('[data-role="palette-type"]')].map((entry) => entry.getAttribute('data-type')), ['dataset_DatasetPackage']);
+    filter.value = '';
+    filter.dispatchEvent(new view.Event('input'));
+    await Promise.resolve();
+    assert.equal(root.querySelectorAll('[data-role="palette-type"]').length, PALETTE_CLASSES.length);
+  });
+
+  it('creates a valid annotation about the selected element and offers the fields of its class', () => {
+    const { click, find, mounted, root, select, nodeOf } = page();
+    click('button[data-role="mode-edit"]');
+    select(nodeOf('base-files'));
+    const subject = graphOf(mounted.getDocument()).find((obj) => obj['name'] === 'base-files')?.['spdxId'];
+    click('[data-role="palette-type"][data-type="Annotation"]');
+    const created = graphOf(mounted.getDocument()).at(-1);
+    assert.equal(created?.['type'], 'Annotation');
+    assert.equal(created?.['subject'], subject);
+    assert.deepEqual(validateDocument(mounted.getDocument()), []);
+    const offered = [...root.querySelectorAll('[data-role="class-field"]')].map((entry) => entry.getAttribute('data-key'));
+    assert.deepEqual(offered, ['contentType', 'statement']);
+    click('[data-role="class-field"][data-key="statement"]');
+    assert.equal(graphOf(mounted.getDocument()).at(-1)?.['statement'], '');
+    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="statement"]').value, '');
+    assert.equal(root.querySelector('[data-role="class-field"][data-key="statement"]'), null);
+  });
+
+  it('hides the class fields in View mode', () => {
+    const { root, select, nodeOf } = page();
+    select(nodeOf('base-files'));
+    assert.equal(root.querySelector('[data-role="class-fields"]'), null);
+  });
+
+  it('connects a vulnerability to a package as an assessment relationship of a chosen class', () => {
+    const { click, find, mounted, root, connect, nodeOf, view } = page();
+    click('button[data-role="mode-edit"]');
+    click('[data-role="palette-type"][data-type="security_Vulnerability"]');
+    const vulnerability = graphOf(mounted.getDocument()).length - 1;
+    connect().complete(vulnerability, nodeOf('base-files'), { x: 20, y: 20 });
+    const kind = find<HTMLSelectElement>('[data-role="connect-class"]');
+    assert.equal(kind.hidden, false);
+    assert.equal(kind.options[0]?.value, 'Relationship');
+    assert.ok(root.querySelector('[data-role="connect-type"][data-type="dependsOn"]'));
+    const wanted = [...kind.options].find((option) => option.value === 'security_CvssV3VulnAssessmentRelationship');
+    assert.ok(wanted);
+    wanted.selected = true;
+    kind.dispatchEvent(new view.Event('change'));
+    assert.deepEqual([...root.querySelectorAll('[data-role="connect-type"]')].map((entry) => entry.getAttribute('data-type')), ['hasAssessmentFor']);
+    click('[data-role="connect-type"][data-type="hasAssessmentFor"]');
+    const added = graphOf(mounted.getDocument()).at(-1);
+    assert.equal(added?.['type'], 'security_CvssV3VulnAssessmentRelationship');
+    assert.equal(added?.['relationshipType'], 'hasAssessmentFor');
+    assert.equal(added?.['security_score'], 0);
+    assert.equal(added?.['security_severity'], 'none');
+    assert.deepEqual(validateDocument(mounted.getDocument()), []);
   });
 });
 

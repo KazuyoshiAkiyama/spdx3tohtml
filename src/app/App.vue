@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { FAMILY_COLOR, nodeShape, typeFamily } from '../model/presentation.ts';
 import { text, type CopyKey } from './i18n.ts';
 import Island from './Island.vue';
-import { PALETTE_TYPES } from './palette.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } from './shell.ts';
 
@@ -45,6 +45,15 @@ const inspectorIsland = ref<{ $el: HTMLElement } | null>(null);
 const validationIsland = ref<{ $el: HTMLElement } | null>(null);
 const dialogIsland = ref<{ $el: HTMLElement } | null>(null);
 
+const paletteFilter = ref('');
+const paletteGroups = computed(() => {
+  const needle = paletteFilter.value.trim().toLowerCase();
+  return PALETTE_GROUPS.map((group) => ({
+    ...group,
+    classes: group.classes.filter((name) => needle === '' || name.toLowerCase().includes(needle) || group.title.toLowerCase().includes(needle)),
+  })).filter((group) => group.classes.length > 0);
+});
+
 function t(key: CopyKey): string {
   return text(lang.value, key);
 }
@@ -63,7 +72,7 @@ function onPaletteDrag(event: DragEvent, type: string): void {
 
 function onStageDrop(event: DragEvent): void {
   const type = event.dataTransfer?.getData('text/plain') ?? '';
-  if (!PALETTE_TYPES.some((known) => known === type)) return;
+  if (!PALETTE_CLASSES.includes(type)) return;
   event.preventDefault();
   props.bus.palette(type);
 }
@@ -228,10 +237,16 @@ onMounted(() => {
         <div class="graph-body">
           <div class="palette" data-role="palette">
             <span class="palette-label" data-role="palette-label">{{ t('palette') }}</span>
-            <button v-for="type in PALETTE_TYPES" :key="type" type="button" data-role="palette-type" :data-type="type" draggable="true" @click="props.bus.palette(type)" @dragstart="onPaletteDrag($event, type)">
-              <svg class="shape-icon" viewBox="0 0 20 20" aria-hidden="true"><path :d="outlineFor(type)" :fill="colorFor(type)" /></svg>
-              <span>{{ type }}</span>
-            </button>
+            <input v-model="paletteFilter" type="search" data-role="palette-filter" :placeholder="t('filterPalette')" :aria-label="t('filterPalette')">
+            <div class="palette-list" data-role="palette-list">
+              <section v-for="group in paletteGroups" :key="group.profile" class="palette-group" data-role="palette-group" :data-profile="group.profile">
+                <h3>{{ group.title }}</h3>
+                <button v-for="type in group.classes" :key="type" type="button" data-role="palette-type" :data-type="type" :title="type" draggable="true" @click="props.bus.palette(type)" @dragstart="onPaletteDrag($event, type)">
+                  <svg class="shape-icon" viewBox="0 0 20 20" aria-hidden="true"><path :d="outlineFor(type)" :fill="colorFor(type)" /></svg>
+                  <span>{{ type }}</span>
+                </button>
+              </section>
+            </div>
             <button type="button" data-role="open-element" @click="props.bus.openElement()">{{ t('otherType') }}</button>
           </div>
           <div class="graph-stage" @dragover.prevent @drop="onStageDrop">

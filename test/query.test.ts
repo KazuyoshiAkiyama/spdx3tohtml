@@ -212,6 +212,8 @@ describe('minimum elements', () => {
       'verifiedUsing',
       'externalIdentifier',
       'externalIdentifier',
+      'software_packageUrl',
+      'software_primaryPurpose',
     ]);
     assert.equal(card.core.find((field) => field.key === 'software_packageVersion')?.text, '1.2.3');
     assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.text, 'Example Supplier Inc.');
@@ -233,8 +235,8 @@ describe('minimum elements', () => {
     assert.equal(card.creation.find((field) => field.key === 'createdBy')?.text, 'Example Maintainer');
     assert.equal(card.creation.find((field) => field.key === 'createdBy')?.title, 'Example Maintainer (https://example.org/spdx/minimum-elements/agent/example-maintainer)');
     assert.deepEqual(card.relations.map((relation) => relation.text), ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
-    assert.deepEqual(card.rest.map((field) => field.key), ['software_primaryPurpose', 'summary', 'description', 'software_packageUrl']);
-    assert.equal(card.rest.find((field) => field.key === 'software_packageUrl')?.text, 'pkg:generic/enriched-app@1.2.3');
+    assert.deepEqual(card.rest.map((field) => field.key), ['summary', 'description']);
+    assert.equal(card.core.find((field) => field.key === 'software_packageUrl')?.text, 'pkg:generic/enriched-app@1.2.3');
     const human = graphElements(doc, { query: '', type: '' });
     assert.equal(human.edges.filter((edge) => edge.data.label === 'creationInfo').length, 1);
     assert.equal(human.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${index}`), false);

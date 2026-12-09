@@ -1,3 +1,4 @@
+import { profileFields } from './catalog.ts';
 import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, propertyRefs, type DocumentIndex } from './index.ts';
@@ -635,7 +636,9 @@ function line(key: string, text: string, title = text): PopupLine {
   return { key, text, title };
 }
 
-const PROFILE_CORE_KEYS = [
+// The order the best-known profile fields are shown in. Every other field
+// the schema gives the element's class follows, in schema order.
+const CORE_KEY_ORDER: readonly string[] = [
   'relationshipType',
   'from',
   'to',
@@ -688,7 +691,10 @@ const PROFILE_CORE_KEYS = [
   'security_actionStatement',
   'security_justificationType',
   'security_assessedElement',
-] as const;
+];
+
+// Fields coreLines shows in its own way before the ordered ones.
+const CORE_KEYS_SHOWN_FIRST = new Set(['software_packageVersion', 'suppliedBy', 'software_downloadLocation', 'software_copyrightText']);
 
 const ID_CORE_KEYS = new Set([
   'from',
@@ -713,18 +719,21 @@ function coreLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   lines.push(...checksumLines(obj, 'checksums'));
   lines.push(...identifierLines(obj, 'externalIdentifier'));
   lines.push(...identifierLines(obj, 'externalIdentifiers'));
-  for (const key of PROFILE_CORE_KEYS) pushCoreValue(lines, graph, obj, key);
+  const fields = profileFields(primaryType(obj));
+  const references = new Set(fields.filter((field) => field.kind === 'ref').map((field) => field.key));
+  const derived = fields.map((field) => field.key).filter((key) => !CORE_KEYS_SHOWN_FIRST.has(key) && !CORE_KEY_ORDER.includes(key));
+  for (const key of [...CORE_KEY_ORDER, ...derived]) pushCoreValue(lines, graph, obj, key, references.has(key));
   return lines;
 }
 
-function pushCoreValue(lines: PopupLine[], graph: DocumentIndex, obj: JsonObject, key: string): void {
+function pushCoreValue(lines: PopupLine[], graph: DocumentIndex, obj: JsonObject, key: string, isReference: boolean): void {
   const value = obj[key];
   if (value === undefined || value === '') return;
   if (key === 'build_parameter') {
     lines.push(...dictionaryLines(obj, key));
     return;
   }
-  if (ID_CORE_KEYS.has(key)) {
+  if (isReference || ID_CORE_KEYS.has(key)) {
     pushIdList(lines, graph, key, value);
     return;
   }

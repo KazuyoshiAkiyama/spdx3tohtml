@@ -504,9 +504,9 @@ header input[type="search"] {
   flex-direction: column;
   gap: 4px;
   flex: none;
-  width: 12.5rem;
+  width: 15rem;
   padding: 8px;
-  overflow: auto;
+  overflow: hidden;
   border-right: 1px solid var(--line);
   background: var(--panel);
 }
@@ -532,6 +532,50 @@ header input[type="search"] {
 }
 
 .palette button[draggable="true"] { cursor: grab; }
+
+.palette input[type="search"] { width: 100%; min-width: 0; }
+
+.palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.palette-group h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.class-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.class-fields p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.class-fields button { font-size: 12px; }
+
+.connect-chooser select { width: 100%; }
 
 .connect-handle {
   position: absolute;
@@ -774,6 +818,8 @@ header input[type="search"] {
   }
 
   .palette-label { display: none; }
+
+  .palette-list, .palette-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
 
 table {
