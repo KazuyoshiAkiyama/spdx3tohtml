@@ -1,0 +1,222 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { FAMILY_COLOR, typeFamily } from '../model/presentation.ts';
+import { text, type CopyKey } from './i18n.ts';
+import Island from './Island.vue';
+import { PALETTE_TYPES } from './palette.ts';
+import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } from './shell.ts';
+
+const props = defineProps<{
+  initialLang: 'en' | 'ja';
+  initialMode: InteractionMode;
+  bus: ShellBus;
+  onReady: (handle: ShellHandle) => void;
+}>();
+
+const lang = ref<'en' | 'ja'>(props.initialLang);
+const mode = ref<InteractionMode>(props.initialMode);
+const page = ref<PageName>('graph');
+const notice = ref(false);
+const menuOpen = ref(false);
+const counts = ref('');
+const backLabel = ref('');
+const backHidden = ref(true);
+const bulkStatus = ref('');
+const boxed = ref(false);
+const boxedDisabled = ref(false);
+const boxSelect = ref(false);
+const bulkDisabled = ref(true);
+const canvas = ref<'human' | 'graph'>('human');
+const unsaved = ref(false);
+const layout = ref<'dagre' | 'concentric'>('dagre');
+
+const typeIsland = ref<{ $el: HTMLElement } | null>(null);
+const popupIsland = ref<{ $el: HTMLElement } | null>(null);
+const legendIsland = ref<{ $el: HTMLElement } | null>(null);
+const graphIsland = ref<{ $el: HTMLElement } | null>(null);
+const tableIsland = ref<{ $el: HTMLElement } | null>(null);
+const inspectorIsland = ref<{ $el: HTMLElement } | null>(null);
+const validationIsland = ref<{ $el: HTMLElement } | null>(null);
+const dialogIsland = ref<{ $el: HTMLElement } | null>(null);
+
+function t(key: CopyKey): string {
+  return text(lang.value, key);
+}
+
+function colorFor(type: string): string {
+  return FAMILY_COLOR[typeFamily(type)];
+}
+
+function onSearch(event: Event): void {
+  const target = event.target;
+  if (!target || !('value' in target) || typeof target.value !== 'string') return;
+  props.bus.search(target.value);
+}
+
+function onLayout(event: Event): void {
+  const target = event.target;
+  if (!target || !('value' in target) || typeof target.value !== 'string') return;
+  const value = target.value === 'concentric' ? 'concentric' : 'dagre';
+  layout.value = value;
+  props.bus.layout(value);
+}
+
+function onBoxed(event: Event): void {
+  const target = event.target;
+  if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
+  boxed.value = target.checked;
+  props.bus.boxed(target.checked);
+}
+
+function onBoxSelect(event: Event): void {
+  const target = event.target;
+  if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
+  boxSelect.value = target.checked;
+  props.bus.boxSelect(target.checked);
+}
+
+function chooseMode(next: InteractionMode): void {
+  mode.value = next;
+  if (next === 'edit') notice.value = false;
+  props.bus.mode(next);
+}
+
+function choosePage(next: PageName): void {
+  page.value = next;
+  props.bus.page(next);
+}
+
+function patch(next: ShellPatch): void {
+  counts.value = next.counts;
+  backLabel.value = next.back;
+  backHidden.value = next.backHidden;
+  bulkStatus.value = next.bulkStatus;
+  boxed.value = next.boxed;
+  boxedDisabled.value = next.boxedDisabled;
+  boxSelect.value = next.boxSelect;
+  bulkDisabled.value = next.bulkDisabled;
+  canvas.value = next.canvas;
+  unsaved.value = next.unsaved;
+  notice.value = next.notice;
+  mode.value = next.mode;
+  page.value = next.page;
+  layout.value = next.layout;
+}
+
+onMounted(() => {
+  const typeHost = typeIsland.value?.$el;
+  const popupHost = popupIsland.value?.$el;
+  const legendHost = legendIsland.value?.$el;
+  const graphHost = graphIsland.value?.$el;
+  const tableHost = tableIsland.value?.$el;
+  const inspector = inspectorIsland.value?.$el;
+  const validation = validationIsland.value?.$el;
+  const dialogHost = dialogIsland.value?.$el;
+  if (!typeHost || !popupHost || !legendHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
+    throw new Error('The page shell did not mount');
+  }
+  props.onReady({
+    typeHost,
+    popupHost,
+    legendHost,
+    graphHost,
+    tableHost,
+    inspector,
+    validation,
+    dialogHost,
+    setLang(next) { lang.value = next; },
+    setMode(next) { mode.value = next; },
+    setPage(next) { page.value = next; },
+    setNotice(next) { notice.value = next; },
+    patch,
+  });
+});
+</script>
+<template>
+  <div class="shell" :data-mode="mode" :data-page="page">
+    <header>
+      <h1>{{ t('product') }}</h1>
+      <button type="button" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="menuOpen = !menuOpen">{{ t('menu') }}</button>
+      <div class="view-switch" data-role="pages">
+        <button type="button" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')">{{ t('pageGraph') }}</button>
+        <button type="button" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')">{{ t('pageTable') }}</button>
+      </div>
+      <input data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch">
+      <button type="button" class="primary" data-role="save-json" @click="props.bus.saveJson()">{{ t('saveJson') }}</button>
+      <button type="button" class="action" data-role="save-html" @click="props.bus.saveHtml()">{{ t('saveHtml') }}</button>
+      <span data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
+      <div class="view-switch" data-role="modes">
+        <button type="button" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="chooseMode('view')">{{ t('modeView') }}</button>
+        <button type="button" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="chooseMode('edit')">{{ t('modeEdit') }}</button>
+      </div>
+      <button type="button" class="action" data-role="open-element" @click="props.bus.openElement()">{{ t('openElement') }}</button>
+      <button type="button" class="action" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
+    </header>
+    <div class="menu-panel" data-role="menu-panel" :hidden="!menuOpen">
+      <Island ref="typeIsland" class="type-host" />
+      <select data-role="layout" :aria-label="t('layout')" @change="onLayout">
+        <option data-label="layoutHierarchy" value="dagre" :selected="layout === 'dagre'">{{ t('layoutHierarchy') }}</option>
+        <option data-label="layoutRadial" value="concentric" :selected="layout === 'concentric'">{{ t('layoutRadial') }}</option>
+      </select>
+      <div class="lang" data-role="lang" role="group" :aria-label="t('language')">
+        <button type="button" data-lang="en" :aria-pressed="lang === 'en' ? 'true' : 'false'" @click="props.bus.lang('en')">{{ t('english') }}</button>
+        <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
+      </div>
+      <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
+      <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t('shortcutsBody') }}</p>
+    </div>
+    <div id="workspace">
+      <section v-show="page === 'graph'" id="graph-pane">
+        <div class="graph-toolbar">
+          <p data-role="counts">{{ counts }}</p>
+          <div class="view-switch" data-role="zoom">
+            <button type="button" data-role="zoom-in" @click="props.bus.zoom('in')">{{ t('zoomIn') }}</button>
+            <button type="button" data-role="zoom-out" @click="props.bus.zoom('out')">{{ t('zoomOut') }}</button>
+            <button type="button" data-role="zoom-fit" @click="props.bus.zoom('fit')">{{ t('zoomFit') }}</button>
+          </div>
+          <label class="check">
+            <input data-role="boxed" type="checkbox" :checked="boxed" :disabled="boxedDisabled" @change="onBoxed">
+            <span data-role="boxed-label">{{ t('boxed') }}</span>
+          </label>
+          <label class="check">
+            <input data-role="box-select" type="checkbox" :checked="boxSelect" @change="onBoxSelect">
+            <span data-role="box-select-label">{{ t('boxSelect') }}</span>
+          </label>
+          <button type="button" class="action" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
+          <div class="view-switch">
+            <button type="button" data-role="view-human" :aria-pressed="canvas === 'human' ? 'true' : 'false'" @click="props.bus.canvas('human')">{{ t('viewHuman') }}</button>
+            <button type="button" data-role="view-graph" :aria-pressed="canvas === 'graph' ? 'true' : 'false'" @click="props.bus.canvas('graph')">{{ t('viewGraph') }}</button>
+          </div>
+          <button type="button" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ backLabel }}</button>
+          <p class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
+        </div>
+        <Island ref="popupIsland" class="popup-host" />
+        <Island ref="legendIsland" class="legend-host" data-role="legend" />
+        <Island ref="graphIsland" id="graph" />
+        <div class="palette" data-role="palette">
+          <span data-role="palette-label">{{ t('palette') }}</span>
+          <button v-for="type in PALETTE_TYPES" :key="type" type="button" data-role="palette-type" :data-type="type" @click="props.bus.palette(type)">
+            <span class="swatch" :style="{ backgroundColor: colorFor(type) }"></span>
+            <span>{{ type }}</span>
+          </button>
+        </div>
+      </section>
+      <div v-show="page === 'table'" id="table-wrap">
+        <Island ref="tableIsland" class="table-host" />
+      </div>
+      <aside id="side">
+        <div class="side-links">
+          <button type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
+          <button type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
+        </div>
+        <Island ref="inspectorIsland" id="inspector" />
+        <Island ref="validationIsland" id="validation" />
+      </aside>
+    </div>
+    <div class="view-notice" data-role="view-notice" :hidden="!notice">
+      <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
+      <button type="button" class="primary" data-role="notice-edit" @click="chooseMode('edit')">{{ t('switchToEdit') }}</button>
+    </div>
+    <Island ref="dialogIsland" class="dialog-host" />
+  </div>
+</template>

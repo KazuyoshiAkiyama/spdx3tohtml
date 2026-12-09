@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { parseHTML } from 'linkedom';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
@@ -11,9 +10,7 @@ import { fixture, repoPath } from './fixture.ts';
 
 describe('mount', () => {
   it('lists the package, filters rows, and keeps extension keys after a rename', () => {
-    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     const source = parseDocument(fixture('agl-base-files.spdx.json'));
     const seen: GraphElements[] = [];
     const mounted = mount({
@@ -59,6 +56,7 @@ describe('mount', () => {
     assert.equal(focused?.edges.filter((edge) => edge.data.label === 'creationInfo').length, 0);
 
     rows[0]?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    editMode(root, document);
     const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;
     name.value = 'etc/fstab-renamed';
     name.dispatchEvent(domEvent(document, 'change'));
@@ -69,9 +67,7 @@ describe('mount', () => {
   });
 
   it('selects the object named by a validation path', () => {
-    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     const source = parseDocument(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [{ type: 'software_Package', name: 'broken' }],
@@ -91,9 +87,7 @@ describe('mount', () => {
   });
 
   it('does not inject markup from a property value', () => {
-    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -113,9 +107,7 @@ describe('mount', () => {
   });
 
   it('switches the interface language without changing the SPDX document', () => {
-    const { document } = parseHTML('<!DOCTYPE html><html lang="en"><div id="app"></div></html>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     const source = parseDocument(fixture('agl-base-files.spdx.json'));
     let asked = '';
     const mounted = mount({
@@ -162,6 +154,7 @@ describe('mount', () => {
     search.dispatchEvent(domEvent(document, 'input'));
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
     assert.match(asked, /このオブジェクトを削除します/);
@@ -178,6 +171,50 @@ describe('mount', () => {
     assert.equal(search.value, 'fstab');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
   });
+
+  it('starts in view mode and keeps an edit when the mode changes back', () => {
+    const { document, root } = freshPage();
+    const mounted = mount({
+      root,
+      document: parseDocument(JSON.stringify({
+        '@context': 'c',
+        '@graph': [{ type: 'software_Package', name: 'fstab', spdxId: 'urn:fstab' }],
+      })),
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      confirm: () => false,
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    });
+    const shell = root.querySelector('.shell');
+    assert.equal(shell?.getAttribute('data-mode'), 'view');
+    assert.equal(root.querySelector('button[data-role="mode-view"]')?.getAttribute('aria-pressed'), 'true');
+    const before = JSON.stringify(mounted.getDocument());
+    const row = root.querySelector('tbody tr');
+    row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    const blocked = root.querySelector('input[data-key="name"]') as HTMLInputElement;
+    blocked.value = 'fstab-renamed';
+    blocked.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
+    const notice = root.querySelector('[data-role="view-notice"]') as HTMLElement;
+    assert.equal(notice.hidden, false);
+    assert.match(notice.textContent ?? '', /You're in View mode/);
+    assert.match(notice.textContent ?? '', /Switch to Edit/);
+    const open = root.querySelector('button[data-role="open-element"]') as HTMLButtonElement;
+    open.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(root.querySelector('dialog[open]'), null);
+    const noticeEdit = root.querySelector('button[data-role="notice-edit"]') as HTMLButtonElement;
+    noticeEdit.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(shell?.getAttribute('data-mode'), 'edit');
+    const name = root.querySelector('input[data-key="name"]') as HTMLInputElement;
+    name.value = 'fstab-renamed';
+    name.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(graphOf(mounted.getDocument()).some((obj) => obj['name'] === 'fstab-renamed'), true);
+    const view = root.querySelector('button[data-role="mode-view"]') as HTMLButtonElement;
+    view.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(shell?.getAttribute('data-mode'), 'view');
+    assert.equal(graphOf(mounted.getDocument()).some((obj) => obj['name'] === 'fstab-renamed'), true);
+    const unsaved = root.querySelector('[data-role="unsaved"]') as HTMLElement;
+    assert.equal(unsaved.hidden, false);
+  });
 });
 
 function snapshot(elements: GraphElements, layout: string): { layout: string; flat: boolean; nodes: number; externals: number } {
@@ -191,9 +228,7 @@ function snapshot(elements: GraphElements, layout: string): { layout: string; fl
 
 describe('graph controls', () => {
   it('opens a property card, drills into the element, and restores the main graph', () => {
-    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     const seen: { layout: string; flat: boolean; nodes: number; externals: number }[] = [];
     mount({
       root,
@@ -324,9 +359,7 @@ describe('graph controls', () => {
   });
 
   it('creates one relationship for each selected row and reports the skip', () => {
-    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     const mounted = mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -355,6 +388,7 @@ describe('graph controls', () => {
     dialog.close = () => {
       dialog.removeAttribute('open');
     };
+    editMode(root, document);
     bulk.dispatchEvent(domEvent(document, 'click'));
     const target = root.querySelector('select[data-role="bulk-target"]') as HTMLSelectElement;
     const targetSearch = root.querySelector('input[data-role="bulk-target-search"]') as HTMLInputElement;
@@ -388,9 +422,7 @@ describe('graph controls', () => {
   });
 
   it('closes a pure-view card that the human overview cannot draw as a node', () => {
-    const { document } = parseHTML('<!DOCTYPE html><div id="app"></div>');
-    const root = document.getElementById('app');
-    assert.ok(root);
+    const { document, root } = freshPage();
     const doc = parseDocument(JSON.stringify({
       '@context': 'c',
       '@graph': [
@@ -471,6 +503,22 @@ describe('app source', () => {
   });
 });
 
+function freshPage(): { document: Document; root: HTMLElement } {
+  const document = globalThis.document;
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  root.id = 'app';
+  document.body.append(root);
+  return { document, root };
+}
+
+function editMode(root: ParentNode, document: Document): void {
+  const button = root.querySelector('button[data-role="mode-edit"]');
+  if (!(button instanceof HTMLButtonElement)) throw new Error('Edit mode is missing');
+  button.dispatchEvent(domEvent(document, 'click'));
+}
+
 function domEvent(document: Document, type: string, init?: EventInit): Event {
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -490,7 +538,7 @@ function sourceFiles(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) found.push(...sourceFiles(path));
-    else if (name.endsWith('.ts') || name.endsWith('.css')) found.push(path);
+    else if (name.endsWith('.ts') || name.endsWith('.css') || name.endsWith('.vue')) found.push(path);
   }
   return found;
 }

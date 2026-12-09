@@ -23,6 +23,8 @@ export interface GraphBinding {
   update(elements: GraphElements, layout: string): void;
   show(indexes: readonly number[]): void;
   setBoxSelect(enabled: boolean): void;
+  resize?(): void;
+  zoom?(kind: 'in' | 'out' | 'fit'): void;
   destroy(): void;
 }
 
@@ -118,6 +120,21 @@ export function attachCytoscape(
     setBoxSelect(enabled) {
       cy.boxSelectionEnabled(enabled);
       cy.userPanningEnabled(!enabled);
+    },
+    resize() {
+      cy.resize();
+    },
+    zoom(kind) {
+      if (kind === 'fit') {
+        cy.fit(undefined, VIEWPORT_PADDING);
+        return;
+      }
+      const level = cy.zoom();
+      const factor = kind === 'in' ? 1.25 : 0.8;
+      cy.zoom({
+        level: level * factor,
+        renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+      });
     },
     destroy() {
       cy.destroy();

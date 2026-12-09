@@ -160,3 +160,27 @@ The tier shapes are a round rectangle, a rectangle, a tag, an ellipse, a diamond
 Box selection is `boxSelectionEnabled` on the Cytoscape instance. Sigma does not provide that gesture. It would be a mouse captor that converts camera coordinates into a rectangle and then into a node set.
 
 The hierarchy is cytoscape-dagre, split so each compound's children are laid out before the top level, and the viewport then moves to the top left. A radial layout uses the same split with Cytoscape's concentric layout. Sigma can take positions from dagre, since dagre does not require Cytoscape. That move does not remove the cost measured with the current build. On this machine, converting 53,755 elements to HTML took under a second, a 10,755-element page spent most of a 58-second two-viewport load in layout and drawing, and the 53,755-element page did not reach `load` within 30 seconds. WebGL would help the draw. It would not make the synchronous layout cheap. The human view already drops relationship nodes and can open a large box collapsed. Sigma becomes worth another look when viewing the pure graph at 10,000 nodes or more is a primary case, and the layout strategy changes in that same change.
+
+## Pages and modes
+
+The shell is Vue, runtime only. Vite compiles the templates. The page bundle does not include the Vue compiler. Cytoscape and Tabulator are islands, so a Vue update does not clear the nodes those libraries own.
+
+The first screen is the graph, using the height beside the inspector. Graph and Table are pages, not two panes. A note in the round asked for a hamburger as the only page switch. The UX report of 2026-12-09 overrides that: hidden navigation is used less, and the primary controls stay visible. The header shows Graph, Table, search, Save JSON-LD, Save HTML, and View/Edit. Menu, labelled Menu, holds the type filter, the layout, the language, and short notes.
+
+View is the default. Edit is the other header control, not an item in Menu. Edit is signalled by the pressed control, an accent frame on the graph, a crosshair over the graph, and the type palette. An edit attempt in View does not change the document. It opens a notice with Switch to Edit. Changing mode does not drop the document. Unsaved stays visible in both modes until Save JSON-LD or Save HTML.
+
+The palette is a closed list of SPDX types: `software_Package`, `software_File`, `software_Sbom`, `SpdxDocument`, `Person`, `Organization`, `Tool`, and `security_Vulnerability`. The names and the family colors match the graph. Choosing a type opens the create dialog with that type filled in. Shapes stay the graph's tier shapes.
+
+The browser table is Tabulator, the full build, with virtual rows. A formatter returns an element and sets `textContent` to the field value. The library still builds its own chrome with `innerHTML`. Document values do not go through that path. The Node tests have no `getComputedStyle`, so they keep an HTML table with the same columns and the same sort. Show in table and Show in graph switch the page and keep the selection.
+
+Alpine.js was not used. Its standard build calls `new Function`, and its CSP build drops the expressions this page needs. The Vue build that includes the compiler was not used, for the same `new Function` reason.
+
+## Not in this round
+
+- Drag-to-connect that offers only legal relationship types, with a chooser when several fit and a cannot-connect state when none do. The palette opens the create dialog.
+- Undo and redo. Delete still asks for confirmation and says when a referring Relationship remains. History is not stored in the SPDX document.
+- A minimap.
+- A drill-down trail longer than the one Back step.
+- Depth as the size cue, and labels limited to shallow nodes in the human view. Size still follows degree. The initial reduction is still the existing collapse: more than 150 rendered nodes, and a box with more than eight children, starts collapsed.
+- Bottom sheets on a narrow window. Below 720 pixels the inspector stacks under the graph.
+- An animated camera.

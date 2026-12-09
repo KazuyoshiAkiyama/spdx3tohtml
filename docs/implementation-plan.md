@@ -4,9 +4,9 @@
 
 **Goal:** Ship the initial release of the `spdx3tohtml` command, which turns SPDX 3 JSON-LD into one self-contained HTML file that can browse and edit the graph, the table, and the detail inspector, validate with JSON Schema, and write JSON-LD again.
 
-**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. Vite makes a browser IIFE of the application and one CSS file. esbuild makes the command. The command embeds both assets with the input JSON in one HTML file. The page is drawn only with the DOM API and Cytoscape.js. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
+**Architecture:** A document stays an array of parsed JSON objects. An edit function copies only the object it changes and returns a new document. Vite makes a browser IIFE of the application and one CSS file. esbuild makes the command. The command embeds both assets with the input JSON in one HTML file. The page shell is Vue, compiled ahead of time so the bundle does not include the template compiler. Cytoscape.js draws the graph. Tabulator draws the table in a browser. Validation uses Ajv 2020, precompiled to a standalone function at build time (`npm run generate-validator`), because the page Content Security Policy forbids the runtime code generation Ajv normally uses.
 
-**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, Vite, esbuild, Cytoscape.js, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
+**Tech Stack:** Node.js 22 (`engines.node` is `>=22`), TypeScript ESM, `parseArgs` from `node:util`, `node:http`, `node:test`, Vite, esbuild, Vue 3 runtime, Cytoscape.js, Tabulator, Ajv 8 from `ajv/dist/2020`, and ES2022 output.
 
 **Spec:** `docs/spec.md` (the plan is `docs/plan.md`)
 
@@ -164,7 +164,7 @@ The task exposes these interfaces.
 - The task consumes the model, `renderPage`, and `relationshipTypeValues`.
 - The task produces `mount(options): { getDocument(): SpdxDocument }`. The browser entry is `src/app/main.ts`.
 
-The page is a graph view, a table view, a detail inspector, search, a type filter, and a validation panel. The table columns are `type`, the identifier, `name`, and `relationshipType`. The layouts are a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`).
+The page opens on the graph. Graph and Table are separate pages, with the inspector beside them. View is the default mode, and Edit is a header control. The table columns are `type`, the identifier, `name`, and `relationshipType`. In a browser those rows are virtual. The layouts are a left-to-right hierarchy (`dagre`, the default) and a radial layout (`concentric`).
 
 A new property is a string unless the person asks to store it as JSON, in which case the value is passed to `JSON.parse`. Invalid JSON does not update that property. `type`, `spdxId`, and `@id` have no delete button. Deletion asks for confirmation, and the page says when a referring Relationship remains.
 

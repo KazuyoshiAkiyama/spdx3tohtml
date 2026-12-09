@@ -1,6 +1,7 @@
 import { parseDocument } from '../model/document.ts';
 import { initialLang, text } from './i18n.ts';
 import { mount } from './mount.ts';
+import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
 const root = document.getElementById('app');

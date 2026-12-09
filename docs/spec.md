@@ -78,9 +78,11 @@ An expected failure writes one line of explanation to standard error. It does no
 
 ### Embedded application
 
-The page is a graph view, a table view, a detail inspector, search and filters, and a validation panel. They share one graph model. An edit is shown in each region.
+The page opens on the graph. Graph and Table are separate pages. The header shows both, the search field, Save JSON-LD, Save HTML, and a View/Edit control. View is the default. Menu holds the type filter, the layout, the language, and short notes. The detail inspector and the validation panel stay beside the current page. They share one graph model. An edit is shown in each region.
 
-The human view is the default. It draws every `@graph` element that is not a Relationship as a node, and it draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector. The pure graph view draws every element, including each Relationship and each CreationInfo, and an id with no element is a terminal that the inspector does not edit. Switching the Human and Graph controls keeps the document and the selection when that object is still drawn.
+An attempt to change the document in View mode does not change it. The page shows a notice and a control that switches to Edit. Switching mode keeps the document. Unsaved stays visible until Save JSON-LD or Save HTML. In Edit, the graph frame uses the accent color, the pointer over the graph is a crosshair, and a palette lists a closed set of SPDX types. Choosing a type opens the element dialog with that type filled in. The palette uses the same type names and family colors as the graph.
+
+The human view is the default canvas. It draws every `@graph` element that is not a Relationship as a node, and it draws a Relationship as an edge. A Relationship whose ends are not both in the document is not drawn as an edge. It remains in the table and in the detail inspector. The pure graph view draws every element, including each Relationship and each CreationInfo, and an id with no element is a terminal that the inspector does not edit. Switching the Human and Graph controls keeps the document and the selection when that object is still drawn.
 
 The SpdxDocument element is one of those nodes. The hierarchy layout places it at the top left when the document contains one. A `creationInfo` property on the SpdxDocument is drawn as a dashed provenance edge to the CreationInfo element it names. Other elements keep that property in the property card and in drill-down, because the same property is present on nearly every element. CreationInfo uses the core type color `#4d5560` and the small diamond.
 
@@ -110,7 +112,7 @@ A checksum, a version, or another value that is not an element identifier stays 
 
 Edge labels stay hidden until the edge is selected or touches the selected node. Node labels disappear when the view is zoomed out, except on the selected node and its neighbors.
 
-The table view puts every `@graph` element in one table. The columns are `type`, the identifier, `name`, and `relationshipType`. Clicking a column heading switches that column between ascending and descending order. A `type` choice and a search string limit the rows.
+The table page lists every `@graph` element. The columns are `type`, the identifier, `name`, and `relationshipType`. Clicking a column heading switches that column between ascending and descending order. A `type` choice and a search string limit the rows. In a browser the table is Tabulator with virtual rows, so a long document does not build a row for every element at once. A cell is an element whose text is the field value. Where `getComputedStyle` is missing, including the Node tests, the same columns are an HTML table. Show in table and Show in graph switch the page and keep the selection.
 
 Search is case-insensitive. It looks for a partial match in the string, number, and boolean properties. The selected row is the same object as the selection in the graph view and the detail inspector. While a filter is active, the graph shows the matching nodes and both ends of each edge that touches one of those nodes. The pure graph view also keeps the Relationship element on that path.
 
@@ -154,19 +156,19 @@ Validation passes the serialized object to the Ajv 2020-12 implementation. The s
 
 ### Technology choices
 
-The command and the embedded application are both TypeScript ESM. Arguments are parsed with `parseArgs` from `node:util`. Serving uses `node:http`. There is no UI framework. The page is drawn with the DOM API and `textContent`.
+The command and the embedded application are both TypeScript ESM. Arguments are parsed with `parseArgs` from `node:util`. Serving uses `node:http`. The page shell is Vue. Vite compiles the single-file components, and the page bundle uses Vue's runtime build. That build does not compile templates when the page opens. The Vite configuration replaces `process.env.NODE_ENV`, because the runtime build reads that name and a browser page has no `process`. Cytoscape.js and Tabulator are islands: a Vue update does not redraw the nodes those libraries own. Text that this application writes uses `textContent`, an input `value`, or a checkbox `checked` state.
 
 The single HTML file is assembled by the command. Vite builds the application as one browser IIFE and one CSS file. esbuild builds the command. The command inserts the script and the stylesheet into the page as strings. The page does not refer to a CDN or a package URL at run time. `npm run dev` serves `index.html` through Vite so the interface can be edited with replacement of modules. That page has no Content Security Policy, because the Vite socket would violate `connect-src 'none'`. The file the command writes keeps the policy.
 
 The graph is drawn with Cytoscape.js. The hierarchy layout is cytoscape-dagre, and that library is bundled into the HTML file with Cytoscape.js. The radial layout is Cytoscape.js `concentric`. cytoscape-expand-collapse collapses a box, and it is bundled the same way.
 
-The table is an HTML table built by this application. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
+In a browser the table is Tabulator, using the full build so a column formatter is accepted, with virtual rows. JSON Schema validation uses Ajv 8 from `ajv/dist/2020`. The tests use `node:test`, which ships with Node.js.
 
 Hono is not used. The alternatives section records why.
 
 ### Security
 
-An SBOM is untrusted input. Its strings are not interpreted as HTML. A value shown on the page goes through `textContent`, the `value` of an input, or the `checked` state of a checkbox. The application source does not use `innerHTML`, `insertAdjacentHTML`, or `document.write`.
+An SBOM is untrusted input. Its strings are not interpreted as HTML. A value shown on the page goes through `textContent`, the `value` of an input, or the `checked` state of a checkbox. The application source does not use `innerHTML`, `insertAdjacentHTML`, or `document.write`. Tabulator assigns its own chrome with `innerHTML`. A formatter in this application returns an element and sets `textContent` to the field value, so a document string is not parsed as HTML. The Vue compiler is not in the page bundle.
 
 When JSON is placed in an `application/ld+json` script, characters in the `JSON.stringify` result are replaced. `<` becomes `\u003c`, `>` becomes `\u003e`, `&` becomes `\u0026`, U+2028 becomes `\u2028`, and U+2029 becomes `\u2029`. The replacement stops the character sequence `</script>` from closing the script element. The application JavaScript and CSS replace `</` with `<\/` before they are inserted. The title turns `&`, `<`, `>`, and `"` into character references.
 
@@ -184,9 +186,13 @@ Hono can be considered again if serving grows to several paths or to WebSocket. 
 
 Using jsonld.js for JSON-LD processing was rejected. Expansion can turn keys into IRIs, and that expansion is a weak guarantee that an unknown property comes back with the same spelling. A browser bundle of that library also tends to pull in Node.js dependencies. The initial release reads and writes the JSON structure.
 
-Using Tabulator for the table was rejected. The acceptance criteria ask for a list, sorting, search, and a filter. Tabulator has a path that builds cells as HTML. That path conflicts with keeping an untrusted SBOM in `textContent`. Column reordering and CSV can prompt another look when they are in scope.
+Alpine.js was rejected. The standard build compiles attribute expressions with `new Function`, which the page Content Security Policy forbids. The CSP build of Alpine forbids arrow functions, template literals, destructuring, `Math`, `JSON`, and `x-html`, and the Hyvä CSP notes also drop `x-model`. Those limits cut across the filters, the labels, and the lists this page builds.
 
-Using a virtual DOM such as Preact was rejected. Cytoscape has an imperative API. A virtual DOM does not make the updates outside that API easier. Limiting drawing to the DOM API keeps the HTML-injection path visible in the source.
+The Vue build that includes the template compiler was rejected for the same `new Function` reason. The runtime build is the one in the page. Vite compiles each single-file component ahead of time. The bundle test checks that `dist/app.js` contains neither `new Function(` nor `compileToFunction`. The package is not aliased to `vue.esm-bundler.js`, `vue.esm-browser.js`, `vue.global.js`, or `vue.cjs.js`.
+
+Tabulator is used for the browser table. An earlier pass rejected it because its default formatter returns an HTML string and the library assigns that string with `innerHTML`. The page uses `TabulatorFull` and a formatter that returns an element created with `textContent`. Virtual rows are the reason to take the library: a hand-built table creates one row for every element, and the large fixtures are already past the size where that stays comfortable. Column reordering and CSV stay out of this version. The Node tests do not construct Tabulator, because linkedom does not provide `getComputedStyle` and its `dispatchEvent` cannot host the library's events.
+
+Preact was not added. The shell needs a compiled template and a place to keep mode, page, and notice state. Vue's runtime does that. Cytoscape and Tabulator stay imperative islands, so the virtual DOM does not own their nodes.
 
 Vite builds the embedded application. vite-plugin-singlefile is not used. That plugin inlines a Vite `index.html`, and this command writes a different HTML file for each SPDX document. The command remains the step that inlines the script and the stylesheet. The production script is an IIFE, not a module, so the page can keep a classic script element under `script-src 'unsafe-inline'`. esbuild still bundles the command, because that entry runs on Node.js and is not part of the page.
 

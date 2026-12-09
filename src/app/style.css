@@ -80,11 +80,40 @@ header input[type="search"] { min-width: 12rem; }
   color: var(--accent-ink);
 }
 
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.shell[data-mode="edit"] #graph-pane {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.menu-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.menu-panel[hidden] { display: none; }
+
+.menu-panel p {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--muted);
+}
+
 #workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  grid-template-rows: minmax(280px, 46vh) minmax(180px, 1fr);
-  height: calc(100vh - 53px);
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
 }
 
 #graph-pane {
@@ -95,7 +124,6 @@ header input[type="search"] { min-width: 12rem; }
   flex-direction: column;
   min-height: 0;
   background: var(--panel);
-  border-bottom: 1px solid var(--line);
 }
 
 .graph-toolbar {
@@ -271,23 +299,91 @@ header input[type="search"] { min-width: 12rem; }
   position: relative;
   z-index: 0;
   flex: 1;
-  min-height: 220px;
+  min-height: 0;
+}
+
+.shell[data-mode="edit"] #graph { cursor: crosshair; }
+
+.palette {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.shell[data-mode="edit"] .palette { display: flex; }
+
+.palette button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.palette .swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
 }
 
 #table-wrap {
   grid-column: 1;
-  grid-row: 2;
-  overflow: auto;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: var(--panel);
+}
+
+.table-host {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.view-notice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.view-notice[hidden] { display: none; }
+
+.view-notice p { margin: 0; }
+
+.side-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 #side {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1;
   overflow: auto;
   background: var(--panel);
   border-left: 1px solid var(--line);
   padding: 12px;
+}
+
+@media (max-width: 720px) {
+  #workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(8rem, 40vh);
+  }
+
+  #side {
+    grid-column: 1;
+    grid-row: 2;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
 }
 
 table {
