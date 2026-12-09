@@ -53,6 +53,10 @@ interface PageState {
   savedSelection: number | null;
   side: boolean;
   depthLimit: number | null;
+  // The depth limit is still to be chosen for the document or the scope.
+  // The graph page chooses it when it is next drawn, so that the table page
+  // does not lay the graph out.
+  depthAuto: boolean;
   expansion: Expansion;
   boxSelect: boolean;
   canvas: CanvasKind;
@@ -66,7 +70,7 @@ interface PageState {
   graphFailed: boolean;
 }
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
 
 export interface PageParts {
   title: string;
@@ -114,6 +118,7 @@ export function mount(options: MountOptions): Mounted {
     savedSelection: null,
     side: false,
     depthLimit: null,
+    depthAuto: true,
     expansion: NO_EXPANSION,
     boxSelect: false,
     canvas: 'human',
@@ -171,8 +176,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, expansion, trail, savedSelection, selected, picked, externalId, popup };
+    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
+    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup };
   }
 
   function record(): void {
@@ -253,7 +258,8 @@ export function mount(options: MountOptions): Mounted {
     state.scope = id;
     dropTrail();
     depthValue = null;
-    state.depthLimit = startLimit(depthInfo());
+    state.depthLimit = null;
+    state.depthAuto = true;
     state.expansion = NO_EXPANSION;
   }
 
@@ -299,7 +305,6 @@ export function mount(options: MountOptions): Mounted {
       const drawn = whole.nodes.some((node) => node.data.index === selected) || whole.edges.some((edge) => edge.data.index === selected);
       if (!drawn) setScope(null);
     }
-    if (selected !== null) reveal(selected);
     goPage('graph');
   }
 
@@ -479,7 +484,8 @@ export function mount(options: MountOptions): Mounted {
   function currentElements(): GraphElements {
     const center = detailOf();
     if (center !== null) return detailElements(state.doc, center);
-    const drawn = inScope(graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas }));
+    const filtered = state.query.trim() !== '' || state.type !== '';
+    const drawn = filtered ? inScope(graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas })) : wholeElements(state.canvas);
     if (state.canvas !== 'human') return drawn;
     const info = depthInfo();
     const sized = withDepth(drawn, info);
@@ -880,6 +886,11 @@ export function mount(options: MountOptions): Mounted {
 
   function renderGraph(api: ShellHandle, center: number | null): void {
     const current = state.lang;
+    if (state.depthAuto) {
+      state.depthAuto = false;
+      state.depthLimit = startLimit(depthInfo());
+      if (state.selected !== null) reveal(state.selected);
+    }
     const depthMax = depthInfo().max;
     if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
     const scene = currentElements();
@@ -1189,7 +1200,6 @@ export function mount(options: MountOptions): Mounted {
     },
   };
 
-  state.depthLimit = startLimit(depthInfo());
   clear(options.root);
   const app = createApp(App, {
     initialLang: state.lang,

@@ -61,7 +61,7 @@ The Licenses columns are name, kind, text, used by, and identifier. The name is 
 
 ### Relationships
 
-The Relationships columns are from, relationship type, to, scope, class, comment, and identifier. A relationship with three targets gives three rows that share one element. Selecting any of them selects that element, and all three rows are marked as selected. An end that names no object of the document, such as `NoAssertionLicense`, is shown as text. The scope is filled for a `LifecycleScopedRelationship`. The class column tells a plain `Relationship` from a vulnerability assessment relationship.
+The Relationships columns are from, relationship type, to, scope, class, comment, and identifier. A relationship with three targets gives three rows that share one element, and a relationship with no target gives one row with an empty end. Selecting any of them selects that element, and all three rows are marked as selected. An end that names no object of the document, such as `NoAssertionLicense`, is shown as text. The scope is filled for a `LifecycleScopedRelationship`. The class column tells a plain `Relationship` from a vulnerability assessment relationship.
 
 ### Other
 
@@ -86,7 +86,7 @@ The derivation yields these maps:
 
 The own contents of a package are the elements reached from it along `contains` relationships, where the walk passes through files and other elements and stops at a package. That is, a firmware package that contains a library package has the library as one of its contents, and the files of the library belong to the library alone. Without the stop, the outermost package would own every file of the document, and the owner column would say nothing.
 
-The owners of a file are the packages that have it among their own contents. A snippet with no owner of its own takes the owners of its file. A file that no package owns but that an SBOM or another element collection contains is shown with that collection as its owner, which mirrors the document-level containment of the reference format.
+The owners of a file are the packages that have it among their own contents. A snippet with no owner of its own takes the owners of its file, and it then counts among the own contents of those packages. As a result, the file count of a package equals the number of rows that the scoped Files tab shows. A file that no package owns but that an SBOM or another element collection contains is shown with that collection as its owner, which mirrors the document-level containment of the reference format.
 
 The rows of a tab are built from these maps when the tab is shown, and only for the tab that is shown. The rows are kept until the document, the scope, the search text, the type filter, or the sort changes, so that the grid can tell an unchanged table by the identity of the row array.
 
@@ -121,6 +121,8 @@ While a scope is set, the tabs change as follows:
 
 Setting and clearing the scope are view changes, so Undo and Redo cover them, like a search or a type filter.
 
+A scope must not hide the selection that a person asked to see. "Show in table" clears the scope when the scoped tab does not hold the selected element, and "Show in graph" clears it when the scoped graph does not draw that element.
+
 ## Graph of a package
 
 The graph of a package is the graph page drawn with that package as the scope. It is reached from the table in the following ways, and none of them needs a right click:
@@ -138,7 +140,7 @@ The scoped graph draws the following elements and the edges between them:
 - the package
 - its own contents
 - every package reached from it along `dependsOn` relationships, at any distance
-- every element one relationship away from it, in either direction
+- every element on the other side of a relationship that has the package as an end, in either direction
 
 The last group brings in the licenses of the package and the packages that depend on it, so that the neighborhood is not cut at the package itself.
 
@@ -165,7 +167,7 @@ The work is split so that the derivation has no DOM in it and the grid has no SP
 | `src/app/table-page.ts` | the tab bar, the scope chip, the grid or the plain table, the Document panel, the row menu, and the cell popup |
 | `src/app/mount.ts` | the state, the scope, and the wiring between the pages |
 
-In a browser the grid is Tabulator, which draws only the rows in view, and one grid exists at a time: changing the tab replaces it. Where the DOM has no layout, as in the Node tests, the page draws a plain HTML table from the same rows with the same cell drawing. Both paths therefore share everything except the scrolling.
+In a browser the grid is Tabulator, which draws only the rows in view, and one grid exists at a time: changing the tab replaces it. Where the DOM has no layout, as in the Node tests, the page draws a plain HTML table from the same rows with the same cell drawing. Both paths therefore share everything except the scrolling. The plain table follows every render, because a DOM without layout cannot tell a hidden page from a shown one.
 
 A row has one height, and a cell holds one line. A fixed row height keeps the virtual scrolling exact, and it is the reason long text goes to the popup and not into a taller row. Each column has a set width and the grid scrolls sideways, with the first column kept in place. A phone therefore shows the name beside whichever columns are scrolled into view.
 
