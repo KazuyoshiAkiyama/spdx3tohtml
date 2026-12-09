@@ -35,6 +35,11 @@ describe('renderPage', () => {
     assert.equal(parsed['@graph'][0]?.name, '</script><script>alert(1)</script>\u2028&');
   });
 
+  it('declares the device width so a phone lays the page out at its own width', () => {
+    const html = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson: '{}' });
+    assert.equal(html.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  });
+
   it('escapes the title and refuses http links in the shell', () => {
     const html = pageFor({ '@context': 'c', '@graph': [] });
     assert.match(html, /<html lang="en">/);

@@ -137,14 +137,16 @@ const problems = [];
 const browser = await chromium.launch();
 for (const view of [
   { name: 'desktop', width: 1280, height: 800 },
-  { name: 'iphone', width: 390, height: 844 },
+  { name: 'iphone', width: 390, height: 844, isMobile: true },
 ]) {
-  const page = await browser.newPage({ viewport: view });
+  const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true });
   page.on('console', (msg) => {
     if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
   });
   page.on('pageerror', (err) => problems.push(`[${view.name}] pageerror: ${err.message}`));
   await page.goto(pathToFileURL(target).href);
+  const laidOut = await page.evaluate(() => window.innerWidth);
+  if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
   await page.waitForSelector('canvas', { timeout: 15000 }).catch(() => {
     problems.push(`[${view.name}] no canvas appeared (graph did not render)`);
   });

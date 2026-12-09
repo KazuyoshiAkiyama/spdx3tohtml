@@ -17,6 +17,7 @@ export function renderPage(input: {
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtmlText(input.title)}</title>
 <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
 <style>${escapeEmbeddedSource(input.css)}</style>
