@@ -59,10 +59,10 @@ export function mountTabulator(
         onSort(field);
       },
     })),
-    rowClick(_event: unknown, row: { getData(): { index?: unknown } }) {
-      const index = row.getData().index;
-      if (typeof index === 'number') onSelect(index);
-    },
+  });
+  table.on('rowClick', (_event: unknown, row: { getData(): { index?: unknown } }) => {
+    const index = row.getData().index;
+    if (typeof index === 'number') onSelect(index);
   });
 
   function selectPending(): void {

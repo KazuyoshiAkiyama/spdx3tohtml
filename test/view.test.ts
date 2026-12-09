@@ -248,7 +248,14 @@ describe('graph controls', () => {
       },
     });
 
+    const stage = root.querySelector('.graph-stage');
+    assert.ok(stage);
+    assert.equal(stage.contains(root.querySelector('.popup-host')), true);
+    assert.equal(stage.contains(root.querySelector('[data-role="legend"]')), true);
+    assert.equal(stage.contains(root.querySelector('#graph')), true);
     const boxed = root.querySelector('input[data-role="boxed"]') as HTMLInputElement;
+    assert.equal(stage.contains(boxed), false);
+    assert.equal(stage.contains(root.querySelector('[data-role="palette"]')), false);
     assert.equal(boxed.checked, false);
     assert.equal(boxed.disabled, false);
     assert.equal(seen.at(-1)?.layout, 'dagre');

@@ -171,6 +171,15 @@ header input[type="search"] { min-width: 12rem; }
 #graph-pane .graph-toolbar p {
   margin: 0;
   padding: 0;
+  color: var(--muted);
+}
+
+.graph-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .legend-host {
@@ -218,17 +227,17 @@ header input[type="search"] { min-width: 12rem; }
 
 .popup-host {
   position: absolute;
-  top: 42px;
+  top: 8px;
   right: 8px;
+  bottom: 8px;
   z-index: 4;
   width: min(22rem, calc(100% - 16px));
-  max-height: calc(100% - 52px);
   pointer-events: none;
 }
 
 .graph-popup {
   pointer-events: auto;
-  max-height: inherit;
+  max-height: 100%;
   overflow: auto;
   background: var(--panel);
   color: var(--ink);
@@ -240,6 +249,7 @@ header input[type="search"] { min-width: 12rem; }
 
 .popup-title {
   margin: 0;
+  color: var(--ink);
   font-weight: 650;
 }
 
@@ -287,12 +297,6 @@ header input[type="search"] { min-width: 12rem; }
   white-space: normal;
   overflow: auto;
   outline: 2px solid var(--accent);
-}
-
-#graph-pane p {
-  margin: 0;
-  padding: 6px 12px;
-  color: var(--muted);
 }
 
 #graph {

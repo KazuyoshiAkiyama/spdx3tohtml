@@ -48,7 +48,7 @@ A boxed hierarchy lays the children of each compound out on their own, then lays
 
 ## Overlay order
 
-The graph pane has a fixed stacking order. The graph canvases and the expand-collapse cue sit inside `#graph`, which is `position: relative` at `z-index: 0`, so the cue stays under the other graph overlays. The legend is `z-index: 2`. The property card is `z-index: 4`. The bulk dialog and the two create dialogs are native `dialog` elements, and the browser top layer places them above the card. The toolbar, which holds the mode switch, Back, and the Boxes checkbox, is in normal flow.
+The graph pane has a fixed stacking order. The toolbar and the palette stay in normal flow. Between them, `.graph-stage` is the positioning context for the canvas overlays, so the legend and the property card cover the graph and leave those bars free. The card is inset 8px from the top, right, and bottom of that stage. Its height is a percentage of the stage, so the card scrolls inside the stage instead of spilling over the toolbar, the palette, or the inspector. The graph canvases and the expand-collapse cue sit inside `#graph`, which is `position: relative` at `z-index: 0`, so the cue stays under the other graph overlays. The legend is `z-index: 2`. The property card is `z-index: 4`, and its title uses the ink color. The bulk dialog and the two create dialogs are native `dialog` elements, and the browser top layer places them above the card.
 
 ## Popup
 

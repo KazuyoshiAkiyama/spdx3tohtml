@@ -190,9 +190,11 @@ onMounted(() => {
           <button type="button" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ backLabel }}</button>
           <p class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
         </div>
-        <Island ref="popupIsland" class="popup-host" />
-        <Island ref="legendIsland" class="legend-host" data-role="legend" />
-        <Island ref="graphIsland" id="graph" />
+        <div class="graph-stage">
+          <Island ref="popupIsland" class="popup-host" />
+          <Island ref="legendIsland" class="legend-host" data-role="legend" />
+          <Island ref="graphIsland" id="graph" />
+        </div>
         <div class="palette" data-role="palette">
           <span data-role="palette-label">{{ t('palette') }}</span>
           <button v-for="type in PALETTE_TYPES" :key="type" type="button" data-role="palette-type" :data-type="type" @click="props.bus.palette(type)">

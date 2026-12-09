@@ -8,10 +8,14 @@ declare module 'tabulator-tables' {
     updateDefinition(definition: { title?: string }): void;
   }
 
+  export interface TabulatorRow {
+    getData(): { index?: unknown };
+  }
+
   export class TabulatorFull {
     constructor(host: HTMLElement, options: Record<string, unknown>);
     setData(data: unknown[]): unknown;
-    on(event: string, callback: () => void): void;
+    on(event: string, callback: (event: unknown, row: TabulatorRow) => void): void;
     selectRow(id?: unknown): void;
     deselectRow(id?: unknown): void;
     redraw(force?: boolean): void;

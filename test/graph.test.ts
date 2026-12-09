@@ -42,6 +42,12 @@ describe('graph labels', () => {
     const popup = zIndexOf(css, '.popup-host');
     assert.ok(graph < legend);
     assert.ok(legend < popup);
+    assert.match(css, /\.graph-stage\s*\{[^}]*position:\s*relative/s);
+    assert.match(css, /\.popup-host\s*\{[^}]*top:\s*8px/s);
+    assert.match(css, /\.popup-host\s*\{[^}]*bottom:\s*8px/s);
+    assert.match(css, /\.graph-popup\s*\{[^}]*max-height:\s*100%/s);
+    assert.match(css, /\.popup-title\s*\{[^}]*color:\s*var\(--ink\)/s);
+    assert.doesNotMatch(css, /#graph-pane p\s*\{/);
   });
 });
 
