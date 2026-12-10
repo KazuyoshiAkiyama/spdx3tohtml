@@ -102,6 +102,8 @@ Pass an input file and the command writes an HTML file in the current directory,
 
 [examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same AGL document generated with `--lang ja`. The page opens in Japanese.
 
+[examples/incomplete-sample.en.html](examples/incomplete-sample.en.html) and [examples/incomplete-sample.ja.html](examples/incomplete-sample.ja.html) show what the page does with a document that is not complete. `fixtures/incomplete-sample.spdx.json` is a synthetic document of 22 objects that the tool opens although it fails both checks: a CreationInfo without `createdBy`, packages without a version, a supplier, a name, or a license, an AI package without what its profile makes mandatory, a file that no package owns, a snippet without its file, and relationships without a type or with a target that is not in the document. The Validation lists name each gap, and the empty cells show where to fill it in.
+
 The two files of a pair embed the same SPDX graph. The language control changes the interface text and leaves the graph as it was.
 
 ## Develop

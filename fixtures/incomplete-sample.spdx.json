@@ -1,0 +1,203 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:CreationInfo0",
+      "created": "2026-12-10T00:00:00Z",
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Organization",
+      "spdxId": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Example Vendor"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/incomplete-sample/document",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Incomplete sample",
+      "profileConformance": [
+        "core",
+        "software",
+        "simpleLicensing"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/incomplete-sample/sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/incomplete-sample/sbom",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Incomplete sample SBOM",
+      "rootElement": [
+        "https://example.org/spdx/incomplete-sample/package/gateway-app"
+      ],
+      "software_sbomType": [
+        "build"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+      "creationInfo": "_:CreationInfo0",
+      "name": "gateway-app",
+      "software_packageVersion": "2.4.0",
+      "suppliedBy": "https://example.org/spdx/incomplete-sample/agent/example-vendor",
+      "software_downloadLocation": "https://example.org/downloads/gateway-app-2.4.0.tar.gz",
+      "software_copyrightText": "Copyright 2026 Example Vendor",
+      "software_primaryPurpose": "application",
+      "software_packageUrl": "pkg:generic/example/gateway-app@2.4.0",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/incomplete-sample/package/libcodec",
+      "creationInfo": "_:CreationInfo0",
+      "name": "libcodec"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/incomplete-sample/package/unnamed",
+      "software_packageVersion": "0.1.0",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256"
+        }
+      ]
+    },
+    {
+      "type": "ai_AIPackage",
+      "spdxId": "https://example.org/spdx/incomplete-sample/package/intent-model",
+      "creationInfo": "_:CreationInfo0",
+      "name": "intent-model"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/incomplete-sample/file/gateway-main",
+      "creationInfo": "_:CreationInfo0",
+      "name": "src/main.c",
+      "software_copyrightText": "Copyright 2026 Example Vendor"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/incomplete-sample/file/orphan-notes",
+      "creationInfo": "_:CreationInfo0",
+      "name": "notes/orphan.txt"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/incomplete-sample/file/unnamed",
+      "creationInfo": "_:CreationInfo0",
+      "software_fileKind": "file"
+    },
+    {
+      "type": "software_Snippet",
+      "spdxId": "https://example.org/spdx/incomplete-sample/snippet/checksum-loop",
+      "creationInfo": "_:CreationInfo0",
+      "name": "checksum loop"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/incomplete-sample/license/mit",
+      "creationInfo": "_:CreationInfo0",
+      "simplelicensing_licenseExpression": "MIT"
+    },
+    {
+      "type": "expandedlicensing_CustomLicense",
+      "spdxId": "https://example.org/spdx/incomplete-sample/license/vendor-eula",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Vendor EULA"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/document-describes",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/sbom",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/package/gateway-app",
+        "https://example.org/spdx/incomplete-sample/package/libcodec",
+        "https://example.org/spdx/incomplete-sample/package/unnamed",
+        "https://example.org/spdx/incomplete-sample/package/intent-model"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-contains",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/file/gateway-main",
+        "https://example.org/spdx/incomplete-sample/file/unnamed"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-depends",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/package/libcodec",
+        "https://example.org/spdx/incomplete-sample/package/intent-model"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/gateway-declared",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/package/gateway-app",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/license/mit"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/main-declared",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/file/gateway-main",
+      "relationshipType": "hasDeclaredLicense",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/license/mit"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/codec-depends",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/package/libcodec",
+      "relationshipType": "dependsOn",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/package/not-in-this-document"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/untyped",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/package/unnamed"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/incomplete-sample/relationship/unknown-type",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/incomplete-sample/package/intent-model",
+      "relationshipType": "linksAgainst",
+      "to": [
+        "https://example.org/spdx/incomplete-sample/package/libcodec"
+      ]
+    }
+  ]
+}
