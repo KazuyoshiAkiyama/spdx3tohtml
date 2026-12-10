@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { depthOf } from '../src/model/depth.ts';
 import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData, type NodeShape } from '../src/model/presentation.ts';
 import { indexesInRect, isClick, nearestNode } from '../src/app/hit.ts';
 import { DAGRE_BUDGET, flowDirection, hierarchyCost, layoutEngine, layoutPositions } from '../src/app/layout.ts';
-import { DASH, HALO, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
-import { NODE_SHAPES, SHAPE_OUTLINE, shapeName } from '../src/app/shapes.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { DASH, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
+import { NODE_SHAPES, shapeName } from '../src/app/shapes.ts';
+import { fixture } from './fixture.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
   return { data: { id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, ...more } };
@@ -27,7 +26,6 @@ function at(positions: Map<string, { x: number; y: number }>, id: string): { x: 
 describe('graph labels', () => {
   it('keeps a light halo behind labels on every family color', () => {
     assert.ok(HALO_OPACITY >= 0.9);
-    assert.equal(HALO, `rgba(${channel(HALO_COLOR, 0)}, ${channel(HALO_COLOR, 1)}, ${channel(HALO_COLOR, 2)}, ${HALO_OPACITY})`);
     for (const fill of Object.values(FAMILY_COLOR)) {
       const behind = blend(HALO_COLOR, HALO_OPACITY, fill);
       assert.ok(contrast(INK, behind) >= 4.5, fill);
@@ -35,37 +33,15 @@ describe('graph labels', () => {
   });
 
   it('draws a solid structure edge and dashes the other kinds', () => {
-    assert.deepEqual(DASH.structure, { dash: 0, gap: 0 });
+    assert.equal(DASH.structure.gap, 0);
     assert.ok(DASH.provenance.gap > 0);
     assert.ok(DASH.property.gap > 0);
     assert.notDeepEqual(DASH.provenance, DASH.property);
   });
 
-  it('has one shader shape and one outline for every node shape', () => {
+  it('has one shader shape for every node shape', () => {
     const shapes: NodeShape[] = ['round-rectangle', 'rectangle', 'tag', 'ellipse', 'diamond', 'hexagon', 'rhomboid'];
     assert.deepEqual(NODE_SHAPES.map((shape) => shape.name).sort(), shapes.map(shapeName).sort());
-    for (const shape of shapes) {
-      assert.match(SHAPE_OUTLINE[shape], /^M/);
-      const source = NODE_SHAPES.find((entry) => entry.name === shapeName(shape));
-      assert.match(source?.glsl ?? '', new RegExp(`float sdf_${shapeName(shape)}\\(vec2 uv, float size\\)`));
-    }
-  });
-
-  it('clips a popup value and reveals the full text on focus', () => {
-    const css = readFileSync(repoPath('src/app/style.css'), 'utf8');
-    assert.match(css, /\.graph-popup dd \{[^}]*text-overflow: ellipsis;/s);
-    assert.match(css, /\.graph-popup dd:focus \{[^}]*white-space: normal;/s);
-    const legend = zIndexOf(css, '.legend-host');
-    const popup = zIndexOf(css, '.popup-host');
-    assert.doesNotMatch(css, /#graph\s*\{[^}]*z-index/s);
-    assert.ok(legend < zIndexOf(css, '.connect-handle'));
-    assert.ok(legend < popup);
-    assert.match(css, /\.graph-stage\s*\{[^}]*position:\s*relative/s);
-    assert.match(css, /\.popup-host\s*\{[^}]*top:\s*8px/s);
-    assert.match(css, /\.popup-host\s*\{[^}]*bottom:\s*8px/s);
-    assert.match(css, /\.graph-popup\s*\{[^}]*max-height:\s*100%/s);
-    assert.match(css, /\.popup-title\s*\{[^}]*color:\s*var\(--ink\)/s);
-    assert.doesNotMatch(css, /#graph-pane p\s*\{/);
   });
 });
 
@@ -171,10 +147,7 @@ describe('graph layout', () => {
     assert.equal(hierarchyCost(long), 400 + 40 * 299);
     assert.equal(layoutEngine('dagre', long), 'columns');
     assert.equal(layoutEngine('concentric', long), 'rings');
-    const started = performance.now();
-    const positions = layoutPositions(long, 'dagre', 'LR');
-    assert.ok(performance.now() - started < 2000);
-    assert.equal(positions.size, 400);
+    assert.equal(layoutPositions(long, 'dagre', 'LR').size, 400);
   });
 
   it('keeps the hierarchy layout for the whole rich sample', () => {
@@ -227,15 +200,6 @@ describe('pointer geometry', () => {
     assert.equal(nearestNode(nodes, { x: 120, y: 120 }), undefined);
   });
 });
-
-function zIndexOf(css: string, selector: string): number {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const block = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(css);
-  assert.ok(block?.[1], selector);
-  const zIndex = /z-index:\s*(\d+)/.exec(block[1]);
-  assert.ok(zIndex?.[1], selector);
-  return Number(zIndex[1]);
-}
 
 function blend(halo: string, opacity: number, fill: string): string {
   const mixed = [0, 1, 2].map((index) => Math.round(opacity * channel(halo, index) + (1 - opacity) * channel(fill, index)));

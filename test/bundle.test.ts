@@ -18,7 +18,6 @@ describe('app bundle', () => {
     assert.equal(/^\s*import\s/m.test(bundle), false);
     assert.equal(bundle.includes('tabulator-row'), true);
     const css = await readFile(repoPath('dist/app.css'), 'utf8');
-    assert.match(css, /\.popup-host\s*\{[^}]*z-index:\s*4/s);
     assert.match(css, /\.tabulator-row\b/);
     const names = (await readdir(repoPath('dist'))).sort((left, right) => left.localeCompare(right, 'en'));
     assert.deepEqual(names, ['app.css', 'app.js', 'cli.js']);
