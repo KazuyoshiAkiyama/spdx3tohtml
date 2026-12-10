@@ -5,7 +5,7 @@ import { levelOpacity, LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
-import { chooseLabels, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank } from './labels.ts';
+import { chooseLabels, LABEL_EDGE, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank, type LabelSide } from './labels.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
 import { DASH, FADED, HALO_COLOR, labelDepth, STAGE_INSET_LEFT } from './paint.ts';
 import { graphColors, haloFill, nodeColor } from './theme.ts';
@@ -46,11 +46,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   let focus = new Set<string>();
   let wanted: readonly number[] = [];
   let labelLimit = LABEL_DEPTH;
-  let labelled = new Set<string>();
   let labelBoxes: LabelBox[] = [];
+  let labelsShown = new Map<string, ShownLabel>();
   let hovered: string | null = null;
   let labelOrder: string[] = [];
   const measure = textMeasure(container);
+  const shorten = labelShortener(measure);
   let depthValue: number | null = null;
   const clarity = (attributes: NodeAttributes): number => {
     if (attributes.revealed || attributes.depth < 0) return 1;
@@ -127,11 +128,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
       // 'visible' takes the label out of Sigma's own grid, which does not avoid
       // collisions.
-      const labelVisibility = labelled.has(key) ? 'visible' : 'hidden';
-      if (focus.has(key)) return { ...data, labelVisibility, backdropVisibility: selectedNodes.has(key) ? 'visible' : data.backdropVisibility ?? 'hidden' };
-      if (state.isHovered) return { ...data, labelVisibility, backdropVisibility: 'hidden' };
+      const shown = labelsShown.get(key);
+      const label = shown === undefined ? { labelVisibility: 'hidden' as const } : { labelVisibility: 'visible' as const, labelPosition: shown.side, label: shown.text };
+      if (focus.has(key)) return { ...data, ...label, backdropVisibility: selectedNodes.has(key) ? 'visible' : data.backdropVisibility ?? 'hidden' };
+      if (state.isHovered) return { ...data, ...label, backdropVisibility: 'hidden' };
       if (focus.size > 0) return { ...data, opacity: FADED, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
-      return { ...data, labelVisibility };
+      return { ...data, ...label };
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
       const clear = edgeClarity(key);
@@ -308,7 +310,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
 
   function refill(): void {
     labelOrder = priorityOrder(graph);
-    labelled = new Set();
+    labelsShown = new Map();
     labelBoxes = [];
     if (hovered !== null && !graph.hasNode(hovered)) hovered = null;
     mark();
@@ -348,13 +350,16 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
         if (!special.has(id) && graph.getNodeAttribute(id, 'depth') <= labelLimit) offer(id, RANK_PLAIN);
       }
     }
-    labelBoxes = chooseLabels(candidates, true);
-    const next = new Set(labelBoxes.map((box) => box.id));
-    const changed = [...next].filter((id) => !labelled.has(id));
-    for (const id of labelled) {
+    labelBoxes = chooseLabels(candidates, true, { left: STAGE_INSET_LEFT + LABEL_EDGE, right: width - LABEL_EDGE });
+    const next = new Map(labelBoxes.map((box): [string, ShownLabel] => [box.id, { side: box.side, text: shorten(graph.getNodeAttribute(box.id, 'label'), box.width) }]));
+    const changed = [...next].filter(([id, shown]) => {
+      const before = labelsShown.get(id);
+      return before?.side !== shown.side || before.text !== shown.text;
+    }).map(([id]) => id);
+    for (const id of labelsShown.keys()) {
       if (!next.has(id) && graph.hasNode(id)) changed.push(id);
     }
-    labelled = next;
+    labelsShown = next;
     if (changed.length > 0) sigma.scheduleRefresh({ partialGraph: { nodes: changed }, skipIndexation: true });
   }
 
@@ -467,6 +472,36 @@ function textMeasure(container: HTMLElement): (label: string) => number {
     const width = Math.min(LABEL_REACH, context ? context.measureText(label).width : label.length * LABEL_SIZE * 0.6);
     known.set(label, width);
     return width;
+  };
+}
+
+interface ShownLabel {
+  side: LabelSide;
+  text: string;
+}
+
+const SHORTEN_STEP = 8;
+
+function labelShortener(measure: (label: string) => number): (label: string, width: number) => string {
+  const known = new Map<string, string>();
+  return (label, width) => {
+    if (measure(label) <= width) return label;
+    const room = Math.floor(width / SHORTEN_STEP) * SHORTEN_STEP;
+    const key = `${room}\n${label}`;
+    const cached = known.get(key);
+    if (cached !== undefined) return cached;
+    const letters = [...label];
+    const cut = (kept: number): string => `${letters.slice(0, Math.ceil(kept / 2)).join('')}…${letters.slice(letters.length - Math.floor(kept / 2)).join('')}`;
+    let low = 0;
+    let high = letters.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (measure(cut(middle)) <= room) low = middle;
+      else high = middle - 1;
+    }
+    const short = cut(low);
+    known.set(key, short);
+    return short;
   };
 }
 

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { boxesCollide, chooseLabels, labelBox, labelCollisions, LABEL_GAP, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelCandidate } from '../src/app/labels.ts';
+import { boxesCollide, chooseLabels, labelBox, labelCollisions, LABEL_GAP, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, SHORTEST_LABEL, type LabelCandidate } from '../src/app/labels.ts';
 import { layoutPositions, rankCapacity } from '../src/app/layout.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { repoPath } from './fixture.ts';
+
+const STAGE = { left: 48, right: 386 };
 
 function candidate(id: string, x: number, y: number, more: Partial<LabelCandidate> = {}): LabelCandidate {
   return { id, x, y, radius: 6, width: 80, rank: RANK_PLAIN, depth: 2, degree: 1, ...more };
@@ -24,7 +26,42 @@ function column(zoom: number): LabelCandidate[] {
 describe('label selection', () => {
   it('draws a label below its node with room for the background', () => {
     const box = labelBox(candidate('a', 100, 50));
-    assert.deepEqual(box, { id: 'a', left: 58, top: 59, right: 142, bottom: 59 + LABEL_SIZE + 4 });
+    assert.deepEqual(box, { id: 'a', side: 'below', width: 80, left: 58, top: 59, right: 142, bottom: 59 + LABEL_SIZE + 4 });
+  });
+
+  it('draws a label that the left edge of the stage would cut to the right of its node', () => {
+    const box = labelBox(candidate('a', 72, 50), STAGE);
+    assert.deepEqual(box, { id: 'a', side: 'right', width: 80, left: 81, top: 42, right: 165, bottom: 58 });
+    assert.equal(labelBox(candidate('a', 100, 50), STAGE).side, 'below');
+  });
+
+  it('draws a label that the right edge of the stage would cut to the left of its node', () => {
+    const box = labelBox(candidate('a', 370, 50), STAGE);
+    assert.deepEqual(box, { id: 'a', side: 'left', width: 80, left: 277, top: 42, right: 361, bottom: 58 });
+  });
+
+  it('gives a label that no side holds whole the widest room, and that room is inside the stage', () => {
+    const box = labelBox(candidate('wide', 120, 50, { width: 400 }), STAGE);
+    assert.equal(box.side, 'right');
+    assert.equal(box.left, 129);
+    assert.equal(box.right, STAGE.right);
+    assert.equal(box.width, STAGE.right - 129 - 4);
+    const centered = labelBox(candidate('wide', 217, 50, { width: 400 }), STAGE);
+    assert.deepEqual([centered.side, centered.left, centered.right], ['below', STAGE.left, STAGE.right]);
+  });
+
+  it('leaves the label of a node outside the stage below it, at its whole width', () => {
+    const box = labelBox(candidate('gone', -30, 50), STAGE);
+    assert.deepEqual([box.side, box.width], ['below', 80]);
+  });
+
+  it('keeps every chosen label of a node on the stage inside the stage, without a collision', () => {
+    const boxes = chooseLabels(column(1), false, STAGE);
+    const onStage = new Set(column(1).filter((entry) => entry.x >= STAGE.left + SHORTEST_LABEL && entry.x <= STAGE.right - SHORTEST_LABEL).map((entry) => entry.id));
+    assert.ok(boxes.some((box) => box.side !== 'below'));
+    assert.ok(boxes.some((box) => onStage.has(box.id)));
+    for (const box of boxes.filter((entry) => onStage.has(entry.id))) assert.ok(box.left >= STAGE.left && box.right <= STAGE.right, box.id);
+    assert.deepEqual(labelCollisions(boxes), []);
   });
 
   it('never draws two labels that collide, at any zoom', () => {
@@ -66,7 +103,7 @@ describe('label selection', () => {
   it('hands every node label to the page and sets one label size', async () => {
     const source = await readFile(repoPath('src', 'app', 'graph.ts'), 'utf8');
     assert.match(source, /labelSize: LABEL_SIZE/);
-    assert.match(source, /labelVisibility = labelled\.has\(key\) \? 'visible' : 'hidden'/);
+    assert.match(source, /labelVisibility: 'visible' as const, labelPosition: shown\.side, label: shown\.text/);
     assert.doesNotMatch(source, /labelVisibility: 'visible', backdropVisibility/);
   });
 });

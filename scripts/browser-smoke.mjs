@@ -157,8 +157,13 @@ async function palette(page, name) {
 
 async function labelFacts(page) {
   return page.evaluate(() => {
-    const boxes = document.querySelector('#graph').labelBoxes?.();
+    const graph = document.querySelector('#graph');
+    const boxes = graph.labelBoxes?.();
     if (!boxes) return null;
+    const stage = graph.getBoundingClientRect();
+    const control = document.querySelector('.depth-host').getBoundingClientRect();
+    const cut = boxes.filter((box) => box.left < 0 || box.right > stage.width).length;
+    const covered = boxes.filter((box) => stage.left + box.left < control.right && control.left < stage.left + box.right && stage.top + box.top < control.bottom && control.top < stage.top + box.bottom).length;
     let collisions = 0;
     for (let left = 0; left < boxes.length; left += 1) {
       for (let right = left + 1; right < boxes.length; right += 1) {
@@ -167,7 +172,7 @@ async function labelFacts(page) {
         if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) collisions += 1;
       }
     }
-    return { labels: boxes.length, collisions };
+    return { labels: boxes.length, collisions, cut, covered };
   });
 }
 
@@ -187,6 +192,8 @@ async function labels(page, name, shotPrefix) {
     else if (edgeText.rendered !== false || edgeText.labelled !== 0) fail(`${canvas} view: edges can carry text: ${JSON.stringify(edgeText)}`);
     if (fitted.labels < 1) fail(`${canvas} view: no label is drawn at the initial fit`);
     if (fitted.collisions > 0) fail(`${canvas} view: ${fitted.collisions} label collisions at the initial fit`);
+    if (fitted.cut > 0) fail(`${canvas} view: the edge of the stage cuts ${fitted.cut} labels at the initial fit`);
+    if (fitted.covered > 0) fail(`${canvas} view: the depth control covers ${fitted.covered} labels at the initial fit`);
     const box = await page.locator('#graph').boundingBox();
     const seen = [fitted.labels];
     for (const [fx, fy] of [[0.3, 0.3], [0.55, 0.5]]) {
@@ -575,7 +582,12 @@ async function propertyCard(page, name, shotPrefix) {
     const graph = document.querySelector('#graph');
     const origin = graph.getBoundingClientRect();
     return (graph.labelBoxes?.() ?? [])
-      .map((box) => ({ x: origin.left + (box.left + box.right) / 2, y: origin.top + box.top - 10 }))
+      .map((box) => {
+        const middle = origin.top + (box.top + box.bottom) / 2;
+        if (box.side === 'right') return { x: origin.left + box.left - 10, y: middle };
+        if (box.side === 'left') return { x: origin.left + box.right + 10, y: middle };
+        return { x: origin.left + (box.left + box.right) / 2, y: origin.top + box.top - 10 };
+      })
       .filter((point) => graph.contains(document.elementFromPoint(point.x, point.y)));
   });
   const popup = page.locator('[data-role="graph-popup"]');
