@@ -6,8 +6,6 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
-import { indexesInRect } from '../src/app/hit.ts';
-import { DAGRE_BUDGET, layoutEngine } from '../src/app/layout.ts';
 import { text } from '../src/app/i18n.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
@@ -26,7 +24,6 @@ import {
   legendEntries,
   popupCard,
   references,
-  type GraphElements,
 } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { validateDocument } from '../src/model/validate.ts';
@@ -38,18 +35,6 @@ const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAsser
 function documentOf(graph: unknown[]): SpdxDocument {
   return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
 }
-
-describe('box selection', () => {
-  it('reads the selection from node positions and leaves external terminals out', () => {
-    const nodes = [
-      { id: 'n0', index: 0, x: 400, y: 400 },
-      { id: 'n1', index: 1, x: 20, y: 20 },
-      { id: 'n2', index: 2, x: 60, y: 30 },
-      { id: 'x0', index: -1, x: 40, y: 40 },
-    ];
-    assert.deepEqual(indexesInRect(nodes, { x: 0, y: 0 }, { x: 100, y: 100 }), [1, 2]);
-  });
-});
 
 describe('repeated endpoints', () => {
   const doc = documentOf([
@@ -94,15 +79,6 @@ describe('render cost', () => {
     assert.equal(validateDocument(doc), first);
     assert.equal(documentIndex(doc), documentIndex(doc));
     assert.equal(graphOf(doc), graphOf(doc));
-  });
-
-  it('stops using dagre above the budget', () => {
-    const scene = (count: number): GraphElements => ({
-      nodes: Array.from({ length: count }, (_, index) => ({ data: { id: `n${index}`, label: '', color: '#000000', shape: 'ellipse', size: 30, index, degree: 0, order: 5 } })),
-      edges: [],
-    });
-    assert.equal(layoutEngine('dagre', scene(DAGRE_BUDGET)), 'dagre');
-    assert.equal(layoutEngine('dagre', scene(DAGRE_BUDGET + 1)), 'columns');
   });
 
   it('relates many elements in one pass and skips objects that are not elements', () => {

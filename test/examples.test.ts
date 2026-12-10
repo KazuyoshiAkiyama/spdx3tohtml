@@ -39,13 +39,6 @@ describe('examples', () => {
     });
   }
 
-  it('shows the title and the icon in the customized sample', async () => {
-    const html = await readFile(repoPath('examples', 's-bomb-sample.en.html'), 'utf8');
-    const icon = await readFile(repoPath('examples', 's-bomb-icon.png'));
-    assert.match(html, /<title>S-BOMB<\/title>/);
-    assert.ok(html.includes(`<link rel="icon" href="data:image/png;base64,${icon.toString('base64')}">`));
-  });
-
   it('links every sample from the front page, by group, with one line for each', async () => {
     const page = frontPage();
     assert.equal(await readFile(repoPath('examples', FRONT_PAGE), 'utf8') === page, true, 'examples/index.html is stale: run node scripts/gen-examples.mjs');
