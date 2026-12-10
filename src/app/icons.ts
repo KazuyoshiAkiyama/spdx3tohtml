@@ -13,6 +13,8 @@ export const ICON = {
   view: `M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z${ring(12, 12, 3)}`,
   edit: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3',
   save: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
+  // A disk: the page is written to a file that the person chooses.
+  saveAs: 'M5 4h11l3 3v13H5zM8.5 4v5h6.5V4M8 20v-6.5h8V20',
   zoomIn: `${ring(10.5, 10.5, 6)}M15 15l5 5M10.5 8v5M8 10.5h5`,
   zoomOut: `${ring(10.5, 10.5, 6)}M15 15l5 5M8 10.5h5`,
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

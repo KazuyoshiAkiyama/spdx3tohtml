@@ -9,6 +9,7 @@ import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
+import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
@@ -25,6 +26,7 @@ import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
+import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 
@@ -109,6 +111,9 @@ export interface MountOptions {
   // The page the document opens on. The table is the default.
   page?: PageName;
   confirm?: (message: string) => boolean;
+  // What Save as needs of the browser: the save picker, the location of
+  // the page, and a new tab. The window gives what is left out.
+  host?: Partial<SaveHost>;
   searchDelay?: number;
   attachGraph: GraphAttach;
 }
@@ -190,6 +195,8 @@ export function mount(options: MountOptions): Mounted {
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
   let validationKey: PaneKey | null = null;
+  const host: SaveHost = { ...browserHost(window), ...options.host };
+  let savedDialog: SavedDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const attach = options.attachGraph;
@@ -470,9 +477,56 @@ export function mount(options: MountOptions): Mounted {
     state.unsaved = state.doc !== savedDocument;
   }
 
-  function rememberSave(): void {
-    savedDocument = state.doc;
-    state.unsaved = false;
+  function rememberSave(saved: SpdxDocument = state.doc): void {
+    savedDocument = saved;
+    noteDirty();
+  }
+
+  // The page as one HTML file with the document as it is now.
+  function pageHtml(): string {
+    return renderPage({
+      title: options.parts.title,
+      css: options.parts.css,
+      js: options.parts.js,
+      documentJson: serializeDocument(state.doc),
+      lang: state.lang,
+    });
+  }
+
+  // Save as: the person chooses a file each time, and the page is written
+  // to it with the edits in it. The proposed name tells an edited document
+  // from the one that was read. Where the browser has no save picker, or
+  // the picker fails, the file is downloaded under the proposed name.
+  async function saveAs(): Promise<void> {
+    const owner = options.root.ownerDocument;
+    const held = state.doc;
+    const html = pageHtml();
+    const current = locationFileName(host.location.pathname);
+    const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), held !== options.document)}.html`;
+    let saved = name;
+    let picked = false;
+    if (host.pick) {
+      try {
+        const target = await host.pick(name);
+        if (!target) return;
+        await target.write(html);
+        saved = target.name;
+        picked = true;
+      } catch {
+        download(owner, name, html, 'text/html');
+      }
+    } else download(owner, name, html, 'text/html');
+    rememberSave(held);
+    render();
+    // A download never replaces the open file, so only a picked file can be
+    // the one that the page was opened from.
+    const same = picked && saved === current;
+    savedDialog?.ask(same ? 'same' : 'other', saved, () => {
+      // The open file is read again from the disk. A page that is not a
+      // local file shows what was saved in a new tab.
+      if (same && host.location.protocol === 'file:') host.location.reload();
+      else host.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })));
+    });
   }
 
   function showPage(next: PageName): void {
@@ -741,6 +795,7 @@ export function mount(options: MountOptions): Mounted {
     nameTool('menu', text(current, 'menu'));
     nameTool('page-graph', text(current, 'pageGraph'));
     nameTool('page-table', text(current, 'pageTable'));
+    nameTool('save-as', text(current, 'saveAsHint'), text(current, 'saveAs'));
     nameTool('save-json', text(current, 'saveJson'), text(current, 'saveJsonShort'));
     nameTool('save-html', text(current, 'saveHtml'), text(current, 'saveHtmlShort'));
     writeText('[data-role="unsaved"]', text(current, 'unsaved'));
@@ -793,6 +848,7 @@ export function mount(options: MountOptions): Mounted {
     }
     elementDialog?.apply();
     relationshipDialog?.apply();
+    savedDialog?.apply();
     bulkDialog?.apply();
   }
 
@@ -1226,12 +1282,25 @@ export function mount(options: MountOptions): Mounted {
       state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
       render();
     });
-    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog);
+    savedDialog = buildSavedDialog(doc, lang);
+    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog, savedDialog.dialog);
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open) return;
-      const typing = isTextTarget(event.target);
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
+      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open;
+      // Ctrl+S is Save as, in the place of the save of the browser, which
+      // would write the page without the edits.
+      if (command && key === 's') {
+        event.preventDefault();
+        if (busy) return;
+        // A field that is being typed in commits when it loses the focus.
+        const active = doc.activeElement;
+        if (active instanceof HTMLElement && isTextTarget(active)) active.blur();
+        void saveAs();
+        return;
+      }
+      if (busy) return;
+      const typing = isTextTarget(event.target);
       if (command && !typing && (key === 'z' || key === 'y')) {
         event.preventDefault();
         if (key === 'y' || event.shiftKey) redo();
@@ -1249,9 +1318,18 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       render();
     };
+    // Closing or reloading the tab asks first while changes are unsaved.
+    const onBeforeUnload = (event: Event): void => {
+      if (!state.unsaved) return;
+      event.preventDefault();
+      if ('returnValue' in event) event.returnValue = true;
+    };
+    const view = doc.defaultView;
     doc.addEventListener('keydown', onKeyDown);
+    view?.addEventListener('beforeunload', onBeforeUnload);
     releasePage = () => {
       doc.removeEventListener('keydown', onKeyDown);
+      view?.removeEventListener('beforeunload', onBeforeUnload);
       if (searchTimer !== null) clearTimeout(searchTimer);
     };
     applyLabels();
@@ -1325,16 +1403,12 @@ export function mount(options: MountOptions): Mounted {
       render();
     },
     saveHtml() {
-      const html = renderPage({
-        title: options.parts.title,
-        css: options.parts.css,
-        js: options.parts.js,
-        documentJson: serializeDocument(state.doc),
-        lang: state.lang,
-      });
-      download(doc, `${fileStem(options.parts.title)}.html`, html, 'text/html');
+      download(doc, `${fileStem(options.parts.title)}.html`, pageHtml(), 'text/html');
       rememberSave();
       render();
+    },
+    saveAs() {
+      void saveAs();
     },
     openElement() {
       if (!allowEdit()) return;

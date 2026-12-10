@@ -69,6 +69,8 @@ export interface ShellBus {
   validation(): void;
   saveJson(): void;
   saveHtml(): void;
+  // Save as: writes the page with its edits to a file that the person chooses.
+  saveAs(): void;
   openElement(): void;
   openRelationship(): void;
   bulk(): void;
