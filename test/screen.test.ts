@@ -32,6 +32,8 @@ const STEPS = {
   foldPanel: (page: Page) => click(page, 'button[data-role="side-collapse"]'),
   showInGraph: (page: Page) => click(page, 'button[data-role="show-graph"]'),
   closeCard: (page: Page) => click(page, '.popup-host button[data-role="popup-close"]'),
+  menu: (page: Page) => click(page, 'button[data-role="menu"]'),
+  menuGraph: (page: Page) => click(page, 'button[data-role="menu-page-graph"]'),
 };
 
 const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
@@ -46,6 +48,11 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['closes the offer when the header is folded', ['first', 'attempt', 'foldHeader'], 'view table panel header-folded'],
   ['closes the offer when the panel is folded', ['first', 'attempt', 'foldPanel'], 'view table panel panel-folded'],
   ['closes the offer when the graph is opened', ['first', 'attempt', 'graph'], 'view graph card'],
+  ['closes the offer when the menu is opened', ['first', 'attempt', 'menu'], 'view table panel menu'],
+  ['keeps the offer closed when the menu is closed again', ['first', 'attempt', 'menu', 'menu'], 'view table panel'],
+  ['offers Edit over an open menu after an attempt', ['first', 'menu', 'attempt'], 'view table panel menu offer'],
+  ['closes the menu when one of its entries is chosen', ['menu', 'menuGraph'], 'view graph'],
+  ['closes the menu when the header is folded', ['menu', 'foldHeader'], 'view table panel header-folded'],
   ['keeps the offer closed on the way back to the table', ['first', 'attempt', 'graph', 'table'], 'view table panel'],
   ['keeps the offer through a second attempt', ['first', 'attempt', 'attempt'], 'view table panel offer'],
   ['enters Edit from the offer, without the offer', ['first', 'attempt', 'switchToEdit'], 'edit table panel'],
@@ -146,6 +153,10 @@ function shown(page: Page): string {
   if (collapsed === 'on') parts.push('panel-folded');
   if (header === 'folded') parts.push('header-folded');
   if (name === 'graph' && page.root.querySelector('.popup-host')?.firstElementChild) parts.push('card');
+  const menu = page.root.querySelector('button[data-role="menu"]') as HTMLElement;
+  const menuOpen = !(page.root.querySelector('[data-role="menu-panel"]') as HTMLElement).hidden;
+  assert.equal(menu.getAttribute('aria-expanded'), menuOpen ? 'true' : 'false');
+  if (menuOpen) parts.push('menu');
   if (!(page.root.querySelector('[data-role="view-notice"]') as HTMLElement).hidden) parts.push('offer');
   return parts.join(' ');
 }
