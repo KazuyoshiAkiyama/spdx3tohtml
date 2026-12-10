@@ -10,6 +10,9 @@
   --selected: #d9e6f5;
   --warn: #8c2f2f;
   --warn-bg: #f8efe4;
+  --level-required: #f8cbad;
+  --level-recommended: #ffe699;
+  --level-optional: #d9d9d9;
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -25,6 +28,9 @@
     --selected: #24344a;
     --warn: #ffb4a8;
     --warn-bg: #3a2a24;
+    --level-required: #5e3527;
+    --level-recommended: #57491a;
+    --level-optional: #3a404a;
   }
 }
 
@@ -1517,6 +1523,30 @@ button.chip:hover { border-color: var(--accent); }
 .column-filter[aria-pressed="true"] .icon { fill: currentColor; }
 
 .column-filtered .column-title { color: var(--accent); }
+
+/* How much a column is expected to be filled: red for required, yellow for
+   recommended, grey for optional. A derived column has no tint. */
+[data-level="required"] { background-color: var(--level-required); }
+[data-level="recommended"] { background-color: var(--level-recommended); }
+[data-level="optional"] { background-color: var(--level-optional); }
+
+.tabulator .tabulator-header .tabulator-col[data-level="required"] { background-color: var(--level-required); }
+.tabulator .tabulator-header .tabulator-col[data-level="recommended"] { background-color: var(--level-recommended); }
+.tabulator .tabulator-header .tabulator-col[data-level="optional"] { background-color: var(--level-optional); }
+
+.column-picker .filter-name[data-level], .column-legend span {
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.column-legend {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.columns-hidden { font-size: 12px; }
 
 .filter-popup {
   position: fixed;

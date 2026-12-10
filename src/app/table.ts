@@ -5,6 +5,8 @@ export interface GridColumn {
   id: string;
   width: number;
   numeric: boolean;
+  // Tints the heading. Empty leaves it plain.
+  level: string;
 }
 
 export interface GridRow {
@@ -38,6 +40,8 @@ export interface GridModel<R extends GridRow> {
   selected: number | null;
   sort: { column: string; direction: 'asc' | 'desc' } | null;
   titles: Readonly<Record<string, string>>;
+  // The tooltip of each heading.
+  hints: Readonly<Record<string, string>>;
   // The columns whose filter narrows the rows.
   filtered: ReadonlySet<string>;
   // The name of the funnel button of each column.
@@ -68,6 +72,7 @@ function headTitle<R extends GridRow>(model: GridModel<R>, column: string): stri
 interface Head {
   title: HTMLElement;
   funnel: HTMLButtonElement;
+  level: string;
 }
 
 // The funnel button of a column heading. A click opens the filter and does
@@ -95,7 +100,10 @@ function writeHead<R extends GridRow>(head: Head, model: GridModel<R>, column: s
   head.funnel.title = label;
   head.funnel.setAttribute('aria-label', label);
   head.funnel.setAttribute('aria-pressed', active ? 'true' : 'false');
-  head.funnel.closest('th, .tabulator-col')?.classList.toggle('column-filtered', active);
+  head.title.title = model.hints[column] ?? '';
+  const cell = head.funnel.closest('th, .tabulator-col');
+  cell?.classList.toggle('column-filtered', active);
+  if (head.level !== '') cell?.setAttribute('data-level', head.level);
 }
 
 // Makes a row element selectable and gives it the row menu. Focus selects,
@@ -237,7 +245,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
           const title = owner.createElement('span');
           title.className = 'column-title';
           title.dataset['column'] = column.id;
-          const head = { title, funnel: funnelButton(owner, column.id, handlers) };
+          const head = { title, funnel: funnelButton(owner, column.id, handlers), level: column.level };
           holder.append(title, head.funnel);
           heads.set(column.id, head);
           if (pending) writeHead(head, pending, column.id);
@@ -343,7 +351,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: re
       event.preventDefault();
       handlers.filter(column.id, { x: event.clientX, y: event.clientY }, funnel);
     });
-    heads.set(column.id, { title: sort, funnel });
+    heads.set(column.id, { title: sort, funnel, level: column.level });
     cell.append(sort, funnel);
     head.append(cell);
   }

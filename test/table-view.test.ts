@@ -179,7 +179,7 @@ describe('table page', () => {
     fire(hashes, 'click');
     const popup = find('[data-role="cell-popup"]');
     assert.deepEqual([...popup.querySelectorAll('li')].map((item) => item.textContent), [`sha256: ${'a'.repeat(64)}`, `sha512: ${'b'.repeat(128)}`]);
-    assert.match(popup.textContent ?? '', /Hashes/);
+    assert.match(popup.textContent ?? '', /verifiedUsing/);
     assert.match(popup.textContent ?? '', /firmware/);
     assert.equal(inspected(), '');
     fire(document.body, 'keydown', 'Escape');
@@ -197,7 +197,7 @@ describe('table page', () => {
     click('thead button[data-column="name"]');
     click('thead button[data-column="name"]');
     assert.deepEqual(names(), ['tool', 'library', 'firmware']);
-    assert.equal(find('thead button[data-column="name"]').textContent, 'Name ↓');
+    assert.equal(find('thead button[data-column="name"]').textContent, 'name ↓');
     click('thead button[data-column="files"]');
     assert.deepEqual(names(), ['tool', 'firmware', 'library']);
     tab('files');
@@ -216,6 +216,99 @@ describe('table page', () => {
     assert.deepEqual(names(), []);
     search('');
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
+  });
+});
+
+describe('headings and the column picker', () => {
+  const headings = (root: Element): string[] => [...root.querySelectorAll('thead button[data-column]')].map((item) => item.getAttribute('data-column') ?? '');
+  const levelOf = (root: Element, column: string): string | null => root.querySelector(`thead button[data-column="${column}"]`)?.closest('th')?.getAttribute('data-level') ?? null;
+
+  it('heads a column with its SPDX name in both languages and translates only a derived heading and the tooltip', () => {
+    const { find, click } = open();
+    const title = (column: string): HTMLElement => find(`thead button[data-column="${column}"]`);
+    assert.equal(title('version').textContent, 'software_packageVersion');
+    assert.equal(title('version').title, 'Version · Required');
+    assert.equal(title('files').textContent, 'Files');
+    assert.equal(title('files').title, 'Files');
+    click('button[data-lang="ja"]');
+    assert.equal(title('version').textContent, 'software_packageVersion');
+    assert.equal(title('version').title, 'バージョン · 必須');
+    assert.equal(title('files').textContent, 'ファイル数');
+  });
+
+  it('tints a heading by its level and leaves a derived one plain', () => {
+    const { root, tab } = open();
+    assert.equal(levelOf(root, 'name'), 'required');
+    assert.equal(levelOf(root, 'homePage'), 'recommended');
+    assert.equal(levelOf(root, 'type'), 'optional');
+    assert.equal(levelOf(root, 'notice'), null);
+    tab('files');
+    assert.equal(levelOf(root, 'name'), 'required');
+    assert.equal(levelOf(root, 'contentType'), 'optional');
+    assert.equal(levelOf(root, 'package'), null);
+  });
+
+  it('offers the picker on the Packages and the Files tab only', () => {
+    const { root, tab } = open();
+    const offered = (): boolean => root.querySelector('[data-role="columns-open"]') !== null;
+    assert.equal(offered(), true);
+    for (const [id, expected] of [['files', true], ['licenses', false], ['relationships', false], ['document', false], ['other', false]] as const) {
+      tab(id);
+      assert.equal(offered(), expected, id);
+    }
+  });
+
+  it('hides and shows a column, keeps the choice of each tab, and never offers the first column', () => {
+    const { root, find, fire, click, tab, cell } = open();
+    const toggle = (column: string): void => {
+      const check = find<HTMLInputElement>(`[data-role="column-picker"] input[data-column="${column}"]`);
+      check.checked = !check.checked;
+      fire(check, 'change');
+    };
+    click('[data-role="columns-open"]');
+    const offered = [...find('[data-role="column-picker"]').querySelectorAll('input[data-role="column-toggle"]')].map((check) => check.getAttribute('data-column'));
+    assert.equal(offered.includes('name'), false);
+    assert.equal(offered.length, headings(root).length - 1);
+    assert.deepEqual([...find('[data-role="column-legend"]').children].map((entry) => entry.textContent), ['Required', 'Recommended', 'Optional']);
+    toggle('id');
+    toggle('cpe');
+    // The picker stays open while the grid is drawn again.
+    assert.ok(root.querySelector('[data-role="column-picker"]'));
+    assert.equal(headings(root).includes('id'), false);
+    assert.equal(headings(root).includes('cpe'), false);
+    assert.equal(root.querySelector('td[data-column="id"]'), null);
+    assert.equal(cell('firmware', 'supplier').textContent, 'Ann');
+    assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
+    toggle('id');
+    assert.equal(headings(root).includes('id'), true);
+    assert.equal(find('[data-role="columns-hidden"]').textContent, '1 hidden');
+    tab('files');
+    assert.equal(headings(root).includes('id'), true);
+    assert.equal(root.querySelector('[data-role="columns-hidden"]'), null);
+    tab('packages');
+    assert.equal(headings(root).includes('cpe'), false);
+    click('[data-role="columns-open"]');
+    click('[data-role="columns-all"]');
+    assert.equal(headings(root).includes('cpe'), true);
+    assert.equal(root.querySelector('[data-role="columns-hidden"]'), null);
+    click('[data-role="columns-close"]');
+    assert.equal(root.querySelector('[data-role="column-picker"]'), null);
+  });
+
+  it('clears the filter of a column that is hidden', () => {
+    const { root, find, fire, click, names } = open();
+    click('button[data-role="column-filter"][data-filter-column="supplier"]');
+    const blank = find<HTMLInputElement>('[data-role="filter-popup"] input[data-role="filter-value"][data-value=""]');
+    blank.checked = false;
+    fire(blank, 'change');
+    fire(find('[data-role="filter-popup"]'), 'submit');
+    assert.deepEqual(names(), ['firmware']);
+    click('[data-role="columns-open"]');
+    const check = find<HTMLInputElement>('[data-role="column-picker"] input[data-column="supplier"]');
+    check.checked = false;
+    fire(check, 'change');
+    assert.deepEqual(names(), ['firmware', 'library', 'tool']);
+    assert.equal(root.querySelector('[data-role="filters-clear"]'), null);
   });
 });
 
@@ -369,11 +462,11 @@ describe('column filters', () => {
 
   it('opens from the funnel button and from a right click on the heading, and Escape closes it', () => {
     const { funnel, popup, values, fire, find, document } = openFiltered();
-    assert.equal(funnel('purpose').getAttribute('aria-label'), 'Filter: Purpose');
+    assert.equal(funnel('purpose').getAttribute('aria-label'), 'Filter: software_primaryPurpose');
     assert.equal(funnel('purpose').getAttribute('aria-pressed'), 'false');
     fire(funnel('purpose'), 'click');
     assert.equal(popup()?.getAttribute('role'), 'dialog');
-    assert.equal(popup()?.getAttribute('aria-label'), 'Filter: Purpose');
+    assert.equal(popup()?.getAttribute('aria-label'), 'Filter: software_primaryPurpose');
     assert.deepEqual(values(), ['install1', 'library2']);
     fire(document.body, 'keydown', 'Escape');
     assert.equal(popup(), null);
@@ -486,7 +579,7 @@ describe('editing a cell in place', () => {
     const page = edit();
     const input = begin(page, 'firmware', 'version');
     assert.equal(input.value, '1.0');
-    assert.equal(input.getAttribute('aria-label'), 'Edit: Version');
+    assert.equal(input.getAttribute('aria-label'), 'Edit: software_packageVersion');
     input.value = '2.0';
     page.fire(input, 'keydown', 'Enter');
     assert.equal(stored(page, 2, 'software_packageVersion'), '2.0');

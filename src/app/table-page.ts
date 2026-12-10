@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, type Cell, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, hasColumnPicker, offersValues, TAB_COLUMNS, TAB_IDS, visibleColumns, type Cell, type ColumnLevel, type PickerTab, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -48,7 +48,29 @@ const COLUMN_LABEL = {
   type: 'columnType',
   profile: 'columnProfile',
   summary: 'columnSummary',
+  homePage: 'columnHomePage',
+  concludedComment: 'columnConcludedComment',
+  declaredComment: 'columnDeclaredComment',
 } as const satisfies Record<ColumnId, CopyKey>;
+
+const LEVEL_LABEL = {
+  required: 'levelRequired',
+  recommended: 'levelRecommended',
+  optional: 'levelOptional',
+} as const satisfies Record<ColumnLevel, CopyKey>;
+
+// The heading of a column: the SPDX name in every language, or the label of
+// the interface for a column that the page derives.
+export function columnTitle(lang: Lang, column: ColumnId): string {
+  return COLUMN_PROPERTY[column] ?? text(lang, COLUMN_LABEL[column]);
+}
+
+// The tooltip of a heading: what the SPDX name means in the interface
+// language, and how much the column is expected to be filled.
+function columnHint(lang: Lang, column: ColumnId, level: ColumnLevel | undefined): string {
+  const label = text(lang, COLUMN_LABEL[column]);
+  return level === undefined ? label : `${label} · ${text(lang, LEVEL_LABEL[level])}`;
+}
 
 const SECTION_LABEL = {
   document: 'tabDocument',
@@ -59,7 +81,7 @@ const SECTION_LABEL = {
 const WIDE = 260;
 const COLUMN_WIDTH: Partial<Record<ColumnId, number>> = {
   name: 200, version: 96, declared: 180, concluded: 180, purl: 240, cpe: 240, notice: WIDE, download: WIDE,
-  hashes: 190, files: 72, dependencyCount: 110, dependencies: WIDE, purpose: 120, id: WIDE, kind: 90,
+  hashes: 190, homePage: 240, concludedComment: 240, declaredComment: 240, files: 72, dependencyCount: 110, dependencies: WIDE, purpose: 120, id: WIDE, kind: 90,
   contentType: 130, copyright: WIDE, text: 110, usedBy: 90, from: 220, to: 220, relationshipType: 180,
   scope: 100, class: 220, comment: WIDE, type: 220, profile: 140, summary: 320,
 };
@@ -169,6 +191,10 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
+  // The columns that the person hid. The choice belongs to the screen, not
+  // to the document, and it lasts until the page is closed.
+  const hidden: Record<PickerTab, Set<ColumnId>> = { packages: new Set(), files: new Set() };
+  const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => (hasColumnPicker(tab) ? hidden[tab] : new Set());
   let closeFloating: (() => void) | null = null;
 
   function dismiss(): boolean {
@@ -237,7 +263,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     const popup = node(owner, 'div', 'cell-popup', 'cell-popup');
     popup.setAttribute('role', 'dialog');
     const title = node(owner, 'h3');
-    title.textContent = text(lang, COLUMN_LABEL[column]);
+    title.textContent = columnTitle(lang, column);
     const name = node(owner, 'p', 'cell-popup-row');
     name.textContent = cellText(row.cells.name ?? row.cells.id);
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
@@ -275,7 +301,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     const checked = new Set(facets.map((facet) => facet.value).filter((value) => !current?.values || current.values.includes(value)));
     const box = node(owner, 'form', 'filter-popup', 'filter-popup');
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', text(lang, 'filterColumn', { column: text(lang, COLUMN_LABEL[column]) }));
+    box.setAttribute('aria-label', text(lang, 'filterColumn', { column: columnTitle(lang, column) }));
     box.dataset['column'] = column;
     const view = owner.defaultView;
     const width = view?.innerWidth ?? 0;
@@ -287,7 +313,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - top - 8)}px`;
     }
     const title = node(owner, 'h3');
-    title.textContent = text(lang, COLUMN_LABEL[column]);
+    title.textContent = columnTitle(lang, column);
     const contains = node(owner, 'input', '', 'filter-contains');
     contains.type = 'search';
     contains.value = current?.contains ?? '';
@@ -373,11 +399,92 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     contains.focus();
   }
 
+  // Draws the grid again with the chosen columns and leaves the picker open.
+  function applyColumns(tab: PickerTab, column: ColumnId, shown: boolean): void {
+    if (shown) hidden[tab].delete(column);
+    else {
+      hidden[tab].add(column);
+      // A filter that nobody can see would narrow the rows without a mark.
+      if (filterActive(model?.filters[column])) handlers.filter(column, null);
+    }
+    if (grid?.tab === tab) {
+      grid.grid.destroy();
+      grid = null;
+    }
+    if (!model) return;
+    drawStatus(model);
+    drawGrid(model);
+  }
+
+  // The column picker: one box for each column but the first, tinted as its
+  // heading is, with the three levels named below.
+  function openPicker(tab: PickerTab, anchor: HTMLElement): void {
+    if (!model) return;
+    const lang = model.lang;
+    const box = node(owner, 'div', 'filter-popup column-picker', 'column-picker');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', text(lang, 'columnsPick'));
+    const at = anchor.getBoundingClientRect();
+    const view = owner.defaultView;
+    const width = view?.innerWidth ?? 0;
+    const height = view?.innerHeight ?? 0;
+    if (Number.isFinite(at.left) && Number.isFinite(at.bottom)) {
+      box.style.left = `${Math.max(4, width > 0 ? Math.min(at.left, width - FILTER_WIDTH - 4) : at.left)}px`;
+      box.style.top = `${at.bottom}px`;
+      if (height > 0) box.style.maxHeight = `${Math.max(200, height - at.bottom - 8)}px`;
+    }
+    const title = node(owner, 'h3');
+    title.textContent = text(lang, 'columnsPick');
+    const list = node(owner, 'ul', 'filter-values', 'column-list');
+    const checks: HTMLInputElement[] = [];
+    TAB_COLUMNS[tab].slice(1).forEach((column) => {
+      const item = node(owner, 'li');
+      const label = node(owner, 'label', 'check');
+      const check = node(owner, 'input', '', 'column-toggle');
+      check.type = 'checkbox';
+      check.dataset['column'] = column.id;
+      check.checked = !hidden[tab].has(column.id);
+      check.addEventListener('change', () => applyColumns(tab, column.id, check.checked));
+      const name = node(owner, 'span', 'filter-name');
+      name.textContent = columnTitle(lang, column.id);
+      name.title = columnHint(lang, column.id, column.level);
+      if (column.level) name.dataset['level'] = column.level;
+      label.append(check, name);
+      item.append(label);
+      list.append(item);
+      checks.push(check);
+    });
+    const legend = node(owner, 'p', 'column-legend', 'column-legend');
+    for (const level of COLUMN_LEVELS) {
+      const entry = node(owner, 'span');
+      entry.dataset['level'] = level;
+      entry.textContent = text(lang, LEVEL_LABEL[level]);
+      legend.append(entry);
+    }
+    const all = action(owner, 'columns-all', text(lang, 'columnsShowAll'), () => {
+      for (const check of checks) {
+        if (check.checked) continue;
+        check.checked = true;
+        applyColumns(tab, check.dataset['column'] as ColumnId, true);
+      }
+    });
+    const close = action(owner, 'columns-close', text(lang, 'close'), () => {
+      dismiss();
+      const again = status.querySelector('[data-role="columns-open"]');
+      if (again instanceof HTMLElement) again.focus();
+    });
+    const buttons = node(owner, 'div', 'filter-actions');
+    buttons.append(all, close);
+    box.append(title, list, legend, buttons);
+    float(box, anchor);
+    checks[0]?.focus();
+  }
+
   // A double click on a cell. A single-valued property opens its editor in
   // the cell, and any other property is edited in the inspector.
   function editCell(row: Row, column: ColumnId, holder: HTMLElement): void {
     if (!model || holder.classList.contains('cell-editing')) return;
-    const label = text(model.lang, 'editCell', { column: text(model.lang, COLUMN_LABEL[column]) });
+    const label = text(model.lang, 'editCell', { column: columnTitle(model.lang, column) });
     const source = cellSource(row.cells[column]);
     if (!source) return;
     const editor = model.editor(source);
@@ -427,6 +534,15 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     if (activeColumns(next.filters).length > 0) {
       status.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
     }
+    const tab = next.tab;
+    if (!hasColumnPicker(tab)) return;
+    const open = action(owner, 'columns-open', text(next.lang, 'columnsPick'), () => openPicker(tab, open), 'action columns-open');
+    open.setAttribute('aria-haspopup', 'dialog');
+    status.append(open);
+    if (hidden[tab].size === 0) return;
+    const count = node(owner, 'span', 'columns-hidden', 'columns-hidden');
+    count.textContent = text(next.lang, 'columnsHidden', { count: hidden[tab].size });
+    status.append(count);
   }
 
   function drawPanel(next: TablePageModel): void {
@@ -465,10 +581,11 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     body.append(holder);
     // The first column stays in place, so a phone gives it less of its width.
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
-    const columns: GridColumn[] = TAB_COLUMNS[tab].map((column, place) => ({
+    const columns: GridColumn[] = visibleColumns(tab, hiddenOf(tab)).map((column, place) => ({
       id: column.id,
       width: place === 0 && narrow ? NARROW_FIRST : COLUMN_WIDTH[column.id] ?? DEFAULT_WIDTH,
       numeric: column.kind === 'number',
+      level: column.level ?? '',
     }));
     const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, columns, {
       select: (row) => handlers.select(row.index),
@@ -499,6 +616,28 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     return made;
   }
 
+  function drawGrid(next: TablePageModel): void {
+    if (next.tab === 'document') return;
+    const titles: Record<string, string> = {};
+    const hints: Record<string, string> = {};
+    const filterTitles: Record<string, string> = {};
+    for (const column of TAB_COLUMNS[next.tab]) {
+      titles[column.id] = columnTitle(next.lang, column.id);
+      hints[column.id] = columnHint(next.lang, column.id, column.level);
+      filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
+    }
+    gridFor(next.tab).update({
+      rows: next.rows,
+      selected: next.selected,
+      sort: next.sort,
+      titles,
+      hints,
+      filtered: new Set(activeColumns(next.filters)),
+      filterTitles,
+      menuLabel: text(next.lang, 'rowMenu'),
+    });
+  }
+
   return {
     update(next) {
       const before = model;
@@ -518,21 +657,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
         drawPanel(next);
         return;
       }
-      const titles: Record<string, string> = {};
-      const filterTitles: Record<string, string> = {};
-      for (const column of TAB_COLUMNS[next.tab]) {
-        titles[column.id] = text(next.lang, COLUMN_LABEL[column.id]);
-        filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
-      }
-      gridFor(next.tab).update({
-        rows: next.rows,
-        selected: next.selected,
-        sort: next.sort,
-        titles,
-        filtered: new Set(activeColumns(next.filters)),
-        filterTitles,
-        menuLabel: text(next.lang, 'rowMenu'),
-      });
+      drawGrid(next);
     },
     reveal(index) {
       const row = model?.rows.find((entry) => entry.index === index);

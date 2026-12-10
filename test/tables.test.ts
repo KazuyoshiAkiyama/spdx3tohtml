@@ -4,7 +4,7 @@ import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { graphElements } from '../src/model/presentation.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, offersValues, packageIndex, shownRows, TAB_COLUMNS, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, offersValues, packageIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -323,8 +323,8 @@ describe('purpose column', () => {
     { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
   ]);
 
-  it('comes right after the name of a package', () => {
-    assert.deepEqual(TAB_COLUMNS.packages.slice(0, 2).map((column) => column.id), ['name', 'purpose']);
+  it('is a column of the Packages, the Files, and the Other tab', () => {
+    for (const tab of ['packages', 'files', 'other'] as const) assert.ok(TAB_COLUMNS[tab].some((column) => column.id === 'purpose'), tab);
   });
 
   it('holds the primary purpose of a package, a file, and an element of the Other tab, and is empty without one', () => {
@@ -388,7 +388,70 @@ describe('column filters', () => {
 
   it('offers a value list for a short column and text only for a long one', () => {
     const offered = (tab: GridTab): string[] => TAB_COLUMNS[tab].filter((column) => !offersValues(column)).map((column) => column.id);
-    assert.deepEqual(offered('packages'), ['purl', 'cpe', 'notice', 'download', 'hashes', 'id']);
+    assert.deepEqual(offered('packages'), ['id', 'download', 'hashes', 'homePage', 'concludedComment', 'declaredComment', 'copyright', 'purl', 'cpe', 'notice']);
     assert.deepEqual(offered('relationships'), ['comment', 'id']);
+  });
+});
+
+describe('columns in the manner of a spreadsheet', () => {
+  const ids = (tab: GridTab): string[] => TAB_COLUMNS[tab].map((column) => column.id);
+  const level = (tab: GridTab, wanted: string): string[] => TAB_COLUMNS[tab].filter((column) => column.level === wanted).map((column) => column.id);
+
+  it('orders the Packages tab as SPDX 2.3 orders the fields of a package, with the derived columns last', () => {
+    assert.deepEqual(ids('packages'), [
+      'name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
+      'concluded', 'declared', 'concludedComment', 'declaredComment', 'copyright', 'purl', 'cpe', 'notice', 'purpose',
+      'files', 'dependencyCount', 'dependencies',
+    ]);
+  });
+
+  it('heads a column with the SPDX name and gives a derived column none', () => {
+    const named = (tab: GridTab): (string | undefined)[] => TAB_COLUMNS[tab].map((column) => COLUMN_PROPERTY[column.id]);
+    assert.deepEqual(named('packages'), [
+      'name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
+      'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense', 'hasConcludedLicense.comment', 'hasDeclaredLicense.comment',
+      'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined,
+    ]);
+    assert.deepEqual(named('relationships'), ['from', 'relationshipType', 'to', 'scope', 'type', 'comment', 'spdxId']);
+    // An editable cell stores the property that heads its column.
+    const doc = documentOf([{ type: 'software_Package', spdxId: 'urn:p', name: 'p', software_packageVersion: '1', software_homePage: 'https://p.example', software_copyrightText: 'c', software_downloadLocation: 'https://d.example', software_primaryPurpose: 'library' }]);
+    const row = rowOf(tabRows(doc, 'packages', null), 'p');
+    for (const column of TAB_COLUMNS.packages) {
+      const cell = row.cells[column.id];
+      const key = cell && cell.kind !== 'jump' ? cell.source?.key : undefined;
+      if (key !== undefined) assert.equal(key, COLUMN_PROPERTY[column.id], column.id);
+    }
+  });
+
+  it('marks what the Lite profile and the model require of a package, what Lite recommends, and leaves a derived column unmarked', () => {
+    assert.deepEqual(level('packages', 'required'), ['name', 'id', 'version', 'supplier', 'concluded', 'declared', 'copyright']);
+    assert.deepEqual(level('packages', 'recommended'), ['originator', 'download', 'hashes', 'homePage', 'purl']);
+    assert.deepEqual(level('packages', 'optional'), ['type', 'concludedComment', 'declaredComment', 'purpose']);
+    assert.deepEqual(TAB_COLUMNS.packages.filter((column) => column.level === undefined).map((column) => column.id), ['cpe', 'notice', 'files', 'dependencyCount', 'dependencies']);
+    assert.deepEqual(level('files', 'required'), ['name', 'id']);
+    assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
+  });
+
+  it('shows the class, the home page, the copyright text, and the comments of the license relationships of a package', () => {
+    const doc = documentOf([
+      { type: 'ai_AIPackage', spdxId: 'urn:p', name: 'p', software_homePage: 'https://p.example', software_copyrightText: 'Copyright p\nAll rights reserved' },
+      { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT' },
+      rel('urn:r1', 'urn:p', 'hasConcludedLicense', ['urn:mit'], { comment: 'Read from the headers' }),
+      rel('urn:r2', 'urn:p', 'hasDeclaredLicense', ['urn:mit'], { comment: 'From the manifest' }),
+      rel('urn:r3', 'urn:p', 'hasDeclaredLicense', ['urn:mit'], { comment: 'Also in COPYING' }),
+    ]);
+    const cells = rowOf(tabRows(doc, 'packages', null), 'p').cells;
+    assert.equal(cellText(cells.type), 'ai_AIPackage');
+    assert.equal(cellText(cells.homePage), 'https://p.example');
+    assert.equal(cellText(cells.copyright), 'Copyright p');
+    assert.equal(cellText(cells.concludedComment), 'Read from the headers');
+    assert.equal(cellText(cells.declaredComment), 'From the manifest / Also in COPYING');
+    assert.deepEqual(cells.homePage?.kind === 'text' ? cells.homePage.source : null, { index: 0, key: 'software_homePage' });
+    assert.equal(cells.concludedComment?.kind === 'text' ? cells.concludedComment.source : null, undefined);
+  });
+
+  it('leaves out the hidden columns and always keeps the first', () => {
+    const shown = visibleColumns('files', new Set<ColumnId>(['name', 'kind', 'id'])).map((column) => column.id);
+    assert.deepEqual(shown, ['name', 'purpose', 'package', 'fromFile', 'contentType', 'hashes', 'concluded', 'declared', 'copyright']);
   });
 });

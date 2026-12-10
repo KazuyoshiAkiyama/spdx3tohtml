@@ -188,6 +188,15 @@ const en = {
   menuActions: 'Actions',
   menuSave: 'Save',
   menuSettings: 'Settings',
+  columnHomePage: 'Home page',
+  columnConcludedComment: 'Comment on the concluded license',
+  columnDeclaredComment: 'Comment on the declared license',
+  columnsPick: 'Columns',
+  columnsShowAll: 'Show all',
+  columnsHidden: '{count} hidden',
+  levelRequired: 'Required',
+  levelRecommended: 'Recommended',
+  levelOptional: 'Optional',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -380,6 +389,15 @@ const ja: Catalog = {
   menuActions: '操作',
   menuSave: '保存',
   menuSettings: '設定',
+  columnHomePage: 'ホームページ',
+  columnConcludedComment: '結論ライセンスのコメント',
+  columnDeclaredComment: '宣言ライセンスのコメント',
+  columnsPick: '列',
+  columnsShowAll: 'すべて表示',
+  columnsHidden: '{count} 列を非表示',
+  levelRequired: '必須',
+  levelRecommended: '推奨',
+  levelOptional: '任意',
 };
 
 export type CopyKey = keyof typeof en;
