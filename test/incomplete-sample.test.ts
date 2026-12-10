@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { cellText, tableFacts, tabRows } from '../src/model/tables.ts';
 import { validateDocument } from '../src/model/validate.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { fixture } from './fixture.ts';
 
 // A document that the tool opens although it is not complete: the page is
 // then the place where a person sees what is missing and fills it in.
