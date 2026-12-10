@@ -1,16 +1,20 @@
-# Convert and serve from the command line
+# Convert, serve, and rehash from the command line
 
-A user runs `spdx3tohtml` on an SPDX 3 JSON-LD file and gets one self-contained HTML file. With `--serve` the command also serves that file on the local machine and prints its URL.
+A user runs `spdx3tohtml` on an SPDX 3 JSON-LD file and gets one self-contained HTML file. With `--serve` the command also serves that file on the local machine and prints its URL. `--title`, `--icon`, and `--theme` give the page a title, an icon, and colors of its own. The `rehash` subcommand writes a document with its package verification codes computed again. `docs/cli.md` is the reference of the command for a user.
 
 ## Sub-features
 
 - `cli-convert` writes `<input name>.html` in the current directory, replacing a trailing `.json` or `.jsonld`. Any other name gets `.html` appended.
 - `cli-output` honors `-o <path>`, and `-o -` writes the HTML to standard output.
 - `cli-stdin` reads standard input when no file is named and writes `spdx3tohtml.html`. With a terminal on standard input it prints the usage to standard error and exits 1.
-- `cli-title-lang` puts `-t` into the page title and opens the page in the language of `--lang ja|en`. The default is `en`.
+- `cli-title-lang` puts `-t` into the page title and into the header of the page, and opens the page in the language of `--lang ja|en`. The defaults are `spdx3tohtml` and `en`.
+- `cli-icon` writes the image of `--icon <file>` into the page as a `data:` URI: a `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico` file. It is the favicon, and the header shows it beside the title. Another extension exits 1, and a file that cannot be read exits 2, with no HTML written.
+- `cli-theme` writes the page in the theme of `--theme <name>`: `default`, `solarized-light`, `solarized-dark`, `monokai`, `gruvbox-dark`, `gruvbox-light`, `dracula`, `nord`, `one-dark`, `catppuccin-mocha`, `tokyo-night`, `github-light`, or `materia-ui`. Another name exits 1 with the list of the names. The page holds that one theme and has no control to switch it. The theme sets the colors of the application, the tints of the required, recommended, and optional headings, the colors of the warnings, and the colors of the graph.
+- `cli-rehash` is the subcommand `spdx3tohtml rehash [input file] [-o <path>]`. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON to the path of `-o` or to standard output. It leaves every `Hash` as it is, never changes the input file, names each package that it skips in a warning, and ends with a line that counts the codes.
+- `cli-examples` keeps the samples under `examples/` and their front page `examples/index.html` equal to what the command writes: `node scripts/gen-examples.mjs` writes them from one list, and `test/examples.test.ts` compares each of them.
 - `cli-exit-codes` exits 1 for wrong arguments, 2 for wrong input with no HTML written, and 3 for a failed write or a failed serve. Each failure is one line on standard error.
 - `cli-serve` writes the file, listens on `127.0.0.1` only, and prints `http://127.0.0.1:<port>/` as one line. `-p 0` takes a free port. A request whose Host is not that address gets 421, and a path other than `/` or `/index.html` gets 404.
-- `cli-offline` writes a page with no outside `src` or `href`, under a Content Security Policy with `default-src 'none'` and `connect-src 'none'`.
+- `cli-offline` writes a page with no outside `src` or `href`, under a Content Security Policy with `default-src 'none'`, `img-src data:`, and `connect-src 'none'`.
 - `cli-warnings` writes one warning line to standard error, with exit code 0 and the page written, when the input holds numbers whose value changes on parsing (an integer beyond 2^53, a number too large for a double), and one when the input holds invalid UTF-8 that was replaced with U+FFFD.
 - `cli-closed-pipe` ends with exit code 0 and nothing on standard error when the reader of `-o -` closes the pipe early.
 - `cli-help-version` prints the usage for `-h` and the version of `package.json` for `-v`, on standard output, with exit code 0.
@@ -39,9 +43,14 @@ Preconditions:
 - **Inexact number.** Run `echo '{"@graph":[{"a":9007199254740993,"b":1.10}]}' | node "$REPO/dist/cli.js" -o n.html; echo $?`. Standard error holds one line that starts with `Warning: 1 number`, then 0, and `n.html` exists.
 - **Invalid UTF-8.** Run `printf '{"@graph":[{"name":"\xc3\x28"}]}' | node "$REPO/dist/cli.js" -o u.html; echo $?`. Standard error holds one line that starts with `Warning: the input held invalid UTF-8`, then 0.
 - **Closed pipe.** Run `node "$REPO/dist/cli.js" "$REPO/fixtures/agl-base-files.spdx.json" -o - | head -c 100 > /dev/null; echo "${PIPESTATUS[0]}"`. It prints 0, and standard error is empty.
+- **Icon.** Run `node "$REPO/dist/cli.js" "$REPO/fixtures/example13.spdx3.json" --icon "$REPO/examples/s-bomb-icon.png" -t S-BOMB -o icon.html`. `grep -c '<link rel="icon" href="data:image/png;base64,' icon.html` prints 1. `--icon "$REPO/package.json"` prints `The icon is not a png, svg, jpg or ico file` and exits 1, and `--icon missing.png` prints `Cannot read the icon` and exits 2. `save-and-shell.md` has the recipe for the header.
+- **Theme.** Run `node "$REPO/dist/cli.js" "$REPO/fixtures/rich-sample.spdx.json" --theme nord -o nord.html`. `grep -c '/\* theme: nord \*/' nord.html` prints 1, and a page without the option holds no such line. In Chromium `getComputedStyle(document.documentElement).getPropertyValue('--panel')` is `#3b4252`, the `data-level` headings of Packages have three different background colors, and on the Graph page the labels are pale on the dark stage. Take a screenshot of both pages.
+- **Unknown theme.** Run `node "$REPO/dist/cli.js" "$REPO/fixtures/example13.spdx3.json" --theme material-ui; echo $?`. Standard error holds one line that starts with `Unknown theme: material-ui. Use one of: default, solarized-light`, then 1, and no HTML is written.
+- **Rehash.** No fixture holds a `PackageVerificationCode`, so write one: a package `urn:p` whose `verifiedUsing` holds `{"type":"PackageVerificationCode","algorithm":"sha1","hashValue":"<forty zeros>"}`, a `software_File` `urn:a` whose `verifiedUsing` holds a `sha1` Hash of `d6a770ba38583ed4bb4525bd96e50461655d2758`, and a `contains` relationship from `urn:p` to `urn:a`, in `in.json`. Run `node "$REPO/dist/cli.js" rehash in.json -o out.json; echo $?`. Standard error reads `Recomputed 1 package verification code, 1 changed, 0 skipped`, then 0. `out.json` holds `c79ef6c95079dc0db51179cf846e8ced0c3526bc`, which is what `printf d6a770ba38583ed4bb4525bd96e50461655d2758 | sha1sum` prints, and `in.json` still holds the zeros. `-o in.json` exits 1 with `The output path is the input file`. `node "$REPO/dist/cli.js" rehash --help` prints the usage of the subcommand.
+- **Examples.** Run `node scripts/gen-examples.mjs` from the repository root after a build. `git status --short examples` prints nothing.
 - **Offline page.** Run `grep -Eo '(src|href)="https?:[^"]*"' out.html | head`. It prints nothing.
 
-`test/cli.test.ts` and `test/page.test.ts` cover the same behavior in Node, including the port and Host rules. Run them with `node --import ./test/register-vue.mjs --test test/cli.test.ts test/page.test.ts`.
+`test/cli.test.ts` and `test/page.test.ts` cover the same behavior in Node, including the port and Host rules. `test/theme.test.ts` covers the themes, the icon, and the title, `test/verification-code.test.ts` covers `rehash`, and `test/examples.test.ts` covers the samples. Run them with `node --import ./test/register-vue.mjs --test test/cli.test.ts test/page.test.ts test/theme.test.ts test/verification-code.test.ts test/examples.test.ts`.
 
 ## Gotchas
 
@@ -52,4 +61,10 @@ Preconditions:
 - `--serve` keeps running until a signal. Stop the PID you started. Do not stop it by name: the user may have their own instance on port 4173, which is the default.
 - An unexpected exception also exits 3.
 - The number warning compares values, not spellings: `1.0`, `1.10`, and `1e2` raise nothing. A key that looks like an array index moves to the front of its object, and nothing warns about that; `docs/spec.md` lists it as a known loss.
+- `rehash` is a subcommand only as the first argument. `spdx3tohtml in.json rehash` reads two input files and exits 1.
+- `rehash` exits 0 when it skips a package. Read the warnings and the last line of standard error, not the exit code.
+- The default theme follows the light or dark setting of the browser. Every other theme has one scheme, so a check of a color of the default theme must fix the scheme of the browser.
+- A theme does not change the color of an edge, which names the relationship type.
+- `--icon` does not resize the image. A large image makes a large page.
+- `scripts/shoot-themes.mjs` writes the pictures of `docs/themes.md` into the repository. It is for a change of the interface, not for a proof: a proof keeps its screenshots in `VERIFY_DIR`.
 - `PIPESTATUS` is a feature of bash. In another shell read the exit code of the command some other way.
