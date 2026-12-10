@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { elementId, endpoints, graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { shownRows, tabRows } from '../src/model/tables.ts';
-import { graphElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupCard, typeFamily } from '../src/model/presentation.ts';
+import { graphElements, DEFAULT_EDGE_COLOR, detailElements, detailGraph, edgeColor, FAMILY_COLOR, legendEntries, nodeShape, nodeSize, popupCard, shortenId, typeFamily } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 
 describe('visibleGraph', () => {
@@ -354,6 +354,78 @@ describe('popupCard', () => {
       '@graph': [{ type: 'software_File', spdxId: 'f', verifiedUsing: [{ algorithm: 'sha1', hashValue: 'abc' }] }],
     })), 0);
     assert.equal(short?.core.find((field) => field.key === 'verifiedUsing')?.text, 'sha1: abc');
+  });
+});
+
+describe('the title of a card for an element without a name', () => {
+  const titleOf = (id: string): string | undefined => {
+    const doc = parseDocument(JSON.stringify({ '@context': 'c', '@graph': [{ type: 'software_File', spdxId: id }] }));
+    return popupCard(doc, 0)?.title;
+  };
+
+  it('shows an id of 28 characters or fewer whole', () => {
+    const exact = `urn:${'a'.repeat(24)}`;
+    assert.equal(exact.length, 28);
+    assert.equal(titleOf(exact), exact);
+    assert.equal(shortenId(exact), exact);
+    assert.equal(titleOf('urn:short'), 'urn:short');
+  });
+
+  it('shows a longer id as its first 12 characters, an ellipsis, and its last 8', () => {
+    const id = 'urn:spdx:0123456789abcdefghij-0123456789';
+    assert.equal(id.length > 28, true);
+    assert.equal(titleOf(id), 'urn:spdx:012…23456789');
+    assert.equal(shortenId(id), 'urn:spdx:012…23456789');
+    const onePast = `urn:${'a'.repeat(25)}`;
+    assert.equal(onePast.length, 29);
+    assert.equal(titleOf(onePast), `urn:aaaaaaaa…${'a'.repeat(8)}`);
+  });
+});
+
+describe('the lines of a card for the draft keys of SPDX 2', () => {
+  it('reads versionInfo, supplier, downloadLocation, copyrightText, checksums and externalIdentifiers when the SPDX 3 key is absent', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'Organization', name: 'Org', spdxId: 'org' },
+        {
+          type: 'software_Package',
+          name: 'old',
+          spdxId: 'old',
+          versionInfo: '2.0',
+          supplier: 'org',
+          downloadLocation: 'https://example.test/old',
+          copyrightText: 'Copyright Old',
+          checksums: [{ type: 'Hash', algorithm: 'sha1', hashValue: 'abc' }],
+          externalIdentifiers: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:old' }],
+        },
+      ],
+    }));
+    const card = popupCard(doc, 1);
+    assert.ok(card);
+    const text = (key: string): string | undefined => card.core.find((field) => field.key === key)?.text;
+    assert.equal(text('versionInfo'), '2.0');
+    assert.equal(text('supplier'), 'Org');
+    assert.equal(text('downloadLocation'), 'https://example.test/old');
+    assert.equal(text('copyrightText'), 'Copyright Old');
+    assert.equal(text('checksums'), 'sha1: abc');
+    assert.equal(text('externalIdentifiers'), 'cpe23: cpe:old');
+    assert.deepEqual(card.rest, []);
+  });
+
+  it('shows the SPDX 3 supplier and not the draft one when both are present', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'Organization', name: 'New', spdxId: 'new' },
+        { type: 'Organization', name: 'Draft', spdxId: 'draft' },
+        { type: 'software_Package', name: 'p', spdxId: 'p', suppliedBy: 'new', supplier: 'draft' },
+      ],
+    }));
+    const card = popupCard(doc, 2);
+    assert.ok(card);
+    assert.equal(card.core.find((field) => field.key === 'suppliedBy')?.text, 'New');
+    assert.equal(card.core.some((field) => field.key === 'supplier' && field.text === 'Draft'), false);
   });
 });
 

@@ -158,6 +158,27 @@ describe('undo and redo', () => {
     assert.equal(names().includes('etc/fstab'), false);
   });
 
+  it('keeps the last 100 steps and drops the oldest first', () => {
+    const { find, click, search } = page();
+    for (let step = 1; step <= 105; step += 1) search(`q${step}`);
+    const undo = find<HTMLButtonElement>('button[data-role="undo"]');
+    let undone = 0;
+    while (!undo.disabled && undone < 200) {
+      click('button[data-role="undo"]');
+      undone += 1;
+    }
+    assert.equal(undone, 100);
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, 'q5');
+    let redone = 0;
+    const redo = find<HTMLButtonElement>('button[data-role="redo"]');
+    while (!redo.disabled && redone < 200) {
+      click('button[data-role="redo"]');
+      redone += 1;
+    }
+    assert.equal(redone, 100);
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, 'q105');
+  });
+
   it('leaves Ctrl+Z to the browser while the focus is in a text field', () => {
     const { find, search, drawn, key } = page();
     search('fstab');
@@ -208,6 +229,16 @@ describe('view mode', () => {
     click('button[data-role="mode-edit"]');
     select(nodeOf('etc/fstab'));
     key('Delete');
+    assert.equal(names().includes('etc/fstab'), false);
+  });
+
+  it('deletes the selection with the Backspace key in Edit mode, and not while typing in a field', () => {
+    const { find, click, select, nodeOf, key, names } = page();
+    click('button[data-role="mode-edit"]');
+    select(nodeOf('etc/fstab'));
+    key('Backspace', {}, find('#inspector textarea[data-key="name"]'));
+    assert.equal(names().includes('etc/fstab'), true);
+    key('Backspace');
     assert.equal(names().includes('etc/fstab'), false);
   });
 });

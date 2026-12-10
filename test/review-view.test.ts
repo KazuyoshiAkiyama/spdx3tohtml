@@ -252,6 +252,42 @@ describe('inspector editing', () => {
     assert.equal(graphOf(page.mounted.getDocument())[2]?.['comment'], 'first\nsecond');
   });
 
+  it('offers no delete button for type, spdxId or @id, and one for the other properties', () => {
+    const page = open(source);
+    rowNamed(page, 'alpha').dispatchEvent(event(page.document, 'click', { bubbles: true }));
+    assert.equal(page.root.querySelector('#inspector button[data-key="name"]') !== null, true);
+    assert.equal(page.root.querySelector('#inspector button[data-key="suppliedBy"]') !== null, true);
+    assert.equal(page.root.querySelector('#inspector button[data-key="type"]') === null, true);
+    assert.equal(page.root.querySelector('#inspector button[data-key="spdxId"]') === null, true);
+    rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
+    assert.equal(page.root.querySelector('#inspector button[data-key="created"]') !== null, true);
+    assert.equal(page.root.querySelector('#inspector button[data-key="@id"]') === null, true);
+    assert.equal(page.root.querySelector('#inspector button[data-key="type"]') === null, true);
+  });
+
+  it('stores the value of the add-property form as a string, and as parsed JSON only when the JSON box is checked', () => {
+    const page = open(source);
+    rowNamed(page, 'alpha').dispatchEvent(event(page.document, 'click', { bubbles: true }));
+    const submit = (key: string, text: string, asJson: boolean): void => {
+      const form = find<HTMLFormElement>(page.root, '#inspector form.add-property');
+      find<HTMLInputElement>(form, 'input').value = key;
+      find<HTMLTextAreaElement>(form, 'textarea').value = text;
+      find<HTMLInputElement>(form, 'input[type="checkbox"]').checked = asJson;
+      form.dispatchEvent(event(page.document, 'submit', { cancelable: true }));
+    };
+    const stored = (key: string): unknown => graphOf(page.mounted.getDocument())[2]?.[key];
+    submit('plainNumber', '123', false);
+    assert.equal(stored('plainNumber'), '123');
+    submit('plainObject', '{"a":1}', false);
+    assert.equal(stored('plainObject'), '{"a":1}');
+    submit('jsonNumber', '123', true);
+    assert.equal(stored('jsonNumber'), 123);
+    submit('jsonObject', '{"a":[1,true]}', true);
+    assert.deepEqual(JSON.parse(JSON.stringify(stored('jsonObject'))), { a: [1, true] });
+    submit('jsonBad', '{nope', true);
+    assert.equal(stored('jsonBad'), undefined);
+  });
+
   it('keeps text typed into a field when Escape closes the card', () => {
     const page = open(source);
     page.selectNode(2, 'node');

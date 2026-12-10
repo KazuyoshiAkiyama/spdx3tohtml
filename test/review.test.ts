@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -316,6 +317,30 @@ describe('local server', () => {
     }
   });
 });
+
+describe('local server binding', () => {
+  it('accepts a connection on 127.0.0.1 and refuses one to another loopback address and to ::1', async () => {
+    const server = await startServer('<p>page</p>', 0);
+    try {
+      await reach('127.0.0.1', server.port);
+      await assert.rejects(reach('127.0.0.2', server.port));
+      await assert.rejects(reach('::1', server.port));
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+function reach(host: string, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const socket = connect({ host, port });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve();
+    });
+    socket.once('error', reject);
+  });
+}
 
 describe('identifiers', () => {
   it('creates an id where crypto.randomUUID is not available', () => {

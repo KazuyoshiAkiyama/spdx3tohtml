@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { relationshipTypeValues } from '../src/model/validate.ts';
@@ -767,6 +767,25 @@ describe('app source', () => {
       assert.equal(/\binsertAdjacentHTML\b/.test(text), false, file);
       assert.equal(/\bdocument\.write\b/.test(text), false, file);
     }
+  });
+});
+
+describe('module boundary', () => {
+  it('keeps src/model free of imports from src/app, sigma, tabulator-tables and vue', () => {
+    const appDir = repoPath('src', 'app');
+    const forbidden = /^(sigma|tabulator-tables|vue|@vue\/.*|vue\/.*)$/;
+    const specifier = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])([^'"\n]+)\1/g;
+    const offences: string[] = [];
+    for (const file of sourceFiles(repoPath('src', 'model'))) {
+      if (!file.endsWith('.ts')) continue;
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(specifier)) {
+        const target = match[2] ?? '';
+        const intoApp = target.startsWith('.') && (resolve(join(file, '..'), target) + '/').startsWith(`${appDir}/`);
+        if (intoApp || forbidden.test(target)) offences.push(`${file} imports ${target}`);
+      }
+    }
+    assert.deepEqual(offences, [], 'src/model must not import from src/app, sigma, tabulator-tables or vue. Move the code that needs them to src/app and let src/app call into src/model.');
   });
 });
 

@@ -9,6 +9,7 @@ import {
   parseDocument,
   serializeDocument,
 } from '../src/model/document.ts';
+import { setProperty } from '../src/model/edit.ts';
 import { isJsonObject } from '../src/model/json.ts';
 import { fixture } from './fixture.ts';
 
@@ -85,6 +86,19 @@ describe('parseDocument', () => {
     assert.throws(() => parseDocument('[]'), DocumentError);
     assert.throws(() => parseDocument('{"type":"software_Package"}'), DocumentError);
     assert.throws(() => parseDocument('{"@graph":[1]}'), DocumentError);
+  });
+
+  it('writes the other root keys back in input order, also a key placed before @context, and also after an edit', () => {
+    const source = '{"x-first":1,"@context":"c","note":{"b":1,"a":2},"@graph":[{"type":"Person","spdxId":"urn:p","name":"a"}],"x-last":[3]}';
+    const doc = parseDocument(source);
+    const written = JSON.parse(serializeDocument(doc)) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(written), ['x-first', '@context', 'note', '@graph', 'x-last']);
+    assert.deepEqual(Object.keys(written['note'] as object), ['b', 'a']);
+    const edited = setProperty(doc, 0, 'name', 'b');
+    const again = JSON.parse(serializeDocument(edited)) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(again), ['x-first', '@context', 'note', '@graph', 'x-last']);
+    assert.deepEqual(again['x-last'], [3]);
+    assert.equal((again['@graph'] as { name: string }[])[0]?.name, 'b');
   });
 
   it('treats only type values ending in Relationship as relationships', () => {

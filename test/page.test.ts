@@ -15,6 +15,17 @@ function pageFor(value: unknown): string {
 }
 
 describe('renderPage', () => {
+  it('writes U+2029 as the six characters backslash u 2 0 2 9', () => {
+    assert.equal(escapeJsonForScript('"a\u2029b"'), '"a\\u2029b"');
+    const html = pageFor({ '@graph': [{ name: 'a\u2029b' }] });
+    assert.equal(html.includes('\u2029'), false);
+    const data = html.match(/id="spdx-data">([\s\S]*?)<\/script>/);
+    assert.ok(data?.[1]);
+    assert.ok(data[1].includes('a\\u2029b'));
+    const parsed = JSON.parse(data[1]) as { '@graph': { name: string }[] };
+    assert.equal(parsed['@graph'][0]?.name, 'a\u2029b');
+  });
+
   it('escapes script terminators and line separators inside the data script', () => {
     const html = pageFor({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

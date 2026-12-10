@@ -169,6 +169,26 @@ describe('creating any class', () => {
   });
 });
 
+describe('connecting a vulnerability with an SSVC assessment', () => {
+  it('starts the created assessment with the decision type track', () => {
+    const { click, find, mounted, connect, nodeOf, view } = page();
+    click('button[data-role="mode-edit"]');
+    click('[data-role="palette-type"][data-type="security_Vulnerability"]');
+    const vulnerability = graphOf(mounted.getDocument()).length - 1;
+    connect().complete(vulnerability, nodeOf('base-files'), { x: 20, y: 20 });
+    const kind = find<HTMLSelectElement>('[data-role="connect-class"]');
+    const wanted = [...kind.options].find((option) => option.value === 'security_SsvcVulnAssessmentRelationship');
+    assert.ok(wanted);
+    wanted.selected = true;
+    kind.dispatchEvent(new view.Event('change'));
+    click('[data-role="connect-type"][data-type="hasAssessmentFor"]');
+    const added = graphOf(mounted.getDocument()).at(-1);
+    assert.equal(added?.['type'], 'security_SsvcVulnAssessmentRelationship');
+    assert.equal(added?.['security_decisionType'], 'track');
+    assert.deepEqual(validateDocument(mounted.getDocument()), []);
+  });
+});
+
 describe('connecting', () => {
   it('shows the handle for a selected element in Edit mode only', () => {
     const { sources, select, nodeOf, click } = page();

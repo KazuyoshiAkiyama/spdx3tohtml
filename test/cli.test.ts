@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
+import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
@@ -209,6 +210,111 @@ describe('startServer', () => {
     const first = await startServer('<p>one</p>', 0);
     await assert.rejects(startServer('<p>two</p>', first.port), /in use/);
     await first.close();
+  });
+});
+
+describe('serve routes', () => {
+  it('answers GET /index.html with the page and a non-GET request to / with 404', async () => {
+    const server = await startServer('<p>the page</p>', 0);
+    try {
+      const page = await fetch(new URL('/index.html', server.url));
+      assert.equal(page.status, 200);
+      assert.equal(await page.text(), '<p>the page</p>');
+      const posted = await fetch(server.url, { method: 'POST', body: 'x' });
+      assert.equal(posted.status, 404);
+      const headed = await fetch(server.url, { method: 'DELETE' });
+      assert.equal(headed.status, 404);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('run exit codes', () => {
+  async function invoke(argv: string[], cwd: string, stdin: string[] = []): Promise<{ code: number; out: string; err: string }> {
+    const io = streams();
+    const code = await run(argv, { stdin, stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false, signal: AbortSignal.abort() }, assets);
+    return { code, out: io.out(), err: io.err() };
+  }
+
+  const graphText = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] });
+
+  it('exits 3 with one line on stderr when the page cannot be written', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-nowrite-'));
+    await writeFile(join(cwd, 'doc.json'), graphText);
+    const result = await invoke(['doc.json', '-o', join('missing', 'doc.html')], cwd);
+    assert.equal(result.code, 3);
+    assert.equal(result.err.trimEnd().split('\n').length, 1);
+    assert.notEqual(result.err.trim(), '');
+  });
+
+  it('exits 3 with one line on stderr when rehash cannot write the output', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-nowrite-'));
+    await writeFile(join(cwd, 'doc.json'), graphText);
+    const result = await invoke(['rehash', 'doc.json', '-o', join('missing', 'out.json')], cwd);
+    assert.equal(result.code, 3);
+    assert.equal(result.err.trimEnd().split('\n').length, 1);
+    assert.notEqual(result.err.trim(), '');
+  });
+
+  it('exits 3 when --serve finds its port busy', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-busy-'));
+    await writeFile(join(cwd, 'doc.json'), graphText);
+    const holder = await startServer('<p>held</p>', 0);
+    try {
+      const result = await invoke(['doc.json', '--serve', '-p', String(holder.port)], cwd);
+      assert.equal(result.code, 3);
+      assert.notEqual(result.err.trim(), '');
+    } finally {
+      await holder.close();
+    }
+  });
+
+  it('names the output after the input with a .jsonld suffix replaced by .html', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-jsonld-'));
+    await writeFile(join(cwd, 'doc.jsonld'), graphText);
+    const result = await invoke(['doc.jsonld'], cwd);
+    assert.equal(result.code, 0);
+    assert.match(await readFile(join(cwd, 'doc.html'), 'utf8'), /urn:p/);
+    await assert.rejects(stat(join(cwd, 'doc.jsonld.html')));
+  });
+
+  it('exits 2 for a root that is not an object, an @graph that is not an array, and an @graph item that is not an object, each with its own line', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-shape-'));
+    const cases: [string, RegExp][] = [
+      ['[]', /root/i],
+      ['"text"', /root/i],
+      ['{"@graph":{}}', /@graph.*array/],
+      ['{"@graph":"x"}', /@graph.*array/],
+      ['{"@graph":[1]}', /@graph.*object/],
+      ['{"@graph":[{"type":"Person"},[]]}', /@graph.*object/],
+      ['{"@graph":[null]}', /@graph.*object/],
+    ];
+    for (const [text, line] of cases) {
+      const result = await invoke(['-o', '-'], cwd, [text]);
+      assert.equal(result.code, 2, text);
+      assert.equal(result.out, '', text);
+      assert.match(result.err, line, text);
+      assert.equal(result.err.trimEnd().split('\n').length, 1, text);
+    }
+  });
+
+  it('exits 1 when --serve is combined with -o -', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-serve-stdout-'));
+    const result = await invoke(['--serve', '-o', '-'], cwd, [graphText]);
+    assert.equal(result.code, 1);
+    assert.equal(result.out, '');
+    assert.notEqual(result.err.trim(), '');
+  });
+});
+
+describe('parseCli', () => {
+  it('serves on port 4173 unless -p says otherwise', () => {
+    const fallback = parseCli(['doc.json', '--serve']);
+    assert.equal(fallback.kind, 'convert');
+    assert.equal(fallback.kind === 'convert' && fallback.port, 4173);
+    const chosen = parseCli(['doc.json', '--serve', '-p', '8080']);
+    assert.equal(chosen.kind === 'convert' && chosen.port, 8080);
   });
 });
 

@@ -18,7 +18,7 @@ interface Picked {
   written: string | null;
 }
 
-function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null) {
+function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml') {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -44,7 +44,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const mounted = mount({
     root,
     document: parseDocument(SOURCE),
-    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    parts: { title, css: '', js: '' },
     searchDelay: 0,
     confirm: () => false,
     host,
@@ -223,6 +223,48 @@ describe('saving an edited document', () => {
     assert.equal(saved?.['creationInfo'], byId(graph, 'urn:doc.edited')?.['creationInfo']);
     assert.notEqual(saved?.['creationInfo'], '_:info');
     assert.equal(byId(graph, 'urn:p')?.['creationInfo'], '_:info');
+  });
+});
+
+describe('the name of a download', () => {
+  function namesFor(title: string): string[] {
+    const page = open('/work/report.html', 'file:', undefined, title);
+    const create = URL.createObjectURL;
+    URL.createObjectURL = (): string => 'blob:test';
+    const seen = downloads(globalThis.document);
+    try {
+      page.click('header button[data-role="save-json"]');
+      page.click('header button[data-role="save-html"]');
+      return seen.names.map((name) => decodeURIComponent(name));
+    } finally {
+      URL.createObjectURL = create;
+      seen.restore();
+    }
+  }
+
+  it('turns each run of disallowed characters in the title into one hyphen', () => {
+    assert.deepEqual(namesFor('My  Report: v1/2'), ['My-Report-v1-2.json', 'My-Report-v1-2.html']);
+    assert.deepEqual(namesFor('a.b_c-d'), ['a.b_c-d.json', 'a.b_c-d.html']);
+    assert.deepEqual(namesFor('レポート 2026'), ['レポート-2026.json', 'レポート-2026.html']);
+  });
+
+  it('strips a leading or trailing hyphen or dot', () => {
+    assert.deepEqual(namesFor('..-name-..'), ['name.json', 'name.html']);
+    assert.deepEqual(namesFor('  name  '), ['name.json', 'name.html']);
+    assert.deepEqual(namesFor('a. b'), ['a.-b.json', 'a.-b.html']);
+  });
+
+  it('cuts the name to 80 characters', () => {
+    const stem = 'a'.repeat(80);
+    assert.deepEqual(namesFor('a'.repeat(100)), [`${stem}.json`, `${stem}.html`]);
+    const exact = 'b'.repeat(80);
+    assert.deepEqual(namesFor(exact), [`${exact}.json`, `${exact}.html`]);
+  });
+
+  it('falls back to spdx3tohtml when nothing is left', () => {
+    assert.deepEqual(namesFor('***'), ['spdx3tohtml.json', 'spdx3tohtml.html']);
+    assert.deepEqual(namesFor(''), ['spdx3tohtml.json', 'spdx3tohtml.html']);
+    assert.deepEqual(namesFor('-.-'), ['spdx3tohtml.json', 'spdx3tohtml.html']);
   });
 });
 

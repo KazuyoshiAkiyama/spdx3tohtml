@@ -234,6 +234,23 @@ describe('import on a reference to an element of another document', () => {
     assert.equal(find(second, 'urn:doc'), find(listed, 'urn:doc'));
   });
 
+  it('never changes the namespaceMap or the @context', () => {
+    const context = ['https://spdx.org/rdf/3.0.1/spdx-context.jsonld', { ex: 'https://example.org/ns#' }];
+    const namespaceMap = [{ type: 'NamespaceMap', prefix: 'ex', namespace: 'https://example.org/ns#' }];
+    const doc = parseDocument(JSON.stringify({
+      '@context': context,
+      '@graph': [INFO, ANN, { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', rootElement: ['urn:a'], namespaceMap }, A, B],
+    }));
+    const next = setProperty(doc, at(doc, 'urn:a'), 'suppliedBy', 'https://other.example/spdx#agent');
+    assert.deepEqual(plain(find(next, 'urn:doc')['import']), [{ type: 'ExternalMap', externalSpdxId: 'https://other.example/spdx#agent' }]);
+    assert.deepEqual(plain(find(next, 'urn:doc')['namespaceMap']), namespaceMap);
+    assert.deepEqual(plain(next.root['@context']), context);
+    const created = createRelationship(next, { from: 'urn:a', to: ['urn:ext:lib'], relationshipType: 'dependsOn' }, counter('urn:rel'));
+    assert.equal(find(created, 'urn:doc')['import'] !== undefined, true);
+    assert.deepEqual(plain(find(created, 'urn:doc')['namespaceMap']), namespaceMap);
+    assert.deepEqual(plain(created.root['@context']), context);
+  });
+
   it('gets no map for a placeholder, a blank node, an individual, an element of the graph, or an empty text', () => {
     const doc = base();
     const inside = ['urn:spdx:spdx3tohtml:todo', 'urn:spdx:spdx3tohtml:todo:2', '_:b0', 'NoAssertionElement', 'NoneElement', 'SpdxOrganization', 'https://spdx.org/rdf/3.0.1/terms/Core/NoneElement', 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense', 'urn:ann', '', ' '];

@@ -127,6 +127,16 @@ describe('the copy of an edited document that a save writes', () => {
     assert.equal(find(plain.document, '_:spdx3tohtmlCreationInfo')['specVersion'], '3.0.1');
   });
 
+  it('counts an element whose identifier was rewritten in the page as created and points it at the new CreationInfo', () => {
+    const renamed = edit(initial, 'urn:p', 'spdxId', 'urn:p-renamed');
+    assert.equal(find(renamed, 'urn:p-renamed')['creationInfo'], '_:info');
+    const stamp = stampEdited(initial, renamed, INPUT);
+    assert.ok(stamp);
+    assert.equal(find(stamp.document, 'urn:p-renamed')['creationInfo'], '_:spdx3tohtmlCreationInfo');
+    assert.equal(find(stamp.document, 'urn:ann')['creationInfo'], '_:info');
+    assert.equal(find(stamp.document, 'urn:note')['creationInfo'], '_:info');
+  });
+
   it('changes no verifiedUsing, of the SpdxDocument or of a package, and tells whether the document holds one', () => {
     const stamp = stampEdited(initial, edited, INPUT);
     assert.ok(stamp);

@@ -1040,8 +1040,8 @@ describe('column filters', () => {
     ],
   });
 
-  function openFiltered() {
-    const page = open(FILTERED);
+  function openFiltered(source: string = FILTERED) {
+    const page = open(source);
     const { root, find, fire } = page;
     const funnel = (column: string): HTMLElement => find(`thead button[data-role="column-filter"][data-filter-column="${column}"]`);
     const popup = (): HTMLElement | null => root.querySelector<HTMLElement>('[data-role="filter-popup"]');
@@ -1130,6 +1130,35 @@ describe('column filters', () => {
     assert.deepEqual(names(), []);
   });
 
+  it('lists at most 300 values of a column, says how many more there are, and narrows the list by text', () => {
+    const many = JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': Array.from({ length: 305 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `pkg-${String(at).padStart(3, '0')}` })),
+    });
+    const { funnel, values, fire, find, root } = openFiltered(many);
+    fire(funnel('name'), 'click');
+    assert.equal(values().length, 300);
+    assert.equal(root.querySelectorAll('[data-role="filter-values"] li').length, 300);
+    assert.match(find('[data-role="filter-more"]').textContent ?? '', /5/);
+    const text = find<HTMLInputElement>('input[data-role="filter-contains"]');
+    text.value = 'pkg-12';
+    fire(text, 'input');
+    const narrowed = values();
+    assert.equal(narrowed.length, 10);
+    assert.equal(narrowed.every((value) => value.startsWith('pkg-12')), true);
+  });
+
+  it('lists every value of a column that has 300 or fewer, with no note about more', () => {
+    const few = JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': Array.from({ length: 300 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `pkg-${String(at).padStart(3, '0')}` })),
+    });
+    const { funnel, values, fire, root } = openFiltered(few);
+    fire(funnel('name'), 'click');
+    assert.equal(values().length, 300);
+    assert.equal(root.querySelector('[data-role="filter-more"]'), null);
+  });
+
   it('keeps the filters of each tab apart', () => {
     const { funnel, check, apply, names, tab, fire } = openFiltered();
     fire(funnel('purpose'), 'click');
@@ -1162,6 +1191,7 @@ describe('editing a cell in place', () => {
   const stored = (page: Page, at: number, key: string): unknown => graphOf(page.mounted.getDocument())[at]?.[key];
   const editorIn = (holder: HTMLElement): HTMLInputElement | null => holder.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
   const begin = (page: Page, name: string, column: string): HTMLInputElement => {
+    page.fire(page.cell(name, column), 'click');
     page.fire(page.cell(name, column), 'click');
     page.fire(page.cell(name, column), 'dblclick');
     const input = editorIn(page.cell(name, column));
