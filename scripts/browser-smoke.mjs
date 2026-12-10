@@ -561,6 +561,21 @@ async function tablePage(page, name, shotPrefix) {
   await page.click('[data-role="page-graph"]');
 }
 
+const WINDOW_LOWER_THAN_CARD = 420;
+
+function hitWhenMovedOverLegend(handle) {
+  const legend = document.querySelector('.legend-host').getBoundingClientRect();
+  const stage = handle.offsetParent.getBoundingClientRect();
+  const { left, top } = handle.style;
+  handle.style.left = `${legend.left - stage.left + 4}px`;
+  handle.style.top = `${legend.top - stage.top + 4}px`;
+  const box = handle.getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  handle.style.left = left;
+  handle.style.top = top;
+  return hit === handle;
+}
+
 // Opens the property card of a node and checks what the user sees of it:
 // the card lies inside the graph stage and over everything under it, the
 // legend included, a long value is cut to one line until it takes the focus,
@@ -595,9 +610,8 @@ async function card(page, name, shotPrefix) {
     fail('no click on a node opened its property card');
     return;
   }
-  // A short window leaves the stage lower than the card, so the card has to scroll.
   const size = page.viewportSize();
-  await page.setViewportSize({ width: size.width, height: 420 });
+  await page.setViewportSize({ width: size.width, height: WINDOW_LOWER_THAN_CARD });
   await page.waitForTimeout(300);
   const facts = await page.evaluate(() => {
     const popup = document.querySelector('[data-role="graph-popup"]');
@@ -629,6 +643,7 @@ async function card(page, name, shotPrefix) {
   if (!facts.onTop) fail('the graph covers the property card');
   if (!facts.aboveLegend) fail('the legend covers the property card');
   if (!facts.titleInk) fail('the title of the property card is not in the ink color of the card');
+  if (!facts.onTop || !facts.aboveLegend) return;
   if (clipped === null) fail('no property card held a value longer than its line');
   else {
     const value = popup.locator('dd').nth(clipped);
@@ -643,25 +658,12 @@ async function card(page, name, shotPrefix) {
     if (!resting.ellipsis) fail('a long value of the property card is cut without an ellipsis');
     if (focused.height <= resting.height) fail('a long value of the property card did not open to its full text on focus');
   }
+  await page.click('[data-role="popup-close"]');
   await page.click('[data-role="mode-edit"]');
-  // On a narrow screen the card stays open in Edit, over the handle.
-  if ((await popup.count()) > 0) await page.click('[data-role="popup-close"]');
   const handle = page.locator('[data-role="connect-handle"]');
   if (!(await handle.isVisible())) fail('the selected node shows no connect handle in Edit');
   else {
-    // The handle follows its node, so the check moves it over the legend and back.
-    const reached = await handle.evaluate((element) => {
-      const legend = document.querySelector('.legend-host').getBoundingClientRect();
-      const stage = element.offsetParent.getBoundingClientRect();
-      const { left, top } = element.style;
-      element.style.left = `${legend.left - stage.left + 4}px`;
-      element.style.top = `${legend.top - stage.top + 4}px`;
-      const box = element.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      element.style.left = left;
-      element.style.top = top;
-      return hit === element;
-    });
+    const reached = await handle.evaluate(hitWhenMovedOverLegend);
     console.log(name, 'connect handle over the legend:', reached);
     if (!reached) fail('the legend covers the connect handle');
   }
