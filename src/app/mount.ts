@@ -1,7 +1,8 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
-import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, isRelatable, isRelationship, refIds, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
+import { isKindOf } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
@@ -28,7 +29,7 @@ import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
-import { buildCascadeDialog, type CascadeDialog } from './delete-dialog.ts';
+import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { TOOL_VERSION } from './version.ts';
@@ -210,6 +211,7 @@ export function mount(options: MountOptions): Mounted {
   const host: SaveHost = { ...browserHost(window), ...options.host };
   let savedDialog: SavedDialog | null = null;
   let cascadeDialog: CascadeDialog | null = null;
+  let rootDialog: RootDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const attach = options.attachGraph;
@@ -880,6 +882,7 @@ export function mount(options: MountOptions): Mounted {
     savedDialog?.apply();
     bulkDialog?.apply();
     cascadeDialog?.apply();
+    rootDialog?.apply();
   }
 
   // The line above the graph: what is drawn, and what matches the filter.
@@ -1102,13 +1105,46 @@ export function mount(options: MountOptions): Mounted {
   function removeNow(index: number, name: string, withReferrers: boolean): void {
     const result = removeElementCascade(state.doc, index, withReferrers);
     edited(result.document);
-    state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers };
+    state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length };
     state.selected = null;
     state.picked = [];
     state.externalId = null;
     state.popup = false;
     dropTrail();
     render();
+    askRoots(result.rootless);
+  }
+
+  // Asks for the new roots of each collection that the delete left without
+  // one, one collection after another. A chosen root is a step of the
+  // history of its own, after the step of the delete.
+  function askRoots(rootless: readonly number[]): void {
+    const [index, ...rest] = rootless;
+    if (index === undefined) return;
+    const asked = state.doc;
+    const collection = graphOf(asked)[index];
+    const candidates = collection ? rootCandidates(asked, collection) : [];
+    if (!collection || candidates.length === 0 || !rootDialog) {
+      askRoots(rest);
+      return;
+    }
+    const name = nodeLabel(collection);
+    // The places of the collections hold while only root elements are set.
+    let current = asked;
+    rootDialog.ask({
+      name,
+      candidates,
+      answer(ids) {
+        if (state.doc !== asked) return;
+        edited(setProperty(asked, index, 'rootElement', [...ids]));
+        state.report = { kind: 'rooted', name, count: ids.length };
+        current = state.doc;
+        render();
+      },
+      done() {
+        if (state.doc === current) askRoots(rest);
+      },
+    });
   }
 
   function emptyReason(elements: GraphElements): EmptyReason | null {
@@ -1353,11 +1389,12 @@ export function mount(options: MountOptions): Mounted {
     });
     savedDialog = buildSavedDialog(doc, lang);
     cascadeDialog = buildCascadeDialog(doc, lang);
-    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog, savedDialog.dialog, cascadeDialog.dialog);
+    rootDialog = buildRootDialog(doc, lang);
+    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog, savedDialog.dialog, cascadeDialog.dialog, rootDialog.dialog);
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || cascadeDialog?.dialog.open;
+      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || cascadeDialog?.dialog.open || rootDialog?.dialog.open;
       // Ctrl+S is Save as, in the place of the save of the browser, which
       // would write the page without the edits.
       if (command && key === 's') {
@@ -1779,20 +1816,41 @@ function renderLegend(
 
 type Report =
   | { kind: 'bulk'; created: number; skipped: number }
-  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number }
+  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
+  | { kind: 'rooted'; name: string; count: number }
   | { kind: 'connected'; type: string; from: string; to: string };
 
 function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
   if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
+  if (report.kind === 'rooted') return text(lang, 'rooted', { name: report.name, count: report.count });
   const parts = [text(lang, 'deleted', { name: report.name })];
   const { removed, changed, properties, listed } = report.impact;
   if (report.referrers > 0) parts.push(text(lang, 'deletedReferrers', { referrers: report.referrers }));
   if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
   if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
   if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
+  if (report.rootless > 0) parts.push(text(lang, 'deletedRootless', { rootless: report.rootless }));
   return parts.join(' ');
+}
+
+// The members of a collection that can be its root, in the order of its
+// `element` list. The model does not let an SpdxDocument be a root.
+function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
+  const found = documentIndex(doc);
+  const candidates: RootCandidate[] = [];
+  for (const id of new Set(refIds(collection['element']))) {
+    const place = found.byId.get(id)?.[0];
+    const member = place === undefined ? undefined : found.graph[place];
+    if (!member) {
+      candidates.push({ id, type: '', name: id });
+      continue;
+    }
+    const type = primaryType(member);
+    if (!isKindOf(type, 'SpdxDocument')) candidates.push({ id, type, name: nodeLabel(member) });
+  }
+  return candidates;
 }
 
 function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {

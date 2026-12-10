@@ -1,4 +1,4 @@
-import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
+import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, refIds, withGraph, type SpdxDocument } from './document.ts';
 import { requiredSkeleton } from './catalog.ts';
 import { isKindOf, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
@@ -120,19 +120,31 @@ export interface DeleteResult {
   // How many objects were removed because a property of theirs named a
   // removed object: none unless the delete was asked to take them.
   referrers: number;
+  // The collections, by their place in the graph that is left, whose
+  // `rootElement` the delete emptied while their `element` still lists
+  // members. No root is put in: which member is the root is not known.
+  rootless: number[];
 }
 
 // Removes one object and what hangs on it. With `withReferrers`, every
 // object of deleteReferrers goes too, and what hangs on each of them.
 export function removeElementCascade(doc: SpdxDocument, index: number, withReferrers = false): DeleteResult {
   const graph = graphOf(doc);
-  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0 };
+  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0, rootless: [] };
   const plan = planDelete(doc, index, withReferrers);
-  const next = graph.flatMap((obj, position) => {
-    if (plan.drop.has(position)) return [];
-    return [plan.rewrite.get(position) ?? obj];
+  const next: JsonObject[] = [];
+  const rootless: number[] = [];
+  graph.forEach((obj, position) => {
+    if (plan.drop.has(position)) return;
+    const rewritten = plan.rewrite.get(position);
+    if (rewritten && lostRoots(obj, rewritten)) rootless.push(next.length);
+    next.push(rewritten ?? obj);
   });
-  return { document: withGraph(doc, next), impact: plan.impact, referrers: plan.named.size };
+  return { document: withGraph(doc, next), impact: plan.impact, referrers: plan.named.size, rootless };
+}
+
+function lostRoots(before: JsonObject, after: JsonObject): boolean {
+  return refIds(before['rootElement']).length > 0 && refIds(after['rootElement']).length === 0 && refIds(after['element']).length > 0;
 }
 
 function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): DeletePlan {

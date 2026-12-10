@@ -74,6 +74,20 @@ describe('model conformance check', () => {
     assert.deepEqual(issues.filter((issue) => issue.graphIndex === 3).map((issue) => issue.key), ['security_publishedTime']);
   });
 
+  it('reports a collection that lists elements and names no root', () => {
+    const collection = (more: JsonObject): JsonObject => ({ type: 'software_Sbom', spdxId: 'urn:t:sbom', creationInfo: '_:info', ...more });
+    const issuesOf = (more: JsonObject) => checkModelConformance(documentOf([INFO, ANN, collection(more)]));
+    const missing = [{ graphIndex: 2, id: 'urn:t:sbom', cls: 'software_Sbom', key: 'rootElement', count: 0, minCount: 1 }];
+    assert.deepEqual(issuesOf({ element: ['urn:t:ann'], rootElement: [] }), missing);
+    assert.deepEqual(issuesOf({ element: ['urn:t:ann'] }), missing);
+    assert.deepEqual(issuesOf({ element: ['urn:t:ann'], rootElement: ['urn:t:ann'] }), []);
+    // A collection that lists no element needs no root.
+    assert.deepEqual(issuesOf({ element: [], rootElement: [] }), []);
+    assert.deepEqual(issuesOf({}), []);
+    // The rule is of a collection: another class with the keys is left alone.
+    assert.deepEqual(checkModelConformance(documentOf([INFO, { ...ANN, element: ['urn:t:ann'] }])), []);
+  });
+
   it('checks an element written inline and points at the object that encloses it', () => {
     const doc = documentOf([
       INFO,
@@ -103,6 +117,7 @@ describe('model conformance check', () => {
     ]);
     assert.deepEqual(checkModelConformance(doc), [
       { graphIndex: 2, id: 'urn:t:inline-pkg', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
+      { graphIndex: 3, id: 'urn:t:bom', cls: 'Bom', key: 'rootElement', count: 0, minCount: 1 },
       { graphIndex: 3, id: 'urn:t:inline-file', cls: 'software_File', key: 'name', count: 0, minCount: 1 },
       { graphIndex: 3, id: 'urn:t:deep', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
     ]);

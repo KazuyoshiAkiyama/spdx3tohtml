@@ -1,4 +1,4 @@
-import { primaryType } from './classify.ts';
+import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, type SpdxDocument } from './document.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { MODEL_CARDINALITY_UPDATES } from './model-cardinality.generated.ts';
@@ -116,6 +116,11 @@ export function objectModelIssues(obj: JsonObject, graphIndex: number): ModelIss
       minCount: bound.minCount,
       ...(bound.maxCount === undefined ? {} : { maxCount: bound.maxCount }),
     });
+  }
+  // A collection that lists elements names at least one of them as a root.
+  // The model states this in words and gives rootElement no minimum.
+  if (isKindOf(cls, 'ElementCollection') && parents.has(cls) && countOf(obj['element']) > 0 && countOf(obj['rootElement']) === 0) {
+    issues.push({ graphIndex, id: elementId(obj), cls, key: 'rootElement', count: 0, minCount: 1 });
   }
   return issues;
 }

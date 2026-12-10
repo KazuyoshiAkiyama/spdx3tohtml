@@ -129,6 +129,24 @@ describe('the element and rootElement lists on a delete', () => {
     assert.deepEqual(plain(find(doc, 'urn:sbom')['rootElement']), ['urn:a']);
   });
 
+  it('report the collections that the delete leaves with members and no root, by their place in the new graph', () => {
+    const doc = listed();
+    // The Sbom loses its one root and keeps a member. The bundle keeps a root.
+    const first = removeElementCascade(doc, at(doc, 'urn:a'));
+    assert.deepEqual(first.rootless, [at(first.document, 'urn:sbom')]);
+    assert.deepEqual(plain(find(first.document, 'urn:sbom')['rootElement']), []);
+    // A collection that loses its last member with its root is not asked about.
+    const second = removeElementCascade(first.document, at(first.document, 'urn:b'));
+    assert.deepEqual(plain(find(second.document, 'urn:bundle')['element']), []);
+    assert.deepEqual(second.rootless, []);
+    // A root list that was empty before the delete is not reported again.
+    const again = removeElementCascade(first.document, at(first.document, 'urn:ann'));
+    assert.deepEqual(again.rootless, []);
+    // The place counts the objects that are left, not the ones that were there.
+    const late = documentOf([A, B, { type: 'Bundle', spdxId: 'urn:bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a'] }]);
+    assert.deepEqual(removeElementCascade(late, 0).rootless, [1]);
+  });
+
   it('lose a relationship that goes with the removed element', () => {
     const doc = documentOf([
       { type: 'SpdxDocument', spdxId: 'urn:doc', element: ['urn:a', 'urn:b', 'urn:r'], rootElement: ['urn:a'] },
