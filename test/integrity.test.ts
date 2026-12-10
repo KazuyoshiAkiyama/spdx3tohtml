@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
-import { assignRelationships, createElement, createRelationship, deleteImpact, removeElementCascade } from '../src/model/edit.ts';
+import { assignRelationships, createElement, createRelationship, deleteImpact, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { stampEdited } from '../src/model/stamp.ts';
+import { validateDocument } from '../src/model/validate.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -205,5 +206,87 @@ describe('profileConformance on a creation', () => {
     // A document without an SpdxDocument has no declaration to keep up.
     const bare = createElement(documentOf([A]), { type: 'security_Vulnerability' }, counter('urn:new'));
     assert.equal(serializeDocument(bare).includes('profileConformance'), false);
+  });
+});
+
+describe('import on a reference to an element of another document', () => {
+  const MAP = { type: 'ExternalMap', externalSpdxId: 'urn:ext:known', locationHint: 'https://example.org/known.spdx.json' };
+  const base = (more: Obj = {}): SpdxDocument =>
+    documentOf([INFO, ANN, { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', rootElement: ['urn:a'], ...more }, A, B]);
+
+  it('gets an ExternalMap with externalSpdxId alone, in a list that is made when the document has none', () => {
+    const doc = base();
+    const next = setProperty(doc, at(doc, 'urn:a'), 'suppliedBy', 'urn:ext:agent');
+    assert.equal(find(next, 'urn:a')['suppliedBy'], 'urn:ext:agent');
+    assert.deepEqual(plain(find(next, 'urn:doc')['import']), [{ type: 'ExternalMap', externalSpdxId: 'urn:ext:agent' }]);
+    assert.deepEqual(Object.keys(find(next, 'urn:doc')), ['type', 'spdxId', 'creationInfo', 'rootElement', 'import']);
+    assert.deepEqual(validateDocument(next), validateDocument(doc));
+  });
+
+  it('gets one map for each new identifier of a list, and none for one that it maps already', () => {
+    const doc = base({ import: [MAP] });
+    const listed = setProperty(doc, at(doc, 'urn:a'), 'originatedBy', ['urn:ann', 'urn:ext:known', 'urn:ext:one', 'urn:ext:one', 'urn:ext:two']);
+    assert.deepEqual(plain(find(listed, 'urn:doc')['import']), [MAP, { type: 'ExternalMap', externalSpdxId: 'urn:ext:one' }, { type: 'ExternalMap', externalSpdxId: 'urn:ext:two' }]);
+    // An identifier that the property named before the edit brings nothing in.
+    const cleared = setProperty(listed, at(listed, 'urn:doc'), 'import', []);
+    const again = setProperty(cleared, at(cleared, 'urn:a'), 'originatedBy', ['urn:ext:one', 'urn:ext:three']);
+    assert.deepEqual(plain(find(again, 'urn:doc')['import']), [{ type: 'ExternalMap', externalSpdxId: 'urn:ext:three' }]);
+    // The same reference from a second object is mapped once.
+    const second = setProperty(listed, at(listed, 'urn:b'), 'suppliedBy', 'urn:ext:one');
+    assert.equal(find(second, 'urn:doc'), find(listed, 'urn:doc'));
+  });
+
+  it('gets no map for a placeholder, a blank node, an individual, an element of the graph, or an empty text', () => {
+    const doc = base();
+    const inside = ['urn:spdx:spdx3tohtml:todo', 'urn:spdx:spdx3tohtml:todo:2', '_:b0', 'NoAssertionElement', 'NoneElement', 'SpdxOrganization', 'https://spdx.org/rdf/3.0.1/terms/Core/NoneElement', 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense', 'urn:ann', '', ' '];
+    const next = setProperty(doc, at(doc, 'urn:a'), 'originatedBy', inside);
+    assert.equal(Object.hasOwn(find(next, 'urn:doc'), 'import'), false);
+    const license = setProperty(doc, at(doc, 'urn:doc'), 'dataLicense', 'expandedlicensing_NoAssertionLicense');
+    assert.equal(Object.hasOwn(find(license, 'urn:doc'), 'import'), false);
+    // An element that is written inline inside another object is defined in the document.
+    const inline = documentOf([{ type: 'SpdxDocument', spdxId: 'urn:doc' }, { ...A, suppliedBy: { type: 'Person', spdxId: 'urn:inline', name: 'In' } }, B]);
+    const named = setProperty(inline, 2, 'suppliedBy', 'urn:inline');
+    assert.equal(Object.hasOwn(find(named, 'urn:doc'), 'import'), false);
+  });
+
+  it('gets no map for a property that is not a reference, or for an element that is written inline', () => {
+    const doc = base();
+    for (const key of ['name', 'comment', 'spdxId', 'creationInfo', 'software_packageUrl']) {
+      const next = setProperty(doc, at(doc, 'urn:a'), key, 'urn:ext:text');
+      assert.equal(Object.hasOwn(find(next, 'urn:doc') ?? {}, 'import'), false, key);
+    }
+    const inline = setProperty(doc, at(doc, 'urn:a'), 'suppliedBy', { type: 'Person', spdxId: 'urn:ext:inline', name: 'In' });
+    assert.equal(Object.hasOwn(find(inline, 'urn:doc'), 'import'), false);
+  });
+
+  it('gets a map for an end of a relationship, on an edit and on a creation', () => {
+    const doc = base();
+    const created = createRelationship(doc, { from: 'urn:a', to: ['urn:b', 'urn:ext:lib'], relationshipType: 'dependsOn' }, counter('urn:rel'));
+    assert.deepEqual(plain(find(created, 'urn:doc')['import']), [{ type: 'ExternalMap', externalSpdxId: 'urn:ext:lib' }]);
+    const edited = setProperty(created, at(created, 'urn:rel1'), 'from', 'urn:ext:app');
+    assert.deepEqual(tail(find(edited, 'urn:doc')['import'], 1), [{ type: 'ExternalMap', externalSpdxId: 'urn:ext:app' }]);
+    const related = assignRelationships(doc, { selected: [at(doc, 'urn:a')], target: at(doc, 'urn:b'), relationshipType: 'dependsOn', direction: 'out' }, counter('urn:rel'));
+    assert.equal(Object.hasOwn(find(related.document, 'urn:doc'), 'import'), false);
+  });
+
+  it('gets no map from the placeholders of a created element', () => {
+    const doc = base();
+    const note = createElement(doc, { type: 'Annotation' }, counter('urn:new'));
+    assert.equal(find(note, 'urn:new1')['subject'], 'NoAssertionElement');
+    assert.equal(Object.hasOwn(find(note, 'urn:doc'), 'import'), false);
+    const snippet = createElement(doc, { type: 'software_Snippet' }, counter('urn:new'));
+    assert.equal(find(snippet, 'urn:new1')['software_snippetFromFile'], 'urn:spdx:spdx3tohtml:todo');
+    assert.equal(Object.hasOwn(find(snippet, 'urn:doc'), 'import'), false);
+    const about = createElement(doc, { type: 'Annotation', about: at(doc, 'urn:a') }, counter('urn:new'));
+    assert.equal(find(about, 'urn:new1')['subject'], 'urn:a');
+    assert.equal(Object.hasOwn(find(about, 'urn:doc'), 'import'), false);
+  });
+
+  it('is left alone where the document has no SpdxDocument or keeps something else under import', () => {
+    const bare = documentOf([A]);
+    assert.equal(serializeDocument(setProperty(bare, 0, 'suppliedBy', 'urn:ext:agent')).includes('ExternalMap'), false);
+    const odd = base({ import: 'urn:odd' });
+    const next = setProperty(odd, at(odd, 'urn:a'), 'suppliedBy', 'urn:ext:agent');
+    assert.equal(find(next, 'urn:doc')['import'], 'urn:odd');
   });
 });

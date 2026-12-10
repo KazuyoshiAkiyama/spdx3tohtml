@@ -2,7 +2,7 @@ import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationsh
 import { requiredSkeleton } from './catalog.ts';
 import { isKindOf, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
-import { declareProfiles, listInDocument, MEMBER_KEYS, withKey, withoutMember } from './integrity.ts';
+import { declareProfiles, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
 export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
@@ -42,7 +42,10 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   if (!replaced) next[key] = cloneJson(value);
   const copied = graph.slice();
   copied[index] = next;
-  return withGraph(doc, copied);
+  // A reference that the edit brings in may name an element of another document.
+  const before = referenceIds(key, current[key]);
+  const arisen = referenceIds(key, value).filter((id) => !before.includes(id));
+  return mapExternal(withGraph(doc, copied), arisen);
 }
 
 export function removeProperty(doc: SpdxDocument, index: number, key: string): SpdxDocument {
@@ -311,7 +314,8 @@ export function assignRelationships(
 // are in the graph.
 function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
   const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
-  return declareProfiles(listInDocument(doc, ids), objects);
+  const referred = objects.flatMap((obj) => Object.keys(obj).flatMap((key) => referenceIds(key, obj[key])));
+  return mapExternal(declareProfiles(listInDocument(doc, ids), objects), referred);
 }
 
 function pairKey(from: string, to: string): string {
