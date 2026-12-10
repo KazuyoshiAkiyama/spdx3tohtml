@@ -21,6 +21,8 @@ export const ICON = {
   // Two elements with the relationship between them drawn as a node.
   pure: `${ring(4.5, 12, 2.5)}${ring(19.5, 12, 2.5)}M12 8.5l3.5 3.5-3.5 3.5-3.5-3.5zM7 12h1.5M15.5 12H17`,
   funnel: 'M4 5h16l-6.2 7.5V19l-3.6-2v-4.5z',
+  // A chevron that points down: the panel folds toward the bottom edge.
+  fold: 'M6 9l6 6 6-6',
 } as const;
 
 export type IconName = keyof typeof ICON;

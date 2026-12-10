@@ -312,6 +312,70 @@ describe('headings and the column picker', () => {
   });
 });
 
+describe('folding the details panel', () => {
+  it('folds to a bar that names the selection, stays folded on a selection, and opens from the bar', () => {
+    const { root, find, click, row, fire, inspected } = open();
+    const shell = find('.shell');
+    const toggle = find('button[data-role="side-collapse"]');
+    const label = (): string | null => find('[data-role="side-label"]').textContent;
+    assert.equal(find('#side').firstElementChild?.getAttribute('data-role'), 'side-bar');
+    assert.equal(shell.getAttribute('data-collapsed'), 'off');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(toggle.getAttribute('aria-label'), 'Collapse the details panel');
+    assert.equal(label(), 'No object is selected');
+    click('button[data-role="side-collapse"]');
+    assert.equal(shell.getAttribute('data-collapsed'), 'on');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(toggle.getAttribute('aria-label'), 'Expand the details panel');
+    fire(row('library'), 'click');
+    assert.equal(shell.getAttribute('data-collapsed'), 'on');
+    assert.equal(label(), 'library · software_Package');
+    assert.equal(inspected(), 'library');
+    click('button[data-lang="ja"]');
+    assert.equal(toggle.getAttribute('aria-label'), '詳細パネルを展開');
+    click('button[data-lang="en"]');
+    click('button[data-role="side-collapse"]');
+    assert.equal(shell.getAttribute('data-collapsed'), 'off');
+    assert.equal(label(), 'library · software_Package');
+    assert.ok(root.querySelector('#side #inspector'));
+  });
+
+  it('keeps the fold across the two pages and a selection in the graph', () => {
+    const { find, click, row, fire } = open();
+    const shell = find('.shell');
+    click('button[data-role="mode-edit"]');
+    click('button[data-role="side-collapse"]');
+    click('button[data-role="page-graph"]');
+    assert.equal(shell.getAttribute('data-side'), 'on');
+    assert.equal(shell.getAttribute('data-collapsed'), 'on');
+    click('button[data-role="page-table"]');
+    fire(row('tool'), 'click');
+    assert.equal(shell.getAttribute('data-collapsed'), 'on');
+    assert.equal(find('[data-role="side-label"]').textContent, 'tool · software_Package');
+  });
+
+  it('opens for a request that names the panel: a cell that the inspector edits, the Menu entry, and the Menu switch', () => {
+    const { find, click, cell, fire } = open();
+    const shell = find('.shell');
+    const fold = (): void => {
+      click('button[data-role="side-collapse"]');
+      assert.equal(shell.getAttribute('data-collapsed'), 'on');
+    };
+    click('button[data-role="mode-edit"]');
+    fold();
+    fire(cell('firmware', 'hashes'), 'dblclick');
+    assert.equal(shell.getAttribute('data-collapsed'), 'off');
+    fold();
+    click('[data-role="menu-validation"]');
+    assert.equal(shell.getAttribute('data-collapsed'), 'off');
+    fold();
+    const side = find<HTMLInputElement>('input[data-role="side-toggle"]');
+    side.checked = true;
+    fire(side, 'change');
+    assert.equal(shell.getAttribute('data-collapsed'), 'off');
+  });
+});
+
 describe('row menu and package scope', () => {
   it('opens the row menu from the button, a right click, and the context menu key', () => {
     const { row, fire, find, root, document, tab } = open();

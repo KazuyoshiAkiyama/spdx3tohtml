@@ -197,6 +197,8 @@ const en = {
   levelRequired: 'Required',
   levelRecommended: 'Recommended',
   levelOptional: 'Optional',
+  collapsePanel: 'Collapse the details panel',
+  expandPanel: 'Expand the details panel',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -398,6 +400,8 @@ const ja: Catalog = {
   levelRequired: '必須',
   levelRecommended: '推奨',
   levelOptional: '任意',
+  collapsePanel: '詳細パネルを折りたたむ',
+  expandPanel: '詳細パネルを展開',
 };
 
 export type CopyKey = keyof typeof en;

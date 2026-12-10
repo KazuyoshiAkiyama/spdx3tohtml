@@ -11,6 +11,10 @@ export interface ShellPatch {
   backHidden: boolean;
   side: boolean;
   sideOn: boolean;
+  // The details panel is folded to its bar.
+  collapsed: boolean;
+  // The element that the bar of the details panel names.
+  sideLabel: string;
   undoDisabled: boolean;
   redoDisabled: boolean;
   bulkStatus: string;
@@ -55,6 +59,8 @@ export interface ShellBus {
   page(value: PageName): void;
   // Opens the table page on one tab.
   tab(value: TabId): void;
+  // Folds the details panel to its bar, or opens it again.
+  collapse(value: boolean): void;
   // Shows the validation lists of the details panel.
   validation(): void;
   saveJson(): void;

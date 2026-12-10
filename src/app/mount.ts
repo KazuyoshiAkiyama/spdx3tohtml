@@ -61,6 +61,8 @@ interface PageState {
   trail: number[];
   savedSelection: number | null;
   side: boolean;
+  // The details panel is folded to its bar. A selection does not open it.
+  collapsed: boolean;
   depthLimit: number | null;
   // The depth limit is still to be chosen for the document or the scope.
   // The graph page chooses it when it is next drawn, so that the table page
@@ -127,6 +129,7 @@ export function mount(options: MountOptions): Mounted {
     trail: [],
     savedSelection: null,
     side: false,
+    collapsed: false,
     depthLimit: null,
     depthAuto: true,
     expansion: NO_EXPANSION,
@@ -228,6 +231,12 @@ export function mount(options: MountOptions): Mounted {
 
   function sideShown(): boolean {
     return state.side || state.mode === 'edit' || state.page === 'table';
+  }
+
+  // What the bar of the details panel says about the selection.
+  function sideLabel(): string {
+    const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
+    return obj ? `${nodeLabel(obj)} · ${primaryType(obj)}` : text(state.lang, 'noneSelected');
   }
 
   // The position of the package that is the scope, or null.
@@ -771,7 +780,11 @@ export function mount(options: MountOptions): Mounted {
       shellEl.setAttribute('data-mode', state.mode);
       shellEl.setAttribute('data-page', state.page);
       shellEl.setAttribute('data-side', sideShown() ? 'on' : 'off');
+      shellEl.setAttribute('data-collapsed', state.collapsed ? 'on' : 'off');
     }
+    writeText('[data-role="side-label"]', sideLabel());
+    nameTool('side-collapse', text(current, state.collapsed ? 'expandPanel' : 'collapsePanel'));
+    options.root.querySelector('button[data-role="side-collapse"]')?.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
     const layoutSelect = options.root.querySelector('select[data-role="layout"]');
     if (layoutSelect instanceof HTMLSelectElement) {
       for (const option of layoutSelect.options) {
@@ -789,6 +802,8 @@ export function mount(options: MountOptions): Mounted {
       backHidden: state.trail.length === 0,
       side: sideShown(),
       sideOn: state.side,
+      collapsed: state.collapsed,
+      sideLabel: sideLabel(),
       undoDisabled: undoStack.length === 0,
       redoDisabled: redoStack.length === 0,
       bulkStatus: bulkText,
@@ -993,6 +1008,7 @@ export function mount(options: MountOptions): Mounted {
       },
       edit() {
         state.side = true;
+        state.collapsed = false;
         if (!allowEdit()) {
           render();
           return;
@@ -1110,6 +1126,8 @@ export function mount(options: MountOptions): Mounted {
         setValue(source.index, source.key, value);
       },
       inspect(source) {
+        // The field is asked for, so a folded panel opens.
+        state.collapsed = false;
         select(source.index);
         focusField(source.key);
       },
@@ -1213,8 +1231,14 @@ export function mount(options: MountOptions): Mounted {
       state.tab = id;
       goPage('table');
     },
+    collapse(value) {
+      state.collapsed = value;
+      render();
+      if (!liveTable || state.page === 'table') tablePage?.redraw();
+    },
     validation() {
       state.side = true;
+      state.collapsed = false;
       render();
       const lists = shell?.validation;
       if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
@@ -1255,6 +1279,7 @@ export function mount(options: MountOptions): Mounted {
     },
     side(value) {
       state.side = value;
+      if (value) state.collapsed = false;
       render();
     },
     undo,

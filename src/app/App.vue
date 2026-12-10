@@ -27,6 +27,8 @@ const counts = ref('');
 const backHidden = ref(true);
 const side = ref(false);
 const sideOn = ref(false);
+const collapsed = ref(false);
+const sideLabel = ref('');
 const undoDisabled = ref(true);
 const redoDisabled = ref(true);
 const bulkStatus = ref('');
@@ -199,6 +201,8 @@ function patch(next: ShellPatch): void {
   backHidden.value = next.backHidden;
   side.value = next.side;
   sideOn.value = next.sideOn;
+  collapsed.value = next.collapsed;
+  sideLabel.value = next.sideLabel;
   undoDisabled.value = next.undoDisabled;
   redoDisabled.value = next.redoDisabled;
   bulkStatus.value = next.bulkStatus;
@@ -252,7 +256,7 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'">
+  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'">
     <header>
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1>{{ t('product') }}</h1>
@@ -354,6 +358,10 @@ onMounted(() => {
         <Island ref="tableIsland" class="table-host" />
       </div>
       <aside id="side">
+        <div class="side-bar" data-role="side-bar">
+          <button type="button" class="tool" data-role="side-collapse" aria-controls="side" :aria-expanded="collapsed ? 'false' : 'true'" @click="props.bus.collapse(!collapsed)" :title="t(collapsed ? 'expandPanel' : 'collapsePanel')" :aria-label="t(collapsed ? 'expandPanel' : 'collapsePanel')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(collapsed ? 'expandPanel' : 'collapsePanel') }}</span></button>
+          <span class="side-label" data-role="side-label">{{ sideLabel }}</span>
+        </div>
         <div class="side-links">
           <button type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
           <button type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>

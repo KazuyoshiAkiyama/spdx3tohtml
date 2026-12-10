@@ -1103,6 +1103,58 @@ dialog menu {
 
 .shell[data-page="table"] .side-links { grid-column: 1 / -1; }
 
+/* The bar of the details panel: the control that folds the panel, and the
+   name of the selected element. It stays in view while the panel scrolls. */
+.side-bar {
+  position: sticky;
+  top: -12px;
+  z-index: 2;
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: -12px -12px 8px;
+  padding: 4px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.side-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-role="side-collapse"][aria-expanded="false"] .icon { transform: rotate(180deg); }
+
+/* Folded, the panel is a thin bar along the bottom of either page. */
+.shell[data-collapsed="on"][data-side="on"] #workspace {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.shell[data-collapsed="on"][data-side="on"] #side {
+  display: block;
+  grid-column: 1;
+  grid-row: 2;
+  overflow: hidden;
+  padding: 0;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+
+.shell[data-collapsed="on"] #side > :not(.side-bar) { display: none; }
+
+.shell[data-collapsed="on"] .side-bar {
+  position: static;
+  margin: 0;
+  border-bottom: 0;
+}
+
 .shell[data-page="table"] [data-role="show-table"],
 .shell[data-page="graph"] [data-role="show-graph"] { display: none; }
 
