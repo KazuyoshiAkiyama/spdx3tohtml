@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -25,8 +25,10 @@ describe('examples', () => {
   });
 
   for (const sample of SAMPLES) {
-    it(`matches the committed examples/${sample.file}, under 8 MB`, async () => {
-      const output = join(await mkdtemp(join(tmpdir(), 'spdx3-example-')), 'out.html');
+    it(`matches the committed examples/${sample.file}, under 8 MB`, async (t) => {
+      const dir = await mkdtemp(join(tmpdir(), 'spdx3-example-'));
+      t.after(() => rm(dir, { recursive: true, force: true }));
+      const output = join(dir, 'out.html');
       const result = writeSample(sample, output);
       assert.equal(result.status, 0, result.stderr);
       assert.ok((await stat(output)).size < 8 * 1024 * 1024);
