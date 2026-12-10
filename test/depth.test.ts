@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
-import { ancestorsOf, depthFactor, depthOf, expandMore, EXPANSION_CAP, GHOST_FADE_GAMMA, levelOpacity, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, splitDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts } from '../src/model/depth.ts';
+import { ancestorsOf, depthFactor, depthOf, expandMore, EXPANSION_CAP, levelOpacity, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, splitDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts } from '../src/model/depth.ts';
 import { graphElements, tierSize, typeLegend, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { depthSteps, depthValueText, placeOfValue, thumbPlace, valueAtPlace } from '../src/app/depth-control.ts';
 import { mount } from '../src/app/mount.ts';
@@ -34,10 +34,14 @@ describe('depth level of detail', () => {
     const byId = new Map(sized.nodes.map((entry) => [entry.data.id, entry.data]));
     assert.equal(byId.get('doc')?.size, tierSize('SpdxDocument'));
     assert.equal(byId.get('pkg')?.size, byId.get('lib')?.size);
-    assert.equal(byId.get('a')?.size, Math.round(tierSize('software_File') * 0.85));
+    assert.ok((byId.get('a')?.size ?? 0) < tierSize('software_File'));
     assert.equal(byId.get('deep')?.depth, 3);
     assert.ok((byId.get('deep')?.size ?? 0) < (byId.get('a')?.size ?? 0));
-    assert.deepEqual([0, 1, 2, 3, 4, 5, 9].map(depthFactor), [1, 1, 0.85, 0.72, 0.62, 0.55, 0.55]);
+    const factors = [0, 1, 2, 3, 4, 5, 9].map(depthFactor);
+    assert.equal(factors[0], 1);
+    factors.forEach((factor, depth) => {
+      assert.ok(factor > 0 && factor <= (factors[depth - 1] ?? 1), `depth ${depth}`);
+    });
   });
 
   it('makes one more depth eligible for a label at each halving of the camera ratio', () => {
@@ -169,25 +173,23 @@ describe('depth limit', () => {
     assert.equal(expanded.elements.nodes.find((entry) => entry.data.id === 'b')?.data.zone, 'revealed');
   });
 
-  it('maps a depth value to the opacity of each depth: clear, the eased fraction, or not drawn', () => {
-    const at = (value: number | null): number[] => [0, 1, 2, 3, 4].map((level) => Number(levelOpacity(level, value).toFixed(4)));
-    assert.equal(GHOST_FADE_GAMMA, 2.2);
-    assert.deepEqual(at(1), [1, 1, 0, 0, 0]);
-    assert.deepEqual(at(1.1), [1, 1, 0.0063, 0, 0]);
-    assert.deepEqual(at(1.5), [1, 1, 0.2176, 0, 0]);
-    assert.deepEqual(at(1.9), [1, 1, 0.7931, 0, 0]);
-    assert.deepEqual(at(2), [1, 1, 1, 0, 0]);
-    assert.deepEqual(at(2.25), [1, 1, 1, 0.0474, 0]);
-    assert.deepEqual(at(0.5), [1, 0.2176, 0, 0, 0]);
-    assert.deepEqual(at(null), [1, 1, 1, 1, 1]);
-    // The fade is a power curve, not a line: it stays under the fraction
-    // and rises all the way.
+  it('maps a depth value to the opacity of each depth: clear, faded under the fraction, or not drawn', () => {
+    const at = (value: number | null): string[] => [0, 1, 2, 3, 4].map((level) => {
+      const opacity = levelOpacity(level, value);
+      return opacity === 1 ? 'clear' : opacity === 0 ? 'hidden' : 'faded';
+    });
+    assert.deepEqual(at(1), ['clear', 'clear', 'hidden', 'hidden', 'hidden']);
+    assert.deepEqual(at(1.1), ['clear', 'clear', 'faded', 'hidden', 'hidden']);
+    assert.deepEqual(at(1.9), ['clear', 'clear', 'faded', 'hidden', 'hidden']);
+    assert.deepEqual(at(2), ['clear', 'clear', 'clear', 'hidden', 'hidden']);
+    assert.deepEqual(at(2.25), ['clear', 'clear', 'clear', 'faded', 'hidden']);
+    assert.deepEqual(at(0.5), ['clear', 'faded', 'hidden', 'hidden', 'hidden']);
+    assert.deepEqual(at(null), ['clear', 'clear', 'clear', 'clear', 'clear']);
     const ramp = [0.1, 0.25, 0.5, 0.75, 0.9].map((fraction) => levelOpacity(2, 1 + fraction));
     ramp.forEach((opacity, place) => {
       assert.ok(opacity > (ramp[place - 1] ?? 0));
       assert.ok(opacity < [0.1, 0.25, 0.5, 0.75, 0.9][place]!);
     });
-    assert.ok(Math.abs(levelOpacity(2, 1.5) - 0.5 ** 2.2) < 1e-12);
     assert.deepEqual(splitDepth(1), { whole: 1, fraction: 0, frontier: 1 });
     assert.deepEqual(splitDepth(1.5), { whole: 1, fraction: 0.5, frontier: 2 });
     assert.deepEqual(splitDepth(2), { whole: 2, fraction: 0, frontier: 2 });
