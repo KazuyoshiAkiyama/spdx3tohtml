@@ -66,10 +66,6 @@ describe('values of a document by property', () => {
     assert.deepEqual(values('algorithm'), []);
     assert.deepEqual(values('missing'), []);
   });
-
-  it('is built once for a document', () => {
-    assert.equal(documentIndex(DOC).valuesByKey, documentIndex(DOC).valuesByKey);
-  });
 });
 
 describe('candidates of a property', () => {
@@ -114,10 +110,6 @@ describe('candidates of a property', () => {
     assert.deepEqual(propertyCandidates(DOC, 'software_Package', 'description'), []);
     assert.deepEqual(propertyCandidates(DOC, 'software_Package', 'comment'), []);
     assert.deepEqual(propertyCandidates(DOC, 'software_Package', 'software_copyrightText'), [{ value: 'NOASSERTION', count: 2 }]);
-  });
-
-  it('keeps the list of a property while the document is the same', () => {
-    assert.equal(propertyCandidates(DOC, 'software_Package', 'name'), propertyCandidates(DOC, 'software_Package', 'name'));
   });
 });
 

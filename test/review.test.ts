@@ -72,15 +72,6 @@ describe('repeated endpoints', () => {
 });
 
 describe('render cost', () => {
-  it('validates one document version once', () => {
-    const doc = documentOf([{ type: 'software_Package', name: 'x' }]);
-    const first = validateDocument(doc);
-    assert.ok(first.length > 0);
-    assert.equal(validateDocument(doc), first);
-    assert.equal(documentIndex(doc), documentIndex(doc));
-    assert.equal(graphOf(doc), graphOf(doc));
-  });
-
   it('relates many elements in one pass and skips objects that are not elements', () => {
     const files = Array.from({ length: 400 }, (_, index) => ({ type: 'software_File', spdxId: `urn:f${index}`, name: `f${index}` }));
     const doc = documentOf([

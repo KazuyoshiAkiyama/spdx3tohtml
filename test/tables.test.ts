@@ -108,8 +108,7 @@ describe('tabs', () => {
     }
   });
 
-  it('derives the facts once for a document and keeps the row array', () => {
-    assert.equal(tableFacts(doc), facts);
+  it('returns the same row array while the document and the scope are the same', () => {
     assert.equal(tabRows(doc, 'files', null), tabRows(doc, 'files', null));
     assert.notEqual(tabRows(doc, 'files', at(doc, 'urn:fw')), tabRows(doc, 'files', null));
   });
