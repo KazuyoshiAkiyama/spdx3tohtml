@@ -7,7 +7,8 @@ import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './gra
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
 import { chooseLabels, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank } from './labels.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
-import { BADGE_FILL, BADGE_INK, DASH, FADED, HALO, HALO_COLOR, INK, labelDepth, SELECTED_BACKDROP, STAGE_INSET_LEFT } from './paint.ts';
+import { DASH, FADED, HALO_COLOR, labelDepth, STAGE_INSET_LEFT } from './paint.ts';
+import { graphColors, haloFill, nodeColor } from './theme.ts';
 import { NODE_SHAPES, shapeName } from './shapes.ts';
 
 const STAGE_PADDING = 28;
@@ -62,14 +63,16 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   };
   const edgeClarity = (key: string): number => Math.min(...graph.extremities(key).map((end) => clarity(graph.getNodeAttributes(end))));
 
-  fill(graph, current, layoutName, direction);
+  const owner = container.ownerDocument;
+  const colors = graphColors(owner);
+  fill(owner, graph, current, layoutName, direction);
   labelOrder = priorityOrder(graph);
 
   const sigma = new Sigma(graph, container, {
     primitives: {
       nodes: {
         shapes: [...NODE_SHAPES],
-        label: { color: INK, font: { size: LABEL_SIZE } },
+        label: { color: colors.ink, font: { size: LABEL_SIZE } },
       },
       edges: {
         paths: [pathLine(), pathCurved(), pathLoop()],
@@ -94,11 +97,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
         color: { attribute: 'color' },
         label: { attribute: 'label' },
         labelSize: LABEL_SIZE,
+        labelColor: colors.ink,
         shape: { attribute: 'shape', defaultValue: 'ellipse' },
         labelPosition: 'below',
-        labelBackgroundColor: HALO,
+        labelBackgroundColor: haloFill(colors.halo),
         labelBackgroundPadding: 2,
-        backdropColor: SELECTED_BACKDROP,
+        backdropColor: colors.selected,
         backdropPadding: 5,
       },
       edges: {
@@ -157,7 +161,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const next = directionOf(container);
     if (next !== direction) {
       direction = next;
-      fill(graph, current, layoutName, direction);
+      fill(owner, graph, current, layoutName, direction);
       refill();
     }
     frame();
@@ -253,7 +257,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       const layoutChanged = nextLayout !== layoutName;
       current = next;
       layoutName = nextLayout;
-      fill(graph, current, layoutName, direction);
+      fill(owner, graph, current, layoutName, direction);
       refill();
       frame();
       if (layoutChanged) sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
@@ -429,7 +433,7 @@ function directionOf(container: HTMLElement): FlowDirection {
   return flowDirection(container.clientWidth, container.clientHeight);
 }
 
-function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, elements: GraphElements, layout: string, direction: FlowDirection): void {
+function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, elements: GraphElements, layout: string, direction: FlowDirection): void {
   graph.clear();
   const positions = layoutPositions(elements, layout, direction);
   for (const node of elements.nodes) {
@@ -440,7 +444,7 @@ function fill(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, element
       x: at.x,
       y: -at.y,
       size: data.size / 2,
-      color: data.color,
+      color: nodeColor(owner, data.color),
       label: data.label,
       shape: shapeName(data.shape),
       index: data.index,
@@ -499,6 +503,7 @@ interface Badge extends Point {
 
 function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): void; remove(): void } {
   const owner = container.ownerDocument;
+  const colors = graphColors(owner);
   const canvas = owner.createElement('canvas');
   canvas.className = 'badge-layer';
   container.append(canvas);
@@ -521,7 +526,7 @@ function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): vo
       for (const badge of badges()) {
         context.globalAlpha = badge.opacity;
         if (badge.radius < BADGE_MIN_RADIUS) {
-          context.fillStyle = BADGE_FILL;
+          context.fillStyle = colors.badge;
           context.beginPath();
           context.arc(badge.x + badge.radius + 2, badge.y - badge.radius - 2, 2.5, 0, Math.PI * 2);
           context.fill();
@@ -531,11 +536,11 @@ function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): vo
         const wide = Math.max(16, context.measureText(label).width + 8);
         const x = badge.x + badge.radius * 0.7 + wide / 2 - 4;
         const y = badge.y - badge.radius * 0.7 - 3;
-        context.fillStyle = BADGE_FILL;
+        context.fillStyle = colors.badge;
         context.beginPath();
         context.roundRect(x - wide / 2, y - 7, wide, 14, 7);
         context.fill();
-        context.fillStyle = BADGE_INK;
+        context.fillStyle = colors.badgeInk;
         context.fillText(label, x, y + 0.5);
       }
       context.globalAlpha = 1;

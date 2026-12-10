@@ -13,6 +13,29 @@
   --level-required: #f8cbad;
   --level-recommended: #ffe699;
   --level-optional: #d9d9d9;
+  /* A legal and an illegal target of a connection, and the band of a box select. */
+  --ok: #2e7d4f;
+  --danger: #c0392b;
+  --band: rgba(31, 75, 153, 0.12);
+  /* The fill of a node, by the family of its type. The graph reads these. */
+  --node-software: #2f6f4e;
+  --node-security: #8f2d2d;
+  --node-license: #8a6a12;
+  --node-agent: #1f4b99;
+  --node-document: #5c3d8f;
+  --node-ai: #7c3a6b;
+  --node-dataset: #0f6f8a;
+  --node-build: #b45309;
+  --node-extension: #3f4a3c;
+  --node-core: #4d5560;
+  --node-other: #607089;
+  /* The label of a node and its halo, the backdrop of the selected node,
+     and the +N badge. The graph reads these too. */
+  --graph-ink: #172033;
+  --graph-halo: #fbfcfe;
+  --graph-selected: #fbe9b0;
+  --graph-badge: #1d4e89;
+  --graph-badge-ink: #f7fbff;
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -60,9 +83,18 @@ header {
 }
 
 header h1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 8px 0 0;
   font-size: 16px;
   font-weight: 650;
+}
+
+.app-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 header input[type="search"] {
@@ -717,12 +749,12 @@ header input[type="search"] {
 
 .connect-ring {
   position: absolute;
-  border: 3px solid #2e7d4f;
+  border: 3px solid var(--ok);
   border-radius: 50%;
   pointer-events: none;
 }
 
-.connect-ring[data-state="illegal"] { border-color: #c0392b; }
+.connect-ring[data-state="illegal"] { border-color: var(--danger); }
 
 .connect-ring[hidden] { display: none; }
 
@@ -1108,7 +1140,7 @@ dialog menu {
 .box-band {
   position: absolute;
   border: 1px dashed var(--accent);
-  background: rgba(31, 75, 153, 0.12);
+  background: var(--band);
   pointer-events: none;
 }
 

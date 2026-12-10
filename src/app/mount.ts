@@ -7,7 +7,7 @@ import { cellEditor } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
-import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
+import { detailElements, edgeColor, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
@@ -17,6 +17,7 @@ import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, 
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
+import { familyColor, nodeColor } from './theme.ts';
 import { isCopyKey, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
@@ -105,6 +106,8 @@ export interface PageParts {
   title: string;
   css: string;
   js: string;
+  // The icon of the page as a data URI, where the page has one.
+  icon?: string;
 }
 
 export interface MountOptions {
@@ -506,6 +509,7 @@ export function mount(options: MountOptions): Mounted {
       js: options.parts.js,
       documentJson,
       lang: state.lang,
+      ...(options.parts.icon ? { icon: options.parts.icon } : {}),
     });
   }
 
@@ -815,7 +819,6 @@ export function mount(options: MountOptions): Mounted {
 
   function applyLabels(): void {
     const current = state.lang;
-    writeText('h1', text(current, 'product'));
     nameTool('menu', text(current, 'menu'));
     nameTool('page-graph', text(current, 'pageGraph'));
     nameTool('page-table', text(current, 'pageTable'));
@@ -1511,6 +1514,8 @@ export function mount(options: MountOptions): Mounted {
     initialLang: state.lang,
     initialMode: state.mode,
     initialPage: state.page,
+    title: options.parts.title,
+    icon: options.parts.icon ?? '',
     bus,
     onReady: wire,
   });
@@ -1719,7 +1724,7 @@ function renderLegend(
       const partial = entry.total !== undefined && entry.total > entry.count;
       const count = el(owner, 'span', { text: partial ? `${number.format(entry.count)} / ${number.format(entry.total ?? 0)}` : number.format(entry.count), className: 'legend-count' });
       if (partial) count.title = text(lang, 'legendShown', { shown: number.format(entry.count), total: number.format(entry.total ?? 0) });
-      row.append(shapeIcon(owner, entry.shape, entry.color), el(owner, 'span', { text: entry.type }), count);
+      row.append(shapeIcon(owner, entry.shape, nodeColor(owner, entry.color)), el(owner, 'span', { text: entry.type }), count);
       row.addEventListener('click', () => onType(entry.type));
       item.append(row);
       part.list.append(item);
@@ -1829,7 +1834,7 @@ function renderPopup(
   if (!open) return;
   const owner = host.ownerDocument;
   if (externalId) {
-    const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), FAMILY_COLOR.other);
+    const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
     card.append(popupActions(owner, lang, handlers, null, NOTHING_COLLAPSED));
     host.append(card);
     return;
@@ -1837,7 +1842,7 @@ function renderPopup(
   if (index === null) return;
   const cardModel = popupCard(doc, index);
   if (!cardModel) return;
-  const card = popupShell(owner, cardModel.title, cardModel.type, FAMILY_COLOR[cardModel.family]);
+  const card = popupShell(owner, cardModel.title, cardModel.type, familyColor(owner, cardModel.family));
   appendLines(card, cardModel.core, 'popup-core');
   appendLines(card, cardModel.creation, 'popup-creation');
   if (cardModel.relations.length > 0) {
@@ -1964,7 +1969,7 @@ function renderInspector(
   const typeName = primaryType(obj);
   const badge = el(owner, 'p', { className: 'inspector-type' });
   badge.dataset['role'] = 'inspector-type';
-  badge.append(shapeIcon(owner, nodeShape(typeName), FAMILY_COLOR[typeFamily(typeName)]), el(owner, 'span', { text: typeName }));
+  badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
   section.append(badge);
   const relations = popupCard(doc, index)?.relations ?? [];
   if (relations.length > 0) {

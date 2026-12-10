@@ -2,11 +2,12 @@
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { TAB_IDS, type TabId } from '../model/tables.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
-import { FAMILY_COLOR, nodeShape, typeFamily } from '../model/presentation.ts';
+import { nodeShape, typeFamily } from '../model/presentation.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { ICON } from './icons.ts';
 import Island from './Island.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
+import { familyColor } from './theme.ts';
 import { TAB_LABEL } from './table-page.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } from './shell.ts';
 
@@ -14,6 +15,10 @@ const props = defineProps<{
   initialLang: 'en' | 'ja';
   initialMode: InteractionMode;
   initialPage: PageName;
+  // The title of the page, which the header shows, and its icon as a data
+  // URI, or the empty string.
+  title: string;
+  icon: string;
   bus: ShellBus;
   onReady: (handle: ShellHandle) => void;
 }>();
@@ -140,7 +145,7 @@ function t(key: CopyKey): string {
 }
 
 function colorFor(type: string): string {
-  return FAMILY_COLOR[typeFamily(type)];
+  return familyColor(document, typeFamily(type));
 }
 
 function outlineFor(type: string): string {
@@ -269,7 +274,7 @@ onMounted(() => {
   <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerFolded ? 'folded' : 'open'">
     <header id="toolbar">
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
-      <h1>{{ t('product') }}</h1>
+      <h1><img v-if="props.icon" class="app-icon" data-role="app-icon" :src="props.icon" alt=""><span data-role="app-title">{{ props.title || t('product') }}</span></h1>
       <div class="view-switch" data-role="pages">
         <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
         <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>

@@ -4,6 +4,7 @@ import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } fr
 import { renderPage } from '../html/page.ts';
 import { outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
+import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 
 export const VERSION = packageJson.version;
@@ -14,6 +15,9 @@ Options:
   -o, --output <path>   Output path. - writes to stdout. The default replaces a .json or .jsonld suffix with .html in the current directory. Standard input writes spdx3tohtml.html
   -t, --title <text>    HTML title. The default is spdx3tohtml
       --lang <ja|en>    Initial language of the page. The default is en
+      --icon <file>     Image for the favicon and the header: png, svg, jpg or ico
+      --theme <name>    Colors of the page. The default is default. One of:
+${themeLines()}
       --serve           Keep serving the HTML on 127.0.0.1 only
   -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
   -h, --help            Show usage and exit
@@ -23,6 +27,13 @@ Subcommand:
   spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [-o <path>]
                         Compute each PackageVerificationCode again and write the document as JSON
 `;
+
+// The names of the themes, a few to a line under the option.
+function themeLines(): string {
+  const lines: string[] = [];
+  for (let at = 0; at < THEME_NAMES.length; at += 4) lines.push(`                        ${THEME_NAMES.slice(at, at + 4).join(', ')}`);
+  return lines.join(',\n');
+}
 
 export const RECOMPUTE_HELP = `Usage: spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [options]
 
@@ -69,12 +80,25 @@ export async function run(
   const document = read;
   if (parsed.kind === 'recompute') return recompute(io, parsed.input, parsed.output, document);
 
+  let icon: string | null = null;
+  if (parsed.icon !== null) {
+    const type = iconType(parsed.icon);
+    if (type === null) return fail(io, 1, 'The icon is not a png, svg, jpg or ico file');
+    try {
+      icon = `data:${type};base64,${(await readFile(resolveInput(io.cwd, parsed.icon))).toString('base64')}`;
+    } catch {
+      return fail(io, 2, 'Cannot read the icon');
+    }
+  }
+  // The theme goes into the one stylesheet of the page, so that a page
+  // saved from the browser keeps it.
   const html = renderPage({
     title: parsed.title,
-    css: assets.css,
+    css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
     documentJson: serializeDocument(document),
     lang: parsed.lang,
+    ...(icon === null ? {} : { icon }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {
@@ -100,6 +124,20 @@ export async function run(
     const message = error instanceof ServeError ? error.message : 'Serving failed';
     return fail(io, 3, message);
   }
+}
+
+const ICON_TYPE: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  ico: 'image/x-icon',
+};
+
+// The media type of an icon, from the extension of its file name.
+function iconType(path: string): string | null {
+  const extension = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase() ?? '';
+  return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
 // Reads and parses the input, from a file or from standard input. A failure

@@ -414,7 +414,8 @@ async function tablePage(page, name, shotPrefix) {
     const payload = document.querySelector('#spdx-data')?.textContent ?? '';
     return {
       rows: document.querySelectorAll('.tabulator-row').length,
-      images: document.querySelectorAll('img').length,
+      // The icon of --icon in the header is the one image that the page may hold.
+      images: document.querySelectorAll('img:not(header h1 > img[data-role="app-icon"][src^="data:"])').length,
       evilInData: payload.includes('evil.example'),
       evilAsText: text.includes('<img src="https://evil.example/x">'),
     };

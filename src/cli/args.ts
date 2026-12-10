@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { basename, isAbsolute, join } from 'node:path';
 import type { Lang } from '../html/page.ts';
+import { isThemeName, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 
 export const DEFAULT_TITLE = 'spdx3tohtml';
 export const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
@@ -20,6 +21,9 @@ export type ParsedCli =
     output: string | null;
     title: string;
     lang: Lang;
+    // The path of an image that becomes the icon of the page, or null.
+    icon: string | null;
+    theme: ThemeName;
     serve: boolean;
     port: number;
   };
@@ -33,6 +37,8 @@ export function parseCli(argv: string[]): ParsedCli {
       output?: string;
       title: string;
       lang: string;
+      icon?: string;
+      theme: string;
       serve: boolean;
       port: string;
       help: boolean;
@@ -49,6 +55,8 @@ export function parseCli(argv: string[]): ParsedCli {
         output: { type: 'string', short: 'o' },
         title: { type: 'string', short: 't', default: DEFAULT_TITLE },
         lang: { type: 'string', default: 'en' },
+        icon: { type: 'string' },
+        theme: { type: 'string', default: 'default' },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -64,6 +72,8 @@ export function parseCli(argv: string[]): ParsedCli {
 
   const lang = parseLang(parsed.values.lang);
   if (lang === null) return { kind: 'error', message: 'Invalid language. Use ja or en.' };
+  const theme = parsed.values.theme;
+  if (!isThemeName(theme)) return { kind: 'error', message: `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}` };
   if (parsed.positionals.length > 1) {
     return { kind: 'error', message: 'Specify only one input file' };
   }
@@ -80,6 +90,8 @@ export function parseCli(argv: string[]): ParsedCli {
     output: parsed.values.output ?? null,
     title: parsed.values.title,
     lang,
+    icon: parsed.values.icon ?? null,
+    theme,
     serve: parsed.values.serve,
     port,
   };

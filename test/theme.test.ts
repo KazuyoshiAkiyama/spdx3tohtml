@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { describe, it } from 'node:test';
+import { mount } from '../src/app/mount.ts';
+import { run } from '../src/cli/run.ts';
+import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
+import { parseDocument } from '../src/model/document.ts';
+import { repoPath } from './fixture.ts';
+
+const SOURCE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
+});
+// The stylesheet stands in for the built one, and the test finds it again in the page.
+const assets = { css: 'body{margin:0}', js: '' };
+// A PNG of one pixel.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
+
+async function call(argv: string[]): Promise<{ code: number; out: string; err: string; cwd: string }> {
+  const cwd = await mkdtemp(join(tmpdir(), 'spdx3-theme-'));
+  await writeFile(join(cwd, 'in.spdx.json'), SOURCE);
+  await writeFile(join(cwd, 'icon.png'), PNG);
+  await writeFile(join(cwd, 'icon.SVG'), SVG);
+  await writeFile(join(cwd, 'icon.gif'), 'GIF89a');
+  let out = '';
+  let err = '';
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
+  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
+  const code = await run(argv, { stdin: [], stdout, stderr, cwd, stdinIsTTY: true }, assets);
+  return { code, out, err, cwd };
+}
+
+function distance(left: string, right: string): number {
+  const channel = (color: string, at: number): number => Number.parseInt(color.slice(1 + at * 2, 3 + at * 2), 16);
+  return Math.hypot(...[0, 1, 2].map((at) => channel(left, at) - channel(right, at)));
+}
+
+function luminance(color: string): number {
+  const linear = [0, 1, 2].map((at) => {
+    const value = Number.parseInt(color.slice(1 + at * 2, 3 + at * 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+}
+
+function contrast(left: string, right: string): number {
+  const [high, low] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+  return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
+}
+
+function mounted(parts: { title: string; icon?: string }): HTMLElement {
+  const document = globalThis.document;
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  mount({
+    root,
+    document: parseDocument(SOURCE),
+    parts: { css: '', js: '', ...parts },
+    searchDelay: 0,
+    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+  });
+  return root;
+}
+
+describe('--theme', () => {
+  it('lists the thirteen themes, with the default first', () => {
+    assert.deepEqual(THEME_NAMES, ['default', 'solarized-light', 'solarized-dark', 'monokai', 'gruvbox-dark', 'gruvbox-light', 'dracula', 'nord', 'one-dark', 'catppuccin-mocha', 'tokyo-night', 'github-light', 'materia-ui']);
+  });
+
+  it('writes a page with each theme, and with that theme alone', async () => {
+    for (const name of THEME_NAMES) {
+      const result = await call(['in.spdx.json', '--theme', name, '-o', '-']);
+      assert.equal(result.code, 0, `${name}: ${result.err}`);
+      const style = /<style>([\s\S]*?)<\/style>/.exec(result.out)?.[1] ?? '';
+      assert.equal(style, `${assets.css}${themeCss(name)}`, name);
+      assert.deepEqual(style.match(/\/\* theme: [a-z-]+ \*\//g) ?? [], name === 'default' ? [] : [`/* theme: ${name} */`]);
+      // One stylesheet, so that a page saved from the browser keeps the theme.
+      assert.equal(result.out.match(/<style>/g)?.length, 1);
+    }
+    assert.equal((await call(['in.spdx.json', '-o', '-'])).out, (await call(['in.spdx.json', '--theme', 'default', '-o', '-'])).out);
+  });
+
+  it('sets only variables that the stylesheet of the page declares, each to a color', async () => {
+    const sheet = await readFile(repoPath('src', 'app', 'style.css'), 'utf8');
+    const root = /:root \{([\s\S]*?)\n\}/.exec(sheet)?.[1] ?? '';
+    const declared = new Set(root.match(/--[a-z0-9-]+(?=:)/g) ?? []);
+    for (const name of THEME_NAMES) {
+      const variables = themeVariables(name);
+      assert.equal(Object.keys(variables).length, name === 'default' ? 0 : 32, name);
+      for (const [key, value] of Object.entries(variables)) {
+        assert.ok(declared.has(key), `${name}: ${key} is not a variable of the page`);
+        assert.match(value, /^#[0-9a-f]{6}$/, `${name}: ${key}`);
+      }
+    }
+  });
+
+  it('keeps required, recommended and optional apart, and readable, in every theme', () => {
+    for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
+      const v = themeVariables(name);
+      const levels = [v['--level-required'] ?? '', v['--level-recommended'] ?? '', v['--level-optional'] ?? ''];
+      for (const [at, level] of levels.entries()) {
+        for (const other of levels.slice(at + 1)) assert.ok(distance(level, other) >= 25, `${name}: ${level} and ${other} are too near`);
+        assert.ok(contrast(v['--ink'] ?? '', level) >= 4, `${name}: the text on ${level} has a contrast of ${contrast(v['--ink'] ?? '', level).toFixed(2)}`);
+      }
+      // The severity keeps its meaning: the ground of a problem is redder than the panel.
+      const warn = v['--warn-bg'] ?? '';
+      const redness = (color: string): number => Number.parseInt(color.slice(1, 3), 16) - Number.parseInt(color.slice(3, 5), 16);
+      assert.ok(redness(warn) >= redness(v['--panel'] ?? '') + 15, `${name}: ${warn} is not a tint of red`);
+      assert.ok(contrast(v['--warn'] ?? '', warn) >= 3, `${name}: the warning text has a contrast of ${contrast(v['--warn'] ?? '', warn).toFixed(2)}`);
+    }
+  });
+
+  it('gives each family of node its own color, apart from the stage, in every theme', () => {
+    for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
+      const v = themeVariables(name);
+      const nodes = Object.entries(v).filter(([key]) => key.startsWith('--node-')).map(([, value]) => value);
+      assert.equal(nodes.length, 11, name);
+      for (const [at, node] of nodes.entries()) {
+        for (const other of nodes.slice(at + 1)) assert.ok(distance(node, other) >= 30, `${name}: ${node} and ${other} are too near`);
+      }
+      for (const node of nodes) assert.ok(distance(node, v['--panel'] ?? '') >= 60, `${name}: ${node} is too near the stage`);
+      assert.ok(distance(v['--graph-selected'] ?? '', v['--panel'] ?? '') >= 60, `${name}: the selection is too near the stage`);
+      assert.ok(contrast(v['--graph-ink'] ?? '', v['--graph-halo'] ?? '') >= 4.5, `${name}: the label of a node`);
+    }
+  });
+
+  it('refuses an unknown theme with the list of the themes, and writes nothing', async () => {
+    const result = await call(['in.spdx.json', '--theme', 'material-ui']);
+    assert.equal(result.code, 1);
+    assert.equal(result.err, `Unknown theme: material-ui. Use one of: ${THEME_NAMES.join(', ')}\n`);
+    assert.equal(result.out, '');
+    await assert.rejects(stat(join(result.cwd, 'in.spdx.html')));
+    for (const name of THEME_NAMES) assert.match((await call(['--help'])).out, new RegExp(`\\b${name}\\b`));
+  });
+});
+
+describe('--icon', () => {
+  it('embeds the image as the favicon of the page, as a data URI of its type', async () => {
+    const png = await call(['in.spdx.json', '--icon', 'icon.png', '-o', '-']);
+    assert.equal(png.code, 0, png.err);
+    assert.ok(png.out.includes(`<link rel="icon" href="data:image/png;base64,${PNG.toString('base64')}">`));
+    const svg = await call(['in.spdx.json', '--icon', 'icon.SVG', '-o', '-']);
+    assert.ok(svg.out.includes(`<link rel="icon" href="data:image/svg+xml;base64,${Buffer.from(SVG).toString('base64')}">`));
+    assert.match(svg.out, /Content-Security-Policy" content="[^"]*img-src data:/);
+    assert.equal((await call(['in.spdx.json', '-o', '-'])).out.includes('rel="icon"'), false);
+  });
+
+  it('refuses a file of another type and a file that cannot be read', async () => {
+    const gif = await call(['in.spdx.json', '--icon', 'icon.gif']);
+    assert.deepEqual([gif.code, gif.err], [1, 'The icon is not a png, svg, jpg or ico file\n']);
+    const missing = await call(['in.spdx.json', '--icon', 'missing.png']);
+    assert.deepEqual([missing.code, missing.err], [2, 'Cannot read the icon\n']);
+    await assert.rejects(stat(join(missing.cwd, 'in.spdx.html')));
+  });
+
+  it('shows the icon beside the title in the header, and no image without one', () => {
+    const icon = `data:image/png;base64,${PNG.toString('base64')}`;
+    const image = mounted({ title: 'spdx3tohtml', icon }).querySelector('header h1 img[data-role="app-icon"]');
+    assert.equal(image?.getAttribute('src'), icon);
+    assert.equal(image?.getAttribute('alt'), '');
+    assert.equal(mounted({ title: 'spdx3tohtml' }).querySelector('[data-role="app-icon"]'), null);
+  });
+});
+
+describe('--title', () => {
+  it('is the title of the page and the title that the header shows', async () => {
+    const result = await call(['in.spdx.json', '--title', 'Firmware <7>', '-o', '-']);
+    assert.match(result.out, /<title>Firmware &lt;7&gt;<\/title>/);
+    assert.equal(mounted({ title: 'Firmware <7>' }).querySelector('header h1')?.textContent, 'Firmware <7>');
+  });
+
+  it('is spdx3tohtml in both places without the option', async () => {
+    assert.match((await call(['in.spdx.json', '-o', '-'])).out, /<title>spdx3tohtml<\/title>/);
+    assert.equal(mounted({ title: 'spdx3tohtml' }).querySelector('header h1')?.textContent, 'spdx3tohtml');
+  });
+});

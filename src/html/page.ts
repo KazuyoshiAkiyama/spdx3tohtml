@@ -1,7 +1,7 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
 
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 export type Lang = 'en' | 'ja';
 
@@ -11,6 +11,9 @@ export function renderPage(input: {
   js: string;
   documentJson: string;
   lang?: Lang;
+  // The icon of the page as a data URI. It is the favicon, and the header
+  // shows it beside the title.
+  icon?: string;
 }): string {
   const lang = input.lang ?? 'en';
   return `<!DOCTYPE html>
@@ -18,7 +21,7 @@ export function renderPage(input: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtmlText(input.title)}</title>
+<title>${escapeHtmlText(input.title)}</title>${input.icon ? `\n<link rel="icon" href="${escapeHtmlText(input.icon)}">` : ''}
 <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
 <style>${escapeEmbeddedSource(input.css)}</style>
 </head>

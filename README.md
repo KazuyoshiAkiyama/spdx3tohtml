@@ -43,34 +43,20 @@ spdx3tohtml fixtures/agl-base-files.spdx.json -o ./base-files.html -t "base-file
 
 Pass an input file and the command writes an HTML file in the current directory, replacing a `.json` or `.jsonld` suffix with `.html`. Omit the file name to read standard input; that path writes `spdx3tohtml.html`.
 
-### Options
+The options that are used most often:
 
-| Option | What it does | Default |
-| --- | --- | --- |
-| `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory |
-| `-t, --title <text>` | Title of the generated page. | `spdx3tohtml` |
-| `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
-| `--serve` | Serve the HTML on `127.0.0.1` only, and print the URL as one line on standard output. Cannot be combined with `-o -`. | Off |
-| `-p, --port <number>` | Port for `--serve`. `0` asks the operating system for a free port. | `4173` |
-| `-h, --help` | Print usage and exit. | |
-| `-v, --version` | Print the version (`0.4.1`) and exit. | |
-
-### Recompute the package verification codes
-
-```sh
-spdx3tohtml rehash input.spdx.json -o output.spdx.json
-```
-
-A first argument that is `rehash` selects this subcommand. Every other call converts to HTML as before. The subcommand reads an SPDX 3 JSON-LD document and computes again every `PackageVerificationCode` that a package carries in `verifiedUsing`: the SHA-1 of the SHA-1 hashes of the files that the package `contains`, in lower case, sorted, and joined, without the files listed in `packageVerificationCodeExcludedFile`. The new value is the `hashValue` of the code. The document is written as JSON to the path of `-o`, or to standard output without `-o` and with `-o -`, and the input file is never changed. A package is left as it is, with a warning on standard error, when one of its files has no SHA-1 hash, when it contains no file, or when its code is not a `sha1` code. The command then still exits with 0, and the last line on standard error counts the codes that were computed, changed, and skipped. Use it after an edit in the page changed the files of a package.
-
-### Exit codes
-
-| Code | Meaning |
+| Option | What it does |
 | --- | --- |
-| 0 | Success |
-| 1 | The arguments are wrong |
-| 2 | The input is wrong — it cannot be read, it is not JSON, or `@graph` is not an array of objects. No HTML is produced |
-| 3 | Writing or serving failed |
+| `-o, --output <path>` | Output path. `-` writes the HTML to standard output. |
+| `-t, --title <text>` | Title of the page, in the browser tab and in the header. |
+| `--icon <file>` | Image for the favicon and the header. |
+| `--theme <name>` | Colors of the page, from a fixed list of themes. |
+| `--lang <ja\|en>` | Language the page opens in. The page can switch later. |
+| `--serve` | Serve the HTML on `127.0.0.1` only. |
+
+`spdx3tohtml rehash input.spdx.json -o output.spdx.json` computes the package verification codes of a document again, for example after an edit in the page changed the files of a package.
+
+[docs/cli.md](docs/cli.md) describes every option, the `rehash` subcommand, and the exit codes. [docs/themes.md](docs/themes.md) lists the themes, with the source and the license of each.
 
 ### The generated page
 
