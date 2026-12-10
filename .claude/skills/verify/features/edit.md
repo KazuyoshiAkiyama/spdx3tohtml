@@ -11,7 +11,7 @@ The page starts in View, where nothing changes the document. In Edit a user crea
 - `palette-other` opens the element dialog from Other type, where the type is free text.
 - `create-skeleton` starts a created element with a placeholder for every property that the JSON Schema requires of its class and for every property that the SPDX 3.0.1 model makes mandatory for it. Neither validation list reports the new element.
 - `create-info` links the CreationInfo of the document to a created element, and leaves `creationInfo` out when the document has none.
-- `inspector-edit` edits a string, a number, or a boolean directly and an array or an object as JSON. While that JSON is invalid the property is unchanged.
+- `inspector-edit` edits a string, a number, or a boolean directly and an array or an object as JSON. While that JSON is invalid the property is unchanged. An enum property and a text property that the document stores values for are comboboxes, as in a cell of the table; `table.md` holds that recipe.
 - `inspector-identifier` refuses an empty `spdxId` or `@id` and one that another object already carries. The field returns to its value, and a line beside it says why.
 - `inspector-fields` offers the fields that the schema gives the class and the element lacks, one button each, and a form that adds a property by name.
 - `connect-drag` creates a relationship by dragging from the handle of the selected node to a target, or by clicking the handle and then the target. A legal target gets a green ring and an illegal one a red ring.
@@ -26,6 +26,7 @@ The page starts in View, where nothing changes the document. In Edit a user crea
 - Choose Edit in the header.
 - Attempt an edit in View and choose the button of the notice.
 - Choose Edit in the property card of a node.
+- In Edit, open Menu and choose Create Element or Create Relationship.
 
 ## Driving it with Playwright
 

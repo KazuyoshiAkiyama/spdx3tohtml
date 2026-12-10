@@ -39,10 +39,10 @@ Each feature file starts with an H1 title and one paragraph that describes the b
 ## Features
 
 - [Convert and serve from the command line](./cli.md) covers conversion, the output name, standard input, the exit codes, `--serve`, and the offline page.
-- [Table page](./table.md) covers the six tabs, the package rollup, sorting, the row menu, the package scope, the jump to the graph, and the column filters.
+- [Table page](./table.md) covers the six tabs, the package rollup, the SPDX headings and their level tints, the column picker, sorting, the row menu, the package scope, the jump to the graph, the column filters, and editing a cell with its candidate list.
 - [Graph page](./graph.md) covers the two views, the layouts, the legend, the property card, the depth control with its fading depth, Expand, and drill-down.
 - [Edit mode](./edit.md) covers the View and Edit switch, the palette, the creation skeleton, the inspector, connect, Relate, delete, and Undo and Redo.
-- [Page shell, validation, and saving](./save-and-shell.md) covers the start page, Menu, the language switch, the details panel, the schema list and the model conformance list, Save JSON-LD, and Save HTML.
+- [Page shell, validation, and saving](./save-and-shell.md) covers the start page, the navigation menu, the language switch, the details panel and its fold, the schema list and the model conformance list, Save JSON-LD, and Save HTML.
 
 ## Documents that the maintain pass compares with the source
 
