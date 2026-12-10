@@ -137,6 +137,26 @@ async function interactions(page, name) {
 
 // Reads the label boxes the page drew and counts the pairs that overlap.
 // The check is made here, on the boxes, and not by the page's own selection.
+async function palette(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="mode-edit"]');
+  const other = page.locator('[data-role="open-element"]');
+  await other.scrollIntoViewIfNeeded();
+  const reached = await other.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === button;
+  });
+  if (!reached) fail('the Other type control of the palette cannot be reached in Edit');
+  else {
+    await other.click();
+    if ((await page.locator('dialog[open]').count()) !== 1) fail('the Other type control opened no dialog');
+    await page.keyboard.press('Escape');
+  }
+  console.log(name, 'palette:', JSON.stringify({ reached }));
+  await page.click('[data-role="mode-view"]');
+}
+
 async function labelFacts(page) {
   return page.evaluate(() => {
     const boxes = document.querySelector('#graph').labelBoxes?.();
@@ -577,6 +597,7 @@ for (const view of [
   console.log(view.name, 'legend:', JSON.stringify(hosts.legend), 'popup:', JSON.stringify(hosts.popup));
   await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
   await labels(page, view.name, shotPrefix);
+  await palette(page, view.name);
   if (interact && view.name === 'desktop') {
     // A fresh page, so that the selection of the table checks is gone.
     await page.reload();

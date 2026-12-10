@@ -956,8 +956,10 @@ header input[type="search"] {
   .palette {
     flex-direction: row;
     flex-wrap: wrap;
+    align-items: flex-start;
     width: auto;
     max-height: 30%;
+    overflow-y: auto;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
@@ -965,6 +967,8 @@ header input[type="search"] {
   .palette-label { display: none; }
 
   .palette-list, .palette-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
+
+  .palette-list { flex: 1 1 100%; overflow: visible; }
 }
 
 table {
