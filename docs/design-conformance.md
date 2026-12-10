@@ -40,7 +40,7 @@ The coverage test creates each of the 39 creatable classes and asserts both that
 
 ## The check
 
-`checkModelConformance` walks `@graph` and reports each property of each object that falls outside its model cardinality. An issue carries the graph index, the identifier of the element, the class, the property, the count found, and the bounds. The check uses the most specific known class of an object, as the rest of the app does. An object of a class that the schema does not know gets no issue.
+`checkModelConformance` walks `@graph` and reports each property of each object that falls outside its model cardinality. It also descends into each top-level object and checks every element written inline inside it, at any depth. An inline element is a nested object that carries a string `spdxId`. An inline `CreationInfo` is not checked, because the model sets no bound for that class. An issue carries the graph index, the identifier of the element, the class, the property, the count found, and the bounds. For an inline element the identifier is its own, and the graph index is that of the top-level object that encloses it, so selecting the issue selects that object. The check uses the most specific known class of an object, as the rest of the app does. An object of a class that the schema does not know gets no issue.
 
 The check counts values as the model does. An absent property and a `null` count as zero. A list counts its items. Any other value counts as one, an empty string included, because the check judges cardinality and not content.
 

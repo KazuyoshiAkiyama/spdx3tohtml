@@ -74,6 +74,40 @@ describe('model conformance check', () => {
     assert.deepEqual(issues.filter((issue) => issue.graphIndex === 3).map((issue) => issue.key), ['security_publishedTime']);
   });
 
+  it('checks an element written inline and points at the object that encloses it', () => {
+    const doc = documentOf([
+      INFO,
+      ANN,
+      {
+        type: 'SpdxDocument',
+        spdxId: 'urn:t:doc',
+        creationInfo: '_:info',
+        rootElement: [{ type: 'software_Package', spdxId: 'urn:t:inline-pkg', creationInfo: '_:info' }],
+      },
+      {
+        type: 'Bom',
+        spdxId: 'urn:t:bom',
+        creationInfo: { type: 'CreationInfo', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:t:ann'] },
+        element: [
+          { type: 'software_File', spdxId: 'urn:t:inline-file', creationInfo: '_:info' },
+          {
+            type: 'software_Package',
+            spdxId: 'urn:t:outer',
+            name: 'outer',
+            creationInfo: '_:info',
+            originatedBy: [{ type: 'software_Package', spdxId: 'urn:t:deep', creationInfo: '_:info' }],
+          },
+          'urn:t:ann',
+        ],
+      },
+    ]);
+    assert.deepEqual(checkModelConformance(doc), [
+      { graphIndex: 2, id: 'urn:t:inline-pkg', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
+      { graphIndex: 3, id: 'urn:t:inline-file', cls: 'software_File', key: 'name', count: 0, minCount: 1 },
+      { graphIndex: 3, id: 'urn:t:deep', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
+    ]);
+  });
+
   it('finds nothing in the rich sample', () => {
     assert.deepEqual(checkModelConformance(parseDocument(fixture('rich-sample.spdx.json'))), []);
   });

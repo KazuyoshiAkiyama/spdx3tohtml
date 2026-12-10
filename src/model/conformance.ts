@@ -1,6 +1,6 @@
 import { primaryType } from './classify.ts';
 import { elementId, graphOf, type SpdxDocument } from './document.ts';
-import type { Json, JsonObject } from './json.ts';
+import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { MODEL_CARDINALITY_UPDATES } from './model-cardinality.generated.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from './schema-facts.generated.ts';
 
@@ -122,12 +122,40 @@ export function objectModelIssues(obj: JsonObject, graphIndex: number): ModelIss
 
 const issuesByRoot = new WeakMap<JsonObject, ModelIssue[]>();
 
-// Every property of every object of the graph that falls outside the
-// cardinality the model sets for its class.
+// The elements written inline inside a top-level object, at any depth, in
+// document order. An inline element is an object with a string spdxId.
+function inlineElements(top: JsonObject): JsonObject[] {
+  const found: JsonObject[] = [];
+  const walk = (value: Json): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+      return;
+    }
+    if (!isJsonObject(value)) return;
+    if (typeof value['spdxId'] === 'string') found.push(value);
+    walkChildren(value);
+  };
+  const walkChildren = (obj: JsonObject): void => {
+    for (const key of Object.keys(obj)) {
+      const child = obj[key];
+      if (child !== undefined) walk(child);
+    }
+  };
+  walkChildren(top);
+  return found;
+}
+
+// Every property of every object of the graph, and of every element written
+// inline inside one, that falls outside the cardinality the model sets for
+// its class. An issue of an inline element carries the graph index of the
+// top-level object that encloses it.
 export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
-  const issues = graphOf(doc).flatMap((obj, index) => objectModelIssues(obj, index));
+  const issues = graphOf(doc).flatMap((obj, index) => [
+    ...objectModelIssues(obj, index),
+    ...inlineElements(obj).flatMap((inline) => objectModelIssues(inline, index)),
+  ]);
   issuesByRoot.set(doc.root, issues);
   return issues;
 }
