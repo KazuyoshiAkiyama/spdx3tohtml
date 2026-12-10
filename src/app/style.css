@@ -856,6 +856,13 @@ header input[type="search"] {
   margin: 0 0 4px;
 }
 
+.inspector-licenses .chip {
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .inspector-license-comment {
   margin: 2px 0 0 10px;
   color: var(--muted);
@@ -1383,6 +1390,8 @@ header > .tool[data-role="header-collapse"] {
 
 .tail-first { direction: rtl; text-align: left; }
 
+.chip.tail-first:not(:only-child) { max-width: min(100%, 12em); }
+
 .cell-number {
   display: block;
   text-align: right;
@@ -1581,7 +1590,7 @@ button.chip:hover { border-color: var(--accent); }
 
 .document-panel .cell-chips { white-space: normal; }
 
-.document-panel .chip { margin-bottom: 2px; }
+.document-panel .chip { max-width: 100%; margin-bottom: 2px; }
 
 .menu-cell { text-align: center; }
 

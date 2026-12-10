@@ -270,7 +270,20 @@ describe('identifier cells', () => {
     const shown = tabRows(doc, 'relationships', null).flatMap((row) => [row.cells.from, row.cells.to])
       .flatMap((cell) => (cell?.kind === 'chips' ? cell.chips : []))
       .map((chip) => `${chip.label} ${showsIdentifier(chip)}`);
-    assert.deepEqual(shown, ['named false', 'urn:bare-file true', 'named false', 'https://exam…/outside false']);
+    assert.deepEqual(shown, ['named false', 'urn:bare-file true', 'named false', `${outside} true`]);
+  });
+
+  it('keeps a reference to the one-license and to the other-license element outside the document apart', () => {
+    const [gpl, lgpl] = ['https://example.org/spdx/elsewhere/license/GPL-2.0-only', 'https://example.org/spdx/elsewhere/license/LGPL-2.0-only'];
+    const licensed = documentOf([
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      rel('urn:d', 'urn:p', 'hasDeclaredLicense', [gpl, lgpl, 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense']),
+    ]);
+    const rows = tabRows(licensed, 'packages', null);
+    assert.deepEqual(labels(rows[0]?.cells.declared), [gpl, lgpl, 'NOASSERTION']);
+    assert.deepEqual(columnFacets(rows, 'declared'), [{ value: gpl, count: 1, identifier: true }, { value: lgpl, count: 1, identifier: true }, { value: 'NOASSERTION', count: 1 }]);
+    assert.deepEqual(columnFacets(rows, 'name'), [{ value: 'p', count: 1 }]);
+    assert.deepEqual(columnFacets(tabRows(doc, 'other', null), 'name').filter((facet) => facet.identifier).map((facet) => facet.value), ['urn:custom', 'urn:note']);
   });
 });
 

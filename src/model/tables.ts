@@ -3,7 +3,7 @@ import { classAssignment, isKindOf, primaryType, type ProfileId } from './classi
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
-import { individualLabel, nodeLabel, shortenId } from './presentation.ts';
+import { individualLabel, nodeLabel } from './presentation.ts';
 import { objectMatches, type Filter } from './query.ts';
 
 export const TAB_IDS = ['packages', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
@@ -442,7 +442,7 @@ export function displayName(obj: JsonObject): string {
 function chipFor(index: DocumentIndex, id: string): Chip {
   const at = first(index, id);
   const obj = at === undefined ? undefined : index.graph[at];
-  if (at === undefined || !obj) return { index: null, id, label: individualLabel(id) ?? shortenId(id) };
+  if (at === undefined || !obj) return { index: null, id, label: individualLabel(id) ?? id };
   return { index: at, id, label: displayName(obj) };
 }
 
@@ -674,6 +674,7 @@ export type ColumnFilters = Readonly<Partial<Record<ColumnId, ColumnFilter>>>;
 export interface Facet {
   value: string;
   count: number;
+  identifier?: true;
 }
 
 const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<ColumnId>(['purl', 'cpe', 'download', 'homePage', 'id', 'copyright', 'comment', 'summary']);
@@ -688,6 +689,11 @@ export function filterValues(cell: Cell | undefined): readonly string[] {
     return labels.length > 0 ? labels : [''];
   }
   return [cellText(cell)];
+}
+
+function identifierValues(cell: Cell | undefined): readonly string[] {
+  if (cell?.kind === 'chips') return cell.chips.filter(showsIdentifier).map((chip) => chip.label);
+  return (cell?.kind === 'text' || cell?.kind === 'jump') && cell.identifier ? [cell.text] : [];
 }
 
 export function filterActive(filter: ColumnFilter | undefined): filter is ColumnFilter {
@@ -728,11 +734,14 @@ export function searchRows(rows: readonly Row[], query: string): readonly Row[] 
 
 export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {
   const tally = new Map<string, number>();
+  const identifiers = new Set<string>();
   for (const row of rows) {
-    for (const value of filterValues(row.cells[column])) tally.set(value, (tally.get(value) ?? 0) + 1);
+    const cell = row.cells[column];
+    for (const value of filterValues(cell)) tally.set(value, (tally.get(value) ?? 0) + 1);
+    for (const value of identifierValues(cell)) identifiers.add(value);
   }
   return [...tally]
-    .map(([value, count]) => ({ value, count }))
+    .map(([value, count]): Facet => (identifiers.has(value) ? { value, count, identifier: true } : { value, count }))
     .sort((left, right) => (left.value === '' ? 1 : 0) - (right.value === '' ? 1 : 0) || CELL_ORDER.compare(left.value, right.value));
 }
 

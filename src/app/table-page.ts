@@ -2,7 +2,7 @@ import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, visibleColumns, type Cell, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
-import { drawCell, drawFullCell } from './cells.ts';
+import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
@@ -355,6 +355,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
         const name = node(owner, 'span', facet.value === '' ? 'filter-name cell-muted' : 'filter-name');
         name.textContent = facet.value === '' ? text(lang, 'filterBlank') : facet.value;
         name.title = name.textContent;
+        if (facet.identifier) showEnd(name);
         const count = node(owner, 'span', 'tab-count');
         count.textContent = number.format(facet.count);
         label.append(check, name, count);

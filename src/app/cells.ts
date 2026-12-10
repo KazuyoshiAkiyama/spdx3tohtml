@@ -102,7 +102,7 @@ function fillChips(node: HTMLElement, cell: Extract<Cell, { kind: 'chips' }>, ac
   }
 }
 
-function showEnd(node: HTMLElement): void {
+export function showEnd(node: HTMLElement): void {
   const run = node.ownerDocument.createElement('bdi');
   run.textContent = node.textContent;
   node.classList.add('tail-first');
