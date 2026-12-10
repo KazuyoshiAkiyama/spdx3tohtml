@@ -94,6 +94,6 @@ A run starts no process that outlives it, except `--serve`: stop that one by the
 
 `features/README.md` is the index, with one file per user-facing feature. Read the index before driving, then follow the matching file. A proof that drives one entry point is incomplete when the file lists others.
 
-## Keeping the map and the documents honest
+## Keeping the map honest
 
-Run `/maintain-verification-skill` after a round of changes. It rereads the source for each feature, drives each feature, and corrects this directory. In this repository the pass also compares `README.md`, `docs/spec.md`, and the `docs/design-*.md` files with the source, feature by feature, and fixes a document that describes behavior the code no longer has. It never changes product code. A behavior that contradicts a document is either drift in the document, which the pass fixes, or a regression, which the pass reports.
+Run `/maintain-verification-skill` after a round of changes. It rereads the source for each feature, drives each feature, and corrects this directory. It also fixes a statement of `README.md`, `docs/cli.md`, or `docs/themes.md` that the code contradicts. It never changes product code. `test/docs.test.ts` fails when a file of this directory names a path or a `data-role` that the repository no longer has, or when a feature file lacks one of its four sections.

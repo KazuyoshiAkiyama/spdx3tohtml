@@ -60,7 +60,7 @@ Preconditions:
 - An output path that resolves to the input file is refused with exit code 1, so the command cannot overwrite its input.
 - `--serve` keeps running until a signal. Stop the PID you started. Do not stop it by name: the user may have their own instance on port 4173, which is the default.
 - An unexpected exception also exits 3.
-- The number warning compares values, not spellings: `1.0`, `1.10`, and `1e2` raise nothing. A key that looks like an array index moves to the front of its object, and nothing warns about that; `docs/spec.md` lists it as a known loss.
+- The number warning compares values, not spellings: `1.0`, `1.10`, and `1e2` raise nothing. A key that looks like an array index moves to the front of its object, and nothing warns about that.
 - `rehash` is a subcommand only as the first argument. `spdx3tohtml in.json rehash` reads two input files and exits 1.
 - `rehash` exits 0 when it skips a package. Read the warnings and the last line of standard error, not the exit code.
 - The default theme follows the light or dark setting of the browser. Every other theme has one scheme, so a check of a color of the default theme must fix the scheme of the browser.

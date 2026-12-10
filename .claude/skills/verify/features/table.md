@@ -85,4 +85,4 @@ Handles: `[data-role="tab"][data-tab=packages|files|licenses|relationships|docum
 - The first of two quick clicks selects the row, and Tabulator may draw the row again. Use the `dblclick` of Playwright on the cell, not two clicks.
 - The value list of a filter shows the first 300 values. The text narrows it.
 - Filters are kept for each tab and are not part of Undo. A scope is part of Undo.
-- A press outside the filter popup closes it without moving the focus back to the funnel. `docs/design-070.md` says the focus returns in that case too. The difference is reported and not yet decided.
+- A press outside the filter popup closes it without moving the focus back to the funnel. The design of round 070 said that the focus returns in that case too. The difference is reported and not yet decided.

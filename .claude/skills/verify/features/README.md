@@ -27,15 +27,6 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Record the feature file and the sub-feature ID with every artifact.
 - Report an entry point that could not be reached with the attempted step and the unmet precondition. Do not report it as verified through another path.
 
-## Feature entry contract
-
-Each feature file starts with an H1 title and one paragraph that describes the behavior a user sees. It then has exactly four H2 sections in this order.
-
-1. `Sub-features` lists short IDs with one line for each behavior.
-2. `How to get to it (user POV)` lists every entry point.
-3. `Driving it with <harness>` starts with `Preconditions:` and pairs each user action with the exact step and the observable result.
-4. `Gotchas` lists the traps that can waste or invalidate a run.
-
 ## Features
 
 - [Convert, serve, and rehash from the command line](./cli.md) covers conversion, the output name, standard input, the exit codes, `--serve`, the offline page, `--title`, `--icon`, `--theme`, the `rehash` subcommand, and the samples under `examples/`.
@@ -43,7 +34,3 @@ Each feature file starts with an H1 title and one paragraph that describes the b
 - [Graph page](./graph.md) covers the two views, the layouts, the legend, the property card, the depth control with its fading depth, Expand, and drill-down.
 - [Edit mode](./edit.md) covers the View and Edit switch, the palette, the creation skeleton, the inspector, connect, Relate, delete, and Undo and Redo.
 - [Page shell, validation, and saving](./save-and-shell.md) covers the start page, the navigation menu, the language switch, the details panel and its fold, the title and the icon of the header and its fold, the schema list and the model conformance list, Save JSON-LD, Save HTML, Save as, and the new identity of an edited document.
-
-## Documents that the maintain pass compares with the source
-
-`README.md`, `docs/spec.md`, `docs/cli.md`, `docs/themes.md`, and the `docs/design-*.md` files describe the same features. `docs/spec.md` describes the page as it is now. A design document and `docs/implementation-plan.md` record a round, and a banner or a sentence in place says what a later round replaced. The pass fixes a statement about current behavior that the code contradicts, and it leaves the record of an earlier round alone when it is marked as such.
