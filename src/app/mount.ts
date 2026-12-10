@@ -10,6 +10,7 @@ import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClas
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
+import { spdx2Field } from '../model/spdx2-fields.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
@@ -1794,7 +1795,16 @@ function renderInspector(
     const value = obj[key];
     if (value === undefined) continue;
     const row = el(owner, 'div', { className: 'property' });
-    row.append(el(owner, 'label', { text: key }));
+    const label = el(owner, 'label', { text: key });
+    // The name that SPDX 2.3 gives the property, where it has one.
+    const former = spdx2Field(typeName, key);
+    if (former !== undefined) {
+      const note = el(owner, 'small', { text: text(lang, 'spdx2Field', { field: former }), className: 'property-spdx2' });
+      note.dataset['role'] = 'spdx2-field';
+      note.title = text(lang, 'spdx2FieldHint', { field: former });
+      label.append(note);
+    }
+    row.append(label);
     const taken = key === 'spdxId' || key === '@id'
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;

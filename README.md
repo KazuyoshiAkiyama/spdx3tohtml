@@ -77,6 +77,7 @@ Pass an input file and the command writes an HTML file in the current directory,
 - Any other text property offers the values that the document already stores under the same property, the most frequent first, each with the number of times it occurs. A supplier, a version, or a copyright text that the document uses once is one choice away for the next element.
 - The details panel folds to a thin bar that names the selected element, on the table page and on the graph page, and gives its space to the table or the graph. It stays folded while you select rows or nodes, until its control opens it again.
 - The inspector along the bottom shows the element of the selected row. A string, a number, or a boolean is edited directly; an array or an object is edited as JSON, and while that JSON is invalid the property is left unchanged.
+- Under the SPDX 3 name of a property the inspector gives the SPDX 2.3 field it corresponds to, such as Package Version under `software_packageVersion`, where SPDX 2.3 has one.
 - Click a package name to open its graph. The "…" button of a row, a right click, or a long press opens a menu with the same jump, and with a scope that narrows the Files and Relationships tabs to that package. A chip names the active scope and clears it.
 - The name of a file and the first cell of a license are the same link: a click opens the graph of that element with the elements one relationship away. Such a scope narrows the graph and leaves the tabs whole.
 

@@ -470,6 +470,35 @@ describe('graph of a package', () => {
     assert.equal(find('#inspector [data-role="inspector-type"]').textContent, 'Relationship');
   });
 
+  it('names the SPDX 2.3 field under a property of the inspector, and nothing where SPDX 2.3 has none', () => {
+    const { row, fire, root, tab, click } = open();
+    const former = (key: string): string | null => {
+      const field = root.querySelector(`#inspector [data-key="${key}"]`);
+      assert.ok(field, key);
+      return field.closest('.property')?.querySelector('label [data-role="spdx2-field"]')?.textContent ?? null;
+    };
+    fire(row('firmware'), 'click');
+    assert.equal(former('name'), 'SPDX 2.3: Package Name');
+    assert.equal(former('suppliedBy'), 'SPDX 2.3: Package Supplier');
+    assert.equal(former('software_copyrightText'), 'SPDX 2.3: Package Copyright Text');
+    assert.equal(former('verifiedUsing'), 'SPDX 2.3: Package Checksum');
+    assert.equal(former('type'), null);
+    tab('files');
+    fire(row('boot.bin'), 'click');
+    assert.equal(former('name'), 'SPDX 2.3: File Name');
+    assert.equal(former('software_copyrightText'), 'SPDX 2.3: File Copyright Text');
+    tab('licenses');
+    fire(row('MIT'), 'click');
+    assert.equal(former('name'), null);
+    assert.equal(former('simplelicensing_licenseExpression'), null);
+    // The name is the same in Japanese, and its tooltip follows the language.
+    click('button[data-lang="ja"]');
+    tab('packages');
+    fire(row('firmware'), 'click');
+    assert.equal(former('name'), 'SPDX 2.3: Package Name');
+    assert.match(root.querySelector('#inspector [data-role="spdx2-field"]')?.getAttribute('title') ?? '', /SPDX 2\.3 のフィールド: /);
+  });
+
   it('opens the graph scoped to a file from its name on the Files tab', () => {
     const { cell, fire, find, page, drawn, seen, tab, click, counts, row, root } = open();
     tab('files');

@@ -973,6 +973,14 @@ tbody tr { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 
+/* The SPDX 2.3 name of the property, under its SPDX 3 name. */
+.property-spdx2 {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78em;
+  line-height: 1.25;
+}
+
 @media (max-width: 720px) {
   .property { grid-template-columns: minmax(0, 1fr) auto; }
 
