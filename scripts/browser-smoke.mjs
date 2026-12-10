@@ -418,6 +418,7 @@ async function tablePage(page, name, shotPrefix) {
   if (tableFacts.images !== 0) fail('the page built an img');
   if (tableFacts.evilInData && !tableFacts.evilAsText) fail('the evil value was not shown as text');
 
+  let cutIdentifiers = 0;
   for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'packages']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
     if (tab === 'document') {
@@ -430,18 +431,23 @@ async function tablePage(page, name, shotPrefix) {
     const numbers = (shown ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g) ?? [];
     if (!numbers.includes(String(start.counts[tab]))) fail(`the ${tab} tab says "${shown}" for ${start.counts[tab]} rows`);
     const tails = await page.evaluate(() => {
-      const cells = [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-id"] .cell-text')];
-      const cut = cells.filter((cell) => cell.scrollWidth > cell.clientWidth);
-      const hidden = cut.filter((cell) => {
-        const run = cell.firstElementChild?.getBoundingClientRect();
-        return !run || run.right > cell.getBoundingClientRect().right + 1 || cell.title !== cell.textContent;
+      const ids = [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-id"] .cell-text')];
+      const marked = [...document.querySelectorAll('.tabulator-cell .tail-first')];
+      const cut = marked.filter((node) => node.scrollWidth > node.clientWidth);
+      const hidden = cut.filter((node) => {
+        const run = node.firstElementChild?.getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return !run || run.right > box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) + 1 || node.title === '';
       });
-      return { cells: cells.length, cut: cut.length, hidden: hidden.map((cell) => cell.textContent) };
+      return { ids: ids.length, unmarked: ids.filter((cell) => cell.textContent !== '' && !marked.includes(cell)).length, cut: cut.length, hidden: hidden.map((node) => node.textContent) };
     });
     console.log(name, `${tab} identifiers:`, JSON.stringify(tails));
-    if (tails.cells < 1) fail(`the ${tab} tab shows no spdxId cell`);
+    if (tails.ids < 1 || tails.unmarked > 0) fail(`the ${tab} tab shows ${tails.ids} spdxId cells, ${tails.unmarked} of them cut at the end`);
     if (tails.hidden.length > 0) fail(`the ${tab} tab cuts the end of ${tails.hidden.length} identifiers: ${tails.hidden[0]}`);
+    cutIdentifiers += tails.cut;
   }
+  if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
 
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
