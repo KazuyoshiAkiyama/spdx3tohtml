@@ -65,6 +65,9 @@ interface PageState {
   trail: number[];
   savedSelection: number | null;
   side: boolean;
+  // The toolbar of the header is folded to its bar, so that the table or the
+  // graph takes the screen. It stays folded until its control opens it.
+  headerFolded: boolean;
   // The details panel is folded to its bar. A selection does not open it.
   collapsed: boolean;
   depthLimit: number | null;
@@ -135,6 +138,7 @@ export function mount(options: MountOptions): Mounted {
     savedSelection: null,
     side: false,
     collapsed: false,
+    headerFolded: false,
     depthLimit: null,
     depthAuto: true,
     expansion: NO_EXPANSION,
@@ -797,7 +801,10 @@ export function mount(options: MountOptions): Mounted {
       shellEl.setAttribute('data-page', state.page);
       shellEl.setAttribute('data-side', sideShown() ? 'on' : 'off');
       shellEl.setAttribute('data-collapsed', state.collapsed ? 'on' : 'off');
+      shellEl.setAttribute('data-header', state.headerFolded ? 'folded' : 'open');
     }
+    nameTool('header-collapse', text(current, state.headerFolded ? 'expandHeader' : 'collapseHeader'));
+    options.root.querySelector('button[data-role="header-collapse"]')?.setAttribute('aria-expanded', state.headerFolded ? 'false' : 'true');
     writeText('[data-role="side-label"]', sideLabel());
     nameTool('side-collapse', text(current, state.collapsed ? 'expandPanel' : 'collapsePanel'));
     options.root.querySelector('button[data-role="side-collapse"]')?.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
@@ -819,6 +826,7 @@ export function mount(options: MountOptions): Mounted {
       side: sideShown(),
       sideOn: state.side,
       collapsed: state.collapsed,
+      headerFolded: state.headerFolded,
       sideLabel: sideLabel(),
       undoDisabled: undoStack.length === 0,
       redoDisabled: redoStack.length === 0,
@@ -1260,6 +1268,13 @@ export function mount(options: MountOptions): Mounted {
       state.collapsed = value;
       render();
       if (!liveTable || state.page === 'table') tablePage?.redraw();
+    },
+    foldHeader(value) {
+      state.headerFolded = value;
+      render();
+      // The workspace changed its height, so the shown page is fitted again.
+      if (state.page === 'graph') graph?.resize?.();
+      else if (!liveTable || state.page === 'table') tablePage?.redraw();
     },
     validation() {
       state.side = true;

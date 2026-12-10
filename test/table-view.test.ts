@@ -428,6 +428,53 @@ describe('headings and the column picker', () => {
   });
 });
 
+describe('folding the toolbar of the header', () => {
+  it('folds to a bar with the control that opens it, keeps the fold across pages and selections, and opens again', () => {
+    const { root, find, click, row, fire } = open();
+    const shell = find('.shell');
+    const toggle = find('header button[data-role="header-collapse"]');
+    assert.equal(find('header').lastElementChild, toggle);
+    assert.equal(shell.getAttribute('data-header'), 'open');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(toggle.getAttribute('aria-controls'), find('header').id);
+    assert.equal(toggle.getAttribute('aria-label'), 'Collapse the toolbar');
+    assert.equal(toggle.title, 'Collapse the toolbar');
+    assert.ok(toggle.querySelector('svg.icon path'));
+    click('header button[data-role="header-collapse"]');
+    assert.equal(shell.getAttribute('data-header'), 'folded');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(toggle.getAttribute('aria-label'), 'Expand the toolbar');
+    assert.equal(toggle.title, 'Expand the toolbar');
+    // The fold lasts while the person works: a selection, the other page, and the other fold.
+    fire(row('library'), 'click');
+    click('button[data-role="side-collapse"]');
+    click('button[data-role="page-graph"]');
+    assert.equal(shell.getAttribute('data-header'), 'folded');
+    assert.equal(shell.getAttribute('data-page'), 'graph');
+    click('button[data-role="page-table"]');
+    assert.equal(shell.getAttribute('data-header'), 'folded');
+    assert.equal(shell.getAttribute('data-collapsed'), 'on');
+    // Folding is not a step of the history.
+    assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
+    click('button[data-lang="ja"]');
+    assert.equal(toggle.getAttribute('aria-label'), 'ツールバーを展開');
+    click('button[data-lang="en"]');
+    click('header button[data-role="header-collapse"]');
+    assert.equal(shell.getAttribute('data-header'), 'open');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(root.querySelectorAll('button[data-role="header-collapse"]').length, 1);
+  });
+
+  it('closes the Menu panel when the toolbar folds', () => {
+    const { find, click } = open();
+    click('button[data-role="menu"]');
+    assert.equal(find('[data-role="menu-panel"]').hidden, false);
+    click('header button[data-role="header-collapse"]');
+    assert.equal(find('[data-role="menu-panel"]').hidden, true);
+    assert.equal(find('button[data-role="menu"]').getAttribute('aria-expanded'), 'false');
+  });
+});
+
 describe('folding the details panel', () => {
   it('folds to a bar that names the selection, stays folded on a selection, and opens from the bar', () => {
     const { root, find, click, row, fire, inspected } = open();

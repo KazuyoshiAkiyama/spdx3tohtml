@@ -28,6 +28,7 @@ const backHidden = ref(true);
 const side = ref(false);
 const sideOn = ref(false);
 const collapsed = ref(false);
+const headerFolded = ref(false);
 const sideLabel = ref('');
 const undoDisabled = ref(true);
 const redoDisabled = ref(true);
@@ -196,12 +197,19 @@ function choosePage(next: PageName): void {
   props.bus.page(next);
 }
 
+// The folded header hides the Menu button, so its panel closes with it.
+function foldHeader(value: boolean): void {
+  if (value && menuOpen.value) closeMenu();
+  props.bus.foldHeader(value);
+}
+
 function patch(next: ShellPatch): void {
   counts.value = next.counts;
   backHidden.value = next.backHidden;
   side.value = next.side;
   sideOn.value = next.sideOn;
   collapsed.value = next.collapsed;
+  headerFolded.value = next.headerFolded;
   sideLabel.value = next.sideLabel;
   undoDisabled.value = next.undoDisabled;
   redoDisabled.value = next.redoDisabled;
@@ -256,8 +264,8 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'">
-    <header>
+  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerFolded ? 'folded' : 'open'">
+    <header id="toolbar">
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1>{{ t('product') }}</h1>
       <div class="view-switch" data-role="pages">
@@ -277,6 +285,7 @@ onMounted(() => {
       <button type="button" class="action tool" data-role="save-html" @click="props.bus.saveHtml()" :title="t('saveHtml')" :aria-label="t('saveHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveHtmlShort') }}</span></button>
       <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
       <button type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
+      <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>
     <div class="menu-anchor">
     <div id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu">

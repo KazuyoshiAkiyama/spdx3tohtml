@@ -205,6 +205,8 @@ const en = {
   levelRecommended: 'Recommended',
   levelOptional: 'Optional',
   collapsePanel: 'Collapse the details panel',
+  collapseHeader: 'Collapse the toolbar',
+  expandHeader: 'Expand the toolbar',
   expandPanel: 'Expand the details panel',
 } as const;
 
@@ -415,6 +417,8 @@ const ja: Catalog = {
   levelRecommended: '推奨',
   levelOptional: '任意',
   collapsePanel: '詳細パネルを折りたたむ',
+  collapseHeader: 'ツールバーを折りたたむ',
+  expandHeader: 'ツールバーを展開',
   expandPanel: '詳細パネルを展開',
 };
 

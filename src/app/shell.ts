@@ -13,6 +13,8 @@ export interface ShellPatch {
   sideOn: boolean;
   // The details panel is folded to its bar.
   collapsed: boolean;
+  // The toolbar of the header is folded to its bar.
+  headerFolded: boolean;
   // The element that the bar of the details panel names.
   sideLabel: string;
   undoDisabled: boolean;
@@ -61,6 +63,8 @@ export interface ShellBus {
   tab(value: TabId): void;
   // Folds the details panel to its bar, or opens it again.
   collapse(value: boolean): void;
+  // Folds the toolbar of the header to its bar, or opens it again.
+  foldHeader(value: boolean): void;
   // Shows the validation lists of the details panel.
   validation(): void;
   saveJson(): void;

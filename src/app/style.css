@@ -1155,6 +1155,43 @@ dialog menu {
 
 [data-role="side-collapse"][aria-expanded="false"] .icon { transform: rotate(180deg); }
 
+/* The control that folds the toolbar of the header, drawn like the one of
+   the details panel. It ends the open toolbar and leads the folded bar. The header folds toward the top edge, so the chevron
+   points up while the toolbar is open. */
+header > .tool[data-role="header-collapse"] {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+[data-role="header-collapse"][aria-expanded="true"] .icon { transform: rotate(180deg); }
+
+/* Folded, the header is a thin bar with the control that opens it, the name
+   of the product, and the mark of unsaved changes. The table or the graph
+   takes the height that the toolbar gives up. */
+.shell[data-header="folded"] header {
+  flex-wrap: nowrap;
+  padding: 2px 12px;
+}
+
+.shell[data-header="folded"] header > :not([data-role="header-collapse"], h1, .unsaved) { display: none; }
+
+.shell[data-header="folded"] header h1 {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.shell[data-header="folded"] header > .tool[data-role="header-collapse"] {
+  order: -1;
+  margin-left: 0;
+  min-height: 24px;
+  padding: 0 6px;
+}
+
 /* Folded, the panel is a thin bar along the bottom of either page. */
 .shell[data-collapsed="on"][data-side="on"] #workspace {
   grid-template-columns: minmax(0, 1fr);
