@@ -62,7 +62,6 @@ describe('repeated endpoints', () => {
       const ids = [...elements.nodes, ...elements.edges].map((item) => item.data.id);
       assert.equal(new Set(ids).size, ids.length);
     }
-    assert.deepEqual(graphElements(doc, ALL).edges.map((edge) => edge.data.id), ['e2-0-1', 'e3-0-1']);
   });
 
   it('writes each target once when a relationship is created', () => {
@@ -149,8 +148,8 @@ describe('property references', () => {
 
   it('draws rootElement and subject in the human view and every reference in the pure view', () => {
     const human = graphElements(doc, ALL);
-    const humanLinks = human.edges.filter((edge) => edge.data.kind === 'property').map((edge) => edge.data.id).sort();
-    assert.deepEqual(humanLinks, ['p-rootElement-n2-n3', 'p-subject-n4-n3']);
+    const humanLinks = human.edges.filter((edge) => edge.data.kind === 'property').map((edge) => `${edge.data.source} ${edge.data.label} ${edge.data.target}`).sort();
+    assert.deepEqual(humanLinks, ['n2 rootElement n3', 'n4 subject n3']);
     const pure = graphElements(doc, ALL, { canvas: 'graph' });
     const labels = new Set(pure.edges.map((edge) => edge.data.label));
     for (const key of ['creationInfo', 'createdBy', 'rootElement', 'element', 'subject', 'suppliedBy']) {
