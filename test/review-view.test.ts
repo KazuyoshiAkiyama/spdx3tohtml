@@ -395,6 +395,20 @@ describe('selection across views', () => {
   });
 });
 
+describe('replaced layout', () => {
+  it('says in the count line when a long chain with long edges is drawn in depth columns', () => {
+    const packages = Array.from({ length: 80 }, (_, index) => ({ type: 'software_Package', spdxId: `urn:p${index}`, name: `p${index}` }));
+    const chain = packages.slice(1).map((_, index) => ({ type: 'Relationship', spdxId: `urn:c${index}`, relationshipType: 'dependsOn', from: `urn:p${index}`, to: [`urn:p${index + 1}`] }));
+    const skips = Array.from({ length: 40 }, (_, index) => ({ type: 'Relationship', spdxId: `urn:s${index}`, relationshipType: 'dependsOn', from: `urn:p${index % 10}`, to: [`urn:p${index % 10 + 60}`] }));
+    const page = open(documentOf([...packages, ...chain, ...skips]));
+    assert.match(counts(page), /Too large for the chosen layout, so drawn in depth columns/);
+    click(page, 'button[data-lang="ja"]');
+    assert.match(counts(page), /深さごとの列で描画しています/);
+    const plain = open(documentOf([...packages, ...chain]));
+    assert.doesNotMatch(counts(plain), /Too large/);
+  });
+});
+
 describe('inline objects', () => {
   it('says how many inline objects the graph leaves out', () => {
     const inline = { type: 'CreationInfo', created: '2026-01-01T00:00:00Z', createdBy: ['urn:agent'], specVersion: '3.0.1' };

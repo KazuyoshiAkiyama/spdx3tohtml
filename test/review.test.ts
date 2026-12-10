@@ -7,7 +7,7 @@ import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
 import { indexesInRect } from '../src/app/hit.ts';
-import { DAGRE_NODE_LIMIT, layoutEngine } from '../src/app/layout.ts';
+import { DAGRE_BUDGET, layoutEngine } from '../src/app/layout.ts';
 import { text } from '../src/app/i18n.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
@@ -26,6 +26,7 @@ import {
   legendEntries,
   popupCard,
   references,
+  type GraphElements,
 } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { validateDocument } from '../src/model/validate.ts';
@@ -95,9 +96,13 @@ describe('render cost', () => {
     assert.equal(graphOf(doc), graphOf(doc));
   });
 
-  it('stops using dagre above the node limit', () => {
-    assert.equal(layoutEngine('dagre', DAGRE_NODE_LIMIT), 'dagre');
-    assert.equal(layoutEngine('dagre', DAGRE_NODE_LIMIT + 1), 'columns');
+  it('stops using dagre above the budget', () => {
+    const scene = (count: number): GraphElements => ({
+      nodes: Array.from({ length: count }, (_, index) => ({ data: { id: `n${index}`, label: '', color: '#000000', shape: 'ellipse', size: 30, index, degree: 0, order: 5 } })),
+      edges: [],
+    });
+    assert.equal(layoutEngine('dagre', scene(DAGRE_BUDGET)), 'dagre');
+    assert.equal(layoutEngine('dagre', scene(DAGRE_BUDGET + 1)), 'columns');
   });
 
   it('relates many elements in one pass and skips objects that are not elements', () => {

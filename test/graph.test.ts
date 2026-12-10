@@ -5,7 +5,7 @@ import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { depthOf } from '../src/model/depth.ts';
 import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData, type NodeShape } from '../src/model/presentation.ts';
 import { indexesInRect, isClick, nearestNode } from '../src/app/hit.ts';
-import { DAGRE_NODE_LIMIT, flowDirection, layoutEngine, layoutPositions } from '../src/app/layout.ts';
+import { DAGRE_BUDGET, flowDirection, hierarchyCost, layoutEngine, layoutPositions } from '../src/app/layout.ts';
 import { DASH, HALO, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
 import { NODE_SHAPES, SHAPE_OUTLINE, shapeName } from '../src/app/shapes.ts';
 import { fixture, repoPath } from './fixture.ts';
@@ -126,23 +126,63 @@ describe('graph layout', () => {
     assert.ok(radius('c') > radius('a'));
   });
 
-  it('gives way to depth columns above the node limit', () => {
-    assert.equal(layoutEngine('dagre', DAGRE_NODE_LIMIT), 'dagre');
-    assert.equal(layoutEngine('dagre', DAGRE_NODE_LIMIT + 1), 'columns');
-    assert.equal(layoutEngine('concentric', DAGRE_NODE_LIMIT + 1), 'columns');
-    assert.equal(layoutEngine('concentric', 10), 'rings');
-    assert.equal(layoutEngine('detail', DAGRE_NODE_LIMIT + 1), 'detail');
-    const nodes = [node('root', 0, { order: 0 })];
-    const edges: GraphElements['edges'] = [];
-    for (let index = 1; index <= DAGRE_NODE_LIMIT + 1; index += 1) {
-      nodes.push(node(`n${index}`, index));
-      edges.push(edge(`e${index}`, 'root', `n${index}`));
-    }
+  it('gives way to depth columns above the budget', () => {
+    const star = (leaves: number): GraphElements => {
+      const nodes = [node('root', 0, { order: 0 })];
+      const edges: GraphElements['edges'] = [];
+      for (let index = 1; index <= leaves; index += 1) {
+        nodes.push(node(`n${index}`, index));
+        edges.push(edge(`e${index}`, 'root', `n${index}`));
+      }
+      return { nodes, edges };
+    };
+    const within = star(DAGRE_BUDGET - 1);
+    const { nodes, edges } = star(DAGRE_BUDGET);
+    assert.equal(hierarchyCost(within), DAGRE_BUDGET);
+    assert.equal(layoutEngine('dagre', within), 'dagre');
+    assert.equal(layoutEngine('dagre', { nodes, edges }), 'columns');
+    assert.equal(layoutEngine('concentric', { nodes, edges }), 'columns');
+    assert.equal(layoutEngine('concentric', star(10)), 'rings');
+    assert.equal(layoutEngine('detail', { nodes, edges }), 'detail');
     const positions = layoutPositions({ nodes, edges }, 'dagre', 'LR');
     assert.equal(positions.size, nodes.length);
     assert.ok(at(positions, 'root').x < at(positions, 'n1').x);
     assert.equal(at(positions, 'n1').x, at(positions, 'n2').x);
     assert.ok(at(positions, 'n1').y < at(positions, 'n2').y);
+  });
+
+  it('counts the ranks that an edge crosses, and leaves a long chain with skip edges to depth columns', () => {
+    const chain = (length: number): GraphElements => {
+      const nodes = Array.from({ length }, (_, index) => node(`c${index}`, index));
+      const edges = nodes.slice(1).map((_, index) => edge(`e${index}`, `c${index}`, `c${index + 1}`));
+      return { nodes, edges };
+    };
+    const short = chain(4);
+    assert.equal(hierarchyCost(short), 4);
+    short.edges.push(edge('skip', 'c0', 'c3'));
+    assert.equal(hierarchyCost(short), 6);
+    short.edges.push(edge('back', 'c3', 'c0'), edge('self', 'c1', 'c1'), edge('lost', 'c1', 'missing'));
+    assert.equal(hierarchyCost(short), 8);
+
+    const long = chain(400);
+    assert.equal(layoutEngine('dagre', long), 'dagre');
+    for (let index = 0; index < 40; index += 1) long.edges.push(edge(`s${index}`, `c${index}`, `c${index + 300}`));
+    assert.equal(long.nodes.length < DAGRE_BUDGET, true);
+    assert.equal(hierarchyCost(long), 400 + 40 * 299);
+    assert.equal(layoutEngine('dagre', long), 'columns');
+    assert.equal(layoutEngine('concentric', long), 'rings');
+    const started = performance.now();
+    const positions = layoutPositions(long, 'dagre', 'LR');
+    assert.ok(performance.now() - started < 2000);
+    assert.equal(positions.size, 400);
+  });
+
+  it('keeps the hierarchy layout for the whole rich sample', () => {
+    const doc = parseDocument(fixture('rich-sample.spdx.json'));
+    const whole = graphElements(doc, { query: '', type: '' }, { canvas: 'human' });
+    assert.ok(whole.nodes.length > 300);
+    assert.ok(hierarchyCost(whole) < DAGRE_BUDGET);
+    assert.equal(layoutEngine('dagre', whole), 'dagre');
   });
 });
 

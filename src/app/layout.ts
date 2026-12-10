@@ -6,7 +6,10 @@ import type { Point } from './hit.ts';
 export type FlowDirection = 'LR' | 'TB';
 export type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'detail';
 
-export const DAGRE_NODE_LIMIT = 2000;
+// The most that the hierarchy layout is given to place, counted by
+// hierarchyCost. Measured in Node: 1,100 units take about half a second,
+// 2,000 about one second, and 87,000 about fifty seconds.
+export const DAGRE_BUDGET = 2000;
 
 const LABEL_HEIGHT = 18;
 const LABEL_CHAR = 6.2;
@@ -24,14 +27,90 @@ export function flowDirection(width: number, height: number): FlowDirection {
   return height > width ? 'TB' : 'LR';
 }
 
-export function layoutEngine(layout: string, nodeCount: number): LayoutEngine {
+// What the hierarchy layout has to place: every node, plus one dummy node
+// for each rank that an edge crosses between its ends. The dummy nodes are
+// what makes one long chain crossed by long edges cost a minute where a
+// scene of the same size takes half a second.
+export function hierarchyCost(elements: GraphElements): number {
+  const ranks = longestPathRanks(elements);
+  let cost = elements.nodes.length;
+  for (const edge of elements.edges) {
+    const from = ranks.get(edge.data.source);
+    const to = ranks.get(edge.data.target);
+    if (from === undefined || to === undefined) continue;
+    cost += Math.max(0, Math.abs(to - from) - 1);
+  }
+  return cost;
+}
+
+// The rank of a node is the length of the longest path that ends at it. An
+// edge that closes a cycle is left out, as the layout reverses it.
+function longestPathRanks(elements: GraphElements): Map<string, number> {
+  const ranks = new Map<string, number>();
+  const out = new Map<string, string[]>();
+  for (const node of elements.nodes) {
+    ranks.set(node.data.id, 0);
+    out.set(node.data.id, []);
+  }
+  for (const edge of elements.edges) {
+    const { source, target } = edge.data;
+    if (source === target || !ranks.has(target)) continue;
+    out.get(source)?.push(target);
+  }
+  const OPEN = 1;
+  const DONE = 2;
+  const state = new Map<string, number>();
+  const back = new Map<string, Set<number>>();
+  const finished: string[] = [];
+  for (const node of elements.nodes) {
+    if (state.has(node.data.id)) continue;
+    const stack: { id: string; next: number }[] = [{ id: node.data.id, next: 0 }];
+    state.set(node.data.id, OPEN);
+    for (let top = stack.at(-1); top !== undefined; top = stack.at(-1)) {
+      const targets = out.get(top.id) ?? [];
+      if (top.next >= targets.length) {
+        state.set(top.id, DONE);
+        finished.push(top.id);
+        stack.pop();
+        continue;
+      }
+      const place = top.next;
+      top.next += 1;
+      const target = targets[place];
+      if (target === undefined) continue;
+      const seen = state.get(target);
+      if (seen === undefined) {
+        state.set(target, OPEN);
+        stack.push({ id: target, next: 0 });
+      } else if (seen === OPEN) {
+        const marked = back.get(top.id) ?? new Set<number>();
+        marked.add(place);
+        back.set(top.id, marked);
+      }
+    }
+  }
+  for (let at = finished.length - 1; at >= 0; at -= 1) {
+    const id = finished[at];
+    if (id === undefined) continue;
+    const next = (ranks.get(id) ?? 0) + 1;
+    const skipped = back.get(id);
+    (out.get(id) ?? []).forEach((target, place) => {
+      if (skipped?.has(place)) return;
+      if ((ranks.get(target) ?? 0) < next) ranks.set(target, next);
+    });
+  }
+  return ranks;
+}
+
+export function layoutEngine(layout: string, elements: GraphElements): LayoutEngine {
   if (layout === 'detail') return 'detail';
-  if (nodeCount > DAGRE_NODE_LIMIT) return 'columns';
-  return layout === 'concentric' ? 'rings' : 'dagre';
+  if (elements.nodes.length > DAGRE_BUDGET) return 'columns';
+  if (layout === 'concentric') return 'rings';
+  return hierarchyCost(elements) > DAGRE_BUDGET ? 'columns' : 'dagre';
 }
 
 export function layoutPositions(elements: GraphElements, layout: string, direction: FlowDirection): Map<string, Point> {
-  const engine = layoutEngine(layout, elements.nodes.length);
+  const engine = layoutEngine(layout, elements);
   switch (engine) {
     case 'detail':
       return anchored(detailBands(elements, direction));

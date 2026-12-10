@@ -14,6 +14,7 @@ import { checkModelConformance, type ModelIssue } from '../model/conformance.ts'
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
+import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
@@ -724,7 +725,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   // The line above the graph: what is drawn, and what matches the filter.
-  function countsLine(elements: GraphElements): string {
+  function countsLine(elements: GraphElements, replaced: boolean): string {
     const current = state.lang;
     const filter = { query: state.query, type: state.type };
     const objects = graphOf(state.doc);
@@ -732,7 +733,7 @@ export function mount(options: MountOptions): Mounted {
     return `${text(current, 'counts', {
       nodes: elements.nodes.length,
       edges: elements.edges.length,
-    })} · ${text(current, 'showing', { shown, total: objects.length })}${depthText(current, elements)}${noticeText(current)}`;
+    })} · ${text(current, 'showing', { shown, total: objects.length })}${depthText(current, elements)}${replaced ? ` · ${text(current, 'layoutReplaced')}` : ''}${noticeText(current)}`;
   }
 
   function paint(): void {
@@ -969,7 +970,7 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     popupKey = paneKey;
-    countsText = countsLine(elements);
+    countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
   }
 
   function render(): void {
