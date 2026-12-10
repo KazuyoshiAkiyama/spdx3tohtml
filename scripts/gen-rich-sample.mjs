@@ -1,12 +1,3 @@
-// Generates fixtures/rich-sample.spdx.json: a synthetic SPDX 3.0.1 document
-// for a fictional product, written to exercise many element classes and
-// relationship types at a moderate size. Every name, identifier, hash, and
-// vulnerability in it is invented. The output is deterministic.
-//
-//   node scripts/gen-rich-sample.mjs            writes the fixture
-//   node scripts/gen-rich-sample.mjs out.json   writes another file
-//   node scripts/gen-rich-sample.mjs -          writes to standard output
-
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -44,8 +35,6 @@ function relate(from, relationshipType, to, more = {}, type = 'Relationship', cr
   const slug = `relationship/${String(relationshipCount).padStart(3, '0')}-${relationshipType}`;
   return element(type, slug, { from, relationshipType, to: Array.isArray(to) ? to : [to], ...more }, creationInfo);
 }
-
-// ---------------------------------------------------------------- agents
 
 const ORG = {
   aurora: id('agent/aurora-devices'),
@@ -123,8 +112,6 @@ element('Tool', 'tool/aurora-sbom-writer', { name: 'aurora-sbom-writer 2.3.0', s
 element('Tool', 'tool/aurora-license-scanner', { name: 'aurora-license-scanner 1.8.2', summary: 'Detects license notices in source files.' });
 element('Tool', 'tool/aurora-vuln-matcher', { name: 'aurora-vuln-matcher 0.9.4', summary: 'Matches components against advisories.' });
 
-// -------------------------------------------------------------- licenses
-
 const licenseExpression = (slug, expression, more = {}) => element('simplelicensing_LicenseExpression', `license/${slug}`, {
   name: expression, simplelicensing_licenseExpression: expression, simplelicensing_licenseListVersion: '3.25.0', ...more,
 });
@@ -154,7 +141,6 @@ element('simplelicensing_SimpleLicensingText', 'license/text/aurora-proprietary'
   simplelicensing_licenseText: 'Aurora Devices Example Corp. grants the holder of an Aurora Edge Gateway a license to run this software on that device. This is placeholder text for a synthetic sample.',
 });
 
-// The expanded-licensing profile models the same kind of information as a tree.
 const listed = (slug, name, more) => element('expandedlicensing_ListedLicense', `license/listed/${slug}`, {
   name,
   simplelicensing_licenseText: `Placeholder for the text of ${name}. The real text is at https://spdx.org/licenses/${slug}.html.`,
@@ -202,8 +188,6 @@ const APACHE_AND_EVALUATION = element('expandedlicensing_ConjunctiveLicenseSet',
   name: 'Apache-2.0 AND Aurora Evaluation License', expandedlicensing_member: [LISTED.apache, CUSTOM_LICENSE],
 });
 
-// -------------------------------------------------------------- packages
-
 const SUPPLIER_SLUG = { aurora: 'aurora', northwind: 'northwind', lattice: 'lattice' };
 const SUPPLIER_NAME = {
   aurora: 'Aurora Devices Example Corp.',
@@ -217,8 +201,6 @@ const LANGUAGE = {
   python: { ext: 'py', header: null, manifest: 'pyproject.toml', manifestType: 'application/toml', source: 'text/x-python', test: 'tests/test_main.py' },
 };
 
-// name, version, purpose, language, declared license, supplier, source stems,
-// dependencies (name or [name, relationshipType, scope]), summary.
 const COMPONENTS = [
   ['aurora-kernel', '6.6.42', 'operatingSystem', 'c', 'gpl', 'aurora', ['sched', 'mm', 'irq', 'syscall', 'timer', 'panic'], [], 'Operating system kernel for the gateway board.'],
   ['aurora-bootloader', '2026.07', 'firmware', 'c', 'gpl', 'aurora', ['stage1', 'stage2', 'verify', 'env'], [], 'Two-stage bootloader with verified boot.'],
@@ -322,7 +304,6 @@ for (const [name, version, purpose, language, license, supplier, stems, , summar
   ROLE[name].declared = LICENSE[license];
 }
 
-// The product, its distribution artifacts, and the documents around it.
 const FIRMWARE = element('software_Package', 'package/aurora-edge-gateway-firmware', {
   name: 'Aurora Edge Gateway Firmware',
   summary: 'Firmware image for the fictional Aurora Edge Gateway AG-200.',
@@ -389,7 +370,6 @@ const ROOTFS_DIR = element('software_File', 'file/release/rootfs', {
   name: 'rootfs/', software_fileKind: 'directory', software_primaryPurpose: 'file', summary: 'Root file system staged for the image.',
 });
 
-// AI model and datasets.
 const MODEL = element('ai_AIPackage', 'ai/aurora-detect', {
   name: 'aurora-detect',
   summary: 'Object-detection model that runs on the gateway camera feed.',
@@ -502,7 +482,6 @@ const DATASHEET = element('software_File', 'file/aurora-scenes/DATASHEET.md', {
   verifiedUsing: [hash('sha256', sha256('aurora-scenes/DATASHEET.md'))],
 });
 
-// Snippets: ranges inside files that carry their own provenance or license.
 const fileOf = (pkg, path) => id(fileSlug(pkg, path));
 const snippet = (slug, name, file, lines, bytes, more = {}) => element('software_Snippet', `snippet/${slug}`, {
   name, software_snippetFromFile: file, software_primaryPurpose: 'source',
@@ -531,8 +510,6 @@ const SNIPPET = {
     summary: 'The code affected by SYN-2026-0002.',
   }),
 };
-
-// ------------------------------------------------------ builds and lifecycle
 
 const FIRMWARE_BUILD = element('build_Build', 'build/firmware-3.2.0', {
   name: 'Firmware build 3.2.0',
@@ -569,8 +546,6 @@ const TEST_RUN = element('build_Build', 'build/hil-test-3.2.0', {
   build_buildStartTime: '2026-11-19T08:00:00Z',
   build_buildEndTime: '2026-11-19T15:47:55Z',
 });
-
-// --------------------------------------------------- collections and document
 
 const UPSTREAM_KERNEL = 'https://example.org/spdx/upstream-kernel/package/kernel-6.6.42';
 const allPackages = COMPONENTS.map(([name]) => PACKAGE[name]);
@@ -618,8 +593,6 @@ const DOCUMENT = element('SpdxDocument', 'document', {
   }],
 });
 
-// ------------------------------------------------------------ relationships
-
 relate(DOCUMENT, 'describes', [SBOM, AI_BOM, DOC_BUNDLE], { completeness: 'complete' });
 relate(DOCUMENT, 'serializedInArtifact', SBOM_FILE);
 relate(SBOM, 'describes', FIRMWARE);
@@ -641,7 +614,6 @@ for (const [name, , , , license, supplier, , dependencies] of COMPONENTS) {
   const pkg = PACKAGE[name];
   relate(pkg, 'contains', FILES[name], { completeness: 'complete' });
   relate(pkg, 'hasDeclaredLicense', ROLE[name].declared);
-  // The reviewer concluded a different license for two packages.
   const concluded = name === 'libaurora-proto' ? LICENSE.apache : name === 'libaurora-image' ? LICENSE.lgpl : ROLE[name].declared;
   if (supplier !== 'aurora' || license === 'proprietary') relate(pkg, 'hasConcludedLicense', concluded);
   const plain = dependencies.filter((dependency) => typeof dependency === 'string').map((dependency) => PACKAGE[dependency]);
@@ -653,7 +625,6 @@ for (const [name, , , , license, supplier, , dependencies] of COMPONENTS) {
   }
 }
 
-// File roles, recorded for the packages a reader is most likely to open.
 for (const name of ['aurora-kernel', 'libaurora-crypto', 'libaurora-tls', 'libaurora-http', 'aurora-gateway-api', 'aurora-webui', 'aurora-updater', 'libaurora-infer']) {
   relate(PACKAGE[name], 'hasDocumentation', ROLE[name].readme);
   relate(PACKAGE[name], 'hasDependencyManifest', ROLE[name].manifest);
@@ -698,7 +669,6 @@ relate(RELEASE_NOTES, 'amendedBy', NOTICE);
 relate(PACKAGE['aurora-vision'], 'dependsOn', MODEL, { scope: 'runtime' }, 'LifecycleScopedRelationship');
 relate(PACKAGE['aurora-vision'], 'hasDataFile', MODEL_FILE);
 
-// Builds.
 relate(FIRMWARE_BUILD, 'hasInput', [
   BUILD_RECIPE, BUILD_CONFIG, KERNEL_PATCH, RADIO_BLOB,
   ...['aurora-kernel', 'aurora-bootloader', 'aurora-libc', 'libaurora-crypto', 'libaurora-tls', 'aurora-gateway-api', 'aurora-webui'].map((name) => PACKAGE[name]),
@@ -721,7 +691,6 @@ relate(FIRMWARE, 'hasTest', PACKAGE['aurora-testkit'], { scope: 'test' }, 'Lifec
 relate(FIRMWARE, 'hasTestCase', ROLE['aurora-testkit'].test);
 relate(PACKAGE['aurora-testkit'], 'usesTool', TOOL.scanner);
 
-// AI and data.
 relate(MODEL, 'contains', [MODEL_FILE, MODEL_CARD, TRAIN_SCRIPT]);
 relate(MODEL, 'trainedOn', [DATASET.scenes, DATASET.lowlight]);
 relate(MODEL, 'testedOn', DATASET.benchmark);
@@ -733,8 +702,6 @@ relate(DATASET.scenes, 'hasDocumentation', DATASHEET);
 relate(DATASET.scenes, 'hasMetadata', LABELS);
 relate(DATASET.lowlight, 'descendantOf', DATASET.scenes);
 relate(DATASET.scenes, 'expandsTo', DATASET.lowlight, { comment: 'The low-light set extends the scene set with night footage.' });
-
-// ----------------------------------------------------------------- security
 
 const security = (type, slug, props) => element(type, slug, props, CI_SECURITY);
 const vulnerability = (number, props) => security('security_Vulnerability', `vulnerability/SYN-2026-${number}`, {
@@ -853,8 +820,6 @@ securityRelate(VULN.updater, 'exploitCreatedBy', PERSON.researcher, { comment: '
 securityRelate(VULN.withdrawn, 'other', VULN.tls, { comment: 'Duplicate of SYN-2026-0001.' });
 securityRelate(VULN.can, 'hasEvidence', KERNEL_PATCH);
 
-// -------------------------------------------------------------- annotations
-
 const annotation = (slug, subject, annotationType, statement, by = CI) => element('Annotation', `annotation/${slug}`, {
   subject, annotationType, statement, contentType: 'text/plain',
 }, by);
@@ -864,8 +829,6 @@ annotation('release-signoff', FIRMWARE, 'review', 'Release 3.2.0 approved by Ale
 annotation('radio-blob-note', RADIO_BLOB, 'other', 'Binary only; the supplier provides no source for this file.');
 annotation('model-note', MODEL, 'other', 'Model card figures were measured on the open-dock-benchmark test split.');
 annotation('vex-note', VULN.updater, 'other', 'Next update of this statement is due 2026-12-15.', CI_SECURITY);
-
-// ------------------------------------------------------------------- output
 
 const text = `${JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }, null, 2)}\n`;
 const target = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'rich-sample.spdx.json');

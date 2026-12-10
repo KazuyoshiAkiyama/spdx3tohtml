@@ -3,10 +3,6 @@
 // which the specification site shows as "External properties cardinality
 // updates". The JSON Schema does not carry these, so they cannot come from
 // scripts/schema-facts.mjs.
-//
-//   node scripts/model-cardinality.mjs [path to a spdx-3-model checkout at tag 3.0.1]
-//
-// Without a path, the script clones the tag into a temporary directory.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,8 +16,6 @@ export const MODEL_TAG = '3.0.1';
 
 const SECTION = 'External properties restrictions';
 
-// The serialized name of a model term: Core terms are bare, the terms of
-// every other profile carry the lower-cased profile name as a prefix.
 function serialized(profile, name) {
   return profile === 'Core' ? name : `${profile.toLowerCase()}_${name}`;
 }
@@ -35,8 +29,6 @@ function sectionLines(text, title) {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-// One class file's restrictions: "- /Profile/Class/property" entries, each
-// followed by indented "- minCount: n" and "- maxCount: n" lines.
 export function parseRestrictions(text, file = 'class file') {
   const updates = [];
   let current;
@@ -83,7 +75,6 @@ export function modelCardinality(modelDir) {
   return rows.sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0));
 }
 
-// For a class, the properties the schema gives it and each of its ancestors.
 function lineageOf(facts) {
   const parents = new Map(facts.classParents);
   const properties = new Map(facts.classProperties);

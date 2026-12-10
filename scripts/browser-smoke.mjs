@@ -135,8 +135,6 @@ async function interactions(page, name) {
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
-// Reads the label boxes the page drew and counts the pairs that overlap.
-// The check is made here, on the boxes, and not by the page's own selection.
 async function palette(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
@@ -173,15 +171,11 @@ async function labelFacts(page) {
   });
 }
 
-// Zooms into the graph with the wheel, in the human view and in the pure
-// graph view, and fails if two node labels overlap at any step. It also
-// fails if either view can draw relationship text on an edge.
 async function labels(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   for (const canvas of ['human', 'graph']) {
     await page.click(`[data-role="view-${canvas}"]`);
     await page.click('[data-role="zoom-fit"]');
-    // A view switch lays the graph out again before the fit animates.
     await page.waitForTimeout(2000);
     const fitted = await labelFacts(page);
     if (fitted === null) {
@@ -216,9 +210,6 @@ async function labels(page, name, shotPrefix) {
   await page.waitForTimeout(400);
 }
 
-// Checks the toolbar of the shown page: every action is a button with an
-// icon, a tooltip, and an accessible name, an icon-only button is small, and
-// Undo is visibly disabled while there is nothing to undo.
 async function toolbar(page, name, roles) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const facts = await page.evaluate((wanted) => wanted.map((role) => {
@@ -253,10 +244,6 @@ async function toolbar(page, name, roles) {
   if (undo && !undo.missing && !(undo.disabled && undo.opacity < 0.8)) fail('Undo does not look disabled before any change');
 }
 
-// Checks the open inspector, in View and in Edit: no two of its texts and
-// boxes overlap, none runs outside the panel, and no text is wider than its
-// own box. It takes a screenshot of the properties and one of the end of the
-// panel, where the form that adds a property and the delete button are.
 async function inspectorLayout(page, name, shotPrefix, where) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   for (const mode of ['edit', 'view']) {
@@ -308,9 +295,6 @@ async function inspectorLayout(page, name, shotPrefix, where) {
   }
 }
 
-// Checks the filter of a column on the Packages tab: the funnel button and a
-// right click on the heading open it, a checked value narrows the rows, the
-// heading shows the filter, and one control clears it.
 async function columnFilter(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const shownCount = async () => Number(((await page.textContent('[data-role="table-shown"]')) ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g)?.map(Number).sort((a, b) => a - b)[0] ?? -1);
@@ -344,7 +328,6 @@ async function columnFilter(page, name, shotPrefix) {
     return { pressed: button?.getAttribute('aria-pressed'), focused: document.activeElement === button, rows: document.querySelectorAll('.tabulator-row').length };
   });
   console.log(name, 'filter:', JSON.stringify({ before, after, offered, ...state }));
-  // With one value in the column, checking it checks them all, which is no filter.
   const narrows = offered > 1;
   if (narrows && !(after >= 1 && after < before)) fail(`one checked value of ${offered} left ${after} of ${before} rows`);
   if (narrows && state.pressed !== 'true') fail('the heading does not show its filter as active');
@@ -361,14 +344,6 @@ async function columnFilter(page, name, shotPrefix) {
   if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
 }
 
-// Checks the table page, which the document opens on: the Packages tab, the
-// rows of every tab, the bottom inspector, the cell popup, the row menu, and
-// the jump from a package, a file, and a license to its scoped graph. It
-// leaves the page on the
-// graph of the whole document.
-// Edits the purpose of the first package in its cell: the combobox lists the
-// vocabulary, typing narrows it, and the chosen value reaches the document.
-// Undo then leaves the document as it was.
 async function cellEdit(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
@@ -396,7 +371,6 @@ async function cellEdit(page, name, shotPrefix) {
   });
   if (!inside) fail('the candidate list is hidden, covers its input, or runs outside the viewport');
   await page.screenshot({ path: `${shotPrefix}-${name}-cell-edit.png` });
-  // A value the cell does not hold yet, so the choice is a change.
   const [typed, wanted] = before === 'install' ? ['arc', 'archive'] : ['ins', 'install'];
   await page.keyboard.type(typed);
   const narrowed = await options.allInnerTexts();
@@ -434,7 +408,6 @@ async function tablePage(page, name, shotPrefix) {
     const payload = document.querySelector('#spdx-data')?.textContent ?? '';
     return {
       rows: document.querySelectorAll('.tabulator-row').length,
-      // The icon of --icon in the header is the one image that the page may hold.
       images: document.querySelectorAll('img:not(header h1 > img[data-role="app-icon"][src^="data:"])').length,
       evilInData: payload.includes('evil.example'),
       evilAsText: text.includes('<img src="https://evil.example/x">'),
@@ -532,8 +505,6 @@ async function tablePage(page, name, shotPrefix) {
   await page.click('#graph-pane [data-role="scope-clear"]');
   if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
 
-  // The name of a file and of a license is the same jump as the name of a
-  // package, scoped to the element of the row.
   for (const tab of ['files', 'licenses']) {
     if (start.counts[tab] === 0) continue;
     await page.click('[data-role="page-table"]');
@@ -705,7 +676,6 @@ for (const view of [
   await palette(page, view.name);
   await propertyCard(page, view.name, shotPrefix);
   if (interact && view.name === 'desktop') {
-    // A fresh page, so that the selection of the table checks is gone.
     await page.reload();
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });

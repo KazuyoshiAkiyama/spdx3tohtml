@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Read-only check: is this checkout worth driving? Prints one line per fact
-# and exits non-zero on the first thing that would make a proof meaningless.
 set -u
 cd "$(dirname "$0")/../../.." || exit 1
 fail=0

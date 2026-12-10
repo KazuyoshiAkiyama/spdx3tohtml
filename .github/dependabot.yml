@@ -1,7 +1,5 @@
 version: 2
 updates:
-  # Dependabot adds its own "dependencies" label and creates it when the
-  # repository has none. It also adds the colon after the prefix.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
