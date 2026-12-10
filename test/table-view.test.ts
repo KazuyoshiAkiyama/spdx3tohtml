@@ -697,6 +697,90 @@ describe('graph of a package', () => {
     assert.equal(drawn().length, 9);
   });
 
+  it('returns in one press to the graph that was shown before a link was opened: its scope, its selection, and its camera', () => {
+    const camera = { x: 0.25, y: 0.75, ratio: 2 };
+    const placed: unknown[] = [];
+    const { cell, fire, find, tab, click, row, root, inspected } = open(SAMPLE, {
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {}, view: () => ({ ...camera }), setView: (view) => placed.push(view) }),
+    });
+    const scoped = (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null;
+    const back = (): HTMLElement | null => root.querySelector<HTMLElement>('#graph-pane button[data-role="graph-return"]');
+    // The graph of the package firmware, with tool selected in it.
+    fire(row('firmware'), 'contextmenu');
+    fire(find('button[data-role="menu-package-graph"]'), 'click');
+    assert.equal(back()?.textContent, 'Back to the previous graph');
+    click('#graph-pane button[data-role="scope-clear"]');
+    // The return point goes with the scope of the jump.
+    assert.equal(back(), null);
+    click('button[data-role="page-table"]');
+    fire(row('firmware'), 'contextmenu');
+    fire(find('button[data-role="menu-scope"]'), 'click');
+    fire(row('firmware'), 'click');
+    click('button[data-role="page-graph"]');
+    assert.equal(scoped(), 'Package: firmware×');
+    assert.equal(back(), null);
+    // A link of the Licenses tab opens another graph and shows the way back.
+    click('button[data-role="page-table"]');
+    tab('licenses');
+    const link = cell('MIT', 'name').querySelector('button[data-role="package-graph"]');
+    assert.ok(link);
+    fire(link, 'click');
+    assert.equal(scoped(), 'Scope: MIT×');
+    assert.equal(inspected(), 'MIT');
+    assert.equal(back()?.textContent, 'Back to the previous graph');
+    assert.ok(back()?.querySelector('svg.icon'));
+    assert.equal(find('#graph-pane .scope-host').firstElementChild, back());
+    click('button[data-lang="ja"]');
+    assert.equal(back()?.textContent, '元のグラフに戻る');
+    click('button[data-lang="en"]');
+    assert.deepEqual(placed, []);
+    click('#graph-pane button[data-role="graph-return"]');
+    assert.equal(find('.shell').getAttribute('data-page'), 'graph');
+    assert.equal(scoped(), 'Package: firmware×');
+    assert.equal(inspected(), 'firmware');
+    assert.deepEqual(placed, [camera]);
+    assert.equal(back(), null);
+    // The return is one step of the history.
+    click('button[data-role="undo"]');
+    assert.equal(scoped(), 'Scope: MIT×');
+  });
+
+  it('answers a press on the text of a name link and not on its first or last pixels', () => {
+    const { cell, find, tab, inspected } = open();
+    const view = globalThis.document.defaultView;
+    assert.ok(view);
+    tab('files');
+    const link = cell('lib.c', 'name').querySelector<HTMLElement>('button[data-role="package-graph"]');
+    assert.ok(link);
+    // The text of the link is drawn from 100 to 160.
+    link.getBoundingClientRect = () => ({ left: 100, right: 160, top: 10, bottom: 30, width: 60, height: 20, x: 100, y: 10, toJSON: () => ({}) });
+    const press = (clientX: number, detail = 1): void => {
+      const event = new view.Event('click', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clientX', { value: clientX });
+      Object.defineProperty(event, 'detail', { value: detail });
+      link.dispatchEvent(event);
+    };
+    const page = (): string | null => find('.shell').getAttribute('data-page');
+    for (const edge of [100, 101, 102, 158, 159, 160]) {
+      press(edge);
+      assert.equal(page(), 'table', String(edge));
+    }
+    // A press on the edge is a press on the row.
+    assert.equal(inspected(), 'lib.c');
+    press(130);
+    assert.equal(page(), 'graph');
+    find<HTMLElement>('button[data-role="page-table"]').dispatchEvent(new view.Event('click', { bubbles: true }));
+    press(103);
+    assert.equal(page(), 'graph');
+    find<HTMLElement>('button[data-role="page-table"]').dispatchEvent(new view.Event('click', { bubbles: true }));
+    press(157);
+    assert.equal(page(), 'graph');
+    // The keyboard presses the link without a position.
+    find<HTMLElement>('button[data-role="page-table"]').dispatchEvent(new view.Event('click', { bubbles: true }));
+    press(0, 0);
+    assert.equal(page(), 'graph');
+  });
+
   it('opens no editor on the name of a file, which is the link to its graph', () => {
     const { cell, fire, tab, click, root, page } = open();
     click('button[data-role="mode-edit"]');

@@ -18,6 +18,7 @@ import { renderPage, type Lang } from '../html/page.ts';
 import { isCopyKey, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
+import { icon } from './icons.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -87,6 +88,9 @@ interface PageState {
   unsaved: boolean;
   graphFailed: boolean;
 }
+
+// What the graph page shows of the document, without the document itself.
+type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
 
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
 
@@ -169,6 +173,11 @@ export function mount(options: MountOptions): Mounted {
   let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
+  // What the graph showed just before a link of the table opened a scoped
+  // graph: the scope, the depth, the drill, the selection, and the camera.
+  // One press of the return button brings it back. It lasts while the scope
+  // of the jump is the scope.
+  let jumpReturn: { to: string | null; root: SpdxDocument['root']; view: GraphView | null; shown: GraphShown } | null = null;
   let tablePage: TablePage | null = null;
   let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
@@ -304,13 +313,38 @@ export function mount(options: MountOptions): Mounted {
   // Opens the graph page drawn with one package, file, or license as the
   // scope.
   function openPackageGraph(index: number): void {
+    const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
+    const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup };
+    const view = graph?.view?.() ?? null;
     setScope(index);
+    jumpReturn = { to: state.scope, root: state.doc.root, view, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
     state.popup = false;
     goPage('graph');
+  }
+
+  // Brings back the graph that was shown just before the jump, in one step
+  // that Undo covers. After an edit the positions of the elements may have
+  // moved, so only the scope comes back then.
+  function returnFromJump(): void {
+    const saved = jumpReturn;
+    if (!saved) return;
+    record();
+    jumpReturn = null;
+    if (saved.root === state.doc.root) Object.assign(state, saved.shown);
+    else {
+      dropTrail();
+      Object.assign(state, { scope: saved.shown.scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, selected: null, picked: [], externalId: null, popup: false });
+    }
+    depthValue = null;
+    state.report = null;
+    savedView = null;
+    pendingView = saved.view;
+    if (state.page === 'graph') render();
+    else goPage('graph');
   }
 
   // Opens the tab that holds the selected element and scrolls to its row.
@@ -1057,7 +1091,9 @@ export function mount(options: MountOptions): Mounted {
     // Where the DOM has no layout the page cannot tell a hidden pane, so the
     // plain table follows every render. A browser builds the grid on its page.
     if (tablePage && (!liveTable || state.page === 'table')) tablePage.update(tableModel());
-    renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope);
+    // The return point of a jump goes when the scope of the jump goes.
+    if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
+    renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
     // The graph is drawn only while its page is shown.
     if (state.page === 'graph') renderGraph(shell, center);
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: state.mode };
@@ -1449,11 +1485,22 @@ function renderChooser(host: HTMLElement, model: ChooserModel): void {
   filter.focus();
 }
 
-function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void): void {
+function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void, onReturn: (() => void) | null): void {
   clear(host);
   const name = scopeName(doc, scope);
   host.hidden = name === null;
-  if (name) host.append(scopeChip(host.ownerDocument, lang, name, onClear));
+  if (!name) return;
+  const owner = host.ownerDocument;
+  if (onReturn) {
+    // The way back from a jump, before the chip so that it is seen first.
+    const back = button(owner, '', 'primary tool graph-return');
+    back.dataset['role'] = 'graph-return';
+    back.title = text(lang, 'returnGraphHint');
+    back.append(icon(owner, 'undo'), el(owner, 'span', { text: text(lang, 'returnGraph'), className: 'tool-label' }));
+    back.addEventListener('click', onReturn);
+    host.append(back);
+  }
+  host.append(scopeChip(owner, lang, name, onClear));
 }
 
 function scopeName(doc: SpdxDocument, scope: number | null): ScopeName | null {

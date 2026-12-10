@@ -1309,6 +1309,8 @@ header > .tool[data-role="header-collapse"] {
 
 .scope-host[hidden] { display: none; }
 
+.scope-host .graph-return { margin-right: 8px; padding: 2px 10px; }
+
 .scope-chip {
   display: inline-flex;
   align-items: center;

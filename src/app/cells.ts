@@ -47,7 +47,7 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
     }
     case 'jump': {
       node.className = 'cell-jump';
-      const link = control(owner, 'package-graph', cell.text, actions.jump);
+      const link = control(owner, 'package-graph', cell.text, actions.jump, onLinkText);
       link.title = cell.text;
       node.append(link);
       return node;
@@ -105,12 +105,30 @@ function fillChips(node: HTMLElement, cell: Extract<Cell, { kind: 'chips' }>, ac
   }
 }
 
-function control(owner: Document, role: string, label: string, act: () => void): HTMLButtonElement {
+// How far from each end of the text of a link a press does nothing, in CSS
+// pixels. A press that only grazes the link then selects the row, as a press
+// on the rest of the cell does, and does not leave the table.
+export const JUMP_EDGE = 3;
+
+// True when a press lies on the text of the link and not on its first or
+// last pixels. A click from the keyboard has no position, and neither has a
+// click where the page has no layout, so both count as on the text.
+function onLinkText(event: Event, link: HTMLElement): boolean {
+  if (!('clientX' in event) || typeof event.clientX !== 'number') return true;
+  if ('detail' in event && event.detail === 0) return true;
+  const box = link.getBoundingClientRect();
+  if (!(box.width > JUMP_EDGE * 2)) return true;
+  return event.clientX >= box.left + JUMP_EDGE && event.clientX <= box.right - JUMP_EDGE;
+}
+
+// A button in a cell. A click that `accepts` turns down is left to the row.
+function control(owner: Document, role: string, label: string, act: () => void, accepts: (event: Event, node: HTMLElement) => boolean = () => true): HTMLButtonElement {
   const node = owner.createElement('button');
   node.type = 'button';
   node.dataset['role'] = role;
   node.textContent = label;
   node.addEventListener('click', (event) => {
+    if (!accepts(event, node)) return;
     event.stopPropagation();
     act();
   });
