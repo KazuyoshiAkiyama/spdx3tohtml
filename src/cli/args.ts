@@ -5,7 +5,7 @@ import type { Lang } from '../html/page.ts';
 export const DEFAULT_TITLE = 'spdx3tohtml';
 export const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
 
-export const RECOMPUTE_COMMAND = 'recompute-verification-code';
+export const RECOMPUTE_COMMAND = 'rehash';
 
 export type ParsedCli =
   | { kind: 'help' }

@@ -58,10 +58,10 @@ Pass an input file and the command writes an HTML file in the current directory,
 ### Recompute the package verification codes
 
 ```sh
-spdx3tohtml recompute-verification-code input.spdx.json -o output.spdx.json
+spdx3tohtml rehash input.spdx.json -o output.spdx.json
 ```
 
-A first argument that is `recompute-verification-code` selects this subcommand. Every other call converts to HTML as before. The subcommand reads an SPDX 3 JSON-LD document and computes again every `PackageVerificationCode` that a package carries in `verifiedUsing`: the SHA-1 of the SHA-1 hashes of the files that the package `contains`, in lower case, sorted, and joined, without the files listed in `packageVerificationCodeExcludedFile`. The new value is the `hashValue` of the code. The document is written as JSON to the path of `-o`, or to standard output without `-o` and with `-o -`, and the input file is never changed. A package is left as it is, with a warning on standard error, when one of its files has no SHA-1 hash, when it contains no file, or when its code is not a `sha1` code. The command then still exits with 0, and the last line on standard error counts the codes that were computed, changed, and skipped. Use it after an edit in the page changed the files of a package.
+A first argument that is `rehash` selects this subcommand. Every other call converts to HTML as before. The subcommand reads an SPDX 3 JSON-LD document and computes again every `PackageVerificationCode` that a package carries in `verifiedUsing`: the SHA-1 of the SHA-1 hashes of the files that the package `contains`, in lower case, sorted, and joined, without the files listed in `packageVerificationCodeExcludedFile`. The new value is the `hashValue` of the code. The document is written as JSON to the path of `-o`, or to standard output without `-o` and with `-o -`, and the input file is never changed. A package is left as it is, with a warning on standard error, when one of its files has no SHA-1 hash, when it contains no file, or when its code is not a `sha1` code. The command then still exits with 0, and the last line on standard error counts the codes that were computed, changed, and skipped. Use it after an edit in the page changed the files of a package.
 
 ### Exit codes
 

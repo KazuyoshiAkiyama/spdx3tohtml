@@ -156,9 +156,9 @@ describe('saving an edited document', () => {
     assert.equal(JSON.stringify(mounted.getDocument().root), held);
     // The notice says what the save did, in both languages, until it is closed.
     assert.equal(notice.hidden, false);
-    assert.match(notice.textContent ?? '', /Saved as an edited document: its creation information is new, created now with spdx3tohtml, and its identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml recompute-verification-code /);
+    assert.match(notice.textContent ?? '', /Saved as an edited document: its creation information is new, created now with spdx3tohtml, and its identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml rehash /);
     click('button[data-lang="ja"]');
-    assert.match(notice.textContent ?? '', /編集済みのドキュメントとして保存しました。.*urn:doc\.edited.*ハッシュと検証コードは.*recompute-verification-code/);
+    assert.match(notice.textContent ?? '', /編集済みのドキュメントとして保存しました。.*urn:doc\.edited.*ハッシュと検証コードは.*rehash/);
     click('button[data-lang="en"]');
     click('button[data-role="save-notice-close"]');
     assert.equal(notice.hidden, true);

@@ -115,7 +115,7 @@ describe('package verification code', () => {
   });
 });
 
-describe('spdx3tohtml recompute-verification-code', () => {
+describe('spdx3tohtml rehash', () => {
   const assets = { css: '', js: '' };
   const source = `${JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRAPH }, null, 2)}\n`;
 
@@ -133,7 +133,7 @@ describe('spdx3tohtml recompute-verification-code', () => {
   }
 
   it('writes the document with the codes computed again to stdout, warns of each skipped package, and exits 0', async () => {
-    const result = await call(['recompute-verification-code', 'in.spdx.json']);
+    const result = await call(['rehash', 'in.spdx.json']);
     assert.equal(result.code, 0);
     assert.equal(result.out, source.replace(STALE, CODE_AB).replace(STALE, CODE_ABC));
     assert.deepEqual(result.err.split('\n'), [
@@ -148,31 +148,31 @@ describe('spdx3tohtml recompute-verification-code', () => {
   });
 
   it('writes to the path of -o, reads standard input, and refuses to write over the input', async () => {
-    const written = await call(['recompute-verification-code', 'in.spdx.json', '-o', 'out.json']);
+    const written = await call(['rehash', 'in.spdx.json', '-o', 'out.json']);
     assert.equal(written.code, 0);
     assert.equal(written.out, '');
     assert.equal(await readFile(join(written.cwd, 'out.json'), 'utf8'), source.replace(STALE, CODE_AB).replace(STALE, CODE_ABC));
-    const piped = await call(['recompute-verification-code', '-o', '-'], [source], false);
+    const piped = await call(['rehash', '-o', '-'], [source], false);
     assert.equal(piped.code, 0);
     assert.equal(piped.out, source.replace(STALE, CODE_AB).replace(STALE, CODE_ABC));
-    const over = await call(['recompute-verification-code', 'in.spdx.json', '-o', 'in.spdx.json']);
+    const over = await call(['rehash', 'in.spdx.json', '-o', 'in.spdx.json']);
     assert.equal(over.code, 1);
     assert.match(over.err, /The output path is the input file/);
     assert.equal(await readFile(join(over.cwd, 'in.spdx.json'), 'utf8'), source);
   });
 
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
-    assert.equal((await call(['recompute-verification-code', 'missing.json'])).code, 2);
-    const option = await call(['recompute-verification-code', '--lang', 'ja', 'in.spdx.json']);
+    assert.equal((await call(['rehash', 'missing.json'])).code, 2);
+    const option = await call(['rehash', '--lang', 'ja', 'in.spdx.json']);
     assert.equal(option.code, 1);
     assert.match(option.err, /Unknown option/);
-    const help = await call(['recompute-verification-code', '--help']);
+    const help = await call(['rehash', '--help']);
     assert.equal(help.code, 0);
-    assert.match(help.out, /^Usage: spdx3tohtml recompute-verification-code /);
-    const tty = await call(['recompute-verification-code']);
+    assert.match(help.out, /^Usage: spdx3tohtml rehash /);
+    const tty = await call(['rehash']);
     assert.equal(tty.code, 1);
-    assert.match(tty.err, /^Usage: spdx3tohtml recompute-verification-code /);
-    assert.match((await call(['--help'])).out, /recompute-verification-code/);
+    assert.match(tty.err, /^Usage: spdx3tohtml rehash /);
+    assert.match((await call(['--help'])).out, /rehash/);
   });
 
   it('leaves the conversion as it was: an input file still gives the page', async () => {
