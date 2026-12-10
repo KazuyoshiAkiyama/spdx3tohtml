@@ -4,17 +4,11 @@ import { text } from './i18n.ts';
 
 export interface CellActions {
   lang: Lang;
-  // Selects the element that a chip names.
   chip(index: number): void;
-  // Opens the graph of the row's element.
   jump(): void;
-  // Opens the popup with every value of an overflow cell.
   overflow(): void;
 }
 
-// Draws one cell on one line. Values reach the page as text nodes only.
-// A control in a cell keeps its click from the row, so the row is not
-// selected in place of what the control does.
 export function drawCell(owner: Document, cell: Cell | undefined, actions: CellActions): HTMLElement {
   const node = owner.createElement('span');
   if (!cell) return node;
@@ -59,7 +53,6 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
   }
 }
 
-// Draws a cell with every value in full, for the Document panel.
 export function drawFullCell(owner: Document, cell: Cell, actions: Pick<CellActions, 'lang' | 'chip'>): HTMLElement {
   const node = owner.createElement('span');
   if (cell.kind === 'chips') {
@@ -105,14 +98,9 @@ function fillChips(node: HTMLElement, cell: Extract<Cell, { kind: 'chips' }>, ac
   }
 }
 
-// How far from each end of the text of a link a press does nothing, in CSS
-// pixels. A press that only grazes the link then selects the row, as a press
-// on the rest of the cell does, and does not leave the table.
 export const JUMP_EDGE = 3;
 
-// True when a press lies on the text of the link and not on its first or
-// last pixels. A click from the keyboard has no position, and neither has a
-// click where the page has no layout, so both count as on the text.
+// A click from the keyboard has no position, so it counts as on the text.
 function onLinkText(event: Event, link: HTMLElement): boolean {
   if (!('clientX' in event) || typeof event.clientX !== 'number') return true;
   if ('detail' in event && event.detail === 0) return true;
@@ -121,7 +109,6 @@ function onLinkText(event: Event, link: HTMLElement): boolean {
   return event.clientX >= box.left + JUMP_EDGE && event.clientX <= box.right - JUMP_EDGE;
 }
 
-// A button in a cell. A click that `accepts` turns down is left to the row.
 function control(owner: Document, role: string, label: string, act: () => void, accepts: (event: Event, node: HTMLElement) => boolean = () => true): HTMLButtonElement {
   const node = owner.createElement('button');
   node.type = 'button';

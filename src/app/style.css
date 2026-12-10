@@ -13,11 +13,9 @@
   --level-required: #f8cbad;
   --level-recommended: #ffe699;
   --level-optional: #d9d9d9;
-  /* A legal and an illegal target of a connection, and the band of a box select. */
   --ok: #2e7d4f;
   --danger: #c0392b;
   --band: rgba(31, 75, 153, 0.12);
-  /* The fill of a node, by the family of its type. The graph reads these. */
   --node-software: #2f6f4e;
   --node-security: #8f2d2d;
   --node-license: #8a6a12;
@@ -29,8 +27,6 @@
   --node-extension: #3f4a3c;
   --node-core: #4d5560;
   --node-other: #607089;
-  /* The label of a node and its halo, the backdrop of the selected node,
-     and the +N badge. The graph reads these too. */
   --graph-ink: #172033;
   --graph-halo: #fbfcfe;
   --graph-selected: #fbe9b0;
@@ -157,7 +153,6 @@ header input[type="search"] {
   border-style: dashed;
 }
 
-/* The panel lies over the page, so that opening it moves nothing. */
 .menu-anchor {
   position: relative;
   z-index: 25;
@@ -898,7 +893,6 @@ header input[type="search"] {
 
 .view-notice p { margin: 0; }
 
-/* What a save did to an edited document. It informs and warns of nothing. */
 .save-notice {
   background: var(--selected);
   color: var(--ink);
@@ -1010,15 +1004,12 @@ tbody tr { cursor: pointer; }
   margin-bottom: 8px;
 }
 
-/* A property name is one long word, such as software_downloadLocation. It
-   breaks inside its column, so that it never runs under the field. */
 .property label {
   min-width: 0;
   padding-top: 4px;
   overflow-wrap: anywhere;
 }
 
-/* The SPDX 2.3 name of the property, under its SPDX 3 name. */
 .property-spdx2 {
   display: block;
   color: var(--muted);
@@ -1032,7 +1023,6 @@ tbody tr { cursor: pointer; }
   .property label { grid-column: 1 / -1; padding-top: 0; }
 }
 
-/* The form that adds a property: one control on each line. */
 .add-property {
   display: grid;
   gap: 6px;
@@ -1166,7 +1156,6 @@ dialog menu {
 
 .box-band[hidden] { display: none; }
 
-/* The table page: tabs over a grid, with the inspector along the bottom. */
 .shell[data-page="table"] #workspace {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) minmax(9rem, 36dvh);
@@ -1185,8 +1174,6 @@ dialog menu {
 
 .shell[data-page="table"] .side-links { grid-column: 1 / -1; }
 
-/* The bar of the details panel: the control that folds the panel, and the
-   name of the selected element. It stays in view while the panel scrolls. */
 .side-bar {
   position: sticky;
   top: -12px;
@@ -1213,9 +1200,6 @@ dialog menu {
 
 [data-role="side-collapse"][aria-expanded="false"] .icon { transform: rotate(180deg); }
 
-/* The control that folds the toolbar of the header, drawn like the one of
-   the details panel. It ends the open toolbar and leads the folded bar. The header folds toward the top edge, so the chevron
-   points up while the toolbar is open. */
 header > .tool[data-role="header-collapse"] {
   margin-left: auto;
   border: 1px solid var(--line);
@@ -1227,9 +1211,6 @@ header > .tool[data-role="header-collapse"] {
 
 [data-role="header-collapse"][aria-expanded="true"] .icon { transform: rotate(180deg); }
 
-/* Folded, the header is a thin bar with the control that opens it, the name
-   of the product, and the mark of unsaved changes. The table or the graph
-   takes the height that the toolbar gives up. */
 .shell[data-header="folded"] header {
   flex-wrap: nowrap;
   padding: 2px 12px;
@@ -1250,7 +1231,6 @@ header > .tool[data-role="header-collapse"] {
   padding: 0 6px;
 }
 
-/* Folded, the panel is a thin bar along the bottom of either page. */
 .shell[data-collapsed="on"][data-side="on"] #workspace {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
@@ -1342,8 +1322,6 @@ header > .tool[data-role="header-collapse"] {
 
 .table-status p { margin: 0; }
 
-/* The parts of the status line that are drawn again around the search
-   field. Their children lie in the line as if the part were not there. */
 .table-status-part { display: contents; }
 
 .table-search {
@@ -1396,7 +1374,6 @@ header > .tool[data-role="header-collapse"] {
   cursor: pointer;
 }
 
-/* A cell holds one line, so that every row has one height. */
 .cell-text, .cell-chips, .cell-overflow, .cell-jump {
   display: block;
   overflow: hidden;
@@ -1412,7 +1389,6 @@ header > .tool[data-role="header-collapse"] {
 
 .cell-muted { color: var(--muted); font-style: italic; }
 
-/* The editor of a cell fills the cell and keeps the height of the row. */
 td.cell-editing, .tabulator-row .tabulator-cell.cell-editing { padding: 2px; }
 
 input.cell-editor {
@@ -1429,8 +1405,6 @@ input.cell-editor {
 
 input.cell-editor[type="checkbox"] { width: auto; height: auto; min-height: 0; margin: 6px; }
 
-/* The candidates of a combobox. The list is placed on the viewport, so a
-   scrolling pane does not clip it. */
 .combobox-list {
   position: fixed;
   z-index: 30;
@@ -1461,7 +1435,6 @@ input.cell-editor[type="checkbox"] { width: auto; height: auto; min-height: 0; m
 
 .combobox-current { font-weight: 650; }
 
-/* How many times the document stores the candidate. */
 .combobox-list li[data-count]::after {
   content: "\00d7" attr(data-count);
   margin-left: 8px;
@@ -1610,7 +1583,6 @@ button.chip:hover { border-color: var(--accent); }
 
 .menu-cell { text-align: center; }
 
-/* Tabulator in the colors of the page, in the light and the dark scheme. */
 .tabulator {
   border: 0;
   background: var(--panel);
@@ -1639,7 +1611,6 @@ button.chip:hover { border-color: var(--accent); }
   border-right-color: var(--line);
 }
 
-/* A column kept in place covers the columns that scroll under it. */
 .tabulator-row .tabulator-cell.tabulator-frozen { background: inherit; }
 
 .tabulator .tabulator-header .tabulator-col.tabulator-frozen { background: var(--panel); }
@@ -1653,7 +1624,6 @@ button.chip:hover { border-color: var(--accent); }
   outline-offset: -2px;
 }
 
-/* Line icons take the color of the text around them. */
 .icon {
   flex: none;
   width: 18px;
@@ -1666,7 +1636,6 @@ button.chip:hover { border-color: var(--accent); }
   pointer-events: none;
 }
 
-/* A column heading: the title, which sorts, and the funnel, which filters. */
 .column-head {
   display: flex;
   align-items: center;
@@ -1710,8 +1679,6 @@ button.chip:hover { border-color: var(--accent); }
 
 .column-filtered .column-title { color: var(--accent); }
 
-/* How much a column is expected to be filled: red for required, yellow for
-   recommended, grey for optional. A derived column has no tint. */
 [data-level="required"] { background-color: var(--level-required); }
 [data-level="recommended"] { background-color: var(--level-recommended); }
 [data-level="optional"] { background-color: var(--level-optional); }
@@ -1790,8 +1757,6 @@ button.chip:hover { border-color: var(--accent); }
 
 .table-status .columns-open { min-height: 26px; padding: 2px 6px; }
 
-/* A toolbar button that shows an icon. Its name is the tooltip, and the
-   name stays in the button for a screen reader. */
 .tool {
   display: inline-flex;
   align-items: center;

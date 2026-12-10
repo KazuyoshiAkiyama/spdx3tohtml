@@ -6,9 +6,6 @@ import type { Point } from './hit.ts';
 export type FlowDirection = 'LR' | 'TB';
 export type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'detail';
 
-// The most that the hierarchy layout is given to place, counted by
-// hierarchyCost. Measured in Node: 1,100 units take about half a second,
-// 2,000 about one second, and 87,000 about fifty seconds.
 export const DAGRE_BUDGET = 2000;
 
 const LABEL_HEIGHT = 18;
@@ -28,9 +25,7 @@ export function flowDirection(width: number, height: number): FlowDirection {
 }
 
 // What the hierarchy layout has to place: every node, plus one dummy node
-// for each rank that an edge crosses between its ends. The dummy nodes are
-// what makes one long chain crossed by long edges cost a minute where a
-// scene of the same size takes half a second.
+// for each rank that an edge crosses between its ends.
 export function hierarchyCost(elements: GraphElements): number {
   const ranks = longestPathRanks(elements);
   let cost = elements.nodes.length;
@@ -43,8 +38,7 @@ export function hierarchyCost(elements: GraphElements): number {
   return cost;
 }
 
-// The rank of a node is the length of the longest path that ends at it. An
-// edge that closes a cycle is left out, as the layout reverses it.
+// An edge that closes a cycle is left out, as the layout reverses it.
 function longestPathRanks(elements: GraphElements): Map<string, number> {
   const ranks = new Map<string, number>();
   const out = new Map<string, string[]>();
@@ -152,21 +146,10 @@ function hierarchy(elements: GraphElements, direction: FlowDirection): Map<strin
   return positions;
 }
 
-// The most nodes that one lane of a rank holds. It grows with the square
-// root of the graph, so that the whole layout keeps the proportions of the
-// screen it flows across: wider than tall for LR, taller than wide for TB.
 export function rankCapacity(nodeCount: number, direction: FlowDirection): number {
   return Math.max(RANK_MIN, Math.ceil(Math.sqrt(direction === 'LR' ? nodeCount * 2 : nodeCount / 2.5)));
 }
 
-// Folds a rank that holds more nodes than the capacity into several lanes
-// side by side, and moves the later ranks along to make room. Without this
-// a package with three hundred files makes the layout a strip three hundred
-// nodes long, the fit shrinks every node to a dot, and a zoom lands in empty
-// space. The layout had spread the other ranks along that strip, so once a
-// rank is folded every rank is packed toward the start: its nodes keep their
-// order, and no gap between two of them stays wider than one pitch. A graph
-// with no rank over the capacity keeps the places the layout gave it.
 function wrapRanks(elements: GraphElements, positions: Map<string, Point>, direction: FlowDirection): void {
   const along = direction === 'LR' ? 'x' : 'y';
   const across = direction === 'LR' ? 'y' : 'x';

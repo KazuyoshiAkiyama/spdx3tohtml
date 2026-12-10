@@ -46,17 +46,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   let focus = new Set<string>();
   let wanted: readonly number[] = [];
   let labelLimit = LABEL_DEPTH;
-  // The nodes whose labels are drawn, and the boxes of those labels. The
-  // page chooses them after each frame, so that no two labels overlap.
   let labelled = new Set<string>();
   let labelBoxes: LabelBox[] = [];
   let hovered: string | null = null;
-  // The nodes in the order in which plain labels claim space.
   let labelOrder: string[] = [];
   const measure = textMeasure(container);
   let depthValue: number | null = null;
-  // How clear the depth value leaves a node: 1 up to its whole part, and
-  // the eased fraction at the next depth.
   const clarity = (attributes: NodeAttributes): number => {
     if (attributes.revealed || attributes.depth < 0) return 1;
     return levelOpacity(attributes.depth, depthValue);
@@ -121,8 +116,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       enableCameraRotation: false,
       enableCameraMouseRotation: false,
       enableEdgeEvents: true,
-      // An edge never carries text. The inspector and the legend name the
-      // relationship type of an edge.
       renderEdgeLabels: false,
       nodePickingPadding: 6,
       labelRenderedSizeThreshold: 5,
@@ -132,8 +125,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     nodeReducer(key, data, attributes, state) {
       const clear = clarity(attributes);
       if (clear < 1) return { ...data, opacity: clear, labelVisibility: 'hidden', backdropVisibility: 'hidden' };
-      // The label is drawn only if the page chose it. 'visible' also takes
-      // the label out of Sigma's own grid, which does not avoid collisions.
+      // 'visible' takes the label out of Sigma's own grid, which does not avoid
+      // collisions.
       const labelVisibility = labelled.has(key) ? 'visible' : 'hidden';
       if (focus.has(key)) return { ...data, labelVisibility, backdropVisibility: selectedNodes.has(key) ? 'visible' : data.backdropVisibility ?? 'hidden' };
       if (state.isHovered) return { ...data, labelVisibility, backdropVisibility: 'hidden' };
@@ -196,7 +189,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   };
   const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
-  // What a browser check reads to see that no edge can carry text.
   Object.defineProperty(container, 'edgeLabels', {
     value: () => ({
       rendered: sigma.getSetting('renderEdgeLabels'),
@@ -204,9 +196,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }),
     configurable: true,
   });
-  // What a browser check reads to see how each depth is drawn: the number
-  // of its nodes in the scene and the opacity the renderer gave them, and
-  // the same for the edges that end at that depth.
   Object.defineProperty(container, 'depthLevels', {
     value: () => {
       const levels = new Map<number, { depth: number; nodes: number; opacity: number; edges: number; edgeOpacity: number }>();
@@ -317,7 +306,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     if (index >= 0) onSelect(index, 'node');
   }
 
-  // After the graph is filled again, nothing of the earlier scene holds.
   function refill(): void {
     labelOrder = priorityOrder(graph);
     labelled = new Set();
@@ -326,12 +314,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     mark();
   }
 
-  // Chooses the labels for the frame that was just drawn. A label is a
-  // candidate if its node is selected, hovered, or a neighbor of the
-  // selection, or if nothing is selected and the zoom has reached its depth.
-  // Among the candidates a label is drawn only where it collides with no
-  // label of a higher priority. When the choice changes, the changed nodes
-  // are drawn again.
   function relabel(): void {
     const { width, height } = sigma.getDimensions();
     const origin = sigma.graphToViewport({ x: 0, y: 0 });
@@ -389,7 +371,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
   }
 
-  // The nodes a pointer can reach. A ghost is not one of them.
   function placed(): PlacedNode[] {
     return graph.filterNodes((_id, attributes) => clarity(attributes) >= 1).map((id) => {
       const attributes = graph.getNodeAttributes(id);
@@ -467,20 +448,15 @@ function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAtt
   }
 }
 
-// A label is never wider than this, so a node this far outside the
-// viewport cannot reach into it.
 const LABEL_REACH = 600;
 
-// The nodes sorted the way plain labels claim space: the shallower first
-// and, at one depth, the better connected first.
 function priorityOrder(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>): string[] {
   const depth = (id: string): number => Math.max(0, graph.getNodeAttribute(id, 'depth'));
   const degree = (id: string): number => graph.getNodeAttribute(id, 'degree');
   return graph.nodes().sort((left, right) => depth(left) - depth(right) || degree(right) - degree(left) || (left < right ? -1 : left > right ? 1 : 0));
 }
 
-// Measures label text in the font Sigma draws it in. The result is cached,
-// because the same labels are measured at every frame.
+// Measures label text in the font Sigma draws it in.
 function textMeasure(container: HTMLElement): (label: string) => number {
   const context = container.ownerDocument.createElement('canvas').getContext('2d');
   if (context) context.font = `${LABEL_SIZE}px sans-serif`;
@@ -497,7 +473,6 @@ function textMeasure(container: HTMLElement): (label: string) => number {
 interface Badge extends Point {
   radius: number;
   count: number;
-  // A badge fades with its node.
   opacity: number;
 }
 

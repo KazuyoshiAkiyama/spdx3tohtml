@@ -42,9 +42,6 @@ export const COMMON_RELATIONSHIP_TYPES: readonly string[] = [
   'hasAssociatedVulnerability',
 ];
 
-// The relationship types a relationship class may carry. The specification
-// ties each assessment class to one type; a class not listed here, such as
-// Relationship and LifecycleScopedRelationship, carries any type.
 const CLASS_TYPES = new Map<string, readonly string[]>([
   ['security_VexAffectedVulnAssessmentRelationship', ['affects']],
   ['security_VexNotAffectedVulnAssessmentRelationship', ['doesNotAffect']],
@@ -80,8 +77,6 @@ function isOfClass(obj: JsonObject, cls: string): boolean {
   return typeNames(obj).some((type) => isKindOf(type, cls));
 }
 
-// The relationship types that may join source to target as an instance of
-// cls. A type the pair already has in that class is left out.
 export function legalRelationshipTypes(doc: SpdxDocument, source: number, target: number, cls = 'Relationship'): string[] {
   if (source === target) return [];
   const graph = graphOf(doc);
@@ -114,8 +109,6 @@ export interface RelationshipClassChoice {
   types: string[];
 }
 
-// Every relationship class that can join source to target, Relationship
-// first, each with the types it may carry there.
 export function legalRelationshipClasses(doc: SpdxDocument, source: number, target: number): RelationshipClassChoice[] {
   const ordered = ['Relationship', ...RELATIONSHIP_CLASSES.filter((name) => name !== 'Relationship')];
   return ordered

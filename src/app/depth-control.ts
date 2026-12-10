@@ -5,29 +5,21 @@ export const DEPTH_STEPS_MAX = 7;
 
 export interface DepthModel {
   max: number;
-  // The whole depth in force: what the collapse uses and what is announced.
   limit: number | null;
-  // The continuous value while the control moves, between two settles.
   value?: number | null;
   disabled: boolean;
 }
 
 export interface DepthHandlers {
-  // Settles on a whole depth.
   set(limit: number | null): void;
   step(delta: number): void;
-  // Moves the continuous value without settling.
   slide(value: number): void;
-  // Moves the continuous value by a fraction of a depth, then settles once
-  // the wheel rests.
   nudge(delta: number): void;
-  // Settles the continuous value on the nearest whole depth.
   settle(): void;
   begin?(): void;
   end?(): void;
 }
 
-// A wheel notch moves the value by this fraction of a depth.
 export const DEPTH_NUDGE = 0.25;
 
 export interface DepthControl {
@@ -50,9 +42,6 @@ export function thumbPlace(steps: readonly (number | null)[], limit: number | nu
   return Math.max(0, Math.min(numbered - 1, limit - 1));
 }
 
-// The detents are evenly spaced. Each numbered one is a whole depth, and the
-// last is the deepest depth. Where the numbered detents stop short of the
-// deepest depth, the last gap covers the depths between.
 export function valueAtPlace(steps: readonly (number | null)[], max: number, place: number): number {
   const last = steps.length - 1;
   const top = Math.max(1, max);

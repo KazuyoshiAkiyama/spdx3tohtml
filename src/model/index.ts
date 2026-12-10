@@ -18,9 +18,6 @@ export interface DocumentIndex {
   relationships: readonly number[];
   relationshipsById: ReadonlyMap<string, readonly number[]>;
   referrersById: ReadonlyMap<string, readonly Referrer[]>;
-  // For each property key, the distinct strings that the elements store
-  // under it, each with the number of times it occurs. A string in a list
-  // counts like a string on its own. Nested objects are not read.
   valuesByKey: ReadonlyMap<string, ReadonlyMap<string, number>>;
   inlineObjects: number;
 }

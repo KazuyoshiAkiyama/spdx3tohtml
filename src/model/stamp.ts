@@ -3,41 +3,24 @@ import { elementId, graphOf, serializeDocument, withGraph, type SpdxDocument } f
 import { bareObject, isJsonObject, type Json, type JsonObject } from './json.ts';
 import { saveStem } from './save-name.ts';
 
-// What an edited document says about itself when it is written out.
-//
-// A document that was edited in the page is no longer the document that its
-// creation information describes. When such a document is saved, the copy
-// that is written gets a new identity. The document in the page is not
-// changed, and a document that was not edited is written as it was read.
-
 export const TOOL_NAME = 'spdx3tohtml';
 
 export interface StampInput {
-  // The time of the save.
   now: Date;
-  // The version of the tool that writes the document.
   version: string;
 }
 
 export interface Stamp {
   document: SpdxDocument;
-  // The identifier of the SpdxDocument as it was read, and as it is written.
   formerId: string;
   documentId: string;
-  // The document holds a verifiedUsing: a hash or a package verification
-  // code that the edit may have made untrue. The save leaves them as they
-  // are and says so.
   verified: boolean;
 }
 
-// True when the document is the one that was read. Undo brings back the
-// same object, and an edit that was typed back gives the same text.
 export function sameDocument(initial: SpdxDocument, current: SpdxDocument): boolean {
   return initial === current || serializeDocument(initial) === serializeDocument(current);
 }
 
-// The first name from `wanted` on that is not taken. `bump` gives the name
-// to try after one that is taken.
 function free(wanted: string, taken: Set<string>, bump: (name: string, attempt: number) => string): string {
   let name = wanted;
   for (let attempt = 2; taken.has(name); attempt += 1) name = bump(name, attempt);
@@ -45,17 +28,14 @@ function free(wanted: string, taken: Set<string>, bump: (name: string, attempt: 
   return name;
 }
 
-// The former identifier with `.edited`, or with the next number.
 function editedId(id: string, taken: Set<string>): string {
   return free(saveStem(id, true), taken, (name) => saveStem(name, true));
 }
 
-// An identifier of an object that the stamp adds.
 function addedId(wanted: string, taken: Set<string>): string {
   return free(wanted, taken, (_name, attempt) => `${wanted}-${attempt}`);
 }
 
-// Every string that equals a renamed identifier, at any depth.
 function renamed(value: Json, names: ReadonlyMap<string, string>): Json {
   if (typeof value === 'string') return names.get(value) ?? value;
   if (Array.isArray(value)) return value.map((item) => renamed(item, names));
@@ -68,7 +48,6 @@ function renamed(value: Json, names: ReadonlyMap<string, string>): Json {
   return copy;
 }
 
-// The specVersion of the creation information that an element names.
 function specVersionOf(graph: readonly JsonObject[], holder: JsonObject): string {
   const named = holder['creationInfo'];
   const info = isJsonObject(named) ? named : graph.find((obj) => typeof named === 'string' && obj['@id'] === named);
@@ -76,23 +55,6 @@ function specVersionOf(graph: readonly JsonObject[], holder: JsonObject): string
   return typeof version === 'string' && version !== '' ? version : '3.0.1';
 }
 
-// The copy of an edited document that a save writes, or null when the
-// document is the one that was read or holds no SpdxDocument to restate.
-//
-// - The SpdxDocument names a new CreationInfo: created at the time of the
-//   save, by a SoftwareAgent and with a Tool that both stand for this tool.
-//   createdBy takes an Agent, and a Tool is not one, so the tool is written
-//   as both. specVersion stays, and the comment records the former
-//   identifier of the document.
-// - The SpdxDocument and every Sbom get a new identifier, the former one
-//   with `.edited` or the next number, and every string of the document that
-//   was the former identifier follows.
-// - An element that was created in the page names the new CreationInfo. It
-//   is told by an identifier that the document as read does not hold. Every
-//   other element keeps its creationInfo.
-// - No verifiedUsing is changed: a hash or a package verification code is
-//   written as it was read, although the edit may have made it untrue. The
-//   stamp tells whether the document holds one, so that the page can say so.
 export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input: StampInput): Stamp | null {
   if (sameDocument(initial, current)) return null;
   const graph = graphOf(current);
@@ -139,6 +101,8 @@ export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input:
   info['type'] = 'CreationInfo';
   info['@id'] = infoId;
   info['created'] = input.now.toISOString().replace(/\.\d+Z$/, 'Z');
+  // createdBy takes an Agent, and a Tool is not one, so the tool is written
+  // as both.
   info['createdBy'] = [agentId];
   info['createdUsing'] = [toolId];
   info['specVersion'] = specVersionOf(graph, former);
@@ -154,8 +118,6 @@ export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input:
   tool['creationInfo'] = infoId;
   tool['name'] = `${TOOL_NAME} ${input.version}`;
 
-  // The agent and the tool are elements of the document, so a document that
-  // lists its elements lists them too. The CreationInfo is not an element.
   const stamped = next[documentAt];
   const listed = stamped?.['element'];
   if (stamped && Array.isArray(listed)) stamped['element'] = [...listed, agentId, toolId];

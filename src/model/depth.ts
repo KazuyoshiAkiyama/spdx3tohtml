@@ -75,15 +75,9 @@ export function withDepth(elements: GraphElements, info: DepthInfo): GraphElemen
   return { nodes, edges: elements.edges };
 }
 
-// The scene budget: the number of nodes the human view draws when a large
-// document opens.
 export const SCENE_BUDGET = 1000;
-// The number of collapsed children that one expansion reveals.
 export const EXPANSION_CAP = 100;
 
-// How a depth value splits: the depths up to `whole` are clear, and the
-// depth after it fades in by `fraction`. `frontier` is the deepest depth
-// that is drawn at all.
 export interface DepthSplit {
   whole: number;
   fraction: number;
@@ -96,25 +90,13 @@ export function splitDepth(value: number): DepthSplit {
   return { whole, fraction, frontier: fraction > 0 ? whole + 1 : whole };
 }
 
-// The exponent of the fade of the next depth. The opacity is the fraction
-// raised to it, not the fraction itself. Perceived brightness grows as a
-// power of intensity with an exponent near 0.33 to 0.5 (Stevens' power
-// law), so a linear ramp of alpha looks as if most of the change came at
-// the start of the travel. The gamma exponent 2.2 undoes that, and the
-// perceived change is about even along the control.
 export const GHOST_FADE_GAMMA = 2.2;
 
-// A value that a pointer position or a sum of wheel notches leaves within
-// rounding error of a whole depth is that whole depth, so that no depth is
-// drawn at an opacity that cannot be seen.
 export function wholeIfNear(value: number): number {
   const near = Math.round(value);
   return Math.abs(value - near) < 1e-6 ? near : value;
 }
 
-// The opacity of a depth at a depth value. A depth up to the whole part of
-// the value is clear, the next depth fades in with the fraction, and a
-// deeper one is not drawn. Null is no limit: every depth is clear.
 export function levelOpacity(level: number, value: number | null): number {
   if (value === null) return 1;
   const { whole, fraction } = splitDepth(value);
@@ -122,9 +104,6 @@ export function levelOpacity(level: number, value: number | null): number {
   return level === whole + 1 ? fraction ** GHOST_FADE_GAMMA : 0;
 }
 
-// Two depth values draw the same scene if they have the same frontier and
-// the same clear depths. Between them only the opacity of the frontier
-// differs, so no new layout is needed.
 export function sameDepthScene(left: number | null, right: number | null): boolean {
   if (left === null || right === null) return left === right;
   const from = splitDepth(left);
@@ -132,8 +111,6 @@ export function sameDepthScene(left: number | null, right: number | null): boole
   return from.whole === to.whole && from.frontier === to.frontier;
 }
 
-// One way a collapsed child hangs on its parent: a relationship type and its
-// direction as seen from the parent.
 export interface ExpansionLink {
   type: string;
   direction: 'out' | 'in';
@@ -148,18 +125,12 @@ export function linkKey(id: string, link: ExpansionLink): string {
 }
 
 export interface Expansion {
-  // How many collapsed children of a node are revealed. A key is a node id,
-  // for children over any relationship, or a linkKey, for the children over
-  // one relationship type and direction.
   counts: ReadonlyMap<string, number>;
-  // Nodes that stay clear below the depth value, such as a search hit.
   pinned: ReadonlySet<string>;
 }
 
 export const NO_EXPANSION: Expansion = { counts: new Map(), pinned: new Set() };
 
-// Reveals up to EXPANSION_CAP more collapsed children of a node: over any
-// relationship, or with `link`, only over that relationship type and direction.
 export function expandMore(expansion: Expansion, id: string, link?: ExpansionLink): Expansion {
   const counts = new Map(expansion.counts);
   const key = link ? linkKey(id, link) : id;
@@ -170,19 +141,10 @@ export function expandMore(expansion: Expansion, id: string, link?: ExpansionLin
 export interface DepthReduction {
   elements: GraphElements;
   badges: ReadonlyMap<string, number>;
-  // Nodes that are not drawn at all.
   hidden: number;
-  // Nodes drawn faded at the frontier.
   ghosts: number;
 }
 
-// Reduces a graph to a depth value. A node at a depth up to the whole part
-// of the value is clear. So is a pinned node, and so are the first children
-// of an expanded node. While the value has a fraction, any other node of
-// the next depth is a ghost: it is drawn, and the renderer fades it with
-// the fraction. At a whole value there is no ghost. A deeper node is hidden and
-// counted in the badge of its nearest drawn ancestor, which is a ghost
-// while there are ghosts.
 export function limitDepth(
   elements: GraphElements,
   info: DepthInfo,
@@ -199,7 +161,6 @@ export function limitDepth(
   const taken = new Map<string, number>();
   const collapsed = new Map<string, number>();
   const collapsedBy = new Map<string, Map<string, CollapsedLink>>();
-  // The relationships that join each node to its parent.
   const links = new Map<string, ExpansionLink[]>();
   for (const edge of elements.edges) {
     const { source, target, label } = edge.data;
@@ -273,8 +234,6 @@ function byCount(tally: ReadonlyMap<string, CollapsedLink> | undefined): Collaps
   return [...(tally?.values() ?? [])].sort((left, right) => right.count - left.count || left.type.localeCompare(right.type, 'en') || left.direction.localeCompare(right.direction, 'en'));
 }
 
-// The deepest depth value whose clear nodes fit the scene budget, or null
-// when the whole document fits.
 export function startLimit(info: DepthInfo, cap: number = SCENE_BUDGET): number | null {
   if (info.depth.size <= cap) return null;
   const perLevel: number[] = [];
@@ -289,8 +248,6 @@ export function startLimit(info: DepthInfo, cap: number = SCENE_BUDGET): number 
   return Math.max(1, limit);
 }
 
-// The scene without its ghosts: the nodes that count as shown, and the
-// edges between them.
 export function withoutGhosts(elements: GraphElements): GraphElements {
   if (!elements.nodes.some((node) => node.data.zone === 'ghost')) return elements;
   const nodes = elements.nodes.filter((node) => node.data.zone !== 'ghost');
@@ -298,8 +255,6 @@ export function withoutGhosts(elements: GraphElements): GraphElements {
   return { nodes, edges: elements.edges.filter((edge) => kept.has(edge.data.source) && kept.has(edge.data.target)) };
 }
 
-// The whole depth a continuous value settles on: the nearest one, and null
-// for the deepest, which shows everything.
 export function snapDepth(value: number, max: number): number | null {
   const top = Math.max(1, max);
   const next = Math.max(1, Math.min(top, Math.round(value)));

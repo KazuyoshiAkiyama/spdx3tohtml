@@ -12,8 +12,6 @@ export interface Screen {
   readonly header: 'open' | 'folded';
 }
 
-// The property card of the selection. It waits while the details panel
-// beside the graph shows the selection, and it opens when that panel goes.
 export type Card = 'open' | 'closed' | 'waiting';
 
 export type ScreenEvent =

@@ -3,10 +3,6 @@ import { documentIndex } from './index.ts';
 import type { GraphElements } from './presentation.ts';
 import { tableFacts } from './tables.ts';
 
-// The elements that the graph of a scope draws. The scope is a package, a
-// file, or a license, and the comments call it the package: the package, its own
-// contents, every package reached from it along dependsOn at any distance,
-// and every element one relationship away from it in either direction.
 export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
@@ -26,8 +22,6 @@ export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<numb
   for (const at of index.relationshipsById.get(id) ?? []) {
     const relationship = index.graph[at];
     if (!relationship) continue;
-    // The other side of the relationship. The ends that stand beside the
-    // package, such as the other files of one contains, are not neighbors.
     const ends = endpoints(relationship);
     const across = [...(ends.from.includes(id) ? ends.to : []), ...(ends.to.includes(id) ? ends.from : [])];
     for (const end of across) {
@@ -38,11 +32,6 @@ export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<numb
   return members;
 }
 
-// Reduces graph elements to a package scope and makes the package the root
-// at depth 0, in the place of the SpdxDocument. The pure graph view draws a
-// relationship as a node, so a relationship element stays when its from and
-// at least one of its to are in the scope. A node that stands for no object
-// of the document stays when an edge joins it to a node that stays.
 export function scopeElements(doc: SpdxDocument, elements: GraphElements, scope: number): GraphElements {
   const index = documentIndex(doc);
   const members = scopeMembers(doc, scope);

@@ -5,9 +5,6 @@ import { documentIndex } from '../model/index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/presentation.ts';
 
-// The package verification code of SPDX: the SHA-1 of the SHA-1 values of
-// the files of a package, in lower case, sorted in ascending order and
-// joined without a separator.
 export function verificationCode(fileSha1: readonly string[]): string {
   const sorted = fileSha1.map((value) => value.toLowerCase()).sort();
   return createHash('sha1').update(sorted.join(''), 'ascii').digest('hex');
@@ -15,11 +12,8 @@ export function verificationCode(fileSha1: readonly string[]): string {
 
 export interface Recomputed {
   document: SpdxDocument;
-  // The packages whose code was computed again, and how many of them got
-  // another value.
   recomputed: number;
   changed: number;
-  // One line for each package that was left as it was, with the reason.
   skipped: readonly string[];
 }
 
@@ -33,21 +27,10 @@ function sha1Of(file: JsonObject): string | null {
   return null;
 }
 
-// A file name as an excluded-file entry may write it: with or without "./".
 function plainName(name: string): string {
   return name.startsWith('./') ? name.slice(2) : name;
 }
 
-// Computes again every PackageVerificationCode that a package carries in
-// its verifiedUsing. The files of a package are the File elements that a
-// `contains` relationship from the package names, without the directories
-// and without the files that the code lists in
-// packageVerificationCodeExcludedFile. The code is the `hashValue` of the
-// PackageVerificationCode, as SPDX 3 names it.
-//
-// A package is skipped, and keeps its code, when the code is not a SHA-1
-// code, when the package contains no file, or when one of its files has no
-// SHA-1 hash: a code over some of the files would be a wrong code.
 export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
   const index = documentIndex(doc);
   const graph = graphOf(doc);

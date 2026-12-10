@@ -12,19 +12,13 @@ export type TabId = (typeof TAB_IDS)[number];
 
 export type GridTab = Exclude<TabId, 'document'>;
 
-// A reference to an element. The index is null when the document holds no
-// object with that identifier, and the chip is then drawn as text.
 export interface Chip {
   index: number | null;
   id: string;
   label: string;
 }
 
-// The property that a cell shows as the element stores it. A cell that is
-// derived from several properties or from other elements has no source, and
-// it is not edited in place.
 export interface CellSource {
-  // The position of the element in @graph.
   index: number;
   key: string;
 }
@@ -51,10 +45,6 @@ export type ColumnId =
   | 'type' | 'profile' | 'summary'
   | 'homePage';
 
-// How much a document is expected to fill a column. On the Packages tab the
-// SPDX 3.0.1 Lite profile decides: required is what Lite or the model makes
-// mandatory for a package, and recommended is what Lite recommends. On the
-// other tabs required is what the model or the schema makes mandatory.
 export type ColumnLevel = 'required' | 'recommended' | 'optional';
 
 export const COLUMN_LEVELS: readonly ColumnLevel[] = ['required', 'recommended', 'optional'];
@@ -62,14 +52,9 @@ export const COLUMN_LEVELS: readonly ColumnLevel[] = ['required', 'recommended',
 export interface Column {
   id: ColumnId;
   kind: CellKind;
-  // Absent for a column that is derived from other elements.
   level?: ColumnLevel;
 }
 
-// The SPDX name that heads a column: the property as the document writes it,
-// or the relationship type that the column follows. The heading is the same
-// in every language. A column that is counted or gathered from other
-// elements has no such name, and its heading is a label of the interface.
 export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
   name: 'name',
   id: 'spdxId',
@@ -101,12 +86,6 @@ function columns(...specs: readonly ColumnSpec[]): readonly Column[] {
   return specs.map(([id, kind, level]) => (level === undefined ? { id, kind } : { id, kind, level }));
 }
 
-// The Packages tab follows the order of the package fields of SPDX 2.3:
-// name, identifier, version, supplier, originator, download location,
-// checksum, home page, concluded license, declared license, copyright
-// text, external references, attribution, and purpose. The comments on a
-// license have no column: they are mostly empty, and the inspector shows
-// them. The columns that the page derives come last.
 export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
   packages: columns(
     ['name', 'jump', 'required'], ['id', 'text', 'required'], ['type', 'text', 'optional'],
@@ -123,10 +102,6 @@ export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
     ['concluded', 'chips', 'optional'], ['declared', 'chips', 'optional'], ['copyright', 'text', 'optional'],
     ['id', 'text', 'required'],
   ),
-  // On the Licenses tab a column has a level only where every class of the
-  // tab that has its property needs it alike. The text is the license text
-  // or the addition text, which each class that has one must carry. The
-  // first column rolls up the expression and the name, whose needs differ.
   licenses: columns(['name', 'jump'], ['kind', 'text'], ['text', 'text', 'required'], ['usedBy', 'number'], ['id', 'text', 'required']),
   relationships: columns(
     ['from', 'chips', 'required'], ['relationshipType', 'text', 'required'], ['to', 'chips', 'optional'],
@@ -138,45 +113,32 @@ export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
   ),
 };
 
-// The columns of a tab without the hidden ones. The person chooses them on
-// every tab that is a grid. The first column names the
-// row, so it is always shown.
 export function visibleColumns(tab: GridTab, hidden: ReadonlySet<ColumnId>): readonly Column[] {
   return TAB_COLUMNS[tab].filter((column, place) => place === 0 || !hidden.has(column.id));
 }
 
 export interface Row {
-  // Unique in its tab. One relationship element gives several rows.
   key: string;
-  // The position of the row's element in @graph.
   index: number;
   cells: Readonly<Partial<Record<ColumnId, Cell>>>;
-  // The row of the element that is the scope.
   marked: boolean;
 }
 
 export interface TableFacts {
   tabOf: readonly TabId[];
   counts: Readonly<Record<TabId, number>>;
-  // The first SpdxDocument, which the Document tab shows.
   document: number | null;
-  // Package → its own contents, in document order.
   contents: ReadonlyMap<number, readonly number[]>;
-  // File or snippet → the packages, or else the collections, that own it.
   owners: ReadonlyMap<number, readonly number[]>;
-  // Element → the targets of its dependsOn relationships.
   dependencies: ReadonlyMap<number, readonly number[]>;
-  // Element → the identifiers its license relationships name.
   declared: ReadonlyMap<number, readonly string[]>;
   concluded: ReadonlyMap<number, readonly string[]>;
-  // License → the number of distinct elements that point at it.
   licenseUsers: ReadonlyMap<number, number>;
 }
 
 const factsByRoot = new WeakMap<JsonObject, TableFacts>();
 const rowsByRoot = new WeakMap<JsonObject, Map<string, readonly Row[]>>();
 
-// The facts the tabs share, derived once for each document.
 export function tableFacts(doc: SpdxDocument): TableFacts {
   const known = factsByRoot.get(doc.root);
   if (known) return known;
@@ -271,9 +233,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     licenseUsers.set(at, set.size);
   });
 
-  // The walk passes through files and other elements and stops at a package,
-  // so the files of a nested package belong to that package alone.
-  const reach = (start: number): number[] => {
+  const containedOutsideNestedPackages = (start: number): number[] => {
     const seen = new Set<number>([start]);
     const queue = [...(containsOut.get(start) ?? [])];
     const found: number[] = [];
@@ -291,7 +251,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   const owners = new Map<number, number[]>();
   tabOf.forEach((tab, at) => {
     if (tab !== 'packages') return;
-    const own = reach(at);
+    const own = containedOutsideNestedPackages(at);
     contents.set(at, own);
     for (const member of own) if (tabOf[member] === 'files') pushTo(owners, member, at);
   });
@@ -299,7 +259,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     const type = primaryType(obj);
     if (tabOf[at] === 'packages' || !isKindOf(type, 'ElementCollection') || isKindOf(type, 'SpdxDocument')) return;
     const listed = resolved(index, [...refIds(obj['element']), ...refIds(obj['rootElement'])]);
-    for (const member of new Set([...reach(at), ...listed])) {
+    for (const member of new Set([...containedOutsideNestedPackages(at), ...listed])) {
       const held = owners.get(member);
       if (tabOf[member] !== 'files' || member === at) continue;
       if (held?.some((owner) => tabOf[owner] === 'packages')) continue;
@@ -321,29 +281,21 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   return { tabOf, counts, document: documentAt, contents, owners, dependencies, declared, concluded, licenseUsers };
 }
 
-// The tabs whose first column opens the graph of the row's element.
 const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'licenses']);
 
-// The position of the element that an identifier names, or null when the
-// identifier names no row of the Packages, the Files, or the Licenses tab.
 export function scopeIndex(doc: SpdxDocument, id: string | null): number | null {
   if (id === null) return null;
   const at = first(documentIndex(doc), id);
   return at !== undefined && SCOPE_TABS.has(tableFacts(doc).tabOf[at] ?? 'other') ? at : null;
 }
 
-// True when the scope is a package. Only a package narrows the tables.
 export function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
   return scope !== null && tableFacts(doc).tabOf[scope] === 'packages';
 }
 
 const LICENSE_RELATIONSHIPS = ['hasDeclaredLicense', 'hasConcludedLicense'] as const;
 
-// One license relationship that starts at an element: the licenses it
-// names and the comment it carries. The table rolls the licenses up into
-// two columns, and the inspector shows the comment beside them.
 export interface LicenseNote {
-  // The position of the relationship in @graph.
   relationship: number;
   type: (typeof LICENSE_RELATIONSHIPS)[number];
   licenses: readonly Chip[];
@@ -367,21 +319,16 @@ export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNot
   return notes;
 }
 
-// The package and its own contents: what the scoped tabs show.
 export function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   return new Set([scope, ...(tableFacts(doc).contents.get(scope) ?? [])]);
 }
 
-// The count on each tab button. Files and Relationships follow a package
-// scope.
 export function tabCounts(doc: SpdxDocument, scope: number | null): Readonly<Record<TabId, number>> {
   const counts = tableFacts(doc).counts;
   if (scope === null) return counts;
   return { ...counts, files: tabRows(doc, 'files', scope).length, relationships: tabRows(doc, 'relationships', scope).length };
 }
 
-// The rows of a tab before the search, the type filter, and the sort. The
-// same array is returned until the document or the scope changes.
 export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null): readonly Row[] {
   const cache = rowsByRoot.get(doc.root) ?? new Map<string, readonly Row[]>();
   rowsByRoot.set(doc.root, cache);
@@ -397,7 +344,6 @@ export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null): 
 function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[] {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
-  // A file or a license as the scope marks its row and narrows no tab.
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
   const rows: Row[] = [];
   if (tab === 'relationships') {
@@ -459,7 +405,6 @@ function text(value: string, source?: CellSource): Cell {
   return source ? { kind: 'text', text: value, source } : { kind: 'text', text: value };
 }
 
-// The cell of one string property.
 function property(obj: JsonObject, at: number, key: string, shown: (value: string) => string = (value) => value): Cell {
   return text(shown(str(obj, key)), { index: at, key });
 }
@@ -476,13 +421,10 @@ function str(obj: JsonObject, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-// The primary purpose of a software artifact, such as install, archive, or
-// library. An element of another class has none, and its cell is empty.
 function purpose(obj: JsonObject, at: number): Cell {
   return property(obj, at, 'software_primaryPurpose');
 }
 
-// The license expression of a license element, and the label of any other.
 export function displayName(obj: JsonObject): string {
   const expression = str(obj, 'simplelicensing_licenseExpression');
   return expression !== '' ? expression : nodeLabel(obj);
@@ -500,7 +442,6 @@ function chips(index: DocumentIndex, ids: readonly string[], source?: CellSource
   return source ? { ...cell, source } : cell;
 }
 
-// The cell of one property that names elements.
 function references(index: DocumentIndex, obj: JsonObject, at: number, key: string): Cell {
   return chips(index, refIds(obj[key]), { index: at, key });
 }
@@ -657,7 +598,6 @@ function profileTitle(profile: ProfileId | undefined): string {
   return MAJOR_TITLES.get(profile) ?? 'Extension';
 }
 
-// The text of a cell, which the search reads and the sort compares.
 export function cellText(cell: Cell | undefined): string {
   if (!cell) return '';
   switch (cell.kind) {
@@ -684,10 +624,6 @@ export interface TableSort {
 
 const CELL_ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
-// The rows that the search and the type filter keep, in the sorted order.
-// A row stays when its element matches the search text, or when the text of
-// one of its cells does: a search for a license name finds the packages that
-// declare it.
 export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filter, sort: TableSort | null): readonly Row[] {
   const graph = documentIndex(doc).graph;
   const needle = filter.query.trim().toLowerCase();
@@ -719,11 +655,8 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
   });
 }
 
-// What one column asks of a row. Both parts must hold.
 export interface ColumnFilter {
-  // Text that the cell must contain, compared without case. Empty asks nothing.
   contains: string;
-  // The values the cell may hold. Null allows every value.
   values: readonly string[] | null;
 }
 
@@ -734,17 +667,12 @@ export interface Facet {
   count: number;
 }
 
-// The columns whose values are long or nearly unique. A list of their
-// distinct values would be as long as the tab, so they filter by text only.
 const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<ColumnId>(['purl', 'cpe', 'download', 'homePage', 'id', 'copyright', 'comment', 'summary']);
 
-// True when the filter of a column offers its distinct values to check.
 export function offersValues(column: Column): boolean {
   return column.kind !== 'overflow' && !TEXT_ONLY.has(column.id);
 }
 
-// The values a cell counts under. A cell of chips counts under each chip,
-// and an empty cell counts under the empty value.
 export function filterValues(cell: Cell | undefined): readonly string[] {
   if (cell?.kind === 'chips') {
     const labels = cell.unowned ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
@@ -757,12 +685,10 @@ export function filterActive(filter: ColumnFilter | undefined): filter is Column
   return filter !== undefined && (filter.contains.trim() !== '' || filter.values !== null);
 }
 
-// The columns that narrow the rows, in no particular order.
 export function activeColumns(filters: ColumnFilters): ColumnId[] {
   return (Object.keys(filters) as ColumnId[]).filter((column) => filterActive(filters[column]));
 }
 
-// The filters with one column set, or cleared when the filter asks nothing.
 export function withFilter(filters: ColumnFilters, column: ColumnId, filter: ColumnFilter | null): ColumnFilters {
   const next: Partial<Record<ColumnId, ColumnFilter>> = { ...filters };
   if (filter !== null && filterActive(filter)) next[column] = { contains: filter.contains.trim(), values: filter.values === null ? null : [...filter.values] };
@@ -770,9 +696,6 @@ export function withFilter(filters: ColumnFilters, column: ColumnId, filter: Col
   return next;
 }
 
-// The rows that pass the filter of every column, in the order given. The
-// column named by `except` is left out: its popup lists the values that the
-// other filters leave.
 export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?: ColumnId): readonly Row[] {
   const tests = activeColumns(filters).filter((column) => column !== except).map((column) => {
     const filter = filters[column];
@@ -788,17 +711,12 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
   return rows.filter((row) => tests.every((test) => test(row)));
 }
 
-// The rows of one tab with the text in a cell, in any column and without
-// regard to case. This is the search inside a table: it reads what the
-// cells show and nothing else of the element.
 export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
   const needle = query.trim().toLowerCase();
   if (needle === '') return rows;
   return rows.filter((row) => Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle)));
 }
 
-// The distinct values of a column with the number of rows under each, in
-// reading order with the empty value last.
 export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {
   const tally = new Map<string, number>();
   for (const row of rows) {
@@ -816,8 +734,6 @@ export interface PanelSection {
   rows: readonly { key: string; cell: Cell }[];
 }
 
-// The Document tab: the first SpdxDocument, the creation information that it
-// names, and the objects of @graph counted by profile.
 export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);

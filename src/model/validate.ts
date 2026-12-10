@@ -69,7 +69,7 @@ function focusIssues(issues: ValidationIssue[]): ValidationIssue[] {
 }
 
 // An error inside @graph leaves @graph unevaluated at the root, so the root
-// repeats it in this form. It says nothing that the located issue does not.
+// repeats it in this form.
 function isGraphEcho(issue: ValidationIssue): boolean {
   return issue.instancePath === '' && issue.message === 'must NOT have unevaluated properties: @graph';
 }

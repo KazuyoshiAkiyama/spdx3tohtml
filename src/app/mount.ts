@@ -39,7 +39,6 @@ import { createTablePage, scopeChip, type ScopeName, type TablePage, type TableP
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
 const SEARCH_DELAY = 200;
-// A wheel on the depth control settles this long after its last notch.
 const DEPTH_SETTLE_DELAY = 200;
 const REVOKE_DELAY = 1000;
 const HISTORY_LIMIT = 100;
@@ -60,21 +59,14 @@ interface PageState {
   query: string;
   type: string;
   sorts: Partial<Record<TabId, TableSort>>;
-  // Each tab keeps its own column filters.
   filters: Partial<Record<TabId, ColumnFilters>>;
-  // Each tab keeps the text of its own search inside the table.
   tableSearch: Partial<Record<TabId, string>>;
-  // The identifier of the element that is the scope, or null. A package
-  // narrows both pages, and a file or a license narrows the graph.
   scope: string | null;
   layout: LayoutValue;
   lang: Lang;
   trail: number[];
   savedSelection: number | null;
   depthLimit: number | null;
-  // The depth limit is still to be chosen for the document or the scope.
-  // The graph page chooses it when it is next drawn, so that the table page
-  // does not lay the graph out.
   depthAuto: boolean;
   expansion: Expansion;
   boxSelect: boolean;
@@ -82,14 +74,11 @@ interface PageState {
   picked: number[];
   externalId: string | null;
   report: Report | null;
-  // The last save wrote an edited document with a new identity. The notice
-  // of it stays until it is closed or the document is edited again.
   stamped: { id: string; verified: boolean } | null;
   unsaved: boolean;
   graphFailed: boolean;
 }
 
-// What the graph page shows of the document, without the document itself.
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'> & { card: boolean };
@@ -98,7 +87,6 @@ export interface PageParts {
   title: string;
   css: string;
   js: string;
-  // The icon of the page as a data URI, where the page has one.
   icon?: string;
 }
 
@@ -108,13 +96,9 @@ export interface MountOptions {
   parts: PageParts;
   lang?: Lang;
   mode?: InteractionMode;
-  // The page the document opens on. The table is the default.
   page?: PageName;
   confirm?: (message: string) => boolean;
-  // What Save as needs of the browser: the save picker, the location of
-  // the page, and a new tab. The window gives what is left out.
   host?: Partial<SaveHost>;
-  // The time of a save, which an edited document records. A test fixes it.
   now?: () => Date;
   searchDelay?: number;
   attachGraph: GraphAttach;
@@ -166,21 +150,12 @@ export function mount(options: MountOptions): Mounted {
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
-  // The continuous depth value while the control moves. Null at rest, when
-  // state.depthLimit is the value.
   let depthValue: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let chooserOpen = false;
   let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
-  // Where a link of the table opened a scoped graph: the tab of the link,
-  // and what the graph showed just before, which is the scope, the depth, the
-  // drill, the selection, and the camera. The scope of such a jump belongs
-  // to that visit of the graph: every way back to the table puts the state
-  // of before the jump back, so that no chip and no narrowed tab stays
-  // behind. One press of the return button also opens the tab of the link.
-  // It lasts while the scope of the jump is the scope.
   let jumpReturn: { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown } | null = null;
   let tablePage: TablePage | null = null;
   let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
@@ -270,14 +245,11 @@ export function mount(options: MountOptions): Mounted {
     return state.trail.at(-1) ?? null;
   }
 
-  // What the bar of the details panel says about the selection.
   function sideLabel(): string {
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
     return obj ? `${nodeLabel(obj)} · ${primaryType(obj)}` : text(state.lang, 'noneSelected');
   }
 
-  // The position of the element that is the scope, or null.
-  // The scope is a package, a file, or a license.
   function scopeAt(): number | null {
     return scopeIndex(state.doc, state.scope);
   }
@@ -295,8 +267,6 @@ export function mount(options: MountOptions): Mounted {
     return info;
   }
 
-  // The graph of a view with no filter and no depth limit: the whole
-  // document, or the element that is the scope.
   function wholeElements(canvas: CanvasKind): GraphElements {
     const scope = scopeAt();
     if (wholeCache?.root === state.doc.root && wholeCache.scope === scope && wholeCache.canvas === canvas) return wholeCache.elements;
@@ -334,12 +304,9 @@ export function mount(options: MountOptions): Mounted {
     else tablePage?.redraw();
   }
 
-  // Opens the graph page drawn with one package, file, or license as the
-  // scope.
   function openPackageGraph(index: number): void {
     const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
     const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId };
-    // A camera that still waits for its graph is the camera of that graph.
     const view = pendingView ?? graph?.view?.() ?? null;
     pendingView = null;
     const backView = savedView;
@@ -352,11 +319,6 @@ export function mount(options: MountOptions): Mounted {
     goPage('graph', false);
   }
 
-  // Ends the visit of the graph that a link of the table opened: brings back
-  // what the graph showed just before the jump, in one step that Undo
-  // covers. After an edit the positions of the elements may have moved, so
-  // only the scope comes back then. A way back other than the return button
-  // keeps the selection that the user leaves the graph with.
   function endJump(keepSelection: boolean): boolean {
     const saved = jumpReturn;
     jumpReturn = null;
@@ -377,8 +339,6 @@ export function mount(options: MountOptions): Mounted {
     return true;
   }
 
-  // Goes back to the table that the jump started from, on the tab of the
-  // link.
   function returnFromJump(): void {
     const tab = jumpReturn?.tab;
     if (tab === undefined || !endJump(false)) return;
@@ -386,9 +346,7 @@ export function mount(options: MountOptions): Mounted {
     goPage('table');
   }
 
-  // Opens the tab that holds the selected element and scrolls to its row.
   function showInTable(): void {
-    // The scope of a jump ends here, before the row is looked for.
     endJump(true);
     const selected = state.selected;
     const tab = selected === null ? undefined : tableFacts(state.doc).tabOf[selected];
@@ -396,8 +354,6 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'tab', tab });
       const scope = scopeAt();
       if (scope !== null && tab !== 'document' && !tabRows(state.doc, tab, scope).some((row) => row.index === selected)) setScope(null);
-      // A search inside the table that hides the row of the selection is
-      // cleared, and so is a column filter that hides it.
       const within = state.tableSearch[tab] ?? '';
       if (tab !== 'document' && within !== '' && !searchRows(tabRows(state.doc, tab, scopeAt()), within).some((row) => row.index === selected)) {
         state.tableSearch = { ...state.tableSearch, [tab]: '' };
@@ -411,8 +367,6 @@ export function mount(options: MountOptions): Mounted {
     if (selected !== null) tablePage?.reveal(selected);
   }
 
-  // Opens the graph with the selection drawn. A selection outside the
-  // scope clears the scope.
   function showInGraph(): void {
     const selected = state.selected;
     if (selected !== null && scopeAt() !== null) {
@@ -449,8 +403,6 @@ export function mount(options: MountOptions): Mounted {
     return depthValue ?? state.depthLimit;
   }
 
-  // The depth value that fades the scene, or null where the depth limit
-  // does not apply.
   function fadeNow(): number | null {
     return depthActive() ? depthAt() : null;
   }
@@ -459,9 +411,6 @@ export function mount(options: MountOptions): Mounted {
     depthControl?.update({ max: depthInfo().max, limit: state.depthLimit, value: depthValue, disabled: !depthActive() }, state.lang);
   }
 
-  // Moves the continuous value. The scene is laid out again only when the
-  // value reaches or leaves a whole depth; between two depths only the
-  // opacity of the next depth moves.
   function slideDepth(value: number): void {
     if (!depthActive()) return;
     const before = fadeNow();
@@ -516,15 +465,11 @@ export function mount(options: MountOptions): Mounted {
     noteDirty();
   }
 
-  // The document as a save writes it. One that was edited is written with a
-  // new identity: see stampEdited. The document of the page stays as it is,
-  // and one that is the document that was read is written byte for byte.
   function written(): { json: string; stamp: Stamp | null } {
     const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: TOOL_VERSION });
     return { json: serializeDocument(stamp?.document ?? state.doc), stamp };
   }
 
-  // The page as one HTML file around a document.
   function pageHtml(documentJson: string): string {
     return renderPage({
       title: options.parts.title,
@@ -536,18 +481,12 @@ export function mount(options: MountOptions): Mounted {
     });
   }
 
-  // Takes the saved document as the one that is saved, and says so when it
-  // was written with a new identity.
   function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
     rememberSave(saved);
     state.stamped = stamp ? { id: stamp.documentId, verified: stamp.verified } : null;
     render();
   }
 
-  // Save as: the person chooses a file each time, and the page is written
-  // to it with the edits in it. The proposed name tells an edited document
-  // from the one that was read. Where the browser has no save picker, or
-  // the picker fails, the file is downloaded under the proposed name.
   async function saveAs(): Promise<void> {
     const owner = options.root.ownerDocument;
     const held = state.doc;
@@ -569,18 +508,13 @@ export function mount(options: MountOptions): Mounted {
       }
     } else download(owner, name, html, 'text/html');
     noteSaved(held, stamp);
-    // A download never replaces the open file, so only a picked file can be
-    // the one that the page was opened from.
     const same = picked && saved === current;
     savedDialog?.ask(same ? 'same' : 'other', saved, () => {
-      // The open file is read again from the disk. A page that is not a
-      // local file shows what was saved in a new tab.
       if (same && host.location.protocol === 'file:') host.location.reload();
       else host.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })));
     });
   }
 
-  // Each tab keeps its own sort.
   function toggleSort(column: ColumnId): void {
     const current = state.sorts[screen.tab];
     const direction = current?.column === column && current.direction === 'asc' ? 'desc' : 'asc';
@@ -609,8 +543,6 @@ export function mount(options: MountOptions): Mounted {
     const filters = state.filters[screen.tab] ?? NO_FILTERS;
     const within = state.tableSearch[screen.tab] ?? '';
     if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
-      // The search inside the table narrows what the search of the document
-      // left, and the column filters narrow that.
       const searched = searchRows(shownRows(state.doc, base, { query: state.query, type: state.type }, sort), within);
       shownCache = { base, query: state.query, type: state.type, sort, filters, within, searched, rows: filterRows(searched, filters) };
     }
@@ -681,7 +613,6 @@ export function mount(options: MountOptions): Mounted {
     return limitDepth(sized, info, depthAt(), state.expansion).elements;
   }
 
-  // The scene without the ghosts of the fading depth: what counts as shown.
   function clearElements(): GraphElements {
     return withoutGhosts(currentElements());
   }
@@ -817,9 +748,6 @@ export function mount(options: MountOptions): Mounted {
     if (found) found.textContent = value;
   }
 
-  // Names a toolbar button that shows an icon. The name is the tooltip and
-  // the accessible name, and the button shows it, or a shorter text, only
-  // where the icon alone would not say enough.
   function nameTool(role: string, name: string, shown = name): void {
     const found = options.root.querySelector(`button[data-role="${role}"]`);
     if (!found) return;
@@ -898,7 +826,6 @@ export function mount(options: MountOptions): Mounted {
     rootDialog?.apply();
   }
 
-  // The line above the graph: what is drawn, and what matches the filter.
   function countsLine(elements: GraphElements, replaced: boolean): string {
     const current = state.lang;
     const filter = { query: state.query, type: state.type };
@@ -1044,8 +971,6 @@ export function mount(options: MountOptions): Mounted {
       removeNow(index, name, false);
       return;
     }
-    // Other objects name the object in a property. The person chooses
-    // whether they go with it or keep their reference.
     cascadeDialog?.ask({
       name,
       referrers: referrers.flatMap((referrer) => {
@@ -1074,9 +999,6 @@ export function mount(options: MountOptions): Mounted {
     askRoots(result.rootless);
   }
 
-  // Asks for the new roots of each collection that the delete left without
-  // one, one collection after another. A chosen root is a step of the
-  // history of its own, after the step of the delete.
   function askRoots(rootless: readonly number[]): void {
     const [index, ...rest] = rootless;
     if (index === undefined) return;
@@ -1088,7 +1010,6 @@ export function mount(options: MountOptions): Mounted {
       return;
     }
     const name = nodeLabel(collection);
-    // The places of the collections hold while only root elements are set.
     let current = asked;
     rootDialog.ask({
       name,
@@ -1121,8 +1042,6 @@ export function mount(options: MountOptions): Mounted {
     noteDirty();
   }
 
-  // The one path of a property edit, from the inspector and from a table
-  // cell: one history step, and every pane drawn from the new document.
   function setValue(index: number, key: string, value: Json): void {
     if (!allowEdit()) {
       inspectorKey = null;
@@ -1207,13 +1126,9 @@ export function mount(options: MountOptions): Mounted {
     const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
-    // Where the DOM has no layout the page cannot tell a hidden pane, so the
-    // plain table follows every render. A browser builds the grid on its page.
     if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
-    // The return point of a jump goes when the scope of the jump goes.
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
     renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
-    // The graph is drawn only while its page is shown.
     if (screen.page.kind === 'graph') renderGraph(shell, center);
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: screen.mode.kind };
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, screen.mode.kind === 'edit', {
@@ -1308,13 +1223,10 @@ export function mount(options: MountOptions): Mounted {
       },
       canEdit: allowEdit,
       edit(source, value) {
-        // An identifier keeps the guard of the inspector: not empty, and not
-        // one that another object carries.
         if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return;
         setValue(source.index, source.key, value);
       },
       inspect(source) {
-        // The field is asked for, so a folded panel opens.
         send({ type: 'panelFolded', folded: false });
         select(source.index);
         focusField(source.key);
@@ -1353,12 +1265,9 @@ export function mount(options: MountOptions): Mounted {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || cascadeDialog?.dialog.open || rootDialog?.dialog.open;
-      // Ctrl+S is Save as, in the place of the save of the browser, which
-      // would write the page without the edits.
       if (command && key === 's') {
         event.preventDefault();
         if (busy) return;
-        // A field that is being typed in commits when it loses the focus.
         const active = doc.activeElement;
         if (active instanceof HTMLElement && isTextTarget(active)) active.blur();
         void saveAs();
@@ -1386,7 +1295,6 @@ export function mount(options: MountOptions): Mounted {
       }
       render();
     };
-    // Closing or reloading the tab asks first while changes are unsaved.
     const onBeforeUnload = (event: Event): void => {
       if (!state.unsaved) return;
       event.preventDefault();
@@ -1454,7 +1362,6 @@ export function mount(options: MountOptions): Mounted {
     foldHeader(value) {
       send({ type: 'headerFolded', folded: value });
       render();
-      // The workspace changed its height, so the shown page is fitted again.
       if (screen.page.kind === 'graph') graph?.resize?.();
       else if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
     },
@@ -1557,7 +1464,6 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   drill(): void;
-  // Selects another element, such as a license relationship.
   select(index: number): void;
 }
 
@@ -1638,7 +1544,6 @@ function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null,
   if (!name) return;
   const owner = host.ownerDocument;
   if (onReturn) {
-    // The way back from a jump, before the chip so that it is seen first.
     const back = button(owner, '', 'primary tool graph-return');
     back.dataset['role'] = 'graph-return';
     back.title = text(lang, 'returnTableHint');
@@ -1794,8 +1699,7 @@ function reportText(report: Report | null, lang: Lang): string {
   return parts.join(' ');
 }
 
-// The members of a collection that can be its root, in the order of its
-// `element` list. The model does not let an SpdxDocument be a root.
+// The model does not let an SpdxDocument be a root.
 function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
   const found = documentIndex(doc);
   const candidates: RootCandidate[] = [];
@@ -1819,7 +1723,6 @@ function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
   return parts.join(' ');
 }
 
-// What a delete does to relationships and to member lists, in words.
 function consequenceText(impact: DeleteImpact, lang: Lang): string {
   const parts: string[] = [];
   if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
@@ -1870,7 +1773,6 @@ interface PopupHandlers {
   edit(): void;
 }
 
-// The collapsed children of the selected node, in all and by relationship.
 interface Collapsed {
   count: number;
   links: readonly CollapsedLink[];
@@ -1958,8 +1860,6 @@ function popupActions(
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
   if (index !== null && collapsed.count > 0) {
-    // An expansion draws at most EXPANSION_CAP children. The button says how
-    // many the next press draws, and it stays while more remain.
     const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_CAP, count) });
     const expand = button(owner, step(collapsed.count), 'primary');
     expand.dataset['role'] = 'popup-expand';
@@ -2053,7 +1953,6 @@ function renderInspector(
     if (value === undefined) continue;
     const row = el(owner, 'div', { className: 'property' });
     const label = el(owner, 'label', { text: key });
-    // The name that SPDX 2.3 gives the property, where it has one.
     const former = spdx2Field(typeName, key);
     if (former !== undefined) {
       const note = el(owner, 'small', { text: text(lang, 'spdx2Field', { field: former }), className: 'property-spdx2' });
@@ -2085,9 +1984,6 @@ function renderInspector(
   section.append(removeObject);
 }
 
-// The license relationships of the selected element: the relationship type
-// with the licenses it names as the button that selects the relationship,
-// and the comment of the relationship in full under it.
 function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {
   const list = el(owner, 'ul', { className: 'inspector-licenses' });
   list.dataset['role'] = 'inspector-licenses';
@@ -2150,8 +2046,6 @@ function editorFor(
   vocabulary = false,
 ): HTMLElement {
   if (typeof value === 'string' && vocabulary && candidates.length > 0 && !value.includes('\n')) {
-    // A value of a vocabulary: one line, with the vocabulary to choose from.
-    // Enter, a chosen candidate, and a lost focus commit a changed value.
     const wrap = el(owner, 'div', { className: 'combobox' });
     const input = el(owner, 'input');
     input.type = 'text';
@@ -2199,8 +2093,6 @@ function editorFor(
     };
     area.addEventListener('change', commit);
     wrap.append(area, error);
-    // The values that the document already stores under the property are
-    // offered under the field, and the field keeps its lines.
     if (candidates.length > 0) attachCombobox(area, { lang, candidates, multiline: true }, { enter: commit, cancel() {} });
     return wrap;
   }
@@ -2316,8 +2208,6 @@ function addPropertyForm(
   return form;
 }
 
-// Two lists that never mix: what the JSON Schema rejects, and what the SPDX
-// model requires beyond the schema. Neither blocks an edit or a save.
 function renderValidation(
   section: HTMLElement,
   issues: readonly ValidationIssue[],
@@ -2710,7 +2600,6 @@ function selectedValues(select: HTMLSelectElement): string[] {
   return [...select.options].filter((option) => option.selected).map((option) => option.value);
 }
 
-// The most unselected candidates one list of the dialog holds. The search input narrows a longer list.
 const ID_OPTION_LIMIT = 300;
 
 function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string, lang: Lang): void {

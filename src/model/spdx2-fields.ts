@@ -1,14 +1,6 @@
-// The SPDX 2.3 field that a property of an SPDX 3 class corresponds to.
-//
 // Source: docs/columns.md of the spdx3-spreadsheet project
 // (https://github.com/TakashiNinjouji/spdx3-spreadsheet, commit 1cbb043,
-// Apache-2.0), the "SPDX 2.3 field" column of each sheet. A row is taken
-// only where its "SPDX 3" column names one property of the class, so that
-// the name stands beside a property that the inspector lists. A column that
-// the spreadsheet derives from a relationship, such as the declared license
-// of a package, has no property to stand beside and is left out. So is a
-// property with no field in SPDX 2.3, and the namespace map, whose field
-// the source gives in parentheses as only a near match.
+// Apache-2.0), the "SPDX 2.3 field" column of each sheet.
 
 type FieldNames = Readonly<Record<string, string>>;
 
@@ -51,9 +43,6 @@ const RELATIONSHIP: FieldNames = {
   comment: 'Relationship Comment',
 };
 
-// The classes are the ones that each sheet of the source names. A class
-// outside the table, such as a vulnerability or a build, has no SPDX 2.3
-// counterpart.
 export const SPDX2_FIELDS: Readonly<Record<string, FieldNames>> = {
   SpdxDocument: {
     dataLicense: 'Data License',
@@ -108,8 +97,6 @@ export const SPDX2_FIELDS: Readonly<Record<string, FieldNames>> = {
   LifecycleScopedRelationship: RELATIONSHIP,
 };
 
-// The SPDX 2.3 field of a property of a class, or undefined when SPDX 2.3
-// has none.
 export function spdx2Field(type: string, key: string): string | undefined {
   if (!Object.hasOwn(SPDX2_FIELDS, type)) return undefined;
   const fields = SPDX2_FIELDS[type];

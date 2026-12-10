@@ -3,8 +3,6 @@ import { modelMinCount } from './conformance.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
 
-// The profiles whose element classes the edit screen creates and edits.
-// Extension is left out: its classes carry no fixed properties to edit.
 export const MAJOR_PROFILES = [
   'core',
   'software',
@@ -29,10 +27,6 @@ export const PROFILE_TITLE: Record<MajorProfile, string> = {
   security: 'Security',
 };
 
-// The schema lets a document instantiate these two classes, but the
-// specification gives them meaning only through its named individuals
-// (NoneElement, NoAssertionElement, NoneLicense, NoAssertionLicense), which
-// a document refers to by name and does not create.
 export const INDIVIDUAL_ONLY_CLASSES: readonly string[] = ['IndividualElement', 'expandedlicensing_IndividualLicensingInfo'];
 
 const INDIVIDUALS: readonly (readonly [string, readonly string[]])[] = [
@@ -60,14 +54,12 @@ function lineage(name: string): string[] {
   return ordered;
 }
 
-// Every Element subclass of a major profile that a document may instantiate.
 export const IN_SCOPE_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name) => {
   if (INDIVIDUAL_ONLY_CLASSES.includes(name) || !lineage(name).includes('Element')) return false;
   const profile = classAssignment(name)?.profile;
   return profile !== undefined && isMajor(profile);
 });
 
-// Relationship classes are created by connecting two elements.
 export const RELATIONSHIP_CLASSES: readonly string[] = IN_SCOPE_CLASSES.filter((name) => isKindOf(name, 'Relationship'));
 
 export const PALETTE_CLASSES: readonly string[] = IN_SCOPE_CLASSES.filter((name) => !isKindOf(name, 'Relationship'));
@@ -86,16 +78,11 @@ export const PALETTE_GROUPS: readonly PaletteGroup[] = MAJOR_PROFILES.map((profi
 
 export interface ClassField extends PropertyFact {
   owner: string;
-  // The least number of values the class must carry: what the schema
-  // requires or what the SPDX model sets on top of it, whichever is larger.
   least: number;
 }
 
 const fieldCache = new Map<string, readonly ClassField[]>();
 
-// The properties the schema gives a class, its own first and then each
-// ancestor's, so the most specific fields lead. A field is required when the
-// schema requires it or when the SPDX model makes it mandatory for the class.
 export function classFields(type: string): readonly ClassField[] {
   const known = fieldCache.get(type);
   if (known) return known;
@@ -115,8 +102,6 @@ export function classFields(type: string): readonly ClassField[] {
 
 const GENERIC_OWNERS = new Set(['Element', 'ElementCollection']);
 
-// The fields that tell one class from another: everything the schema adds
-// below Element and ElementCollection.
 export function profileFields(type: string): readonly ClassField[] {
   return classFields(type).filter((field) => !GENERIC_OWNERS.has(field.owner));
 }
@@ -135,8 +120,6 @@ const ENUM_PLACEHOLDER: Readonly<Record<string, string>> = {
 const ENUM_PREFERENCE = ['noAssertion', 'none', 'other'];
 
 export interface SkeletonOptions {
-  // Answers a required reference with an element the caller has at hand,
-  // such as the selected one, when it is of the wanted class.
   refer?: (cls: string) => string | undefined;
   now?: string;
   skip?: readonly string[];
@@ -191,10 +174,6 @@ function placeholder(field: PropertyFact, options: SkeletonOptions, count = 1): 
   return items;
 }
 
-// The required properties of a class with placeholder values, so that a
-// newly created element passes the schema and satisfies the cardinality of
-// the SPDX model before the user fills it in.
-// creationInfo is left to the caller, which links it as the document does.
 export function requiredSkeleton(type: string, options: SkeletonOptions = {}): JsonObject {
   const obj = bareObject();
   const skip = new Set<string>(['creationInfo', ...(options.skip ?? [])]);
@@ -207,8 +186,6 @@ export function requiredSkeleton(type: string, options: SkeletonOptions = {}): J
   return obj;
 }
 
-// The value a field starts with when the user adds it in the inspector:
-// of the right JSON kind, so the matching editor opens.
 export function emptyValue(field: PropertyFact): Json {
   if (field.many) return [];
   if (field.kind === 'object') return bareObject();

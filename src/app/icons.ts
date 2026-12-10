@@ -1,5 +1,3 @@
-// The line icons of the toolbars, drawn like the layer icons of the depth
-// control: a 24 by 24 box, outlines in the color of the text, no fill.
 function ring(cx: number, cy: number, r: number): string {
   return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 }
@@ -13,19 +11,14 @@ export const ICON = {
   view: `M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z${ring(12, 12, 3)}`,
   edit: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3',
   save: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14',
-  // A disk: the page is written to a file that the person chooses.
   saveAs: 'M5 4h11l3 3v13H5zM8.5 4v5h6.5V4M8 20v-6.5h8V20',
   zoomIn: `${ring(10.5, 10.5, 6)}M15 15l5 5M10.5 8v5M8 10.5h5`,
   zoomOut: `${ring(10.5, 10.5, 6)}M15 15l5 5M8 10.5h5`,
   fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
-  // A person: the view arranged for reading.
   human: `${ring(12, 7.5, 3.5)}M5 20c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5`,
-  // Two elements with the relationship between them drawn as a node.
   pure: `${ring(4.5, 12, 2.5)}${ring(19.5, 12, 2.5)}M12 8.5l3.5 3.5-3.5 3.5-3.5-3.5zM7 12h1.5M15.5 12H17`,
   funnel: 'M4 5h16l-6.2 7.5V19l-3.6-2v-4.5z',
-  // A sheet cut into three columns: the choice of the columns of a table.
   columns: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
-  // A chevron that points down: the panel folds toward the bottom edge.
   fold: 'M6 9l6 6 6-6',
 } as const;
 

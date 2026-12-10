@@ -11,8 +11,6 @@ export function renderPage(input: {
   js: string;
   documentJson: string;
   lang?: Lang;
-  // The icon of the page as a data URI. It is the favicon, and the header
-  // shows it beside the title.
   icon?: string;
 }): string {
   const lang = input.lang ?? 'en';

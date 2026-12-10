@@ -4,29 +4,19 @@ import { text } from './i18n.ts';
 
 export interface ComboboxOptions {
   lang: Lang;
-  // The values to offer, in the order to list them. A candidate that the
-  // document already stores shows how many times.
   candidates: readonly Candidate[];
-  // The field is a text of several lines. Enter then belongs to the text
-  // unless a candidate is highlighted, the arrow keys belong to it while the
-  // list is closed, and so does Escape. The list stays closed while the text
-  // has more than one line.
   multiline?: boolean;
-  // Where the list is drawn. It is positioned on the viewport, so the host
-  // must not clip or move its fixed children. Without one the list follows
-  // the input in the page.
+  // The list is positioned on the viewport, so the host must not clip or
+  // move its fixed children.
   listHost?: HTMLElement;
 }
 
 export interface ComboboxHandlers {
-  // Enter, or a chosen candidate. The input holds the value.
   enter(): void;
-  // Escape while the list is closed. A text of several lines does not hear it.
   cancel(): void;
 }
 
 export interface Combobox {
-  // Removes the list. The input stays with its owner.
   close(): void;
 }
 
@@ -34,12 +24,6 @@ const LIST_HEIGHT = 280;
 const LIST_MARGIN = 8;
 let lists = 0;
 
-// Turns a text input into a combobox: the input, and a list of candidates
-// that the typed text narrows. The list is an aid, so the input takes any
-// text. Until the person types, the list shows every candidate, whatever the
-// input holds. Up and Down move the highlight, Enter chooses the highlighted
-// candidate, a click chooses one, and Escape closes the list. The owner hears
-// Enter and Escape through the handlers, and it reads a lost focus itself.
 export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, options: ComboboxOptions, handlers: ComboboxHandlers): Combobox {
   const owner = input.ownerDocument;
   const list = owner.createElement('ul');
@@ -77,7 +61,6 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
     if (typeof item.scrollIntoView === 'function') item.scrollIntoView({ block: 'nearest' });
   }
 
-  // Puts the list under the input, or above it where the room below is short.
   function place(): void {
     const box = input.getBoundingClientRect();
     const height = owner.defaultView?.innerHeight ?? 0;
@@ -100,7 +83,6 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
     highlight(-1);
   }
 
-  // The list follows its input when a pane or the page scrolls.
   function onScroll(event: Event): void {
     if (event.target instanceof Node && list.contains(event.target)) return;
     place();
@@ -126,7 +108,6 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
       item.dataset['value'] = value;
       item.setAttribute('role', 'option');
       item.textContent = value;
-      // The count is drawn by the style sheet, so the text stays the value.
       const count = counts.get(value) ?? 0;
       if (count > 0) item.dataset['count'] = String(count);
       if (value === input.value) item.classList.add('combobox-current');

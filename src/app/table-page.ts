@@ -58,14 +58,10 @@ const LEVEL_LABEL = {
   optional: 'levelOptional',
 } as const satisfies Record<ColumnLevel, CopyKey>;
 
-// The heading of a column: the SPDX name in every language, or the label of
-// the interface for a column that the page derives.
 export function columnTitle(lang: Lang, column: ColumnId): string {
   return COLUMN_PROPERTY[column] ?? text(lang, COLUMN_LABEL[column]);
 }
 
-// The tooltip of a heading: what the SPDX name means in the interface
-// language, and how much the column is expected to be filled.
 function columnHint(lang: Lang, column: ColumnId, level: ColumnLevel | undefined): string {
   const label = text(lang, COLUMN_LABEL[column]);
   return level === undefined ? label : `${label} · ${text(lang, LEVEL_LABEL[level])}`;
@@ -88,31 +84,21 @@ const DEFAULT_WIDTH = 170;
 const NARROW_SCREEN = 720;
 const NARROW_FIRST = 150;
 const FILTER_WIDTH = 288;
-// The most values a filter lists. The text input narrows a longer list.
 const FACET_LIMIT = 300;
-// The longest time between the two clicks of a double click.
 const DOUBLE_CLICK = 600;
 
 export interface TablePageModel {
   lang: Lang;
   tab: TabId;
   counts: Readonly<Record<TabId, number>>;
-  // The rows after the search, the type filter, and the sort.
   rows: readonly Row[];
-  // The number of rows of the tab before the search and the filters.
   total: number;
-  // The column filters of the tab.
   filters: ColumnFilters;
-  // The text of the search inside the shown tab.
   search: string;
-  // The distinct values of a column among the rows that the search and the
-  // filters of the other columns leave.
   facets(column: ColumnId): readonly Facet[];
-  // How the property behind a cell is edited, as the document holds it now.
   editor(source: CellSource): CellEditor;
   sort: TableSort | null;
   selected: number | null;
-  // The element that is the scope.
   scope: ScopeName | null;
   panel: readonly PanelSection[];
   document: number | null;
@@ -122,31 +108,22 @@ export interface TablePageHandlers {
   tab(id: TabId): void;
   select(index: number): void;
   sort(column: ColumnId): void;
-  // Sets the filter of a column of the shown tab. Null clears it.
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
-  // Narrows the shown tab to the rows with the text in a cell.
   search(query: string): void;
-  // Opens the graph page scoped to a package, a file, or a license.
   packageGraph(index: number): void;
-  // Scopes the tables to a package and stays on the table page.
   scope(index: number): void;
   clearScope(): void;
   showInGraph(index: number): void;
-  // False while the page is in View. The page then shows its notice.
   canEdit(): boolean;
-  // Sets the property behind a cell.
   edit(source: CellSource, value: CellValue): void;
-  // Selects the element and puts the focus in the inspector field of the property.
   inspect(source: CellSource): void;
 }
 
 export interface TablePage {
   update(model: TablePageModel): void;
-  // Scrolls the first row of an element into view.
   reveal(index: number): void;
   redraw(): void;
-  // Closes the row menu or the cell popup. False when neither was open.
   dismiss(): boolean;
 }
 
@@ -169,14 +146,11 @@ function isColumn(tab: GridTab, id: string): id is ColumnId {
   return TAB_COLUMNS[tab].some((column) => column.id === id);
 }
 
-// The name of the element that is the scope. A scope that is not a package
-// narrows the graph alone, and its chip does not call it a package.
 export interface ScopeName {
   name: string;
   package: boolean;
 }
 
-// The chip that names the scope, with the button that clears it.
 export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
   const chip = node(owner, 'span', 'scope-chip', 'scope-chip');
   const label = node(owner, 'span');
@@ -195,9 +169,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
   const tabs = node(owner, 'div', 'tab-bar', 'tabs');
   tabs.setAttribute('role', 'tablist');
   const status = node(owner, 'div', 'table-status');
-  // The status line is drawn again on every update, and the search field
-  // must keep its focus and its caret, so it stays between two parts that
-  // are drawn again around it.
   const statusLead = node(owner, 'span', 'table-status-part');
   const statusTrail = node(owner, 'span', 'table-status-part');
   const search = node(owner, 'input', 'table-search', 'table-search');
@@ -221,8 +192,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
-  // The columns that the person hid. The choice belongs to the screen, not
-  // to the document, and it lasts until the page is closed.
   const hidden: Record<GridTab, Set<ColumnId>> = { packages: new Set(), files: new Set(), licenses: new Set(), relationships: new Set(), other: new Set() };
   const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let closeFloating: (() => void) | null = null;
@@ -233,7 +202,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     return true;
   }
 
-  // Shows a menu or a popup over the grid. Escape and a press outside close it.
   function float(box: HTMLElement, returnTo: Element | null): void {
     dismiss();
     const outside = (event: Event): void => {
@@ -318,9 +286,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     close.focus();
   }
 
-  // The filter of one column, in the manner of a spreadsheet: a text that
-  // the cell must contain, and the distinct values with a box for each.
-  // Apply sets the filter, and Escape leaves it as it was.
   function openFilter(column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
     if (!model || model.tab === 'document') return;
     const lang = model.lang;
@@ -429,12 +394,10 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     contains.focus();
   }
 
-  // Draws the grid again with the chosen columns and leaves the picker open.
   function applyColumns(tab: GridTab, column: ColumnId, shown: boolean): void {
     if (shown) hidden[tab].delete(column);
     else {
       hidden[tab].add(column);
-      // A filter that nobody can see would narrow the rows without a mark.
       if (filterActive(model?.filters[column])) handlers.filter(column, null);
     }
     if (grid?.tab === tab) {
@@ -446,8 +409,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     drawGrid(model);
   }
 
-  // The column picker: one box for each column but the first, tinted as its
-  // heading is, with the three levels named below.
   function openPicker(tab: GridTab, anchor: HTMLElement): void {
     if (!model) return;
     const lang = model.lang;
@@ -510,8 +471,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     checks[0]?.focus();
   }
 
-  // A double click on a cell. A single-valued property opens its editor in
-  // the cell, and any other property is edited in the inspector.
   function editCell(row: Row, column: ColumnId, holder: HTMLElement): void {
     if (!model || holder.classList.contains('cell-editing')) return;
     const label = text(model.lang, 'editCell', { column: columnTitle(model.lang, column) });
@@ -524,7 +483,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       return;
     }
     if (!handlers.canEdit()) return;
-    // A click on a chip selects the element it names, so the row is selected again.
     if (model.selected !== source.index) handlers.select(source.index);
     openCellEditor(holder, editor, {
       lang: model.lang,
@@ -558,8 +516,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     statusLead.replaceChildren();
     statusTrail.replaceChildren();
     search.hidden = next.tab === 'document';
-    // "This table" tells the field from the search of the header, which
-    // reads the whole document.
     search.placeholder = text(next.lang, 'tableSearch');
     search.setAttribute('aria-label', text(next.lang, 'tableSearch'));
     search.title = text(next.lang, 'tableSearchHint');
@@ -573,8 +529,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       statusLead.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
     }
     const tab = next.tab;
-    // An icon button like those of the toolbars: the name is the tooltip,
-    // and it stays in the button for a screen reader.
     const hint = text(next.lang, 'columnsPickHint');
     const open = action(owner, 'columns-open', '', () => openPicker(tab, open), 'action tool columns-open');
     const name = node(owner, 'span', 'tool-label sr-only');
@@ -624,7 +578,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     body.replaceChildren();
     const holder = node(owner, 'div', 'grid-host');
     body.append(holder);
-    // The first column stays in place, so a phone gives it less of its width.
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
     const columns: GridColumn[] = visibleColumns(tab, hiddenOf(tab)).map((column, place) => ({
       id: column.id,
@@ -691,7 +644,6 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       model = next;
       drawTabs(next);
       drawStatus(next);
-      // A cell holds text in the interface language, so a new language draws the grid again.
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();
         grid = null;

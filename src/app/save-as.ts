@@ -1,20 +1,14 @@
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
-// The file that the person chose in the save picker.
 export interface SaveTarget {
   name: string;
   write(content: string): Promise<void>;
 }
 
-// What Save as needs of the browser. A test passes its own.
 export interface SaveHost {
-  // Opens the save picker with a proposed name. It resolves to null when the
-  // person cancels. It is absent where the browser has no File System Access
-  // API, and Save as then downloads the file.
   pick?: (suggestedName: string) => Promise<SaveTarget | null>;
   location: { protocol: string; pathname: string; reload(): void };
-  // Opens a URL in a new tab.
   open(url: string): void;
 }
 
@@ -22,8 +16,6 @@ function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null;
 }
 
-// The picker of the File System Access API, read at the edge of the page:
-// the handle and its stream are checked before they are used.
 function nativePicker(view: Window): SaveHost['pick'] {
   if (!('showSaveFilePicker' in view) || typeof view.showSaveFilePicker !== 'function') return undefined;
   const show = view.showSaveFilePicker;
@@ -66,20 +58,14 @@ export function browserHost(view: Window): SaveHost {
   };
 }
 
-// What the dialog asks after a save. `same` is a save over the file that the
-// page was opened from: the page should then work from the saved file.
 export type SavedKind = 'other' | 'same';
 
 export interface SavedDialog {
   dialog: HTMLDialogElement;
-  // Asks whether to open the saved file. `open` runs when the person agrees.
   ask(kind: SavedKind, name: string, open: () => void): void;
   apply(): void;
 }
 
-// The dialog after Save as. After a save under another name it offers to
-// open the saved file and presses for neither answer. After a save over the
-// open file, opening it again is the marked and focused answer.
 export function buildSavedDialog(owner: Document, lang: () => Lang): SavedDialog {
   const dialog = owner.createElement('dialog');
   dialog.dataset['role'] = 'saved-dialog';

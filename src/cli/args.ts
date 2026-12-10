@@ -11,7 +11,6 @@ export const RECOMPUTE_COMMAND = 'rehash';
 export type ParsedCli =
   | { kind: 'help' }
   | { kind: 'recompute-help' }
-  // Computes the package verification codes again and writes JSON.
   | { kind: 'recompute'; input: string | null; output: string | null }
   | { kind: 'version' }
   | { kind: 'error'; message: string }
@@ -21,15 +20,12 @@ export type ParsedCli =
     output: string | null;
     title: string;
     lang: Lang;
-    // The path of an image that becomes the icon of the page, or null.
     icon: string | null;
     theme: ThemeName;
     serve: boolean;
     port: number;
   };
 
-// The command without a subcommand converts, as it always did. A first
-// argument that is the name of a subcommand selects it.
 export function parseCli(argv: string[]): ParsedCli {
   if (argv[0] === RECOMPUTE_COMMAND) return parseRecompute(argv.slice(1));
   let parsed: {

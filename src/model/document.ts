@@ -14,7 +14,6 @@ export interface SpdxDocument {
 const graphs = new WeakMap<JsonObject, JsonObject[]>();
 
 export interface ParseOptions {
-  /** Called once for each number whose parsed value differs from the value its source text names. */
   onInexactNumber?: (source: string) => void;
 }
 
@@ -114,7 +113,6 @@ function inexactNumberReviver(report: (source: string) => void): Reviver {
   };
 }
 
-// Compares values, not spellings: 1.10 and 1e2 are carried exactly, 2^53 + 1 and 1e400 are not.
 function carriesExactly(value: number, source: string): boolean {
   if (!Number.isFinite(value)) return false;
   if (!/^-?\d+$/.test(source)) return true;

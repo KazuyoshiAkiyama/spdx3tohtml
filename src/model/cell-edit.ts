@@ -4,13 +4,8 @@ import { graphOf, type SpdxDocument } from './document.ts';
 import { propertyCandidates, type Candidate } from './suggest.ts';
 import type { CellSource } from './tables.ts';
 
-// How the property behind a table cell is edited. A list, an object, and a
-// text of several lines do not fit a cell, so the inspector edits them.
 export type CellEditor =
-  // The candidates are the values to offer while the person types. A
-  // property without any is a plain text field.
   | { kind: 'text'; value: string; candidates: readonly Candidate[] }
-  // The value is null while the element lacks the property.
   | { kind: 'number'; value: number | null; integer: boolean }
   | { kind: 'boolean'; value: boolean }
   | { kind: 'inspector' };
@@ -19,8 +14,6 @@ export type CellValue = string | number | boolean;
 
 const IN_INSPECTOR: CellEditor = { kind: 'inspector' };
 
-// The editor for a property as the document holds it now. The stored value
-// decides, and the schema decides for a property that the element lacks.
 export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const obj = graphOf(doc)[source.index];
   if (!obj) return IN_INSPECTOR;
@@ -46,7 +39,6 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   }
 }
 
-// The number that a text names, or null when it names none.
 export function parseNumber(text: string, integer: boolean): number | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;

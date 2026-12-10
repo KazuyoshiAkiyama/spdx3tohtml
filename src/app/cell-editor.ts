@@ -6,19 +6,11 @@ export type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
 
 export interface CellEditorHandlers {
   lang: Lang;
-  // The accessible name of the control.
   label: string;
-  // Where the list of candidates is drawn, outside the grid that would clip it.
   listHost: HTMLElement;
-  // Receives a value that differs from the one the editor opened with.
   commit(value: CellValue): void;
 }
 
-// Puts an editor in a grid cell in place of what the cell shows. Enter and a
-// lost focus commit, and Escape cancels. A text with candidates is a
-// combobox, where Escape first closes the list. The cell gets its content back
-// before a commit is reported, so a commit that changes nothing leaves the
-// cell as it was. A number that the text does not name is not committed.
 export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handlers: CellEditorHandlers): void {
   const owner = cell.ownerDocument;
   const shown = [...cell.childNodes];
@@ -35,7 +27,6 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     if (editor.kind === 'number') input.inputMode = editor.integer ? 'numeric' : 'decimal';
   }
 
-  // The value to commit, or null when the control holds nothing to commit.
   const changed = (): CellValue | null => {
     switch (editor.kind) {
       case 'text':
@@ -84,7 +75,6 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     });
   }
   input.addEventListener('blur', () => finish(true, false));
-  // A press in the editor is not a press on the row.
   for (const type of ['click', 'dblclick'] as const) input.addEventListener(type, (event) => event.stopPropagation());
 
   cell.classList.add('cell-editing');

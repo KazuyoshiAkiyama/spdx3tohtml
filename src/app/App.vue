@@ -15,8 +15,6 @@ import type { ShellBus, ShellHandle, ShellPatch } from './shell.ts';
 const props = defineProps<{
   initialLang: 'en' | 'ja';
   initialScreen: Screen;
-  // The title of the page, which the header shows, and its icon as a data
-  // URI, or the empty string.
   title: string;
   icon: string;
   bus: ShellBus;
@@ -48,17 +46,13 @@ const canvas = ref<'human' | 'graph'>('human');
 const unsaved = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
-// Shallow, so that the elements stay the nodes that the document holds.
 const menuButton = shallowRef<HTMLButtonElement | null>(null);
 const searchInput = shallowRef<HTMLInputElement | null>(null);
 
-// The groups of the navigation menu. An entry does what its control on the
-// page does, and the menu closes behind it.
 interface MenuEntry {
   role: string;
   copy: CopyKey;
   tab?: TabId;
-  // Shown in Edit mode only.
   edit?: boolean;
   act(): void;
 }
@@ -97,8 +91,6 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
   },
 ];
 
-// The panel is hidden here as well as through the template, so that it is
-// closed by the time the entry acts.
 function setMenu(open: boolean): void {
   menuOpen.value = open;
   const button = menuButton.value;
@@ -106,7 +98,6 @@ function setMenu(open: boolean): void {
   const panel = button?.closest('.shell')?.querySelector('[data-role="menu-panel"]');
   if (!(panel instanceof HTMLElement)) return;
   panel.hidden = !open;
-  // The focus goes into the open panel, so that Escape and Tab start there.
   if (open) panel.querySelector<HTMLElement>('[data-role="menu-nav"] button')?.focus();
 }
 
@@ -194,7 +185,6 @@ function onBoxSelect(event: Event): void {
   props.bus.boxSelect(target.checked);
 }
 
-// The folded header hides the Menu button, so its panel closes with it.
 function foldHeader(value: boolean): void {
   if (value && menuOpen.value) closeMenu();
   props.bus.foldHeader(value);

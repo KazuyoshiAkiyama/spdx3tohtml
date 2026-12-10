@@ -1,23 +1,17 @@
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
-// An object that names the object to delete, as the dialog shows it.
 export interface NamingObject {
   type: string;
-  // The name of the object, or its identifier where it has no name.
   name: string;
-  // The properties that name the object to delete, or one that goes with it.
   keys: readonly string[];
 }
 
 export interface CascadeQuestion {
   name: string;
   referrers: readonly NamingObject[];
-  // What the delete does to relationships and to member lists, in words.
   consequence(lang: Lang): string;
-  // How many objects the delete removes when the naming objects go too.
   total: number;
-  // Runs with the choice. It does not run when the dialog is closed.
   answer(withReferrers: boolean): void;
 }
 
@@ -27,7 +21,6 @@ export interface CascadeDialog {
   apply(): void;
 }
 
-// The most naming objects that the dialog lists. A last line counts the rest.
 export const CASCADE_LIST_LIMIT = 20;
 
 function push(owner: Document, role: string, kind: 'action' | 'primary' = 'action'): HTMLButtonElement {
@@ -38,9 +31,6 @@ function push(owner: Document, role: string, kind: 'action' | 'primary' = 'actio
   return button;
 }
 
-// The dialog of a delete that would leave other objects with a reference to
-// nothing. It lists those objects and offers to delete them too, or to
-// delete the one object and leave the references. Closing it deletes nothing.
 export function buildCascadeDialog(owner: Document, lang: () => Lang): CascadeDialog {
   const dialog = owner.createElement('dialog');
   dialog.dataset['role'] = 'cascade-dialog';
@@ -111,22 +101,16 @@ export function buildCascadeDialog(owner: Document, lang: () => Lang): CascadeDi
   };
 }
 
-// A member of a collection that can be its root, as the dialog shows it.
 export interface RootCandidate {
   id: string;
-  // The type of the member, or nothing where the document does not hold it.
   type: string;
-  // The name of the member, or its identifier where it has no name.
   name: string;
 }
 
 export interface RootQuestion {
-  // The name of the collection that is left without a root.
   name: string;
   candidates: readonly RootCandidate[];
-  // Runs with the chosen members. It does not run when the dialog is closed.
   answer(ids: readonly string[]): void;
-  // Runs once the dialog is closed, with or without an answer.
   done(): void;
 }
 
@@ -136,13 +120,8 @@ export interface RootDialog {
   apply(): void;
 }
 
-// The most members that the list of the dialog holds, besides the chosen
-// ones. The search input narrows a longer list.
 export const ROOT_LIST_LIMIT = 300;
 
-// The dialog of a collection whose `rootElement` a delete emptied while its
-// `element` still lists members. The person chooses the new roots among the
-// members. Closing it leaves `rootElement` empty, and the check reports it.
 export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
   const dialog = owner.createElement('dialog');
   dialog.dataset['role'] = 'root-dialog';
@@ -219,8 +198,6 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
     asked?.answer(ids);
     dialog.close();
   });
-  // The next collection is asked about from here, so the dialog is closed
-  // by then, whether the browser sends the event at once or later.
   dialog.addEventListener('close', () => {
     const question = asked;
     asked = null;

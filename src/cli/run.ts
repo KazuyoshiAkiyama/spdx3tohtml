@@ -28,7 +28,6 @@ Subcommand:
                         Compute each PackageVerificationCode again and write the document as JSON
 `;
 
-// The names of the themes, a few to a line under the option.
 function themeLines(): string {
   const lines: string[] = [];
   for (let at = 0; at < THEME_NAMES.length; at += 4) lines.push(`                        ${THEME_NAMES.slice(at, at + 4).join(', ')}`);
@@ -90,8 +89,6 @@ export async function run(
       return fail(io, 2, 'Cannot read the icon');
     }
   }
-  // The theme goes into the one stylesheet of the page, so that a page
-  // saved from the browser keeps it.
   const html = renderPage({
     title: parsed.title,
     css: `${assets.css}${themeCss(parsed.theme)}`,
@@ -134,14 +131,11 @@ const ICON_TYPE: Readonly<Record<string, string>> = {
   ico: 'image/x-icon',
 };
 
-// The media type of an icon, from the extension of its file name.
 function iconType(path: string): string | null {
   const extension = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase() ?? '';
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-// Reads and parses the input, from a file or from standard input. A failure
-// is reported, and its exit code is returned in the place of the document.
 async function readDocument(io: CliIo, input: string | null, help: string, holder: string): Promise<SpdxDocument | number> {
   let bytes: Uint8Array;
   if (input === null) {
@@ -173,9 +167,6 @@ async function readDocument(io: CliIo, input: string | null, help: string, holde
   return document;
 }
 
-// The subcommand: writes the document with its package verification codes
-// computed again. A package that cannot be computed is named in a warning
-// and keeps its code, and the command still succeeds.
 async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
   const result = recomputeVerificationCodes(document);
   const json = serializeDocument(result.document);

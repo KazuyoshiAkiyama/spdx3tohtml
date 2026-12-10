@@ -38,8 +38,6 @@ function lineage(name: string): string[] {
   return ordered;
 }
 
-// The updates of a class and of its ancestors. Where two classes of the
-// lineage update one property, the larger minimum and the smaller maximum hold.
 export function modelBounds(cls: string): readonly ModelBound[] {
   const known = boundCache.get(cls);
   if (known) return known;
@@ -68,16 +66,12 @@ function least(left: number | undefined, right: number | undefined): number | un
   return Math.min(left, right);
 }
 
-// How many values of a property the model requires of a class: 0 when the
-// model leaves the property as the schema has it.
 export function modelMinCount(cls: string, key: string): number {
   return modelBounds(cls).find((bound) => bound.key === key)?.minCount ?? 0;
 }
 
 const schemaRequired = new Map<string, ReadonlySet<string>>();
 
-// The properties the schema itself requires of a class. The check leaves a
-// missing one to the schema validation, so one mistake is reported once.
 function requiredBySchema(cls: string): ReadonlySet<string> {
   const known = schemaRequired.get(cls);
   if (known) return known;
@@ -92,8 +86,6 @@ function requiredBySchema(cls: string): ReadonlySet<string> {
   return keys;
 }
 
-// The model counts values: an absent property and null are none, a list is
-// its items, and any other value is one.
 function countOf(value: Json | undefined): number {
   if (value === undefined || value === null) return 0;
   return Array.isArray(value) ? value.length : 1;
@@ -127,8 +119,6 @@ export function objectModelIssues(obj: JsonObject, graphIndex: number): ModelIss
 
 const issuesByRoot = new WeakMap<JsonObject, ModelIssue[]>();
 
-// The elements written inline inside a top-level object, at any depth, in
-// document order. An inline element is an object with a string spdxId.
 function inlineElements(top: JsonObject): JsonObject[] {
   const found: JsonObject[] = [];
   const walk = (value: Json): void => {
@@ -150,10 +140,6 @@ function inlineElements(top: JsonObject): JsonObject[] {
   return found;
 }
 
-// Every property of every object of the graph, and of every element written
-// inline inside one, that falls outside the cardinality the model sets for
-// its class. An issue of an inline element carries the graph index of the
-// top-level object that encloses it.
 export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;

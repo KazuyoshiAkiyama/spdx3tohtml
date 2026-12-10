@@ -10,7 +10,6 @@ export type LayoutName = 'dagre' | 'concentric';
 export interface ShellPatch {
   counts: string;
   backHidden: boolean;
-  // The element that the bar of the details panel names.
   sideLabel: string;
   undoDisabled: boolean;
   redoDisabled: boolean;
@@ -19,7 +18,6 @@ export interface ShellPatch {
   bulkDisabled: boolean;
   canvas: CanvasKind;
   unsaved: boolean;
-  // What the last save did to an edited document, or the empty string.
   saveNotice: string;
   layout: LayoutName;
 }
@@ -51,17 +49,12 @@ export interface ShellBus {
   lang(value: Lang): void;
   mode(value: InteractionMode): void;
   page(value: PageName): void;
-  // Opens the table page on one tab.
   tab(value: TabId): void;
-  // Folds the details panel to its bar, or opens it again.
   collapse(value: boolean): void;
-  // Folds the toolbar of the header to its bar, or opens it again.
   foldHeader(value: boolean): void;
-  // Shows the validation lists of the details panel.
   validation(): void;
   saveJson(): void;
   saveHtml(): void;
-  // Save as: writes the page with its edits to a file that the person chooses.
   saveAs(): void;
   openElement(): void;
   openRelationship(): void;

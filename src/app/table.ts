@@ -5,13 +5,11 @@ export interface GridColumn {
   id: string;
   width: number;
   numeric: boolean;
-  // Tints the heading. Empty leaves it plain.
   level: string;
 }
 
 export interface GridRow {
   key: string;
-  // Rows that share an index are selected together.
   index: number;
   marked: boolean;
 }
@@ -25,33 +23,24 @@ export interface GridHandlers<R extends GridRow> {
   select(row: R): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint): void;
-  // Opens the filter of a column. The anchor is the funnel button of the
-  // column, which takes the focus back when the filter closes.
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
   cell(row: R, column: string): Node;
-  // A double click on a cell. The holder is the grid's own cell element,
-  // which an editor may fill in place of what the cell shows.
   edit(row: R, column: string, holder: HTMLElement): void;
 }
 
 export interface GridModel<R extends GridRow> {
-  // The grid shows a new array of rows and keeps its place for the same one.
   rows: readonly R[];
   selected: number | null;
   sort: { column: string; direction: 'asc' | 'desc' } | null;
   titles: Readonly<Record<string, string>>;
-  // The tooltip of each heading.
   hints: Readonly<Record<string, string>>;
-  // The columns whose filter narrows the rows.
   filtered: ReadonlySet<string>;
-  // The name of the funnel button of each column.
   filterTitles: Readonly<Record<string, string>>;
   menuLabel: string;
 }
 
 export interface Grid<R extends GridRow> {
   update(model: GridModel<R>): void;
-  // Scrolls the row with this key into view.
   reveal(key: string): void;
   redraw(): void;
   destroy(): void;
@@ -75,8 +64,6 @@ interface Head {
   level: string;
 }
 
-// The funnel button of a column heading. A click opens the filter and does
-// not sort the column.
 function funnelButton<R extends GridRow>(owner: Document, column: string, handlers: GridHandlers<R>): HTMLButtonElement {
   const funnel = owner.createElement('button');
   funnel.type = 'button';
@@ -106,9 +93,6 @@ function writeHead<R extends GridRow>(head: Head, model: GridModel<R>, column: s
   if (head.level !== '') cell?.setAttribute('data-level', head.level);
 }
 
-// Makes a row element selectable and gives it the row menu. Focus selects,
-// so the arrow and Tab keys are enough to read through a tab. The menu opens
-// from a right click, a long press, and the context menu key.
 function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>): void {
   element.tabIndex = 0;
   let pressed = false;
@@ -187,7 +171,6 @@ function menuButton<R extends GridRow>(owner: Document, label: string, current: 
   return open;
 }
 
-// The grid for a browser: Tabulator, which draws only the rows in view.
 export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: readonly GridColumn[], handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const byKey = new Map<string, R>();
@@ -332,8 +315,6 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
   };
 }
 
-// The grid where the DOM has no layout, as in the Node tests: one HTML
-// table with the same rows, the same cells, and the same row controls.
 export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: readonly GridColumn[], handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const table = owner.createElement('table');

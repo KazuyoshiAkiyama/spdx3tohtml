@@ -1,8 +1,3 @@
-// The themes that --theme takes. A theme is a set of values for the CSS
-// variables of the page, written into the generated file once. The page
-// holds one theme and does not switch.
-
-// The colors that a theme chooses. Every value is #rrggbb.
 interface Palette {
   scheme: 'light' | 'dark';
   bg: string;
@@ -20,17 +15,11 @@ interface Palette {
   blue: string;
   purple: string;
   pink: string;
-  // The backdrop of the selected node, where it is not a tint of yellow.
   highlight?: string;
-  // Rules of this theme alone, after its variables.
   extra?: string;
-  // One line that says what the theme is, for a list of the themes.
   summary: string;
 }
 
-// The look of the materia-ui theme: a window of dark blue that runs from
-// a lighter corner to a darker one, inside a bevelled pale frame, with white
-// text over a shadow. Colors and CSS only: no font, image or sound.
 const MATERIA_EXTRA = `
 body { background: #00000c; text-shadow: 1px 1px 0 #000010; }
 header, #side, .side-bar, .menu-panel, .graph-popup, .legend-host details, .depth-control, .palette, .connect-chooser, dialog, .combobox-list, .row-menu, .cell-popup, .filter-popup, .empty-state {
@@ -103,10 +92,6 @@ const PALETTES = {
     scheme: 'light', bg: '#f6f8fa', panel: '#ffffff', ink: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', accentInk: '#ffffff',
     red: '#cf222e', orange: '#bc4c00', yellow: '#9a6700', green: '#1a7f37', cyan: '#1b7c83', blue: '#0969da', purple: '#8250df', pink: '#bf3989',
   },
-  // The joke of the list: the window of a 1997 role-playing game, after the
-  // materia-ui library. The five orb colors of materia are the accents:
-  // green for magic, red for summon, yellow for command, purple for
-  // independent, and blue for support.
   'materia-ui': {
     summary: 'An unofficial homage to materia-ui: the blue menu window of a 1997 role-playing game.',
     scheme: 'dark', bg: '#020a3c', panel: '#06197a', ink: '#f4f4fa', muted: '#b4bce4', line: '#5a66b0', accent: '#40e080', accentInk: '#00102c',
@@ -118,10 +103,8 @@ const PALETTES = {
 
 export type ThemeName = 'default' | keyof typeof PALETTES;
 
-// The names in the order that the help and an error list them.
 export const THEME_NAMES: readonly ThemeName[] = ['default', ...Object.keys(PALETTES).filter((name): name is keyof typeof PALETTES => Object.hasOwn(PALETTES, name))];
 
-// One line that says what a theme is.
 export function themeSummary(name: ThemeName): string {
   if (name === 'default') return 'The colors of spdx3tohtml, light or dark by the setting of the browser.';
   const palette: Palette = PALETTES[name];
@@ -136,25 +119,15 @@ function channels(color: string): number[] {
   return [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
 }
 
-// `share` of `color` over `base`, as #rrggbb.
 export function mix(color: string, base: string, share: number): string {
   const over = channels(color);
   const under = channels(base);
   return `#${over.map((value, at) => Math.round(value * share + (under[at] ?? 0) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 }
 
-// The variables of a theme, by name. The default theme has none: it is the
-// stylesheet of the page as it is, with its light and its dark scheme.
-//
-// A theme chooses a few colors, and the rest follow from them in one way,
-// so that a meaning keeps its hue in every theme. Required, recommended and
-// optional are a tint of red, of yellow and of the neutral text color. A
-// problem is red and a legal target is green.
 export function themeVariables(name: ThemeName): Record<string, string> {
   if (name === 'default') return {};
   const p: Palette = PALETTES[name];
-  // A tint over a dark panel is kept darker, so that the pale text stays
-  // readable on it.
   const dark = p.scheme === 'dark';
   return {
     '--bg': p.bg,
@@ -192,8 +165,6 @@ export function themeVariables(name: ThemeName): Record<string, string> {
   };
 }
 
-// The CSS of a theme, which goes after the stylesheet of the page so that
-// it wins over the two schemes of the default. Empty for the default.
 export function themeCss(name: ThemeName): string {
   if (name === 'default') return '';
   const palette: Palette = PALETTES[name];

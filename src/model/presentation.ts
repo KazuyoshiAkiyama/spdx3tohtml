@@ -39,14 +39,9 @@ export interface GraphNodeData {
   order: number;
   type?: string;
   depth?: number;
-  // Nodes hidden below this one, which the +N badge shows.
   badge?: number;
-  // Direct children that are not clear, which an expansion reveals.
   collapsed?: number;
-  // The same children counted by the relationship that joins them to this
-  // node. A child joined by two relationships is counted under both.
   collapsedBy?: { type: string; direction: 'out' | 'in'; count: number }[];
-  // 'ghost' is drawn faded with the fraction of the depth value. 'revealed' is clear below the depth value.
   zone?: 'ghost' | 'revealed';
   side?: DetailSide;
   external?: string;
@@ -196,14 +191,9 @@ export interface TypeLegendEntry {
   color: string;
   shape: NodeShape;
   count: number;
-  // Nodes of the type in the whole view, where that is known.
   total?: number;
 }
 
-// One row for each element type in the scene. With `whole`, the unfiltered
-// and uncollapsed graph of the same view, each row also carries the number of
-// nodes of its type in the document, so that the legend can say how much the
-// depth limit and the filters hide.
 export function typeLegend(elements: GraphElements, whole?: GraphElements): TypeLegendEntry[] {
   const found = new Map<string, TypeLegendEntry>();
   for (const node of elements.nodes) {
@@ -658,8 +648,6 @@ function line(key: string, text: string, title = text): PopupLine {
   return { key, text, title };
 }
 
-// The order the best-known profile fields are shown in. Every other field
-// the schema gives the element's class follows, in schema order.
 const CORE_KEY_ORDER: readonly string[] = [
   'relationshipType',
   'from',
@@ -715,7 +703,6 @@ const CORE_KEY_ORDER: readonly string[] = [
   'security_assessedElement',
 ];
 
-// Fields coreLines shows in its own way before the ordered ones.
 const CORE_KEYS_SHOWN_FIRST = new Set(['software_packageVersion', 'suppliedBy', 'software_downloadLocation', 'software_copyrightText']);
 
 const ID_CORE_KEYS = new Set([

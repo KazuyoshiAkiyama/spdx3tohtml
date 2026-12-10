@@ -42,7 +42,6 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   if (!replaced) next[key] = cloneJson(value);
   const copied = graph.slice();
   copied[index] = next;
-  // A reference that the edit brings in may name an element of another document.
   const before = referenceIds(key, current[key]);
   const arisen = referenceIds(key, value).filter((id) => !before.includes(id));
   return mapExternal(withGraph(doc, copied), arisen);
@@ -70,18 +69,12 @@ export function removeElement(doc: SpdxDocument, index: number): SpdxDocument {
 }
 
 export interface DeleteImpact {
-  // Relationships that are removed with the object, and relationships that
-  // lose an end and stay.
   removed: number;
   changed: number;
-  // Properties of other objects that name a removed object and stay.
   properties: number;
-  // Collections whose `element` or `rootElement` list loses a removed object.
   listed: number;
 }
 
-// An object that names a removed object in a property other than `from`,
-// `to`, `element` and `rootElement`, with the properties that name it.
 export interface DeleteReferrer {
   index: number;
   keys: string[];
@@ -91,8 +84,6 @@ interface DeletePlan {
   drop: Set<number>;
   rewrite: Map<number, JsonObject>;
   impact: DeleteImpact;
-  // The objects that are removed because a property of theirs names a
-  // removed object, with those properties.
   named: Map<number, Set<string>>;
 }
 
@@ -100,11 +91,6 @@ export function deleteImpact(doc: SpdxDocument, index: number): DeleteImpact {
   return planDelete(doc, index, false).impact;
 }
 
-// The objects that a delete of one object leaves with a reference to
-// nothing, in the order of the graph: each names the object, or an object
-// that goes with it, in a property that the delete does not correct. The set
-// is closed: an object that names one of the set is in it too, and so is one
-// that names a relationship that loses an end with one of the set.
 export function deleteReferrers(doc: SpdxDocument, index: number): DeleteReferrer[] {
   const alone = planDelete(doc, index, false);
   const full = planDelete(doc, index, true);
@@ -117,17 +103,10 @@ export function deleteReferrers(doc: SpdxDocument, index: number): DeleteReferre
 export interface DeleteResult {
   document: SpdxDocument;
   impact: DeleteImpact;
-  // How many objects were removed because a property of theirs named a
-  // removed object: none unless the delete was asked to take them.
   referrers: number;
-  // The collections, by their place in the graph that is left, whose
-  // `rootElement` the delete emptied while their `element` still lists
-  // members. No root is put in: which member is the root is not known.
   rootless: number[];
 }
 
-// Removes one object and what hangs on it. With `withReferrers`, every
-// object of deleteReferrers goes too, and what hangs on each of them.
 export function removeElementCascade(doc: SpdxDocument, index: number, withReferrers = false): DeleteResult {
   const graph = graphOf(doc);
   if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0, rootless: [] };
@@ -147,6 +126,10 @@ function lostRoots(before: JsonObject, after: JsonObject): boolean {
   return refIds(before['rootElement']).length > 0 && refIds(after['rootElement']).length === 0 && refIds(after['element']).length > 0;
 }
 
+function isSharedId(found: { byId: ReadonlyMap<string, readonly number[]> }, id: string): boolean {
+  return (found.byId.get(id)?.length ?? 0) > 1;
+}
+
 function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): DeletePlan {
   const found = documentIndex(doc);
   const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, named: new Map() };
@@ -155,8 +138,7 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
     const target = found.graph[next];
     const id = target ? elementId(target) : undefined;
-    // While two objects carry the identifier, its references stay in place.
-    if (id === undefined || (found.byId.get(id)?.length ?? 0) > 1) continue;
+    if (id === undefined || isSharedId(found, id)) continue;
     cascaded.push(id);
     for (const position of found.relationshipsById.get(id) ?? []) {
       if (plan.drop.has(position)) continue;
@@ -175,7 +157,6 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
         queue.push(position);
         continue;
       }
-      // An end written inline is not a reference, so nothing changes.
       if (!from.removed && !to.removed) continue;
       const trimmed = bareObject();
       for (const key of Object.keys(relationship)) {
@@ -186,8 +167,6 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
       if (!rewritten) plan.impact.changed += 1;
     }
     if (!withReferrers) continue;
-    // An object that names the removed one in another property goes with it,
-    // and the rule repeats for it. A member list is corrected below instead.
     for (const referrer of found.referrersById.get(id) ?? []) {
       if (MEMBER_KEYS.has(referrer.key)) continue;
       if (plan.drop.has(referrer.index)) {
@@ -200,8 +179,6 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
       queue.push(referrer.index);
     }
   }
-  // A removed object leaves the member lists of every collection. Any other
-  // property that names it stays as it is and is counted.
   const trimmed = new Set<number>();
   for (const id of cascaded) {
     for (const referrer of found.referrersById.get(id) ?? []) {
@@ -232,8 +209,6 @@ function withoutId(value: Json | undefined, id: string): { value: Json | undefin
 export interface ElementInput {
   type: string;
   name?: string;
-  // Graph index of the element the new one is about, usually the selected
-  // one. A required reference of a fitting class points at it.
   about?: number;
   now?: string;
 }
@@ -270,7 +245,6 @@ export interface RelationshipInput {
   from: string;
   to: string[];
   relationshipType: string;
-  // The relationship class to create; Relationship when left out.
   type?: string;
 }
 
@@ -370,8 +344,6 @@ export function assignRelationships(
   return { document: created(withGraph(doc, [...graph, ...added]), added), created: added.length, skipped };
 }
 
-// What every creation does to the rest of the document, after the objects
-// are in the graph.
 function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
   const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
   const referred = objects.flatMap((obj) => Object.keys(obj).flatMap((key) => referenceIds(key, obj[key])));
