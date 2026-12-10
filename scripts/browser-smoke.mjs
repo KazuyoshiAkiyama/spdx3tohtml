@@ -576,11 +576,7 @@ function hitWhenMovedOverLegend(handle) {
   return hit === handle;
 }
 
-// Opens the property card of a node and checks what the user sees of it:
-// the card lies inside the graph stage and over everything under it, the
-// legend included, a long value is cut to one line until it takes the focus,
-// and the connect handle of Edit stays over the legend.
-async function card(page, name, shotPrefix) {
+async function propertyCard(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
   await page.click('[data-role="view-human"]');
@@ -707,7 +703,7 @@ for (const view of [
   await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
-  await card(page, view.name, shotPrefix);
+  await propertyCard(page, view.name, shotPrefix);
   if (interact && view.name === 'desktop') {
     // A fresh page, so that the selection of the table checks is gone.
     await page.reload();
