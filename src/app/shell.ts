@@ -39,9 +39,7 @@ export interface ShellHandle {
   validation: HTMLElement;
   dialogHost: HTMLElement;
   setLang(lang: Lang): void;
-  // Draws the screen at once, so that what follows can measure the page.
   show(screen: Screen): void;
-  // Draws the rest of the shell at once.
   patch(next: ShellPatch): void;
 }
 
@@ -75,7 +73,6 @@ export interface ShellBus {
   side(value: boolean): void;
   undo(): void;
   redo(): void;
-  // Closes the bar that offers Edit.
   closeOffer(): void;
   dismissSaveNotice(): void;
 }

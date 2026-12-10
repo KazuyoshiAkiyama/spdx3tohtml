@@ -24,8 +24,6 @@ const props = defineProps<{
 }>();
 
 const lang = ref<'en' | 'ja'>(props.initialLang);
-// The screen that the page holds. The template derives from it every part
-// that the mode, the page, the panel, and the header decide.
 const screen = shallowRef<Screen>(props.initialScreen);
 const mode = computed(() => screen.value.mode.kind);
 const page = computed(() => screen.value.page.kind);

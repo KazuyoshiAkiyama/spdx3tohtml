@@ -29,8 +29,6 @@ const STEPS = {
   closeCard: (page: Page) => click(page, '.popup-host button[data-role="popup-close"]'),
 };
 
-// Each row drives the page with its steps and names the screen that the
-// person then sees: the mode, the page, and each part that comes and goes.
 const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
   ['opens in View on the table', [], 'view table panel'],
   ['offers Edit after a double click on a cell in View', ['doubleClick'], 'view table panel offer'],
@@ -49,17 +47,17 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['enters Edit from the header, without the offer', ['first', 'attempt', 'edit'], 'edit table panel'],
   ['does not bring the offer back with View', ['first', 'attempt', 'edit', 'view'], 'view table panel'],
   ['makes no offer in Edit', ['edit', 'first', 'attempt'], 'edit table panel'],
-  ['opens the graph in Edit beside the panel', ['edit', 'graph'], 'edit graph panel palette'],
-  ['opens the graph in Edit without a card over the selection that the panel shows', ['first', 'edit', 'graph'], 'edit graph panel palette'],
-  ['does the same after the offer led to Edit', ['doubleClick', 'switchToEdit', 'graph'], 'edit graph panel palette'],
-  ['opens the card in Edit when the panel is folded', ['first', 'foldPanel', 'edit', 'graph'], 'edit graph panel panel-folded palette card'],
+  ['opens the graph in Edit beside the panel', ['edit', 'graph'], 'edit graph panel'],
+  ['opens the graph in Edit without a card over the selection that the panel shows', ['first', 'edit', 'graph'], 'edit graph panel'],
+  ['does the same after the offer led to Edit', ['doubleClick', 'switchToEdit', 'graph'], 'edit graph panel'],
+  ['opens the card in Edit when the panel is folded', ['first', 'foldPanel', 'edit', 'graph'], 'edit graph panel panel-folded card'],
   ['opens the card in View, where the graph has no panel', ['first', 'graph'], 'view graph card'],
   ['opens the card from Show in graph in View', ['first', 'showInGraph'], 'view graph card'],
-  ['keeps an open card when Edit brings the panel', ['first', 'graph', 'edit'], 'edit graph panel palette card'],
+  ['keeps an open card when Edit brings the panel', ['first', 'graph', 'edit'], 'edit graph panel card'],
   ['closes the card with its control and keeps it closed in View', ['first', 'graph', 'edit', 'closeCard', 'view'], 'view graph'],
   ['closes the card with Escape', ['first', 'graph', 'escape'], 'view graph'],
   ['takes the panel from the graph when Edit ends', ['edit', 'graph', 'view'], 'view graph'],
-  ['shows no card and no palette back on the table', ['first', 'graph', 'edit', 'table'], 'edit table panel'],
+  ['shows no card and no back on the table', ['first', 'graph', 'edit', 'table'], 'edit table panel'],
   ['returns from Edit on the graph to View on the table', ['edit', 'graph', 'table', 'view'], 'view table panel'],
   ['keeps a folded panel through the modes and the pages', ['foldPanel', 'edit', 'graph', 'view', 'table'], 'view table panel panel-folded'],
   ['keeps a folded header through a fold of the panel', ['foldHeader', 'foldPanel', 'foldHeader'], 'view table panel panel-folded'],
@@ -90,7 +88,7 @@ describe('the screen', () => {
     STEPS.edit(page);
     STEPS.graph(page);
     STEPS.foldHeader(page);
-    assert.deepEqual(fitted, ['edit graph panel palette', 'edit graph panel header-folded palette']);
+    assert.deepEqual(fitted, ['edit graph panel', 'edit graph panel header-folded']);
   });
 
   it('keeps the tab of the table while the graph is shown', () => {
@@ -129,7 +127,6 @@ function openPage(resize: () => void = () => {}): Page {
   return { document, root };
 }
 
-// What the person sees, read from the page alone.
 function shown(page: Page): string {
   const shell = page.root.querySelector('.shell') as HTMLElement;
   const { mode, page: name, side, collapsed, header } = shell.dataset;
@@ -139,8 +136,6 @@ function shown(page: Page): string {
   if (side === 'on') parts.push('panel');
   if (collapsed === 'on') parts.push('panel-folded');
   if (header === 'folded') parts.push('header-folded');
-  // The style sheet shows the palette in Edit on the graph page.
-  if (mode === 'edit' && name === 'graph') parts.push('palette');
   if (name === 'graph' && page.root.querySelector('.popup-host')?.firstElementChild) parts.push('card');
   if (!(page.root.querySelector('[data-role="view-notice"]') as HTMLElement).hidden) parts.push('offer');
   return parts.join(' ');

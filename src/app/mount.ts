@@ -205,8 +205,6 @@ export function mount(options: MountOptions): Mounted {
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
 
-  // Every change of the screen goes through here, and the shell draws the
-  // new screen before anything measures it.
   function send(event: ScreenEvent): void {
     const next = nextScreen(screen, event);
     if (next === screen) return;
@@ -218,7 +216,6 @@ export function mount(options: MountOptions): Mounted {
     send({ type: 'card', open });
   }
 
-  // The selection has a property card: an element, or an external identifier.
   function hasCard(): boolean {
     if (state.externalId !== null) return true;
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
