@@ -5,8 +5,13 @@ import type { Lang } from '../html/page.ts';
 export const DEFAULT_TITLE = 'spdx3tohtml';
 export const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
 
+export const RECOMPUTE_COMMAND = 'recompute-verification-code';
+
 export type ParsedCli =
   | { kind: 'help' }
+  | { kind: 'recompute-help' }
+  // Computes the package verification codes again and writes JSON.
+  | { kind: 'recompute'; input: string | null; output: string | null }
   | { kind: 'version' }
   | { kind: 'error'; message: string }
   | {
@@ -19,7 +24,10 @@ export type ParsedCli =
     port: number;
   };
 
+// The command without a subcommand converts, as it always did. A first
+// argument that is the name of a subcommand selects it.
 export function parseCli(argv: string[]): ParsedCli {
+  if (argv[0] === RECOMPUTE_COMMAND) return parseRecompute(argv.slice(1));
   let parsed: {
     values: {
       output?: string;
@@ -75,6 +83,27 @@ export function parseCli(argv: string[]): ParsedCli {
     serve: parsed.values.serve,
     port,
   };
+}
+
+function parseRecompute(argv: string[]): ParsedCli {
+  let parsed: { values: { output?: string; help: boolean }; positionals: string[] };
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      strict: true,
+      options: {
+        output: { type: 'string', short: 'o' },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch {
+    return { kind: 'error', message: 'Unknown option' };
+  }
+  if (parsed.values.help) return { kind: 'recompute-help' };
+  if (parsed.positionals.length > 1) return { kind: 'error', message: 'Specify only one input file' };
+  const output = parsed.values.output;
+  return { kind: 'recompute', input: parsed.positionals[0] ?? null, output: output === undefined || output === '-' ? null : output };
 }
 
 export function outputPath(cwd: string, input: string | null, output: string | null): string | null {

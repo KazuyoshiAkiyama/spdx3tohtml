@@ -1,8 +1,9 @@
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import packageJson from '../../package.json' with { type: 'json' };
-import { DocumentError, parseDocument, serializeDocument } from '../model/document.ts';
+import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
-import { outputPath, parseCli, resolveInput } from './args.ts';
+import { outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
+import { recomputeVerificationCodes } from './verification-code.ts';
 import { ServeError, startServer } from './serve.ts';
 
 export const VERSION = packageJson.version;
@@ -17,6 +18,21 @@ Options:
   -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
   -h, --help            Show usage and exit
   -v, --version         Show the version and exit
+
+Subcommand:
+  spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [-o <path>]
+                        Compute each PackageVerificationCode again and write the document as JSON
+`;
+
+export const RECOMPUTE_HELP = `Usage: spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [options]
+
+Reads an SPDX 3 JSON-LD document and computes again every PackageVerificationCode
+that a package carries in verifiedUsing, from the SHA-1 hashes of the files that
+the package contains. The input file is not changed.
+
+Options:
+  -o, --output <path>   Output path. The default, and -, write to stdout
+  -h, --help            Show usage and exit
 `;
 
 export interface CliIo {
@@ -42,35 +58,16 @@ export async function run(
     io.stdout.write(`${VERSION}\n`);
     return 0;
   }
+  if (parsed.kind === 'recompute-help') {
+    io.stdout.write(RECOMPUTE_HELP);
+    return 0;
+  }
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
 
-  let bytes: Uint8Array;
-  if (parsed.input === null) {
-    if (io.stdinIsTTY) return fail(io, 1, HELP);
-    bytes = await readStdin(io.stdin);
-  } else {
-    try {
-      bytes = await readFile(resolveInput(io.cwd, parsed.input));
-    } catch {
-      return fail(io, 2, 'Cannot read the input');
-    }
-  }
-  const decoded = decodeInput(bytes);
-
-  let document;
-  let inexactNumbers = 0;
-  try {
-    document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
-  } catch (error) {
-    const message = error instanceof DocumentError ? error.message : 'The input is not JSON';
-    return fail(io, 2, message);
-  }
-  if (decoded.replaced) {
-    io.stderr.write('Warning: the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n');
-  }
-  if (inexactNumbers > 0) {
-    io.stderr.write(`Warning: ${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and the page holds a different value\n`);
-  }
+  const read = await readDocument(io, parsed.input, parsed.kind === 'recompute' ? RECOMPUTE_HELP : HELP, parsed.kind === 'recompute' ? 'the output' : 'the page');
+  if (typeof read === 'number') return read;
+  const document = read;
+  if (parsed.kind === 'recompute') return recompute(io, parsed.input, parsed.output, document);
 
   const html = renderPage({
     title: parsed.title,
@@ -103,6 +100,63 @@ export async function run(
     const message = error instanceof ServeError ? error.message : 'Serving failed';
     return fail(io, 3, message);
   }
+}
+
+// Reads and parses the input, from a file or from standard input. A failure
+// is reported, and its exit code is returned in the place of the document.
+async function readDocument(io: CliIo, input: string | null, help: string, holder: string): Promise<SpdxDocument | number> {
+  let bytes: Uint8Array;
+  if (input === null) {
+    if (io.stdinIsTTY) return fail(io, 1, help);
+    bytes = await readStdin(io.stdin);
+  } else {
+    try {
+      bytes = await readFile(resolveInput(io.cwd, input));
+    } catch {
+      return fail(io, 2, 'Cannot read the input');
+    }
+  }
+  const decoded = decodeInput(bytes);
+
+  let document;
+  let inexactNumbers = 0;
+  try {
+    document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
+  } catch (error) {
+    const message = error instanceof DocumentError ? error.message : 'The input is not JSON';
+    return fail(io, 2, message);
+  }
+  if (decoded.replaced) {
+    io.stderr.write('Warning: the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n');
+  }
+  if (inexactNumbers > 0) {
+    io.stderr.write(`Warning: ${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value\n`);
+  }
+  return document;
+}
+
+// The subcommand: writes the document with its package verification codes
+// computed again. A package that cannot be computed is named in a warning
+// and keeps its code, and the command still succeeds.
+async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
+  const result = recomputeVerificationCodes(document);
+  const json = serializeDocument(result.document);
+  if (output === null) {
+    io.stdout.write(json);
+  } else {
+    const destination = resolveInput(io.cwd, output);
+    if (input !== null && await samePath(resolveInput(io.cwd, input), destination)) {
+      return fail(io, 1, 'The output path is the input file');
+    }
+    try {
+      await writeFile(destination, json);
+    } catch {
+      return fail(io, 3, 'Cannot write the output');
+    }
+  }
+  for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
+  io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
+  return 0;
 }
 
 async function serveUntilStop(signal: AbortSignal | undefined, close: () => Promise<void>): Promise<void> {
