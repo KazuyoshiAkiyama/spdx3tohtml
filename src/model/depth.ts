@@ -76,38 +76,60 @@ export function withDepth(elements: GraphElements, info: DepthInfo): GraphElemen
 }
 
 // The scene budget: the number of nodes the human view draws when a large
-// document opens. Ghosts in the fog band count against it.
+// document opens.
 export const SCENE_BUDGET = 1000;
-// The number of depths past the depth value that the fog band covers.
-export const FOG_BAND = 2;
 // The number of collapsed children that one expansion reveals.
 export const EXPANSION_CAP = 100;
 
-export interface Fog {
-  value: number;
-  band: number;
+// How a depth value splits: the depths up to `whole` are clear, and the
+// depth after it fades in by `fraction`. `frontier` is the deepest depth
+// that is drawn at all.
+export interface DepthSplit {
+  whole: number;
+  fraction: number;
+  frontier: number;
 }
 
-// The fog-band model. A node at or above the depth value is clear. Past it
-// a node fades with its distance, and beyond the band it is not drawn.
-export function fogOpacity(distance: number, band: number): number {
-  if (distance <= 0) return 1;
-  const reach = band + 1;
-  if (distance >= reach) return 0;
-  return (1 - distance / reach) ** 1.5;
+export function splitDepth(value: number): DepthSplit {
+  const whole = Math.floor(value);
+  const fraction = value - whole;
+  return { whole, fraction, frontier: fraction > 0 ? whole + 1 : whole };
 }
 
-// The band is as wide as the scene budget allows: two depths, or one, or
-// none when even one more depth would put too many nodes in the scene.
-export function fogBand(info: DepthInfo, value: number | null, budget: number = SCENE_BUDGET): number {
-  if (value === null) return 0;
-  const perLevel: number[] = [];
-  for (const level of info.depth.values()) perLevel[level] = (perLevel[level] ?? 0) + 1;
-  const within = (edge: number): number => perLevel.reduce((sum, count, level) => (level <= edge ? sum + count : sum), 0);
-  for (let band = FOG_BAND; band > 0; band -= 1) {
-    if (within(Math.ceil(value) + band) <= budget) return band;
-  }
-  return 0;
+// The exponent of the fade of the next depth. The opacity is the fraction
+// raised to it, not the fraction itself. Perceived brightness grows as a
+// power of intensity with an exponent near 0.33 to 0.5 (Stevens' power
+// law), so a linear ramp of alpha looks as if most of the change came at
+// the start of the travel. The gamma exponent 2.2 undoes that, and the
+// perceived change is about even along the control.
+export const GHOST_FADE_GAMMA = 2.2;
+
+// A value that a pointer position or a sum of wheel notches leaves within
+// rounding error of a whole depth is that whole depth, so that no depth is
+// drawn at an opacity that cannot be seen.
+export function wholeIfNear(value: number): number {
+  const near = Math.round(value);
+  return Math.abs(value - near) < 1e-6 ? near : value;
+}
+
+// The opacity of a depth at a depth value. A depth up to the whole part of
+// the value is clear, the next depth fades in with the fraction, and a
+// deeper one is not drawn. Null is no limit: every depth is clear.
+export function levelOpacity(level: number, value: number | null): number {
+  if (value === null) return 1;
+  const { whole, fraction } = splitDepth(value);
+  if (level <= whole) return 1;
+  return level === whole + 1 ? fraction ** GHOST_FADE_GAMMA : 0;
+}
+
+// Two depth values draw the same scene if they have the same frontier and
+// the same clear depths. Between them only the opacity of the frontier
+// differs, so no new layout is needed.
+export function sameDepthScene(left: number | null, right: number | null): boolean {
+  if (left === null || right === null) return left === right;
+  const from = splitDepth(left);
+  const to = splitDepth(right);
+  return from.whole === to.whole && from.frontier === to.frontier;
 }
 
 // One way a collapsed child hangs on its parent: a relationship type and its
@@ -150,26 +172,25 @@ export interface DepthReduction {
   badges: ReadonlyMap<string, number>;
   // Nodes that are not drawn at all.
   hidden: number;
-  // Nodes drawn faded in the fog band.
+  // Nodes drawn faded at the frontier.
   ghosts: number;
 }
 
-// Reduces a graph to a depth value. A node at a depth up to the value is
-// clear. So is a pinned node, and so are the first children of an expanded
-// node. Any other node within `band` depths past the value is a ghost: it
-// is drawn, and the renderer fades it. A node beyond the band is hidden and
-// counted in the badge of its nearest clear ancestor. A fractional value,
-// which the depth control passes while it moves, draws the nodes of the
-// next whole depth so that they can fade in.
+// Reduces a graph to a depth value. A node at a depth up to the whole part
+// of the value is clear. So is a pinned node, and so are the first children
+// of an expanded node. While the value has a fraction, any other node of
+// the next depth is a ghost: it is drawn, and the renderer fades it with
+// the fraction. At a whole value there is no ghost. A deeper node is hidden and
+// counted in the badge of its nearest drawn ancestor, which is a ghost
+// while there are ghosts.
 export function limitDepth(
   elements: GraphElements,
   info: DepthInfo,
   value: number | null,
   expansion: Expansion = NO_EXPANSION,
-  band = 0,
 ): DepthReduction {
   if (value === null) return { elements, badges: new Map(), hidden: 0, ghosts: 0 };
-  const limit = Math.ceil(value);
+  const { whole: limit, frontier } = splitDepth(value);
   const depthOfNode = (id: string): number => info.depth.get(id) ?? 1;
   const order = elements.nodes.map((node) => node.data.id).sort((left, right) => depthOfNode(left) - depthOfNode(right));
   const carrier = new Map<string, string>();
@@ -197,7 +218,7 @@ export function limitDepth(
       continue;
     }
     const own = links.get(id) ?? [];
-    const quota = above !== parent ? undefined : [parent, ...own.map((link) => linkKey(parent, link))]
+    const quota = above !== parent || ghosts.has(parent) ? undefined : [parent, ...own.map((link) => linkKey(parent, link))]
       .find((key) => (taken.get(key) ?? 0) < (expansion.counts.get(key) ?? 0));
     if (expansion.pinned.has(id) || quota !== undefined) {
       if (quota !== undefined) taken.set(quota, (taken.get(quota) ?? 0) + 1);
@@ -215,21 +236,24 @@ export function limitDepth(
       }
       collapsedBy.set(parent, tally);
     }
-    if (depthOfNode(id) <= limit + band) ghosts.add(id);
+    if (depthOfNode(id) <= frontier) {
+      ghosts.add(id);
+      carrier.set(id, id);
+    }
   }
   const badges = new Map<string, number>();
   const drawn = new Set<string>();
   for (const node of elements.nodes) {
     const id = node.data.id;
     const at = carrier.get(id) ?? id;
-    if (at === id || ghosts.has(id)) drawn.add(id);
+    if (at === id) drawn.add(id);
     else badges.set(at, (badges.get(at) ?? 0) + 1);
   }
   const nodes = elements.nodes.flatMap((node) => {
     const id = node.data.id;
     if (!drawn.has(id)) return [];
-    if (ghosts.has(id)) return [{ data: { ...node.data, zone: 'ghost' as const } }];
     const badge = badges.get(id);
+    if (ghosts.has(id)) return [{ data: { ...node.data, zone: 'ghost' as const, ...(badge === undefined ? {} : { badge }) } }];
     const more = collapsed.get(id);
     if (badge === undefined && more === undefined && !revealed.has(id)) return [node];
     return [{

@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { assignRelationships, createElement, createRelationship, deleteImpact, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, fogBand, limitDepth, NO_EXPANSION, snapDepth, startLimit, stepLimit, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink, type Fog } from '../model/depth.ts';
+import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
@@ -345,11 +345,10 @@ export function mount(options: MountOptions): Mounted {
     return depthValue ?? state.depthLimit;
   }
 
-  // The fog for the scene, or null where the depth limit does not apply.
-  function fogNow(): Fog | null {
-    const value = depthAt();
-    if (!depthActive() || value === null) return null;
-    return { value, band: fogBand(depthInfo(), value) };
+  // The depth value that fades the scene, or null where the depth limit
+  // does not apply.
+  function fadeNow(): number | null {
+    return depthActive() ? depthAt() : null;
   }
 
   function updateDepthControl(): void {
@@ -357,14 +356,15 @@ export function mount(options: MountOptions): Mounted {
   }
 
   // Moves the continuous value. The scene is laid out again only when the
-  // value crosses a whole depth; between two depths only the fog moves.
+  // value reaches or leaves a whole depth; between two depths only the
+  // opacity of the next depth moves.
   function slideDepth(value: number): void {
     if (!depthActive()) return;
-    const before = fogNow();
-    depthValue = Math.max(1, Math.min(depthInfo().max, value));
-    const after = fogNow();
-    if (before !== null && after !== null && Math.ceil(before.value) === Math.ceil(after.value) && before.band === after.band) {
-      graph?.setFog?.(after);
+    const before = fadeNow();
+    depthValue = Math.max(1, Math.min(depthInfo().max, wholeIfNear(value)));
+    const after = fadeNow();
+    if (before !== null && sameDepthScene(before, after)) {
+      graph?.setDepthFade?.(after);
       updateDepthControl();
       return;
     }
@@ -512,11 +512,10 @@ export function mount(options: MountOptions): Mounted {
     const info = depthInfo();
     const sized = withDepth(drawn, info);
     if (!depthActive()) return sized;
-    const value = depthAt();
-    return limitDepth(sized, info, value, state.expansion, fogBand(info, value)).elements;
+    return limitDepth(sized, info, depthAt(), state.expansion).elements;
   }
 
-  // The scene without the ghosts of the fog band: what counts as shown.
+  // The scene without the ghosts of the fading depth: what counts as shown.
   function clearElements(): GraphElements {
     return withoutGhosts(currentElements());
   }
@@ -936,7 +935,7 @@ export function mount(options: MountOptions): Mounted {
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, clearFilter);
     drawGraph(api.graphHost, scene, layoutName);
-    graph?.setFog?.(center === null ? fogNow() : null);
+    graph?.setDepthFade?.(center === null ? fadeNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const badge = chosen?.collapsed ?? 0;
     const links = chosen?.collapsedBy ?? [];

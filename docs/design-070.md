@@ -144,7 +144,7 @@ The scoped graph draws the following elements and the edges between them:
 
 The last group brings in the licenses of the package and the packages that depend on it, so that the neighborhood is not cut at the package itself.
 
-The scoped graph reuses the depth machinery of the overview and adds no new control. The package takes the place of the SpdxDocument as the root at depth 0. The depth control, the fog band, the reduced start, the expansion of a collapsed node, and the search then work inside the scope as they do on the whole document. For example, a package with 300 files opens with its files at depth 1, and the depth control folds the dependencies of its dependencies away. Drill-down still replaces the scene with one element and its neighbors, and it returns to the scoped graph.
+The scoped graph reuses the depth machinery of the overview and adds no new control. The package takes the place of the SpdxDocument as the root at depth 0. The depth control, the fading depth, the reduced start, the expansion of a collapsed node, and the search then work inside the scope as they do on the whole document. For example, a package with 300 files opens with its files at depth 1, and the depth control folds the dependencies of its dependencies away. Drill-down still replaces the scene with one element and its neighbors, and it returns to the scoped graph.
 
 The pure graph view keeps, in addition, each relationship element whose `from` and at least one `to` are in the scope, because that view draws a relationship as a node.
 

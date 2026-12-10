@@ -1,4 +1,4 @@
-# Graph page: views, depth, fog, and drill-down
+# Graph page: views, depth, fade, and drill-down
 
 The Graph page draws the document as a hierarchy that flows from the SpdxDocument at the top left. A user zooms and pans, limits the depth, expands a collapsed node, selects a node to read its property card, and drills down into one element and its neighbors.
 
@@ -11,7 +11,7 @@ The Graph page draws the document as a hierarchy that flows from the SpdxDocumen
 - `graph-legend` lists the drawn types with shape, color, and count, and the relationship colors of the view. Clicking a type sets the type filter, and clicking it again clears the filter.
 - `graph-card` opens a property card for the selected node: name, type, core fields, and relationship counts, with Expand, Drill down, Show in table, Edit, and Close.
 - `depth-limit` hides the nodes below the chosen depth. The nearest drawn ancestor carries a `+N` badge that counts them.
-- `depth-fog` draws up to two depths just below the limit as faded ghosts without labels, which cannot be selected.
+- `depth-fade` draws the depth after the whole part of the depth value as ghosts while the value has a fraction: faded to the fraction raised to 2.2, without labels, and not selectable. At a whole value it draws no ghost.
 - `depth-input` sets the depth by a click on a step, the arrow keys, Home, and End in whole steps; by a drag; by the wheel over the control in quarter steps; and by Alt with the wheel over the canvas in whole steps.
 - `depth-expand` draws up to 100 hidden children of a node from Expand in its card and offers the rest again.
 - `graph-drill` replaces the graph with one element and its neighbors, at most 50 on each side, and adds a step to the trail. Back or a trail step returns to the previous graph with its camera and selection.
@@ -31,11 +31,12 @@ Preconditions:
 - `.claude/skills/verify/doctor.sh` exits 0.
 - `VERIFY_DIR/agl.html` is freshly loaded in Chromium at 1280 by 800, and `[data-role="page-graph"]` was clicked. A `canvas` appears within 15 seconds.
 
-Handles: `[data-role="view-human"]`, `[data-role="view-graph"]`, `[data-role="layout"]`, `[data-role="zoom-in"]`, `[data-role="zoom-out"]`, `[data-role="zoom-fit"]`, `[data-role="counts"]`, `[data-role="depth"]` with `role="slider"`, `aria-valuetext`, and `aria-disabled`, `[data-role="depth-step"][data-step=<n>]`, `[data-role="legend"]`, `[data-role="legend-type"][data-node-type=<type>]`, `[data-role="graph-popup"]` with `popup-title`, `popup-type`, `popup-expand`, `drill-down`, `popup-table`, `popup-edit`, `popup-close`, `[data-role="graph-back"]`, `[data-role="trail"]`, and `#graph-pane [data-role="scope-chip"]`. The nodes are drawn on a canvas and have no DOM element. The `#graph` element carries two functions for a harness: `labelBoxes()` returns the label boxes that are drawn, with their positions, and `edgeLabels()` returns `{ rendered, labelled }`.
+Handles: `[data-role="view-human"]`, `[data-role="view-graph"]`, `[data-role="layout"]`, `[data-role="zoom-in"]`, `[data-role="zoom-out"]`, `[data-role="zoom-fit"]`, `[data-role="counts"]`, `[data-role="depth"]` with `role="slider"`, `aria-valuetext`, and `aria-disabled`, `[data-role="depth-step"][data-step=<n>]`, `[data-role="legend"]`, `[data-role="legend-type"][data-node-type=<type>]`, `[data-role="graph-popup"]` with `popup-title`, `popup-type`, `popup-expand`, `drill-down`, `popup-table`, `popup-edit`, `popup-close`, `[data-role="graph-back"]`, `[data-role="trail"]`, and `#graph-pane [data-role="scope-chip"]`. The nodes are drawn on a canvas and have no DOM element. The `#graph` element carries two functions for a harness: `labelBoxes()` returns the label boxes that are drawn, with their positions, `edgeLabels()` returns `{ rendered, labelled }`, and `depthLevels()` returns one entry for each depth in the scene with `depth`, `nodes`, `opacity`, `edges`, and `edgeOpacity`, where the opacities are the lowest that the renderer gave a node of that depth and an edge that ends there.
 
 - **The whole recipe in one command.** Run `node scripts/browser-smoke.mjs "$VERIFY_DIR/agl.html" "$VERIFY_DIR/smoke"`. Its `labels` check zooms in both views and fails on overlapping labels, its `toolbar` check finds the view and zoom buttons, and its `tablePage` check ends with a jump to a scoped graph. It ends with `SMOKE OK`.
 - **No text on an edge.** Evaluate `document.getElementById('graph').edgeLabels()`. It returns `rendered: false` and `labelled: 0`.
 - **Depth.** Read the number of nodes from `[data-role="counts"]`. Click `[data-role="depth-step"][data-step="1"]`. The node count is smaller, and `aria-valuetext` of `[data-role="depth"]` names depth 1. Click the last step: the count is back.
+- **Fade.** At depth 1, `depthLevels()` has no entry for depth 2. Send one wheel event with `deltaY: 100` to `[data-role="depth"]`, which moves the value a quarter step, and read `depthLevels()` at once, because the value settles after 200 ms: depth 2 has the opacity `fraction ** 2.2`, with the same `edgeOpacity`. At depth 2, depth 2 has opacity 1 and depth 3 has no entry.
 - **Views.** Click `[data-role="view-graph"]`. The node count rises, because each Relationship is a node, and `[data-role="depth"]` has `aria-disabled="true"`. Click `[data-role="view-human"]`.
 - **Card and drill-down.** Take a box from `labelBoxes()`, which has `id`, `left`, `top`, `right`, and `bottom` in pixels of the `#graph` element, and click the middle of its width about 10 pixels above its `top`, where its node is. `[data-role="graph-popup"]` opens with the name in `popup-title`. Click `[data-role="drill-down"]`: `[data-role="graph-back"]` is visible. Click it: the previous node count is back.
 - **Legend filter.** Click a `[data-role="legend-type"]`. The node count falls to the matches and their neighbors. Click it again: the count is back.
@@ -47,7 +48,7 @@ Handles: `[data-role="view-human"]`, `[data-role="view-graph"]`, `[data-role="la
 - The renderer is Sigma.js on WebGL. A headless browser without WebGL shows the notice that the graph cannot be drawn, and the table, the inspector, validation, and saving keep working. That notice on a normal browser is a failure.
 - The graph is drawn when its page is first shown, so wait for the canvas after the first switch.
 - A node has no DOM element. Reach it through `labelBoxes()` or through the table: select a row and choose Show in graph.
-- A fog ghost looks like a node and does not answer a click.
+- A ghost looks like a faded node and does not answer a click. It exists only while the depth control is between two whole depths, so a settled page has none.
 - Moving the depth clears what Expand drew. Setting a scope resets the depth and the expansions.
 - Above 2,000 nodes the hierarchy places each depth in one column, so a large document looks different from the samples.
 - On a screen narrower than 720 pixels the property card is a sheet at the bottom of the graph.

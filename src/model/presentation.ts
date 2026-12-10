@@ -46,7 +46,7 @@ export interface GraphNodeData {
   // The same children counted by the relationship that joins them to this
   // node. A child joined by two relationships is counted under both.
   collapsedBy?: { type: string; direction: 'out' | 'in'; count: number }[];
-  // 'ghost' is drawn faded in the fog band. 'revealed' is clear below the depth value.
+  // 'ghost' is drawn faded with the fraction of the depth value. 'revealed' is clear below the depth value.
   zone?: 'ghost' | 'revealed';
   side?: DetailSide;
   external?: string;

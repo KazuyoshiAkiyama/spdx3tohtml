@@ -126,11 +126,21 @@ An expansion can be restricted to one relationship type and one direction. SPDX 
 
 Selecting a hidden object from the table or from a validation row pins it and the ancestors below the limit, and a pinned node is drawn clear. The expansions and the pins are cleared when the limit moves.
 
-### Fog band
+### Fading depth
 
-The nodes just below the limit are drawn as ghosts: faded, without labels, and out of reach of the pointer. The fog band is the number of depths below the limit that are drawn this way. It is two depths, or one, or none: the widest band whose nodes, together with the clear nodes, fit the scene budget. A ghost's opacity falls with its distance below the depth value, and an edge takes the opacity of its fainter end. A node past the band is not drawn and is counted in a `+N` badge as before. The count line, the legend, and the selection count only the clear nodes.
+The depth value is a real number. Let `D` be the value, `n` its whole part, and `f = D − n` its fraction.
 
-The ghosts show what the next step of the control would add, and they let the control move continuously. While the control is dragged or wheeled, the depth value is a fraction. The reduction draws the nodes of the next whole depth, and the renderer fades them by the fraction, so a new layout runs only when the value crosses a whole depth. On release, or 200 ms after the last wheel notch, the value settles on the nearest whole depth. Only the settled depth is announced and recorded for undo.
+- A node at a depth up to `n` is clear.
+- A node at depth `n + 1` is a ghost while `f` is above 0: it is drawn faded, without a label, and out of reach of the pointer. At a whole value there is no ghost, and depth `n + 1` is not drawn at all.
+- A deeper node is not drawn.
+
+The frontier is the deepest depth that is drawn: `n` at a whole value, and `n + 1` otherwise. A node past the frontier is counted in the `+N` badge of its nearest drawn ancestor, so the badges sit on the ghosts while there are ghosts, and each badge fades with its node. An edge takes the opacity of its fainter end, so the edges that reach a ghost fade with it. The count line, the legend, and the selection count only the clear nodes.
+
+The opacity of a ghost is `f ^ 2.2`, not `f`. Perceived brightness grows as a power of intensity with an exponent near 0.33 to 0.5 (Stevens' power law). A linear ramp of alpha therefore looks front-loaded: most of the change that a person sees comes early in the travel of the control. Raising the fraction to the gamma exponent 2.2, as gamma correction does, makes the perceived change about even along the travel. The exponent is the constant `GHOST_FADE_GAMMA` in `src/model/depth.ts`, and `levelOpacity` is the one function that maps a depth and a depth value to an opacity. The entrance easings of motion guidelines, such as an ease-out curve, do not apply: they shape a change over time, and this change follows the position of the control.
+
+This model replaces a fog band that ghosted up to two depths below the limit at every value, with an opacity that fell with the distance from the value. The band is now exactly one depth, and only the fraction drives it.
+
+While the control is dragged or wheeled, the depth value is a fraction. A new layout runs only when the value reaches or leaves a whole depth, because only then does the set of drawn nodes change. Between two whole depths the page passes the value to the renderer, which redraws with the new opacity and keeps every position. A value within rounding error of a whole depth counts as that depth. On release, or 200 ms after the last wheel notch, the value settles on the nearest whole depth. Only the settled depth is announced and recorded for undo.
 
 The limit applies to the human overview with no filter. While a search or a type filter is active, the graph shows the matches and their neighbors at any depth, and the control is disabled. The pure graph view and the detail graph also disable it.
 

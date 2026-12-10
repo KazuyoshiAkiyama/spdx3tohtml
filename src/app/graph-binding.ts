@@ -1,4 +1,3 @@
-import type { Fog } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 
 export type GraphSelectOrigin = 'node' | 'edge' | 'canvas';
@@ -22,9 +21,10 @@ export interface GraphBinding {
   show(indexes: readonly number[]): void;
   setBoxSelect(enabled: boolean): void;
   setConnect?(source: number | null): void;
-  // Sets the fog band that fades the nodes below the depth value, or null
-  // for a scene without fog. It redraws without a new layout.
-  setFog?(fog: Fog | null): void;
+  // Sets the depth value that fades the ghosts of the scene by its
+  // fraction, or null for a scene without a depth limit. It redraws without
+  // a new layout.
+  setDepthFade?(value: number | null): void;
   resize?(): void;
   zoom?(kind: 'in' | 'out' | 'fit'): void;
   view?(): GraphView;

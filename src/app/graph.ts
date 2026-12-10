@@ -1,7 +1,7 @@
 import { MultiDirectedGraph } from 'graphology';
 import Sigma from 'sigma';
 import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop } from 'sigma/rendering';
-import { fogOpacity, LABEL_DEPTH, type Fog } from '../model/depth.ts';
+import { levelOpacity, LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
 import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
@@ -53,11 +53,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   // The nodes in the order in which plain labels claim space.
   let labelOrder: string[] = [];
   const measure = textMeasure(container);
-  let fog: Fog | null = null;
-  // How clear the fog leaves a node: 1 above the depth value, less in the band.
+  let depthValue: number | null = null;
+  // How clear the depth value leaves a node: 1 up to its whole part, and
+  // the eased fraction at the next depth.
   const clarity = (attributes: NodeAttributes): number => {
-    if (fog === null || attributes.revealed || attributes.depth < 0) return 1;
-    return fogOpacity(attributes.depth - fog.value, fog.band);
+    if (attributes.revealed || attributes.depth < 0) return 1;
+    return levelOpacity(attributes.depth, depthValue);
   };
   const edgeClarity = (key: string): number => Math.min(...graph.extremities(key).map((end) => clarity(graph.getNodeAttributes(end))));
 
@@ -137,7 +138,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     },
     edgeReducer(key, data, _attrs, _state, _graphState, source) {
       const clear = edgeClarity(key);
-      if (clear < 1) return { ...data, opacity: clear * 0.8 };
+      if (clear < 1) return { ...data, opacity: clear };
       const lit = selectedEdges.has(key) || source.extremities(key).some((end) => selectedNodes.has(end));
       if (lit) return { ...data, zIndex: 1 };
       if (focus.size > 0) return { ...data, opacity: FADED };
@@ -178,7 +179,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     if (attributes.badge <= 0) return found;
     const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
     const edge = sigma.graphToViewport({ x: attributes.x + attributes.size, y: attributes.y });
-    found.push({ x: at.x, y: at.y, radius: Math.abs(edge.x - at.x), count: attributes.badge });
+    found.push({ x: at.x, y: at.y, radius: Math.abs(edge.x - at.x), count: attributes.badge, opacity: clarity(attributes) });
     return found;
   }, []));
   const locate = (index: number): Located | null => {
@@ -197,6 +198,31 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       rendered: sigma.getSetting('renderEdgeLabels'),
       labelled: graph.filterEdges((_edge, attributes) => 'label' in attributes).length,
     }),
+    configurable: true,
+  });
+  // What a browser check reads to see how each depth is drawn: the number
+  // of its nodes in the scene and the opacity the renderer gave them, and
+  // the same for the edges that end at that depth.
+  Object.defineProperty(container, 'depthLevels', {
+    value: () => {
+      const levels = new Map<number, { depth: number; nodes: number; opacity: number; edges: number; edgeOpacity: number }>();
+      const at = (depth: number) => {
+        const level = levels.get(depth) ?? { depth, nodes: 0, opacity: 1, edges: 0, edgeOpacity: 1 };
+        levels.set(depth, level);
+        return level;
+      };
+      graph.forEachNode((id, attributes) => {
+        const level = at(attributes.depth);
+        level.nodes += 1;
+        level.opacity = Math.min(level.opacity, sigma.getNodeDisplayData(id)?.opacity ?? 1);
+      });
+      graph.forEachEdge((id, _attributes, _source, _target, from, to) => {
+        const level = at(Math.max(from.depth, to.depth));
+        level.edges += 1;
+        level.edgeOpacity = Math.min(level.edgeOpacity, sigma.getEdgeDisplayData(id)?.opacity ?? 1);
+      });
+      return [...levels.values()].sort((left, right) => left.depth - right.depth);
+    },
     configurable: true,
   });
   sigma.on('afterRender', () => {
@@ -244,8 +270,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     setConnect(source) {
       linker?.setSource(source);
     },
-    setFog(next) {
-      fog = next;
+    setDepthFade(next) {
+      depthValue = next;
       sigma.refresh({ skipIndexation: true });
     },
     resize() {
@@ -359,7 +385,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
   }
 
-  // The nodes a pointer can reach. A ghost in the fog is not one of them.
+  // The nodes a pointer can reach. A ghost is not one of them.
   function placed(): PlacedNode[] {
     return graph.filterNodes((_id, attributes) => clarity(attributes) >= 1).map((id) => {
       const attributes = graph.getNodeAttributes(id);
@@ -467,6 +493,8 @@ function textMeasure(container: HTMLElement): (label: string) => number {
 interface Badge extends Point {
   radius: number;
   count: number;
+  // A badge fades with its node.
+  opacity: number;
 }
 
 function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): void; remove(): void } {
@@ -491,6 +519,7 @@ function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): vo
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       for (const badge of badges()) {
+        context.globalAlpha = badge.opacity;
         if (badge.radius < BADGE_MIN_RADIUS) {
           context.fillStyle = BADGE_FILL;
           context.beginPath();
@@ -509,6 +538,7 @@ function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): vo
         context.fillStyle = BADGE_INK;
         context.fillText(label, x, y + 0.5);
       }
+      context.globalAlpha = 1;
     },
     remove() {
       canvas.remove();
