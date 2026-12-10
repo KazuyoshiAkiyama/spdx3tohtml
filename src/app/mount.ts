@@ -1756,14 +1756,16 @@ function reportText(report: Report | null, lang: Lang): string {
   if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
   const parts = [text(lang, 'deleted', { name: report.name })];
-  const { removed, changed, properties } = report.impact;
+  const { removed, changed, properties, listed } = report.impact;
   if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
+  if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
   if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
   return parts.join(' ');
 }
 
 function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
   const parts = [text(lang, 'deleteCascade', { name, removed: impact.removed, changed: impact.changed })];
+  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
   if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
   return parts.join(' ');
 }
@@ -1772,6 +1774,7 @@ function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string 
   const impact = deleteImpact(doc, index);
   const parts: string[] = [];
   if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
+  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
   if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
   return parts.join(' ');
 }

@@ -154,6 +154,12 @@ export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input:
   tool['creationInfo'] = infoId;
   tool['name'] = `${TOOL_NAME} ${input.version}`;
 
+  // The agent and the tool are elements of the document, so a document that
+  // lists its elements lists them too. The CreationInfo is not an element.
+  const stamped = next[documentAt];
+  const listed = stamped?.['element'];
+  if (stamped && Array.isArray(listed)) stamped['element'] = [...listed, agentId, toolId];
+
   const verified = graph.some((obj) => obj['verifiedUsing'] !== undefined);
   return { document: withGraph(current, [...next, info, agent, tool]), formerId, documentId, verified };
 }

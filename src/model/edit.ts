@@ -2,6 +2,7 @@ import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationsh
 import { requiredSkeleton } from './catalog.ts';
 import { isKindOf, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
+import { listInDocument, MEMBER_KEYS, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
 export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
@@ -66,9 +67,14 @@ export function removeElement(doc: SpdxDocument, index: number): SpdxDocument {
 }
 
 export interface DeleteImpact {
+  // Relationships that are removed with the object, and relationships that
+  // lose an end and stay.
   removed: number;
   changed: number;
+  // Properties of other objects that name a removed object and stay.
   properties: number;
+  // Collections whose `element` or `rootElement` list loses a removed object.
+  listed: number;
 }
 
 interface DeletePlan {
@@ -83,7 +89,7 @@ export function deleteImpact(doc: SpdxDocument, index: number): DeleteImpact {
 
 export function removeElementCascade(doc: SpdxDocument, index: number): { document: SpdxDocument; impact: DeleteImpact } {
   const graph = graphOf(doc);
-  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0 } };
+  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 } };
   const plan = planDelete(doc, index);
   const next = graph.flatMap((obj, position) => {
     if (plan.drop.has(position)) return [];
@@ -94,7 +100,7 @@ export function removeElementCascade(doc: SpdxDocument, index: number): { docume
 
 function planDelete(doc: SpdxDocument, index: number): DeletePlan {
   const found = documentIndex(doc);
-  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0 } };
+  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0, listed: 0 } };
   const cascaded: string[] = [];
   const queue = [index];
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
@@ -131,11 +137,23 @@ function planDelete(doc: SpdxDocument, index: number): DeletePlan {
       if (!rewritten) plan.impact.changed += 1;
     }
   }
+  // A removed object leaves the member lists of every collection. Any other
+  // property that names it stays as it is and is counted.
+  const trimmed = new Set<number>();
   for (const id of cascaded) {
     for (const referrer of found.referrersById.get(id) ?? []) {
-      if (!plan.drop.has(referrer.index)) plan.impact.properties += 1;
+      if (plan.drop.has(referrer.index)) continue;
+      const holder = plan.rewrite.get(referrer.index) ?? found.graph[referrer.index];
+      const left = MEMBER_KEYS.has(referrer.key) && holder ? withoutMember(holder[referrer.key], id) : undefined;
+      if (!holder || left === undefined || left === holder[referrer.key]) {
+        plan.impact.properties += 1;
+        continue;
+      }
+      plan.rewrite.set(referrer.index, withKey(holder, referrer.key, left));
+      trimmed.add(referrer.index);
     }
   }
+  plan.impact.listed = trimmed.size;
   return plan;
 }
 
@@ -182,7 +200,7 @@ export function createElement(
   }
   const info = creationInfoValue(doc);
   if (info !== undefined) obj['creationInfo'] = info;
-  return withGraph(doc, [...graphOf(doc), obj]);
+  return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
 }
 
 export interface RelationshipInput {
@@ -199,7 +217,7 @@ export function createRelationship(
   newId: () => string = newSpdxId,
 ): SpdxDocument {
   const obj = relationshipObject(input, creationInfoValue(doc), newId);
-  return withGraph(doc, [...graphOf(doc), obj]);
+  return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
 }
 
 const RELATIONSHIP_ENDS = ['from', 'to', 'relationshipType'];
@@ -286,7 +304,14 @@ export function assignRelationships(
     added.push(relationshipObject({ from, to: [to], relationshipType }, info, newId));
   }
   if (added.length === 0) return { document: doc, created: 0, skipped };
-  return { document: withGraph(doc, [...graph, ...added]), created: added.length, skipped };
+  return { document: created(withGraph(doc, [...graph, ...added]), added), created: added.length, skipped };
+}
+
+// What every creation does to the rest of the document, after the objects
+// are in the graph.
+function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
+  const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
+  return listInDocument(doc, ids);
 }
 
 function pairKey(from: string, to: string): string {

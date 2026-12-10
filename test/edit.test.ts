@@ -194,9 +194,9 @@ describe('delete cascade across relationships', () => {
     const doc = build([
       { type: 'Relationship', spdxId: 'urn:x:R2', relationshipType: 'delegatedTo', from: 'urn:x:agent', to: ['urn:x:R1'] },
     ]);
-    assert.deepEqual(deleteImpact(doc, at(doc, 'urn:x:A')), { removed: 2, changed: 0, properties: 1 });
+    assert.deepEqual(deleteImpact(doc, at(doc, 'urn:x:A')), { removed: 2, changed: 0, properties: 0, listed: 1 });
     const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
-    assert.deepEqual(impact, { removed: 2, changed: 0, properties: 1 });
+    assert.deepEqual(impact, { removed: 2, changed: 0, properties: 0, listed: 1 });
     assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc']);
   });
 
@@ -206,7 +206,7 @@ describe('delete cascade across relationships', () => {
       { type: 'Relationship', spdxId: 'urn:x:R3', relationshipType: 'other', from: 'urn:x:R2', to: ['urn:x:B', 'urn:x:agent'] },
     ]);
     const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
-    assert.deepEqual(impact, { removed: 3, changed: 0, properties: 1 });
+    assert.deepEqual(impact, { removed: 3, changed: 0, properties: 0, listed: 1 });
     assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc']);
   });
 
@@ -215,7 +215,7 @@ describe('delete cascade across relationships', () => {
       { type: 'Annotation', spdxId: 'urn:x:N', annotationType: 'review', subject: 'urn:x:R1' },
     ]);
     const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
-    assert.deepEqual(impact, { removed: 1, changed: 0, properties: 2 });
+    assert.deepEqual(impact, { removed: 1, changed: 0, properties: 1, listed: 1 });
     assert.equal(graphOf(document)[at(document, 'urn:x:N')]?.['subject'], 'urn:x:R1');
   });
 
@@ -225,7 +225,7 @@ describe('delete cascade across relationships', () => {
       { type: 'Relationship', spdxId: 'urn:x:R5', relationshipType: 'other', from: 'urn:x:agent', to: ['urn:x:A', 'urn:x:R1'] },
     ]);
     const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
-    assert.deepEqual(impact, { removed: 2, changed: 1, properties: 1 });
+    assert.deepEqual(impact, { removed: 2, changed: 1, properties: 0, listed: 1 });
     assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc', 'urn:x:R4']);
     assert.deepEqual(graphOf(document)[3]?.['to'], ['urn:x:B']);
   });
@@ -243,7 +243,7 @@ describe('delete cascade across relationships', () => {
       ],
     }));
     const { document, impact } = removeElementCascade(doc, 1);
-    assert.deepEqual(impact, { removed: 0, changed: 0, properties: 0 });
+    assert.deepEqual(impact, { removed: 0, changed: 0, properties: 0, listed: 0 });
     assert.equal(graphOf(document)[2], graphOf(doc)[3]);
     assert.equal(graphOf(document)[3], graphOf(doc)[4]);
   });
