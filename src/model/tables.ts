@@ -788,6 +788,15 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
   return rows.filter((row) => tests.every((test) => test(row)));
 }
 
+// The rows of one tab with the text in a cell, in any column and without
+// regard to case. This is the search inside a table: it reads what the
+// cells show and nothing else of the element.
+export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return rows;
+  return rows.filter((row) => Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle)));
+}
+
 // The distinct values of a column with the number of rows under each, in
 // reading order with the empty value last.
 export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {

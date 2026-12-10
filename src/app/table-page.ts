@@ -103,6 +103,8 @@ export interface TablePageModel {
   total: number;
   // The column filters of the tab.
   filters: ColumnFilters;
+  // The text of the search inside the shown tab.
+  search: string;
   // The distinct values of a column among the rows that the search and the
   // filters of the other columns leave.
   facets(column: ColumnId): readonly Facet[];
@@ -123,6 +125,8 @@ export interface TablePageHandlers {
   // Sets the filter of a column of the shown tab. Null clears it.
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
+  // Narrows the shown tab to the rows with the text in a cell.
+  search(query: string): void;
   // Opens the graph page scoped to a package, a file, or a license.
   packageGraph(index: number): void;
   // Scopes the tables to a package and stays on the table page.
@@ -191,6 +195,25 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
   const tabs = node(owner, 'div', 'tab-bar', 'tabs');
   tabs.setAttribute('role', 'tablist');
   const status = node(owner, 'div', 'table-status');
+  // The status line is drawn again on every update, and the search field
+  // must keep its focus and its caret, so it stays between two parts that
+  // are drawn again around it.
+  const statusLead = node(owner, 'span', 'table-status-part');
+  const statusTrail = node(owner, 'span', 'table-status-part');
+  const search = node(owner, 'input', 'table-search', 'table-search');
+  search.type = 'search';
+  search.addEventListener('input', (event) => {
+    if ('isComposing' in event && event.isComposing === true) return;
+    handlers.search(search.value);
+  });
+  search.addEventListener('compositionend', () => handlers.search(search.value));
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || search.value === '') return;
+    event.stopPropagation();
+    search.value = '';
+    handlers.search('');
+  });
+  status.append(statusLead, search, statusTrail);
   const body = node(owner, 'div', 'table-body');
   const floating = node(owner, 'div', 'table-floating');
   page.append(tabs, status, body, floating);
@@ -532,14 +555,22 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
   }
 
   function drawStatus(next: TablePageModel): void {
-    status.replaceChildren();
-    if (next.scope !== null) status.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
+    statusLead.replaceChildren();
+    statusTrail.replaceChildren();
+    search.hidden = next.tab === 'document';
+    // "This table" tells the field from the search of the header, which
+    // reads the whole document.
+    search.placeholder = text(next.lang, 'tableSearch');
+    search.setAttribute('aria-label', text(next.lang, 'tableSearch'));
+    search.title = text(next.lang, 'tableSearchHint');
+    if (search.value !== next.search) search.value = next.search;
+    if (next.scope !== null) statusLead.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
     if (next.tab === 'document') return;
     const shown = node(owner, 'p', '', 'table-shown');
     shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
-    status.append(shown);
+    statusLead.append(shown);
     if (activeColumns(next.filters).length > 0) {
-      status.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
+      statusLead.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
     }
     const tab = next.tab;
     // An icon button like those of the toolbars: the name is the tooltip,
@@ -552,11 +583,11 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     open.title = hint;
     open.setAttribute('aria-label', hint);
     open.setAttribute('aria-haspopup', 'dialog');
-    status.append(open);
+    statusLead.append(open);
     if (hidden[tab].size === 0) return;
     const count = node(owner, 'span', 'columns-hidden', 'columns-hidden');
     count.textContent = text(next.lang, 'columnsHidden', { count: hidden[tab].size });
-    status.append(count);
+    statusTrail.append(count);
   }
 
   function drawPanel(next: TablePageModel): void {

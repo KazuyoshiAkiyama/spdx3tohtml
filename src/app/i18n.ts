@@ -3,6 +3,9 @@ import type { Lang } from '../html/page.ts';
 const en = {
   product: 'spdx3tohtml',
   search: 'Search',
+  searchDocument: 'Search the whole document',
+  tableSearch: 'Search in this table',
+  tableSearchHint: 'Search in this table: keeps the rows of this tab with the text in a cell. The search of the header reads the whole document.',
   typeFilter: 'Type',
   layout: 'Layout',
   layoutHierarchy: 'Hierarchy',
@@ -210,6 +213,9 @@ type Catalog = { [K in keyof typeof en]: string };
 const ja: Catalog = {
   product: 'spdx3tohtml',
   search: '検索',
+  searchDocument: 'ドキュメント全体を検索',
+  tableSearch: 'この表内を検索',
+  tableSearchHint: 'この表内を検索: このタブの行のうち、セルにその文字列がある行だけを残します。ヘッダーの検索はドキュメント全体を対象にします。',
   typeFilter: '型',
   layout: 'レイアウト',
   layoutHierarchy: '階層',

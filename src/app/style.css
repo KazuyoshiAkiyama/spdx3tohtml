@@ -1247,6 +1247,19 @@ dialog menu {
 
 .table-status p { margin: 0; }
 
+/* The parts of the status line that are drawn again around the search
+   field. Their children lie in the line as if the part were not there. */
+.table-status-part { display: contents; }
+
+.table-search {
+  flex: 0 1 15rem;
+  min-width: 7rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  padding: 2px 6px;
+}
+
 .table-body {
   display: flex;
   flex: 1;

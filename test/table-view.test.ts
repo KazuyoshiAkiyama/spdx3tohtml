@@ -333,6 +333,84 @@ describe('headings and the column picker', () => {
     assert.equal(root.querySelector('[data-role="column-picker"]'), null);
   });
 
+  it('searches inside the shown tab only, beside the column filters, and leaves the search of the document alone', () => {
+    const { root, find, fire, click, tab, names, counts, search, seen } = open();
+    const field = (): HTMLInputElement => find<HTMLInputElement>('.table-status input[data-role="table-search"]');
+    const within = (value: string): void => {
+      field().value = value;
+      fire(field(), 'input');
+    };
+    // The field says that it reads this table, and the search of the header that it reads the document.
+    assert.equal(field().placeholder, 'Search in this table');
+    assert.equal(field().getAttribute('aria-label'), 'Search in this table');
+    assert.match(field().title, /^Search in this table: /);
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').placeholder, 'Search the whole document');
+    assert.equal(find('[data-role="columns-open"]').nextElementSibling === field() || find('[data-role="columns-open"]').parentElement?.nextElementSibling === field(), true);
+
+    const kept = field();
+    within('URN:LIB');
+    assert.deepEqual(names(), ['library']);
+    assert.equal(find('[data-role="table-shown"]').textContent, 'Showing 1 of 3');
+    // The field is the same element after the status line was drawn again.
+    assert.equal(field(), kept);
+    // The counts of the tabs, the search of the header, and the graph are untouched.
+    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, '');
+    // The other tabs keep every row and their own empty field.
+    tab('files');
+    assert.equal(field().value, '');
+    assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
+    within('boot');
+    assert.deepEqual(names(), ['boot.bin']);
+    tab('packages');
+    assert.equal(field().value, 'URN:LIB');
+    assert.deepEqual(names(), ['library']);
+    click('button[data-role="page-graph"]');
+    assert.equal(seen.at(-1)?.nodes.length, 9);
+    click('button[data-role="page-table"]');
+
+    // It reads the cells and not the other properties of the element: the
+    // search of the document finds the hash of firmware, and this one does not.
+    within('aaaaaaaa');
+    assert.deepEqual(names(), ['firmware']);
+    within('urn:ann');
+    assert.deepEqual(names(), []);
+    within('');
+    search('urn:ann');
+    assert.deepEqual(names(), ['firmware']);
+    search('');
+
+    // A column filter combines with it.
+    within('i');
+    assert.deepEqual(names(), ['firmware', 'library']);
+    click('button[data-role="column-filter"][data-filter-column="supplier"]');
+    const blank = find<HTMLInputElement>('[data-role="filter-popup"] input[data-role="filter-value"][data-value=""]');
+    blank.checked = false;
+    fire(blank, 'change');
+    fire(find('[data-role="filter-popup"]'), 'submit');
+    assert.deepEqual(names(), ['firmware']);
+    click('[data-role="filters-clear"]');
+    assert.deepEqual(names(), ['firmware', 'library']);
+    assert.equal(field().value, 'i');
+
+    // Escape clears the field and brings every row back.
+    fire(field(), 'keydown', 'Escape');
+    assert.equal(field().value, '');
+    assert.deepEqual(names(), ['firmware', 'library', 'tool']);
+
+    tab('document');
+    assert.equal(field().hidden, true);
+    tab('relationships');
+    assert.equal(field().hidden, false);
+    within('dependsOn');
+    assert.equal(find('[data-role="table-shown"]').textContent, 'Showing 2 of 5');
+    click('button[data-lang="ja"]');
+    assert.equal(field().placeholder, 'この表内を検索');
+    assert.equal(field().getAttribute('aria-label'), 'この表内を検索');
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').placeholder, 'ドキュメント全体を検索');
+    assert.equal(root.querySelectorAll('input[data-role="table-search"]').length, 1);
+  });
+
   it('clears the filter of a column that is hidden', () => {
     const { root, find, fire, click, names } = open();
     click('button[data-role="column-filter"][data-filter-column="supplier"]');

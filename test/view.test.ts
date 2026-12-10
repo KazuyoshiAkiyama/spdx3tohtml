@@ -161,7 +161,7 @@ describe('mount', () => {
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
-    assert.equal(search.placeholder, 'Search');
+    assert.equal(search.placeholder, 'Search the whole document');
     assert.equal(hierarchy.textContent, 'Hierarchy');
     assert.equal(radial.textContent, 'Radial');
     assert.equal(root.querySelector('[data-role="boxed-label"]'), null);
@@ -174,7 +174,7 @@ describe('mount', () => {
 
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
     japanese.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(search.placeholder, '検索');
+    assert.equal(search.placeholder, 'ドキュメント全体を検索');
     assert.equal(hierarchy.textContent, '階層');
     assert.equal(radial.textContent, '放射');
     assert.equal(root.querySelector('[data-role="box-select-label"]')?.textContent, '範囲選択');
@@ -204,7 +204,7 @@ describe('mount', () => {
 
     const english = root.querySelector('button[data-lang="en"]') as HTMLButtonElement;
     english.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(search.placeholder, 'Search');
+    assert.equal(search.placeholder, 'Search the whole document');
     assert.match(root.textContent ?? '', /type is empty/);
     assert.equal(search.value, 'fstab');
     assert.equal(JSON.stringify(mounted.getDocument()), before);

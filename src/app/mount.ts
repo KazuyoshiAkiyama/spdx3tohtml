@@ -11,7 +11,7 @@ import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
-import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -54,6 +54,8 @@ interface PageState {
   sorts: Partial<Record<TabId, TableSort>>;
   // Each tab keeps its own column filters.
   filters: Partial<Record<TabId, ColumnFilters>>;
+  // Each tab keeps the text of its own search inside the table.
+  tableSearch: Partial<Record<TabId, string>>;
   // The identifier of the element that is the scope, or null. A package
   // narrows both pages, and a file or a license narrows the graph.
   scope: string | null;
@@ -124,6 +126,7 @@ export function mount(options: MountOptions): Mounted {
     tab: 'packages',
     sorts: {},
     filters: {},
+    tableSearch: {},
     scope: null,
     layout: 'dagre',
     lang: options.lang ?? 'en',
@@ -163,7 +166,7 @@ export function mount(options: MountOptions): Mounted {
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
   let tablePage: TablePage | null = null;
-  let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; searched: readonly Row[]; rows: readonly Row[] } | null = null;
+  let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
@@ -314,7 +317,12 @@ export function mount(options: MountOptions): Mounted {
       state.tab = tab;
       const scope = scopeAt();
       if (scope !== null && tab !== 'document' && !tabRows(state.doc, tab, scope).some((row) => row.index === selected)) setScope(null);
-      // A column filter that hides the row of the selection is cleared too.
+      // A search inside the table that hides the row of the selection is
+      // cleared, and so is a column filter that hides it.
+      const within = state.tableSearch[tab] ?? '';
+      if (tab !== 'document' && within !== '' && !searchRows(tabRows(state.doc, tab, scopeAt()), within).some((row) => row.index === selected)) {
+        state.tableSearch = { ...state.tableSearch, [tab]: '' };
+      }
       const filters = state.filters[tab];
       if (tab !== 'document' && filters && !filterRows(tabRows(state.doc, tab, scopeAt()), filters).some((row) => row.index === selected)) {
         state.filters = { ...state.filters, [tab]: NO_FILTERS };
@@ -458,14 +466,17 @@ export function mount(options: MountOptions): Mounted {
     };
     if (state.tab === 'document') {
       if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
-      return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, facets: () => [], panel: panelCache.panel };
+      return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: panelCache.panel };
     }
     const base = tabRows(state.doc, state.tab, scope);
     const sort = state.sorts[state.tab] ?? null;
     const filters = state.filters[state.tab] ?? NO_FILTERS;
-    if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters) {
-      const searched = shownRows(state.doc, base, { query: state.query, type: state.type }, sort);
-      shownCache = { base, query: state.query, type: state.type, sort, filters, searched, rows: filterRows(searched, filters) };
+    const within = state.tableSearch[state.tab] ?? '';
+    if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
+      // The search inside the table narrows what the search of the document
+      // left, and the column filters narrow that.
+      const searched = searchRows(shownRows(state.doc, base, { query: state.query, type: state.type }, sort), within);
+      shownCache = { base, query: state.query, type: state.type, sort, filters, within, searched, rows: filterRows(searched, filters) };
     }
     const searched = shownCache.searched;
     return {
@@ -474,6 +485,7 @@ export function mount(options: MountOptions): Mounted {
       total: base.length,
       sort,
       filters,
+      search: within,
       facets: (column) => columnFacets(filterRows(searched, filters, column), column),
       panel: [],
     };
@@ -718,8 +730,9 @@ export function mount(options: MountOptions): Mounted {
     writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, 'shortcutsBody')}`);
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) {
-      search.placeholder = text(current, 'search');
-      search.setAttribute('aria-label', text(current, 'search'));
+      search.placeholder = text(current, 'searchDocument');
+      search.setAttribute('aria-label', text(current, 'searchDocument'));
+      search.title = text(current, 'searchDocument');
     }
     typeFilter?.setAttribute('aria-label', text(current, 'typeFilter'));
     const layoutSelect = options.root.querySelector('select[data-role="layout"]');
@@ -1113,6 +1126,11 @@ export function mount(options: MountOptions): Mounted {
       },
       clearFilters() {
         state.filters = { ...state.filters, [state.tab]: NO_FILTERS };
+        render();
+      },
+      search(query) {
+        if ((state.tableSearch[state.tab] ?? '') === query) return;
+        state.tableSearch = { ...state.tableSearch, [state.tab]: query };
         render();
       },
       packageGraph: openPackageGraph,
