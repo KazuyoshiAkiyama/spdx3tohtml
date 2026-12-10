@@ -1365,6 +1365,9 @@ export function mount(options: MountOptions): Mounted {
       if (screen.page.kind === 'graph') graph?.resize?.();
       else if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
     },
+    menu(open) {
+      send({ type: 'menu', open });
+    },
     validation() {
       send({ type: 'panelRequested' });
       render();

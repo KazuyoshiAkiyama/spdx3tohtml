@@ -10,6 +10,7 @@ export interface Screen {
     readonly folded: boolean;
   };
   readonly header: 'open' | 'folded';
+  readonly menu: 'open' | 'closed';
 }
 
 export type Card = 'open' | 'closed' | 'waiting';
@@ -25,7 +26,8 @@ export type ScreenEvent =
   | { readonly type: 'panelPinned'; readonly pinned: boolean }
   | { readonly type: 'panelFolded'; readonly folded: boolean }
   | { readonly type: 'panelRequested' }
-  | { readonly type: 'headerFolded'; readonly folded: boolean };
+  | { readonly type: 'headerFolded'; readonly folded: boolean }
+  | { readonly type: 'menu'; readonly open: boolean };
 
 export function startScreen(mode: InteractionMode, page: PageName): Screen {
   return {
@@ -34,6 +36,7 @@ export function startScreen(mode: InteractionMode, page: PageName): Screen {
     tab: 'packages',
     panel: { pinned: false, folded: false },
     header: 'open',
+    menu: 'closed',
   };
 }
 
@@ -81,7 +84,10 @@ function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttem
     case 'panelRequested':
       return withPanel(settled, true, false);
     case 'headerFolded':
-      return (settled.header === 'folded') === event.folded ? settled : { ...settled, header: event.folded ? 'folded' : 'open' };
+      if ((settled.header === 'folded') === event.folded) return settled;
+      return event.folded ? { ...settled, header: 'folded', menu: 'closed' } : { ...settled, header: 'open' };
+    case 'menu':
+      return (settled.menu === 'open') === event.open ? settled : { ...settled, menu: event.open ? 'open' : 'closed' };
     default: {
       const exhaustive: never = event;
       return exhaustive;

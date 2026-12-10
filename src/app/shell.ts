@@ -52,6 +52,7 @@ export interface ShellBus {
   tab(value: TabId): void;
   collapse(value: boolean): void;
   foldHeader(value: boolean): void;
+  menu(open: boolean): void;
   validation(): void;
   saveJson(): void;
   saveHtml(): void;

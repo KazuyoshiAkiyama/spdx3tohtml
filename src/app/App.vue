@@ -30,7 +30,7 @@ const page = computed(() => screen.value.page.kind);
 const instance = getCurrentInstance();
 const draw = (): void => instance?.update();
 const saveNotice = ref('');
-const menuOpen = ref(false);
+const menuOpen = computed(() => screen.value.menu === 'open');
 const counts = ref('');
 const backHidden = ref(true);
 const side = computed(() => panelShown(screen.value));
@@ -47,6 +47,7 @@ const unsaved = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
 const menuButton = shallowRef<HTMLButtonElement | null>(null);
+const menuNav = shallowRef<HTMLElement | null>(null);
 const searchInput = shallowRef<HTMLInputElement | null>(null);
 
 interface MenuEntry {
@@ -92,13 +93,8 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
 ];
 
 function setMenu(open: boolean): void {
-  menuOpen.value = open;
-  const button = menuButton.value;
-  button?.setAttribute('aria-expanded', open ? 'true' : 'false');
-  const panel = button?.closest('.shell')?.querySelector('[data-role="menu-panel"]');
-  if (!(panel instanceof HTMLElement)) return;
-  panel.hidden = !open;
-  if (open) panel.querySelector<HTMLElement>('[data-role="menu-nav"] button')?.focus();
+  props.bus.menu(open);
+  if (open) menuNav.value?.querySelector('button')?.focus();
 }
 
 function runMenu(entry: MenuEntry): void {
@@ -185,11 +181,6 @@ function onBoxSelect(event: Event): void {
   props.bus.boxSelect(target.checked);
 }
 
-function foldHeader(value: boolean): void {
-  if (value && menuOpen.value) closeMenu();
-  props.bus.foldHeader(value);
-}
-
 function patch(next: ShellPatch): void {
   counts.value = next.counts;
   backHidden.value = next.backHidden;
@@ -272,11 +263,11 @@ onMounted(() => {
       <button type="button" class="action tool" data-role="save-html" @click="props.bus.saveHtml()" :title="t('saveHtml')" :aria-label="t('saveHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveHtmlShort') }}</span></button>
       <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
       <button type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
-      <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
+      <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="props.bus.foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>
     <div class="menu-anchor">
     <div id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu">
-      <nav class="menu-nav" data-role="menu-nav" :aria-label="t('menu')">
+      <nav ref="menuNav" class="menu-nav" data-role="menu-nav" :aria-label="t('menu')">
         <section v-for="group in menuGroups" :key="group.id" class="menu-group" :data-group="group.id">
           <h2 :data-copy="group.copy">{{ t(group.copy) }}</h2>
           <button v-for="entry in group.entries" :key="entry.tab ?? entry.role" type="button" :class="{ 'edit-only': entry.edit }" :data-role="entry.role" :data-sheet="entry.tab" :data-copy="entry.copy" @click="runMenu(entry)">{{ t(entry.copy) }}</button>
