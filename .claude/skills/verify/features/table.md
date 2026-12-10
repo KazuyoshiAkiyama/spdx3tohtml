@@ -72,7 +72,7 @@ Handles: `[data-role="tab"][data-tab=packages|files|licenses|relationships|docum
 - The Node tests render the same rows as a plain HTML table, because their DOM has no layout. A selector that works there can miss in the browser.
 - A dataset package is in the Other tab, not in Packages.
 - Only the notice and hashes columns open a popup. Any other long cell is cut short and carries its full text as a tooltip.
-- The long or nearly unique columns offer the text filter only: package URL, CPE, download location, home page, identifier, copyright, summary, notice, and hashes.
+- The long or nearly unique columns offer the text filter only: package URL, CPE, download location, home page, identifier, copyright, comment, summary, notice, and hashes.
 - A column is addressed by its id, not by its heading: the `spdxId` column is `data-column="id"` and `tabulator-field="c-id"`, and the `software_packageVersion` column is `version`.
 - The tint says which columns to fill. It checks nothing: the validation lists judge the document.
 - The link in the first cell keeps the role `package-graph` on all three tabs. On Files and Licenses it names a file or a license.
@@ -85,4 +85,4 @@ Handles: `[data-role="tab"][data-tab=packages|files|licenses|relationships|docum
 - The first of two quick clicks selects the row, and Tabulator may draw the row again. Use the `dblclick` of Playwright on the cell, not two clicks.
 - The value list of a filter shows the first 300 values. The text narrows it.
 - Filters are kept for each tab and are not part of Undo. A scope is part of Undo.
-- A press outside the filter popup closes it without moving the focus back to the funnel. The design of round 070 said that the focus returns in that case too. The difference is reported and not yet decided.
+- A press outside the filter popup closes it without moving the focus back to the funnel. `docs/decisions.tsv` holds this as an open row.
