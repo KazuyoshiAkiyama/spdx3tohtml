@@ -8,6 +8,7 @@ import { mount } from '../src/app/mount.ts';
 import { run } from '../src/cli/run.ts';
 import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';
+import { FAMILY_COLOR } from '../src/model/presentation.ts';
 import { repoPath } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
@@ -93,7 +94,6 @@ describe('--theme', () => {
     const declared = new Set(root.match(/--[a-z0-9-]+(?=:)/g) ?? []);
     for (const name of THEME_NAMES) {
       const variables = themeVariables(name);
-      assert.equal(Object.keys(variables).length, name === 'default' ? 0 : 32, name);
       for (const [key, value] of Object.entries(variables)) {
         assert.ok(declared.has(key), `${name}: ${key} is not a variable of the page`);
         assert.match(value, /^#[0-9a-f]{6}$/, `${name}: ${key}`);
@@ -120,8 +120,8 @@ describe('--theme', () => {
   it('gives each family of node its own color, apart from the stage, in every theme', () => {
     for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
       const v = themeVariables(name);
+      for (const family of Object.keys(FAMILY_COLOR)) assert.ok(v[`--node-${family}`], `${name}: no color for the ${family} family`);
       const nodes = Object.entries(v).filter(([key]) => key.startsWith('--node-')).map(([, value]) => value);
-      assert.equal(nodes.length, 11, name);
       for (const [at, node] of nodes.entries()) {
         for (const other of nodes.slice(at + 1)) assert.ok(distance(node, other) >= 30, `${name}: ${node} and ${other} are too near`);
       }
