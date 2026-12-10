@@ -10,7 +10,7 @@ import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClas
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
-import { activeColumns, columnFacets, displayName, documentPanel, isPackageScope, filterRows, scopeIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -1060,6 +1060,10 @@ export function mount(options: MountOptions): Mounted {
         drillInto(state.selected);
         if (state.page !== 'graph') goPage('graph');
       },
+      select(index) {
+        select(index);
+        render();
+      },
     });
     inspectorKey = inspectorPane;
     const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
@@ -1337,6 +1341,8 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   drill(): void;
+  // Selects another element, such as a license relationship.
+  select(index: number): void;
 }
 
 interface ChooserModel {
@@ -1772,6 +1778,8 @@ function renderInspector(
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
     section.append(list);
   }
+  const licenses = licenseNotes(doc, index);
+  if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));
   const drill = button(owner, text(lang, 'drillDown'), 'action');
   drill.dataset['role'] = 'drill-down';
   drill.addEventListener('click', () => handlers.drill());
@@ -1808,6 +1816,31 @@ function renderInspector(
   removeObject.dataset['role'] = 'delete-object';
   removeObject.addEventListener('click', () => handlers.removeObject());
   section.append(removeObject);
+}
+
+// The license relationships of the selected element: the relationship type
+// with the licenses it names as the button that selects the relationship,
+// and the comment of the relationship in full under it.
+function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {
+  const list = el(owner, 'ul', { className: 'inspector-licenses' });
+  list.dataset['role'] = 'inspector-licenses';
+  for (const note of notes) {
+    const item = el(owner, 'li');
+    item.dataset['type'] = note.type;
+    const open = button(owner, `${note.type}: ${note.licenses.map((chip) => chip.label).join(', ')}`, 'chip');
+    open.dataset['role'] = 'license-relationship';
+    open.dataset['index'] = String(note.relationship);
+    open.title = text(lang, 'openLicenseRelationship');
+    open.addEventListener('click', () => onSelect(note.relationship));
+    item.append(open);
+    if (note.comment !== '') {
+      const comment = el(owner, 'p', { text: note.comment, className: 'inspector-license-comment' });
+      comment.dataset['role'] = 'license-comment';
+      item.append(comment);
+    }
+    list.append(item);
+  }
+  return list;
 }
 
 function lockEditor(editor: HTMLElement, onAttempt: () => void): void {

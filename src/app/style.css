@@ -819,6 +819,22 @@ header input[type="search"] {
   color: var(--muted);
 }
 
+.inspector-licenses {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.inspector-licenses li {
+  margin: 0 0 4px;
+}
+
+.inspector-license-comment {
+  margin: 2px 0 0 10px;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
 #table-wrap {
   grid-column: 1;
   grid-row: 1;

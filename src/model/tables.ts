@@ -49,7 +49,7 @@ export type ColumnId =
   | 'text' | 'usedBy'
   | 'from' | 'relationshipType' | 'to' | 'scope' | 'class' | 'comment'
   | 'type' | 'profile' | 'summary'
-  | 'homePage' | 'concludedComment' | 'declaredComment';
+  | 'homePage';
 
 // How much a document is expected to fill a column. On the Packages tab the
 // SPDX 3.0.1 Lite profile decides: required is what Lite or the model makes
@@ -83,8 +83,6 @@ export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
   homePage: 'software_homePage',
   concluded: 'hasConcludedLicense',
   declared: 'hasDeclaredLicense',
-  concludedComment: 'hasConcludedLicense.comment',
-  declaredComment: 'hasDeclaredLicense.comment',
   copyright: 'software_copyrightText',
   purl: 'software_packageUrl',
   purpose: 'software_primaryPurpose',
@@ -105,16 +103,16 @@ function columns(...specs: readonly ColumnSpec[]): readonly Column[] {
 
 // The Packages tab follows the order of the package fields of SPDX 2.3:
 // name, identifier, version, supplier, originator, download location,
-// checksum, home page, concluded license, declared license, comments on
-// license, copyright text, external references, attribution, and purpose.
-// The columns that the page derives come last.
+// checksum, home page, concluded license, declared license, copyright
+// text, external references, attribution, and purpose. The comments on a
+// license have no column: they are mostly empty, and the inspector shows
+// them. The columns that the page derives come last.
 export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
   packages: columns(
     ['name', 'jump', 'required'], ['id', 'text', 'required'], ['type', 'text', 'optional'],
     ['version', 'text', 'required'], ['supplier', 'chips', 'required'], ['originator', 'chips', 'recommended'],
     ['download', 'text', 'recommended'], ['hashes', 'overflow', 'recommended'], ['homePage', 'text', 'recommended'],
     ['concluded', 'chips', 'required'], ['declared', 'chips', 'required'],
-    ['concludedComment', 'text', 'optional'], ['declaredComment', 'text', 'optional'],
     ['copyright', 'text', 'required'], ['purl', 'text', 'recommended'], ['cpe', 'text'],
     ['notice', 'overflow'], ['purpose', 'text', 'optional'],
     ['files', 'number'], ['dependencyCount', 'number'], ['dependencies', 'chips'],
@@ -177,9 +175,6 @@ export interface TableFacts {
   // Element → the identifiers its license relationships name.
   declared: ReadonlyMap<number, readonly string[]>;
   concluded: ReadonlyMap<number, readonly string[]>;
-  // Element → the comments of its license relationships.
-  declaredComment: ReadonlyMap<number, readonly string[]>;
-  concludedComment: ReadonlyMap<number, readonly string[]>;
   // License → the number of distinct elements that point at it.
   licenseUsers: ReadonlyMap<number, number>;
 }
@@ -242,8 +237,6 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   const dependencies = new Map<number, number[]>();
   const declared = new Map<number, string[]>();
   const concluded = new Map<number, string[]>();
-  const declaredComment = new Map<number, string[]>();
-  const concludedComment = new Map<number, string[]>();
   const users = new Map<number, Set<string>>();
   for (const at of index.relationships) {
     const obj = graph[at];
@@ -264,10 +257,6 @@ function deriveFacts(index: DocumentIndex): TableFacts {
       if (type === 'dependsOn') for (const target of targets) pushTo(dependencies, source, target);
       if (type === 'hasDeclaredLicense') for (const id of ends.to) pushTo(declared, source, id);
       if (type === 'hasConcludedLicense') for (const id of ends.to) pushTo(concluded, source, id);
-      const comment = obj['comment'];
-      if (typeof comment !== 'string' || comment === '') continue;
-      if (type === 'hasDeclaredLicense') pushTo(declaredComment, source, comment);
-      if (type === 'hasConcludedLicense') pushTo(concludedComment, source, comment);
     }
   }
 
@@ -335,7 +324,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   });
   for (const own of contents.values()) own.sort((left, right) => left - right);
 
-  return { tabOf, counts, document: documentAt, contents, owners, dependencies, declared, concluded, declaredComment, concludedComment, licenseUsers };
+  return { tabOf, counts, document: documentAt, contents, owners, dependencies, declared, concluded, licenseUsers };
 }
 
 // The tabs whose first column opens the graph of the row's element.
@@ -352,6 +341,36 @@ export function scopeIndex(doc: SpdxDocument, id: string | null): number | null 
 // True when the scope is a package. Only a package narrows the tables.
 export function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
   return scope !== null && tableFacts(doc).tabOf[scope] === 'packages';
+}
+
+const LICENSE_RELATIONSHIPS = ['hasDeclaredLicense', 'hasConcludedLicense'] as const;
+
+// One license relationship that starts at an element: the licenses it
+// names and the comment it carries. The table rolls the licenses up into
+// two columns, and the inspector shows the comment beside them.
+export interface LicenseNote {
+  // The position of the relationship in @graph.
+  relationship: number;
+  type: (typeof LICENSE_RELATIONSHIPS)[number];
+  licenses: readonly Chip[];
+  comment: string;
+}
+
+export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNote[] {
+  const index = documentIndex(doc);
+  const obj = index.graph[at];
+  const id = obj ? elementId(obj) : undefined;
+  if (id === undefined) return [];
+  const notes: LicenseNote[] = [];
+  for (const position of index.relationshipsById.get(id) ?? []) {
+    const relationship = index.graph[position];
+    if (!relationship) continue;
+    const type = LICENSE_RELATIONSHIPS.find((name) => name === relationship['relationshipType']);
+    const ends = endpoints(relationship);
+    if (type === undefined || !ends.from.includes(id)) continue;
+    notes.push({ relationship: position, type, licenses: ends.to.map((end) => chipFor(index, end)), comment: str(relationship, 'comment') });
+  }
+  return notes;
 }
 
 // The package and its own contents: what the scoped tabs show.
@@ -562,8 +581,6 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
     homePage: property(obj, at, 'software_homePage'),
     concluded: chips(index, facts.concluded.get(at) ?? []),
     declared: chips(index, facts.declared.get(at) ?? []),
-    concludedComment: text((facts.concludedComment.get(at) ?? []).map(firstLine).join(' / ')),
-    declaredComment: text((facts.declaredComment.get(at) ?? []).map(firstLine).join(' / ')),
     copyright: property(obj, at, 'software_copyrightText', firstLine),
     purl: text([...purl].join(', ')),
     cpe: text(identifiers(obj, ['cpe22', 'cpe23']).join(', ')),
@@ -725,7 +742,7 @@ export interface Facet {
 
 // The columns whose values are long or nearly unique. A list of their
 // distinct values would be as long as the tab, so they filter by text only.
-const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<ColumnId>(['purl', 'cpe', 'download', 'homePage', 'id', 'copyright', 'comment', 'concludedComment', 'declaredComment', 'summary']);
+const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<ColumnId>(['purl', 'cpe', 'download', 'homePage', 'id', 'copyright', 'comment', 'summary']);
 
 // True when the filter of a column offers its distinct values to check.
 export function offersValues(column: Column): boolean {

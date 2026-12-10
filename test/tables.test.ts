@@ -7,7 +7,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, offersValues, scopeIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -428,7 +428,7 @@ describe('column filters', () => {
 
   it('offers a value list for a short column and text only for a long one', () => {
     const offered = (tab: GridTab): string[] => TAB_COLUMNS[tab].filter((column) => !offersValues(column)).map((column) => column.id);
-    assert.deepEqual(offered('packages'), ['id', 'download', 'hashes', 'homePage', 'concludedComment', 'declaredComment', 'copyright', 'purl', 'cpe', 'notice']);
+    assert.deepEqual(offered('packages'), ['id', 'download', 'hashes', 'homePage', 'copyright', 'purl', 'cpe', 'notice']);
     assert.deepEqual(offered('relationships'), ['comment', 'id']);
   });
 });
@@ -440,7 +440,7 @@ describe('columns in the manner of a spreadsheet', () => {
   it('orders the Packages tab as SPDX 2.3 orders the fields of a package, with the derived columns last', () => {
     assert.deepEqual(ids('packages'), [
       'name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
-      'concluded', 'declared', 'concludedComment', 'declaredComment', 'copyright', 'purl', 'cpe', 'notice', 'purpose',
+      'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose',
       'files', 'dependencyCount', 'dependencies',
     ]);
   });
@@ -449,7 +449,7 @@ describe('columns in the manner of a spreadsheet', () => {
     const named = (tab: GridTab): (string | undefined)[] => TAB_COLUMNS[tab].map((column) => COLUMN_PROPERTY[column.id]);
     assert.deepEqual(named('packages'), [
       'name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
-      'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense', 'hasConcludedLicense.comment', 'hasDeclaredLicense.comment',
+      'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense',
       'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined,
     ]);
     assert.deepEqual(named('relationships'), ['from', 'relationshipType', 'to', 'scope', 'type', 'comment', 'spdxId']);
@@ -466,7 +466,7 @@ describe('columns in the manner of a spreadsheet', () => {
   it('marks what the Lite profile and the model require of a package, what Lite recommends, and leaves a derived column unmarked', () => {
     assert.deepEqual(level('packages', 'required'), ['name', 'id', 'version', 'supplier', 'concluded', 'declared', 'copyright']);
     assert.deepEqual(level('packages', 'recommended'), ['originator', 'download', 'hashes', 'homePage', 'purl']);
-    assert.deepEqual(level('packages', 'optional'), ['type', 'concludedComment', 'declaredComment', 'purpose']);
+    assert.deepEqual(level('packages', 'optional'), ['type', 'purpose']);
     assert.deepEqual(TAB_COLUMNS.packages.filter((column) => column.level === undefined).map((column) => column.id), ['cpe', 'notice', 'files', 'dependencyCount', 'dependencies']);
     assert.deepEqual(level('files', 'required'), ['name', 'id']);
     assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
@@ -506,7 +506,7 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(TAB_COLUMNS.licenses.filter((column) => column.level === undefined).map((column) => column.id), ['name', 'kind', 'usedBy']);
   });
 
-  it('shows the class, the home page, the copyright text, and the comments of the license relationships of a package', () => {
+  it('shows the class, the home page, and the copyright text of a package, and keeps the comments of its license relationships for the inspector', () => {
     const doc = documentOf([
       { type: 'ai_AIPackage', spdxId: 'urn:p', name: 'p', software_homePage: 'https://p.example', software_copyrightText: 'Copyright p\nAll rights reserved' },
       { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT' },
@@ -518,10 +518,15 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.equal(cellText(cells.type), 'ai_AIPackage');
     assert.equal(cellText(cells.homePage), 'https://p.example');
     assert.equal(cellText(cells.copyright), 'Copyright p');
-    assert.equal(cellText(cells.concludedComment), 'Read from the headers');
-    assert.equal(cellText(cells.declaredComment), 'From the manifest / Also in COPYING');
+    assert.equal(TAB_COLUMNS.packages.some((column) => /comment/i.test(column.id)), false);
+    assert.deepEqual(licenseNotes(doc, 0).map((note) => [note.relationship, note.type, note.licenses.map((chip) => chip.label), note.comment]), [
+      [2, 'hasConcludedLicense', ['MIT'], 'Read from the headers'],
+      [3, 'hasDeclaredLicense', ['MIT'], 'From the manifest'],
+      [4, 'hasDeclaredLicense', ['MIT'], 'Also in COPYING'],
+    ]);
+    // The license names no license relationship of its own.
+    assert.deepEqual(licenseNotes(doc, 1), []);
     assert.deepEqual(cells.homePage?.kind === 'text' ? cells.homePage.source : null, { index: 0, key: 'software_homePage' });
-    assert.equal(cells.concludedComment?.kind === 'text' ? cells.concludedComment.source : null, undefined);
   });
 
   it('leaves out the hidden columns and always keeps the first', () => {

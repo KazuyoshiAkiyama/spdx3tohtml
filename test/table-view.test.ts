@@ -446,6 +446,30 @@ describe('graph of a package', () => {
     assert.equal(drawn().length, 9);
   });
 
+  it('shows the license relationships of a package in the inspector, each with its comment, and opens one', () => {
+    const source = JSON.parse(SAMPLE) as { '@graph': Record<string, unknown>[] };
+    source['@graph'].push(
+      { ...rel('urn:r5', 'urn:lib', 'hasConcludedLicense', ['urn:mit']), comment: 'Read from the headers\nof every file' },
+      { ...rel('urn:r6', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']), comment: 'From the manifest' },
+    );
+    const { row, fire, root, find } = open(JSON.stringify(source));
+    assert.equal(root.querySelector('thead button[data-column="declaredComment"], thead button[data-column="concludedComment"]'), null);
+    fire(row('firmware'), 'click');
+    assert.equal(root.querySelector('#inspector [data-role="inspector-licenses"]'), null);
+    fire(row('library'), 'click');
+    const items = [...root.querySelectorAll<HTMLElement>('#inspector [data-role="inspector-licenses"] li')];
+    assert.deepEqual(items.map((item) => [item.querySelector('button')?.textContent, item.querySelector('[data-role="license-comment"]')?.textContent ?? null]), [
+      ['hasDeclaredLicense: MIT', null],
+      ['hasConcludedLicense: MIT', 'Read from the headers\nof every file'],
+      ['hasDeclaredLicense: MIT', 'From the manifest'],
+    ]);
+    const opened = items[1]?.querySelector('button');
+    assert.ok(opened);
+    fire(opened, 'click');
+    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="comment"]').value, 'Read from the headers\nof every file');
+    assert.equal(find('#inspector [data-role="inspector-type"]').textContent, 'Relationship');
+  });
+
   it('opens the graph scoped to a file from its name on the Files tab', () => {
     const { cell, fire, find, page, drawn, seen, tab, click, counts, row, root } = open();
     tab('files');

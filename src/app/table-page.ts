@@ -49,8 +49,6 @@ const COLUMN_LABEL = {
   profile: 'columnProfile',
   summary: 'columnSummary',
   homePage: 'columnHomePage',
-  concludedComment: 'columnConcludedComment',
-  declaredComment: 'columnDeclaredComment',
 } as const satisfies Record<ColumnId, CopyKey>;
 
 const LEVEL_LABEL = {
@@ -81,7 +79,7 @@ const SECTION_LABEL = {
 const WIDE = 260;
 const COLUMN_WIDTH: Partial<Record<ColumnId, number>> = {
   name: 200, version: 210, fromFile: 220, declared: 200, concluded: 200, purl: 240, cpe: 240, notice: WIDE, download: WIDE,
-  hashes: 190, homePage: 240, concludedComment: 240, declaredComment: 240, files: 72, dependencyCount: 110, dependencies: WIDE, purpose: 210, id: WIDE, kind: 90,
+  hashes: 190, homePage: 240, files: 72, dependencyCount: 110, dependencies: WIDE, purpose: 210, id: WIDE, kind: 90,
   contentType: 130, copyright: WIDE, text: 110, usedBy: 90, from: 220, to: 220, relationshipType: 180,
   scope: 100, class: 220, comment: WIDE, type: 220, profile: 140, summary: 320,
 };
