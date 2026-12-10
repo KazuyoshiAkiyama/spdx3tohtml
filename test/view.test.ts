@@ -255,6 +255,42 @@ describe('mount', () => {
     const unsaved = root.querySelector('[data-role="unsaved"]') as HTMLElement;
     assert.equal(unsaved.hidden, false);
   });
+
+  it('refuses an identifier that another object carries', () => {
+    const { document, root } = freshPage();
+    const mounted = mount({
+      root,
+      document: parseDocument(JSON.stringify({
+        '@context': 'c',
+        '@graph': [
+          { type: 'software_Package', name: 'alpha', spdxId: 'urn:alpha' },
+          { type: 'software_Package', name: 'beta', spdxId: 'urn:beta' },
+        ],
+      })),
+      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      page: 'graph',
+      searchDelay: 0,
+      confirm: () => false,
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    });
+    editMode(root, document);
+    const beta = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('beta'));
+    beta?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    const before = JSON.stringify(mounted.getDocument());
+    const field = root.querySelector('textarea[data-key="spdxId"]') as HTMLTextAreaElement;
+    field.value = 'urn:alpha';
+    field.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
+    assert.equal(field.value, 'urn:beta');
+    assert.match(field.parentElement?.textContent ?? '', /another object already carries it/);
+
+    field.value = 'urn:beta';
+    field.dispatchEvent(domEvent(document, 'change'));
+    assert.equal(JSON.stringify(mounted.getDocument()), before);
+    field.value = 'urn:gamma';
+    field.dispatchEvent(domEvent(document, 'change'));
+    assert.deepEqual(graphOf(mounted.getDocument()).map((obj) => obj['spdxId']), ['urn:alpha', 'urn:gamma']);
+  });
 });
 
 function snapshot(elements: GraphElements, layout: string): { layout: string; nodes: number; externals: number } {

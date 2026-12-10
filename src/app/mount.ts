@@ -1708,7 +1708,10 @@ function renderInspector(
     if (value === undefined) continue;
     const row = el(owner, 'div', { className: 'property' });
     row.append(el(owner, 'label', { text: key }));
-    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next));
+    const taken = key === 'spdxId' || key === '@id'
+      ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
+      : undefined;
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken);
     if (!editable) lockEditor(editor, handlers.attempt);
     row.append(editor);
     if (!PROTECTED.has(key)) {
@@ -1763,6 +1766,7 @@ function editorFor(
   value: Json,
   lang: Lang,
   onChange: (value: Json) => void,
+  taken?: (id: string) => boolean,
 ): HTMLElement {
   if (typeof value === 'string') {
     const wrap = el(owner, 'div');
@@ -1774,6 +1778,11 @@ function editorFor(
     area.addEventListener('change', () => {
       if (PROTECTED.has(key) && area.value.trim() === '') {
         error.textContent = text(lang, 'identifierEmpty');
+        area.value = value;
+        return;
+      }
+      if (taken?.(area.value)) {
+        error.textContent = text(lang, 'identifierTaken');
         area.value = value;
         return;
       }
