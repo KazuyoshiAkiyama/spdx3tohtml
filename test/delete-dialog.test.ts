@@ -12,8 +12,6 @@ function documentOf(graph: Obj[]): SpdxDocument {
 
 const INFO: Obj = { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:agent'], specVersion: '3.0.1' };
 
-// beta is named by a relationship, by the lists of the document, and by an
-// annotation that a second annotation names in turn.
 function sample(more: Obj[] = []): SpdxDocument {
   return documentOf([
     INFO,
@@ -79,7 +77,6 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     confirms,
     at,
     written: (): string => serializeDocument(mounted.getDocument()),
-    // Selects an object and presses the delete button of the inspector.
     remove(id: string): void {
       onSelect(at(id), 'node');
       click('button[data-role="delete-object"]');
@@ -106,7 +103,6 @@ describe('the dialog of a delete that other objects name', () => {
       page.find('[data-role="cascade-text"]').textContent,
       '2 other objects name it in a property. A delete of beta alone leaves them with a reference to nothing. Deleting this object removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.',
     );
-    // The type, the name or else the identifier, and the property.
     assert.deepEqual(page.items(), ['Annotation urn:n subject', 'Annotation second note subject']);
     assert.equal(page.find('[data-role="cascade-total"]').textContent, 'With them, the delete removes 4 objects in all.');
     assert.equal(page.find('button[data-role="cascade-all"]').textContent, 'Delete them too');
@@ -155,17 +151,14 @@ describe('the dialog of a delete that other objects name', () => {
   it('stays closed when no other object names the object in a property', () => {
     const source = sample();
     const page = open(source);
-    // A relationship goes with alpha: the page asks as before, and no dialog opens.
     page.remove('urn:a');
     assert.equal(page.dialog.open, false);
     assert.deepEqual(page.confirms, ['Delete alpha. This also removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.']);
     assert.equal(page.at('urn:a'), -1);
-    // Nothing hangs on the second annotation: it goes at once.
     page.remove('urn:n2');
     assert.equal(page.dialog.open, false);
     assert.equal(page.confirms.length, 1);
     assert.equal(page.at('urn:n2'), -1);
-    // A declined question deletes nothing.
     const declined = open(source, () => false);
     declined.remove('urn:a');
     assert.equal(declined.written(), serializeDocument(source));
@@ -181,7 +174,6 @@ describe('the dialog of a delete that other objects name', () => {
     );
     page.click('button[data-role="delete-object"]');
     assert.equal(page.dialog.open, true);
-    // alpha goes with the CreationInfo, the relationship with alpha, and so on down the chain.
     assert.deepEqual(page.items(), ['Person Ann creationInfo', 'software_Package alpha creationInfo']);
     page.click('button[data-role="cascade-all"]');
     assert.equal(page.written(), serializeDocument(removeElementCascade(source, 0, true).document));

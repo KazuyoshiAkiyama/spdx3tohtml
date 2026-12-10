@@ -655,7 +655,6 @@ describe('navigation', () => {
     assert.equal(shell.getAttribute('data-side'), 'off');
     pick('[data-role="menu-validation"]');
     assert.equal(shell.getAttribute('data-side'), 'on');
-    // The entries that create are for Edit mode, and the style sheet hides them in View.
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-nav"] .edit-only')].map((entry) => entry.getAttribute('data-role')),
       ['menu-open-element', 'menu-open-relationship'],

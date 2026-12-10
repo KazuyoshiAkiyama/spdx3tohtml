@@ -72,7 +72,6 @@ describe('the copy of an edited document that a save writes', () => {
     });
     assert.deepEqual({ ...find(stamp.document, 'urn:doc.edited-spdx3tohtml-agent') }, { type: 'SoftwareAgent', spdxId: 'urn:doc.edited-spdx3tohtml-agent', creationInfo: '_:spdx3tohtmlCreationInfo', name: 'spdx3tohtml' });
     assert.deepEqual({ ...find(stamp.document, 'urn:doc.edited-spdx3tohtml-tool') }, { type: 'Tool', spdxId: 'urn:doc.edited-spdx3tohtml-tool', creationInfo: '_:spdx3tohtmlCreationInfo', name: 'spdx3tohtml 9.9.9' });
-    // The former CreationInfo stays, and the elements that were read keep it.
     assert.deepEqual({ ...find(stamp.document, '_:info') }, SOURCE[0]);
     for (const id of ['urn:ann', 'urn:sbom.edited', 'urn:p', 'urn:r', 'urn:note']) assert.equal(find(stamp.document, id)['creationInfo'], '_:info', id);
     assert.equal(find(stamp.document, 'urn:p')['software_packageVersion'], '2.0');
@@ -92,9 +91,7 @@ describe('the copy of an edited document that a save writes', () => {
     assert.deepEqual(relationship['to'], ['urn:sbom.edited', 'urn:p']);
     const note = find(stamp.document, 'urn:note');
     assert.equal(note['subject'], 'urn:doc.edited');
-    // A text that only mentions the identifier is not a reference.
     assert.equal(note['statement'], 'See urn:doc for details');
-    // The only place that still names the former identifier is the record of it.
     const text = serializeDocument(stamp.document).replace('See urn:doc for details', '');
     assert.deepEqual(text.match(/urn:doc(?!\.edited)/g), ['urn:doc']);
     assert.match(text, /Original document: urn:doc"/);
@@ -121,7 +118,6 @@ describe('the copy of an edited document that a save writes', () => {
     assert.equal(find(grown, 'urn:new')['creationInfo'], '_:info');
     assert.equal(find(stamp.document, 'urn:new')['creationInfo'], '_:spdx3tohtmlCreationInfo');
     assert.equal(find(stamp.document, 'urn:p')['creationInfo'], '_:info');
-    // Where the document as read links no CreationInfo, the created element still gets the new one.
     const bare = documentOf([{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc' }]);
     const added = createElement(bare, { type: 'software_File', name: 'new.c' }, () => 'urn:new');
     const plain = stampEdited(bare, added, INPUT);

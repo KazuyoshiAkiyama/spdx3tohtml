@@ -15,9 +15,7 @@ const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
 });
-// The stylesheet stands in for the built one, and the test finds it again in the page.
 const assets = { css: 'body{margin:0}', js: '' };
-// A PNG of one pixel.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 
@@ -82,7 +80,6 @@ describe('--theme', () => {
       const style = /<style>([\s\S]*?)<\/style>/.exec(result.out)?.[1] ?? '';
       assert.equal(style, `${assets.css}${themeCss(name)}`, name);
       assert.deepEqual(style.match(/\/\* theme: [a-z-]+ \*\//g) ?? [], name === 'default' ? [] : [`/* theme: ${name} */`]);
-      // One stylesheet, so that a page saved from the browser keeps the theme.
       assert.equal(result.out.match(/<style>/g)?.length, 1);
     }
     assert.equal((await call(['in.spdx.json', '-o', '-'])).out, (await call(['in.spdx.json', '--theme', 'default', '-o', '-'])).out);
@@ -109,7 +106,6 @@ describe('--theme', () => {
         for (const other of levels.slice(at + 1)) assert.ok(distance(level, other) >= 25, `${name}: ${level} and ${other} are too near`);
         assert.ok(contrast(v['--ink'] ?? '', level) >= 4, `${name}: the text on ${level} has a contrast of ${contrast(v['--ink'] ?? '', level).toFixed(2)}`);
       }
-      // The severity keeps its meaning: the ground of a problem is redder than the panel.
       const warn = v['--warn-bg'] ?? '';
       const redness = (color: string): number => Number.parseInt(color.slice(1, 3), 16) - Number.parseInt(color.slice(3, 5), 16);
       assert.ok(redness(warn) >= redness(v['--panel'] ?? '') + 15, `${name}: ${warn} is not a tint of red`);

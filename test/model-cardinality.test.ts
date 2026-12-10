@@ -5,8 +5,6 @@ import { MODEL_CARDINALITY_UPDATES } from '../src/model/model-cardinality.genera
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
 
 describe('model cardinality updates', () => {
-  // The table as the SPDX 3 model states it at tag 3.0.1. A regeneration
-  // that changes it must change this test in the same commit.
   it('are the ones the SPDX 3.0.1 model states', () => {
     assert.deepEqual(MODEL_CARDINALITY_UPDATES, [
       ['ai_AIPackage', [

@@ -22,12 +22,10 @@ function at(doc: SpdxDocument, id: string): number {
   return graphOf(doc).findIndex((obj) => obj['spdxId'] === id || obj['@id'] === id);
 }
 
-// Plain values, so that an object of the document compares with a literal.
 function plain(value: unknown): unknown {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
-// The last entries of a list of the document.
 function tail(value: unknown, count: number): unknown[] {
   const list = plain(value);
   return Array.isArray(list) ? list.slice(-count) : [];
@@ -43,7 +41,6 @@ const ANN: Obj = { type: 'Person', spdxId: 'urn:ann', creationInfo: '_:info', na
 const A: Obj = { type: 'software_Package', spdxId: 'urn:a', creationInfo: '_:info', name: 'a' };
 const B: Obj = { type: 'software_Package', spdxId: 'urn:b', creationInfo: '_:info', name: 'b' };
 
-// A document that lists its elements, with an Sbom and a Bundle that list theirs.
 function listed(): SpdxDocument {
   return documentOf([
     INFO,
@@ -56,7 +53,6 @@ function listed(): SpdxDocument {
   ]);
 }
 
-// The same document without any list on the SpdxDocument.
 function unlisted(): SpdxDocument {
   return documentOf([INFO, ANN, { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', rootElement: ['urn:a'] }, A, B]);
 }
@@ -65,9 +61,7 @@ describe('the element list of the SpdxDocument on a creation', () => {
   it('takes the identifier of a created element, at its end and once', () => {
     const next = createElement(listed(), { type: 'Person', name: 'p' }, counter('urn:new'));
     assert.deepEqual(plain(find(next, 'urn:doc')['element']), ['urn:ann', 'urn:a', 'urn:b', 'urn:sbom', 'urn:bundle', 'urn:new1']);
-    // The keys of the SpdxDocument keep their order.
     assert.deepEqual(Object.keys(find(next, 'urn:doc')), ['type', 'spdxId', 'creationInfo', 'element', 'rootElement']);
-    // An identifier that the list already holds is not written twice.
     const again = createElement(listed(), { type: 'software_File' }, () => 'urn:a');
     assert.deepEqual(plain(find(again, 'urn:doc')['element']), ['urn:ann', 'urn:a', 'urn:b', 'urn:sbom', 'urn:bundle']);
   });
@@ -87,7 +81,6 @@ describe('the element list of the SpdxDocument on a creation', () => {
     assert.deepEqual(plain(find(next, 'urn:bundle')['element']), ['urn:b', 'urn:a']);
     const bare = createElement(unlisted(), { type: 'software_File' }, counter('urn:new'));
     assert.equal(Object.hasOwn(find(bare, 'urn:doc'), 'element'), false);
-    // The SpdxDocument is no element of itself.
     const second = createElement(documentOf([{ type: 'SpdxDocument', spdxId: 'urn:doc', element: [] }]), { type: 'software_File' }, () => 'urn:doc');
     assert.deepEqual(plain(graphOf(second)[0]?.['element']), []);
   });
@@ -100,11 +93,8 @@ describe('the element list of the SpdxDocument on a creation', () => {
     const added = graphOf(stamp.document).slice(-2).map((obj) => obj['spdxId']);
     assert.deepEqual(graphOf(stamp.document).slice(-2).map((obj) => obj['type']), ['SoftwareAgent', 'Tool']);
     assert.deepEqual(plain(find(stamp.document, 'urn:doc.edited')['element']), ['urn:ann', 'urn:a', 'urn:b', 'urn:sbom.edited', 'urn:bundle', 'urn:new1', ...added]);
-    // The CreationInfo is not an element and is in no list.
     assert.equal(serializeDocument(stamp.document).includes('"_:spdx3tohtmlCreationInfo",\n        "urn'), false);
-    // The document of the page is not changed.
     assert.deepEqual(tail(find(edited, 'urn:doc')['element'], 1), ['urn:new1']);
-    // A document without the list gets none from the save.
     const bare = unlisted();
     const bareStamp = stampEdited(bare, createElement(bare, { type: 'software_File' }, counter('urn:new')), { now: new Date('2027-01-02T03:04:05Z'), version: '9.9.9' });
     assert.ok(bareStamp);
@@ -125,24 +115,19 @@ describe('the element and rootElement lists on a delete', () => {
     assert.deepEqual(plain(find(document, 'urn:bundle')['element']), ['urn:b']);
     assert.deepEqual(plain(find(document, 'urn:bundle')['rootElement']), ['urn:b']);
     assert.equal(serializeDocument(document).includes('urn:a"'), false);
-    // The document that was edited is as it was.
     assert.deepEqual(plain(find(doc, 'urn:sbom')['rootElement']), ['urn:a']);
   });
 
   it('report the collections that the delete leaves with members and no root, by their place in the new graph', () => {
     const doc = listed();
-    // The Sbom loses its one root and keeps a member. The bundle keeps a root.
     const first = removeElementCascade(doc, at(doc, 'urn:a'));
     assert.deepEqual(first.rootless, [at(first.document, 'urn:sbom')]);
     assert.deepEqual(plain(find(first.document, 'urn:sbom')['rootElement']), []);
-    // A collection that loses its last member with its root is not asked about.
     const second = removeElementCascade(first.document, at(first.document, 'urn:b'));
     assert.deepEqual(plain(find(second.document, 'urn:bundle')['element']), []);
     assert.deepEqual(second.rootless, []);
-    // A root list that was empty before the delete is not reported again.
     const again = removeElementCascade(first.document, at(first.document, 'urn:ann'));
     assert.deepEqual(again.rootless, []);
-    // The place counts the objects that are left, not the ones that were there.
     const late = documentOf([A, B, { type: 'Bundle', spdxId: 'urn:bundle', element: ['urn:a', 'urn:b'], rootElement: ['urn:a'] }]);
     assert.deepEqual(removeElementCascade(late, 0).rootless, [1]);
   });
@@ -188,10 +173,8 @@ describe('profileConformance on a creation', () => {
     assert.deepEqual(plain(find(license, 'urn:doc')['profileConformance']), ['core', 'software', 'expandedLicensing']);
     const simple = createElement(doc, { type: 'simplelicensing_LicenseExpression' }, counter('urn:new'));
     assert.deepEqual(tail(find(simple, 'urn:doc')['profileConformance'], 1), ['simpleLicensing']);
-    // A declared profile is not written twice, and the document is the same but for the new element.
     const same = createElement(doc, { type: 'software_File' }, counter('urn:new'));
     assert.equal(find(same, 'urn:doc'), find(doc, 'urn:doc'));
-    // A declaration that lacks core gets it with a core element.
     const core = createElement(declared(['software']), { type: 'Person' }, counter('urn:new'));
     assert.deepEqual(plain(find(core, 'urn:doc')['profileConformance']), ['software', 'core']);
   });
@@ -221,7 +204,6 @@ describe('profileConformance on a creation', () => {
     assert.deepEqual(plain(find(next, 'urn:doc')['profileConformance']), ['core', 'software']);
     const core = createElement(declared(), { type: 'Person' }, counter('urn:new'));
     assert.equal(Object.hasOwn(find(core, 'urn:doc'), 'profileConformance'), false);
-    // A document without an SpdxDocument has no declaration to keep up.
     const bare = createElement(documentOf([A]), { type: 'security_Vulnerability' }, counter('urn:new'));
     assert.equal(serializeDocument(bare).includes('profileConformance'), false);
   });
@@ -245,11 +227,9 @@ describe('import on a reference to an element of another document', () => {
     const doc = base({ import: [MAP] });
     const listed = setProperty(doc, at(doc, 'urn:a'), 'originatedBy', ['urn:ann', 'urn:ext:known', 'urn:ext:one', 'urn:ext:one', 'urn:ext:two']);
     assert.deepEqual(plain(find(listed, 'urn:doc')['import']), [MAP, { type: 'ExternalMap', externalSpdxId: 'urn:ext:one' }, { type: 'ExternalMap', externalSpdxId: 'urn:ext:two' }]);
-    // An identifier that the property named before the edit brings nothing in.
     const cleared = setProperty(listed, at(listed, 'urn:doc'), 'import', []);
     const again = setProperty(cleared, at(cleared, 'urn:a'), 'originatedBy', ['urn:ext:one', 'urn:ext:three']);
     assert.deepEqual(plain(find(again, 'urn:doc')['import']), [{ type: 'ExternalMap', externalSpdxId: 'urn:ext:three' }]);
-    // The same reference from a second object is mapped once.
     const second = setProperty(listed, at(listed, 'urn:b'), 'suppliedBy', 'urn:ext:one');
     assert.equal(find(second, 'urn:doc'), find(listed, 'urn:doc'));
   });
@@ -261,7 +241,6 @@ describe('import on a reference to an element of another document', () => {
     assert.equal(Object.hasOwn(find(next, 'urn:doc'), 'import'), false);
     const license = setProperty(doc, at(doc, 'urn:doc'), 'dataLicense', 'expandedlicensing_NoAssertionLicense');
     assert.equal(Object.hasOwn(find(license, 'urn:doc'), 'import'), false);
-    // An element that is written inline inside another object is defined in the document.
     const inline = documentOf([{ type: 'SpdxDocument', spdxId: 'urn:doc' }, { ...A, suppliedBy: { type: 'Person', spdxId: 'urn:inline', name: 'In' } }, B]);
     const named = setProperty(inline, 2, 'suppliedBy', 'urn:inline');
     assert.equal(Object.hasOwn(find(named, 'urn:doc'), 'import'), false);

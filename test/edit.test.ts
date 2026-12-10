@@ -280,7 +280,6 @@ describe('delete with the objects that name the removed one', () => {
 
   it('closes the set over an object that names one of the set, and over a relationship that goes with one', () => {
     const doc = build(chain);
-    // R1 and R6 go by their ends, as before, and are not of the set. N5 names an object that stays.
     assert.deepEqual(named(doc, 'urn:x:A'), [['urn:x:N', ['subject']], ['urn:x:N2', ['subject']], ['urn:x:N3', ['subject']], ['urn:x:N4', ['subject']]]);
     assert.deepEqual(named(doc, 'urn:x:N2'), []);
     assert.deepEqual(named(doc, 'urn:x:R6'), [['urn:x:N3', ['subject']]]);
@@ -294,7 +293,6 @@ describe('delete with the objects that name the removed one', () => {
     assert.equal(referrers, 4);
     assert.deepEqual(graphOf(document)[2]?.['element'], ['urn:x:B']);
     assert.deepEqual(graphOf(document)[2]?.['rootElement'], ['urn:x:B']);
-    // Nothing of what is left names an object that is gone.
     assert.deepEqual(named(document, 'urn:x:B'), [['urn:x:N5', ['subject']]]);
   });
 
@@ -347,7 +345,6 @@ describe('delete with the objects that name the removed one', () => {
       ],
     }));
     assert.deepEqual(named(doc, '_:info'), [['urn:x:agent', ['creationInfo']], ['urn:x:A', ['creationInfo']]]);
-    // The agent is named by the CreationInfo, which every element of it names in turn.
     assert.deepEqual(named(doc, 'urn:x:agent'), [['_:info', ['createdBy']], ['urn:x:A', ['creationInfo']]]);
     const { document, impact, referrers } = removeElementCascade(doc, at(doc, '_:info'), true);
     assert.deepEqual(ids(document), ['_:other', 'urn:x:B']);

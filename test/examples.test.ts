@@ -7,9 +7,6 @@ import { FRONT_PAGE, frontPage, GROUPS, SAMPLES, writeSample } from '../scripts/
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { repoPath } from './fixture.ts';
 
-// The examples are committed, and GitHub Pages serves them. Each must be
-// what the command writes now: `node scripts/gen-examples.mjs` after a
-// build writes them all again.
 describe('examples', () => {
   it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {
     const files = SAMPLES.map((sample) => sample.file);
@@ -47,9 +44,7 @@ describe('examples', () => {
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
     assert.deepEqual(links.map((match) => match[1]), SAMPLES.map((sample) => sample.file));
     for (const match of links) assert.ok((match[2] ?? '').length > 20, match[1]);
-    // The page shows no image and loads nothing: it stays a light list of links.
     assert.equal(/<img|<script|<link/.test(page), false);
-    // No HTML file of the directory is left off the page.
     const held = (await readdir(repoPath('examples'))).filter((name) => name.endsWith('.html') && name !== FRONT_PAGE).sort();
     assert.deepEqual(held, SAMPLES.map((sample) => sample.file).sort());
   });

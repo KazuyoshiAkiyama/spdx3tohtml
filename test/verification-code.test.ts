@@ -91,7 +91,6 @@ describe('package verification code', () => {
     assert.equal(codeOf(result.document, 'urn:right'), CODE_A);
     assert.equal(result.recomputed, 3);
     assert.equal(result.changed, 2);
-    // The input document is not changed, and nothing but the two codes differs.
     assert.equal(serializeDocument(doc), before);
     assert.equal(serializeDocument(result.document), before.replace(STALE, CODE_AB).replace(STALE, CODE_ABC));
   });
@@ -143,7 +142,6 @@ describe('spdx3tohtml rehash', () => {
       'Recomputed 3 package verification codes, 2 changed, 3 skipped',
       '',
     ]);
-    // The input file is as it was.
     assert.equal(await readFile(join(result.cwd, 'in.spdx.json'), 'utf8'), source);
   });
 

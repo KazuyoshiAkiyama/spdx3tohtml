@@ -102,7 +102,6 @@ describe('cascading delete', () => {
     assert.deepEqual(deleteImpact(doc, at('ann')), { removed: 0, changed: 0, properties: 0, listed: 0 });
     const { document } = removeElementCascade(doc, at('pkg'));
     assert.deepEqual(graphOf(document).filter((obj) => obj['type'] === 'Relationship'), []);
-    // The root list of the document loses the removed package.
     assert.deepEqual(graphOf(document).find((obj) => obj['spdxId'] === 'doc')?.['rootElement'], []);
   });
 

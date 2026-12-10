@@ -39,8 +39,6 @@ function labels(cell: Cell | undefined): string[] {
   return cell.kind === 'chips' ? cell.chips.map((chip) => chip.label) : [];
 }
 
-// A firmware package that contains a file and a library package, which has
-// a file of its own with a snippet. One more file belongs to nothing.
 const NESTED = [
   { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
   { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', creationInfo: '_:info', rootElement: ['urn:sbom'], dataLicense: 'urn:cc0' },
@@ -452,7 +450,6 @@ describe('columns in the manner of a spreadsheet', () => {
       'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined,
     ]);
     assert.deepEqual(named('relationships'), ['from', 'relationshipType', 'to', 'scope', 'type', 'comment', 'spdxId']);
-    // An editable cell stores the property that heads its column.
     const doc = documentOf([{ type: 'software_Package', spdxId: 'urn:p', name: 'p', software_packageVersion: '1', software_homePage: 'https://p.example', software_copyrightText: 'c', software_downloadLocation: 'https://d.example', software_primaryPurpose: 'library' }]);
     const row = rowOf(tabRows(doc, 'packages', null), 'p');
     for (const column of TAB_COLUMNS.packages) {
@@ -471,9 +468,6 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
   });
 
-  // The classes whose elements the Licenses tab holds, and for a property the
-  // need of it in each of those classes that has it. A column takes a level
-  // only when that need is the same in all of them.
   const LICENSE_CLASSES = CONCRETE_CLASSES.filter((type) => ['simplelicensing', 'expandedlicensing'].includes(classAssignment(type)?.profile ?? ''));
   const needs = (keys: readonly string[]): Map<string, boolean> => {
     const found = new Map<string, boolean>();
@@ -488,8 +482,6 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(level('licenses', 'required'), ['text', 'id']);
     assert.deepEqual(level('licenses', 'recommended'), []);
     assert.deepEqual(level('licenses', 'optional'), []);
-    // The text column shows the license text or the addition text, and
-    // every class that has one of them must carry it.
     const texts = needs(['simplelicensing_licenseText', 'expandedlicensing_additionText']);
     assert.deepEqual([...texts.keys()].sort(), [
       'expandedlicensing_CustomLicense.simplelicensing_licenseText',
@@ -499,8 +491,6 @@ describe('columns in the manner of a spreadsheet', () => {
       'simplelicensing_SimpleLicensingText.simplelicensing_licenseText',
     ]);
     assert.deepEqual(new Set(texts.values()), new Set([true]));
-    // The first column rolls up the expression, which one class requires,
-    // and the name, which every class leaves optional, so it has no level.
     assert.deepEqual(new Set(needs(['simplelicensing_licenseExpression', 'name']).values()), new Set([true, false]));
     assert.deepEqual(TAB_COLUMNS.licenses.filter((column) => column.level === undefined).map((column) => column.id), ['name', 'kind', 'usedBy']);
   });
@@ -523,7 +513,6 @@ describe('columns in the manner of a spreadsheet', () => {
       [3, 'hasDeclaredLicense', ['MIT'], 'From the manifest'],
       [4, 'hasDeclaredLicense', ['MIT'], 'Also in COPYING'],
     ]);
-    // The license names no license relationship of its own.
     assert.deepEqual(licenseNotes(doc, 1), []);
     assert.deepEqual(cells.homePage?.kind === 'text' ? cells.homePage.source : null, { index: 0, key: 'software_homePage' });
   });

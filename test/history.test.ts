@@ -99,7 +99,6 @@ describe('undo and redo', () => {
         assert.equal(button.getAttribute('title'), name[lang], role);
         assert.equal(button.getAttribute('aria-label'), name[lang], role);
       }
-      // The save buttons share one icon, so each also shows what it saves.
       assert.equal(find('button[data-role="save-json"]').textContent, 'JSON-LD');
       assert.equal(find('button[data-role="save-html"]').textContent, 'HTML');
       assert.equal(find('button[data-role="undo"] [data-label]').className, 'tool-label sr-only');

@@ -14,8 +14,6 @@ function documentOf(graph: Obj[]): SpdxDocument {
 
 const FILE = (id: string, name: string): Obj => ({ type: 'software_File', spdxId: id, name });
 
-// alpha is the one root of the Sbom and of the bundle. The document lists
-// itself among its members, and one member that the graph does not hold.
 function sample(more: Obj[] = []): SpdxDocument {
   return documentOf([
     { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', element: ['urn:doc', 'urn:sbom', 'urn:a', 'urn:b'], rootElement: ['urn:sbom'] },
@@ -104,7 +102,6 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     const source = sample();
     const page = open(source);
     page.remove('urn:a');
-    // The delete is done by the time the dialog asks.
     assert.equal(page.written(), serializeDocument(removeElementCascade(source, 3).document));
     assert.equal(page.dialog.open, true);
     assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, 'Choose the root elements');
@@ -112,8 +109,6 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
       page.find('[data-role="root-text"]').textContent,
       'The delete left sbom without a root element. Choose its roots among its 3 members. If you close this, rootElement stays empty and the model check reports it.',
     );
-    // The members in the order of the list. The document itself cannot be a
-    // root, and a member that the graph does not hold shows its identifier.
     assert.deepEqual(page.listed(), ['software_File beta', 'software_File gamma', 'urn:elsewhere']);
     assert.equal(page.set.disabled, true);
     assert.equal(
@@ -133,7 +128,6 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.deepEqual(page.roots('urn:sbom'), ['urn:b', 'urn:c']);
     assert.deepEqual(Object.keys(graphOf(page.document())[1] ?? {}), ['type', 'spdxId', 'name', 'element', 'rootElement']);
     assert.equal(page.status(), 'Set the rootElement of sbom to 2 elements.');
-    // The bundle is asked about next.
     assert.equal(page.dialog.open, true);
     assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^The delete left bundle without a root element\. Choose its roots among its 1 members\./);
     assert.deepEqual(page.listed(), ['software_File gamma']);
@@ -143,7 +137,6 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.dialog.open, false);
     assert.deepEqual(page.roots('urn:bundle'), ['urn:c']);
     assert.deepEqual(checkModelConformance(page.document()).filter((issue) => issue.key === 'rootElement'), []);
-    // Each root and the delete are a step of their own.
     page.click('button[data-role="undo"]');
     assert.deepEqual(page.roots('urn:bundle'), []);
     assert.deepEqual(page.roots('urn:sbom'), ['urn:b', 'urn:c']);
@@ -162,7 +155,6 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     const deleted = page.written();
     page.choose('urn:b');
     page.click('button[data-role="root-later"]');
-    // The next collection is asked about all the same.
     assert.equal(page.dialog.open, true);
     assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^The delete left bundle /);
     assert.equal(page.set.disabled, true);
@@ -175,7 +167,6 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
       'software_Sbom urn:sbom: rootElement is missing (the model requires at least 1)',
       'Bundle urn:bundle: rootElement is missing (the model requires at least 1)',
     ]);
-    // Only the delete is in the history.
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), serializeDocument(source));
     assert.equal(page.undo.disabled, true);
@@ -183,11 +174,9 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
 
   it('stays closed when the collection keeps a root, or keeps no member', () => {
     const page = open(sample());
-    // beta is a member and no root.
     page.remove('urn:b');
     assert.equal(page.dialog.open, false);
     assert.equal(page.status(), 'Deleted beta. Took it out of the element and rootElement lists of 2 collections.');
-    // The document loses its one root, the Sbom, and keeps alpha as a member.
     page.remove('urn:sbom');
     assert.equal(page.dialog.open, true);
     assert.deepEqual(page.listed(), ['software_Package alpha']);

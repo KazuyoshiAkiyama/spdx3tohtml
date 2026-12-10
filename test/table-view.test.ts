@@ -310,7 +310,6 @@ describe('headings and the column picker', () => {
     assert.deepEqual([...find('[data-role="column-legend"]').children].map((entry) => entry.textContent), ['Required', 'Recommended', 'Optional']);
     toggle('id');
     toggle('cpe');
-    // The picker stays open while the grid is drawn again.
     assert.ok(root.querySelector('[data-role="column-picker"]'));
     assert.equal(headings(root).includes('id'), false);
     assert.equal(headings(root).includes('cpe'), false);
@@ -340,7 +339,6 @@ describe('headings and the column picker', () => {
       field().value = value;
       fire(field(), 'input');
     };
-    // The field says that it reads this table, and the search of the header that it reads the document.
     assert.equal(field().placeholder, 'Search in this table');
     assert.equal(field().getAttribute('aria-label'), 'Search in this table');
     assert.match(field().title, /^Search in this table: /);
@@ -351,12 +349,9 @@ describe('headings and the column picker', () => {
     within('URN:LIB');
     assert.deepEqual(names(), ['library']);
     assert.equal(find('[data-role="table-shown"]').textContent, 'Showing 1 of 3');
-    // The field is the same element after the status line was drawn again.
     assert.equal(field(), kept);
-    // The counts of the tabs, the search of the header, and the graph are untouched.
     assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, '');
-    // The other tabs keep every row and their own empty field.
     tab('files');
     assert.equal(field().value, '');
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
@@ -369,8 +364,6 @@ describe('headings and the column picker', () => {
     assert.equal(seen.at(-1)?.nodes.length, 9);
     click('button[data-role="page-table"]');
 
-    // It reads the cells and not the other properties of the element: the
-    // search of the document finds the hash of firmware, and this one does not.
     within('aaaaaaaa');
     assert.deepEqual(names(), ['firmware']);
     within('urn:ann');
@@ -380,7 +373,6 @@ describe('headings and the column picker', () => {
     assert.deepEqual(names(), ['firmware']);
     search('');
 
-    // A column filter combines with it.
     within('i');
     assert.deepEqual(names(), ['firmware', 'library']);
     click('button[data-role="column-filter"][data-filter-column="supplier"]');
@@ -393,7 +385,6 @@ describe('headings and the column picker', () => {
     assert.deepEqual(names(), ['firmware', 'library']);
     assert.equal(field().value, 'i');
 
-    // Escape clears the field and brings every row back.
     fire(field(), 'keydown', 'Escape');
     assert.equal(field().value, '');
     assert.deepEqual(names(), ['firmware', 'library', 'tool']);
@@ -445,7 +436,6 @@ describe('folding the toolbar of the header', () => {
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(toggle.getAttribute('aria-label'), 'Expand the toolbar');
     assert.equal(toggle.title, 'Expand the toolbar');
-    // The fold lasts while the person works: a selection, the other page, and the other fold.
     fire(row('library'), 'click');
     click('button[data-role="side-collapse"]');
     click('button[data-role="page-graph"]');
@@ -454,7 +444,6 @@ describe('folding the toolbar of the header', () => {
     click('button[data-role="page-table"]');
     assert.equal(shell.getAttribute('data-header'), 'folded');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
-    // Folding is not a step of the history.
     assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
     click('button[data-lang="ja"]');
     assert.equal(toggle.getAttribute('aria-label'), 'ツールバーを展開');
@@ -654,7 +643,6 @@ describe('graph of a package', () => {
     fire(row('MIT'), 'click');
     assert.equal(former('name'), null);
     assert.equal(former('simplelicensing_licenseExpression'), null);
-    // The name is the same in Japanese, and its tooltip follows the language.
     click('button[data-lang="ja"]');
     tab('packages');
     fire(row('firmware'), 'click');
@@ -673,13 +661,10 @@ describe('graph of a package', () => {
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['lib.c']);
     assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
     assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'lib.c');
-    // The scope of the jump ends with the visit of the graph.
     click('button[data-role="page-table"]');
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(row('lib.c').classList.contains('row-marked'), false);
     assert.equal(row('lib.c').getAttribute('aria-selected'), 'true');
-    // Undo brings the scope back. A file as the scope marks its row and
-    // leaves every tab whole.
     click('button[data-role="undo"]');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
     assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
@@ -711,12 +696,10 @@ describe('graph of a package', () => {
     });
     const scoped = (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null;
     const back = (): HTMLElement | null => root.querySelector<HTMLElement>('#graph-pane button[data-role="graph-return"]');
-    // The graph of the package firmware, with tool selected in it.
     fire(row('firmware'), 'contextmenu');
     fire(find('button[data-role="menu-package-graph"]'), 'click');
     assert.equal(back()?.textContent, 'Back to the table');
     click('#graph-pane button[data-role="scope-clear"]');
-    // The return point goes with the scope of the jump.
     assert.equal(back(), null);
     click('button[data-role="page-table"]');
     fire(row('firmware'), 'contextmenu');
@@ -725,7 +708,6 @@ describe('graph of a package', () => {
     click('button[data-role="page-graph"]');
     assert.equal(scoped(), 'Package: firmware×');
     assert.equal(back(), null);
-    // A link of the Licenses tab opens another graph and shows the way back.
     click('button[data-role="page-table"]');
     tab('licenses');
     const link = cell('MIT', 'name').querySelector('button[data-role="package-graph"]');
@@ -748,15 +730,12 @@ describe('graph of a package', () => {
     assert.ok(row('MIT'));
     assert.equal(inspected(), 'firmware');
     assert.equal(back(), null);
-    // The scope of before the jump is the scope again, on the table too.
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: firmware×');
-    // The graph of before the jump waits behind the table, with its camera.
     assert.deepEqual(placed, []);
     click('button[data-role="page-graph"]');
     assert.equal(scoped(), 'Package: firmware×');
     assert.deepEqual(placed, [camera]);
     assert.equal(back(), null);
-    // The return is one step of the history.
     click('button[data-role="undo"]');
     assert.equal(scoped(), 'Scope: MIT×');
     assert.equal(back(), null);
@@ -778,7 +757,6 @@ describe('graph of a package', () => {
     click('button[data-role="page-table"]');
     tab('licenses');
     jump('MIT');
-    // The camera moves on the graph of the license.
     current = { x: 0.5, y: 0.5, ratio: 4 };
     click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page(), 'table');
@@ -799,7 +777,6 @@ describe('graph of a package', () => {
     tab('files');
     const link = cell('lib.c', 'name').querySelector<HTMLElement>('button[data-role="package-graph"]');
     assert.ok(link);
-    // The text of the link is drawn from 100 to 160.
     link.getBoundingClientRect = () => ({ left: 100, right: 160, top: 10, bottom: 30, width: 60, height: 20, x: 100, y: 10, toJSON: () => ({}) });
     const press = (clientX: number, detail = 1): void => {
       const event = new view.Event('click', { bubbles: true, cancelable: true });
@@ -812,7 +789,6 @@ describe('graph of a package', () => {
       press(edge);
       assert.equal(page(), 'table', String(edge));
     }
-    // A press on the edge is a press on the row.
     assert.equal(inspected(), 'lib.c');
     press(130);
     assert.equal(page(), 'graph');
@@ -822,7 +798,6 @@ describe('graph of a package', () => {
     find<HTMLElement>('button[data-role="page-table"]').dispatchEvent(new view.Event('click', { bubbles: true }));
     press(157);
     assert.equal(page(), 'graph');
-    // The keyboard presses the link without a position.
     find<HTMLElement>('button[data-role="page-table"]').dispatchEvent(new view.Event('click', { bubbles: true }));
     press(0, 0);
     assert.equal(page(), 'graph');
@@ -865,7 +840,6 @@ describe('graph of a package', () => {
     click('button[data-role="show-table"]');
     assert.equal(page(), 'table');
     assert.equal(row('library').getAttribute('aria-selected'), 'true');
-    // The scope of the jump ends with the visit of the graph.
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
@@ -916,7 +890,6 @@ describe('the scope of a jump from the table', () => {
     assert.deepEqual(chips(root), []);
     assert.equal(page.row('MIT').classList.contains('row-marked'), false);
     assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
-    // No return point stays behind for the next visit of the graph.
     click('button[data-role="page-graph"]');
     assert.equal(root.querySelector('button[data-role="graph-return"]'), null);
     assert.equal(page.drawn().length, 9);
@@ -938,7 +911,6 @@ describe('the scope of a jump from the table', () => {
     assert.equal(page.page(), 'table');
     assert.deepEqual(chips(root), []);
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
-    // The end of the jump is one step of the history.
     click('button[data-role="undo"]');
     assert.deepEqual(names(), ['lib.c']);
   });
@@ -1189,7 +1161,6 @@ describe('editing a cell in place', () => {
   type Page = ReturnType<typeof open>;
   const stored = (page: Page, at: number, key: string): unknown => graphOf(page.mounted.getDocument())[at]?.[key];
   const editorIn = (holder: HTMLElement): HTMLInputElement | null => holder.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
-  // A browser sends the click of a double click before it.
   const begin = (page: Page, name: string, column: string): HTMLInputElement => {
     page.fire(page.cell(name, column), 'click');
     page.fire(page.cell(name, column), 'dblclick');
@@ -1229,8 +1200,6 @@ describe('editing a cell in place', () => {
     const cancelled = begin(page, 'firmware', 'version');
     cancelled.value = '9.9';
     page.fire(cancelled, 'keydown', 'Escape');
-    // The version that the document stores is offered, so the first Escape
-    // closes that list. A node is not handed to assert, which would print it.
     assert.equal(editorIn(page.cell('firmware', 'version')) === cancelled, true);
     assert.equal(page.root.querySelector<HTMLElement>('.table-floating [data-role="combobox-list"]')?.hidden, true);
     page.fire(cancelled, 'keydown', 'Escape');

@@ -18,9 +18,6 @@ interface Picked {
   written: string | null;
 }
 
-// Mounts the page on a location and a save picker of the test. `choose`
-// gives the name that the person picks for a proposed name, or null to
-// cancel. Without `choose` the browser has no save picker.
 function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null) {
   const document = globalThis.document;
   const view = document.defaultView;
@@ -76,7 +73,6 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     document.dispatchEvent(event);
     return event;
   };
-  // Changes the version of the package through its field in the inspector.
   const edit = (value: string): void => {
     click('button[data-role="mode-edit"]');
     const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === 'pkg');
@@ -91,22 +87,18 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     view.dispatchEvent(event);
     return event;
   };
-  // The save runs past the picker and the write, which are promises.
   const settle = async (): Promise<void> => {
     for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
   };
   return { root, view, mounted, find, click, key, edit, unload, settle, dialog, picks, opened, reloads: () => reloads };
 }
 
-// The document that a saved page holds.
 function embedded(html: string | null | undefined): { '@graph': Record<string, unknown>[] } {
   const found = /<script [^>]*id="spdx-data"[^>]*>([\s\S]*?)<\/script>/.exec(html ?? '');
   assert.ok(found);
   return JSON.parse(found[1] ?? '');
 }
 
-// The names of the files that the fallback downloads, read from the anchor
-// that the page clicks.
 function downloads(owner: Document): { names: string[]; restore(): void } {
   const names: string[] = [];
   const proto: { click(this: HTMLAnchorElement): void } = Object.getPrototypeOf(owner.createElement('a'));
@@ -147,14 +139,11 @@ describe('saving an edited document', () => {
     assert.deepEqual(tools.map((tool) => tool?.['type']), ['Tool']);
     assert.match(String(tools[0]?.['name']), /^spdx3tohtml \d+\.\d+\.\d+$/);
     assert.deepEqual((info?.['createdBy'] as string[]).map((id) => byId(graph, id)?.['type']), ['SoftwareAgent']);
-    // The package keeps its creation information and its hash, with the edit.
     const pkg = byId(graph, 'urn:p');
     assert.equal(pkg?.['creationInfo'], '_:info');
     assert.equal(pkg?.['software_packageVersion'], '2.0');
     assert.deepEqual(pkg?.['verifiedUsing'], [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }]);
-    // The document of the page is not rewritten.
     assert.equal(JSON.stringify(mounted.getDocument().root), held);
-    // The notice says what the save did, in both languages, until it is closed.
     assert.equal(notice.hidden, false);
     assert.match(notice.textContent ?? '', /Saved as an edited document: its creation information is new, created now with spdx3tohtml, and its identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml rehash /);
     click('button[data-lang="ja"]');
@@ -266,7 +255,6 @@ describe('Save as', () => {
     click('header button[data-role="save-as"]');
     await settle();
     dialog.close();
-    // No handle is kept: the picker opens again and proposes the name again.
     click('header button[data-role="save-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html', 'My report.edited.html', 'My report.edited.html']);
@@ -307,7 +295,6 @@ describe('Save as', () => {
     assert.equal(key('s', { ctrlKey: true }).defaultPrevented, true);
     await settle();
     assert.equal(picks.length, 1);
-    // While the dialog asks, the shortcut is taken and starts no second save.
     assert.equal(dialog.hasAttribute('open'), true);
     assert.equal(key('S', { metaKey: true }).defaultPrevented, true);
     await settle();
@@ -339,7 +326,6 @@ describe('Save as', () => {
       key('s', { ctrlKey: true });
       await settle();
       assert.deepEqual(seen.names, ['report.html', 'report.edited.html']);
-      // A download does not replace the open file, so the question is the optional one.
       assert.equal(dialog.dataset['kind'], 'other');
       click('button[data-role="saved-open"]');
       assert.equal(opened.length, 1);

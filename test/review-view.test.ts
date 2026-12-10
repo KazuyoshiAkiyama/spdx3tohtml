@@ -118,14 +118,10 @@ function rowsOf(page: Page, tab: (typeof GRID_TABS)[number]): Element[] {
   return [...page.root.querySelectorAll('tbody tr')];
 }
 
-// The rows of every tab together: one for each object that is not a
-// relationship with several targets.
 function rowCount(page: Page): number {
   return GRID_TABS.reduce((sum, tab) => sum + rowsOf(page, tab).length, 0);
 }
 
-// Opens the tab that holds a row with this name, or else with this text in
-// any cell, and returns the row.
 function rowNamed(page: Page, name: string): Element {
   const named = (row: Element): boolean => row.querySelector('td[data-column="name"]')?.textContent === name;
   for (const matches of [named, (row: Element) => row.textContent?.includes(name) === true]) {
@@ -275,7 +271,6 @@ describe('inspector editing', () => {
     rowNamed(page, 'Ann').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
     assert.match(warning, /^Deleting this object removes \d+ relationships and changes \d+\. 2 properties of other objects name it/);
-    // Other objects name Ann in a property, so the dialog asks in the place of the question of the browser.
     const asked = page.confirms.length;
     click(page, 'button[data-role="delete-object"]');
     assert.equal(page.confirms.length, asked);

@@ -6,8 +6,6 @@ import { cellText, tableFacts, tabRows } from '../src/model/tables.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { fixture } from './fixture.ts';
 
-// A document that the tool opens although it is not complete: the page is
-// then the place where a person sees what is missing and fills it in.
 describe('incomplete sample', () => {
   const doc = parseDocument(fixture('incomplete-sample.spdx.json'));
   const graph = graphOf(doc);
@@ -29,7 +27,6 @@ describe('incomplete sample', () => {
     assert.ok(found('relationship/untyped', /required property 'relationshipType'/));
     assert.ok(found('relationship/untyped', /required property 'to'/));
     assert.ok(found('relationship/unknown-type', /allowed values/));
-    // The complete package beside the incomplete ones is not reported.
     assert.equal(issues.some((issue) => issue.graphIndex === at('package/gateway-app')), false);
   });
 

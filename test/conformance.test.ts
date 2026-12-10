@@ -81,10 +81,8 @@ describe('model conformance check', () => {
     assert.deepEqual(issuesOf({ element: ['urn:t:ann'], rootElement: [] }), missing);
     assert.deepEqual(issuesOf({ element: ['urn:t:ann'] }), missing);
     assert.deepEqual(issuesOf({ element: ['urn:t:ann'], rootElement: ['urn:t:ann'] }), []);
-    // A collection that lists no element needs no root.
     assert.deepEqual(issuesOf({ element: [], rootElement: [] }), []);
     assert.deepEqual(issuesOf({}), []);
-    // The rule is of a collection: another class with the keys is left alone.
     assert.deepEqual(checkModelConformance(documentOf([INFO, { ...ANN, element: ['urn:t:ann'] }])), []);
   });
 

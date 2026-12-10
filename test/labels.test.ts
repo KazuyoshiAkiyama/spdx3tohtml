@@ -10,8 +10,6 @@ function candidate(id: string, x: number, y: number, more: Partial<LabelCandidat
   return { id, x, y, radius: 6, width: 80, rank: RANK_PLAIN, depth: 2, degree: 1, ...more };
 }
 
-// A dense file column seen through a camera: `zoom` scales the positions,
-// and the label text keeps its size, as it does on the canvas.
 function column(zoom: number): LabelCandidate[] {
   const found: LabelCandidate[] = [];
   for (let lane = 0; lane < 12; lane += 1) {
