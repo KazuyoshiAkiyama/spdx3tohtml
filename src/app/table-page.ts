@@ -1,9 +1,10 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, hasColumnPicker, offersValues, TAB_COLUMNS, TAB_IDS, visibleColumns, type Cell, type ColumnLevel, type PickerTab, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, visibleColumns, type Cell, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
+import { icon } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
 
 export const TAB_LABEL = {
@@ -199,8 +200,8 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
   // The columns that the person hid. The choice belongs to the screen, not
   // to the document, and it lasts until the page is closed.
-  const hidden: Record<PickerTab, Set<ColumnId>> = { packages: new Set(), files: new Set() };
-  const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => (hasColumnPicker(tab) ? hidden[tab] : new Set());
+  const hidden: Record<GridTab, Set<ColumnId>> = { packages: new Set(), files: new Set(), licenses: new Set(), relationships: new Set(), other: new Set() };
+  const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let closeFloating: (() => void) | null = null;
 
   function dismiss(): boolean {
@@ -406,7 +407,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
   }
 
   // Draws the grid again with the chosen columns and leaves the picker open.
-  function applyColumns(tab: PickerTab, column: ColumnId, shown: boolean): void {
+  function applyColumns(tab: GridTab, column: ColumnId, shown: boolean): void {
     if (shown) hidden[tab].delete(column);
     else {
       hidden[tab].add(column);
@@ -424,7 +425,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
 
   // The column picker: one box for each column but the first, tinted as its
   // heading is, with the three levels named below.
-  function openPicker(tab: PickerTab, anchor: HTMLElement): void {
+  function openPicker(tab: GridTab, anchor: HTMLElement): void {
     if (!model) return;
     const lang = model.lang;
     const box = node(owner, 'div', 'filter-popup column-picker', 'column-picker');
@@ -541,8 +542,15 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       status.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
     }
     const tab = next.tab;
-    if (!hasColumnPicker(tab)) return;
-    const open = action(owner, 'columns-open', text(next.lang, 'columnsPick'), () => openPicker(tab, open), 'action columns-open');
+    // An icon button like those of the toolbars: the name is the tooltip,
+    // and it stays in the button for a screen reader.
+    const hint = text(next.lang, 'columnsPickHint');
+    const open = action(owner, 'columns-open', '', () => openPicker(tab, open), 'action tool columns-open');
+    const name = node(owner, 'span', 'tool-label sr-only');
+    name.textContent = hint;
+    open.append(icon(owner, 'columns'), name);
+    open.title = hint;
+    open.setAttribute('aria-label', hint);
     open.setAttribute('aria-haspopup', 'dialog');
     status.append(open);
     if (hidden[tab].size === 0) return;

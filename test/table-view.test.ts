@@ -248,14 +248,52 @@ describe('headings and the column picker', () => {
     assert.equal(levelOf(root, 'package'), null);
   });
 
-  it('offers the picker on the Packages and the Files tab only', () => {
-    const { root, tab } = open();
-    const offered = (): boolean => root.querySelector('[data-role="columns-open"]') !== null;
-    assert.equal(offered(), true);
-    for (const [id, expected] of [['files', true], ['licenses', false], ['relationships', false], ['document', false], ['other', false]] as const) {
+  it('offers the picker on every tab that is a grid, as the same icon button, and not on the Document tab', () => {
+    const { root, tab, click } = open();
+    const button = (): HTMLElement | null => root.querySelector<HTMLElement>('[data-role="columns-open"]');
+    for (const [id, expected] of [['packages', true], ['files', true], ['licenses', true], ['relationships', true], ['document', false], ['other', true]] as const) {
       tab(id);
-      assert.equal(offered(), expected, id);
+      assert.equal(button() !== null, expected, id);
+      if (!expected) continue;
+      assert.ok(button()?.querySelector('svg.icon path'), id);
+      assert.equal(button()?.className, 'action tool columns-open', id);
+      assert.equal(button()?.getAttribute('aria-label'), 'Show or hide columns', id);
+      assert.equal(button()?.title, 'Show or hide columns', id);
+      assert.equal(button()?.textContent, 'Show or hide columns', id);
     }
+    click('button[data-lang="ja"]');
+    assert.equal(button()?.getAttribute('aria-label'), '列の表示と非表示を選ぶ');
+    assert.equal(button()?.title, '列の表示と非表示を選ぶ');
+  });
+
+  it('hides a column of the Licenses, the Relationships, and the Other tab, each with its own choice', () => {
+    const { root, find, fire, click, tab } = open();
+    const hide = (column: string): void => {
+      click('[data-role="columns-open"]');
+      const check = find<HTMLInputElement>(`[data-role="column-picker"] input[data-column="${column}"]`);
+      assert.equal(root.querySelector('[data-role="column-picker"] input[data-column="name"], [data-role="column-picker"] input[data-column="from"]'), null);
+      check.checked = false;
+      fire(check, 'change');
+      click('[data-role="columns-close"]');
+    };
+    tab('licenses');
+    hide('usedBy');
+    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'id']);
+    tab('relationships');
+    assert.equal(root.querySelector('[data-role="columns-hidden"]'), null);
+    hide('scope');
+    hide('class');
+    assert.deepEqual(headings(root), ['from', 'relationshipType', 'to', 'comment', 'id']);
+    assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
+    tab('other');
+    hide('profile');
+    assert.deepEqual(headings(root), ['name', 'type', 'purpose', 'summary', 'id']);
+    tab('licenses');
+    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'id']);
+    assert.equal(find('[data-role="columns-hidden"]').textContent, '1 hidden');
+    click('[data-role="columns-open"]');
+    click('[data-role="columns-all"]');
+    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'usedBy', 'id']);
   });
 
   it('hides and shows a column, keeps the choice of each tab, and never offers the first column', () => {

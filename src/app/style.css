@@ -1678,6 +1678,8 @@ button.chip:hover { border-color: var(--accent); }
 
 .filters-clear { padding: 2px 10px; }
 
+.table-status .columns-open { min-height: 26px; padding: 2px 6px; }
+
 /* A toolbar button that shows an icon. Its name is the tooltip, and the
    name stays in the button for a screen reader. */
 .tool {

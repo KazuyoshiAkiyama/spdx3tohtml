@@ -138,14 +138,8 @@ export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
   ),
 };
 
-// The tabs whose columns the person chooses.
-export type PickerTab = 'packages' | 'files';
-
-export function hasColumnPicker(tab: TabId): tab is PickerTab {
-  return tab === 'packages' || tab === 'files';
-}
-
-// The columns of a tab without the hidden ones. The first column names the
+// The columns of a tab without the hidden ones. The person chooses them on
+// every tab that is a grid. The first column names the
 // row, so it is always shown.
 export function visibleColumns(tab: GridTab, hidden: ReadonlySet<ColumnId>): readonly Column[] {
   return TAB_COLUMNS[tab].filter((column, place) => place === 0 || !hidden.has(column.id));
