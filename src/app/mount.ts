@@ -198,7 +198,7 @@ export function mount(options: MountOptions): Mounted {
   // of before the jump back, so that no chip and no narrowed tab stays
   // behind. One press of the return button also opens the tab of the link.
   // It lasts while the scope of the jump is the scope.
-  let jumpReturn: { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; shown: GraphShown } | null = null;
+  let jumpReturn: { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown } | null = null;
   let tablePage: TablePage | null = null;
   let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
@@ -311,14 +311,18 @@ export function mount(options: MountOptions): Mounted {
     return elements;
   }
 
-  // Sets or clears the scope. The depth limit starts again, because the
-  // depths are counted from the element that is the scope.
   function setScope(index: number | null): void {
+    if (scopeIndex(state.doc, scopeId(index)) !== scopeAt()) startScope(index);
+  }
+
+  function scopeId(index: number | null): string | null {
     const obj = index === null ? undefined : graphOf(state.doc)[index];
-    const id = (obj ? elementId(obj) : undefined) ?? null;
-    if (scopeIndex(state.doc, id) === scopeAt()) return;
+    return (obj ? elementId(obj) : undefined) ?? null;
+  }
+
+  function startScope(index: number | null): void {
     record();
-    state.scope = id;
+    state.scope = scopeId(index);
     dropTrail();
     depthValue = null;
     state.depthLimit = null;
@@ -344,8 +348,9 @@ export function mount(options: MountOptions): Mounted {
     // A camera that still waits for its graph is the camera of that graph.
     const view = pendingView ?? graph?.view?.() ?? null;
     pendingView = null;
-    setScope(index);
-    jumpReturn = { to: state.scope, tab: state.tab, root: state.doc.root, view, shown };
+    const backView = savedView;
+    startScope(index);
+    jumpReturn = { to: state.scope, tab: state.tab, root: state.doc.root, view, backView, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
@@ -365,15 +370,16 @@ export function mount(options: MountOptions): Mounted {
     if (!saved || saved.to !== state.scope) return false;
     const { selected, picked, externalId, popup } = state;
     record();
-    if (saved.root === state.doc.root) Object.assign(state, saved.shown);
-    else {
+    if (saved.root === state.doc.root) {
+      Object.assign(state, saved.shown);
+      savedView = saved.backView;
+    } else {
       dropTrail();
       Object.assign(state, { scope: saved.shown.scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, selected: null, picked: [], externalId: null, popup: false });
     }
     if (keepSelection) Object.assign(state, { selected, picked, externalId, popup });
     depthValue = null;
     state.report = null;
-    savedView = null;
     pendingView = saved.view;
     return true;
   }
