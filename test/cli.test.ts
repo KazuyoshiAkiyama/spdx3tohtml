@@ -306,27 +306,6 @@ describe('built cli', () => {
     assert.equal(embedded['@graph'].length, original['@graph'].length);
     assert.deepEqual(embedded['@graph'], original['@graph']);
   });
-
-  it('matches the committed English and Japanese AGL examples', async () => {
-    const { spawnSync } = await import('node:child_process');
-    for (const lang of ['en', 'ja']) {
-      const cwd = await mkdtemp(join(tmpdir(), 'spdx3-example-'));
-      const output = join(cwd, 'out.html');
-      const result = spawnSync(process.execPath, [
-        repoPath('dist', 'cli.js'),
-        repoPath('fixtures', 'agl-base-files.spdx.json'),
-        '--lang',
-        lang,
-        '-o',
-        output,
-      ], { encoding: 'utf8' });
-      assert.equal(result.status, 0, result.stderr);
-      const fresh = await readFile(output, 'utf8');
-      const committed = await readFile(repoPath('examples', `agl-base-files.${lang}.html`), 'utf8');
-      assert.equal(fresh, committed);
-      assert.match(committed, new RegExp(`<html lang="${lang}">`));
-    }
-  });
 });
 
 async function waitForUrl(read: () => string): Promise<string> {

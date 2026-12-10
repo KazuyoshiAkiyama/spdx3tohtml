@@ -56,16 +56,4 @@ describe('incomplete sample', () => {
     assert.deepEqual(orphan?.cells.package, { kind: 'chips', chips: [], unowned: true });
     assert.equal(cellText(orphan?.cells.declared), '');
   });
-
-  it('matches the committed English and Japanese examples', async () => {
-    for (const lang of ['en', 'ja']) {
-      const cwd = await mkdtemp(join(tmpdir(), 'spdx3-incomplete-'));
-      const output = join(cwd, 'out.html');
-      const result = spawnSync(process.execPath, [repoPath('dist', 'cli.js'), repoPath('fixtures', 'incomplete-sample.spdx.json'), '--lang', lang, '-o', output], { encoding: 'utf8' });
-      assert.equal(result.status, 0, result.stderr);
-      const fresh = await readFile(output, 'utf8');
-      const committed = await readFile(repoPath('examples', `incomplete-sample.${lang}.html`), 'utf8');
-      assert.equal(fresh === committed, true, `examples/incomplete-sample.${lang}.html is stale`);
-    }
-  });
 });

@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/spdx3tohtml.svg)](https://www.npmjs.com/package/spdx3tohtml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22-green.svg)](package.json)
-[![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.ja.html)
+[![Live demo](https://img.shields.io/badge/Live_demo-GitHub_Pages-brightgreen.svg)](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/)
 
 An SPDX 3 SBOM needs to be readable by non-engineers too. The information attached to a package — its licenses, PURL, CPE, NOTICE text — is best checked in a table, while a large number of relationships is much easier to follow in a graph. Excel is strong for tables but becomes inefficient and unwieldy with many relationships. Server-side rendering will likely become the mainstream approach, but when an SBOM is distributed, not every stakeholder has access to that server.
 
@@ -94,15 +94,13 @@ The options that are used most often:
 
 ## Examples
 
-[examples/rich-sample.ja.html](examples/rich-sample.ja.html) is the main demo, generated with `--lang ja`, and it is published as a [live demo on GitHub Pages](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.ja.html). [examples/rich-sample.en.html](examples/rich-sample.en.html) is the same document generated with `--lang en`. The document is synthetic: `scripts/gen-rich-sample.mjs` writes it, and every name, hash, and vulnerability in it is invented. It describes a fictional firmware product in about 650 objects, and it holds at least one element of every class that the edit screen creates: packages, files, snippets, an AI package and its datasets, builds, license elements of both licensing profiles, agents, vulnerabilities with their assessment relationships, and annotations.
+The [live demo on GitHub Pages](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) is a front page that links every sample: each sample document in English and in Japanese, the rich sample in each theme, and a page with a title and an icon of its own. The same files are under [examples/](examples/), and [examples/index.html](examples/index.html) is that front page.
 
-[examples/agl-base-files.en.html](examples/agl-base-files.en.html) is the AGL base-files document generated with `--lang en`. The page opens in English.
+- `rich-sample` is the main demo. The document is synthetic: `scripts/gen-rich-sample.mjs` writes it, and every name, hash, and vulnerability in it is invented. It describes a fictional firmware product in about 650 objects, with at least one element of every class that the edit screen creates.
+- `agl-base-files` is a real build document of one package. [docs/sample-sources.md](docs/sample-sources.md) records where it came from.
+- `incomplete-sample` is a synthetic document of 22 objects that fails validation, to show what the page does with a document that is not complete.
 
-[examples/agl-base-files.ja.html](examples/agl-base-files.ja.html) is the same AGL document generated with `--lang ja`. The page opens in Japanese.
-
-[examples/incomplete-sample.en.html](examples/incomplete-sample.en.html) and [examples/incomplete-sample.ja.html](examples/incomplete-sample.ja.html) show what the page does with a document that is not complete. `fixtures/incomplete-sample.spdx.json` is a synthetic document of 22 objects that the tool opens although it fails both checks: a CreationInfo without `createdBy`, packages without a version, a supplier, a name, or a license, an AI package without what its profile makes mandatory, a file that no package owns, a snippet without its file, and relationships without a type or with a target that is not in the document. The Validation lists name each gap, and the empty cells show where to fill it in.
-
-The two files of a pair embed the same SPDX graph. The language control changes the interface text and leaves the graph as it was.
+`node scripts/gen-examples.mjs` writes every sample and the front page again from one list, and `npm test` fails when a committed sample is not what the command writes now.
 
 ## Develop
 

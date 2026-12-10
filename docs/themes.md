@@ -21,23 +21,85 @@ A theme does not change the color of an edge. The color of an edge names the rel
 
 ## The themes
 
-| Name | Scheme | Source |
-| --- | --- | --- |
-| `default` | Light and dark, by the setting of the browser | The colors of spdx3tohtml |
-| `solarized-light` | Light | Solarized |
-| `solarized-dark` | Dark | Solarized |
-| `monokai` | Dark | Monokai |
-| `gruvbox-dark` | Dark | Gruvbox |
-| `gruvbox-light` | Light | Gruvbox |
-| `dracula` | Dark | Dracula |
-| `nord` | Dark | Nord |
-| `one-dark` | Dark | One Dark |
-| `catppuccin-mocha` | Dark | Catppuccin |
-| `tokyo-night` | Dark | Tokyo Night |
-| `github-light` | Light | The light theme of GitHub |
-| `materia-ui` | Dark | An homage to materia-ui |
+Each picture is the Packages table of the rich sample at 1200 by 750 pixels, so the themes can be compared. `scripts/shoot-themes.mjs` takes the pictures from the samples under `examples/`, and it is run again when the interface changes. [The front page of the examples](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) links a live page of each theme.
 
-`default` is the page without the option. It is the only theme that follows the light or dark setting of the browser.
+### default
+
+The colors of spdx3tohtml, light or dark by the setting of the browser. It is the page without the option, and the only theme that follows the light or dark setting of the browser. The picture shows its light scheme. Scheme: light and dark.
+
+![The Packages table in the default theme](images/themes/default.png)
+
+### solarized-light
+
+Solarized by Ethan Schoonover, on its light cream ground. Scheme: light.
+
+![The Packages table in the solarized-light theme](images/themes/solarized-light.png)
+
+### solarized-dark
+
+Solarized by Ethan Schoonover, on its dark teal ground. Scheme: dark.
+
+![The Packages table in the solarized-dark theme](images/themes/solarized-dark.png)
+
+### monokai
+
+Monokai by Wimer Hazenberg: vivid pink, green and cyan on a warm dark ground. Scheme: dark.
+
+![The Packages table in the monokai theme](images/themes/monokai.png)
+
+### gruvbox-dark
+
+Gruvbox by Pavel Pertsev: retro warm colors on a dark ground. Scheme: dark.
+
+![The Packages table in the gruvbox-dark theme](images/themes/gruvbox-dark.png)
+
+### gruvbox-light
+
+Gruvbox by Pavel Pertsev: retro warm colors on a light ground. Scheme: light.
+
+![The Packages table in the gruvbox-light theme](images/themes/gruvbox-light.png)
+
+### dracula
+
+Dracula: purple, pink and green on a dark blue-gray ground. Scheme: dark.
+
+![The Packages table in the dracula theme](images/themes/dracula.png)
+
+### nord
+
+Nord by Sven Greb: cool, muted arctic blues. Scheme: dark.
+
+![The Packages table in the nord theme](images/themes/nord.png)
+
+### one-dark
+
+One Dark, the dark theme of the Atom editor. Scheme: dark.
+
+![The Packages table in the one-dark theme](images/themes/one-dark.png)
+
+### catppuccin-mocha
+
+Catppuccin Mocha: soft pastel colors on a dark ground. Scheme: dark.
+
+![The Packages table in the catppuccin-mocha theme](images/themes/catppuccin-mocha.png)
+
+### tokyo-night
+
+Tokyo Night by Enkia: blues and purples of a city at night. Scheme: dark.
+
+![The Packages table in the tokyo-night theme](images/themes/tokyo-night.png)
+
+### github-light
+
+The light theme of GitHub: white surfaces and blue accents. Scheme: light.
+
+![The Packages table in the github-light theme](images/themes/github-light.png)
+
+### materia-ui
+
+An unofficial homage to materia-ui: the blue menu window of a 1997 role-playing game. See [The materia-ui theme](#the-materia-ui-theme) for what it is and what it is not. Scheme: dark.
+
+![The Packages table in the materia-ui theme](images/themes/materia-ui.png)
 
 ## Sources and licenses
 
