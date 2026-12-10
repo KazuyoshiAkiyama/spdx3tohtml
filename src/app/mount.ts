@@ -191,11 +191,14 @@ export function mount(options: MountOptions): Mounted {
   let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
-  // What the graph showed just before a link of the table opened a scoped
-  // graph: the scope, the depth, the drill, the selection, and the camera.
-  // One press of the return button brings it back. It lasts while the scope
-  // of the jump is the scope.
-  let jumpReturn: { to: string | null; root: SpdxDocument['root']; view: GraphView | null; shown: GraphShown } | null = null;
+  // Where a link of the table opened a scoped graph: the tab of the link,
+  // and what the graph showed just before, which is the scope, the depth, the
+  // drill, the selection, and the camera. The scope of such a jump belongs
+  // to that visit of the graph: every way back to the table puts the state
+  // of before the jump back, so that no chip and no narrowed tab stays
+  // behind. One press of the return button also opens the tab of the link.
+  // It lasts while the scope of the jump is the scope.
+  let jumpReturn: { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; shown: GraphShown } | null = null;
   let tablePage: TablePage | null = null;
   let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
@@ -324,6 +327,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function goPage(next: PageName): void {
+    if (next === 'table') endJump(true);
     state.page = next;
     shell?.setPage(next);
     showPage(next);
@@ -337,9 +341,11 @@ export function mount(options: MountOptions): Mounted {
   function openPackageGraph(index: number): void {
     const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
     const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup };
-    const view = graph?.view?.() ?? null;
+    // A camera that still waits for its graph is the camera of that graph.
+    const view = pendingView ?? graph?.view?.() ?? null;
+    pendingView = null;
     setScope(index);
-    jumpReturn = { to: state.scope, root: state.doc.root, view, shown };
+    jumpReturn = { to: state.scope, tab: state.tab, root: state.doc.root, view, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
@@ -348,29 +354,43 @@ export function mount(options: MountOptions): Mounted {
     goPage('graph');
   }
 
-  // Brings back the graph that was shown just before the jump, in one step
-  // that Undo covers. After an edit the positions of the elements may have
-  // moved, so only the scope comes back then.
-  function returnFromJump(): void {
+  // Ends the visit of the graph that a link of the table opened: brings back
+  // what the graph showed just before the jump, in one step that Undo
+  // covers. After an edit the positions of the elements may have moved, so
+  // only the scope comes back then. A way back other than the return button
+  // keeps the selection that the user leaves the graph with.
+  function endJump(keepSelection: boolean): boolean {
     const saved = jumpReturn;
-    if (!saved) return;
-    record();
     jumpReturn = null;
+    if (!saved || saved.to !== state.scope) return false;
+    const { selected, picked, externalId, popup } = state;
+    record();
     if (saved.root === state.doc.root) Object.assign(state, saved.shown);
     else {
       dropTrail();
       Object.assign(state, { scope: saved.shown.scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, selected: null, picked: [], externalId: null, popup: false });
     }
+    if (keepSelection) Object.assign(state, { selected, picked, externalId, popup });
     depthValue = null;
     state.report = null;
     savedView = null;
     pendingView = saved.view;
-    if (state.page === 'graph') render();
-    else goPage('graph');
+    return true;
+  }
+
+  // Goes back to the table that the jump started from, on the tab of the
+  // link.
+  function returnFromJump(): void {
+    const tab = jumpReturn?.tab;
+    if (tab === undefined || !endJump(false)) return;
+    state.tab = tab;
+    goPage('table');
   }
 
   // Opens the tab that holds the selected element and scrolls to its row.
   function showInTable(): void {
+    // The scope of a jump ends here, before the row is looked for.
+    endJump(true);
     const selected = state.selected;
     const tab = selected === null ? undefined : tableFacts(state.doc).tabOf[selected];
     if (selected !== null && tab !== undefined) {
@@ -1682,8 +1702,8 @@ function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null,
     // The way back from a jump, before the chip so that it is seen first.
     const back = button(owner, '', 'primary tool graph-return');
     back.dataset['role'] = 'graph-return';
-    back.title = text(lang, 'returnGraphHint');
-    back.append(icon(owner, 'undo'), el(owner, 'span', { text: text(lang, 'returnGraph'), className: 'tool-label' }));
+    back.title = text(lang, 'returnTableHint');
+    back.append(icon(owner, 'undo'), el(owner, 'span', { text: text(lang, 'returnTable'), className: 'tool-label' }));
     back.addEventListener('click', onReturn);
     host.append(back);
   }
