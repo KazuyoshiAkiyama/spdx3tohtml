@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { classFields } from '../src/model/catalog.ts';
+import { classAssignment } from '../src/model/classify.ts';
 import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { graphElements } from '../src/model/presentation.ts';
+import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
 import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, offersValues, scopeIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
@@ -467,6 +470,40 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(TAB_COLUMNS.packages.filter((column) => column.level === undefined).map((column) => column.id), ['cpe', 'notice', 'files', 'dependencyCount', 'dependencies']);
     assert.deepEqual(level('files', 'required'), ['name', 'id']);
     assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
+  });
+
+  // The classes whose elements the Licenses tab holds, and for a property the
+  // need of it in each of those classes that has it. A column takes a level
+  // only when that need is the same in all of them.
+  const LICENSE_CLASSES = CONCRETE_CLASSES.filter((type) => ['simplelicensing', 'expandedlicensing'].includes(classAssignment(type)?.profile ?? ''));
+  const needs = (keys: readonly string[]): Map<string, boolean> => {
+    const found = new Map<string, boolean>();
+    for (const type of LICENSE_CLASSES) {
+      for (const field of classFields(type)) if (keys.includes(field.key)) found.set(`${type}.${field.key}`, field.required);
+    }
+    return found;
+  };
+
+  it('marks on the Licenses tab the columns whose need the schema and the model fix for every class of the tab', () => {
+    assert.ok(LICENSE_CLASSES.length >= 10, String(LICENSE_CLASSES.length));
+    assert.deepEqual(level('licenses', 'required'), ['text', 'id']);
+    assert.deepEqual(level('licenses', 'recommended'), []);
+    assert.deepEqual(level('licenses', 'optional'), []);
+    // The text column shows the license text or the addition text, and
+    // every class that has one of them must carry it.
+    const texts = needs(['simplelicensing_licenseText', 'expandedlicensing_additionText']);
+    assert.deepEqual([...texts.keys()].sort(), [
+      'expandedlicensing_CustomLicense.simplelicensing_licenseText',
+      'expandedlicensing_CustomLicenseAddition.expandedlicensing_additionText',
+      'expandedlicensing_ListedLicense.simplelicensing_licenseText',
+      'expandedlicensing_ListedLicenseException.expandedlicensing_additionText',
+      'simplelicensing_SimpleLicensingText.simplelicensing_licenseText',
+    ]);
+    assert.deepEqual(new Set(texts.values()), new Set([true]));
+    // The first column rolls up the expression, which one class requires,
+    // and the name, which every class leaves optional, so it has no level.
+    assert.deepEqual(new Set(needs(['simplelicensing_licenseExpression', 'name']).values()), new Set([true, false]));
+    assert.deepEqual(TAB_COLUMNS.licenses.filter((column) => column.level === undefined).map((column) => column.id), ['name', 'kind', 'usedBy']);
   });
 
   it('shows the class, the home page, the copyright text, and the comments of the license relationships of a package', () => {

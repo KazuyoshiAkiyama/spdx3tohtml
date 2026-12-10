@@ -125,7 +125,11 @@ export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
     ['concluded', 'chips', 'optional'], ['declared', 'chips', 'optional'], ['copyright', 'text', 'optional'],
     ['id', 'text', 'required'],
   ),
-  licenses: columns(['name', 'jump'], ['kind', 'text'], ['text', 'text'], ['usedBy', 'number'], ['id', 'text', 'required']),
+  // On the Licenses tab a column has a level only where every class of the
+  // tab that has its property needs it alike. The text is the license text
+  // or the addition text, which each class that has one must carry. The
+  // first column rolls up the expression and the name, whose needs differ.
+  licenses: columns(['name', 'jump'], ['kind', 'text'], ['text', 'text', 'required'], ['usedBy', 'number'], ['id', 'text', 'required']),
   relationships: columns(
     ['from', 'chips', 'required'], ['relationshipType', 'text', 'required'], ['to', 'chips', 'optional'],
     ['scope', 'text', 'optional'], ['class', 'text', 'optional'], ['comment', 'text', 'optional'], ['id', 'text', 'required'],
