@@ -39,7 +39,7 @@ Rebuild after any change under `src/`, `schema/`, or `scripts/build.mjs`: the pa
 .claude/skills/verify/doctor.sh
 ```
 
-Read-only. It checks that `dist/cli.js` exists, reports the version of `package.json`, and is not older than the sources; that Playwright can be found; and that the two fixtures exist. It prints the current HEAD beside the last-synced commit. Run it first, and again whenever a result surprises you. A stale `dist` is the usual cause of a proof that contradicts the source.
+Read-only. Run it first, and again whenever a result surprises you. A stale `dist` is the usual cause of a proof that contradicts the source.
 
 Playwright is installed outside the repository. The smoke looks at `PLAYWRIGHT_PATH`, then `~/workspace/tools/browser-test/node_modules/playwright`, then `/tmp/bt/node_modules/playwright`. To install it: `mkdir -p /tmp/bt && cd /tmp/bt && npm init -y && npm i playwright && npx playwright install chromium --only-shell`.
 
@@ -85,10 +85,6 @@ The standard of proof:
 ## Cleanup
 
 A run starts no process that outlives it, except `--serve`: stop that one by the PID you started it with, never by name. Leave `VERIFY_DIR` in place, because it is the evidence. Nothing in the repository changes during a run; `git status --short` shows the same entries before and after.
-
-## Helpers
-
-- `.claude/skills/verify/doctor.sh` is the doctor above. It takes no argument and changes nothing.
 
 ## Feature map
 
