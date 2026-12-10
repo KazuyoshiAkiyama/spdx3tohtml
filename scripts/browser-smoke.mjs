@@ -561,6 +561,113 @@ async function tablePage(page, name, shotPrefix) {
   await page.click('[data-role="page-graph"]');
 }
 
+// Opens the property card of a node and checks what the user sees of it:
+// the card lies inside the graph stage and over everything under it, the
+// legend included, a long value is cut to one line until it takes the focus,
+// and the connect handle of Edit stays over the legend.
+async function card(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="view-human"]');
+  await page.click('[data-role="zoom-fit"]');
+  await page.waitForTimeout(2000);
+  const points = await page.evaluate(() => {
+    const graph = document.querySelector('#graph');
+    const origin = graph.getBoundingClientRect();
+    return (graph.labelBoxes?.() ?? [])
+      .map((box) => ({ x: origin.left + (box.left + box.right) / 2, y: origin.top + box.top - 10 }))
+      .filter((point) => graph.contains(document.elementFromPoint(point.x, point.y)));
+  });
+  const popup = page.locator('[data-role="graph-popup"]');
+  let clipped = null;
+  for (const point of points.slice(0, 20)) {
+    await page.mouse.click(point.x, point.y);
+    await page.waitForTimeout(300);
+    if ((await popup.count()) === 0) continue;
+    clipped = await popup.evaluate((element) => {
+      const values = [...element.querySelectorAll('dd')];
+      const at = values.findIndex((value) => value.scrollWidth > value.clientWidth);
+      return at < 0 ? null : at;
+    });
+    if (clipped !== null) break;
+  }
+  if ((await popup.count()) === 0) {
+    fail('no click on a node opened its property card');
+    return;
+  }
+  // A short window leaves the stage lower than the card, so the card has to scroll.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size.width, height: 420 });
+  await page.waitForTimeout(300);
+  const facts = await page.evaluate(() => {
+    const popup = document.querySelector('[data-role="graph-popup"]');
+    const box = popup.getBoundingClientRect();
+    const stage = document.querySelector('.graph-stage').getBoundingClientRect();
+    const legend = document.querySelector('.legend-host').getBoundingClientRect();
+    const onTop = (x, y) => popup.contains(document.elementFromPoint(x, y));
+    const shared = {
+      left: Math.max(box.left, legend.left),
+      right: Math.min(box.right, legend.right),
+      top: Math.max(box.top, legend.top),
+      bottom: Math.min(box.bottom, legend.bottom),
+    };
+    const overLegend = shared.left < shared.right && shared.top < shared.bottom;
+    return {
+      inside: box.top >= stage.top && box.bottom <= stage.bottom && box.left >= stage.left && box.right <= stage.right,
+      scrolls: popup.scrollHeight > popup.clientHeight,
+      onTop: onTop(box.left + box.width / 2, box.top + box.height / 2) && onTop(box.left + 4, box.top + 4) && onTop(box.right - 4, box.bottom - 4),
+      overLegend,
+      aboveLegend: !overLegend || onTop((shared.left + shared.right) / 2, (shared.top + shared.bottom) / 2),
+      titleInk: getComputedStyle(popup.querySelector('[data-role="popup-title"]')).color === getComputedStyle(popup).color,
+    };
+  });
+  console.log(name, 'card:', JSON.stringify({ clipped, ...facts }));
+  await page.screenshot({ path: `${shotPrefix}-${name}-card.png` });
+  await page.setViewportSize(size);
+  if (!facts.inside) fail('the property card runs outside the graph stage');
+  if (!facts.scrolls) fail('the property card does not scroll in a stage lower than its content');
+  if (!facts.onTop) fail('the graph covers the property card');
+  if (!facts.aboveLegend) fail('the legend covers the property card');
+  if (!facts.titleInk) fail('the title of the property card is not in the ink color of the card');
+  if (clipped === null) fail('no property card held a value longer than its line');
+  else {
+    const value = popup.locator('dd').nth(clipped);
+    const lineOf = () => value.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      ellipsis: getComputedStyle(element).textOverflow === 'ellipsis',
+    }));
+    const resting = await lineOf();
+    await value.focus();
+    const focused = await lineOf();
+    console.log(name, 'card value:', JSON.stringify({ resting, focused }));
+    if (!resting.ellipsis) fail('a long value of the property card is cut without an ellipsis');
+    if (focused.height <= resting.height) fail('a long value of the property card did not open to its full text on focus');
+  }
+  await page.click('[data-role="mode-edit"]');
+  // On a narrow screen the card stays open in Edit, over the handle.
+  if ((await popup.count()) > 0) await page.click('[data-role="popup-close"]');
+  const handle = page.locator('[data-role="connect-handle"]');
+  if (!(await handle.isVisible())) fail('the selected node shows no connect handle in Edit');
+  else {
+    // The handle follows its node, so the check moves it over the legend and back.
+    const reached = await handle.evaluate((element) => {
+      const legend = document.querySelector('.legend-host').getBoundingClientRect();
+      const stage = element.offsetParent.getBoundingClientRect();
+      const { left, top } = element.style;
+      element.style.left = `${legend.left - stage.left + 4}px`;
+      element.style.top = `${legend.top - stage.top + 4}px`;
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      element.style.left = left;
+      element.style.top = top;
+      return hit === element;
+    });
+    console.log(name, 'connect handle over the legend:', reached);
+    if (!reached) fail('the legend covers the connect handle');
+  }
+  await page.click('[data-role="mode-view"]');
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -598,6 +705,7 @@ for (const view of [
   await page.screenshot({ path: `${shotPrefix}-${view.name}.png` });
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
+  await card(page, view.name, shotPrefix);
   if (interact && view.name === 'desktop') {
     // A fresh page, so that the selection of the table checks is gone.
     await page.reload();
