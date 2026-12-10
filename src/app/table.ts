@@ -27,6 +27,9 @@ export interface GridHandlers<R extends GridRow> {
   // column, which takes the focus back when the filter closes.
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
   cell(row: R, column: string): Node;
+  // A double click on a cell. The holder is the grid's own cell element,
+  // which an editor may fill in place of what the cell shows.
+  edit(row: R, column: string, holder: HTMLElement): void;
 }
 
 export interface GridModel<R extends GridRow> {
@@ -244,6 +247,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
           const row = rowOf(cell.getRow());
           return row ? handlers.cell(row, column.id) : '';
         },
+        cellDblClick(_event: Event, cell: TabulatorCell) {
+          const row = rowOf(cell.getRow());
+          if (row) handlers.edit(row, column.id, cell.getElement());
+        },
         headerClick() {
           handlers.sort(column.id);
         },
@@ -362,6 +369,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: re
         const cell = owner.createElement('td');
         cell.dataset['column'] = column.id;
         cell.append(handlers.cell(row, column.id));
+        cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
         element.append(cell);
       }
       wireRow(element, () => row, handlers);

@@ -3,12 +3,13 @@ import { assignRelationships, createElement, createRelationship, deleteImpact, E
 import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
+import { cellEditor } from '../model/cell-edit.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
-import { activeColumns, columnFacets, documentPanel, filterRows, packageIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, documentPanel, filterRows, packageIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -431,9 +432,11 @@ export function mount(options: MountOptions): Mounted {
   function tableModel(): TablePageModel {
     const scope = scopeAt();
     const scopeObj = scope === null ? undefined : graphOf(state.doc)[scope];
+    const held = state.doc;
     const shared = {
       lang: state.lang,
       tab: state.tab,
+      editor: (source: CellSource) => cellEditor(held, source),
       counts: tabCounts(state.doc, scope),
       selected: state.selected,
       scope: scopeObj ? nodeLabel(scopeObj) : null,
@@ -919,6 +922,30 @@ export function mount(options: MountOptions): Mounted {
     noteDirty();
   }
 
+  // The one path of a property edit, from the inspector and from a table
+  // cell: one history step, and every pane drawn from the new document.
+  function setValue(index: number, key: string, value: Json): void {
+    if (!allowEdit()) {
+      inspectorKey = null;
+      render();
+      return;
+    }
+    edited(setProperty(state.doc, index, key, value));
+    render();
+  }
+
+  function identifierTaken(index: number, id: string): boolean {
+    return (documentIndex(state.doc).byId.get(id) ?? []).some((position) => position !== index);
+  }
+
+  function focusField(key: string): void {
+    const fields = shell?.inspector.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key]') ?? [];
+    const field = [...fields].find((entry) => entry.dataset['key'] === key);
+    if (!field) return;
+    field.focus();
+    if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ block: 'nearest' });
+  }
+
   function renderGraph(api: ShellHandle, center: number | null): void {
     const current = state.lang;
     if (state.depthAuto) {
@@ -990,14 +1017,7 @@ export function mount(options: MountOptions): Mounted {
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: state.mode };
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, state.mode === 'edit', {
       set(key, value) {
-        if (state.selected === null) return;
-        if (!allowEdit()) {
-          inspectorKey = null;
-          render();
-          return;
-        }
-        edited(setProperty(state.doc, state.selected, key, value));
-        render();
+        if (state.selected !== null) setValue(state.selected, key, value);
       },
       removeKey(key) {
         if (state.selected === null) return;
@@ -1075,6 +1095,17 @@ export function mount(options: MountOptions): Mounted {
       showInGraph(index) {
         select(index);
         showInGraph();
+      },
+      canEdit: allowEdit,
+      edit(source, value) {
+        // An identifier keeps the guard of the inspector: not empty, and not
+        // one that another object carries.
+        if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return;
+        setValue(source.index, source.key, value);
+      },
+      inspect(source) {
+        select(source.index);
+        focusField(source.key);
       },
     });
     elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {

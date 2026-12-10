@@ -1,5 +1,7 @@
 import type { Lang } from '../html/page.ts';
-import { activeColumns, cellText, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, type Cell, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import type { CellEditor, CellValue } from '../model/cell-edit.ts';
+import { activeColumns, cellSource, cellText, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, type Cell, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
@@ -67,6 +69,8 @@ const NARROW_FIRST = 150;
 const FILTER_WIDTH = 288;
 // The most values a filter lists. The text input narrows a longer list.
 const FACET_LIMIT = 300;
+// The longest time between the two clicks of a double click.
+const DOUBLE_CLICK = 600;
 
 export interface TablePageModel {
   lang: Lang;
@@ -81,6 +85,8 @@ export interface TablePageModel {
   // The distinct values of a column among the rows that the search and the
   // filters of the other columns leave.
   facets(column: ColumnId): readonly Facet[];
+  // How the property behind a cell is edited, as the document holds it now.
+  editor(source: CellSource): CellEditor;
   sort: TableSort | null;
   selected: number | null;
   // The name of the package that is the scope.
@@ -102,6 +108,12 @@ export interface TablePageHandlers {
   scope(index: number): void;
   clearScope(): void;
   showInGraph(index: number): void;
+  // False while the page is in View. The page then shows its notice.
+  canEdit(): boolean;
+  // Sets the property behind a cell.
+  edit(source: CellSource, value: CellValue): void;
+  // Selects the element and puts the focus in the inspector field of the property.
+  inspect(source: CellSource): void;
 }
 
 export interface TablePage {
@@ -237,6 +249,15 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     }
     const close = action(owner, 'cell-popup-close', text(lang, 'close'), () => dismiss());
     popup.append(title, name, list, close);
+    // The first click of a double click opens the popup, and the popup may
+    // then lie under the pointer and take the double click from the cell.
+    const opened = Date.now();
+    popup.addEventListener('dblclick', () => {
+      const source = cellSource(cell);
+      if (!source || Date.now() - opened > DOUBLE_CLICK) return;
+      dismiss();
+      handlers.inspect(source);
+    });
     float(popup, owner.activeElement);
     close.focus();
   }
@@ -352,6 +373,28 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     contains.focus();
   }
 
+  // A double click on a cell. A single-valued property opens its editor in
+  // the cell, and any other property is edited in the inspector.
+  function editCell(row: Row, column: ColumnId, holder: HTMLElement): void {
+    if (!model || holder.classList.contains('cell-editing')) return;
+    const label = text(model.lang, 'editCell', { column: text(model.lang, COLUMN_LABEL[column]) });
+    const source = cellSource(row.cells[column]);
+    if (!source) return;
+    const editor = model.editor(source);
+    dismiss();
+    if (editor.kind === 'inspector') {
+      handlers.inspect(source);
+      return;
+    }
+    if (!handlers.canEdit()) return;
+    // A click on a chip selects the element it names, so the row is selected again.
+    if (model.selected !== source.index) handlers.select(source.index);
+    openCellEditor(holder, editor, {
+      label,
+      commit: (value) => handlers.edit(source, value),
+    });
+  }
+
   const tabButtons = TAB_IDS.map((id) => {
     const tab = action(owner, 'tab', '', () => handlers.tab(id), 'tab');
     tab.setAttribute('role', 'tab');
@@ -433,6 +476,9 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       menu: openMenu,
       filter(column, at, anchor) {
         if (isColumn(tab, column)) openFilter(column, at, anchor);
+      },
+      edit(row, column, holder) {
+        if (isColumn(tab, column)) editCell(row, column, holder);
       },
       cell(row, column) {
         if (!isColumn(tab, column)) return owner.createTextNode('');

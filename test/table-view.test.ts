@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture } from './fixture.ts';
@@ -45,7 +45,7 @@ function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   document.body.append(root);
   const seen: GraphElements[] = [];
   let attached = 0;
-  mount({
+  const mounted = mount({
     root,
     document: parseDocument(source),
     parts: { title: 'spdx3tohtml', css: '', js: '' },
@@ -98,7 +98,7 @@ function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   };
   const page = (): string | null => find('.shell').getAttribute('data-page');
   const drawn = (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort();
-  return { document, root, seen, find, fire, click, tab, rows, row, cell, names, counts, inspected, search, page, drawn, attached: () => attached };
+  return { document, root, mounted, seen, find, fire, click, tab, rows, row, cell, names, counts, inspected, search, page, drawn, attached: () => attached };
 }
 
 describe('table page', () => {
@@ -454,5 +454,160 @@ describe('column filters', () => {
     assert.deepEqual(names(), ['a.tar']);
     tab('packages');
     assert.deepEqual(names(), ['libfoo', 'libbar']);
+  });
+});
+
+describe('editing a cell in place', () => {
+  const EDITABLE = JSON.stringify({
+    '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+    '@graph': [
+      { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+      { type: 'Person', spdxId: 'urn:bob', name: 'Bob' },
+      { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware', software_packageVersion: '1.0', suppliedBy: 'urn:ann', originatedBy: ['urn:ann'], software_primaryPurpose: 'firmware', verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }] },
+      { type: 'software_File', spdxId: 'urn:file', name: 'boot.bin', software_copyrightText: 'one\ntwo' },
+      rel('urn:r1', 'urn:fw', 'contains', ['urn:file']),
+    ],
+  });
+  const edit = () => open(EDITABLE, { mode: 'edit' });
+  type Page = ReturnType<typeof open>;
+  const stored = (page: Page, at: number, key: string): unknown => graphOf(page.mounted.getDocument())[at]?.[key];
+  const editorIn = (holder: HTMLElement): HTMLInputElement | null => holder.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
+  // A browser sends the click of a double click before it.
+  const begin = (page: Page, name: string, column: string): HTMLInputElement => {
+    page.fire(page.cell(name, column), 'click');
+    page.fire(page.cell(name, column), 'dblclick');
+    const input = editorIn(page.cell(name, column));
+    assert.ok(input, `${name}.${column} has no editor`);
+    return input;
+  };
+  const undoDisabled = (page: Page): boolean => page.find<HTMLButtonElement>('button[data-role="undo"]').disabled;
+
+  it('opens an editor with the stored value on a double click and commits on Enter as one history step', () => {
+    const page = edit();
+    const input = begin(page, 'firmware', 'version');
+    assert.equal(input.value, '1.0');
+    assert.equal(input.getAttribute('aria-label'), 'Edit: Version');
+    input.value = '2.0';
+    page.fire(input, 'keydown', 'Enter');
+    assert.equal(stored(page, 2, 'software_packageVersion'), '2.0');
+    assert.equal(page.cell('firmware', 'version').textContent, '2.0');
+    assert.equal(page.inspected(), 'firmware');
+    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]').value, '2.0');
+    page.click('button[data-role="undo"]');
+    assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
+    assert.equal(undoDisabled(page), true);
+  });
+
+  it('commits when the editor loses the focus, and refreshes the validation', () => {
+    const page = edit();
+    const input = begin(page, 'firmware', 'purpose');
+    input.value = 'not-a-purpose';
+    page.fire(input, 'blur');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'not-a-purpose');
+    assert.ok([...page.root.querySelectorAll('#validation [data-role="issue"]')].some((issue) => issue.textContent?.includes('software_primaryPurpose')));
+  });
+
+  it('cancels on Escape, and commits nothing for an unchanged value', () => {
+    const page = edit();
+    const cancelled = begin(page, 'firmware', 'version');
+    cancelled.value = '9.9';
+    page.fire(cancelled, 'keydown', 'Escape');
+    assert.equal(editorIn(page.cell('firmware', 'version')), null);
+    assert.equal(page.cell('firmware', 'version').textContent, '1.0');
+    const same = begin(page, 'firmware', 'version');
+    page.fire(same, 'keydown', 'Enter');
+    assert.equal(page.cell('firmware', 'version').textContent, '1.0');
+    assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
+    assert.equal(undoDisabled(page), true);
+  });
+
+  it('adds a property that the element lacks', () => {
+    const page = edit();
+    page.tab('files');
+    const input = begin(page, 'boot.bin', 'contentType');
+    assert.equal(input.value, '');
+    input.value = 'application/octet-stream';
+    page.fire(input, 'keydown', 'Enter');
+    assert.equal(stored(page, 3, 'contentType'), 'application/octet-stream');
+  });
+
+  it('edits a single reference as its identifier', () => {
+    const page = edit();
+    const input = begin(page, 'firmware', 'supplier');
+    assert.equal(input.value, 'urn:ann');
+    input.value = 'urn:bob';
+    page.fire(input, 'keydown', 'Enter');
+    assert.equal(stored(page, 2, 'suppliedBy'), 'urn:bob');
+    assert.equal(page.cell('firmware', 'supplier').textContent, 'Bob');
+  });
+
+  it('keeps an identifier that would be empty or that another object carries', () => {
+    const page = edit();
+    for (const refused of ['', 'urn:ann']) {
+      const input = begin(page, 'firmware', 'id');
+      input.value = refused;
+      page.fire(input, 'keydown', 'Enter');
+      assert.equal(stored(page, 2, 'spdxId'), 'urn:fw');
+      assert.equal(page.cell('firmware', 'id').textContent, 'urn:fw');
+    }
+    assert.equal(undoDisabled(page), true);
+  });
+
+  it('selects the row and leaves a list, an overflow cell, and a text of several lines to the inspector', () => {
+    const page = edit();
+    page.fire(page.cell('firmware', 'originator'), 'dblclick');
+    assert.equal(editorIn(page.cell('firmware', 'originator')), null);
+    assert.equal(page.row('firmware').getAttribute('aria-selected'), 'true');
+    assert.ok(page.root.querySelector('#inspector textarea[data-key="originatedBy"]'));
+    page.tab('files');
+    page.fire(page.cell('boot.bin', 'copyright'), 'dblclick');
+    assert.equal(editorIn(page.cell('boot.bin', 'copyright')), null);
+    assert.equal(page.inspected(), 'boot.bin');
+  });
+
+  it('takes the double click that the popup of an overflow cell received', () => {
+    const page = edit();
+    page.click('td[data-column="hashes"] button[data-role="cell-overflow"]');
+    page.fire(page.find('[data-role="cell-popup"]'), 'dblclick');
+    assert.equal(page.root.querySelectorAll('[data-role="cell-popup"]').length, 0);
+    assert.equal(page.row('firmware').getAttribute('aria-selected'), 'true');
+    assert.ok(page.root.querySelector('#inspector textarea[data-key="verifiedUsing"]'));
+  });
+
+  it('selects the row again when a chip of the cell took the clicks', () => {
+    const page = edit();
+    page.click('td[data-column="supplier"] button[data-role="chip"]');
+    assert.equal(page.inspected(), 'Ann');
+    page.fire(page.cell('firmware', 'supplier'), 'dblclick');
+    assert.ok(editorIn(page.cell('firmware', 'supplier')));
+    assert.equal(page.inspected(), 'firmware');
+  });
+
+  it('opens no editor for a derived cell, for the package name, and for the row menu', () => {
+    const page = edit();
+    for (const column of ['files', 'dependencies', 'declared', 'notice', 'name']) {
+      page.fire(page.cell('firmware', column), 'dblclick');
+      assert.equal(editorIn(page.cell('firmware', column)), null, column);
+    }
+    const menu = page.row('firmware').querySelector<HTMLElement>('td.menu-cell');
+    assert.ok(menu);
+    page.fire(menu, 'dblclick');
+    assert.equal(page.root.querySelector('input[data-role="cell-editor"]'), null);
+    assert.equal(page.page(), 'table');
+  });
+
+  it('only selects the row on a single click', () => {
+    const page = edit();
+    page.fire(page.row('firmware'), 'click');
+    assert.equal(page.row('firmware').getAttribute('aria-selected'), 'true');
+    assert.equal(page.root.querySelector('input[data-role="cell-editor"]'), null);
+  });
+
+  it('opens no editor in View and shows the notice', () => {
+    const page = open(EDITABLE);
+    page.fire(page.cell('firmware', 'version'), 'dblclick');
+    assert.equal(editorIn(page.cell('firmware', 'version')), null);
+    assert.equal(page.find('[data-role="view-notice"]').hidden, false);
+    assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
   });
 });

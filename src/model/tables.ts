@@ -20,12 +20,25 @@ export interface Chip {
   label: string;
 }
 
+// The property that a cell shows as the element stores it. A cell that is
+// derived from several properties or from other elements has no source, and
+// it is not edited in place.
+export interface CellSource {
+  // The position of the element in @graph.
+  index: number;
+  key: string;
+}
+
 export type Cell =
-  | { kind: 'text'; text: string }
-  | { kind: 'number'; value: number }
-  | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean }
-  | { kind: 'overflow'; first: string; values: readonly string[] }
+  | { kind: 'text'; text: string; source?: CellSource }
+  | { kind: 'number'; value: number; source?: CellSource }
+  | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
+  | { kind: 'overflow'; first: string; values: readonly string[]; source?: CellSource }
   | { kind: 'jump'; text: string };
+
+export function cellSource(cell: Cell | undefined): CellSource | undefined {
+  return cell === undefined || cell.kind === 'jump' ? undefined : cell.source;
+}
 
 export type CellKind = Cell['kind'];
 
@@ -312,21 +325,23 @@ function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, 
       return fileCells(index, facts, obj, at);
     case 'licenses':
       return {
-        name: text(displayName(obj)),
+        name: text(displayName(obj), { index: at, key: str(obj, 'simplelicensing_licenseExpression') !== '' ? 'simplelicensing_licenseExpression' : 'name' }),
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
         usedBy: { kind: 'number', value: facts.licenseUsers.get(at) ?? 0 },
-        id: text(elementId(obj) ?? ''),
+        id: identifier(obj, at),
       };
-    case 'other':
+    case 'other': {
+      const summary = SUMMARY_KEYS.find((key) => str(obj, key) !== '');
       return {
-        name: text(nodeLabel(obj)),
+        name: text(nodeLabel(obj), { index: at, key: 'name' }),
         type: text(primaryType(obj)),
-        purpose: purpose(obj),
+        purpose: purpose(obj, at),
         profile: text(profileTitle(classAssignment(primaryType(obj))?.profile)),
-        summary: text(firstString(obj, ['summary', 'statement', 'description', 'comment'])),
-        id: text(elementId(obj) ?? ''),
+        summary: summary === undefined ? text('') : property(obj, at, summary),
+        id: identifier(obj, at),
       };
+    }
     default: {
       const exhaustive: never = tab;
       return exhaustive;
@@ -334,27 +349,31 @@ function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, 
   }
 }
 
-function text(value: string): Cell {
-  return { kind: 'text', text: value };
+function text(value: string, source?: CellSource): Cell {
+  return source ? { kind: 'text', text: value, source } : { kind: 'text', text: value };
 }
+
+// The cell of one string property.
+function property(obj: JsonObject, at: number, key: string, shown: (value: string) => string = (value) => value): Cell {
+  return text(shown(str(obj, key)), { index: at, key });
+}
+
+function identifier(obj: JsonObject, at: number): Cell {
+  const key = ['spdxId', '@id'].find((name) => typeof obj[name] === 'string');
+  return text(elementId(obj) ?? '', key === undefined ? undefined : { index: at, key });
+}
+
+const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
 
 function str(obj: JsonObject, key: string): string {
   const value = obj[key];
   return typeof value === 'string' ? value : '';
 }
 
-function firstString(obj: JsonObject, keys: readonly string[]): string {
-  for (const key of keys) {
-    const value = str(obj, key);
-    if (value !== '') return value;
-  }
-  return '';
-}
-
 // The primary purpose of a software artifact, such as install, archive, or
 // library. An element of another class has none, and its cell is empty.
-function purpose(obj: JsonObject): Cell {
-  return text(str(obj, 'software_primaryPurpose'));
+function purpose(obj: JsonObject, at: number): Cell {
+  return property(obj, at, 'software_primaryPurpose');
 }
 
 function displayName(obj: JsonObject): string {
@@ -369,8 +388,14 @@ function chipFor(index: DocumentIndex, id: string): Chip {
   return { index: at, id, label: displayName(obj) };
 }
 
-function chips(index: DocumentIndex, ids: readonly string[]): Cell {
-  return { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(index, id)), unowned: false };
+function chips(index: DocumentIndex, ids: readonly string[], source?: CellSource): Cell {
+  const cell: Cell = { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(index, id)), unowned: false };
+  return source ? { ...cell, source } : cell;
+}
+
+// The cell of one property that names elements.
+function references(index: DocumentIndex, obj: JsonObject, at: number, key: string): Cell {
+  return chips(index, refIds(obj[key]), { index: at, key });
 }
 
 function chipsAt(index: DocumentIndex, positions: readonly number[]): Chip[] {
@@ -382,7 +407,7 @@ function chipsAt(index: DocumentIndex, positions: readonly number[]): Chip[] {
 
 const HASH_SHOWN = 12;
 
-function hashes(obj: JsonObject): Cell {
+function hashes(obj: JsonObject, at: number): Cell {
   const value = obj['verifiedUsing'];
   const values: string[] = [];
   let brief = '';
@@ -395,7 +420,7 @@ function hashes(obj: JsonObject): Cell {
     if (values.length === 0) brief = `${lead}${hash.length > HASH_SHOWN ? `${hash.slice(0, HASH_SHOWN)}…` : hash}`;
     values.push(`${lead}${hash}`);
   }
-  return { kind: 'overflow', first: brief, values };
+  return { kind: 'overflow', first: brief, values, source: { index: at, key: 'verifiedUsing' } };
 }
 
 function strings(value: Json | undefined): string[] {
@@ -433,21 +458,21 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
   const purl = new Set([...strings(obj['software_packageUrl']), ...identifiers(obj, ['packageUrl'])]);
   return {
     name: { kind: 'jump', text: nodeLabel(obj) },
-    purpose: purpose(obj),
-    version: text(str(obj, 'software_packageVersion')),
-    supplier: chips(index, refIds(obj['suppliedBy'])),
-    originator: chips(index, refIds(obj['originatedBy'])),
+    purpose: purpose(obj, at),
+    version: property(obj, at, 'software_packageVersion'),
+    supplier: references(index, obj, at, 'suppliedBy'),
+    originator: references(index, obj, at, 'originatedBy'),
     declared: chips(index, facts.declared.get(at) ?? []),
     concluded: chips(index, facts.concluded.get(at) ?? []),
     purl: text([...purl].join(', ')),
     cpe: text(identifiers(obj, ['cpe22', 'cpe23']).join(', ')),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
-    download: text(str(obj, 'software_downloadLocation')),
-    hashes: hashes(obj),
+    download: property(obj, at, 'software_downloadLocation'),
+    hashes: hashes(obj, at),
     files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
     dependencies: { kind: 'chips', chips: chipsAt(index, depends), unowned: false },
-    id: text(elementId(obj) ?? ''),
+    id: identifier(obj, at),
   };
 }
 
@@ -459,17 +484,17 @@ function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at:
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
   const owners = facts.owners.get(at) ?? [];
   return {
-    name: text(nodeLabel(obj)),
+    name: text(nodeLabel(obj), { index: at, key: 'name' }),
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
-    purpose: purpose(obj),
+    purpose: purpose(obj, at),
     package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },
-    fromFile: chips(index, refIds(obj['software_snippetFromFile'])),
-    contentType: text(str(obj, 'contentType')),
-    hashes: hashes(obj),
+    fromFile: references(index, obj, at, 'software_snippetFromFile'),
+    contentType: property(obj, at, 'contentType'),
+    hashes: hashes(obj, at),
     concluded: chips(index, facts.concluded.get(at) ?? []),
     declared: chips(index, facts.declared.get(at) ?? []),
-    copyright: text(firstLine(str(obj, 'software_copyrightText'))),
-    id: text(elementId(obj) ?? ''),
+    copyright: property(obj, at, 'software_copyrightText', firstLine),
+    id: identifier(obj, at),
   };
 }
 
@@ -480,11 +505,11 @@ function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, wit
     return end !== undefined && within !== null && within.has(end);
   };
   const shared = {
-    relationshipType: text(str(obj, 'relationshipType')),
-    scope: text(str(obj, 'scope')),
+    relationshipType: property(obj, at, 'relationshipType'),
+    scope: property(obj, at, 'scope'),
     class: text(primaryType(obj)),
-    comment: text(firstLine(str(obj, 'comment'))),
-    id: text(elementId(obj) ?? ''),
+    comment: property(obj, at, 'comment', firstLine),
+    id: identifier(obj, at),
   };
   const rows: Row[] = [];
   const sources: (string | undefined)[] = ends.from.length > 0 ? ends.from : [undefined];
@@ -495,7 +520,11 @@ function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, wit
       rows.push({
         key: `${at}:${fromAt}:${toAt}`,
         index: at,
-        cells: { ...shared, from: chips(index, from === undefined ? [] : [from]), to: chips(index, to === undefined ? [] : [to]) },
+        cells: {
+          ...shared,
+          from: chips(index, from === undefined ? [] : [from], { index: at, key: 'from' }),
+          to: chips(index, to === undefined ? [] : [to], { index: at, key: 'to' }),
+        },
         marked: false,
       });
     });
