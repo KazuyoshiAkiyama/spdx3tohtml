@@ -22,6 +22,7 @@ const lang = ref<'en' | 'ja'>(props.initialLang);
 const mode = ref<InteractionMode>(props.initialMode);
 const page = ref<PageName>(props.initialPage);
 const notice = ref(false);
+const saveNotice = ref('');
 const menuOpen = ref(false);
 const counts = ref('');
 const backHidden = ref(true);
@@ -219,6 +220,7 @@ function patch(next: ShellPatch): void {
   canvas.value = next.canvas;
   unsaved.value = next.unsaved;
   notice.value = next.notice;
+  saveNotice.value = next.saveNotice;
   mode.value = next.mode;
   page.value = next.page;
   layout.value = next.layout;
@@ -383,6 +385,10 @@ onMounted(() => {
     <div class="view-notice" data-role="view-notice" :hidden="!notice">
       <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
       <button type="button" class="primary" data-role="notice-edit" @click="chooseMode('edit')">{{ t('switchToEdit') }}</button>
+    </div>
+    <div class="view-notice save-notice" data-role="save-notice" role="status" :hidden="saveNotice === ''">
+      <p data-role="save-notice-text">{{ saveNotice }}</p>
+      <button type="button" class="action" data-role="save-notice-close" @click="props.bus.dismissSaveNotice()">{{ t('close') }}</button>
     </div>
     <Island ref="dialogIsland" class="dialog-host" />
   </div>

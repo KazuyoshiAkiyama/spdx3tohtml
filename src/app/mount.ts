@@ -11,6 +11,7 @@ import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel
 import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
+import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
@@ -28,6 +29,7 @@ import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
+import { TOOL_VERSION } from './version.ts';
 import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
@@ -87,6 +89,9 @@ interface PageState {
   mode: InteractionMode;
   page: PageName;
   notice: boolean;
+  // The last save wrote an edited document with a new identity. The notice
+  // of it stays until it is closed or the document is edited again.
+  stamped: { id: string; verified: boolean } | null;
   unsaved: boolean;
   graphFailed: boolean;
 }
@@ -114,6 +119,8 @@ export interface MountOptions {
   // What Save as needs of the browser: the save picker, the location of
   // the page, and a new tab. The window gives what is left out.
   host?: Partial<SaveHost>;
+  // The time of a save, which an edited document records. A test fixes it.
+  now?: () => Date;
   searchDelay?: number;
   attachGraph: GraphAttach;
 }
@@ -159,6 +166,7 @@ export function mount(options: MountOptions): Mounted {
     mode: options.mode ?? 'view',
     page: options.page ?? 'table',
     notice: false,
+    stamped: null,
     unsaved: false,
     graphFailed: false,
   };
@@ -482,15 +490,31 @@ export function mount(options: MountOptions): Mounted {
     noteDirty();
   }
 
-  // The page as one HTML file with the document as it is now.
-  function pageHtml(): string {
+  // The document as a save writes it. One that was edited is written with a
+  // new identity: see stampEdited. The document of the page stays as it is,
+  // and one that is the document that was read is written byte for byte.
+  function written(): { json: string; stamp: Stamp | null } {
+    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: TOOL_VERSION });
+    return { json: serializeDocument(stamp?.document ?? state.doc), stamp };
+  }
+
+  // The page as one HTML file around a document.
+  function pageHtml(documentJson: string): string {
     return renderPage({
       title: options.parts.title,
       css: options.parts.css,
       js: options.parts.js,
-      documentJson: serializeDocument(state.doc),
+      documentJson,
       lang: state.lang,
     });
+  }
+
+  // Takes the saved document as the one that is saved, and says so when it
+  // was written with a new identity.
+  function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
+    rememberSave(saved);
+    state.stamped = stamp ? { id: stamp.documentId, verified: stamp.verified } : null;
+    render();
   }
 
   // Save as: the person chooses a file each time, and the page is written
@@ -500,9 +524,10 @@ export function mount(options: MountOptions): Mounted {
   async function saveAs(): Promise<void> {
     const owner = options.root.ownerDocument;
     const held = state.doc;
-    const html = pageHtml();
+    const { json, stamp } = written();
+    const html = pageHtml(json);
     const current = locationFileName(host.location.pathname);
-    const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), held !== options.document)}.html`;
+    const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), !sameDocument(options.document, held))}.html`;
     let saved = name;
     let picked = false;
     if (host.pick) {
@@ -516,8 +541,7 @@ export function mount(options: MountOptions): Mounted {
         download(owner, name, html, 'text/html');
       }
     } else download(owner, name, html, 'text/html');
-    rememberSave(held);
-    render();
+    noteSaved(held, stamp);
     // A download never replaces the open file, so only a picked file can be
     // the one that the page was opened from.
     const same = picked && saved === current;
@@ -883,6 +907,10 @@ export function mount(options: MountOptions): Mounted {
     if (bulk instanceof HTMLButtonElement) bulk.disabled = state.picked.length === 0;
     const banner = options.root.querySelector('[data-role="view-notice"]');
     if (banner instanceof HTMLElement) banner.hidden = !state.notice;
+    const saveNotice = options.root.querySelector('[data-role="save-notice"]');
+    if (saveNotice instanceof HTMLElement) saveNotice.hidden = state.stamped === null;
+    writeText('[data-role="save-notice-text"]', stampedText());
+    writeText('button[data-role="save-notice-close"]', text(current, 'close'));
     const unsaved = options.root.querySelector('[data-role="unsaved"]');
     if (unsaved instanceof HTMLElement) unsaved.hidden = !state.unsaved;
     const shellEl = options.root.querySelector('.shell');
@@ -926,6 +954,7 @@ export function mount(options: MountOptions): Mounted {
       canvas: state.canvas,
       unsaved: state.unsaved,
       notice: state.notice,
+      saveNotice: stampedText(),
       mode: state.mode,
       page: state.page,
       layout: state.layout,
@@ -966,6 +995,12 @@ export function mount(options: MountOptions): Mounted {
       }
       graph = null;
     }
+  }
+
+  function stampedText(): string {
+    const stamped = state.stamped;
+    if (!stamped) return '';
+    return `${text(state.lang, 'savedStamped', { tool: TOOL_NAME, id: stamped.id })}${stamped.verified ? ` ${text(state.lang, 'savedVerification')}` : ''}`;
   }
 
   function relatableId(index: number): string | undefined {
@@ -1054,6 +1089,7 @@ export function mount(options: MountOptions): Mounted {
     if (next !== state.doc) record();
     state.doc = next;
     state.report = null;
+    state.stamped = null;
     noteDirty();
   }
 
@@ -1398,14 +1434,14 @@ export function mount(options: MountOptions): Mounted {
       if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
     },
     saveJson() {
-      download(doc, `${fileStem(options.parts.title)}.json`, serializeDocument(state.doc), 'application/ld+json');
-      rememberSave();
-      render();
+      const { json, stamp } = written();
+      download(doc, `${fileStem(options.parts.title)}.json`, json, 'application/ld+json');
+      noteSaved(state.doc, stamp);
     },
     saveHtml() {
-      download(doc, `${fileStem(options.parts.title)}.html`, pageHtml(), 'text/html');
-      rememberSave();
-      render();
+      const { json, stamp } = written();
+      download(doc, `${fileStem(options.parts.title)}.html`, pageHtml(json), 'text/html');
+      noteSaved(state.doc, stamp);
     },
     saveAs() {
       void saveAs();
@@ -1463,6 +1499,10 @@ export function mount(options: MountOptions): Mounted {
     },
     noticeEdit() {
       bus.mode('edit');
+    },
+    dismissSaveNotice() {
+      state.stamped = null;
+      render();
     },
   };
 

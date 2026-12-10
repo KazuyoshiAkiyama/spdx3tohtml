@@ -6,8 +6,10 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [
-    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'sample', rootElement: ['urn:p'] },
-    { type: 'software_Package', spdxId: 'urn:p', name: 'pkg', software_packageVersion: '1.0' },
+    { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
+    { type: 'Person', spdxId: 'urn:ann', creationInfo: '_:info', name: 'Ann' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', name: 'sample', rootElement: ['urn:p'], verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'cd' }] },
+    { type: 'software_Package', spdxId: 'urn:p', creationInfo: '_:info', name: 'pkg', software_packageVersion: '1.0', verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }] },
   ],
 });
 
@@ -49,6 +51,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     searchDelay: 0,
     confirm: () => false,
     host,
+    now: () => new Date('2027-01-02T03:04:05.000Z'),
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {
@@ -95,6 +98,13 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   return { root, view, mounted, find, click, key, edit, unload, settle, dialog, picks, opened, reloads: () => reloads };
 }
 
+// The document that a saved page holds.
+function embedded(html: string | null | undefined): { '@graph': Record<string, unknown>[] } {
+  const found = /<script [^>]*id="spdx-data"[^>]*>([\s\S]*?)<\/script>/.exec(html ?? '');
+  assert.ok(found);
+  return JSON.parse(found[1] ?? '');
+}
+
 // The names of the files that the fallback downloads, read from the anchor
 // that the page clicks.
 function downloads(owner: Document): { names: string[]; restore(): void } {
@@ -106,6 +116,126 @@ function downloads(owner: Document): { names: string[]; restore(): void } {
   };
   return { names, restore: () => { proto.click = original; } };
 }
+
+describe('saving an edited document', () => {
+  const byId = (graph: Record<string, unknown>[], id: string): Record<string, unknown> | undefined => graph.find((obj) => obj['spdxId'] === id || obj['@id'] === id);
+
+  it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
+    const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);
+    const notice = find('[data-role="save-notice"]');
+    click('header button[data-role="save-as"]');
+    await settle();
+    dialog.close();
+    assert.equal(JSON.stringify(embedded(picks[0]?.written), null, 2), JSON.stringify(JSON.parse(SOURCE), null, 2));
+    assert.equal(notice.hidden, true);
+
+    edit('2.0');
+    const held = JSON.stringify(mounted.getDocument().root);
+    click('header button[data-role="save-as"]');
+    await settle();
+    dialog.close();
+    const graph = embedded(picks[1]?.written)['@graph'];
+    const document = byId(graph, 'urn:doc.edited');
+    assert.ok(document);
+    assert.equal(byId(graph, 'urn:doc'), undefined);
+    assert.deepEqual(document['verifiedUsing'], [{ type: 'Hash', algorithm: 'sha256', hashValue: 'cd' }]);
+    const info = byId(graph, String(document['creationInfo']));
+    assert.equal(info?.['created'], '2027-01-02T03:04:05Z');
+    assert.equal(info?.['specVersion'], '3.0.1');
+    assert.match(String(info?.['comment']), /^Edited with spdx3tohtml \d+\.\d+\.\d+\. Original document: urn:doc$/);
+    const tools = (info?.['createdUsing'] as string[]).map((id) => byId(graph, id));
+    assert.deepEqual(tools.map((tool) => tool?.['type']), ['Tool']);
+    assert.match(String(tools[0]?.['name']), /^spdx3tohtml \d+\.\d+\.\d+$/);
+    assert.deepEqual((info?.['createdBy'] as string[]).map((id) => byId(graph, id)?.['type']), ['SoftwareAgent']);
+    // The package keeps its creation information and its hash, with the edit.
+    const pkg = byId(graph, 'urn:p');
+    assert.equal(pkg?.['creationInfo'], '_:info');
+    assert.equal(pkg?.['software_packageVersion'], '2.0');
+    assert.deepEqual(pkg?.['verifiedUsing'], [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }]);
+    // The document of the page is not rewritten.
+    assert.equal(JSON.stringify(mounted.getDocument().root), held);
+    // The notice says what the save did, in both languages, until it is closed.
+    assert.equal(notice.hidden, false);
+    assert.match(notice.textContent ?? '', /Saved as an edited document: its creation information is new, created now with spdx3tohtml, and its identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml recompute-verification-code /);
+    click('button[data-lang="ja"]');
+    assert.match(notice.textContent ?? '', /編集済みのドキュメントとして保存しました。.*urn:doc\.edited.*ハッシュと検証コードは.*recompute-verification-code/);
+    click('button[data-lang="en"]');
+    click('button[data-role="save-notice-close"]');
+    assert.equal(notice.hidden, true);
+  });
+
+  it('writes the original again after Undo brings the document back, and the new identity again after Redo', async () => {
+    const { click, edit, settle, picks, dialog, find } = open('/work/report.html', 'file:', (name) => name);
+    const save = async (): Promise<string> => {
+      click('header button[data-role="save-as"]');
+      await settle();
+      dialog.close();
+      return picks.at(-1)?.written ?? '';
+    };
+    const original = await save();
+    edit('2.0');
+    const changed = await save();
+    assert.notEqual(changed, original);
+    assert.equal(find('[data-role="save-notice"]').hidden, false);
+    click('button[data-role="undo"]');
+    assert.equal(await save(), original);
+    assert.equal(find('[data-role="save-notice"]').hidden, true);
+    click('button[data-role="redo"]');
+    assert.equal(await save(), changed);
+    assert.ok(embedded(picks.at(-1)?.written)['@graph'].some((obj) => obj['spdxId'] === 'urn:doc.edited'));
+  });
+
+  it('restates an edited document in Save JSON-LD and Save HTML too, and leaves an unedited one as it was read', () => {
+    const page = open('/work/report.html', 'file:');
+    const blobs: Blob[] = [];
+    const create = URL.createObjectURL;
+    URL.createObjectURL = (blob: Blob): string => {
+      blobs.push(blob);
+      return 'blob:test';
+    };
+    const seen = downloads(globalThis.document);
+    try {
+      page.click('header button[data-role="save-json"]');
+      page.edit('2.0');
+      page.click('header button[data-role="save-json"]');
+      page.click('header button[data-role="save-html"]');
+      assert.equal(page.find('[data-role="save-notice"]').hidden, false);
+    } finally {
+      URL.createObjectURL = create;
+      seen.restore();
+    }
+    return Promise.all(blobs.map((blob) => blob.text())).then(([plain, json, html]) => {
+      assert.equal(plain, `${JSON.stringify(JSON.parse(SOURCE), null, 2)}\n`);
+      const saved = JSON.parse(json ?? '') as { '@graph': Record<string, unknown>[] };
+      assert.ok(byId(saved['@graph'], 'urn:doc.edited'));
+      assert.equal(saved['@graph'].length, 7);
+      assert.ok(byId(embedded(html)['@graph'], 'urn:doc.edited'));
+    });
+  });
+
+  it('points an element that was created in the page at the new creation information', async () => {
+    const { click, find, settle, picks, dialog, view, mounted } = open('/work/report.html', 'file:', (name) => name);
+    click('button[data-role="mode-edit"]');
+    const create = find('button[data-role="create-element"]');
+    const type = create.closest('dialog')?.querySelector('input');
+    assert.ok(type);
+    type.value = 'software_File';
+    create.dispatchEvent(new view.Event('click', { bubbles: true }));
+    const made = mounted.getDocument().root['@graph'];
+    assert.ok(Array.isArray(made));
+    const file = made.at(-1) as Record<string, unknown>;
+    assert.equal(file['type'], 'software_File');
+    assert.equal(file['creationInfo'], '_:info');
+    click('header button[data-role="save-as"]');
+    await settle();
+    dialog.close();
+    const graph = embedded(picks[0]?.written)['@graph'];
+    const saved = byId(graph, String(file['spdxId']));
+    assert.equal(saved?.['creationInfo'], byId(graph, 'urn:doc.edited')?.['creationInfo']);
+    assert.notEqual(saved?.['creationInfo'], '_:info');
+    assert.equal(byId(graph, 'urn:p')?.['creationInfo'], '_:info');
+  });
+});
 
 describe('Save as', () => {
   it('shows the button as a toolbar icon that is always enabled, with or without a save picker', () => {

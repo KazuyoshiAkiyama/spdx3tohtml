@@ -25,6 +25,8 @@ export interface ShellPatch {
   canvas: CanvasKind;
   unsaved: boolean;
   notice: boolean;
+  // What the last save did to an edited document, or the empty string.
+  saveNotice: string;
   mode: InteractionMode;
   page: PageName;
   layout: LayoutName;
@@ -82,4 +84,5 @@ export interface ShellBus {
   undo(): void;
   redo(): void;
   noticeEdit(): void;
+  dismissSaveNotice(): void;
 }

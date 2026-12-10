@@ -863,6 +863,12 @@ header input[type="search"] {
 
 .view-notice p { margin: 0; }
 
+/* What a save did to an edited document. It informs and warns of nothing. */
+.save-notice {
+  background: var(--selected);
+  color: var(--ink);
+}
+
 .side-links {
   display: flex;
   flex-wrap: wrap;
