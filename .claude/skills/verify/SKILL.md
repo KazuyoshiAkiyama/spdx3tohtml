@@ -5,7 +5,7 @@ description: "Prove a behavior of spdx3tohtml in the real artifact: the CLI that
 
 # Verify spdx3tohtml
 
-last-synced-commit: 4124547
+last-synced-commit: e382eb9
 
 That line names the newest commit whose product code and documents the feature map under `features/` was checked against. A commit that changes only this directory does not move it. `/maintain-verification-skill` advances it at the end of a pass. `git log <that commit>..HEAD -- src scripts schema README.md docs` lists what the map has not seen yet.
 
