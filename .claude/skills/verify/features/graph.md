@@ -15,13 +15,13 @@ The Graph page draws the document as a hierarchy that flows from the SpdxDocumen
 - `depth-input` sets the depth by a click on a step, the arrow keys, Home, and End in whole steps; by a drag; by the wheel over the control in quarter steps; and by Alt with the wheel over the canvas in whole steps.
 - `depth-expand` draws up to 100 hidden children of a node from Expand in its card and offers the rest again.
 - `graph-drill` replaces the graph with one element and its neighbors, at most 50 on each side, and adds a step to the trail. Back or a trail step returns to the previous graph with its camera and selection.
-- `graph-scope` shows a chip for the package that the table scoped the graph to. The chip clears the scope.
+- `graph-scope` shows a chip for the package, the file, or the license that the table scoped the graph to. The chip reads `Package: <name>` for a package and `Scope: <name>` for the others, and it clears the scope.
 - `graph-filter` shows, under a search or a type filter, the matches and both ends of each edge that touches one. The depth control is disabled then, and also in the Graph view and in drill-down.
 
 ## How to get to it (user POV)
 
 - Choose Graph in the header.
-- Click a package name in the Packages tab, or Open graph in a row menu, to arrive with that package as the scope.
+- Click a package name in the Packages tab, or Open graph in a row menu, to arrive with that package as the scope. Click the first cell of a Files or a Licenses row to arrive with that file or license as the scope, drawn with the elements one relationship away.
 - Choose Show in graph in the row menu of another tab.
 
 ## Driving it with Playwright
