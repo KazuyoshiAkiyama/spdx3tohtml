@@ -14,7 +14,7 @@ import { activeColumns, columnFacets, documentPanel, filterRows, packageIndex, s
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
-import { text, type CopyKey } from './i18n.ts';
+import { isCopyKey, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { layoutEngine } from './layout.ts';
@@ -724,6 +724,10 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-lang="ja"]', text(current, 'japanese'));
     press('button[data-lang="en"]', current === 'en');
     press('button[data-lang="ja"]', current === 'ja');
+    for (const labelled of options.root.querySelectorAll('[data-copy]')) {
+      const key = labelled.getAttribute('data-copy') ?? '';
+      if (isCopyKey(key)) labelled.textContent = text(current, key);
+    }
     elementDialog?.apply();
     relationshipDialog?.apply();
     bulkDialog?.apply();
@@ -1205,6 +1209,16 @@ export function mount(options: MountOptions): Mounted {
       render();
     },
     page: goPage,
+    tab(id) {
+      state.tab = id;
+      goPage('table');
+    },
+    validation() {
+      state.side = true;
+      render();
+      const lists = shell?.validation;
+      if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
+    },
     saveJson() {
       download(doc, `${fileStem(options.parts.title)}.json`, serializeDocument(state.doc), 'application/ld+json');
       rememberSave();

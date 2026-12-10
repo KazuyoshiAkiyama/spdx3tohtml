@@ -622,6 +622,59 @@ describe('navigation', () => {
     assert.equal(menu.querySelector('[data-role^="save"], [data-role^="mode"], [data-role="search"]'), null);
   });
 
+  it('navigates from the menu and closes the panel behind each entry', () => {
+    const { root, click } = page();
+    const panel = root.querySelector<HTMLElement>('[data-role="menu-panel"]');
+    const shell = root.querySelector('.shell');
+    assert.ok(panel && shell);
+    const pick = (selector: string): void => {
+      click('button[data-role="menu"]');
+      assert.equal(panel.hidden, false, selector);
+      assert.equal(root.querySelector('button[data-role="menu"]')?.getAttribute('aria-expanded'), 'true');
+      click(`[data-role="menu-nav"] ${selector}`);
+      assert.equal(panel.hidden, true, selector);
+      assert.equal(root.querySelector('button[data-role="menu"]')?.getAttribute('aria-expanded'), 'false');
+    };
+    assert.deepEqual(
+      [...panel.querySelectorAll('[data-role="menu-nav"] section')].map((group) => group.getAttribute('data-group')),
+      ['pages', 'sheets', 'actions', 'save'],
+    );
+    assert.deepEqual(
+      [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-sheet')),
+      ['packages', 'files', 'licenses', 'relationships', 'document', 'other'],
+    );
+    assert.equal(shell.getAttribute('data-page'), 'graph');
+    pick('[data-role="menu-tab"][data-sheet="files"]');
+    assert.equal(shell.getAttribute('data-page'), 'table');
+    assert.equal(root.querySelector('button[data-role="tab"][data-tab="files"]')?.getAttribute('aria-selected'), 'true');
+    pick('[data-role="menu-page-graph"]');
+    assert.equal(shell.getAttribute('data-page'), 'graph');
+    pick('[data-role="menu-page-table"]');
+    assert.equal(shell.getAttribute('data-page'), 'table');
+    pick('[data-role="menu-page-graph"]');
+    assert.equal(shell.getAttribute('data-side'), 'off');
+    pick('[data-role="menu-validation"]');
+    assert.equal(shell.getAttribute('data-side'), 'on');
+    // The entries that create are for Edit mode, and the style sheet hides them in View.
+    assert.deepEqual(
+      [...panel.querySelectorAll('[data-role="menu-nav"] .edit-only')].map((entry) => entry.getAttribute('data-role')),
+      ['menu-open-element', 'menu-open-relationship'],
+    );
+    click('button[data-role="mode-edit"]');
+    for (const dialog of root.querySelectorAll('dialog')) {
+      dialog.showModal = () => dialog.setAttribute('open', '');
+    }
+    pick('[data-role="menu-open-element"]');
+    assert.ok(root.querySelector('dialog[open]'));
+    for (const role of ['menu-search', 'menu-open-relationship', 'menu-save-json', 'menu-save-html']) {
+      assert.ok(panel.querySelector(`[data-role="menu-nav"] [data-role="${role}"]`), role);
+    }
+    click('button[data-lang="ja"]');
+    assert.equal(panel.querySelector('[data-group="sheets"] h2')?.textContent, 'シート');
+    assert.equal(panel.querySelector('[data-role="menu-settings"] h2')?.textContent, '設定');
+    assert.equal(panel.querySelector('[data-role="menu-tab"][data-sheet="files"]')?.textContent, 'ファイル');
+  });
+
   it('gives the graph the whole width until a panel is asked for', () => {
     const { root, click, select, nodeOf, document } = page();
     const shell = root.querySelector('.shell');

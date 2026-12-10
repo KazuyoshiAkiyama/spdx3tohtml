@@ -1,5 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CanvasKind } from '../model/presentation.ts';
+import type { TabId } from '../model/tables.ts';
 
 export type InteractionMode = 'view' | 'edit';
 export type PageName = 'graph' | 'table';
@@ -52,6 +53,10 @@ export interface ShellBus {
   lang(value: Lang): void;
   mode(value: InteractionMode): void;
   page(value: PageName): void;
+  // Opens the table page on one tab.
+  tab(value: TabId): void;
+  // Shows the validation lists of the details panel.
+  validation(): void;
   saveJson(): void;
   saveHtml(): void;
   openElement(): void;

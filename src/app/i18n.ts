@@ -183,6 +183,11 @@ const en = {
   editCell: 'Edit: {column}',
   candidates: 'Candidates',
   candidatesMore: '{count} more. Type to narrow them.',
+  menuPages: 'Pages',
+  menuSheets: 'Sheets',
+  menuActions: 'Actions',
+  menuSave: 'Save',
+  menuSettings: 'Settings',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -370,9 +375,18 @@ const ja: Catalog = {
   editCell: '編集: {column}',
   candidates: '候補',
   candidatesMore: 'ほか {count} 件。入力して絞り込めます。',
+  menuPages: 'ページ',
+  menuSheets: 'シート',
+  menuActions: '操作',
+  menuSave: '保存',
+  menuSettings: '設定',
 };
 
 export type CopyKey = keyof typeof en;
+
+export function isCopyKey(key: string): key is CopyKey {
+  return Object.hasOwn(en, key);
+}
 
 export function text(lang: Lang, key: CopyKey, vars?: Readonly<Record<string, string | number>>): string {
   const table: Catalog = lang === 'ja' ? ja : en;

@@ -6,7 +6,7 @@ import { drawCell, drawFullCell } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
 
-const TAB_LABEL = {
+export const TAB_LABEL = {
   packages: 'tabPackages',
   files: 'tabFiles',
   licenses: 'tabLicenses',

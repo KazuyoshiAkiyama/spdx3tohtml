@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, shallowRef } from 'vue';
+import { TAB_IDS, type TabId } from '../model/tables.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { FAMILY_COLOR, nodeShape, typeFamily } from '../model/presentation.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { ICON } from './icons.ts';
 import Island from './Island.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
+import { TAB_LABEL } from './table-page.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } from './shell.ts';
 
 const props = defineProps<{
@@ -33,6 +35,78 @@ const bulkDisabled = ref(true);
 const canvas = ref<'human' | 'graph'>('human');
 const unsaved = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
+
+// Shallow, so that the elements stay the nodes that the document holds.
+const menuButton = shallowRef<HTMLButtonElement | null>(null);
+const searchInput = shallowRef<HTMLInputElement | null>(null);
+
+// The groups of the navigation menu. An entry does what its control on the
+// page does, and the menu closes behind it.
+interface MenuEntry {
+  role: string;
+  copy: CopyKey;
+  tab?: TabId;
+  // Shown in Edit mode only.
+  edit?: boolean;
+  act(): void;
+}
+
+const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEntry[] }[] = [
+  {
+    id: 'pages',
+    copy: 'menuPages',
+    entries: [
+      { role: 'menu-page-table', copy: 'pageTable', act: () => choosePage('table') },
+      { role: 'menu-page-graph', copy: 'pageGraph', act: () => choosePage('graph') },
+    ],
+  },
+  {
+    id: 'sheets',
+    copy: 'menuSheets',
+    entries: TAB_IDS.map((tab) => ({ role: 'menu-tab', copy: TAB_LABEL[tab], tab, act: () => props.bus.tab(tab) })),
+  },
+  {
+    id: 'actions',
+    copy: 'menuActions',
+    entries: [
+      { role: 'menu-search', copy: 'search', act: () => searchInput.value?.focus() },
+      { role: 'menu-open-element', copy: 'openElement', edit: true, act: () => props.bus.openElement() },
+      { role: 'menu-open-relationship', copy: 'openRelationship', edit: true, act: () => props.bus.openRelationship() },
+      { role: 'menu-validation', copy: 'validation', act: () => props.bus.validation() },
+    ],
+  },
+  {
+    id: 'save',
+    copy: 'menuSave',
+    entries: [
+      { role: 'menu-save-json', copy: 'saveJson', act: () => props.bus.saveJson() },
+      { role: 'menu-save-html', copy: 'saveHtml', act: () => props.bus.saveHtml() },
+    ],
+  },
+];
+
+// The panel is hidden here as well as through the template, so that it is
+// closed by the time the entry acts.
+function setMenu(open: boolean): void {
+  menuOpen.value = open;
+  const button = menuButton.value;
+  button?.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const panel = button?.closest('.shell')?.querySelector('[data-role="menu-panel"]');
+  if (!(panel instanceof HTMLElement)) return;
+  panel.hidden = !open;
+  // The focus goes into the open panel, so that Escape and Tab start there.
+  if (open) panel.querySelector<HTMLElement>('[data-role="menu-nav"] button')?.focus();
+}
+
+function runMenu(entry: MenuEntry): void {
+  setMenu(false);
+  entry.act();
+}
+
+function closeMenu(): void {
+  setMenu(false);
+  menuButton.value?.focus();
+}
 
 const typeIsland = ref<{ $el: HTMLElement } | null>(null);
 const popupIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -180,13 +254,13 @@ onMounted(() => {
 <template>
   <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'">
     <header>
-      <button type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" @click="menuOpen = !menuOpen" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
+      <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1>{{ t('product') }}</h1>
       <div class="view-switch" data-role="pages">
         <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
         <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
       </div>
-      <input data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch" @compositionend="onSearch">
+      <input ref="searchInput" data-role="search" type="search" :placeholder="t('search')" :aria-label="t('search')" @input="onSearch" @compositionend="onSearch">
       <div class="view-switch" data-role="modes">
         <button type="button" class="tool" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="chooseMode('view')" :title="t('modeView')" :aria-label="t('modeView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.view" /></svg><span class="tool-label sr-only" data-label>{{ t('modeView') }}</span></button>
         <button type="button" class="tool" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="chooseMode('edit')" :title="t('modeEdit')" :aria-label="t('modeEdit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.edit" /></svg><span class="tool-label sr-only" data-label>{{ t('modeEdit') }}</span></button>
@@ -200,22 +274,33 @@ onMounted(() => {
       <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
       <button type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
     </header>
-    <div class="menu-panel" data-role="menu-panel" :hidden="!menuOpen">
-      <Island ref="typeIsland" class="type-host" />
-      <select data-role="layout" :aria-label="t('layout')" @change="onLayout">
-        <option data-label="layoutHierarchy" value="dagre" :selected="layout === 'dagre'">{{ t('layoutHierarchy') }}</option>
-        <option data-label="layoutRadial" value="concentric" :selected="layout === 'concentric'">{{ t('layoutRadial') }}</option>
-      </select>
-      <div class="lang" data-role="lang" role="group" :aria-label="t('language')">
-        <button type="button" data-lang="en" :aria-pressed="lang === 'en' ? 'true' : 'false'" @click="props.bus.lang('en')">{{ t('english') }}</button>
-        <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
-      </div>
-      <label class="check">
-        <input data-role="side-toggle" type="checkbox" :checked="sideOn" @change="onSide">
-        <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
-      </label>
-      <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
-      <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t('shortcutsBody') }}</p>
+    <div class="menu-anchor">
+    <div id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu">
+      <nav class="menu-nav" data-role="menu-nav" :aria-label="t('menu')">
+        <section v-for="group in menuGroups" :key="group.id" class="menu-group" :data-group="group.id">
+          <h2 :data-copy="group.copy">{{ t(group.copy) }}</h2>
+          <button v-for="entry in group.entries" :key="entry.tab ?? entry.role" type="button" :class="{ 'edit-only': entry.edit }" :data-role="entry.role" :data-sheet="entry.tab" :data-copy="entry.copy" @click="runMenu(entry)">{{ t(entry.copy) }}</button>
+        </section>
+      </nav>
+      <section class="menu-settings" data-role="menu-settings">
+        <h2 data-copy="menuSettings">{{ t('menuSettings') }}</h2>
+        <Island ref="typeIsland" class="type-host" />
+        <select data-role="layout" :aria-label="t('layout')" @change="onLayout">
+          <option data-label="layoutHierarchy" value="dagre" :selected="layout === 'dagre'">{{ t('layoutHierarchy') }}</option>
+          <option data-label="layoutRadial" value="concentric" :selected="layout === 'concentric'">{{ t('layoutRadial') }}</option>
+        </select>
+        <div class="lang" data-role="lang" role="group" :aria-label="t('language')">
+          <button type="button" data-lang="en" :aria-pressed="lang === 'en' ? 'true' : 'false'" @click="props.bus.lang('en')">{{ t('english') }}</button>
+          <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
+        </div>
+        <label class="check">
+          <input data-role="side-toggle" type="checkbox" :checked="sideOn" @change="onSide">
+          <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
+        </label>
+        <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
+        <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t('shortcutsBody') }}</p>
+      </section>
+    </div>
     </div>
     <div id="workspace">
       <section v-show="page === 'graph'" id="graph-pane">
