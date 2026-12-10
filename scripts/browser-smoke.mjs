@@ -429,6 +429,18 @@ async function tablePage(page, name, shotPrefix) {
     const shown = await page.textContent('[data-role="table-shown"]');
     const numbers = (shown ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g) ?? [];
     if (!numbers.includes(String(start.counts[tab]))) fail(`the ${tab} tab says "${shown}" for ${start.counts[tab]} rows`);
+    const tails = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-id"] .cell-text')];
+      const cut = cells.filter((cell) => cell.scrollWidth > cell.clientWidth);
+      const hidden = cut.filter((cell) => {
+        const run = cell.firstElementChild?.getBoundingClientRect();
+        return !run || run.right > cell.getBoundingClientRect().right + 1 || cell.title !== cell.textContent;
+      });
+      return { cells: cells.length, cut: cut.length, hidden: hidden.map((cell) => cell.textContent) };
+    });
+    console.log(name, `${tab} identifiers:`, JSON.stringify(tails));
+    if (tails.cells < 1) fail(`the ${tab} tab shows no spdxId cell`);
+    if (tails.hidden.length > 0) fail(`the ${tab} tab cuts the end of ${tails.hidden.length} identifiers: ${tails.hidden[0]}`);
   }
 
   await columnFilter(page, name, shotPrefix);
