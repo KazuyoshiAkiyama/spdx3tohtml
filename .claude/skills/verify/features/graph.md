@@ -50,5 +50,5 @@ Handles: `[data-role="view-human"]`, `[data-role="view-graph"]`, `[data-role="la
 - A node has no DOM element. Reach it through `labelBoxes()` or through the table: select a row and choose Show in graph.
 - A ghost looks like a faded node and does not answer a click. It exists only while the depth control is between two whole depths, so a settled page has none.
 - Moving the depth clears what Expand drew. Setting a scope resets the depth and the expansions.
-- Above 2,000 nodes the hierarchy places each depth in one column, so a large document looks different from the samples.
+- Above 2,000 nodes every layout places each depth in one column, so a large document looks different from the samples. The hierarchy gives way to the same columns when its estimated cost passes 2,000, which a long chain crossed by long edges reaches with a few hundred nodes. `[data-role="counts"]` then ends with a sentence that says the layout was replaced. Both samples stay under the budget and are drawn by dagre.
 - On a screen narrower than 720 pixels the property card is a sheet at the bottom of the graph.

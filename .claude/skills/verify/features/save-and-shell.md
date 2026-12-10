@@ -10,11 +10,11 @@ The generated page opens on the table in View mode. Its header switches between 
 - `shell-lang` switches every label between English and Japanese and leaves the document unchanged.
 - `shell-panel` shows the details panel along the bottom on the Table page. On the Graph page it is a side column, shown in Edit mode or when the Menu switch is on. Below 720 pixels of width it sits under the page.
 - `shell-search` filters 200 milliseconds after the last keystroke, by a case-insensitive partial match on string, number, and boolean properties.
-- `validation-schema` lists what the bundled SPDX 3.0.1 JSON Schema rejects. A row that names `/@graph/<n>` selects that object.
-- `validation-model` lists, under its own heading, each element that lacks a property the SPDX 3.0.1 model makes mandatory for its class, or holds more values than the model allows. A row selects its element. A document with no such element shows one line that says so.
+- `validation-schema` lists what the bundled SPDX 3.0.1 JSON Schema rejects. A row that names `/@graph/<n>` selects that object. An issue at the root, such as an unknown root key, is listed beside the issues inside `@graph`.
+- `validation-model` lists, under its own heading, each element that lacks a property the SPDX 3.0.1 model makes mandatory for its class, or holds more values than the model allows. An element written inline inside another object is checked too. A row selects its element, or the top-level object that encloses an inline one. A document with no such element shows one line that says so.
 - `validation-nonblocking` lets a document with issues in either list be edited and saved.
 - `save-json` downloads `<stem>.json`: the document as JSON indented by two spaces, with the root keys, the `@graph` order, and unknown properties kept.
-- `save-html` downloads `<stem>.html`: the same page with the current document embedded, opening in the language that was on screen.
+- `save-html` downloads `<stem>.html`: the same page with the current document embedded, opening in the language that was on screen. With no edit and the language unchanged, the file is byte-identical to the one the command wrote.
 - `save-stem` derives the file name from the page title: characters outside letters, digits, `.`, `_`, and `-` become `-`, the result is cut to 80 characters, and an empty result becomes `spdx3tohtml`.
 - `save-unsaved` shows the unsaved mark while the document differs from the one last saved. Either save clears it, and so does an Undo back to the saved document.
 
@@ -41,6 +41,7 @@ Handles: `.shell[data-page]`, `.shell[data-mode]`, `.shell[data-side=on|off]`, `
 - **Language.** Click `[data-role="menu"]`, then `[data-role="lang"] button[data-lang="ja"]`. `<html lang>` is `ja`, the labels are Japanese, and `#spdx-data` is unchanged.
 - **Save JSON-LD.** Wait for the download event and click `[data-role="save-json"]`. The suggested file name is `My-SBOM-v1.json`, the file parses as JSON with the edited name in `@graph`, and the unsaved mark is hidden.
 - **Save HTML.** Wait for the download event and click `[data-role="save-html"]`. The file name is `My-SBOM-v1.html`. Open the downloaded file: it starts on the Table page, in Japanese, and `#spdx-data` holds the edited name.
+- **Save HTML reproduces the file.** Load a page, click `[data-role="save-html"]` without any other action, and compare the download with the loaded file byte by byte. They are equal.
 - **Details panel on the graph.** In View mode click `[data-role="page-graph"]`. `.shell` has `data-side="off"`. Open Menu and check `[data-role="side-toggle"]`: it becomes `on`.
 - **Narrow screen.** Repeat the start at 390 by 844. `#side` sits under the page.
 

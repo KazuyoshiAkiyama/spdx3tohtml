@@ -11,6 +11,8 @@ A user runs `spdx3tohtml` on an SPDX 3 JSON-LD file and gets one self-contained 
 - `cli-exit-codes` exits 1 for wrong arguments, 2 for wrong input with no HTML written, and 3 for a failed write or a failed serve. Each failure is one line on standard error.
 - `cli-serve` writes the file, listens on `127.0.0.1` only, and prints `http://127.0.0.1:<port>/` as one line. `-p 0` takes a free port. A request whose Host is not that address gets 421, and a path other than `/` or `/index.html` gets 404.
 - `cli-offline` writes a page with no outside `src` or `href`, under a Content Security Policy with `default-src 'none'` and `connect-src 'none'`.
+- `cli-warnings` writes one warning line to standard error, with exit code 0 and the page written, when the input holds numbers whose value changes on parsing (an integer beyond 2^53, a number too large for a double), and one when the input holds invalid UTF-8 that was replaced with U+FFFD.
+- `cli-closed-pipe` ends with exit code 0 and nothing on standard error when the reader of `-o -` closes the pipe early.
 - `cli-help-version` prints the usage for `-h` and the version of `package.json` for `-v`, on standard output, with exit code 0.
 
 ## How to get to it (user POV)
@@ -34,6 +36,9 @@ Preconditions:
 - **Wrong input.** Run `echo '{"@graph": 1}' | node "$REPO/dist/cli.js" -o bad.html; echo $?`. One line on standard error, then 2, and `bad.html` does not exist.
 - **Serve.** Run `node "$REPO/dist/cli.js" "$REPO/fixtures/example13.spdx3.json" --serve -p 0 > url.txt & PID=$!`, wait until `url.txt` holds a line, and set `URL=$(head -1 url.txt)`. `curl -si "$URL" | head -1` shows 200, and the response carries a `content-security-policy` header. `curl -so /dev/null -w '%{http_code}\n' "${URL}x"` prints 404. `curl -so /dev/null -w '%{http_code}\n' -H 'Host: evil.test' "$URL"` prints 421. `kill -INT $PID; wait $PID; echo $?` prints 0.
 - **Serve to standard output is refused.** Run `node "$REPO/dist/cli.js" --serve -o - < /dev/null; echo $?`. One line on standard error, then 1.
+- **Inexact number.** Run `echo '{"@graph":[{"a":9007199254740993,"b":1.10}]}' | node "$REPO/dist/cli.js" -o n.html; echo $?`. Standard error holds one line that starts with `Warning: 1 number`, then 0, and `n.html` exists.
+- **Invalid UTF-8.** Run `printf '{"@graph":[{"name":"\xc3\x28"}]}' | node "$REPO/dist/cli.js" -o u.html; echo $?`. Standard error holds one line that starts with `Warning: the input held invalid UTF-8`, then 0.
+- **Closed pipe.** Run `node "$REPO/dist/cli.js" "$REPO/fixtures/agl-base-files.spdx.json" -o - | head -c 100 > /dev/null; echo "${PIPESTATUS[0]}"`. It prints 0, and standard error is empty.
 - **Offline page.** Run `grep -Eo '(src|href)="https?:[^"]*"' out.html | head`. It prints nothing.
 
 `test/cli.test.ts` and `test/page.test.ts` cover the same behavior in Node, including the port and Host rules. Run them with `node --import ./test/register-vue.mjs --test test/cli.test.ts test/page.test.ts`.
@@ -46,4 +51,5 @@ Preconditions:
 - An output path that resolves to the input file is refused with exit code 1, so the command cannot overwrite its input.
 - `--serve` keeps running until a signal. Stop the PID you started. Do not stop it by name: the user may have their own instance on port 4173, which is the default.
 - An unexpected exception also exits 3.
-- With `-o -`, a reader that closes the pipe early, such as `head -c 15`, makes the command end with an unhandled `EPIPE` error and a stack trace. Read the whole output in a recipe. The behavior is reported as a product gap, because `docs/spec.md` says a failure writes one line and no stack trace.
+- The number warning compares values, not spellings: `1.0`, `1.10`, and `1e2` raise nothing. A key that looks like an array index moves to the front of its object, and nothing warns about that; `docs/spec.md` lists it as a known loss.
+- `PIPESTATUS` is a feature of bash. In another shell read the exit code of the command some other way.
