@@ -1,4 +1,4 @@
-import { isKindOf, primaryType } from './classify.ts';
+import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { elementId, graphOf, withGraph, type SpdxDocument } from './document.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
 
@@ -49,5 +49,47 @@ export function listInDocument(doc: SpdxDocument, ids: readonly string[]): SpdxD
   if (added.length === 0) return doc;
   const next = graph.slice();
   next[at] = withKey(holder, 'element', [...listed, ...added]);
+  return withGraph(doc, next);
+}
+
+// A profile as `profileConformance` spells it. The class names spell the two
+// licensing profiles in lower case, and the enumeration does not.
+const CONFORMANCE_NAME: Record<ProfileId, string> = {
+  ai: 'ai',
+  build: 'build',
+  core: 'core',
+  dataset: 'dataset',
+  expandedlicensing: 'expandedLicensing',
+  extension: 'extension',
+  security: 'security',
+  simplelicensing: 'simpleLicensing',
+  software: 'software',
+};
+
+// The profile that a created object uses, as `profileConformance` spells it.
+// It is the profile of the class. A class that the schema does not know has
+// none, and `lite` is never told from a class.
+export function conformanceOf(obj: JsonObject): string | undefined {
+  const profile = classAssignment(primaryType(obj))?.profile;
+  return profile === undefined ? undefined : CONFORMANCE_NAME[profile];
+}
+
+// Adds the profiles of created objects to the `profileConformance` of the
+// SpdxDocument, where the declaration lacks them. Nothing is ever taken out
+// of a declaration: it states what the author intends. A document without
+// the declaration conforms to core, so it gets one only when a created
+// object is of another profile, and that one names core too.
+export function declareProfiles(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
+  const graph = graphOf(doc);
+  const at = documentAt(graph);
+  const holder = graph[at];
+  if (!holder) return doc;
+  const declared = holder['profileConformance'];
+  if (declared !== undefined && !Array.isArray(declared)) return doc;
+  const used = [...new Set(objects.map(conformanceOf))].filter((name): name is string => name !== undefined);
+  const added = declared ? used.filter((name) => !declared.includes(name)) : used.filter((name) => name !== 'core');
+  if (added.length === 0) return doc;
+  const next = graph.slice();
+  next[at] = withKey(holder, 'profileConformance', declared ? [...declared, ...added] : ['core', ...added]);
   return withGraph(doc, next);
 }

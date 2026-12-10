@@ -62,7 +62,7 @@ function unlisted(): SpdxDocument {
 
 describe('the element list of the SpdxDocument on a creation', () => {
   it('takes the identifier of a created element, at its end and once', () => {
-    const next = createElement(listed(), { type: 'software_File', name: 'f' }, counter('urn:new'));
+    const next = createElement(listed(), { type: 'Person', name: 'p' }, counter('urn:new'));
     assert.deepEqual(plain(find(next, 'urn:doc')['element']), ['urn:ann', 'urn:a', 'urn:b', 'urn:sbom', 'urn:bundle', 'urn:new1']);
     // The keys of the SpdxDocument keep their order.
     assert.deepEqual(Object.keys(find(next, 'urn:doc')), ['type', 'spdxId', 'creationInfo', 'element', 'rootElement']);
@@ -153,5 +153,57 @@ describe('the element and rootElement lists on a delete', () => {
     const { document, impact } = removeElementCascade(doc, at(doc, 'urn:a'));
     assert.deepEqual(impact, { removed: 0, changed: 0, properties: 1, listed: 1 });
     assert.equal(find(document, 'urn:n')['subject'], 'urn:a');
+  });
+});
+
+describe('profileConformance on a creation', () => {
+  const declared = (profiles?: string[]): SpdxDocument =>
+    documentOf([INFO, ANN, { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', ...(profiles ? { profileConformance: profiles } : {}), rootElement: ['urn:a'] }, A]);
+
+  it('takes the profile of a created element that the declaration lacks, in the spelling of the schema', () => {
+    const doc = declared(['core', 'software']);
+    const next = createElement(doc, { type: 'security_Vulnerability' }, counter('urn:new'));
+    assert.deepEqual(plain(find(next, 'urn:doc')['profileConformance']), ['core', 'software', 'security']);
+    assert.deepEqual(Object.keys(find(next, 'urn:doc')), ['type', 'spdxId', 'creationInfo', 'profileConformance', 'rootElement']);
+    const license = createElement(doc, { type: 'expandedlicensing_ListedLicense' }, counter('urn:new'));
+    assert.deepEqual(plain(find(license, 'urn:doc')['profileConformance']), ['core', 'software', 'expandedLicensing']);
+    const simple = createElement(doc, { type: 'simplelicensing_LicenseExpression' }, counter('urn:new'));
+    assert.deepEqual(tail(find(simple, 'urn:doc')['profileConformance'], 1), ['simpleLicensing']);
+    // A declared profile is not written twice, and the document is the same but for the new element.
+    const same = createElement(doc, { type: 'software_File' }, counter('urn:new'));
+    assert.equal(find(same, 'urn:doc'), find(doc, 'urn:doc'));
+    // A declaration that lacks core gets it with a core element.
+    const core = createElement(declared(['software']), { type: 'Person' }, counter('urn:new'));
+    assert.deepEqual(plain(find(core, 'urn:doc')['profileConformance']), ['software', 'core']);
+  });
+
+  it('takes the profile of a created relationship, and of each relationship that Relate creates', () => {
+    const doc = declared(['core', 'software']);
+    const one = createRelationship(doc, { from: 'urn:a', to: ['urn:ann'], relationshipType: 'affects', type: 'security_VexAffectedVulnAssessmentRelationship' }, counter('urn:rel'));
+    assert.deepEqual(plain(find(one, 'urn:doc')['profileConformance']), ['core', 'software', 'security']);
+    const many = assignRelationships(declared(['software']), { selected: [3], target: 1, relationshipType: 'other', direction: 'out' }, counter('urn:rel'));
+    assert.deepEqual(plain(find(many.document, 'urn:doc')['profileConformance']), ['software', 'core']);
+  });
+
+  it('never takes a profile out, and tells neither lite nor the profile of an unknown class', () => {
+    const doc = declared(['lite', 'ai', 'dataset']);
+    const next = createElement(doc, { type: 'software_File' }, counter('urn:new'));
+    assert.deepEqual(plain(find(next, 'urn:doc')['profileConformance']), ['lite', 'ai', 'dataset', 'software']);
+    const { document } = removeElementCascade(next, at(next, 'urn:new1'));
+    assert.deepEqual(plain(find(document, 'urn:doc')['profileConformance']), ['lite', 'ai', 'dataset', 'software']);
+    const unknown = createElement(doc, { type: 'https://example.org/Thing' }, counter('urn:new'));
+    assert.deepEqual(plain(find(unknown, 'urn:doc')['profileConformance']), ['lite', 'ai', 'dataset']);
+    const guessed = createElement(doc, { type: 'security_NoSuchClass' }, counter('urn:new'));
+    assert.deepEqual(plain(find(guessed, 'urn:doc')['profileConformance']), ['lite', 'ai', 'dataset']);
+  });
+
+  it('starts a declaration with core for an element of another profile, and none for a core element', () => {
+    const next = createElement(declared(), { type: 'software_File' }, counter('urn:new'));
+    assert.deepEqual(plain(find(next, 'urn:doc')['profileConformance']), ['core', 'software']);
+    const core = createElement(declared(), { type: 'Person' }, counter('urn:new'));
+    assert.equal(Object.hasOwn(find(core, 'urn:doc'), 'profileConformance'), false);
+    // A document without an SpdxDocument has no declaration to keep up.
+    const bare = createElement(documentOf([A]), { type: 'security_Vulnerability' }, counter('urn:new'));
+    assert.equal(serializeDocument(bare).includes('profileConformance'), false);
   });
 });

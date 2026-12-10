@@ -2,7 +2,7 @@ import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationsh
 import { requiredSkeleton } from './catalog.ts';
 import { isKindOf, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
-import { listInDocument, MEMBER_KEYS, withKey, withoutMember } from './integrity.ts';
+import { declareProfiles, listInDocument, MEMBER_KEYS, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
 export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
@@ -311,7 +311,7 @@ export function assignRelationships(
 // are in the graph.
 function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
   const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
-  return listInDocument(doc, ids);
+  return declareProfiles(listInDocument(doc, ids), objects);
 }
 
 function pairKey(from: string, to: string): string {
