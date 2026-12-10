@@ -111,8 +111,8 @@ export interface TablePageModel {
   editor(source: CellSource): CellEditor;
   sort: TableSort | null;
   selected: number | null;
-  // The name of the package that is the scope.
-  scope: string | null;
+  // The element that is the scope.
+  scope: ScopeName | null;
   panel: readonly PanelSection[];
   document: number | null;
 }
@@ -124,7 +124,7 @@ export interface TablePageHandlers {
   // Sets the filter of a column of the shown tab. Null clears it.
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
-  // Opens the graph page scoped to a package.
+  // Opens the graph page scoped to a package, a file, or a license.
   packageGraph(index: number): void;
   // Scopes the tables to a package and stays on the table page.
   scope(index: number): void;
@@ -166,14 +166,22 @@ function isColumn(tab: GridTab, id: string): id is ColumnId {
   return TAB_COLUMNS[tab].some((column) => column.id === id);
 }
 
-// The chip that names the package scope, with the button that clears it.
-export function scopeChip(owner: Document, lang: Lang, name: string, onClear: () => void): HTMLElement {
+// The name of the element that is the scope. A scope that is not a package
+// narrows the graph alone, and its chip does not call it a package.
+export interface ScopeName {
+  name: string;
+  package: boolean;
+}
+
+// The chip that names the scope, with the button that clears it.
+export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
   const chip = node(owner, 'span', 'scope-chip', 'scope-chip');
   const label = node(owner, 'span');
-  label.textContent = text(lang, 'scopeLabel', { name });
+  label.textContent = text(lang, scope.package ? 'scopeLabel' : 'scopeLabelElement', { name: scope.name });
   const clear = action(owner, 'scope-clear', '×', onClear, 'scope-clear');
-  clear.setAttribute('aria-label', text(lang, 'clearScope'));
-  clear.title = text(lang, 'clearScope');
+  const hint = text(lang, scope.package ? 'clearScope' : 'clearScopeElement');
+  clear.setAttribute('aria-label', hint);
+  clear.title = hint;
   chip.append(label, clear);
   return chip;
 }

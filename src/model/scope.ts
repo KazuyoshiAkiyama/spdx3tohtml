@@ -3,7 +3,8 @@ import { documentIndex } from './index.ts';
 import type { GraphElements } from './presentation.ts';
 import { tableFacts } from './tables.ts';
 
-// The elements that the graph of a package draws: the package, its own
+// The elements that the graph of a scope draws. The scope is a package, a
+// file, or a license, and the comments call it the package: the package, its own
 // contents, every package reached from it along dependsOn at any distance,
 // and every element one relationship away from it in either direction.
 export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {

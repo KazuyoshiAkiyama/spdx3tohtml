@@ -6,7 +6,7 @@ export interface CellActions {
   lang: Lang;
   // Selects the element that a chip names.
   chip(index: number): void;
-  // Opens the graph of the row's package.
+  // Opens the graph of the row's element.
   jump(): void;
   // Opens the popup with every value of an overflow cell.
   overflow(): void;

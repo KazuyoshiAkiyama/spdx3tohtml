@@ -120,12 +120,12 @@ export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
     ['files', 'number'], ['dependencyCount', 'number'], ['dependencies', 'chips'],
   ),
   files: columns(
-    ['name', 'text', 'required'], ['kind', 'text'], ['purpose', 'text', 'optional'], ['package', 'chips'],
+    ['name', 'jump', 'required'], ['kind', 'text'], ['purpose', 'text', 'optional'], ['package', 'chips'],
     ['fromFile', 'chips', 'optional'], ['contentType', 'text', 'optional'], ['hashes', 'overflow', 'optional'],
     ['concluded', 'chips', 'optional'], ['declared', 'chips', 'optional'], ['copyright', 'text', 'optional'],
     ['id', 'text', 'required'],
   ),
-  licenses: columns(['name', 'text'], ['kind', 'text'], ['text', 'text'], ['usedBy', 'number'], ['id', 'text', 'required']),
+  licenses: columns(['name', 'jump'], ['kind', 'text'], ['text', 'text'], ['usedBy', 'number'], ['id', 'text', 'required']),
   relationships: columns(
     ['from', 'chips', 'required'], ['relationshipType', 'text', 'required'], ['to', 'chips', 'optional'],
     ['scope', 'text', 'optional'], ['class', 'text', 'optional'], ['comment', 'text', 'optional'], ['id', 'text', 'required'],
@@ -155,7 +155,7 @@ export interface Row {
   // The position of the row's element in @graph.
   index: number;
   cells: Readonly<Partial<Record<ColumnId, Cell>>>;
-  // The row of the package that is the scope.
+  // The row of the element that is the scope.
   marked: boolean;
 }
 
@@ -334,12 +334,20 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   return { tabOf, counts, document: documentAt, contents, owners, dependencies, declared, concluded, declaredComment, concludedComment, licenseUsers };
 }
 
-// The position of the package that an identifier names, or null when the
-// identifier names no row of the Packages tab.
-export function packageIndex(doc: SpdxDocument, id: string | null): number | null {
+// The tabs whose first column opens the graph of the row's element.
+const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'licenses']);
+
+// The position of the element that an identifier names, or null when the
+// identifier names no row of the Packages, the Files, or the Licenses tab.
+export function scopeIndex(doc: SpdxDocument, id: string | null): number | null {
   if (id === null) return null;
   const at = first(documentIndex(doc), id);
-  return at !== undefined && tableFacts(doc).tabOf[at] === 'packages' ? at : null;
+  return at !== undefined && SCOPE_TABS.has(tableFacts(doc).tabOf[at] ?? 'other') ? at : null;
+}
+
+// True when the scope is a package. Only a package narrows the tables.
+export function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
+  return scope !== null && tableFacts(doc).tabOf[scope] === 'packages';
 }
 
 // The package and its own contents: what the scoped tabs show.
@@ -347,7 +355,8 @@ export function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<num
   return new Set([scope, ...(tableFacts(doc).contents.get(scope) ?? [])]);
 }
 
-// The count on each tab button. Files and Relationships follow the scope.
+// The count on each tab button. Files and Relationships follow a package
+// scope.
 export function tabCounts(doc: SpdxDocument, scope: number | null): Readonly<Record<TabId, number>> {
   const counts = tableFacts(doc).counts;
   if (scope === null) return counts;
@@ -359,7 +368,7 @@ export function tabCounts(doc: SpdxDocument, scope: number | null): Readonly<Rec
 export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null): readonly Row[] {
   const cache = rowsByRoot.get(doc.root) ?? new Map<string, readonly Row[]>();
   rowsByRoot.set(doc.root, cache);
-  const scoped = tab === 'files' || tab === 'relationships' || tab === 'packages' ? scope : null;
+  const scoped = tab === 'other' ? null : scope;
   const key = `${tab}\u0000${scoped ?? ''}`;
   const known = cache.get(key);
   if (known) return known;
@@ -371,7 +380,8 @@ export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null): 
 function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[] {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
-  const within = scope === null ? null : scopeContents(doc, scope);
+  // A file or a license as the scope marks its row and narrows no tab.
+  const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
   const rows: Row[] = [];
   if (tab === 'relationships') {
     for (const at of index.relationships) {
@@ -384,7 +394,7 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[]
     const obj = index.graph[at];
     if (held !== tab || !obj) return;
     if (tab === 'files' && within !== null && !within.has(at)) return;
-    rows.push({ key: String(at), index: at, cells: cellsFor(tab, index, facts, obj, at), marked: tab === 'packages' && at === scope });
+    rows.push({ key: String(at), index: at, cells: cellsFor(tab, index, facts, obj, at), marked: at === scope });
   });
   if (tab === 'other') {
     const order = new Intl.Collator('en');
@@ -404,7 +414,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, 
       return fileCells(index, facts, obj, at);
     case 'licenses':
       return {
-        name: text(displayName(obj), { index: at, key: str(obj, 'simplelicensing_licenseExpression') !== '' ? 'simplelicensing_licenseExpression' : 'name' }),
+        name: { kind: 'jump', text: displayName(obj) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
         usedBy: { kind: 'number', value: facts.licenseUsers.get(at) ?? 0 },
@@ -455,7 +465,8 @@ function purpose(obj: JsonObject, at: number): Cell {
   return property(obj, at, 'software_primaryPurpose');
 }
 
-function displayName(obj: JsonObject): string {
+// The license expression of a license element, and the label of any other.
+export function displayName(obj: JsonObject): string {
   const expression = str(obj, 'simplelicensing_licenseExpression');
   return expression !== '' ? expression : nodeLabel(obj);
 }
@@ -568,7 +579,7 @@ function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at:
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
   const owners = facts.owners.get(at) ?? [];
   return {
-    name: text(nodeLabel(obj), { index: at, key: 'name' }),
+    name: { kind: 'jump', text: nodeLabel(obj) },
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
     purpose: purpose(obj, at),
     package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },

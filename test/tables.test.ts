@@ -4,7 +4,7 @@ import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { graphElements } from '../src/model/presentation.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, offersValues, packageIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, offersValues, scopeIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -247,11 +247,48 @@ describe('package scope', () => {
   const firmware = at(doc, 'urn:fw');
   const library = at(doc, 'urn:lib');
 
-  it('resolves only the identifier of a Packages row', () => {
-    assert.equal(packageIndex(doc, 'urn:fw'), firmware);
-    assert.equal(packageIndex(doc, 'urn:data'), null);
-    assert.equal(packageIndex(doc, 'urn:missing'), null);
-    assert.equal(packageIndex(doc, null), null);
+  it('resolves only the identifier of a Packages, a Files, or a Licenses row', () => {
+    assert.equal(scopeIndex(doc, 'urn:fw'), firmware);
+    assert.equal(scopeIndex(doc, 'urn:lib-file'), at(doc, 'urn:lib-file'));
+    assert.equal(scopeIndex(doc, 'urn:snip'), at(doc, 'urn:snip'));
+    assert.equal(scopeIndex(doc, 'urn:mit'), at(doc, 'urn:mit'));
+    assert.equal(scopeIndex(doc, 'urn:data'), null);
+    assert.equal(scopeIndex(doc, 'urn:r1'), null);
+    assert.equal(scopeIndex(doc, 'urn:missing'), null);
+    assert.equal(scopeIndex(doc, null), null);
+  });
+
+  it('makes the first cell of a Files and of a Licenses row the jump to the graph of its element', () => {
+    for (const tab of ['packages', 'files', 'licenses'] as const) assert.equal(TAB_COLUMNS[tab][0]?.kind, 'jump', tab);
+    const files = tabRows(doc, 'files', null);
+    assert.deepEqual(rowOf(files, 'lib.c').cells.name, { kind: 'jump', text: 'lib.c' });
+    assert.equal(rowOf(files, 'lib.c').index, at(doc, 'urn:lib-file'));
+    assert.deepEqual(rowOf(files, 'snippet').cells.name, { kind: 'jump', text: 'snippet' });
+    assert.equal(rowOf(files, 'snippet').index, at(doc, 'urn:snip'));
+    const licenses = tabRows(doc, 'licenses', null);
+    assert.deepEqual(rowOf(licenses, 'MIT').cells.name, { kind: 'jump', text: 'MIT' });
+    assert.equal(rowOf(licenses, 'MIT').index, at(doc, 'urn:mit'));
+    assert.deepEqual(rowOf(licenses, 'Custom').cells.name, { kind: 'jump', text: 'Custom' });
+    assert.equal(rowOf(licenses, 'Custom').index, at(doc, 'urn:custom'));
+  });
+
+  it('marks the row of a file or a license that is the scope and narrows no tab', () => {
+    const file = at(doc, 'urn:lib-file');
+    const license = at(doc, 'urn:mit');
+    assert.equal(isPackageScope(doc, firmware), true);
+    assert.equal(isPackageScope(doc, file), false);
+    assert.equal(isPackageScope(doc, null), false);
+    assert.deepEqual(tabCounts(doc, file), tabCounts(doc, null));
+    assert.deepEqual(tabCounts(doc, license), tabCounts(doc, null));
+    assert.deepEqual(tabRows(doc, 'files', file).filter((row) => row.marked).map((row) => cellText(row.cells.name)), ['lib.c']);
+    assert.equal(tabRows(doc, 'files', file).length, tabRows(doc, 'files', null).length);
+    assert.deepEqual(tabRows(doc, 'licenses', license).filter((row) => row.marked).map((row) => cellText(row.cells.name)), ['MIT']);
+    assert.equal(tabRows(doc, 'relationships', license).length, tabRows(doc, 'relationships', null).length);
+  });
+
+  it('draws a file or a license with the elements one relationship away', () => {
+    assert.deepEqual(names(doc, [...scopeMembers(doc, at(doc, 'urn:lib-file'))].sort((left, right) => left - right)), ['library', 'lib.c']);
+    assert.deepEqual(names(doc, [...scopeMembers(doc, at(doc, 'urn:mit'))].sort((left, right) => left - right)), ['firmware', 'library', 'MIT License']);
   });
 
   it('narrows Files and Relationships to the package and its own contents and marks its row', () => {
@@ -260,7 +297,7 @@ describe('package scope', () => {
     assert.deepEqual(tabRows(doc, 'relationships', library).map((row) => cellText(row.cells.id)), ['urn:r1', 'urn:r2', 'urn:r3', 'urn:r4', 'urn:r6']);
     assert.deepEqual(tabCounts(doc, library), { packages: 3, files: 2, licenses: 3, relationships: 5, document: 1, other: 5 });
     assert.deepEqual(tabRows(doc, 'packages', library).filter((row) => row.marked).map((row) => cellText(row.cells.name)), ['library']);
-    assert.equal(tabRows(doc, 'licenses', library), tabRows(doc, 'licenses', null));
+    assert.deepEqual(tabRows(doc, 'licenses', library), tabRows(doc, 'licenses', null));
   });
 
   it('draws the package, its contents, its dependencies at any distance, and its neighbors', () => {

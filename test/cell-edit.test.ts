@@ -35,7 +35,6 @@ describe('cell source', () => {
     assert.deepEqual(sourceOf('relationships', 1, 'from'), { index: 3, key: 'from' });
     assert.deepEqual(sourceOf('relationships', 1, 'to'), { index: 3, key: 'to' });
     assert.deepEqual(sourceOf('relationships', 0, 'relationshipType'), { index: 3, key: 'relationshipType' });
-    assert.deepEqual(sourceOf('licenses', 0, 'name'), { index: 4, key: 'simplelicensing_licenseExpression' });
     const other = tabRows(DOC, 'other', null);
     const annotation = other.find((row) => row.index === 5);
     const custom = other.find((row) => row.index === 6);
@@ -44,12 +43,12 @@ describe('cell source', () => {
     assert.equal(cellSource(custom?.cells.summary), undefined);
   });
 
-  it('gives no source to a derived cell, an aggregated cell, or the package name', () => {
+  it('gives no source to a derived cell, an aggregated cell, or a name that is the link to a graph', () => {
     for (const column of ['name', 'declared', 'concluded', 'purl', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies']) {
       assert.equal(sourceOf('packages', 0, column), undefined, column);
     }
-    for (const column of ['kind', 'package', 'declared']) assert.equal(sourceOf('files', 0, column), undefined, column);
-    assert.equal(sourceOf('licenses', 0, 'usedBy'), undefined);
+    for (const column of ['name', 'kind', 'package', 'declared']) assert.equal(sourceOf('files', 0, column), undefined, column);
+    for (const column of ['name', 'usedBy']) assert.equal(sourceOf('licenses', 0, column), undefined, column);
     assert.equal(sourceOf('relationships', 0, 'class'), undefined);
   });
 });

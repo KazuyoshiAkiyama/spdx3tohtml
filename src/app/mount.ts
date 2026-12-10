@@ -10,7 +10,7 @@ import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClas
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';
-import { activeColumns, columnFacets, documentPanel, filterRows, packageIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, displayName, documentPanel, isPackageScope, filterRows, scopeIndex, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -24,7 +24,7 @@ import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { canMountTabulator } from './table.ts';
-import { createTablePage, scopeChip, type TablePage, type TablePageModel } from './table-page.ts';
+import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
@@ -53,7 +53,8 @@ interface PageState {
   sorts: Partial<Record<TabId, TableSort>>;
   // Each tab keeps its own column filters.
   filters: Partial<Record<TabId, ColumnFilters>>;
-  // The identifier of the package that narrows both pages, or null.
+  // The identifier of the element that is the scope, or null. A package
+  // narrows both pages, and a file or a license narrows the graph.
   scope: string | null;
   layout: LayoutValue;
   lang: Lang;
@@ -239,9 +240,10 @@ export function mount(options: MountOptions): Mounted {
     return obj ? `${nodeLabel(obj)} · ${primaryType(obj)}` : text(state.lang, 'noneSelected');
   }
 
-  // The position of the package that is the scope, or null.
+  // The position of the element that is the scope, or null.
+  // The scope is a package, a file, or a license.
   function scopeAt(): number | null {
-    return packageIndex(state.doc, state.scope);
+    return scopeIndex(state.doc, state.scope);
   }
 
   function inScope(elements: GraphElements): GraphElements {
@@ -258,7 +260,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   // The graph of a view with no filter and no depth limit: the whole
-  // document, or the package that is the scope.
+  // document, or the element that is the scope.
   function wholeElements(canvas: CanvasKind): GraphElements {
     const scope = scopeAt();
     if (wholeCache?.root === state.doc.root && wholeCache.scope === scope && wholeCache.canvas === canvas) return wholeCache.elements;
@@ -267,12 +269,12 @@ export function mount(options: MountOptions): Mounted {
     return elements;
   }
 
-  // Sets or clears the package scope. The depth limit starts again, because
-  // the depths are counted from the package.
+  // Sets or clears the scope. The depth limit starts again, because the
+  // depths are counted from the element that is the scope.
   function setScope(index: number | null): void {
     const obj = index === null ? undefined : graphOf(state.doc)[index];
     const id = (obj ? elementId(obj) : undefined) ?? null;
-    if (packageIndex(state.doc, id) === scopeAt()) return;
+    if (scopeIndex(state.doc, id) === scopeAt()) return;
     record();
     state.scope = id;
     dropTrail();
@@ -291,7 +293,8 @@ export function mount(options: MountOptions): Mounted {
     else tablePage?.redraw();
   }
 
-  // Opens the graph page drawn with one package as the scope.
+  // Opens the graph page drawn with one package, file, or license as the
+  // scope.
   function openPackageGraph(index: number): void {
     setScope(index);
     state.report = null;
@@ -321,7 +324,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   // Opens the graph with the selection drawn. A selection outside the
-  // package scope clears the scope.
+  // scope clears the scope.
   function showInGraph(): void {
     const selected = state.selected;
     if (selected !== null && scopeAt() !== null) {
@@ -442,7 +445,6 @@ export function mount(options: MountOptions): Mounted {
 
   function tableModel(): TablePageModel {
     const scope = scopeAt();
-    const scopeObj = scope === null ? undefined : graphOf(state.doc)[scope];
     const held = state.doc;
     const shared = {
       lang: state.lang,
@@ -450,7 +452,7 @@ export function mount(options: MountOptions): Mounted {
       editor: (source: CellSource) => cellEditor(held, source),
       counts: tabCounts(state.doc, scope),
       selected: state.selected,
-      scope: scopeObj ? nodeLabel(scopeObj) : null,
+      scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
     };
     if (state.tab === 'document') {
@@ -1409,9 +1411,14 @@ function renderChooser(host: HTMLElement, model: ChooserModel): void {
 
 function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void): void {
   clear(host);
+  const name = scopeName(doc, scope);
+  host.hidden = name === null;
+  if (name) host.append(scopeChip(host.ownerDocument, lang, name, onClear));
+}
+
+function scopeName(doc: SpdxDocument, scope: number | null): ScopeName | null {
   const obj = scope === null ? undefined : graphOf(doc)[scope];
-  host.hidden = !obj;
-  if (obj) host.append(scopeChip(host.ownerDocument, lang, nodeLabel(obj), onClear));
+  return obj ? { name: displayName(obj), package: isPackageScope(doc, scope) } : null;
 }
 
 type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };

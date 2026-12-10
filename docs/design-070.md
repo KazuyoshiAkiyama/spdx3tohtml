@@ -35,7 +35,7 @@ The columns of a tab are fixed. A cell is one of five kinds, and the kind decide
 | number | a right-aligned number | selects the row |
 | chips | one chip for each referenced element, by name | selects the referenced element |
 | overflow | the first value and the count of the others | opens the cell popup with every value |
-| jump | the package name as a link | opens the graph of the package |
+| jump | the name of a package, a file, or a license as a link | opens the graph of that element |
 
 ### Packages
 
@@ -118,6 +118,8 @@ While a scope is set, the tabs change as follows:
 - Relationships shows the rows with an end that is the package or one of its own contents.
 - The counts of those two tabs are the scoped counts.
 - Packages, Licenses, Document, and Other are unchanged, and the Packages row of the scoped package is marked.
+
+A file, a snippet, or a license can be the scope as well, set by a click on the first cell of its row. Such a scope narrows the graph alone: every tab stays whole, the row of the element is marked, and the chip reads Scope in the place of Package.
 
 Setting and clearing the scope are view changes, so Undo and Redo cover them, like a search or a type filter.
 

@@ -343,7 +343,8 @@ async function columnFilter(page, name, shotPrefix) {
 
 // Checks the table page, which the document opens on: the Packages tab, the
 // rows of every tab, the bottom inspector, the cell popup, the row menu, and
-// the jump from a package to its scoped graph. It leaves the page on the
+// the jump from a package, a file, and a license to its scoped graph. It
+// leaves the page on the
 // graph of the whole document.
 // Edits the purpose of the first package in its cell: the combobox lists the
 // vocabulary, typing narrows it, and the chosen value reaches the document.
@@ -509,6 +510,34 @@ async function tablePage(page, name, shotPrefix) {
   }
   await page.click('#graph-pane [data-role="scope-clear"]');
   if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
+
+  // The name of a file and of a license is the same jump as the name of a
+  // package, scoped to the element of the row.
+  for (const tab of ['files', 'licenses']) {
+    if (start.counts[tab] === 0) continue;
+    await page.click('[data-role="page-table"]');
+    await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    const link = page.locator('.tabulator-row').first().locator('[data-role="package-graph"]');
+    await link.waitFor({ timeout: 5000 }).catch(() => fail(`the first cell of the ${tab} tab is not a link to the graph`));
+    if ((await link.count()) === 0) continue;
+    const named = await link.textContent();
+    await link.click();
+    await page.waitForTimeout(800);
+    const landed = await page.evaluate(() => ({
+      page: document.querySelector('.shell')?.getAttribute('data-page'),
+      chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
+      counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
+    }));
+    console.log(name, `${tab} jump:`, JSON.stringify({ named, ...landed }));
+    if (landed.page !== 'graph') fail(`a name on the ${tab} tab did not open the graph page`);
+    if (!landed.chip || !landed.chip.includes(named ?? '\u0000')) fail(`the graph is not scoped to ${named}: ${landed.chip}`);
+    const drawn = Number(/\d+/.exec(landed.counts)?.[0] ?? -1);
+    if (drawn < 1) fail(`the graph scoped from the ${tab} tab draws no node`);
+    if (jump.total > 100 && drawn >= jump.total) fail(`the graph scoped from the ${tab} tab draws the whole document`);
+    await page.screenshot({ path: `${shotPrefix}-${name}-scoped-${tab}.png` });
+    await page.click('#graph-pane [data-role="scope-clear"]');
+  }
+  await page.click('[data-role="page-graph"]');
 }
 
 const problems = [];

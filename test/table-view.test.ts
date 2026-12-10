@@ -446,6 +446,50 @@ describe('graph of a package', () => {
     assert.equal(drawn().length, 9);
   });
 
+  it('opens the graph scoped to a file from its name on the Files tab', () => {
+    const { cell, fire, find, page, drawn, seen, tab, click, counts, row, root } = open();
+    tab('files');
+    const link = cell('lib.c', 'name').querySelector('button[data-role="package-graph"]');
+    assert.ok(link);
+    fire(link, 'click');
+    assert.equal(page(), 'graph');
+    assert.deepEqual(drawn(), ['lib.c', 'library']);
+    assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['lib.c']);
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
+    assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'lib.c');
+    // A file as the scope marks its row and leaves every tab whole.
+    click('button[data-role="page-table"]');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
+    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.equal(row('lib.c').classList.contains('row-marked'), true);
+    assert.equal(row('boot.bin').classList.contains('row-marked'), false);
+    click('button[data-role="undo"]');
+    assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
+  });
+
+  it('opens the graph scoped to a license from its name on the Licenses tab', () => {
+    const { cell, fire, find, page, drawn, seen, tab, click } = open();
+    tab('licenses');
+    const link = cell('MIT', 'name').querySelector('button[data-role="package-graph"]');
+    assert.ok(link);
+    fire(link, 'click');
+    assert.equal(page(), 'graph');
+    assert.deepEqual(drawn(), ['MIT', 'library']);
+    assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['MIT']);
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: MIT×');
+    click('#graph-pane button[data-role="scope-clear"]');
+    assert.equal(drawn().length, 9);
+  });
+
+  it('opens no editor on the name of a file, which is the link to its graph', () => {
+    const { cell, fire, tab, click, root, page } = open();
+    click('button[data-role="mode-edit"]');
+    tab('files');
+    fire(cell('lib.c', 'name'), 'dblclick');
+    assert.equal(root.querySelector('td[data-column="name"] input, td[data-column="name"] textarea'), null);
+    assert.equal(page(), 'table');
+  });
+
   it('keeps the depth machinery inside the scope of a large package', () => {
     const { tab, cell, fire, seen, find, search, names } = open(fixture('agl-base-files.spdx.json'));
     tab('packages');
