@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { serializeDocument, parseDocument, graphOf } from '../src/model/document.ts';
-import { escapeJsonForScript } from '../src/html/escape.ts';
+import { parseHTML } from 'linkedom';
+import { escapeEmbeddedSource, escapeJsonForScript } from '../src/html/escape.ts';
 import { CONTENT_SECURITY_POLICY, renderPage } from '../src/html/page.ts';
 
 function pageFor(value: unknown): string {
@@ -33,6 +34,18 @@ describe('renderPage', () => {
     assert.ok(data?.[1]);
     const parsed = JSON.parse(data[1]) as { '@graph': { name: string }[] };
     assert.equal(parsed['@graph'][0]?.name, '</script><script>alert(1)</script>\u2028&');
+  });
+
+  it('embeds the script so that parsing the page gives back the escaped source', () => {
+    const js = 'const pair = `a\0b`; const cut = "a\0b".split(`\0`); const end = "</script>"; const note = "<!-- x";';
+    const escaped = escapeEmbeddedSource(js);
+    assert.equal(escaped.includes('\0'), false);
+    assert.equal(escaped, 'const pair = `a\\u0000b`; const cut = "a\\u0000b".split(`\\u0000`); const end = "<\\/script>"; const note = "<\\!-- x";');
+    assert.equal(escapeEmbeddedSource(escaped), escaped);
+    const html = renderPage({ title: 'spdx3tohtml', css: '', js, documentJson: '{}' });
+    assert.equal(html.includes('\0'), false);
+    const { document } = parseHTML(html);
+    assert.equal(document.getElementById('app-script')?.textContent, escaped);
   });
 
   it('declares the device width so a phone lays the page out at its own width', () => {

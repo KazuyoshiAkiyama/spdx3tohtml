@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
+import { escapeEmbeddedSource } from '../src/html/escape.ts';
 import { repoPath } from './fixture.ts';
 
 describe('app bundle', () => {
@@ -9,6 +10,10 @@ describe('app bundle', () => {
     assert.equal(bundle.includes('new Function('), false);
     assert.equal(bundle.includes('compileToFunction'), false);
     assert.equal(bundle.includes('eval('), false);
+    // The HTML parser rewrites a NUL and a CR, so neither may reach the page.
+    const embedded = escapeEmbeddedSource(bundle);
+    assert.equal(embedded.includes('\0'), false);
+    assert.equal(embedded.includes('\r'), false);
     assert.equal(bundle.includes('import.meta'), false);
     assert.equal(/^\s*import\s/m.test(bundle), false);
     assert.equal(bundle.includes('tabulator-row'), true);
