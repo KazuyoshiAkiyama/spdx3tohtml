@@ -212,7 +212,76 @@ describe('startServer', () => {
   });
 });
 
+describe('run warnings', () => {
+  async function convert(input: Uint8Array | string): Promise<{ code: number; out: string; err: string }> {
+    const io = streams();
+    const code = await run(['-o', '-'], {
+      stdin: [input],
+      stdout: io.stdout,
+      stderr: io.stderr,
+      cwd: tmpdir(),
+      stdinIsTTY: false,
+    }, assets);
+    return { code, out: io.out(), err: io.err() };
+  }
+
+  it('counts the numbers whose value changes and still writes the page', async () => {
+    const result = await convert('{"@graph":[{"a":9007199254740993,"b":1e400,"c":-1e400,"d":12345678901234567890}]}');
+    assert.equal(result.code, 0);
+    assert.match(result.out, /<!doctype html>/i);
+    assert.match(result.err, /^Warning: 4 numbers in the input cannot be carried exactly/);
+    assert.equal(result.err.trimEnd().split('\n').length, 1);
+  });
+
+  it('does not warn about a number whose spelling alone changes', async () => {
+    const result = await convert('{"@graph":[{"a":1.0,"b":1.10,"c":1e2,"d":-0,"e":9007199254740992,"f":0.1,"g":"9007199254740993"}]}');
+    assert.equal(result.code, 0);
+    assert.equal(result.err, '');
+  });
+
+  it('says when invalid UTF-8 was replaced', async () => {
+    const bytes = Buffer.concat([Buffer.from('{"@graph":[{"name":"'), Buffer.from([0xc3, 0x28]), Buffer.from('"}]}')]);
+    const result = await convert(bytes);
+    assert.equal(result.code, 0);
+    assert.match(result.out, /\uFFFD\(/);
+    assert.match(result.err, /^Warning: the input held invalid UTF-8/);
+    assert.equal(result.err.trimEnd().split('\n').length, 1);
+  });
+
+  it('reads a file with invalid UTF-8 the same way and keeps the byte order mark rule', async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-utf8-'));
+    await writeFile(join(cwd, 'bad.json'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"@graph":[{"name":"'), Buffer.from([0xff]), Buffer.from('"}]}')]));
+    const io = streams();
+    const code = await run(['bad.json'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: true }, assets);
+    assert.equal(code, 0);
+    assert.match(io.err(), /invalid UTF-8/);
+    assert.match(await readFile(join(cwd, 'bad.json'.replace('.json', '.html')), 'utf8'), /\uFFFD/);
+
+    const clean = await convert(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"@graph":[]}')]));
+    assert.equal(clean.code, 0);
+    assert.equal(clean.err, '');
+  });
+});
+
 describe('built cli', () => {
+  it('exits quietly when the reader closes the pipe', async () => {
+    const { spawn } = await import('node:child_process');
+    const child = spawn(process.execPath, [
+      repoPath('dist', 'cli.js'),
+      repoPath('fixtures', 'agl-base-files.spdx.json'),
+      '-o',
+      '-',
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    child.stdout.once('data', () => child.stdout.destroy());
+    const status = await new Promise<number | null>((resolve) => child.on('close', (code) => resolve(code)));
+    assert.equal(status, 0, stderr);
+    assert.equal(stderr, '');
+  });
+
   it('embeds the AGL fixture without external references', async () => {
     const { spawnSync } = await import('node:child_process');
     const cwd = await mkdtemp(join(tmpdir(), 'spdx3-bin-'));

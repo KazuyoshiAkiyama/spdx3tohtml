@@ -44,24 +44,32 @@ export async function run(
   }
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
 
-  let text: string;
+  let bytes: Uint8Array;
   if (parsed.input === null) {
     if (io.stdinIsTTY) return fail(io, 1, HELP);
-    text = await readStdin(io.stdin);
+    bytes = await readStdin(io.stdin);
   } else {
     try {
-      text = await readFile(resolveInput(io.cwd, parsed.input), 'utf8');
+      bytes = await readFile(resolveInput(io.cwd, parsed.input));
     } catch {
       return fail(io, 2, 'Cannot read the input');
     }
   }
+  const decoded = decodeInput(bytes);
 
   let document;
+  let inexactNumbers = 0;
   try {
-    document = parseDocument(text);
+    document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
   } catch (error) {
     const message = error instanceof DocumentError ? error.message : 'The input is not JSON';
     return fail(io, 2, message);
+  }
+  if (decoded.replaced) {
+    io.stderr.write('Warning: the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n');
+  }
+  if (inexactNumbers > 0) {
+    io.stderr.write(`Warning: ${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and the page holds a different value\n`);
   }
 
   const html = renderPage({
@@ -118,10 +126,18 @@ async function samePath(left: string, right: string): Promise<boolean> {
   }
 }
 
-async function readStdin(stdin: AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>): Promise<string> {
+async function readStdin(stdin: AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>): Promise<Uint8Array> {
   const chunks: Buffer[] = [];
   for await (const chunk of stdin) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
+}
+
+function decodeInput(bytes: Uint8Array): { text: string; replaced: boolean } {
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), replaced: false };
+  } catch {
+    return { text: new TextDecoder('utf-8', { fatal: false }).decode(bytes), replaced: true };
+  }
 }
 
 function fail(io: CliIo, code: number, message: string): number {

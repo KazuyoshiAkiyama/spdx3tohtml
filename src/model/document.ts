@@ -13,10 +13,17 @@ export interface SpdxDocument {
 
 const graphs = new WeakMap<JsonObject, JsonObject[]>();
 
-export function parseDocument(text: string): SpdxDocument {
+export interface ParseOptions {
+  /** Called once for each number whose parsed value differs from the value its source text names. */
+  onInexactNumber?: (source: string) => void;
+}
+
+export function parseDocument(text: string, options: ParseOptions = {}): SpdxDocument {
   let value: unknown;
   try {
-    value = JSON.parse(text.startsWith('\uFEFF') ? text.slice(1) : text);
+    const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
+    const report = options.onInexactNumber;
+    value = report ? JSON.parse(source, inexactNumberReviver(report)) : JSON.parse(source);
   } catch {
     throw new DocumentError('The input is not JSON');
   }
@@ -95,6 +102,23 @@ export function refIds(value: Json | undefined): string[] {
     }
   }
   return ids;
+}
+
+type Reviver = (this: unknown, key: string, value: unknown, context?: { source?: string }) => unknown;
+
+function inexactNumberReviver(report: (source: string) => void): Reviver {
+  return (_key, value, context) => {
+    const source = context?.source;
+    if (typeof value === 'number' && typeof source === 'string' && !carriesExactly(value, source)) report(source);
+    return value;
+  };
+}
+
+// Compares values, not spellings: 1.10 and 1e2 are carried exactly, 2^53 + 1 and 1e400 are not.
+function carriesExactly(value: number, source: string): boolean {
+  if (!Number.isFinite(value)) return false;
+  if (!/^-?\d+$/.test(source)) return true;
+  return BigInt(source) === BigInt(value);
 }
 
 function isRelationshipName(value: Json | undefined): boolean {

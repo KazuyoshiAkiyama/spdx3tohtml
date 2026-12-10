@@ -72,7 +72,7 @@ The exit codes are as follows.
 - 2 means the input is wrong. The file cannot be read, the text is not JSON, the root is not an object, `@graph` is not an array, or an element of that array is not an object.
 - 3 means writing or serving failed. A failed write and a port that is already in use both land here.
 
-An expected failure writes one line of explanation to standard error. It does not write a stack trace. When input validation fails, the command writes no HTML.
+An expected failure writes one line of explanation to standard error. It does not write a stack trace. When the reader of standard output closes the pipe before the HTML is written in full, as in `-o - | head`, the command stops with exit status 0 and writes nothing to standard error. When input validation fails, the command writes no HTML.
 
 `--serve` returns the generated file only for `GET /` and `GET /index.html`. Any other path is 404. The response carries `Content-Security-Policy`. The value matches the `meta` element in the HTML: `default-src 'none'`, `style-src 'unsafe-inline'`, `script-src 'unsafe-inline'`, `connect-src 'none'`, `base-uri 'none'`, and `form-action 'none'`. The server answers 421 unless the `Host` header is `127.0.0.1:<port>` or `localhost:<port>`, so a page that rebinds another host name to the loopback address cannot read the document.
 
@@ -176,7 +176,7 @@ Reading parses the text as JSON. It does not expand or compact JSON-LD. SPDX 3 J
 
 The value of `@context` is kept as it arrived, whether it is a string, an array, or an object. The URL is not fetched. Root keys other than `@context` and `@graph` are kept. Serialization writes those keys back in the input order. The order of `@graph` is also the input order.
 
-Serialization is JSON indented by two spaces. A number written as `1.0` may come back as `1`. No key is dropped. Duplicate keys follow JSON parse rules, so only the later value remains.
+Serialization is JSON indented by two spaces. A number written as `1.0` may come back as `1`. Two more losses follow from the JSON functions of JavaScript. An integer beyond 2^53 comes back as the nearest value a double can hold, and a number too large for a double comes back as `null`. A key that looks like an array index, such as `"10"`, moves in front of the other keys of its object, in ascending order. The command counts the numbers whose value changes and writes one warning line with that count to standard error. It also writes one warning line when the input holds invalid UTF-8, where each invalid byte sequence becomes U+FFFD. Both warnings leave the exit status at 0. No key is dropped. Duplicate keys follow JSON parse rules, so only the later value remains.
 
 Validation passes the serialized object to the Ajv 2020-12 implementation. The schema is `https://spdx.org/schema/3.0.1/spdx-json-schema.json`, bundled without changes. An unknown property fails the schema and remains in the model. A validation failure does not block saving. The person can read the failure and still write JSON-LD. The model conformance check runs beside the schema validation on the same document and follows the same policy.
 
