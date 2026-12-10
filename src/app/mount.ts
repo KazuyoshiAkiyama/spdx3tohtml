@@ -2220,8 +2220,8 @@ function buildRelationshipDialog(
     error.textContent = next === null ? '' : failureText(lang(), next);
   };
   const fill = (): void => {
-    fillIdSelect(from, candidates, search.value);
-    fillIdSelect(to, candidates, search.value);
+    fillIdSelect(from, candidates, search.value, lang());
+    fillIdSelect(to, candidates, search.value, lang());
   };
   search.addEventListener('input', () => fill());
   cancel.addEventListener('click', () => dialog.close());
@@ -2298,20 +2298,38 @@ function selectedValues(select: HTMLSelectElement): string[] {
   return [...select.options].filter((option) => option.selected).map((option) => option.value);
 }
 
-function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string): void {
+// The most unselected candidates one list of the dialog holds. The search input narrows a longer list.
+const ID_OPTION_LIMIT = 300;
+
+function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string, lang: Lang): void {
   const previous = new Set(selectedValues(select));
   const needle = query.trim().toLowerCase();
   clear(select);
   const owner = select.ownerDocument;
+  let listed = 0;
+  let hidden = 0;
   for (const item of candidates) {
     const chosen = previous.has(item.id);
-    if (!chosen && needle !== '' && !item.haystack.includes(needle)) continue;
+    if (!chosen) {
+      if (needle !== '' && !item.haystack.includes(needle)) continue;
+      if (listed >= ID_OPTION_LIMIT) {
+        hidden += 1;
+        continue;
+      }
+      listed += 1;
+    }
     const option = el(owner, 'option', { text: item.label });
     option.value = item.id;
     option.title = item.id;
     select.append(option);
     if (chosen) option.selected = true;
   }
+  if (hidden === 0) return;
+  const more = el(owner, 'option', { text: text(lang, 'idMore', { count: hidden }) });
+  more.value = '';
+  more.disabled = true;
+  more.dataset['role'] = 'id-more';
+  select.append(more);
 }
 
 function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {

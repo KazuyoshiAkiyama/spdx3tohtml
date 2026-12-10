@@ -178,6 +178,7 @@ const en = {
   filterClear: 'Clear filter',
   filterBlank: '(blank)',
   filterMore: '{count} more values. Narrow them with the text.',
+  idMore: '{count} more match. Narrow them with the search.',
   clearFilters: 'Clear all filters',
 } as const;
 
@@ -361,6 +362,7 @@ const ja: Catalog = {
   filterClear: 'フィルターを解除',
   filterBlank: '(空白)',
   filterMore: 'ほか {count} 件の値があります。文字列で絞り込めます。',
+  idMore: 'ほか {count} 件が一致します。検索で絞り込めます。',
   clearFilters: 'すべてのフィルターを解除',
 };
 

@@ -318,6 +318,35 @@ describe('create relationship dialog', () => {
     const created = graphOf(page.mounted.getDocument()).at(-1);
     assert.deepEqual([created?.['from'], created?.['to'], created?.['relationshipType'], created?.['creationInfo']], ['urn:a', ['urn:b'], 'dependsOn', '_:info']);
   });
+  it('stops at 300 candidates, says how many more match, and keeps a selected one beyond the cap', () => {
+    const packages = Array.from({ length: 450 }, (_, n) => ({ type: 'software_Package', spdxId: `urn:p:${n}`, name: `pkg ${n}`, creationInfo: '_:info' }));
+    const page = open(documentOf([INFO, ...packages, { type: 'software_File', spdxId: 'urn:last', name: 'zeta', creationInfo: '_:info' }]));
+    click(page, 'button[data-role="open-relationship"]');
+    const from = find<HTMLSelectElement>(page.root, 'select[data-role="relationship-from"]');
+    const to = find<HTMLSelectElement>(page.root, 'select[data-role="relationship-to"]');
+    assert.equal(from.options.length, 301);
+    const more = from.options[300];
+    assert.equal(more?.disabled, true);
+    assert.equal(more?.textContent, '151 more match. Narrow them with the search.');
+    assert.equal(to.options[300]?.textContent, '151 more match. Narrow them with the search.');
+
+    const search = find<HTMLInputElement>(page.root, 'input[data-role="relationship-search"]');
+    search.value = 'zeta';
+    search.dispatchEvent(event(page.document, 'input'));
+    assert.deepEqual([...from.options].map((option) => option.value), ['urn:last']);
+    pick(from, 'urn:last');
+    search.value = '';
+    search.dispatchEvent(event(page.document, 'input'));
+    assert.equal(from.options.length, 302);
+    assert.equal([...from.options].filter((option) => option.selected).map((option) => option.value).join(), 'urn:last');
+    assert.equal(from.options[301]?.textContent, '150 more match. Narrow them with the search.');
+    assert.equal(to.options.length, 301);
+
+    search.value = 'pkg 44';
+    search.dispatchEvent(event(page.document, 'input'));
+    assert.equal(to.querySelector('[data-role="id-more"]'), null);
+    assert.equal(to.options.length, 11);
+  });
 });
 
 describe('interface language', () => {
