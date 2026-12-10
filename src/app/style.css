@@ -1381,6 +1381,8 @@ header > .tool[data-role="header-collapse"] {
   white-space: nowrap;
 }
 
+.tail-first { direction: rtl; text-align: left; }
+
 .cell-number {
   display: block;
   text-align: right;

@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import type { Cell } from '../model/tables.ts';
+import { showsIdentifier, type Cell } from '../model/tables.ts';
 import { text } from './i18n.ts';
 
 export interface CellActions {
@@ -16,6 +16,7 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
     case 'text':
       node.className = 'cell-text';
       node.textContent = cell.text;
+      if (cell.identifier) showEnd(node);
       node.title = cell.text;
       return node;
     case 'number':
@@ -42,6 +43,7 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
     case 'jump': {
       node.className = 'cell-jump';
       const link = control(owner, 'package-graph', cell.text, actions.jump, onLinkText);
+      if (cell.identifier) showEnd(link);
       link.title = cell.text;
       node.append(link);
       return node;
@@ -86,16 +88,25 @@ function fillChips(node: HTMLElement, cell: Extract<Cell, { kind: 'chips' }>, ac
       const plain = owner.createElement('span');
       plain.className = 'chip chip-text';
       plain.textContent = chip.label;
+      if (showsIdentifier(chip)) showEnd(plain);
       plain.title = chip.id;
       node.append(plain);
       continue;
     }
     const pick = control(owner, 'chip', chip.label, () => actions.chip(index));
     pick.className = 'chip';
+    if (showsIdentifier(chip)) showEnd(pick);
     pick.dataset['index'] = String(index);
     pick.title = chip.id;
     node.append(pick);
   }
+}
+
+function showEnd(node: HTMLElement): void {
+  const run = node.ownerDocument.createElement('bdi');
+  run.textContent = node.textContent;
+  node.classList.add('tail-first');
+  node.replaceChildren(run);
 }
 
 export const JUMP_EDGE = 3;

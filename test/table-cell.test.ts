@@ -43,6 +43,27 @@ describe('table cell', () => {
     assert.deepEqual(log, ['chip 4']);
   });
 
+  it('marks an identifier to show its end, and keeps the whole of it as the text and the tooltip', () => {
+    const id = 'https://example.org/spdx/sample/package/_:(a)/';
+    const marked = (node: Element | null | undefined): boolean => node?.classList.contains('tail-first') === true;
+    const cell = drawCell(document, { kind: 'text', text: id, identifier: true }, actions([]));
+    assert.deepEqual([marked(cell), cell.textContent, cell.title], [true, id, id]);
+    assert.equal(marked(drawCell(document, { kind: 'text', text: id }, actions([]))), false);
+
+    const log: string[] = [];
+    const link = drawCell(document, { kind: 'jump', text: id, identifier: true }, actions(log)).querySelector('button');
+    assert.deepEqual([marked(link), link?.textContent, link?.title], [true, id, id]);
+    click(link);
+    assert.deepEqual(log, ['jump']);
+    assert.equal(marked(drawCell(document, { kind: 'jump', text: 'base-files' }, actions([])).querySelector('button')), false);
+
+    const chips = [{ index: 2, id, label: id }, { index: null, id: 'urn:x', label: 'urn:x' }, { index: 3, id, label: 'alpha' }];
+    for (const draw of [drawCell, drawFullCell]) {
+      const drawn = [...draw(document, { kind: 'chips', unowned: false, chips }, actions(log)).querySelectorAll('.chip')];
+      assert.deepEqual(drawn.map((chip) => [marked(chip), chip.textContent, chip.getAttribute('title')]), [[true, id, id], [true, 'urn:x', 'urn:x'], [false, 'alpha', id]]);
+    }
+  });
+
   it('says in the interface language that a file has no owner', () => {
     assert.equal(drawCell(document, { kind: 'chips', unowned: true, chips: [] }, actions([])).textContent, '未所属');
   });

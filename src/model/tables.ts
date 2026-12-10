@@ -24,11 +24,11 @@ export interface CellSource {
 }
 
 export type Cell =
-  | { kind: 'text'; text: string; source?: CellSource }
+  | { kind: 'text'; text: string; identifier?: true; source?: CellSource }
   | { kind: 'number'; value: number; source?: CellSource }
   | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
   | { kind: 'overflow'; first: string; values: readonly string[]; source?: CellSource }
-  | { kind: 'jump'; text: string };
+  | { kind: 'jump'; text: string; identifier?: true };
 
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
   return cell === undefined || cell.kind === 'jump' ? undefined : cell.source;
@@ -377,7 +377,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, 
       return fileCells(index, facts, obj, at);
     case 'licenses':
       return {
-        name: { kind: 'jump', text: displayName(obj) },
+        name: { kind: 'jump', ...labelOf(obj, displayName(obj)) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
         usedBy: { kind: 'number', value: facts.licenseUsers.get(at) ?? 0 },
@@ -386,7 +386,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, 
     case 'other': {
       const summary = SUMMARY_KEYS.find((key) => str(obj, key) !== '');
       return {
-        name: text(nodeLabel(obj), { index: at, key: 'name' }),
+        name: { kind: 'text', ...labelOf(obj, nodeLabel(obj)), source: { index: at, key: 'name' } },
         type: text(primaryType(obj)),
         purpose: purpose(obj, at),
         profile: text(profileTitle(classAssignment(primaryType(obj))?.profile)),
@@ -411,7 +411,16 @@ function property(obj: JsonObject, at: number, key: string, shown: (value: strin
 
 function identifier(obj: JsonObject, at: number): Cell {
   const key = ['spdxId', '@id'].find((name) => typeof obj[name] === 'string');
-  return text(elementId(obj) ?? '', key === undefined ? undefined : { index: at, key });
+  const cell: Cell = { kind: 'text', text: elementId(obj) ?? '', identifier: true };
+  return key === undefined ? cell : { ...cell, source: { index: at, key } };
+}
+
+function labelOf(obj: JsonObject, label: string): { text: string; identifier?: true } {
+  return label === elementId(obj) ? { text: label, identifier: true } : { text: label };
+}
+
+export function showsIdentifier(chip: Chip): boolean {
+  return chip.label === chip.id;
 }
 
 const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
@@ -505,7 +514,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
   const depends = facts.dependencies.get(at) ?? [];
   const purl = new Set([...strings(obj['software_packageUrl']), ...identifiers(obj, ['packageUrl'])]);
   return {
-    name: { kind: 'jump', text: nodeLabel(obj) },
+    name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     id: identifier(obj, at),
     type: text(primaryType(obj)),
     version: property(obj, at, 'software_packageVersion'),
@@ -535,7 +544,7 @@ function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at:
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
   const owners = facts.owners.get(at) ?? [];
   return {
-    name: { kind: 'jump', text: nodeLabel(obj) },
+    name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
     purpose: purpose(obj, at),
     package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },

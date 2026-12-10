@@ -7,7 +7,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, shownRows, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, shownRows, showsIdentifier, COLUMN_PROPERTY, TAB_COLUMNS, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -239,6 +239,38 @@ describe('search and sort of rows', () => {
       assert.equal(cellText(bySupplier[0]?.cells.name), 'firmware', direction);
     }
     assert.equal(shownRows(doc, packages, { query: '', type: '' }, null), packages);
+  });
+});
+
+describe('identifier cells', () => {
+  const outside = 'https://example.org/spdx/elsewhere/package/outside';
+  const doc = documentOf([
+    { type: 'software_Package', spdxId: 'urn:named', name: 'named' },
+    { type: 'software_Package', spdxId: 'urn:bare-package' },
+    { type: 'software_File', spdxId: 'urn:bare-file' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT' },
+    { type: 'expandedlicensing_CustomLicense', spdxId: 'urn:bare-license', simplelicensing_licenseText: 'text' },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+    { type: 'Annotation', spdxId: 'urn:note', statement: 'reviewed', subject: 'urn:named' },
+    { type: 'x_Custom', '@id': 'urn:custom' },
+    rel('urn:r', 'urn:named', 'contains', ['urn:bare-file', outside]),
+  ]);
+  const identifiers = (tab: GridTab): string[] => tabRows(doc, tab, null).flatMap((row) =>
+    Object.entries(row.cells).flatMap(([column, cell]) => ((cell.kind === 'text' || cell.kind === 'jump') && cell.identifier === true ? [`${column} ${cell.text}`] : [])));
+
+  it('marks the spdxId or the @id of every row, and a name that falls back to it', () => {
+    assert.deepEqual(identifiers('packages'), ['id urn:named', 'name urn:bare-package', 'id urn:bare-package']);
+    assert.deepEqual(identifiers('files'), ['name urn:bare-file', 'id urn:bare-file']);
+    assert.deepEqual(identifiers('licenses'), ['id urn:mit', 'name urn:bare-license', 'id urn:bare-license']);
+    assert.deepEqual(identifiers('relationships'), ['id urn:r', 'id urn:r']);
+    assert.deepEqual(identifiers('other').sort(), ['id urn:ann', 'id urn:custom', 'id urn:note', 'name urn:custom', 'name urn:note']);
+  });
+
+  it('tells a chip that shows the identifier of its element from one that shows a name or a shortened identifier', () => {
+    const shown = tabRows(doc, 'relationships', null).flatMap((row) => [row.cells.from, row.cells.to])
+      .flatMap((cell) => (cell?.kind === 'chips' ? cell.chips : []))
+      .map((chip) => `${chip.label} ${showsIdentifier(chip)}`);
+    assert.deepEqual(shown, ['named false', 'urn:bare-file true', 'named false', 'https://exam…/outside false']);
   });
 });
 
