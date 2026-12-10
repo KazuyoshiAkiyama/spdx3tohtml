@@ -46,14 +46,14 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Task | How |
 | --- | --- |
 | Read the packages | The page opens on the Packages table. Each row shows the supplier, licenses, package URL, CPE, notice, hashes, file count, and dependencies of one package. |
-| Read the rest | Five more tabs: Files, Licenses, Relationships, Document, Other. |
-| Find something | Search field in the header. Sort by a column heading. Filter with the funnel of a heading. |
+| Read the rest | Five more tabs hold the rest: Files, Licenses, Relationships, Document, and Other. |
+| Find something | Type in the search field of the header. Click a column heading to sort by it. Click the funnel of a heading to filter by it. |
 | Follow relationships | Click a package name to open its graph. The Graph page shows the whole document. |
-| Edit | Switch to Edit. Double-click a cell, or use the details panel. Create elements from the palette, and drag from a node to connect it. |
-| Undo | Ctrl+Z, and Ctrl+Shift+Z to redo. |
-| Validate | Menu → validation. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. |
-| Save | Ctrl+S saves the page with its edits as HTML. Save JSON-LD writes the document alone. |
-| Change the language | Menu → language: English or Japanese. |
+| Edit | Switch to **Edit**. Double-click a cell, or use the details panel. Create an element from the palette. Drag from a node to another node to connect them. |
+| Undo | Press Ctrl+Z to undo and Ctrl+Shift+Z to redo. |
+| Validate | Open **Menu** and choose the validation entry. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. |
+| Save | Press Ctrl+S to save the page with its edits as HTML. **Save JSON-LD** writes the document alone. |
+| Change the language | Open **Menu** and choose English or Japanese. |
 
 An edited document is saved with a new identity: a new CreationInfo, and a document identifier that ends with `.edited`. Hashes and verification codes are saved as they were read. `spdx3tohtml rehash` computes the package verification codes again.
 
@@ -63,9 +63,9 @@ The files of the live demo are under [examples/](examples/).
 
 | Sample | Content |
 | --- | --- |
-| `rich-sample` | Synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
-| `agl-base-files` | Real build document of one package from Automotive Grade Linux. |
-| `incomplete-sample` | Synthetic document that fails validation. |
+| `rich-sample` | A synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
+| `agl-base-files` | A real build document of one package from Automotive Grade Linux. |
+| `incomplete-sample` | A synthetic document that fails validation. |
 
 [docs/sample-sources.md](docs/sample-sources.md) gives the source and the license of the sample data and of the bundled schema.
 
