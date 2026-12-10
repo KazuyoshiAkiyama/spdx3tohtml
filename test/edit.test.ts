@@ -5,8 +5,10 @@ import {
   assignRelationships,
   createElement,
   createRelationship,
+  deleteImpact,
   EditError,
   removeElement,
+  removeElementCascade,
   removeProperty,
   setProperty,
 } from '../src/model/edit.ts';
@@ -170,5 +172,79 @@ describe('edits', () => {
       relationshipType: '  ',
       direction: 'out',
     }), (error: unknown) => error instanceof EditError && error.failure === 'empty-relationship-type');
+  });
+});
+
+describe('delete cascade across relationships', () => {
+  const build = (extra: JsonObject[]): ReturnType<typeof parseDocument> => parseDocument(JSON.stringify({
+    '@context': 'c',
+    '@graph': [
+      { type: 'software_Package', spdxId: 'urn:x:A', name: 'A' },
+      { type: 'software_Package', spdxId: 'urn:x:B', name: 'B' },
+      { type: 'Person', spdxId: 'urn:x:agent', name: 'agent' },
+      { type: 'SpdxDocument', spdxId: 'urn:x:doc', rootElement: ['urn:x:A'] },
+      { type: 'Relationship', spdxId: 'urn:x:R1', relationshipType: 'dependsOn', from: 'urn:x:A', to: ['urn:x:B'] },
+      ...extra,
+    ],
+  }));
+  const at = (doc: ReturnType<typeof parseDocument>, id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id);
+  const ids = (doc: ReturnType<typeof parseDocument>): unknown[] => graphOf(doc).map((obj) => obj['spdxId']);
+
+  it('removes a relationship that names a removed relationship', () => {
+    const doc = build([
+      { type: 'Relationship', spdxId: 'urn:x:R2', relationshipType: 'delegatedTo', from: 'urn:x:agent', to: ['urn:x:R1'] },
+    ]);
+    assert.deepEqual(deleteImpact(doc, at(doc, 'urn:x:A')), { removed: 2, changed: 0, properties: 1 });
+    const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
+    assert.deepEqual(impact, { removed: 2, changed: 0, properties: 1 });
+    assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc']);
+  });
+
+  it('follows a chain of three relationships', () => {
+    const doc = build([
+      { type: 'Relationship', spdxId: 'urn:x:R2', relationshipType: 'delegatedTo', from: 'urn:x:agent', to: ['urn:x:R1'] },
+      { type: 'Relationship', spdxId: 'urn:x:R3', relationshipType: 'other', from: 'urn:x:R2', to: ['urn:x:B', 'urn:x:agent'] },
+    ]);
+    const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
+    assert.deepEqual(impact, { removed: 3, changed: 0, properties: 1 });
+    assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc']);
+  });
+
+  it('counts an annotation on a removed relationship among the properties that stay', () => {
+    const doc = build([
+      { type: 'Annotation', spdxId: 'urn:x:N', annotationType: 'review', subject: 'urn:x:R1' },
+    ]);
+    const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
+    assert.deepEqual(impact, { removed: 1, changed: 0, properties: 2 });
+    assert.equal(graphOf(document)[at(document, 'urn:x:N')]?.['subject'], 'urn:x:R1');
+  });
+
+  it('composes two removed ends of one relationship', () => {
+    const doc = build([
+      { type: 'Relationship', spdxId: 'urn:x:R4', relationshipType: 'other', from: 'urn:x:agent', to: ['urn:x:R1', 'urn:x:A', 'urn:x:B'] },
+      { type: 'Relationship', spdxId: 'urn:x:R5', relationshipType: 'other', from: 'urn:x:agent', to: ['urn:x:A', 'urn:x:R1'] },
+    ]);
+    const { document, impact } = removeElementCascade(doc, at(doc, 'urn:x:A'));
+    assert.deepEqual(impact, { removed: 2, changed: 1, properties: 1 });
+    assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc', 'urn:x:R4']);
+    assert.deepEqual(graphOf(document)[3]?.['to'], ['urn:x:B']);
+  });
+
+  it('does not count a relationship whose end is written inline', () => {
+    const inline = { type: 'software_Package', spdxId: 'urn:x:B', name: 'B' };
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', spdxId: 'urn:x:A', name: 'A' },
+        { type: 'software_Package', spdxId: 'urn:x:B', name: 'B' },
+        { type: 'software_Package', spdxId: 'urn:x:C', name: 'C' },
+        { type: 'Relationship', spdxId: 'urn:x:R1', relationshipType: 'dependsOn', from: 'urn:x:A', to: [inline, 'urn:x:C'] },
+        { type: 'Relationship', spdxId: 'urn:x:R3', relationshipType: 'dependsOn', from: 'urn:x:A', to: [inline] },
+      ],
+    }));
+    const { document, impact } = removeElementCascade(doc, 1);
+    assert.deepEqual(impact, { removed: 0, changed: 0, properties: 0 });
+    assert.equal(graphOf(document)[2], graphOf(doc)[3]);
+    assert.equal(graphOf(document)[3], graphOf(doc)[4]);
   });
 });

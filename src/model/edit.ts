@@ -95,39 +95,57 @@ export function removeElementCascade(doc: SpdxDocument, index: number): { docume
 function planDelete(doc: SpdxDocument, index: number): DeletePlan {
   const found = documentIndex(doc);
   const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0 } };
-  const target = found.graph[index];
-  const id = target ? elementId(target) : undefined;
-  if (!target || id === undefined || (found.byId.get(id)?.length ?? 0) > 1) return plan;
-  plan.impact.properties = (found.referrersById.get(id) ?? []).filter((item) => item.index !== index).length;
-  for (const position of found.relationshipsById.get(id) ?? []) {
-    if (position === index) continue;
-    const relationship = found.graph[position];
-    if (!relationship) continue;
-    const from = withoutId(relationship['from'], id);
-    const to = withoutId(relationship['to'], id);
-    if (from.left === 0 || to.left === 0) {
-      plan.drop.add(position);
-      plan.impact.removed += 1;
-      continue;
+  const cascaded: string[] = [];
+  const queue = [index];
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    const target = found.graph[next];
+    const id = target ? elementId(target) : undefined;
+    // While two objects carry the identifier, its references stay in place.
+    if (id === undefined || (found.byId.get(id)?.length ?? 0) > 1) continue;
+    cascaded.push(id);
+    for (const position of found.relationshipsById.get(id) ?? []) {
+      if (plan.drop.has(position)) continue;
+      const rewritten = plan.rewrite.get(position);
+      const relationship = rewritten ?? found.graph[position];
+      if (!relationship) continue;
+      const from = withoutId(relationship['from'], id);
+      const to = withoutId(relationship['to'], id);
+      if (from.left === 0 || to.left === 0) {
+        plan.drop.add(position);
+        plan.impact.removed += 1;
+        if (rewritten) {
+          plan.rewrite.delete(position);
+          plan.impact.changed -= 1;
+        }
+        queue.push(position);
+        continue;
+      }
+      // An end written inline is not a reference, so nothing changes.
+      if (!from.removed && !to.removed) continue;
+      const trimmed = bareObject();
+      for (const key of Object.keys(relationship)) {
+        const kept = key === 'from' ? from.value : key === 'to' ? to.value : relationship[key];
+        if (kept !== undefined) trimmed[key] = kept;
+      }
+      plan.rewrite.set(position, trimmed);
+      if (!rewritten) plan.impact.changed += 1;
     }
-    const next = bareObject();
-    for (const key of Object.keys(relationship)) {
-      const kept = key === 'from' ? from.value : key === 'to' ? to.value : relationship[key];
-      if (kept !== undefined) next[key] = kept;
+  }
+  for (const id of cascaded) {
+    for (const referrer of found.referrersById.get(id) ?? []) {
+      if (!plan.drop.has(referrer.index)) plan.impact.properties += 1;
     }
-    plan.rewrite.set(position, next);
-    plan.impact.changed += 1;
   }
   return plan;
 }
 
-function withoutId(value: Json | undefined, id: string): { value: Json | undefined; left: number } {
+function withoutId(value: Json | undefined, id: string): { value: Json | undefined; left: number; removed: boolean } {
   if (Array.isArray(value)) {
     const kept = value.filter((item) => item !== id);
-    return { value: kept, left: kept.length };
+    return { value: kept, left: kept.length, removed: kept.length < value.length };
   }
-  if (value === id || value === undefined) return { value, left: 0 };
-  return { value, left: 1 };
+  if (value === id || value === undefined) return { value, left: 0, removed: value === id };
+  return { value, left: 1, removed: false };
 }
 
 export interface ElementInput {
