@@ -572,6 +572,13 @@ header input[type="search"] {
   padding-top: 8px;
 }
 
+.inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .popup-expand-type {
   min-width: 0;
   max-width: 100%;

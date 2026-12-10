@@ -378,6 +378,17 @@ describe('depth control', () => {
     assert.equal(root.querySelector('button[data-role="popup-expand"]')?.textContent, 'Expand +15');
     assert.equal(root.querySelector('select[data-role="popup-expand-type"]'), null);
 
+    click('button[data-role="mode-edit"]');
+    assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
+    assert.equal(root.querySelector('#inspector button[data-role="inspector-expand"]')?.textContent, 'Expand +15');
+    click('#inspector button[data-role="inspector-expand"]');
+    assert.equal(drawn(), 111);
+    assert.equal(root.querySelector('#inspector button[data-role="inspector-expand"]'), null);
+    click('button[data-role="undo"]');
+    assert.equal(drawn(), 96);
+    click('button[data-role="mode-view"]');
+    assert.equal(root.querySelector('button[data-role="popup-expand"]')?.textContent, 'Expand +15');
+
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'file-7-4';
     search.dispatchEvent(new view.Event('input'));

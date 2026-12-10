@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
+import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 
 type Step = keyof typeof STEPS;
@@ -32,6 +33,8 @@ const STEPS = {
   foldPanel: (page: Page) => click(page, 'button[data-role="side-collapse"]'),
   showInGraph: (page: Page) => click(page, 'button[data-role="show-graph"]'),
   closeCard: (page: Page) => click(page, '.popup-host button[data-role="popup-close"]'),
+  node: (page: Page) => page.select(0, 'node'),
+  outside: (page: Page) => page.select(null, 'node', 'urn:elsewhere'),
   menu: (page: Page) => click(page, 'button[data-role="menu"]'),
   menuGraph: (page: Page) => click(page, 'button[data-role="menu-page-graph"]'),
 };
@@ -65,8 +68,13 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['opens the card in Edit when the panel is folded', ['first', 'foldPanel', 'edit', 'graph'], 'edit graph panel panel-folded card'],
   ['opens the card in View, where the graph has no panel', ['first', 'graph'], 'view graph card'],
   ['opens the card from Show in graph in View', ['first', 'showInGraph'], 'view graph card'],
-  ['keeps an open card when Edit brings the panel', ['first', 'graph', 'edit'], 'edit graph panel card'],
-  ['closes the card with its control and keeps it closed in View', ['first', 'graph', 'edit', 'closeCard', 'view'], 'view graph'],
+  ['shows the panel alone when Edit begins over an open card', ['first', 'graph', 'edit'], 'edit graph panel'],
+  ['opens the card again when Edit ends', ['first', 'graph', 'edit', 'view'], 'view graph card'],
+  ['shows the panel alone when a node is chosen in Edit', ['edit', 'graph', 'node'], 'edit graph panel'],
+  ['opens the card of a node chosen in Edit when Edit ends', ['edit', 'graph', 'node', 'view'], 'view graph card'],
+  ['shows the panel alone when it is pinned over an open card', ['first', 'graph', 'pin'], 'view graph panel'],
+  ['shows the card of an element outside the document beside the panel, which cannot show it', ['edit', 'graph', 'outside'], 'edit graph panel card'],
+  ['closes the card with its control and keeps it closed through Edit', ['first', 'graph', 'closeCard', 'edit', 'view'], 'view graph'],
   ['closes the card with Escape', ['first', 'graph', 'escape'], 'view graph'],
   ['opens the card that waited behind the panel when Edit ends', ['first', 'edit', 'graph', 'view'], 'view graph card'],
   ['opens the card that waited behind the panel when the panel is folded', ['first', 'edit', 'graph', 'foldPanel'], 'edit graph panel panel-folded card'],
@@ -117,9 +125,13 @@ describe('the screen', () => {
 interface Page {
   document: Document;
   root: HTMLElement;
+  select: GraphSelect;
 }
 
 function openPage(resize: () => void = () => {}): Page {
+  let select: GraphSelect = () => {
+    throw new Error('The graph is not attached');
+  };
   const document = globalThis.document;
   document.documentElement.lang = 'en';
   document.body.replaceChildren();
@@ -138,9 +150,12 @@ function openPage(resize: () => void = () => {}): Page {
     parts: { title: 'spdx3tohtml', css: '', js: '' },
     searchDelay: 0,
     confirm: () => false,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, resize, destroy() {} }),
+    attachGraph: (_container, _elements, _layout, onSelect) => {
+      select = onSelect;
+      return { update() {}, show() {}, setBoxSelect() {}, resize, destroy() {} };
+    },
   });
-  return { document, root };
+  return { document, root, select: (...args) => select(...args) };
 }
 
 function shown(page: Page): string {

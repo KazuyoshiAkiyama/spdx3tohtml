@@ -28,7 +28,7 @@ import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphV
 import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
-import { cardOpen, nextScreen, offerShown, startScreen, type ScreenEvent } from './screen.ts';
+import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type ScreenEvent } from './screen.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
@@ -81,7 +81,7 @@ interface PageState {
 
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'> & { card: boolean };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'> & { card: Card };
 
 export interface PageParts {
   title: string;
@@ -187,14 +187,14 @@ export function mount(options: MountOptions): Mounted {
     shell?.show(screen);
   }
 
-  function setCard(open: boolean): void {
-    send({ type: 'card', open });
+  function setCard(card: Card): void {
+    send({ type: 'card', card });
   }
 
-  function hasCard(): boolean {
-    if (state.externalId !== null) return true;
+  function cardOfSelection(): Card {
+    if (state.externalId !== null) return 'outside';
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
-    return obj !== undefined && !isRelationship(obj);
+    return obj !== undefined && !isRelationship(obj) ? 'element' : 'none';
   }
 
   function allowEdit(): boolean {
@@ -204,7 +204,7 @@ export function mount(options: MountOptions): Mounted {
 
   function snapshot(): Snapshot {
     const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, card: cardOpen(screen) };
+    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, card: cardWanted(screen) };
   }
 
   function record(): void {
@@ -294,11 +294,11 @@ export function mount(options: MountOptions): Mounted {
     state.expansion = NO_EXPANSION;
   }
 
-  function goPage(next: PageName, card = hasCard()): void {
+  function goPage(next: PageName, card = cardOfSelection()): void {
     if (next === 'table') {
       endJump(true);
       send({ type: 'page', page: 'table' });
-    } else send({ type: 'page', page: 'graph', selection: card });
+    } else send({ type: 'page', page: 'graph', card });
     render();
     if (next === 'graph') graph?.resize?.();
     else tablePage?.redraw();
@@ -316,7 +316,7 @@ export function mount(options: MountOptions): Mounted {
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
-    goPage('graph', false);
+    goPage('graph', 'none');
   }
 
   function endJump(keepSelection: boolean): boolean {
@@ -588,7 +588,7 @@ export function mount(options: MountOptions): Mounted {
     const elements = clearElements();
     if (elements.nodes.some((node) => node.data.index === selected)) return;
     if (elements.edges.some((edge) => edge.data.index === selected)) {
-      setCard(false);
+      setCard('none');
       return;
     }
     clearSelection();
@@ -598,7 +598,7 @@ export function mount(options: MountOptions): Mounted {
     state.externalId = null;
     state.selected = null;
     state.picked = [];
-    setCard(false);
+    setCard('none');
   }
 
   function currentElements(): GraphElements {
@@ -624,7 +624,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = externalId;
       state.selected = null;
       state.picked = [];
-      setCard(true);
+      setCard('outside');
       render();
       return;
     }
@@ -632,7 +632,7 @@ export function mount(options: MountOptions): Mounted {
     if (origin === 'canvas' || index === null) {
       state.selected = null;
       state.picked = [];
-      setCard(false);
+      setCard('none');
       render();
       return;
     }
@@ -642,18 +642,18 @@ export function mount(options: MountOptions): Mounted {
       else next.add(index);
       state.picked = [...next].sort((left, right) => left - right);
       state.selected = state.picked.includes(index) ? index : (state.picked[0] ?? null);
-      setCard(state.selected !== null && graphOf(state.doc)[state.selected] !== undefined);
+      setCard(state.selected !== null && graphOf(state.doc)[state.selected] !== undefined ? 'element' : 'none');
       render();
       return;
     }
     state.picked = [index];
     state.selected = index;
     if (origin === 'table') reveal(index);
-    if (origin === 'edge') setCard(false);
-    else if (origin === 'node') setCard(true);
+    if (origin === 'edge') setCard('none');
+    else if (origin === 'node') setCard('element');
     else {
       const obj = graphOf(state.doc)[index];
-      setCard(obj !== undefined && !isRelationship(obj));
+      setCard(obj !== undefined && !isRelationship(obj) ? 'element' : 'none');
     }
     render();
   }
@@ -665,7 +665,7 @@ export function mount(options: MountOptions): Mounted {
     state.picked = unique;
     if (state.selected === null || !unique.includes(state.selected)) {
       state.selected = unique[0] ?? null;
-      setCard(false);
+      setCard('none');
     }
     render();
   }
@@ -683,7 +683,7 @@ export function mount(options: MountOptions): Mounted {
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
-    setCard(true);
+    setCard('element');
     render();
   }
 
@@ -696,7 +696,7 @@ export function mount(options: MountOptions): Mounted {
     if (center !== null) {
       state.selected = center;
       state.picked = [center];
-      setCard(true);
+      setCard('element');
       render();
       return;
     }
@@ -706,11 +706,11 @@ export function mount(options: MountOptions): Mounted {
     if (saved !== null && obj !== undefined) {
       state.selected = saved;
       state.picked = [saved];
-      setCard(!isRelationship(obj));
+      setCard(isRelationship(obj) ? 'none' : 'element');
     } else {
       state.selected = null;
       state.picked = [];
-      setCard(false);
+      setCard('none');
     }
     pendingView = savedView;
     savedView = null;
@@ -993,7 +993,7 @@ export function mount(options: MountOptions): Mounted {
     state.selected = null;
     state.picked = [];
     state.externalId = null;
-    setCard(false);
+    setCard('none');
     dropTrail();
     render();
     askRoots(result.rootless);
@@ -1064,7 +1064,7 @@ export function mount(options: MountOptions): Mounted {
     if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ block: 'nearest' });
   }
 
-  function renderGraph(api: ShellHandle, center: number | null): void {
+  function renderGraph(api: ShellHandle, center: number | null): Collapsed {
     const current = state.lang;
     if (state.depthAuto) {
       state.depthAuto = false;
@@ -1083,12 +1083,11 @@ export function mount(options: MountOptions): Mounted {
     drawGraph(api.graphHost, scene, layoutName);
     graph?.setDepthFade?.(center === null ? fadeNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
-    const badge = chosen?.collapsed ?? 0;
-    const links = chosen?.collapsedBy ?? [];
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, badge, links: links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n'), mode: screen.mode.kind };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, { count: badge, links }, current, {
+    const collapsed: Collapsed = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [] };
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...collapsedKey(collapsed), mode: screen.mode.kind };
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, collapsed, current, {
       close() {
-        setCard(false);
+        setCard('none');
         state.externalId = null;
         render();
       },
@@ -1098,11 +1097,7 @@ export function mount(options: MountOptions): Mounted {
       table() {
         showInTable();
       },
-      expand(index, link) {
-        record();
-        state.expansion = expandMore(state.expansion, `n${index}`, link ?? undefined);
-        render();
-      },
+      expand,
       edit() {
         send({ type: 'panelRequested' });
         if (!allowEdit()) {
@@ -1116,6 +1111,13 @@ export function mount(options: MountOptions): Mounted {
     });
     popupKey = paneKey;
     countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
+    return collapsed;
+  }
+
+  function expand(index: number, link: ExpansionLink | null): void {
+    record();
+    state.expansion = expandMore(state.expansion, `n${index}`, link ?? undefined);
+    render();
   }
 
   function render(): void {
@@ -1129,9 +1131,9 @@ export function mount(options: MountOptions): Mounted {
     if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
     renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
-    if (screen.page.kind === 'graph') renderGraph(shell, center);
-    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: screen.mode.kind };
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, screen.mode.kind === 'edit', {
+    const collapsed = screen.page.kind === 'graph' ? renderGraph(shell, center) : NOTHING_COLLAPSED;
+    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, current, screen.mode.kind === 'edit', {
       set(key, value) {
         if (state.selected !== null) setValue(state.selected, key, value);
       },
@@ -1152,6 +1154,7 @@ export function mount(options: MountOptions): Mounted {
         drillInto(state.selected);
         if (screen.page.kind !== 'graph') goPage('graph');
       },
+      expand,
       select(index) {
         select(index);
         render();
@@ -1239,7 +1242,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
-      setCard(true);
+      setCard('element');
       render();
     });
     relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
@@ -1249,7 +1252,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
-      setCard(false);
+      setCard('none');
       render();
     });
     bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
@@ -1290,7 +1293,7 @@ export function mount(options: MountOptions): Mounted {
       if (tablePage?.dismiss() || !(cardOpen(screen) || offerShown(screen))) return;
       send({ type: 'offerClosed' });
       if (cardOpen(screen)) {
-        setCard(false);
+        setCard('none');
         state.externalId = null;
       }
       render();
@@ -1425,7 +1428,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
-      setCard(false);
+      setCard('none');
       render();
       const name = shell?.inspector.querySelector('textarea[data-key="name"]');
       if (name instanceof HTMLElement) {
@@ -1467,6 +1470,7 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   drill(): void;
+  expand(index: number, link: ExpansionLink | null): void;
   select(index: number): void;
 }
 
@@ -1783,6 +1787,10 @@ interface Collapsed {
 
 const NOTHING_COLLAPSED: Collapsed = { count: 0, links: [] };
 
+function collapsedKey(collapsed: Collapsed): Pick<PaneKey, 'badge' | 'links'> {
+  return { badge: collapsed.count, links: collapsed.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
+}
+
 function renderPopup(
   host: HTMLElement,
   doc: SpdxDocument,
@@ -1862,34 +1870,7 @@ function popupActions(
   collapsed: Collapsed,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
-  if (index !== null && collapsed.count > 0) {
-    const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_CAP, count) });
-    const expand = button(owner, step(collapsed.count), 'primary');
-    expand.dataset['role'] = 'popup-expand';
-    let link: CollapsedLink | null = null;
-    expand.addEventListener('click', () => handlers.expand(index, link === null ? null : { type: link.type, direction: link.direction }));
-    actions.append(expand);
-    if (collapsed.links.length > 1) {
-      const choice = el(owner, 'select', { className: 'popup-expand-type' });
-      choice.dataset['role'] = 'popup-expand-type';
-      choice.setAttribute('aria-label', text(lang, 'expandBy'));
-      const any = el(owner, 'option', { text: text(lang, 'expandAny', { count: collapsed.count }) });
-      any.value = '';
-      choice.append(any);
-      collapsed.links.forEach((entry, place) => {
-        const option = el(owner, 'option', { text: text(lang, entry.direction === 'out' ? 'expandOut' : 'expandIn', { type: entry.type, count: entry.count }) });
-        option.value = String(place);
-        option.dataset['type'] = entry.type;
-        option.dataset['direction'] = entry.direction;
-        choice.append(option);
-      });
-      choice.addEventListener('change', () => {
-        link = choice.value === '' ? null : collapsed.links[Number(choice.value)] ?? null;
-        expand.textContent = step(link?.count ?? collapsed.count);
-      });
-      actions.append(choice);
-    }
-  }
+  if (index !== null) actions.append(...expandControls(owner, lang, 'popup-expand', collapsed, (link) => handlers.expand(index, link)));
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
@@ -1909,10 +1890,45 @@ function popupActions(
   return actions;
 }
 
+function expandControls(
+  owner: Document,
+  lang: Lang,
+  role: 'popup-expand' | 'inspector-expand',
+  collapsed: Collapsed,
+  onExpand: (link: ExpansionLink | null) => void,
+): HTMLElement[] {
+  if (collapsed.count === 0) return [];
+  const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_CAP, count) });
+  const expand = button(owner, step(collapsed.count), 'primary');
+  expand.dataset['role'] = role;
+  let link: CollapsedLink | null = null;
+  expand.addEventListener('click', () => onExpand(link === null ? null : { type: link.type, direction: link.direction }));
+  if (collapsed.links.length <= 1) return [expand];
+  const choice = el(owner, 'select', { className: 'popup-expand-type' });
+  choice.dataset['role'] = `${role}-type`;
+  choice.setAttribute('aria-label', text(lang, 'expandBy'));
+  const any = el(owner, 'option', { text: text(lang, 'expandAny', { count: collapsed.count }) });
+  any.value = '';
+  choice.append(any);
+  collapsed.links.forEach((entry, place) => {
+    const option = el(owner, 'option', { text: text(lang, entry.direction === 'out' ? 'expandOut' : 'expandIn', { type: entry.type, count: entry.count }) });
+    option.value = String(place);
+    option.dataset['type'] = entry.type;
+    option.dataset['direction'] = entry.direction;
+    choice.append(option);
+  });
+  choice.addEventListener('change', () => {
+    link = choice.value === '' ? null : collapsed.links[Number(choice.value)] ?? null;
+    expand.textContent = step(link?.count ?? collapsed.count);
+  });
+  return [expand, choice];
+}
+
 function renderInspector(
   section: HTMLElement,
   doc: SpdxDocument,
   index: number | null,
+  collapsed: Collapsed,
   lang: Lang,
   editable: boolean,
   handlers: InspectorHandlers,
@@ -1944,7 +1960,9 @@ function renderInspector(
   const drill = button(owner, text(lang, 'drillDown'), 'action');
   drill.dataset['role'] = 'drill-down';
   drill.addEventListener('click', () => handlers.drill());
-  section.append(drill);
+  const actions = el(owner, 'div', { className: 'inspector-actions' });
+  actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => handlers.expand(index, link)), drill);
+  section.append(actions);
   const warning = referenceWarning(doc, index, lang);
   if (warning !== '') {
     const note = el(owner, 'p', { text: warning, className: 'warn' });

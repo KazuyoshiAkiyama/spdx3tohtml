@@ -289,7 +289,7 @@ describe('inspector editing', () => {
   });
 
   it('keeps text typed into a field when Escape closes the card', () => {
-    const page = open(source);
+    const page = open(source, { mode: 'view' });
     page.selectNode(2, 'node');
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') !== null, true);
     const area = find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]');
@@ -441,7 +441,7 @@ describe('selection across views', () => {
       INFO,
       { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: '_:info' },
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha', creationInfo: '_:info' },
-    ]));
+    ]), { mode: 'view' });
     const search = find<HTMLInputElement>(page.root, 'input[data-role="search"]');
     search.value = 'alpha';
     search.dispatchEvent(event(page.document, 'input'));

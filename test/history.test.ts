@@ -150,7 +150,7 @@ describe('undo and redo', () => {
     key('z', { ctrlKey: true });
     assert.equal(names().includes('etc/fstab'), true);
     assert.equal(find<HTMLElement>('[data-role="unsaved"]').hidden, true);
-    assert.match(find('[data-role="popup-title"]').textContent ?? '', /fstab/);
+    assert.match(find('[data-role="side-label"]').textContent ?? '', /fstab/);
     key('z', { ctrlKey: true, shiftKey: true });
     assert.equal(names().includes('etc/fstab'), false);
     key('z', { ctrlKey: true });
