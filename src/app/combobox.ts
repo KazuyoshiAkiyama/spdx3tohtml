@@ -1,11 +1,17 @@
 import type { Lang } from '../html/page.ts';
-import { filterCandidates } from '../model/suggest.ts';
+import { filterCandidates, type Candidate } from '../model/suggest.ts';
 import { text } from './i18n.ts';
 
 export interface ComboboxOptions {
   lang: Lang;
-  // The values to offer, in the order to list them.
-  candidates: readonly string[];
+  // The values to offer, in the order to list them. A candidate that the
+  // document already stores shows how many times.
+  candidates: readonly Candidate[];
+  // The field is a text of several lines. Enter then belongs to the text
+  // unless a candidate is highlighted, the arrow keys belong to it while the
+  // list is closed, and so does Escape. The list stays closed while the text
+  // has more than one line.
+  multiline?: boolean;
   // Where the list is drawn. It is positioned on the viewport, so the host
   // must not clip or move its fixed children. Without one the list follows
   // the input in the page.
@@ -15,7 +21,7 @@ export interface ComboboxOptions {
 export interface ComboboxHandlers {
   // Enter, or a chosen candidate. The input holds the value.
   enter(): void;
-  // Escape while the list is closed.
+  // Escape while the list is closed. A text of several lines does not hear it.
   cancel(): void;
 }
 
@@ -34,7 +40,7 @@ let lists = 0;
 // input holds. Up and Down move the highlight, Enter chooses the highlighted
 // candidate, a click chooses one, and Escape closes the list. The owner hears
 // Enter and Escape through the handlers, and it reads a lost focus itself.
-export function attachCombobox(input: HTMLInputElement, options: ComboboxOptions, handlers: ComboboxHandlers): Combobox {
+export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, options: ComboboxOptions, handlers: ComboboxHandlers): Combobox {
   const owner = input.ownerDocument;
   const list = owner.createElement('ul');
   list.className = 'combobox-list';
@@ -49,6 +55,9 @@ export function attachCombobox(input: HTMLInputElement, options: ComboboxOptions
   input.setAttribute('aria-expanded', 'false');
   input.setAttribute('autocomplete', 'off');
 
+  const multiline = options.multiline === true;
+  const values = options.candidates.map((candidate) => candidate.value);
+  const counts = new Map(options.candidates.map((candidate) => [candidate.value, candidate.count]));
   let typed = false;
   let shown: readonly string[] = [];
   let items: HTMLElement[] = [];
@@ -104,8 +113,11 @@ export function attachCombobox(input: HTMLInputElement, options: ComboboxOptions
   }
 
   function show(): void {
-    if (input.hasAttribute('readonly')) return;
-    const found = filterCandidates(options.candidates, typed ? input.value : '');
+    if (input.hasAttribute('readonly') || (multiline && input.value.includes('\n'))) {
+      hide();
+      return;
+    }
+    const found = filterCandidates(values, typed ? input.value : '');
     shown = found.shown;
     items = shown.map((value, at) => {
       const item = owner.createElement('li');
@@ -114,6 +126,9 @@ export function attachCombobox(input: HTMLInputElement, options: ComboboxOptions
       item.dataset['value'] = value;
       item.setAttribute('role', 'option');
       item.textContent = value;
+      // The count is drawn by the style sheet, so the text stays the value.
+      const count = counts.get(value) ?? 0;
+      if (count > 0) item.dataset['count'] = String(count);
       if (value === input.value) item.classList.add('combobox-current');
       // A press on a candidate must not take the focus from the input.
       item.addEventListener('mousedown', (event) => event.preventDefault());
@@ -156,11 +171,11 @@ export function attachCombobox(input: HTMLInputElement, options: ComboboxOptions
     show();
   });
   input.addEventListener('blur', hide);
-  input.addEventListener('keydown', (event) => {
+  (input as HTMLElement).addEventListener('keydown', (event) => {
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
-        if (input.hasAttribute('readonly')) return;
+        if (input.hasAttribute('readonly') || (multiline && !isOpen())) return;
         event.preventDefault();
         if (!isOpen()) {
           show();
@@ -172,15 +187,17 @@ export function attachCombobox(input: HTMLInputElement, options: ComboboxOptions
         return;
       }
       case 'Enter': {
+        const chosen = isOpen() ? shown[active] : undefined;
+        if (multiline && chosen === undefined) return;
         event.preventDefault();
         event.stopPropagation();
-        const chosen = isOpen() ? shown[active] : undefined;
         if (chosen !== undefined) input.value = chosen;
         hide();
         handlers.enter();
         return;
       }
       case 'Escape':
+        if (multiline && !isOpen()) return;
         event.preventDefault();
         event.stopPropagation();
         if (isOpen()) hide();

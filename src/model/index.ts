@@ -18,6 +18,10 @@ export interface DocumentIndex {
   relationships: readonly number[];
   relationshipsById: ReadonlyMap<string, readonly number[]>;
   referrersById: ReadonlyMap<string, readonly Referrer[]>;
+  // For each property key, the distinct strings that the elements store
+  // under it, each with the number of times it occurs. A string in a list
+  // counts like a string on its own. Nested objects are not read.
+  valuesByKey: ReadonlyMap<string, ReadonlyMap<string, number>>;
   inlineObjects: number;
 }
 
@@ -49,8 +53,10 @@ function buildIndex(graph: JsonObject[]): DocumentIndex {
   const relationships: number[] = [];
   const relationshipsById = new Map<string, number[]>();
   const referrersById = new Map<string, Referrer[]>();
+  const valuesByKey = new Map<string, Map<string, number>>();
   let inlineObjects = 0;
   graph.forEach((obj, index) => {
+    countValues(obj, valuesByKey);
     const id = elementId(obj);
     if (id !== undefined) push(byId, id, index);
     if (isRelationship(obj)) {
@@ -67,7 +73,23 @@ function buildIndex(graph: JsonObject[]): DocumentIndex {
     }
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, relationships, relationshipsById, referrersById, inlineObjects };
+  return { graph, byId, relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
+}
+
+function countValues(obj: JsonObject, valuesByKey: Map<string, Map<string, number>>): void {
+  for (const key of Object.keys(obj)) {
+    const value = obj[key];
+    const items = Array.isArray(value) ? value : [value];
+    for (const item of items) {
+      if (typeof item !== 'string') continue;
+      let counts = valuesByKey.get(key);
+      if (!counts) {
+        counts = new Map();
+        valuesByKey.set(key, counts);
+      }
+      counts.set(item, (counts.get(item) ?? 0) + 1);
+    }
+  }
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {

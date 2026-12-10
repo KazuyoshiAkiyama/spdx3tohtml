@@ -4,7 +4,7 @@ import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, typ
 import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
-import { propertyCandidates } from '../model/suggest.ts';
+import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
@@ -1744,7 +1744,7 @@ function renderInspector(
     const taken = key === 'spdxId' || key === '@id'
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;
-    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(typeName, key));
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
     if (!editable) lockEditor(editor, handlers.attempt);
     row.append(editor);
     if (!PROTECTED.has(key)) {
@@ -1800,9 +1800,10 @@ function editorFor(
   lang: Lang,
   onChange: (value: Json) => void,
   taken?: (id: string) => boolean,
-  candidates: readonly string[] = [],
+  candidates: readonly Candidate[] = [],
+  vocabulary = false,
 ): HTMLElement {
-  if (typeof value === 'string' && candidates.length > 0 && !value.includes('\n')) {
+  if (typeof value === 'string' && vocabulary && candidates.length > 0 && !value.includes('\n')) {
     // A value of a vocabulary: one line, with the vocabulary to choose from.
     // Enter, a chosen candidate, and a lost focus commit a changed value.
     const wrap = el(owner, 'div', { className: 'combobox' });
@@ -1833,7 +1834,9 @@ function editorFor(
     area.value = value;
     area.dataset['key'] = key;
     const error = el(owner, 'p', { className: 'warn' });
-    area.addEventListener('change', () => {
+    let stored = value;
+    const commit = (): void => {
+      if (area.value === stored) return;
       if (PROTECTED.has(key) && area.value.trim() === '') {
         error.textContent = text(lang, 'identifierEmpty');
         area.value = value;
@@ -1845,9 +1848,14 @@ function editorFor(
         return;
       }
       error.textContent = '';
-      onChange(area.value);
-    });
+      stored = area.value;
+      onChange(stored);
+    };
+    area.addEventListener('change', commit);
     wrap.append(area, error);
+    // The values that the document already stores under the property are
+    // offered under the field, and the field keeps its lines.
+    if (candidates.length > 0) attachCombobox(area, { lang, candidates, multiline: true }, { enter: commit, cancel() {} });
     return wrap;
   }
   if (typeof value === 'number') {

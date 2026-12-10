@@ -57,12 +57,14 @@ describe('cell source', () => {
 describe('cell editor of a property', () => {
   const at = (index: number, key: string) => cellEditor(DOC, { index, key });
 
-  it('edits a string, a single reference, and an enum value as text', () => {
-    assert.deepEqual(at(0, 'software_packageVersion'), { kind: 'text', value: '1.0', candidates: [] });
-    assert.deepEqual(at(0, 'suppliedBy'), { kind: 'text', value: 'urn:a', candidates: [] });
+  it('edits a string, a single reference, and an enum value as text, with the values of the document as candidates', () => {
+    assert.deepEqual(at(0, 'software_packageVersion'), { kind: 'text', value: '1.0', candidates: [{ value: '1.0', count: 1 }] });
+    assert.deepEqual(at(0, 'suppliedBy'), { kind: 'text', value: 'urn:a', candidates: [{ value: 'urn:a', count: 1 }] });
     const relationshipType = at(3, 'relationshipType');
     assert.equal(relationshipType.kind === 'text' && relationshipType.value, 'contains');
-    assert.deepEqual(relationshipType.kind === 'text' && relationshipType.candidates, RELATIONSHIP_TYPES);
+    const offered = relationshipType.kind === 'text' ? relationshipType.candidates : [];
+    assert.deepEqual(offered.map((candidate) => candidate.value), RELATIONSHIP_TYPES);
+    assert.deepEqual(offered.filter((candidate) => candidate.count > 0), [{ value: 'contains', count: 1 }]);
   });
 
   it('edits a number and a boolean as what they are', () => {
@@ -74,7 +76,7 @@ describe('cell editor of a property', () => {
     assert.deepEqual(at(0, 'software_downloadLocation'), { kind: 'text', value: '', candidates: [] });
     const purpose = at(0, 'software_primaryPurpose');
     assert.equal(purpose.kind === 'text' && purpose.value, '');
-    assert.equal(purpose.kind === 'text' && purpose.candidates.includes('install'), true);
+    assert.equal(purpose.kind === 'text' && purpose.candidates.some((candidate) => candidate.value === 'install'), true);
     assert.deepEqual(at(6, 'unknown'), { kind: 'text', value: '', candidates: [] });
     assert.deepEqual(at(2, 'software_byteRange'), { kind: 'inspector' });
   });
@@ -192,7 +194,7 @@ describe('cell editor with candidates', () => {
     const host = document.createElement('div');
     document.body.append(cell, host);
     const committed: CellValue[] = [];
-    openCellEditor(cell, { kind: 'text', value, candidates: ['library', 'install', 'other'] }, { lang: 'en', label: 'Edit: Purpose', listHost: host, commit: (next) => committed.push(next) });
+    openCellEditor(cell, { kind: 'text', value, candidates: ['library', 'install', 'other'].map((value) => ({ value, count: 0 })) }, { lang: 'en', label: 'Edit: Purpose', listHost: host, commit: (next) => committed.push(next) });
     const input = cell.querySelector('input');
     assert.ok(input);
     const fire = (type: string, key?: string): void => {

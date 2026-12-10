@@ -512,13 +512,31 @@ describe('editing a cell in place', () => {
     const cancelled = begin(page, 'firmware', 'version');
     cancelled.value = '9.9';
     page.fire(cancelled, 'keydown', 'Escape');
-    assert.equal(editorIn(page.cell('firmware', 'version')), null);
+    // The version that the document stores is offered, so the first Escape
+    // closes that list. A node is not handed to assert, which would print it.
+    assert.equal(editorIn(page.cell('firmware', 'version')) === cancelled, true);
+    assert.equal(page.root.querySelector<HTMLElement>('.table-floating [data-role="combobox-list"]')?.hidden, true);
+    page.fire(cancelled, 'keydown', 'Escape');
+    assert.equal(editorIn(page.cell('firmware', 'version')) === null, true);
     assert.equal(page.cell('firmware', 'version').textContent, '1.0');
     const same = begin(page, 'firmware', 'version');
     page.fire(same, 'keydown', 'Enter');
     assert.equal(page.cell('firmware', 'version').textContent, '1.0');
     assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
     assert.equal(undoDisabled(page), true);
+  });
+
+  it('offers the values that the document stores under a text property, in the cell and in the inspector', () => {
+    const page = edit();
+    const input = begin(page, 'firmware', 'version');
+    const options = (scope: string): (string | undefined)[][] => [...page.root.querySelectorAll<HTMLElement>(`${scope} [data-role="combobox-option"]`)].map((item) => [item.textContent ?? '', item.dataset['count']]);
+    assert.equal(input.getAttribute('role'), 'combobox');
+    assert.deepEqual(options('.table-floating'), [['1.0', '1']]);
+    page.fire(input, 'keydown', 'Escape');
+    page.fire(input, 'keydown', 'Escape');
+    const area = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="suppliedBy"]');
+    page.fire(area, 'focus');
+    assert.deepEqual(options('#inspector'), [['urn:ann', '1']]);
   });
 
   it('adds a property that the element lacks', () => {

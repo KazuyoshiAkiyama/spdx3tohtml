@@ -1,7 +1,7 @@
 import { classFields } from './catalog.ts';
 import { primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
-import { propertyCandidates } from './suggest.ts';
+import { propertyCandidates, type Candidate } from './suggest.ts';
 import type { CellSource } from './tables.ts';
 
 // How the property behind a table cell is edited. A list, an object, and a
@@ -9,7 +9,7 @@ import type { CellSource } from './tables.ts';
 export type CellEditor =
   // The candidates are the values to offer while the person types. A
   // property without any is a plain text field.
-  | { kind: 'text'; value: string; candidates: readonly string[] }
+  | { kind: 'text'; value: string; candidates: readonly Candidate[] }
   // The value is null while the element lacks the property.
   | { kind: 'number'; value: number | null; integer: boolean }
   | { kind: 'boolean'; value: boolean }
@@ -28,7 +28,7 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const field = classFields(type).find((entry) => entry.key === source.key);
   if (field?.many) return IN_INSPECTOR;
   const value = obj[source.key];
-  const candidates = propertyCandidates(type, source.key);
+  const candidates = propertyCandidates(doc, type, source.key);
   if (typeof value === 'string') return value.includes('\n') ? IN_INSPECTOR : { kind: 'text', value, candidates };
   if (typeof value === 'number') return { kind: 'number', value, integer: field?.kind === 'integer' };
   if (typeof value === 'boolean') return { kind: 'boolean', value };

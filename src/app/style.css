@@ -1212,6 +1212,14 @@ input.cell-editor[type="checkbox"] { width: auto; height: auto; min-height: 0; m
 
 .combobox-current { font-weight: 650; }
 
+/* How many times the document stores the candidate. */
+.combobox-list li[data-count]::after {
+  content: "\00d7" attr(data-count);
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
 .combobox-more { color: var(--muted); font-style: italic; }
 
 .chip {
