@@ -931,7 +931,7 @@ header input[type="search"] {
 @media (max-width: 720px) {
   .shell[data-side="on"] #workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(8rem, 40dvh);
+    grid-template-rows: minmax(0, 1fr) minmax(8rem, 30dvh);
   }
 
   #side {
@@ -944,6 +944,8 @@ header input[type="search"] {
   header { padding: 6px 8px; gap: 6px; }
 
   header h1 { display: none; }
+
+  header [data-role="open-relationship"] { display: none; }
 
   .graph-toolbar { padding: 4px 8px; }
 
@@ -963,20 +965,21 @@ header input[type="search"] {
 
   .palette {
     flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     width: auto;
-    max-height: 30%;
-    overflow-y: auto;
+    padding: 4px 8px;
+    overflow-x: auto;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
 
   .palette-label { display: none; }
 
-  .palette-list, .palette-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .palette input[type="search"] { flex: none; width: 7rem; }
 
-  .palette-list { flex: 1 1 100%; overflow: visible; }
+  .palette-list, .palette-group { flex: none; flex-direction: row; align-items: center; overflow: visible; }
+
+  .palette button { flex: none; overflow-wrap: normal; white-space: nowrap; }
 }
 
 table {

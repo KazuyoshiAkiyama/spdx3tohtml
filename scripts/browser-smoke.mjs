@@ -135,10 +135,18 @@ async function interactions(page, name) {
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
+const MIN_STAGE_SHARE = 40;
+
 async function palette(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
   await page.click('[data-role="mode-edit"]');
+  const stage = await page.evaluate(() => {
+    const box = document.querySelector('.graph-stage').getBoundingClientRect();
+    return { width: Math.round(box.width), height: Math.round(box.height), share: Math.round((box.height / window.innerHeight) * 100) };
+  });
+  console.log(name, 'graph stage in Edit:', JSON.stringify(stage));
+  if (stage.share < MIN_STAGE_SHARE) fail(`the graph stage is ${stage.share}% of the height of the window in Edit, under ${MIN_STAGE_SHARE}%`);
   const other = page.locator('[data-role="open-element"]');
   await other.scrollIntoViewIfNeeded();
   const reached = await other.evaluate((button) => {
