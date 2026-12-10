@@ -62,7 +62,16 @@ function focusIssues(issues: ValidationIssue[]): ValidationIssue[] {
   for (const issue of located) {
     if (issue.graphIndex !== null && !isUmbrella(issue)) specific.add(issue.graphIndex);
   }
-  return located.filter((issue) => issue.graphIndex === null || !specific.has(issue.graphIndex) || !isUmbrella(issue));
+  return unique.filter((issue) => {
+    if (issue.graphIndex === null) return !isUmbrella(issue) && !isGraphEcho(issue);
+    return !specific.has(issue.graphIndex) || !isUmbrella(issue);
+  });
+}
+
+// An error inside @graph leaves @graph unevaluated at the root, so the root
+// repeats it in this form. It says nothing that the located issue does not.
+function isGraphEcho(issue: ValidationIssue): boolean {
+  return issue.instancePath === '' && issue.message === 'must NOT have unevaluated properties: @graph';
 }
 
 const UMBRELLA = /^must match "(?:then|else|if)" schema$|^must match a schema in anyOf$|^must match exactly one schema in oneOf$|^must be equal to constant: Not a /;
