@@ -181,6 +181,8 @@ const en = {
   idMore: '{count} more match. Narrow them with the search.',
   clearFilters: 'Clear all filters',
   editCell: 'Edit: {column}',
+  candidates: 'Candidates',
+  candidatesMore: '{count} more. Type to narrow them.',
 } as const;
 
 type Catalog = { [K in keyof typeof en]: string };
@@ -366,6 +368,8 @@ const ja: Catalog = {
   idMore: 'ほか {count} 件が一致します。検索で絞り込めます。',
   clearFilters: 'すべてのフィルターを解除',
   editCell: '編集: {column}',
+  candidates: '候補',
+  candidatesMore: 'ほか {count} 件。入力して絞り込めます。',
 };
 
 export type CopyKey = keyof typeof en;

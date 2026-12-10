@@ -1,12 +1,15 @@
 import { classFields } from './catalog.ts';
 import { primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
+import { propertyCandidates } from './suggest.ts';
 import type { CellSource } from './tables.ts';
 
 // How the property behind a table cell is edited. A list, an object, and a
 // text of several lines do not fit a cell, so the inspector edits them.
 export type CellEditor =
-  | { kind: 'text'; value: string }
+  // The candidates are the values to offer while the person types. A
+  // property without any is a plain text field.
+  | { kind: 'text'; value: string; candidates: readonly string[] }
   // The value is null while the element lacks the property.
   | { kind: 'number'; value: number | null; integer: boolean }
   | { kind: 'boolean'; value: boolean }
@@ -21,10 +24,12 @@ const IN_INSPECTOR: CellEditor = { kind: 'inspector' };
 export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const obj = graphOf(doc)[source.index];
   if (!obj) return IN_INSPECTOR;
-  const field = classFields(primaryType(obj)).find((entry) => entry.key === source.key);
+  const type = primaryType(obj);
+  const field = classFields(type).find((entry) => entry.key === source.key);
   if (field?.many) return IN_INSPECTOR;
   const value = obj[source.key];
-  if (typeof value === 'string') return value.includes('\n') ? IN_INSPECTOR : { kind: 'text', value };
+  const candidates = propertyCandidates(type, source.key);
+  if (typeof value === 'string') return value.includes('\n') ? IN_INSPECTOR : { kind: 'text', value, candidates };
   if (typeof value === 'number') return { kind: 'number', value, integer: field?.kind === 'integer' };
   if (typeof value === 'boolean') return { kind: 'boolean', value };
   if (value !== undefined) return IN_INSPECTOR;
@@ -37,7 +42,7 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
     case 'object':
       return IN_INSPECTOR;
     default:
-      return { kind: 'text', value: '' };
+      return { kind: 'text', value: '', candidates };
   }
 }
 

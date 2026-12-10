@@ -390,7 +390,9 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     // A click on a chip selects the element it names, so the row is selected again.
     if (model.selected !== source.index) handlers.select(source.index);
     openCellEditor(holder, editor, {
+      lang: model.lang,
       label,
+      listHost: floating,
       commit: (value) => handlers.edit(source, value),
     });
   }

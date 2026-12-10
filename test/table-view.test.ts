@@ -603,6 +603,64 @@ describe('editing a cell in place', () => {
     assert.equal(page.root.querySelector('input[data-role="cell-editor"]'), null);
   });
 
+  it('offers the vocabulary of an enum property in the cell and writes the chosen value', () => {
+    const page = edit();
+    const input = begin(page, 'firmware', 'purpose');
+    assert.equal(input.getAttribute('role'), 'combobox');
+    page.fire(input, 'focus');
+    const options = (): string[] => [...page.root.querySelectorAll('.table-floating [data-role="combobox-option"]')].map((item) => item.textContent ?? '');
+    assert.ok(options().length > 20);
+    assert.ok(options().includes('install'));
+    input.value = 'ins';
+    page.fire(input, 'input');
+    assert.deepEqual(options(), ['install']);
+    page.click('.table-floating [data-role="combobox-option"]');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'install');
+    assert.equal(page.cell('firmware', 'purpose').textContent, 'install');
+    assert.equal(page.root.querySelector('[data-role="combobox-list"]'), null);
+    page.click('button[data-role="undo"]');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'firmware');
+    assert.equal(undoDisabled(page), true);
+  });
+
+  it('offers the same vocabulary in the inspector, takes text outside it, and restores the value on Escape', () => {
+    const page = edit();
+    page.fire(page.row('firmware'), 'click');
+    const field = (): HTMLInputElement => page.find<HTMLInputElement>('#inspector input[data-key="software_primaryPurpose"]');
+    assert.equal(field().getAttribute('role'), 'combobox');
+    assert.equal(field().value, 'firmware');
+    page.fire(field(), 'focus');
+    assert.ok([...page.root.querySelectorAll('#inspector [data-role="combobox-option"]')].some((item) => item.textContent === 'install'));
+    field().value = 'ins';
+    page.fire(field(), 'input');
+    page.fire(field(), 'keydown', 'ArrowDown');
+    page.fire(field(), 'keydown', 'Enter');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'install');
+    assert.equal(field().value, 'install');
+    field().value = 'homemade';
+    page.fire(field(), 'blur');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'homemade');
+    assert.ok([...page.root.querySelectorAll('#validation [data-role="issue"]')].some((issue) => issue.textContent?.includes('software_primaryPurpose')));
+    field().value = 'abandoned';
+    page.fire(field(), 'keydown', 'Escape');
+    page.fire(field(), 'keydown', 'Escape');
+    assert.equal(field().value, 'homemade');
+    page.fire(field(), 'blur');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'homemade');
+  });
+
+  it('keeps the vocabulary closed and the value unchanged in View', () => {
+    const page = open(EDITABLE);
+    page.fire(page.row('firmware'), 'click');
+    const field = page.find<HTMLInputElement>('#inspector input[data-key="software_primaryPurpose"]');
+    assert.equal(field.hasAttribute('readonly'), true);
+    page.fire(field, 'focus');
+    assert.equal(page.root.querySelector('[data-role="combobox-list"]'), null);
+    field.value = 'install';
+    page.fire(field, 'blur');
+    assert.equal(stored(page, 2, 'software_primaryPurpose'), 'firmware');
+  });
+
   it('opens no editor in View and shows the notice', () => {
     const page = open(EDITABLE);
     page.fire(page.cell('firmware', 'version'), 'dblclick');

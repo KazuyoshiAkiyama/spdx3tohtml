@@ -4,6 +4,7 @@ import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, typ
 import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
+import { propertyCandidates } from '../model/suggest.ts';
 import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, FAMILY_COLOR, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, primaryType, shortenId, typeFamily, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
@@ -14,6 +15,7 @@ import { relationshipTypeValues, validateDocument, type ValidationIssue } from '
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
+import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
@@ -1742,7 +1744,7 @@ function renderInspector(
     const taken = key === 'spdxId' || key === '@id'
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;
-    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken);
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(typeName, key));
     if (!editable) lockEditor(editor, handlers.attempt);
     row.append(editor);
     if (!PROTECTED.has(key)) {
@@ -1798,7 +1800,32 @@ function editorFor(
   lang: Lang,
   onChange: (value: Json) => void,
   taken?: (id: string) => boolean,
+  candidates: readonly string[] = [],
 ): HTMLElement {
+  if (typeof value === 'string' && candidates.length > 0 && !value.includes('\n')) {
+    // A value of a vocabulary: one line, with the vocabulary to choose from.
+    // Enter, a chosen candidate, and a lost focus commit a changed value.
+    const wrap = el(owner, 'div', { className: 'combobox' });
+    const input = el(owner, 'input');
+    input.type = 'text';
+    input.value = value;
+    input.dataset['key'] = key;
+    let stored = value;
+    const commit = (): void => {
+      if (input.hasAttribute('readonly') || input.value === stored) return;
+      stored = input.value;
+      onChange(stored);
+    };
+    wrap.append(input);
+    attachCombobox(input, { lang, candidates }, {
+      enter: commit,
+      cancel() {
+        input.value = stored;
+      },
+    });
+    input.addEventListener('blur', commit);
+    return wrap;
+  }
   if (typeof value === 'string') {
     const wrap = el(owner, 'div');
     const area = el(owner, 'textarea', { className: 'text-value' });

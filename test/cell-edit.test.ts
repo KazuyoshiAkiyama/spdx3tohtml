@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom';
 import { openCellEditor, type InPlaceEditor } from '../src/app/cell-editor.ts';
 import { cellEditor, parseNumber, type CellValue } from '../src/model/cell-edit.ts';
 import { parseDocument } from '../src/model/document.ts';
+import { RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
 import { cellSource, tabRows } from '../src/model/tables.ts';
 
 const DOC = parseDocument(JSON.stringify({
@@ -57,9 +58,11 @@ describe('cell editor of a property', () => {
   const at = (index: number, key: string) => cellEditor(DOC, { index, key });
 
   it('edits a string, a single reference, and an enum value as text', () => {
-    assert.deepEqual(at(0, 'software_packageVersion'), { kind: 'text', value: '1.0' });
-    assert.deepEqual(at(0, 'suppliedBy'), { kind: 'text', value: 'urn:a' });
-    assert.deepEqual(at(3, 'relationshipType'), { kind: 'text', value: 'contains' });
+    assert.deepEqual(at(0, 'software_packageVersion'), { kind: 'text', value: '1.0', candidates: [] });
+    assert.deepEqual(at(0, 'suppliedBy'), { kind: 'text', value: 'urn:a', candidates: [] });
+    const relationshipType = at(3, 'relationshipType');
+    assert.equal(relationshipType.kind === 'text' && relationshipType.value, 'contains');
+    assert.deepEqual(relationshipType.kind === 'text' && relationshipType.candidates, RELATIONSHIP_TYPES);
   });
 
   it('edits a number and a boolean as what they are', () => {
@@ -68,9 +71,11 @@ describe('cell editor of a property', () => {
   });
 
   it('follows the schema for a property that the element lacks', () => {
-    assert.deepEqual(at(0, 'software_downloadLocation'), { kind: 'text', value: '' });
-    assert.deepEqual(at(0, 'software_primaryPurpose'), { kind: 'text', value: '' });
-    assert.deepEqual(at(6, 'unknown'), { kind: 'text', value: '' });
+    assert.deepEqual(at(0, 'software_downloadLocation'), { kind: 'text', value: '', candidates: [] });
+    const purpose = at(0, 'software_primaryPurpose');
+    assert.equal(purpose.kind === 'text' && purpose.value, '');
+    assert.equal(purpose.kind === 'text' && purpose.candidates.includes('install'), true);
+    assert.deepEqual(at(6, 'unknown'), { kind: 'text', value: '', candidates: [] });
     assert.deepEqual(at(2, 'software_byteRange'), { kind: 'inspector' });
   });
 
@@ -107,7 +112,7 @@ describe('cell editor control', () => {
     row.addEventListener('click', () => {
       rowClicks += 1;
     });
-    openCellEditor(cell, editor, { label: 'Edit: Count', commit: (value) => committed.push(value) });
+    openCellEditor(cell, editor, { lang: 'en', label: 'Edit: Count', listHost: document.body, commit: (value) => committed.push(value) });
     const input = cell.querySelector('input');
     assert.ok(input);
     const fire = (type: string, key?: string): void => {
@@ -119,7 +124,7 @@ describe('cell editor control', () => {
   };
 
   it('replaces what the cell shows and gives it back when the edit ends', () => {
-    const { cell, input, committed, fire, rowClicks } = start({ kind: 'text', value: 'old' });
+    const { cell, input, committed, fire, rowClicks } = start({ kind: 'text', value: 'old', candidates: [] });
     assert.equal(cell.className, 'cell-editing');
     assert.equal(input.value, 'old');
     assert.equal(input.getAttribute('aria-label'), 'Edit: Count');
@@ -134,12 +139,12 @@ describe('cell editor control', () => {
   });
 
   it('commits once, on Enter or on a lost focus', () => {
-    const entered = start({ kind: 'text', value: 'old' });
+    const entered = start({ kind: 'text', value: 'old', candidates: [] });
     entered.input.value = 'new';
     entered.fire('keydown', 'Enter');
     entered.fire('blur');
     assert.deepEqual(entered.committed, ['new']);
-    const blurred = start({ kind: 'text', value: 'old' });
+    const blurred = start({ kind: 'text', value: 'old', candidates: [] });
     blurred.input.value = '';
     blurred.fire('blur');
     assert.deepEqual(blurred.committed, ['']);
@@ -176,5 +181,58 @@ describe('cell editor control', () => {
     const same = start({ kind: 'boolean', value: false });
     same.fire('keydown', 'Enter');
     assert.deepEqual(same.committed, []);
+  });
+});
+
+describe('cell editor with candidates', () => {
+  const { document, Event } = parseHTML('<!DOCTYPE html><body></body></html>');
+  const start = (value: string) => {
+    document.body.replaceChildren();
+    const cell = document.createElement('td');
+    const host = document.createElement('div');
+    document.body.append(cell, host);
+    const committed: CellValue[] = [];
+    openCellEditor(cell, { kind: 'text', value, candidates: ['library', 'install', 'other'] }, { lang: 'en', label: 'Edit: Purpose', listHost: host, commit: (next) => committed.push(next) });
+    const input = cell.querySelector('input');
+    assert.ok(input);
+    const fire = (type: string, key?: string): void => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
+      input.dispatchEvent(event);
+    };
+    return { cell, host, input, committed, fire };
+  };
+
+  it('draws the list outside the cell and removes it when the edit ends', () => {
+    const { cell, host, input, committed, fire } = start('library');
+    fire('focus');
+    assert.equal(host.querySelectorAll('[data-role="combobox-option"]').length, 3);
+    assert.equal(cell.querySelector('[data-role="combobox-list"]'), null);
+    input.value = 'ins';
+    fire('input');
+    fire('keydown', 'ArrowDown');
+    fire('keydown', 'Enter');
+    assert.deepEqual(committed, ['install']);
+    assert.equal(host.children.length, 0);
+  });
+
+  it('closes the list on the first Escape and cancels the edit on the second', () => {
+    const { cell, host, input, committed, fire } = start('library');
+    fire('focus');
+    input.value = 'other';
+    fire('keydown', 'Escape');
+    assert.equal(cell.querySelector('input'), input);
+    assert.equal(host.querySelector<HTMLElement>('[data-role="combobox-list"]')?.hidden, true);
+    fire('keydown', 'Escape');
+    assert.equal(cell.querySelector('input'), null);
+    assert.deepEqual(committed, []);
+  });
+
+  it('commits text that is not a candidate', () => {
+    const { input, committed, fire } = start('library');
+    input.value = 'homemade';
+    fire('input');
+    fire('blur');
+    assert.deepEqual(committed, ['homemade']);
   });
 });

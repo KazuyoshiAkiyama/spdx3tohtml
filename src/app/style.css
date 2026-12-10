@@ -1180,6 +1180,40 @@ input.cell-editor {
 
 input.cell-editor[type="checkbox"] { width: auto; height: auto; min-height: 0; margin: 6px; }
 
+/* The candidates of a combobox. The list is placed on the viewport, so a
+   scrolling pane does not clip it. */
+.combobox-list {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  padding: 4px;
+  max-width: min(480px, calc(100vw - 16px));
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.combobox-list li {
+  padding: 4px 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combobox-list li[role="option"] { cursor: pointer; }
+
+.combobox-list li[role="option"]:hover { background: var(--bg); }
+
+.combobox-list li[aria-selected="true"], .combobox-list li[aria-selected="true"]:hover { background: var(--selected); }
+
+.combobox-current { font-weight: 650; }
+
+.combobox-more { color: var(--muted); font-style: italic; }
+
 .chip {
   display: inline-block;
   max-width: 100%;

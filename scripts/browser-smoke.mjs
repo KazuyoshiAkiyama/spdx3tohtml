@@ -345,6 +345,54 @@ async function columnFilter(page, name, shotPrefix) {
 // rows of every tab, the bottom inspector, the cell popup, the row menu, and
 // the jump from a package to its scoped graph. It leaves the page on the
 // graph of the whole document.
+// Edits the purpose of the first package in its cell: the combobox lists the
+// vocabulary, typing narrows it, and the chosen value reaches the document.
+// Undo then leaves the document as it was.
+async function cellEdit(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.click('[data-role="mode-edit"]');
+  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-purpose"]');
+  const before = await cell.innerText();
+  await cell.dblclick();
+  const editor = page.locator('input[data-role="cell-editor"]');
+  if ((await editor.count()) !== 1) {
+    fail('a double click on a purpose cell opened no editor');
+    await page.click('[data-role="mode-view"]');
+    return;
+  }
+  const options = page.locator('[data-role="combobox-option"]');
+  const offered = await options.allInnerTexts();
+  if (!offered.includes('install') || offered.length < 20) fail(`the purpose editor lists ${offered.length} candidates`);
+  const inside = await page.evaluate(() => {
+    const list = document.querySelector('[data-role="combobox-list"]');
+    const input = document.querySelector('input[data-role="cell-editor"]');
+    if (!list || !input) return false;
+    const box = list.getBoundingClientRect();
+    const field = input.getBoundingClientRect();
+    const apart = box.top >= field.bottom || box.bottom <= field.top;
+    return apart && box.height > 0 && box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+  });
+  if (!inside) fail('the candidate list is hidden, covers its input, or runs outside the viewport');
+  await page.screenshot({ path: `${shotPrefix}-${name}-cell-edit.png` });
+  // A value the cell does not hold yet, so the choice is a change.
+  const [typed, wanted] = before === 'install' ? ['arc', 'archive'] : ['ins', 'install'];
+  await page.keyboard.type(typed);
+  const narrowed = await options.allInnerTexts();
+  if (narrowed[0] !== wanted) fail(`typing "${typed}" lists ${JSON.stringify(narrowed)}`);
+  await options.first().click();
+  await page.waitForTimeout(200);
+  const after = await cell.innerText();
+  const stored = await page.evaluate(() => document.querySelector('#inspector [data-key="software_primaryPurpose"]')?.value);
+  console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
+  if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the inspector`);
+  if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
+  await page.click('[data-role="undo"]');
+  await page.waitForTimeout(200);
+  if ((await cell.innerText()) !== before) fail('Undo did not restore the purpose');
+  await page.click('[data-role="mode-view"]');
+}
+
 async function tablePage(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.waitForSelector('.tabulator-row', { timeout: 15000 }).catch(() => fail('no .tabulator-row appeared on the start page'));
@@ -389,6 +437,7 @@ async function tablePage(page, name, shotPrefix) {
   }
 
   await columnFilter(page, name, shotPrefix);
+  await cellEdit(page, name, shotPrefix);
 
   const first = page.locator('.tabulator-row').first();
   await first.locator('.tabulator-cell').nth(2).click();

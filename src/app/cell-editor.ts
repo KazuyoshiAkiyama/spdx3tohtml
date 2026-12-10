@@ -1,16 +1,22 @@
+import type { Lang } from '../html/page.ts';
 import { parseNumber, type CellEditor, type CellValue } from '../model/cell-edit.ts';
+import { attachCombobox, type Combobox } from './combobox.ts';
 
 export type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
 
 export interface CellEditorHandlers {
+  lang: Lang;
   // The accessible name of the control.
   label: string;
+  // Where the list of candidates is drawn, outside the grid that would clip it.
+  listHost: HTMLElement;
   // Receives a value that differs from the one the editor opened with.
   commit(value: CellValue): void;
 }
 
 // Puts an editor in a grid cell in place of what the cell shows. Enter and a
-// lost focus commit, and Escape cancels. The cell gets its content back
+// lost focus commit, and Escape cancels. A text with candidates is a
+// combobox, where Escape first closes the list. The cell gets its content back
 // before a commit is reported, so a commit that changes nothing leaves the
 // cell as it was. A number that the text does not name is not committed.
 export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handlers: CellEditorHandlers): void {
@@ -48,9 +54,11 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
   };
 
   let open = true;
+  let combobox: Combobox | null = null;
   const finish = (commit: boolean, refocus: boolean): void => {
     if (!open) return;
     open = false;
+    combobox?.close();
     const value = commit ? changed() : null;
     cell.classList.remove('cell-editing');
     cell.replaceChildren(...shown);
@@ -62,12 +70,19 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     if (row instanceof HTMLElement) row.focus();
   };
 
-  input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    finish(event.key === 'Enter', true);
-  });
+  if (editor.kind === 'text' && editor.candidates.length > 0) {
+    combobox = attachCombobox(input, { lang: handlers.lang, candidates: editor.candidates, listHost: handlers.listHost }, {
+      enter: () => finish(true, true),
+      cancel: () => finish(false, true),
+    });
+  } else {
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(event.key === 'Enter', true);
+    });
+  }
   input.addEventListener('blur', () => finish(true, false));
   // A press in the editor is not a press on the row.
   for (const type of ['click', 'dblclick'] as const) input.addEventListener(type, (event) => event.stopPropagation());
