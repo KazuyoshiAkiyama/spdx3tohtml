@@ -28,6 +28,7 @@ import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphV
 import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
+import { cardOpen, nextScreen, offerShown, startScreen, type ScreenEvent } from './screen.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
@@ -58,7 +59,6 @@ interface PageState {
   selected: number | null;
   query: string;
   type: string;
-  tab: TabId;
   sorts: Partial<Record<TabId, TableSort>>;
   // Each tab keeps its own column filters.
   filters: Partial<Record<TabId, ColumnFilters>>;
@@ -69,15 +69,8 @@ interface PageState {
   scope: string | null;
   layout: LayoutValue;
   lang: Lang;
-  popup: boolean;
   trail: number[];
   savedSelection: number | null;
-  side: boolean;
-  // The toolbar of the header is folded to its bar, so that the table or the
-  // graph takes the screen. It stays folded until its control opens it.
-  headerFolded: boolean;
-  // The details panel is folded to its bar. A selection does not open it.
-  collapsed: boolean;
   depthLimit: number | null;
   // The depth limit is still to be chosen for the document or the scope.
   // The graph page chooses it when it is next drawn, so that the table page
@@ -89,9 +82,6 @@ interface PageState {
   picked: number[];
   externalId: string | null;
   report: Report | null;
-  mode: InteractionMode;
-  page: PageName;
-  notice: boolean;
   // The last save wrote an edited document with a new identity. The notice
   // of it stays until it is closed or the document is edited again.
   stamped: { id: string; verified: boolean } | null;
@@ -100,9 +90,9 @@ interface PageState {
 }
 
 // What the graph page shows of the document, without the document itself.
-type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
+type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId' | 'popup'>;
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'> & { card: boolean };
 
 export interface PageParts {
   title: string;
@@ -147,19 +137,14 @@ export function mount(options: MountOptions): Mounted {
     selected: null,
     query: '',
     type: '',
-    tab: 'packages',
     sorts: {},
     filters: {},
     tableSearch: {},
     scope: null,
     layout: 'dagre',
     lang: options.lang ?? 'en',
-    popup: false,
     trail: [],
     savedSelection: null,
-    side: false,
-    collapsed: false,
-    headerFolded: false,
     depthLimit: null,
     depthAuto: true,
     expansion: NO_EXPANSION,
@@ -168,13 +153,11 @@ export function mount(options: MountOptions): Mounted {
     picked: [],
     externalId: null,
     report: null,
-    mode: options.mode ?? 'view',
-    page: options.page ?? 'table',
-    notice: false,
     stamped: null,
     unsaved: false,
     graphFailed: false,
   };
+  let screen = startScreen(options.mode ?? 'view', options.page ?? 'table');
   let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
@@ -222,18 +205,34 @@ export function mount(options: MountOptions): Mounted {
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
 
+  // Every change of the screen goes through here, and the shell draws the
+  // new screen before anything measures it.
+  function send(event: ScreenEvent): void {
+    const next = nextScreen(screen, event);
+    if (next === screen) return;
+    screen = next;
+    shell?.show(screen);
+  }
+
+  function setCard(open: boolean): void {
+    send({ type: 'card', open });
+  }
+
+  // The selection has a property card: an element, or an external identifier.
+  function hasCard(): boolean {
+    if (state.externalId !== null) return true;
+    const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
+    return obj !== undefined && !isRelationship(obj);
+  }
+
   function allowEdit(): boolean {
-    if (state.mode === 'edit') return true;
-    state.notice = true;
-    const banner = options.root.querySelector('[data-role="view-notice"]');
-    if (banner instanceof HTMLElement) banner.hidden = false;
-    shell?.setNotice(true);
-    return false;
+    send({ type: 'editAttempted' });
+    return screen.mode.kind === 'edit';
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup };
+    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
+    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, card: cardOpen(screen) };
   }
 
   function record(): void {
@@ -243,7 +242,9 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function restore(saved: Snapshot): void {
-    Object.assign(state, saved);
+    const { card, ...rest } = saved;
+    Object.assign(state, rest);
+    setCard(card);
     depthValue = null;
     state.report = null;
     savedView = null;
@@ -270,10 +271,6 @@ export function mount(options: MountOptions): Mounted {
 
   function detailOf(): number | null {
     return state.trail.at(-1) ?? null;
-  }
-
-  function sideShown(): boolean {
-    return state.side || state.mode === 'edit' || state.page === 'table';
   }
 
   // What the bar of the details panel says about the selection.
@@ -330,11 +327,11 @@ export function mount(options: MountOptions): Mounted {
     state.expansion = NO_EXPANSION;
   }
 
-  function goPage(next: PageName): void {
-    if (next === 'table') endJump(true);
-    state.page = next;
-    shell?.setPage(next);
-    showPage(next);
+  function goPage(next: PageName, card = hasCard()): void {
+    if (next === 'table') {
+      endJump(true);
+      send({ type: 'page', page: 'table' });
+    } else send({ type: 'page', page: 'graph', selection: card });
     render();
     if (next === 'graph') graph?.resize?.();
     else tablePage?.redraw();
@@ -343,20 +340,19 @@ export function mount(options: MountOptions): Mounted {
   // Opens the graph page drawn with one package, file, or license as the
   // scope.
   function openPackageGraph(index: number): void {
-    const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup } = state;
-    const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, popup };
+    const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
+    const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId };
     // A camera that still waits for its graph is the camera of that graph.
     const view = pendingView ?? graph?.view?.() ?? null;
     pendingView = null;
     const backView = savedView;
     startScope(index);
-    jumpReturn = { to: state.scope, tab: state.tab, root: state.doc.root, view, backView, shown };
+    jumpReturn = { to: state.scope, tab: screen.tab, root: state.doc.root, view, backView, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
-    state.popup = false;
-    goPage('graph');
+    goPage('graph', false);
   }
 
   // Ends the visit of the graph that a link of the table opened: brings back
@@ -368,16 +364,16 @@ export function mount(options: MountOptions): Mounted {
     const saved = jumpReturn;
     jumpReturn = null;
     if (!saved || saved.to !== state.scope) return false;
-    const { selected, picked, externalId, popup } = state;
+    const { selected, picked, externalId } = state;
     record();
     if (saved.root === state.doc.root) {
       Object.assign(state, saved.shown);
       savedView = saved.backView;
     } else {
       dropTrail();
-      Object.assign(state, { scope: saved.shown.scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, selected: null, picked: [], externalId: null, popup: false });
+      Object.assign(state, { scope: saved.shown.scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, selected: null, picked: [], externalId: null });
     }
-    if (keepSelection) Object.assign(state, { selected, picked, externalId, popup });
+    if (keepSelection) Object.assign(state, { selected, picked, externalId });
     depthValue = null;
     state.report = null;
     pendingView = saved.view;
@@ -389,7 +385,7 @@ export function mount(options: MountOptions): Mounted {
   function returnFromJump(): void {
     const tab = jumpReturn?.tab;
     if (tab === undefined || !endJump(false)) return;
-    state.tab = tab;
+    send({ type: 'tab', tab });
     goPage('table');
   }
 
@@ -400,7 +396,7 @@ export function mount(options: MountOptions): Mounted {
     const selected = state.selected;
     const tab = selected === null ? undefined : tableFacts(state.doc).tabOf[selected];
     if (selected !== null && tab !== undefined) {
-      state.tab = tab;
+      send({ type: 'tab', tab });
       const scope = scopeAt();
       if (scope !== null && tab !== 'document' && !tabRows(state.doc, tab, scope).some((row) => row.index === selected)) setScope(null);
       // A search inside the table that hides the row of the selection is
@@ -587,18 +583,11 @@ export function mount(options: MountOptions): Mounted {
     });
   }
 
-  function showPage(next: PageName): void {
-    const graphPane = options.root.querySelector('#graph-pane');
-    const tableWrap = options.root.querySelector('#table-wrap');
-    if (graphPane instanceof HTMLElement) graphPane.style.display = next === 'graph' ? 'flex' : 'none';
-    if (tableWrap instanceof HTMLElement) tableWrap.style.display = next === 'table' ? 'flex' : 'none';
-  }
-
   // Each tab keeps its own sort.
   function toggleSort(column: ColumnId): void {
-    const current = state.sorts[state.tab];
+    const current = state.sorts[screen.tab];
     const direction = current?.column === column && current.direction === 'asc' ? 'desc' : 'asc';
-    state.sorts = { ...state.sorts, [state.tab]: { column, direction } };
+    state.sorts = { ...state.sorts, [screen.tab]: { column, direction } };
     render();
   }
 
@@ -607,21 +596,21 @@ export function mount(options: MountOptions): Mounted {
     const held = state.doc;
     const shared = {
       lang: state.lang,
-      tab: state.tab,
+      tab: screen.tab,
       editor: (source: CellSource) => cellEditor(held, source),
       counts: tabCounts(state.doc, scope),
       selected: state.selected,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
     };
-    if (state.tab === 'document') {
+    if (screen.tab === 'document') {
       if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
       return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: panelCache.panel };
     }
-    const base = tabRows(state.doc, state.tab, scope);
-    const sort = state.sorts[state.tab] ?? null;
-    const filters = state.filters[state.tab] ?? NO_FILTERS;
-    const within = state.tableSearch[state.tab] ?? '';
+    const base = tabRows(state.doc, screen.tab, scope);
+    const sort = state.sorts[screen.tab] ?? null;
+    const filters = state.filters[screen.tab] ?? NO_FILTERS;
+    const within = state.tableSearch[screen.tab] ?? '';
     if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
       // The search inside the table narrows what the search of the document
       // left, and the column filters narrow that.
@@ -670,7 +659,7 @@ export function mount(options: MountOptions): Mounted {
     const elements = clearElements();
     if (elements.nodes.some((node) => node.data.index === selected)) return;
     if (elements.edges.some((edge) => edge.data.index === selected)) {
-      state.popup = false;
+      setCard(false);
       return;
     }
     clearSelection();
@@ -680,7 +669,7 @@ export function mount(options: MountOptions): Mounted {
     state.externalId = null;
     state.selected = null;
     state.picked = [];
-    state.popup = false;
+    setCard(false);
   }
 
   function currentElements(): GraphElements {
@@ -702,11 +691,12 @@ export function mount(options: MountOptions): Mounted {
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
     state.report = null;
+    if (index !== state.selected) send({ type: 'offerClosed' });
     if (externalId) {
       state.externalId = externalId;
       state.selected = null;
       state.picked = [];
-      state.popup = true;
+      setCard(true);
       render();
       return;
     }
@@ -714,7 +704,7 @@ export function mount(options: MountOptions): Mounted {
     if (origin === 'canvas' || index === null) {
       state.selected = null;
       state.picked = [];
-      state.popup = false;
+      setCard(false);
       render();
       return;
     }
@@ -724,18 +714,18 @@ export function mount(options: MountOptions): Mounted {
       else next.add(index);
       state.picked = [...next].sort((left, right) => left - right);
       state.selected = state.picked.includes(index) ? index : (state.picked[0] ?? null);
-      state.popup = state.selected !== null && graphOf(state.doc)[state.selected] !== undefined;
+      setCard(state.selected !== null && graphOf(state.doc)[state.selected] !== undefined);
       render();
       return;
     }
     state.picked = [index];
     state.selected = index;
     if (origin === 'table') reveal(index);
-    if (origin === 'edge') state.popup = false;
-    else if (origin === 'node') state.popup = true;
+    if (origin === 'edge') setCard(false);
+    else if (origin === 'node') setCard(true);
     else {
       const obj = graphOf(state.doc)[index];
-      state.popup = obj !== undefined && !isRelationship(obj);
+      setCard(obj !== undefined && !isRelationship(obj));
     }
     render();
   }
@@ -747,7 +737,7 @@ export function mount(options: MountOptions): Mounted {
     state.picked = unique;
     if (state.selected === null || !unique.includes(state.selected)) {
       state.selected = unique[0] ?? null;
-      state.popup = false;
+      setCard(false);
     }
     render();
   }
@@ -765,7 +755,7 @@ export function mount(options: MountOptions): Mounted {
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
-    state.popup = true;
+    setCard(true);
     render();
   }
 
@@ -778,7 +768,7 @@ export function mount(options: MountOptions): Mounted {
     if (center !== null) {
       state.selected = center;
       state.picked = [center];
-      state.popup = true;
+      setCard(true);
       render();
       return;
     }
@@ -788,11 +778,11 @@ export function mount(options: MountOptions): Mounted {
     if (saved !== null && obj !== undefined) {
       state.selected = saved;
       state.picked = [saved];
-      state.popup = !isRelationship(obj);
+      setCard(!isRelationship(obj));
     } else {
       state.selected = null;
       state.picked = [];
-      state.popup = false;
+      setCard(false);
     }
     pendingView = savedView;
     savedView = null;
@@ -926,60 +916,9 @@ export function mount(options: MountOptions): Mounted {
   function paint(): void {
     const current = state.lang;
     const bulkText = reportText(state.report, current);
-    writeText('[data-role="counts"]', countsText);
-    writeText('[data-role="bulk-status"]', bulkText);
-    const back = options.root.querySelector('button[data-role="graph-back"]');
-    if (back instanceof HTMLButtonElement) back.hidden = state.trail.length === 0;
-    const undoButton = options.root.querySelector('button[data-role="undo"]');
-    if (undoButton instanceof HTMLButtonElement) undoButton.disabled = undoStack.length === 0;
-    const redoButton = options.root.querySelector('button[data-role="redo"]');
-    if (redoButton instanceof HTMLButtonElement) redoButton.disabled = redoStack.length === 0;
-    const sideToggle = options.root.querySelector('input[data-role="side-toggle"]');
-    if (sideToggle instanceof HTMLInputElement) sideToggle.checked = state.side;
-    const boxSelect = options.root.querySelector('input[data-role="box-select"]');
-    if (boxSelect instanceof HTMLInputElement) boxSelect.checked = state.boxSelect;
-    const bulk = options.root.querySelector('button[data-role="bulk"]');
-    if (bulk instanceof HTMLButtonElement) bulk.disabled = state.picked.length === 0;
-    const banner = options.root.querySelector('[data-role="view-notice"]');
-    if (banner instanceof HTMLElement) banner.hidden = !state.notice;
-    const saveNotice = options.root.querySelector('[data-role="save-notice"]');
-    if (saveNotice instanceof HTMLElement) saveNotice.hidden = state.stamped === null;
-    writeText('[data-role="save-notice-text"]', stampedText());
-    writeText('button[data-role="save-notice-close"]', text(current, 'close'));
-    const unsaved = options.root.querySelector('[data-role="unsaved"]');
-    if (unsaved instanceof HTMLElement) unsaved.hidden = !state.unsaved;
-    const shellEl = options.root.querySelector('.shell');
-    if (shellEl) {
-      shellEl.setAttribute('data-mode', state.mode);
-      shellEl.setAttribute('data-page', state.page);
-      shellEl.setAttribute('data-side', sideShown() ? 'on' : 'off');
-      shellEl.setAttribute('data-collapsed', state.collapsed ? 'on' : 'off');
-      shellEl.setAttribute('data-header', state.headerFolded ? 'folded' : 'open');
-    }
-    nameTool('header-collapse', text(current, state.headerFolded ? 'expandHeader' : 'collapseHeader'));
-    options.root.querySelector('button[data-role="header-collapse"]')?.setAttribute('aria-expanded', state.headerFolded ? 'false' : 'true');
-    writeText('[data-role="side-label"]', sideLabel());
-    nameTool('side-collapse', text(current, state.collapsed ? 'expandPanel' : 'collapsePanel'));
-    options.root.querySelector('button[data-role="side-collapse"]')?.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
-    const layoutSelect = options.root.querySelector('select[data-role="layout"]');
-    if (layoutSelect instanceof HTMLSelectElement) {
-      for (const option of layoutSelect.options) {
-        if (option.value === state.layout) option.selected = true;
-      }
-    }
-    press('button[data-role="view-human"]', state.canvas === 'human');
-    press('button[data-role="view-graph"]', state.canvas === 'graph');
-    press('button[data-role="mode-view"]', state.mode === 'view');
-    press('button[data-role="mode-edit"]', state.mode === 'edit');
-    press('button[data-role="page-graph"]', state.page === 'graph');
-    press('button[data-role="page-table"]', state.page === 'table');
     shell?.patch({
       counts: countsText,
       backHidden: state.trail.length === 0,
-      side: sideShown(),
-      sideOn: state.side,
-      collapsed: state.collapsed,
-      headerFolded: state.headerFolded,
       sideLabel: sideLabel(),
       undoDisabled: undoStack.length === 0,
       redoDisabled: redoStack.length === 0,
@@ -988,10 +927,7 @@ export function mount(options: MountOptions): Mounted {
       bulkDisabled: state.picked.length === 0,
       canvas: state.canvas,
       unsaved: state.unsaved,
-      notice: state.notice,
       saveNotice: stampedText(),
-      mode: state.mode,
-      page: state.page,
       layout: state.layout,
     });
   }
@@ -1044,7 +980,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function connectSource(): number | null {
-    if (state.mode !== 'edit' || state.selected === null) return null;
+    if (screen.mode.kind !== 'edit' || state.selected === null) return null;
     return relatableId(state.selected) === undefined ? null : state.selected;
   }
 
@@ -1135,7 +1071,7 @@ export function mount(options: MountOptions): Mounted {
     state.selected = null;
     state.picked = [];
     state.externalId = null;
-    state.popup = false;
+    setCard(false);
     dropTrail();
     render();
     askRoots(result.rootless);
@@ -1233,10 +1169,10 @@ export function mount(options: MountOptions): Mounted {
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const badge = chosen?.collapsed ?? 0;
     const links = chosen?.collapsedBy ?? [];
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: state.popup, externalId: state.externalId, badge, links: links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n'), mode: state.mode };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, state.popup, state.externalId, { count: badge, links }, current, {
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, badge, links: links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n'), mode: screen.mode.kind };
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, { count: badge, links }, current, {
       close() {
-        state.popup = false;
+        setCard(false);
         state.externalId = null;
         render();
       },
@@ -1252,8 +1188,7 @@ export function mount(options: MountOptions): Mounted {
         render();
       },
       edit() {
-        state.side = true;
-        state.collapsed = false;
+        send({ type: 'panelRequested' });
         if (!allowEdit()) {
           render();
           return;
@@ -1277,14 +1212,14 @@ export function mount(options: MountOptions): Mounted {
     if (state.scope !== null && scopeAt() === null) state.scope = null;
     // Where the DOM has no layout the page cannot tell a hidden pane, so the
     // plain table follows every render. A browser builds the grid on its page.
-    if (tablePage && (!liveTable || state.page === 'table')) tablePage.update(tableModel());
+    if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
     // The return point of a jump goes when the scope of the jump goes.
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
     renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
     // The graph is drawn only while its page is shown.
-    if (state.page === 'graph') renderGraph(shell, center);
-    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: state.mode };
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, state.mode === 'edit', {
+    if (screen.page.kind === 'graph') renderGraph(shell, center);
+    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: screen.mode.kind };
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, current, screen.mode.kind === 'edit', {
       set(key, value) {
         if (state.selected !== null) setValue(state.selected, key, value);
       },
@@ -1303,7 +1238,7 @@ export function mount(options: MountOptions): Mounted {
       drill() {
         if (state.selected === null) return;
         drillInto(state.selected);
-        if (state.page !== 'graph') goPage('graph');
+        if (screen.page.kind !== 'graph') goPage('graph');
       },
       select(index) {
         select(index);
@@ -1345,23 +1280,23 @@ export function mount(options: MountOptions): Mounted {
     });
     tablePage = createTablePage(api.tableHost, liveTable, {
       tab(id) {
-        state.tab = id;
+        send({ type: 'tab', tab: id });
         render();
       },
       select: (index) => select(index),
       sort: toggleSort,
       filter(column, filter) {
-        const next = withFilter(state.filters[state.tab] ?? NO_FILTERS, column, filter);
-        state.filters = { ...state.filters, [state.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
+        const next = withFilter(state.filters[screen.tab] ?? NO_FILTERS, column, filter);
+        state.filters = { ...state.filters, [screen.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
         render();
       },
       clearFilters() {
-        state.filters = { ...state.filters, [state.tab]: NO_FILTERS };
+        state.filters = { ...state.filters, [screen.tab]: NO_FILTERS };
         render();
       },
       search(query) {
-        if ((state.tableSearch[state.tab] ?? '') === query) return;
-        state.tableSearch = { ...state.tableSearch, [state.tab]: query };
+        if ((state.tableSearch[screen.tab] ?? '') === query) return;
+        state.tableSearch = { ...state.tableSearch, [screen.tab]: query };
         render();
       },
       packageGraph: openPackageGraph,
@@ -1383,7 +1318,7 @@ export function mount(options: MountOptions): Mounted {
       },
       inspect(source) {
         // The field is asked for, so a folded panel opens.
-        state.collapsed = false;
+        send({ type: 'panelFolded', folded: false });
         select(source.index);
         focusField(source.key);
       },
@@ -1395,7 +1330,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
-      state.popup = true;
+      setCard(true);
       render();
     });
     relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
@@ -1405,7 +1340,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
-      state.popup = false;
+      setCard(false);
       render();
     });
     bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
@@ -1446,9 +1381,12 @@ export function mount(options: MountOptions): Mounted {
         return;
       }
       if (event.key !== 'Escape') return;
-      if (tablePage?.dismiss() || !state.popup) return;
-      state.popup = false;
-      state.externalId = null;
+      if (tablePage?.dismiss() || !(cardOpen(screen) || offerShown(screen))) return;
+      send({ type: 'offerClosed' });
+      if (cardOpen(screen)) {
+        setCard(false);
+        state.externalId = null;
+      }
       render();
     };
     // Closing or reloading the tab asks first while changes are unsaved.
@@ -1471,6 +1409,7 @@ export function mount(options: MountOptions): Mounted {
 
   const bus: ShellBus = {
     search(value) {
+      send({ type: 'offerClosed' });
       const delay = options.searchDelay ?? SEARCH_DELAY;
       if (searchTimer !== null) clearTimeout(searchTimer);
       searchTimer = null;
@@ -1500,32 +1439,30 @@ export function mount(options: MountOptions): Mounted {
       chooseLang(value);
     },
     mode(next) {
-      state.mode = next;
-      if (next === 'edit') state.notice = false;
-      shell?.setMode(next);
-      if (next === 'edit') shell?.setNotice(false);
+      send({ type: 'mode', mode: next });
       render();
     },
-    page: goPage,
+    page(next) {
+      goPage(next);
+    },
     tab(id) {
-      state.tab = id;
+      send({ type: 'tab', tab: id });
       goPage('table');
     },
     collapse(value) {
-      state.collapsed = value;
+      send({ type: 'panelFolded', folded: value });
       render();
-      if (!liveTable || state.page === 'table') tablePage?.redraw();
+      if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
     },
     foldHeader(value) {
-      state.headerFolded = value;
+      send({ type: 'headerFolded', folded: value });
       render();
       // The workspace changed its height, so the shown page is fitted again.
-      if (state.page === 'graph') graph?.resize?.();
-      else if (!liveTable || state.page === 'table') tablePage?.redraw();
+      if (screen.page.kind === 'graph') graph?.resize?.();
+      else if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
     },
     validation() {
-      state.side = true;
-      state.collapsed = false;
+      send({ type: 'panelRequested' });
       render();
       const lists = shell?.validation;
       if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
@@ -1561,8 +1498,7 @@ export function mount(options: MountOptions): Mounted {
       leaveTo(state.trail.length - 1);
     },
     side(value) {
-      state.side = value;
-      if (value) state.collapsed = false;
+      send({ type: 'panelPinned', pinned: value });
       render();
     },
     undo,
@@ -1582,7 +1518,7 @@ export function mount(options: MountOptions): Mounted {
       state.externalId = null;
       state.selected = graphOf(next).length - 1;
       state.picked = [state.selected];
-      state.popup = false;
+      setCard(false);
       render();
       const name = shell?.inspector.querySelector('textarea[data-key="name"]');
       if (name instanceof HTMLElement) {
@@ -1594,8 +1530,9 @@ export function mount(options: MountOptions): Mounted {
       if (next === 'table') showInTable();
       else showInGraph();
     },
-    noticeEdit() {
-      bus.mode('edit');
+    closeOffer() {
+      send({ type: 'offerClosed' });
+      render();
     },
     dismissSaveNotice() {
       state.stamped = null;
@@ -1606,8 +1543,7 @@ export function mount(options: MountOptions): Mounted {
   clear(options.root);
   const app = createApp(App, {
     initialLang: state.lang,
-    initialMode: state.mode,
-    initialPage: state.page,
+    initialScreen: screen,
     title: options.parts.title,
     icon: options.parts.icon ?? '',
     bus,

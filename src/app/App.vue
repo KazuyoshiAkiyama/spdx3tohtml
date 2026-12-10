@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, getCurrentInstance, onMounted, ref, shallowRef } from 'vue';
 import { TAB_IDS, type TabId } from '../model/tables.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { nodeShape, typeFamily } from '../model/presentation.ts';
@@ -7,14 +7,14 @@ import { text, type CopyKey } from './i18n.ts';
 import { ICON } from './icons.ts';
 import Island from './Island.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
+import { offerShown, panelShown, type Screen } from './screen.ts';
 import { familyColor } from './theme.ts';
 import { TAB_LABEL } from './table-page.ts';
-import type { InteractionMode, PageName, ShellBus, ShellHandle, ShellPatch } from './shell.ts';
+import type { ShellBus, ShellHandle, ShellPatch } from './shell.ts';
 
 const props = defineProps<{
   initialLang: 'en' | 'ja';
-  initialMode: InteractionMode;
-  initialPage: PageName;
+  initialScreen: Screen;
   // The title of the page, which the header shows, and its icon as a data
   // URI, or the empty string.
   title: string;
@@ -24,17 +24,22 @@ const props = defineProps<{
 }>();
 
 const lang = ref<'en' | 'ja'>(props.initialLang);
-const mode = ref<InteractionMode>(props.initialMode);
-const page = ref<PageName>(props.initialPage);
-const notice = ref(false);
+// The screen that the page holds. The template derives from it every part
+// that the mode, the page, the panel, and the header decide.
+const screen = shallowRef<Screen>(props.initialScreen);
+const mode = computed(() => screen.value.mode.kind);
+const page = computed(() => screen.value.page.kind);
+// The render of this component. Calling it draws a change at once, where
+// the queue of Vue would draw it after the caller has measured the page.
+const instance = getCurrentInstance();
+const draw = (): void => instance?.update();
 const saveNotice = ref('');
 const menuOpen = ref(false);
 const counts = ref('');
 const backHidden = ref(true);
-const side = ref(false);
-const sideOn = ref(false);
-const collapsed = ref(false);
-const headerFolded = ref(false);
+const side = computed(() => panelShown(screen.value));
+const collapsed = computed(() => screen.value.panel.folded);
+const headerFolded = computed(() => screen.value.header === 'folded');
 const sideLabel = ref('');
 const undoDisabled = ref(true);
 const redoDisabled = ref(true);
@@ -65,8 +70,8 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
     id: 'pages',
     copy: 'menuPages',
     entries: [
-      { role: 'menu-page-table', copy: 'pageTable', act: () => choosePage('table') },
-      { role: 'menu-page-graph', copy: 'pageGraph', act: () => choosePage('graph') },
+      { role: 'menu-page-table', copy: 'pageTable', act: () => props.bus.page('table') },
+      { role: 'menu-page-graph', copy: 'pageGraph', act: () => props.bus.page('graph') },
     ],
   },
   {
@@ -181,7 +186,6 @@ function onLayout(event: Event): void {
 function onSide(event: Event): void {
   const target = event.target;
   if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
-  sideOn.value = target.checked;
   props.bus.side(target.checked);
 }
 
@@ -190,17 +194,6 @@ function onBoxSelect(event: Event): void {
   if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
   boxSelect.value = target.checked;
   props.bus.boxSelect(target.checked);
-}
-
-function chooseMode(next: InteractionMode): void {
-  mode.value = next;
-  if (next === 'edit') notice.value = false;
-  props.bus.mode(next);
-}
-
-function choosePage(next: PageName): void {
-  page.value = next;
-  props.bus.page(next);
 }
 
 // The folded header hides the Menu button, so its panel closes with it.
@@ -212,10 +205,6 @@ function foldHeader(value: boolean): void {
 function patch(next: ShellPatch): void {
   counts.value = next.counts;
   backHidden.value = next.backHidden;
-  side.value = next.side;
-  sideOn.value = next.sideOn;
-  collapsed.value = next.collapsed;
-  headerFolded.value = next.headerFolded;
   sideLabel.value = next.sideLabel;
   undoDisabled.value = next.undoDisabled;
   redoDisabled.value = next.redoDisabled;
@@ -224,11 +213,9 @@ function patch(next: ShellPatch): void {
   bulkDisabled.value = next.bulkDisabled;
   canvas.value = next.canvas;
   unsaved.value = next.unsaved;
-  notice.value = next.notice;
   saveNotice.value = next.saveNotice;
-  mode.value = next.mode;
-  page.value = next.page;
   layout.value = next.layout;
+  draw();
 }
 
 onMounted(() => {
@@ -262,10 +249,14 @@ onMounted(() => {
     inspector,
     validation,
     dialogHost,
-    setLang(next) { lang.value = next; },
-    setMode(next) { mode.value = next; },
-    setPage(next) { page.value = next; },
-    setNotice(next) { notice.value = next; },
+    setLang(next) {
+      lang.value = next;
+      draw();
+    },
+    show(next) {
+      screen.value = next;
+      draw();
+    },
     patch,
   });
 });
@@ -276,13 +267,13 @@ onMounted(() => {
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1><img v-if="props.icon" class="app-icon" data-role="app-icon" :src="props.icon" alt=""><span data-role="app-title">{{ props.title || t('product') }}</span></h1>
       <div class="view-switch" data-role="pages">
-        <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="choosePage('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
-        <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="choosePage('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
+        <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.bus.page('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
+        <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.bus.page('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
       </div>
       <input ref="searchInput" data-role="search" type="search" :placeholder="t('searchDocument')" :aria-label="t('searchDocument')" :title="t('searchDocument')" @input="onSearch" @compositionend="onSearch">
       <div class="view-switch" data-role="modes">
-        <button type="button" class="tool" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="chooseMode('view')" :title="t('modeView')" :aria-label="t('modeView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.view" /></svg><span class="tool-label sr-only" data-label>{{ t('modeView') }}</span></button>
-        <button type="button" class="tool" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="chooseMode('edit')" :title="t('modeEdit')" :aria-label="t('modeEdit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.edit" /></svg><span class="tool-label sr-only" data-label>{{ t('modeEdit') }}</span></button>
+        <button type="button" class="tool" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="props.bus.mode('view')" :title="t('modeView')" :aria-label="t('modeView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.view" /></svg><span class="tool-label sr-only" data-label>{{ t('modeView') }}</span></button>
+        <button type="button" class="tool" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="props.bus.mode('edit')" :title="t('modeEdit')" :aria-label="t('modeEdit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.edit" /></svg><span class="tool-label sr-only" data-label>{{ t('modeEdit') }}</span></button>
       </div>
       <div class="view-switch" data-role="history">
         <button type="button" class="tool" data-role="undo" :disabled="undoDisabled" @click="props.bus.undo()" :title="t('undo')" :aria-label="t('undo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.undo" /></svg><span class="tool-label sr-only" data-label>{{ t('undo') }}</span></button>
@@ -315,7 +306,7 @@ onMounted(() => {
           <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
         </div>
         <label class="check">
-          <input data-role="side-toggle" type="checkbox" :checked="sideOn" @change="onSide">
+          <input data-role="side-toggle" type="checkbox" :checked.prop="screen.panel.pinned" @change="onSide">
           <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
         </label>
         <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
@@ -324,7 +315,7 @@ onMounted(() => {
     </div>
     </div>
     <div id="workspace">
-      <section v-show="page === 'graph'" id="graph-pane">
+      <section id="graph-pane" :hidden="page !== 'graph'">
         <div class="graph-toolbar">
           <p data-role="counts">{{ counts }}</p>
           <button type="button" class="action" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ t('back') }}</button>
@@ -371,7 +362,7 @@ onMounted(() => {
           </div>
         </div>
       </section>
-      <div v-show="page === 'table'" id="table-wrap">
+      <div id="table-wrap" :hidden="page !== 'table'">
         <Island ref="tableIsland" class="table-host" />
       </div>
       <aside id="side">
@@ -387,9 +378,10 @@ onMounted(() => {
         <Island ref="validationIsland" id="validation" />
       </aside>
     </div>
-    <div class="view-notice" data-role="view-notice" :hidden="!notice">
+    <div class="view-notice" data-role="view-notice" :hidden="!offerShown(screen)">
       <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
-      <button type="button" class="primary" data-role="notice-edit" @click="chooseMode('edit')">{{ t('switchToEdit') }}</button>
+      <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>
+      <button type="button" class="action" data-role="notice-close" @click="props.bus.closeOffer()">{{ t('close') }}</button>
     </div>
     <div class="view-notice save-notice" data-role="save-notice" role="status" :hidden="saveNotice === ''">
       <p data-role="save-notice-text">{{ saveNotice }}</p>

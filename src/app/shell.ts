@@ -1,6 +1,7 @@
 import type { Lang } from '../html/page.ts';
 import type { CanvasKind } from '../model/presentation.ts';
 import type { TabId } from '../model/tables.ts';
+import type { Screen } from './screen.ts';
 
 export type InteractionMode = 'view' | 'edit';
 export type PageName = 'graph' | 'table';
@@ -9,12 +10,6 @@ export type LayoutName = 'dagre' | 'concentric';
 export interface ShellPatch {
   counts: string;
   backHidden: boolean;
-  side: boolean;
-  sideOn: boolean;
-  // The details panel is folded to its bar.
-  collapsed: boolean;
-  // The toolbar of the header is folded to its bar.
-  headerFolded: boolean;
   // The element that the bar of the details panel names.
   sideLabel: string;
   undoDisabled: boolean;
@@ -24,11 +19,8 @@ export interface ShellPatch {
   bulkDisabled: boolean;
   canvas: CanvasKind;
   unsaved: boolean;
-  notice: boolean;
   // What the last save did to an edited document, or the empty string.
   saveNotice: string;
-  mode: InteractionMode;
-  page: PageName;
   layout: LayoutName;
 }
 
@@ -47,9 +39,9 @@ export interface ShellHandle {
   validation: HTMLElement;
   dialogHost: HTMLElement;
   setLang(lang: Lang): void;
-  setMode(mode: InteractionMode): void;
-  setPage(page: PageName): void;
-  setNotice(visible: boolean): void;
+  // Draws the screen at once, so that what follows can measure the page.
+  show(screen: Screen): void;
+  // Draws the rest of the shell at once.
   patch(next: ShellPatch): void;
 }
 
@@ -83,6 +75,7 @@ export interface ShellBus {
   side(value: boolean): void;
   undo(): void;
   redo(): void;
-  noticeEdit(): void;
+  // Closes the bar that offers Edit.
+  closeOffer(): void;
   dismissSaveNotice(): void;
 }

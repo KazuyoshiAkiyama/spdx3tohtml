@@ -876,6 +876,9 @@ header input[type="search"] {
   background: var(--panel);
 }
 
+#graph-pane[hidden],
+#table-wrap[hidden] { display: none; }
+
 .table-host {
   flex: 1;
   min-height: 0;
