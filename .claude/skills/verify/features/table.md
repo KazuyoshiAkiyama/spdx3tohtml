@@ -19,7 +19,8 @@ The page opens on a table. Six tabs split the document so that every object is i
 - `table-row-menu` opens from the "…" button of a row, a right click, a long press, or the context-menu key.
 - `table-scope` narrows Files and Relationships to one package, marks that package's row, and shows a chip that names the scope and clears it.
 - `table-jump` opens the Graph page scoped to the package whose name was clicked. The first cell of a Files row and of a Licenses row is the same link, scoped to that file, snippet, or license. A press counts only on the text of the link, 3 CSS pixels in from each end, and a press beside it selects the row. A click from the keyboard always opens the graph.
-- `table-return` shows Back to the previous graph in the graph toolbar after such a jump or after Open graph of the row menu. One press brings back what the graph showed before the jump: its scope, its depth and drill, its selection, and its camera. The control goes when the scope of the jump is cleared or replaced.
+- `table-return` shows Back to the table in the graph toolbar after such a jump or after Open graph of the row menu. One press opens the table page on the tab of the jump and brings back what the graph showed before the jump: its scope, its depth and drill, its selection, and its camera. The control goes when the scope of the jump is cleared or replaced.
+- `table-jump-end` ends the scope of a jump on every other way to the table page: the page switch, a tab of the Sheets menu, and Show in table. The table then shows no chip and no narrowed tab of the jump, a scope of before the jump is the scope again, and the selection stays. Undo brings the scope of the jump back.
 - `table-element-scope` is the scope that such a file or license gives. It narrows the graph alone: every tab keeps its rows and its count, the row of the element is marked, and the chip reads `Scope: <name>` in the place of `Package: <name>`.
 - `filter-open` opens the filter of a column from its funnel button or from a right click on the heading.
 - `filter-apply` keeps the rows whose cell contains the text and has one of the checked values. Filters of several columns combine with AND.
@@ -77,7 +78,8 @@ Handles: `[data-role="tab"][data-tab=packages|files|licenses|relationships|docum
 - The name of a file and the expression of a license are edited in the inspector. A double click on the link opens no editor.
 - The comment on a license is not a column. It is the `comment` of the license relationship: read it in the inspector of the package, and edit it on the relationship.
 - The search of the table reads the cells of the shown tab. The search of the header reads the whole document and changes the tab counts and the graph.
-- Back to the previous graph is not Back. Back leaves one level of a drill, and the return undoes the jump from the table.
+- Back to the table is not Back. Back leaves one level of a drill, and the return undoes the jump from the table.
+- A scope chip on the table page after a jump is a bug. Only Show only this package in the tables of the row menu, or Undo, puts a scope on the table.
 - `#spdx-data` holds the document as the file was written. An edit reaches it through Save HTML, so check an edit on the screen in the cell or the inspector, or in the saved file.
 - The first of two quick clicks selects the row, and Tabulator may draw the row again. Use the `dblclick` of Playwright on the cell, not two clicks.
 - The value list of a filter shows the first 300 values. The text narrows it.
