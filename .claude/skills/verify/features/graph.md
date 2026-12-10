@@ -9,7 +9,7 @@ The Graph page draws the document as a hierarchy that flows from the SpdxDocumen
 - `graph-zoom` zooms with the wheel and with the In, Out, and Fit buttons, and pans with a drag of the background.
 - `graph-edges` draws no text on an edge. The color names the relationship type, and a provenance edge is dashed.
 - `graph-legend` lists the drawn types with shape, color, and count, and the relationship colors of the view. Clicking a type sets the type filter, and clicking it again clears the filter.
-- `graph-card` opens a property card for the selected node: name, type, core fields, and relationship counts, with Expand, Drill down, Show in table, Edit, and Close.
+- `graph-card` opens a property card for the selected node: name, type, core fields, and relationship counts, with Expand, Drill down, Show in table, Edit, and Close. Opening the Graph page with a selection opens the card of that selection, except when the details panel is beside the graph and unfolded, as in Edit.
 - `depth-limit` hides the nodes below the chosen depth. The nearest drawn ancestor carries a `+N` badge that counts them.
 - `depth-fade` draws the depth after the whole part of the depth value as ghosts while the value has a fraction: faded to the fraction raised to 2.2, without labels, and not selectable. At a whole value it draws no ghost.
 - `depth-input` sets the depth by a click on a step, the arrow keys, Home, and End in whole steps; by a drag; by the wheel over the control in quarter steps; and by Alt with the wheel over the canvas in whole steps.
