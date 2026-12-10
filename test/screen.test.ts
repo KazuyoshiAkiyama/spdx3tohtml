@@ -23,6 +23,11 @@ const STEPS = {
     field.value = 'boot';
     field.dispatchEvent(event(page, 'input'));
   },
+  pin(page: Page) {
+    const box = page.root.querySelector('input[data-role="side-toggle"]') as HTMLInputElement;
+    box.checked = !box.checked;
+    box.dispatchEvent(event(page, 'change'));
+  },
   foldHeader: (page: Page) => click(page, 'button[data-role="header-collapse"]'),
   foldPanel: (page: Page) => click(page, 'button[data-role="side-collapse"]'),
   showInGraph: (page: Page) => click(page, 'button[data-role="show-graph"]'),
@@ -56,6 +61,10 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['keeps an open card when Edit brings the panel', ['first', 'graph', 'edit'], 'edit graph panel card'],
   ['closes the card with its control and keeps it closed in View', ['first', 'graph', 'edit', 'closeCard', 'view'], 'view graph'],
   ['closes the card with Escape', ['first', 'graph', 'escape'], 'view graph'],
+  ['opens the card that waited behind the panel when Edit ends', ['first', 'edit', 'graph', 'view'], 'view graph card'],
+  ['opens the card that waited behind the panel when the panel is folded', ['first', 'edit', 'graph', 'foldPanel'], 'edit graph panel panel-folded card'],
+  ['opens the card that waited behind the panel when the panel is taken away', ['first', 'graph', 'pin', 'table', 'graph', 'pin'], 'view graph card'],
+  ['keeps the card closed beside a panel that the person asked for', ['first', 'graph', 'pin', 'table', 'graph'], 'view graph panel'],
   ['takes the panel from the graph when Edit ends', ['edit', 'graph', 'view'], 'view graph'],
   ['shows no card and no back on the table', ['first', 'graph', 'edit', 'table'], 'edit table panel'],
   ['returns from Edit on the graph to View on the table', ['edit', 'graph', 'table', 'view'], 'view table panel'],

@@ -3,7 +3,7 @@ import type { InteractionMode, PageName } from './shell.ts';
 
 export interface Screen {
   readonly mode: { readonly kind: 'view'; readonly offer: boolean } | { readonly kind: 'edit' };
-  readonly page: { readonly kind: 'table' } | { readonly kind: 'graph'; readonly card: boolean };
+  readonly page: { readonly kind: 'table' } | { readonly kind: 'graph'; readonly card: Card };
   readonly tab: TabId;
   readonly panel: {
     readonly pinned: boolean;
@@ -11,6 +11,10 @@ export interface Screen {
   };
   readonly header: 'open' | 'folded';
 }
+
+// The property card of the selection. It waits while the details panel
+// beside the graph shows the selection, and it opens when that panel goes.
+export type Card = 'open' | 'closed' | 'waiting';
 
 export type ScreenEvent =
   | { readonly type: 'mode'; readonly mode: InteractionMode }
@@ -28,7 +32,7 @@ export type ScreenEvent =
 export function startScreen(mode: InteractionMode, page: PageName): Screen {
   return {
     mode: mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
-    page: page === 'graph' ? { kind: 'graph', card: false } : { kind: 'table' },
+    page: page === 'graph' ? { kind: 'graph', card: 'closed' } : { kind: 'table' },
     tab: 'packages',
     panel: { pinned: false, folded: false },
     header: 'open',
@@ -40,7 +44,7 @@ export function panelShown(screen: Screen): boolean {
 }
 
 export function cardOpen(screen: Screen): boolean {
-  return screen.page.kind === 'graph' && screen.page.card;
+  return screen.page.kind === 'graph' && screen.page.card === 'open';
 }
 
 export function offerShown(screen: Screen): boolean {
@@ -52,6 +56,11 @@ export function nextScreen(screen: Screen, event: ScreenEvent): Screen {
     return screen.mode.kind === 'view' && !screen.mode.offer ? { ...screen, mode: { kind: 'view', offer: true } } : screen;
   }
   const settled: Screen = offerShown(screen) ? { ...screen, mode: { kind: 'view', offer: false } } : screen;
+  const next = applied(settled, event);
+  return next.page.kind === 'graph' && next.page.card === 'waiting' && !panelCoversGraph(next) ? { ...next, page: { kind: 'graph', card: 'open' } } : next;
+}
+
+function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttempted' }>): Screen {
   switch (event.type) {
     case 'offerClosed':
       return settled;
@@ -61,12 +70,12 @@ export function nextScreen(screen: Screen, event: ScreenEvent): Screen {
     case 'page':
       if (settled.page.kind === event.page) return settled;
       if (event.page === 'table') return { ...settled, page: { kind: 'table' } };
-      return { ...settled, page: { kind: 'graph', card: event.selection && !panelCoversGraph(settled) } };
+      return { ...settled, page: { kind: 'graph', card: event.selection ? 'waiting' : 'closed' } };
     case 'tab':
       return settled.tab === event.tab ? settled : { ...settled, tab: event.tab };
     case 'card':
-      if (settled.page.kind !== 'graph' || settled.page.card === event.open) return settled;
-      return { ...settled, page: { kind: 'graph', card: event.open } };
+      if (settled.page.kind !== 'graph' || settled.page.card === (event.open ? 'open' : 'closed')) return settled;
+      return { ...settled, page: { kind: 'graph', card: event.open ? 'open' : 'closed' } };
     case 'panelPinned':
       return withPanel(settled, event.pinned, event.pinned ? false : settled.panel.folded);
     case 'panelFolded':
