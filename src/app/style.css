@@ -1112,6 +1112,17 @@ dialog {
 
 dialog label { display: block; margin: 8px 0; }
 
+.dialog-list {
+  max-height: 14rem;
+  overflow: auto;
+  margin: 8px 0;
+  padding: 0 0 0 1.2rem;
+}
+
+.dialog-list li { margin: 0 0 4px; overflow-wrap: anywhere; }
+
+.dialog-list-type { color: var(--muted); }
+
 dialog menu {
   display: flex;
   justify-content: flex-end;

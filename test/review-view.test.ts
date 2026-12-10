@@ -269,18 +269,22 @@ describe('inspector editing', () => {
     assert.equal(after.value, 'half typed');
   });
 
-  it('states what a delete removes and asks only when a relationship is touched', () => {
+  it('states what a delete removes, and asks when a relationship is touched or another object names the object', () => {
     const page = open(source);
     click(page, 'button[data-role="mode-edit"]');
     rowNamed(page, 'Ann').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
     assert.match(warning, /^Deleting this object removes \d+ relationships and changes \d+\. 2 properties of other objects name it/);
+    // Other objects name Ann in a property, so the dialog asks in the place of the question of the browser.
     const asked = page.confirms.length;
     click(page, 'button[data-role="delete-object"]');
-    assert.equal(page.confirms.length, asked + 1);
-    assert.match(page.confirms.at(-1) ?? '', /^Delete Ann\. This also removes \d+ relationships and changes \d+\. 2 properties/);
+    assert.equal(page.confirms.length, asked);
+    assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), true);
+    assert.match(find(page.root, '[data-role="cascade-text"]').textContent ?? '', /other objects name it in a property\. A delete of Ann alone/);
+    click(page, 'button[data-role="cascade-cancel"]');
+    assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), false);
     rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects name it and stay as they are.');
+    assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects name it. The delete asks whether to delete those objects too.');
     rowNamed(page, 'urn:r').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(page.root.querySelector('#inspector [data-role="reference-warning"]') === null, true);
     const before = page.confirms.length;

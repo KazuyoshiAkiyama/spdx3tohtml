@@ -6,6 +6,7 @@ import {
   createElement,
   createRelationship,
   deleteImpact,
+  deleteReferrers,
   EditError,
   removeElement,
   removeElementCascade,
@@ -246,5 +247,123 @@ describe('delete cascade across relationships', () => {
     assert.deepEqual(impact, { removed: 0, changed: 0, properties: 0, listed: 0 });
     assert.equal(graphOf(document)[2], graphOf(doc)[3]);
     assert.equal(graphOf(document)[3], graphOf(doc)[4]);
+  });
+});
+
+describe('delete with the objects that name the removed one', () => {
+  type Doc = ReturnType<typeof parseDocument>;
+  const INFO = { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:x:agent'], specVersion: '3.0.1' };
+  const build = (extra: JsonObject[], head: JsonObject[] = []): Doc => parseDocument(JSON.stringify({
+    '@context': 'c',
+    '@graph': [
+      ...head,
+      { type: 'software_Package', spdxId: 'urn:x:A', name: 'A' },
+      { type: 'software_Package', spdxId: 'urn:x:B', name: 'B' },
+      { type: 'Person', spdxId: 'urn:x:agent', name: 'agent' },
+      { type: 'SpdxDocument', spdxId: 'urn:x:doc', element: ['urn:x:A', 'urn:x:B'], rootElement: ['urn:x:A', 'urn:x:B'] },
+      { type: 'Relationship', spdxId: 'urn:x:R1', relationshipType: 'dependsOn', from: 'urn:x:A', to: ['urn:x:B'] },
+      ...extra,
+    ],
+  }));
+  const at = (doc: Doc, id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id || obj['@id'] === id);
+  const ids = (doc: Doc): unknown[] => graphOf(doc).map((obj) => obj['spdxId'] ?? obj['@id']);
+  const named = (doc: Doc, id: string): [unknown, string[]][] =>
+    deleteReferrers(doc, at(doc, id)).map((entry) => [ids(doc)[entry.index], entry.keys]);
+  const chain: JsonObject[] = [
+    { type: 'Annotation', spdxId: 'urn:x:N', annotationType: 'review', subject: 'urn:x:A' },
+    { type: 'Annotation', spdxId: 'urn:x:N2', annotationType: 'review', subject: 'urn:x:N' },
+    { type: 'Relationship', spdxId: 'urn:x:R6', relationshipType: 'other', from: 'urn:x:N', to: ['urn:x:B'] },
+    { type: 'Annotation', spdxId: 'urn:x:N3', annotationType: 'review', subject: 'urn:x:R6' },
+    { type: 'Annotation', spdxId: 'urn:x:N4', annotationType: 'review', subject: 'urn:x:R1' },
+    { type: 'Annotation', spdxId: 'urn:x:N5', annotationType: 'review', subject: 'urn:x:B' },
+  ];
+
+  it('closes the set over an object that names one of the set, and over a relationship that goes with one', () => {
+    const doc = build(chain);
+    // R1 and R6 go by their ends, as before, and are not of the set. N5 names an object that stays.
+    assert.deepEqual(named(doc, 'urn:x:A'), [['urn:x:N', ['subject']], ['urn:x:N2', ['subject']], ['urn:x:N3', ['subject']], ['urn:x:N4', ['subject']]]);
+    assert.deepEqual(named(doc, 'urn:x:N2'), []);
+    assert.deepEqual(named(doc, 'urn:x:R6'), [['urn:x:N3', ['subject']]]);
+  });
+
+  it('removes the whole set with the object when it is asked to, and corrects the member lists', () => {
+    const doc = build(chain);
+    const { document, impact, referrers } = removeElementCascade(doc, at(doc, 'urn:x:A'), true);
+    assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc', 'urn:x:N5']);
+    assert.deepEqual(impact, { removed: 2, changed: 0, properties: 0, listed: 1 });
+    assert.equal(referrers, 4);
+    assert.deepEqual(graphOf(document)[2]?.['element'], ['urn:x:B']);
+    assert.deepEqual(graphOf(document)[2]?.['rootElement'], ['urn:x:B']);
+    // Nothing of what is left names an object that is gone.
+    assert.deepEqual(named(document, 'urn:x:B'), [['urn:x:N5', ['subject']]]);
+  });
+
+  it('leaves the set in place when it is not asked to, as the delete did before', () => {
+    const doc = build(chain);
+    const plain = removeElementCascade(doc, at(doc, 'urn:x:A'));
+    assert.deepEqual(plain, removeElementCascade(doc, at(doc, 'urn:x:A'), false));
+    assert.deepEqual(ids(plain.document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc', 'urn:x:N', 'urn:x:N2', 'urn:x:R6', 'urn:x:N3', 'urn:x:N4', 'urn:x:N5']);
+    assert.deepEqual(plain.impact, { removed: 1, changed: 0, properties: 2, listed: 1 });
+    assert.equal(plain.referrers, 0);
+    assert.equal(graphOf(plain.document)[3]?.['subject'], 'urn:x:A');
+  });
+
+  it('gives every property of an object that names the removed one, and counts no collection that lists it', () => {
+    const doc = build([
+      { type: 'software_Package', spdxId: 'urn:x:C', name: 'C', suppliedBy: 'urn:x:agent', originatedBy: ['urn:x:agent', 'urn:x:other'] },
+      { type: 'Bundle', spdxId: 'urn:x:bundle', element: ['urn:x:agent'], rootElement: ['urn:x:agent'] },
+    ]);
+    assert.deepEqual(named(doc, 'urn:x:agent'), [['urn:x:C', ['suppliedBy', 'originatedBy']]]);
+    assert.deepEqual(named(doc, 'urn:x:B'), []);
+    const { document } = removeElementCascade(doc, at(doc, 'urn:x:agent'), true);
+    assert.deepEqual(ids(document), ['urn:x:A', 'urn:x:B', 'urn:x:doc', 'urn:x:R1', 'urn:x:bundle']);
+    assert.deepEqual(graphOf(document)[4]?.['element'], []);
+  });
+
+  it('takes a relationship that names one of the set out of the changed ones', () => {
+    const doc = build([
+      { type: 'Annotation', spdxId: 'urn:x:N', annotationType: 'review', subject: 'urn:x:A' },
+      { type: 'Relationship', spdxId: 'urn:x:R7', relationshipType: 'other', from: 'urn:x:agent', to: ['urn:x:A', 'urn:x:B'], originatedBy: ['urn:x:N'] },
+    ]);
+    assert.deepEqual(deleteImpact(doc, at(doc, 'urn:x:A')), { removed: 1, changed: 1, properties: 1, listed: 1 });
+    assert.deepEqual(named(doc, 'urn:x:A'), [['urn:x:N', ['subject']], ['urn:x:R7', ['originatedBy']]]);
+    const { document, impact, referrers } = removeElementCascade(doc, at(doc, 'urn:x:A'), true);
+    assert.deepEqual(impact, { removed: 1, changed: 0, properties: 0, listed: 1 });
+    assert.equal(referrers, 2);
+    assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc']);
+  });
+
+  it('treats a CreationInfo as any other object: the elements that name it are of the set', () => {
+    const stamped = (obj: JsonObject): JsonObject => ({ ...obj, creationInfo: '_:info' });
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        INFO,
+        { type: 'CreationInfo', '@id': '_:other', created: '2026-01-01T00:00:00Z', createdBy: ['urn:x:else'], specVersion: '3.0.1' },
+        stamped({ type: 'Person', spdxId: 'urn:x:agent', name: 'agent' }),
+        stamped({ type: 'software_Package', spdxId: 'urn:x:A', name: 'A' }),
+        { type: 'software_Package', spdxId: 'urn:x:B', name: 'B', creationInfo: '_:other' },
+        { type: 'Relationship', spdxId: 'urn:x:R1', relationshipType: 'dependsOn', from: 'urn:x:B', to: ['urn:x:A'], creationInfo: '_:other' },
+      ],
+    }));
+    assert.deepEqual(named(doc, '_:info'), [['urn:x:agent', ['creationInfo']], ['urn:x:A', ['creationInfo']]]);
+    // The agent is named by the CreationInfo, which every element of it names in turn.
+    assert.deepEqual(named(doc, 'urn:x:agent'), [['_:info', ['createdBy']], ['urn:x:A', ['creationInfo']]]);
+    const { document, impact, referrers } = removeElementCascade(doc, at(doc, '_:info'), true);
+    assert.deepEqual(ids(document), ['_:other', 'urn:x:B']);
+    assert.deepEqual(impact, { removed: 1, changed: 0, properties: 0, listed: 0 });
+    assert.equal(referrers, 2);
+    const plain = removeElementCascade(doc, at(doc, '_:info'));
+    assert.deepEqual(plain.impact, { removed: 0, changed: 0, properties: 2, listed: 0 });
+    assert.equal(graphOf(plain.document).length, 5);
+  });
+
+  it('has no set while two objects carry the identifier', () => {
+    const doc = build([
+      { type: 'software_Package', spdxId: 'urn:x:A', name: 'A again' },
+      { type: 'Annotation', spdxId: 'urn:x:N', annotationType: 'review', subject: 'urn:x:A' },
+    ]);
+    assert.deepEqual(named(doc, 'urn:x:A'), []);
+    assert.equal(removeElementCascade(doc, 0, true).referrers, 0);
   });
 });

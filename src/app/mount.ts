@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { assignRelationships, createElement, createRelationship, deleteImpact, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
+import { assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { documentIndex } from '../model/index.ts';
@@ -28,6 +28,7 @@ import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
+import { buildCascadeDialog, type CascadeDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { TOOL_VERSION } from './version.ts';
@@ -208,6 +209,7 @@ export function mount(options: MountOptions): Mounted {
   let validationKey: PaneKey | null = null;
   const host: SaveHost = { ...browserHost(window), ...options.host };
   let savedDialog: SavedDialog | null = null;
+  let cascadeDialog: CascadeDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const attach = options.attachGraph;
@@ -877,6 +879,7 @@ export function mount(options: MountOptions): Mounted {
     relationshipDialog?.apply();
     savedDialog?.apply();
     bulkDialog?.apply();
+    cascadeDialog?.apply();
   }
 
   // The line above the graph: what is drawn, and what matches the filter.
@@ -1066,13 +1069,40 @@ export function mount(options: MountOptions): Mounted {
   function removeSelected(): void {
     if (state.selected === null) return;
     if (!allowEdit()) return;
-    const target = graphOf(state.doc)[state.selected];
+    const index = state.selected;
+    const asked = state.doc;
+    const graph = graphOf(asked);
+    const target = graph[index];
     if (!target) return;
     const name = nodeLabel(target);
-    const impact = deleteImpact(state.doc, state.selected);
-    if (impact.removed + impact.changed > 0 && !ask(confirmText(name, impact, state.lang))) return;
-    edited(removeElementCascade(state.doc, state.selected).document);
-    state.report = { kind: 'deleted', name, impact };
+    const impact = deleteImpact(asked, index);
+    const referrers = deleteReferrers(asked, index);
+    if (referrers.length === 0) {
+      if (impact.removed + impact.changed > 0 && !ask(confirmText(name, impact, state.lang))) return;
+      removeNow(index, name, false);
+      return;
+    }
+    // Other objects name the object in a property. The person chooses
+    // whether they go with it or keep their reference.
+    cascadeDialog?.ask({
+      name,
+      referrers: referrers.flatMap((referrer) => {
+        const obj = graph[referrer.index];
+        return obj ? [{ type: primaryType(obj), name: nodeLabel(obj), keys: referrer.keys }] : [];
+      }),
+      consequence: (current) => consequenceText(impact, current),
+      total: graph.length - graphOf(removeElementCascade(asked, index, true).document).length,
+      answer(withReferrers) {
+        if (state.doc !== asked || state.selected !== index) return;
+        removeNow(index, name, withReferrers);
+      },
+    });
+  }
+
+  function removeNow(index: number, name: string, withReferrers: boolean): void {
+    const result = removeElementCascade(state.doc, index, withReferrers);
+    edited(result.document);
+    state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers };
     state.selected = null;
     state.picked = [];
     state.externalId = null;
@@ -1322,11 +1352,12 @@ export function mount(options: MountOptions): Mounted {
       render();
     });
     savedDialog = buildSavedDialog(doc, lang);
-    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog, savedDialog.dialog);
+    cascadeDialog = buildCascadeDialog(doc, lang);
+    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog, savedDialog.dialog, cascadeDialog.dialog);
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open;
+      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || cascadeDialog?.dialog.open;
       // Ctrl+S is Save as, in the place of the save of the browser, which
       // would write the page without the edits.
       if (command && key === 's') {
@@ -1748,7 +1779,7 @@ function renderLegend(
 
 type Report =
   | { kind: 'bulk'; created: number; skipped: number }
-  | { kind: 'deleted'; name: string; impact: DeleteImpact }
+  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number }
   | { kind: 'connected'; type: string; from: string; to: string };
 
 function reportText(report: Report | null, lang: Lang): string {
@@ -1757,6 +1788,7 @@ function reportText(report: Report | null, lang: Lang): string {
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
   const parts = [text(lang, 'deleted', { name: report.name })];
   const { removed, changed, properties, listed } = report.impact;
+  if (report.referrers > 0) parts.push(text(lang, 'deletedReferrers', { referrers: report.referrers }));
   if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
   if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
   if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
@@ -1770,13 +1802,19 @@ function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
   return parts.join(' ');
 }
 
-function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
-  const impact = deleteImpact(doc, index);
+// What a delete does to relationships and to member lists, in words.
+function consequenceText(impact: DeleteImpact, lang: Lang): string {
   const parts: string[] = [];
   if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
   if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
-  if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
   return parts.join(' ');
+}
+
+function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
+  const impact = deleteImpact(doc, index);
+  const parts = [consequenceText(impact, lang)];
+  if (impact.properties > 0) parts.push(text(lang, 'propertiesAsk', { properties: impact.properties }));
+  return parts.filter((part) => part !== '').join(' ');
 }
 
 interface PaneKey {

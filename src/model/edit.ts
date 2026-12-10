@@ -80,30 +80,64 @@ export interface DeleteImpact {
   listed: number;
 }
 
+// An object that names a removed object in a property other than `from`,
+// `to`, `element` and `rootElement`, with the properties that name it.
+export interface DeleteReferrer {
+  index: number;
+  keys: string[];
+}
+
 interface DeletePlan {
   drop: Set<number>;
   rewrite: Map<number, JsonObject>;
   impact: DeleteImpact;
+  // The objects that are removed because a property of theirs names a
+  // removed object, with those properties.
+  named: Map<number, Set<string>>;
 }
 
 export function deleteImpact(doc: SpdxDocument, index: number): DeleteImpact {
-  return planDelete(doc, index).impact;
+  return planDelete(doc, index, false).impact;
 }
 
-export function removeElementCascade(doc: SpdxDocument, index: number): { document: SpdxDocument; impact: DeleteImpact } {
+// The objects that a delete of one object leaves with a reference to
+// nothing, in the order of the graph: each names the object, or an object
+// that goes with it, in a property that the delete does not correct. The set
+// is closed: an object that names one of the set is in it too, and so is one
+// that names a relationship that loses an end with one of the set.
+export function deleteReferrers(doc: SpdxDocument, index: number): DeleteReferrer[] {
+  const alone = planDelete(doc, index, false);
+  const full = planDelete(doc, index, true);
+  return [...full.named]
+    .filter(([position]) => !alone.drop.has(position))
+    .sort(([left], [right]) => left - right)
+    .map(([position, keys]) => ({ index: position, keys: [...keys] }));
+}
+
+export interface DeleteResult {
+  document: SpdxDocument;
+  impact: DeleteImpact;
+  // How many objects were removed because a property of theirs named a
+  // removed object: none unless the delete was asked to take them.
+  referrers: number;
+}
+
+// Removes one object and what hangs on it. With `withReferrers`, every
+// object of deleteReferrers goes too, and what hangs on each of them.
+export function removeElementCascade(doc: SpdxDocument, index: number, withReferrers = false): DeleteResult {
   const graph = graphOf(doc);
-  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 } };
-  const plan = planDelete(doc, index);
+  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0 };
+  const plan = planDelete(doc, index, withReferrers);
   const next = graph.flatMap((obj, position) => {
     if (plan.drop.has(position)) return [];
     return [plan.rewrite.get(position) ?? obj];
   });
-  return { document: withGraph(doc, next), impact: plan.impact };
+  return { document: withGraph(doc, next), impact: plan.impact, referrers: plan.named.size };
 }
 
-function planDelete(doc: SpdxDocument, index: number): DeletePlan {
+function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): DeletePlan {
   const found = documentIndex(doc);
-  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0, listed: 0 } };
+  const plan: DeletePlan = { drop: new Set([index]), rewrite: new Map(), impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, named: new Map() };
   const cascaded: string[] = [];
   const queue = [index];
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
@@ -138,6 +172,20 @@ function planDelete(doc: SpdxDocument, index: number): DeletePlan {
       }
       plan.rewrite.set(position, trimmed);
       if (!rewritten) plan.impact.changed += 1;
+    }
+    if (!withReferrers) continue;
+    // An object that names the removed one in another property goes with it,
+    // and the rule repeats for it. A member list is corrected below instead.
+    for (const referrer of found.referrersById.get(id) ?? []) {
+      if (MEMBER_KEYS.has(referrer.key)) continue;
+      if (plan.drop.has(referrer.index)) {
+        plan.named.get(referrer.index)?.add(referrer.key);
+        continue;
+      }
+      plan.drop.add(referrer.index);
+      plan.named.set(referrer.index, new Set([referrer.key]));
+      if (plan.rewrite.delete(referrer.index)) plan.impact.changed -= 1;
+      queue.push(referrer.index);
     }
   }
   // A removed object leaves the member lists of every collection. Any other
