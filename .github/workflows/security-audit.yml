@@ -1,0 +1,98 @@
+name: Security audit
+
+on:
+  schedule:
+    # Mondays 09:00 JST
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+  issues: write
+
+# One run at a time for a ref, so that two runs cannot both find no open
+# issue and both open one.
+concurrency:
+  group: security-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # npm audit reads package-lock.json. Nothing is installed, so no
+      # install script of a dependency runs in a job that can write issues.
+      - name: Run npm audit
+        id: audit
+        run: |
+          # npm audit exits with 1 when it finds a vulnerability and when it
+          # fails, so the report decides, not the exit status.
+          status=0
+          npm audit --json --package-lock-only > audit.json || status=$?
+          if ! jq -e '.metadata.vulnerabilities | [.moderate, .high, .critical, .total] | all(type == "number")' audit.json > /dev/null; then
+            echo "::error::npm audit returned no report (exit status $status). This is a failure of the audit, not a finding."
+            jq -r '.error // .message // empty' audit.json || cat audit.json
+            exit 1
+          fi
+          jq -r '.metadata.vulnerabilities | "high=\(.high)", "critical=\(.critical)", "moderate=\(.moderate)", "total=\(.total)", "serious=\(.high + .critical)"' audit.json >> "$GITHUB_OUTPUT"
+
+      - name: Report findings
+        env:
+          HIGH: ${{ steps.audit.outputs.high }}
+          CRITICAL: ${{ steps.audit.outputs.critical }}
+          MODERATE: ${{ steps.audit.outputs.moderate }}
+          TOTAL: ${{ steps.audit.outputs.total }}
+        run: |
+          echo "high=$HIGH critical=$CRITICAL moderate=$MODERATE total=$TOTAL"
+          jq -r '.vulnerabilities | to_entries[] | select(.value.severity == "high" or .value.severity == "critical") | "- \(.key): \(.value.severity) (\(.value.range))"' audit.json
+
+      # A pull request does not open an issue: its token cannot write when
+      # the branch is in a fork, and the failed check already reports it.
+      - name: Open an issue for high or critical findings
+        if: steps.audit.outputs.serious != '0' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HIGH: ${{ steps.audit.outputs.high }}
+          CRITICAL: ${{ steps.audit.outputs.critical }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # The label marks the issue of this workflow. --force keeps the
+          # step from failing when the label exists.
+          gh label create security-audit --color B60205 --description "Opened by the Security audit workflow" --force
+          existing=$(gh issue list --label security-audit --state open --json number --jq 'length')
+          if [ "$existing" != "0" ]; then
+            echo "An open security-audit issue already exists; not creating a duplicate."
+            exit 0
+          fi
+          {
+            echo "npm audit reported high or critical vulnerabilities."
+            echo
+            echo "high: $HIGH, critical: $CRITICAL"
+            echo
+            jq -r '.vulnerabilities | to_entries[] | select(.value.severity == "high" or .value.severity == "critical") | "- **\(.key)**: \(.value.severity), affected \(.value.range), fix available: \(.value.fixAvailable | if type == "object" then "\(.name)@\(.version)" else . end)"' audit.json
+            echo
+            echo "Run: $RUN_URL"
+          } > issue-body.md
+          gh issue create --title "Security audit: high/critical vulnerabilities found" --body-file issue-body.md --label security-audit
+
+      - name: Fail on high or critical findings
+        if: steps.audit.outputs.serious != '0'
+        run: |
+          echo "::error::npm audit found high or critical vulnerabilities."
+          exit 1
