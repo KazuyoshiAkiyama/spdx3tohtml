@@ -19,7 +19,7 @@ import { relationshipTypeValues, validateDocument, type ValidationIssue } from '
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { familyColor, nodeColor } from './theme.ts';
-import { isCopyKey, text, type CopyKey } from './i18n.ts';
+import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon } from './icons.ts';
@@ -797,7 +797,7 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-role="graph-back"]', text(current, 'back'));
     nameTool('undo', text(current, 'undo'));
     nameTool('redo', text(current, 'redo'));
-    writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, viewOnly ? 'shortcutsBodyViewOnly' : 'shortcutsBody')}`);
+    writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${shortcutsText(current, screen.views, viewOnly)}`);
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) {
       search.placeholder = text(current, 'searchDocument');

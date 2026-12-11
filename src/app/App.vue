@@ -3,7 +3,7 @@ import { computed, getCurrentInstance, onMounted, ref, shallowRef } from 'vue';
 import { TAB_IDS, type TabId } from '../model/tables.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { nodeShape, typeFamily } from '../model/presentation.ts';
-import { text, type CopyKey } from './i18n.ts';
+import { shortcutsText, text, type CopyKey } from './i18n.ts';
 import { ICON } from './icons.ts';
 import Island from './Island.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
@@ -101,7 +101,7 @@ const visibleGroups = computed(() => menuGroups
   .map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value) && (entry.views?.includes(views.value) ?? true)) }))
   .filter((group) => group.entries.length > 0));
 const saveAsHint = computed<CopyKey>(() => (viewOnly.value ? 'saveAsHintViewOnly' : 'saveAsHint'));
-const shortcutsBody = computed<CopyKey>(() => (viewOnly.value ? 'shortcutsBodyViewOnly' : 'shortcutsBody'));
+const shortcutsBody = computed(() => shortcutsText(lang.value, views.value, viewOnly.value));
 
 function setMenu(open: boolean): void {
   props.bus.menu(open);
@@ -302,7 +302,7 @@ onMounted(() => {
           <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
         </label>
         <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
-        <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t(shortcutsBody) }}</p>
+        <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ shortcutsBody }}</p>
       </section>
     </div>
     </div>

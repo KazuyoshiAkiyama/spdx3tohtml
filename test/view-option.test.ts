@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
+import { shortcutsText } from '../src/app/i18n.ts';
 import { nextScreen, startScreen } from '../src/app/screen.ts';
 
 const SOURCE = JSON.stringify({
@@ -370,5 +371,49 @@ describe('a default page', () => {
     assert.equal(shownPage(page), 'graph');
     page.click('button[data-role="page-table"]');
     assert.equal(shownPage(page), 'table');
+  });
+});
+
+describe('the shortcuts help', () => {
+  const TEXTS = {
+    en: {
+      edit: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click on the heading, filters the column. Click a node to inspect it. Alt+wheel over the graph changes the depth. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit, click a type in the palette to create an element, click the handle of the selected node and then a target to connect them, and press Delete to remove the selection. Escape cancels.',
+      viewOnly: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click on the heading, filters the column. Click a node to inspect it. Alt+wheel over the graph changes the depth. Escape cancels.',
+    },
+    ja: {
+      edit: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックで、その列を絞り込みます。ノードをクリックすると内容を表示します。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集では、部品の型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると接続します。Delete で選択を削除し、Escape で取り消します。',
+      viewOnly: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックで、その列を絞り込みます。ノードをクリックすると内容を表示します。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Escape で取り消します。',
+    },
+  };
+
+  it('reads as it always did on a page with both views', () => {
+    for (const lang of ['en', 'ja'] as const) {
+      assert.equal(shortcutsText(lang, 'both', false), TEXTS[lang].edit);
+      assert.equal(shortcutsText(lang, 'both', true), TEXTS[lang].viewOnly);
+    }
+  });
+
+  it('never names the graph on a table-only page', () => {
+    for (const viewOnly of [false, true]) {
+      assert.doesNotMatch(shortcutsText('en', 'table', viewOnly), /graph|node|palette|depth/i);
+      assert.doesNotMatch(shortcutsText('ja', 'table', viewOnly), /グラフ|ノード|部品|深さ/);
+    }
+    assert.match(shortcutsText('en', 'table', false), /row menu/);
+    assert.match(shortcutsText('en', 'table', false), /Delete/);
+  });
+
+  it('never names the table on a graph-only page', () => {
+    for (const viewOnly of [false, true]) {
+      assert.doesNotMatch(shortcutsText('en', 'graph', viewOnly), /table|row|column|heading/i);
+      assert.doesNotMatch(shortcutsText('ja', 'graph', viewOnly), /表(?!示)|行の|列/);
+    }
+    assert.match(shortcutsText('en', 'graph', false), /Click a node/);
+  });
+
+  it('shows the shortcuts in the menu of the page the reader sees', () => {
+    const table = open({ view: 'table' });
+    assert.equal(table.find('[data-role="shortcuts"]').textContent, `Shortcuts ${shortcutsText('en', 'table', false)}`);
+    const graph = open({ view: 'graph', edit: false });
+    assert.equal(graph.find('[data-role="shortcuts"]').textContent, `Shortcuts ${shortcutsText('en', 'graph', true)}`);
   });
 });

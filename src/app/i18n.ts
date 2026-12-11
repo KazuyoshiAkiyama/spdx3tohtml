@@ -1,4 +1,5 @@
 import type { Lang } from '../html/page.ts';
+import type { Views } from './screen.ts';
 
 const en = {
   product: 'spdx3tohtml',
@@ -135,8 +136,15 @@ const en = {
   about: 'About',
   aboutBody: 'spdx3tohtml shows one SPDX 3 document as tables and a graph.',
   shortcuts: 'Shortcuts',
-  shortcutsBody: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click on the heading, filters the column. Click a node to inspect it. Alt+wheel over the graph changes the depth. Ctrl+Z undoes and Ctrl+Shift+Z redoes. In Edit, click a type in the palette to create an element, click the handle of the selected node and then a target to connect them, and press Delete to remove the selection. Escape cancels.',
-  shortcutsBodyViewOnly: 'In the table, click a package name to open the graph of that package. A right click, a long press, or the … button of a row opens the row menu. The funnel button of a column heading, or a right click on the heading, filters the column. Click a node to inspect it. Alt+wheel over the graph changes the depth. Escape cancels.',
+  shortcutsPackageGraph: 'In the table, click a package name to open the graph of that package.',
+  shortcutsRowMenu: 'A right click, a long press, or the … button of a row opens the row menu.',
+  shortcutsFilter: 'The funnel button of a column heading, or a right click on the heading, filters the column.',
+  shortcutsNode: 'Click a node to inspect it.',
+  shortcutsDepth: 'Alt+wheel over the graph changes the depth.',
+  shortcutsUndo: 'Ctrl+Z undoes and Ctrl+Shift+Z redoes.',
+  shortcutsEditGraph: 'In Edit, click a type in the palette to create an element, click the handle of the selected node and then a target to connect them, and press Delete to remove the selection.',
+  shortcutsEditTable: 'In Edit, press Delete to remove the selection.',
+  shortcutsEscape: 'Escape cancels.',
   showInTable: 'Show in table',
   showInGraph: 'Show in graph',
   palette: 'Palette',
@@ -380,8 +388,15 @@ const ja: Catalog = {
   about: 'このツール',
   aboutBody: 'spdx3tohtml は、1 つの SPDX 3 文書をグラフと表で表示します。',
   shortcuts: '操作',
-  shortcutsBody: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックで、その列を絞り込みます。ノードをクリックすると内容を表示します。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。編集では、部品の型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると接続します。Delete で選択を削除し、Escape で取り消します。',
-  shortcutsBodyViewOnly: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。行の右クリック、長押し、… ボタンで行のメニューを開きます。列見出しの漏斗ボタン、または見出しの右クリックで、その列を絞り込みます。ノードをクリックすると内容を表示します。グラフの上で Alt を押しながらホイールを回すと深さが変わります。Escape で取り消します。',
+  shortcutsPackageGraph: '表でパッケージ名をクリックすると、そのパッケージのグラフを開きます。',
+  shortcutsRowMenu: '行の右クリック、長押し、… ボタンで行のメニューを開きます。',
+  shortcutsFilter: '列見出しの漏斗ボタン、または見出しの右クリックで、その列を絞り込みます。',
+  shortcutsNode: 'ノードをクリックすると内容を表示します。',
+  shortcutsDepth: 'グラフの上で Alt を押しながらホイールを回すと深さが変わります。',
+  shortcutsUndo: 'Ctrl+Z で元に戻し、Ctrl+Shift+Z でやり直します。',
+  shortcutsEditGraph: '編集では、部品の型をクリックすると要素を作成します。選択したノードのハンドルをクリックし、続けて相手をクリックすると接続します。Delete で選択を削除し、',
+  shortcutsEditTable: '編集では、Delete で選択を削除し、',
+  shortcutsEscape: 'Escape で取り消します。',
   showInTable: '表で表示',
   showInGraph: 'グラフで表示',
   palette: '部品',
@@ -489,6 +504,17 @@ const ja: Catalog = {
 };
 
 export type CopyKey = keyof typeof en;
+
+export function shortcutsText(lang: Lang, views: Views, viewOnly: boolean): string {
+  const keys: CopyKey[] = [
+    ...(views === 'both' ? ['shortcutsPackageGraph' as const] : []),
+    ...(views === 'graph' ? [] : ['shortcutsRowMenu' as const, 'shortcutsFilter' as const]),
+    ...(views === 'table' ? [] : ['shortcutsNode' as const, 'shortcutsDepth' as const]),
+    ...(viewOnly ? [] : ['shortcutsUndo' as const, views === 'table' ? 'shortcutsEditTable' as const : 'shortcutsEditGraph' as const]),
+    'shortcutsEscape',
+  ];
+  return keys.map((key) => text(lang, key)).join(lang === 'ja' ? '' : ' ');
+}
 
 export function isCopyKey(key: string): key is CopyKey {
   return Object.hasOwn(en, key);
