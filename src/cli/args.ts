@@ -22,6 +22,7 @@ export type ParsedCli =
     lang: Lang;
     icon: string | null;
     theme: ThemeName;
+    edit: boolean;
     serve: boolean;
     port: number;
   };
@@ -35,6 +36,7 @@ export function parseCli(argv: string[]): ParsedCli {
       lang: string;
       icon?: string;
       theme: string;
+      'no-edit': boolean;
       serve: boolean;
       port: string;
       help: boolean;
@@ -53,6 +55,7 @@ export function parseCli(argv: string[]): ParsedCli {
         lang: { type: 'string', default: 'en' },
         icon: { type: 'string' },
         theme: { type: 'string', default: 'default' },
+        'no-edit': { type: 'boolean', default: false },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -88,6 +91,7 @@ export function parseCli(argv: string[]): ParsedCli {
     lang,
     icon: parsed.values.icon ?? null,
     theme,
+    edit: !parsed.values['no-edit'],
     serve: parsed.values.serve,
     port,
   };

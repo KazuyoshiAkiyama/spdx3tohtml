@@ -316,6 +316,13 @@ describe('parseCli', () => {
     const chosen = parseCli(['doc.json', '--serve', '-p', '8080']);
     assert.equal(chosen.kind === 'convert' && chosen.port, 8080);
   });
+
+  it('includes edit mode unless --no-edit is given', () => {
+    const fallback = parseCli(['doc.json']);
+    assert.equal(fallback.kind === 'convert' && fallback.edit, true);
+    const viewOnly = parseCli(['doc.json', '--no-edit']);
+    assert.equal(viewOnly.kind === 'convert' && viewOnly.edit, false);
+  });
 });
 
 describe('run warnings', () => {
