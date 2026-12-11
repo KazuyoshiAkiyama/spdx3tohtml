@@ -24,5 +24,8 @@ A theme sets the colors of the page, the table headings, the validation messages
 | `github-light` | Light | ![github-light](images/themes/github-light.png) |
 | `cobalt2` | Dark | ![cobalt2](images/themes/cobalt2.png) |
 | `night-owl` | Dark | ![night-owl](images/themes/night-owl.png) |
+| `ultramarine` | Dark | ![ultramarine](images/themes/ultramarine.png) |
+| `crimson` | Dark | ![crimson](images/themes/crimson.png) |
+| `viridian` | Dark | ![viridian](images/themes/viridian.png) |
 
 The sources and licenses of the color schemes are in [THIRD-PARTY.md](../THIRD-PARTY.md).

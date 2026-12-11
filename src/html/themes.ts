@@ -84,6 +84,21 @@ const PALETTES = {
     scheme: 'dark', bg: '#011627', panel: '#0b2942', ink: '#d6deeb', muted: '#8fa6bd', line: '#1d3b53', accent: '#82aaff', accentInk: '#011627',
     red: '#ef5350', orange: '#f78c6c', yellow: '#ffcb8b', green: '#c5e478', cyan: '#7fdbca', blue: '#82aaff', purple: '#c792ea', pink: '#ff5874',
   },
+  'ultramarine': {
+    summary: 'An original palette of spdx3tohtml: white on a saturated royal blue.',
+    scheme: 'dark', bg: '#02082e', panel: '#061a6b', ink: '#f4f6ff', muted: '#a9b6e8', line: '#2a3f9e', accent: '#35e08a', accentInk: '#02120a',
+    red: '#ff5a5a', orange: '#ff9f43', yellow: '#ffd23f', green: '#35e08a', cyan: '#4dd8e6', blue: '#5a8cff', purple: '#b78cff', pink: '#ff7ac3',
+  },
+  'crimson': {
+    summary: 'An original palette of spdx3tohtml: white on a saturated crimson.',
+    scheme: 'dark', bg: '#2b020a', panel: '#66071a', ink: '#fff4f6', muted: '#e8a9b6', line: '#9e2a44', accent: '#ffd23f', accentInk: '#1a0d02',
+    red: '#ff2a2a', orange: '#ff9f43', yellow: '#ffd23f', green: '#35e08a', cyan: '#4dd8e6', blue: '#5a8cff', purple: '#b78cff', pink: '#ff7ac3',
+  },
+  'viridian': {
+    summary: 'An original palette of spdx3tohtml: white on a saturated viridian green.',
+    scheme: 'dark', bg: '#02231c', panel: '#046a4a', ink: '#f2fff8', muted: '#a9e8c8', line: '#1e9e72', accent: '#ffd23f', accentInk: '#1a0d02',
+    red: '#ff5a5a', orange: '#ff9f43', yellow: '#ffd23f', green: '#35e08a', cyan: '#4dd8e6', blue: '#5a8cff', purple: '#b78cff', pink: '#ff7ac3',
+  },
 } as const satisfies Record<string, Palette>;
 
 export type ThemeName = 'default' | keyof typeof PALETTES;
