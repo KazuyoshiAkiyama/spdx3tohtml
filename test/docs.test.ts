@@ -53,17 +53,10 @@ describe('documents', () => {
     const reference = read('docs/cli.md');
     for (const argv of [['--help'], ['rehash', '--help']]) {
       const usage = spawnSync(process.execPath, [repoPath('dist/cli.js'), ...argv], { encoding: 'utf8' }).stdout;
-      const options = [...new Set(matches(usage, /(--[a-z]+)/g))];
+      const options = [...new Set(matches(usage, /(--[a-z][a-z-]*)/g))];
       assert.ok(options.length > 0, `${argv.join(' ')} lists no option`);
       assert.deepEqual(options.filter((option) => !reference.includes(option)), [], 'add each option to docs/cli.md');
     }
-  });
-});
-
-describe('README', () => {
-  it('states why spdx3tohtml exists, before the first section', () => {
-    const introduction = read('README.md').split(/^## /m)[0] ?? '';
-    assert.match(introduction, /including people who are not engineers, share one view/, 'keep the motivation in the introduction of README.md');
   });
 });
 

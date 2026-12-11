@@ -29,7 +29,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 ## Features
 
-- [Convert, serve, and rehash from the command line](./cli.md) covers conversion, the output name, standard input, the exit codes, `--serve`, the offline page, `--title`, `--icon`, `--theme`, the `rehash` subcommand, and the samples under `examples/`.
+- [Convert, serve, and rehash from the command line](./cli.md) covers conversion, the output name, standard input, the exit codes, `--serve`, the offline page, `--title`, `--icon`, `--theme`, `--no-edit`, the `rehash` subcommand, and the samples under `examples/`.
 - [Table page](./table.md) covers the six tabs, the package rollup, the SPDX headings and their level tints, the column picker, sorting, the row menu, the package scope, the jump to the graph and the return from it, the column filters, the search inside a table, the SPDX 2.3 field names and the license relationships of the inspector, and editing a cell with its candidate list.
 - [Graph page](./graph.md) covers the two views, the layouts, the legend, the property card, the depth control with its fading depth, Expand, and drill-down.
 - [Edit mode](./edit.md) covers the View and Edit switch, the palette, the creation skeleton, the inspector, connect, Relate, delete, and Undo and Redo.

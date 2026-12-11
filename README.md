@@ -35,6 +35,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--icon <file>` | Image for the favicon and the header. |
 | `--theme <name>` | Colors of the page. See [the themes](docs/themes.md). |
 | `--lang <ja\|en>` | Language the page opens in. |
+| `--no-edit` | Write a page without Edit mode. |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 
 [docs/cli.md](docs/cli.md) lists every option, the `rehash` subcommand, and the exit codes.
@@ -56,6 +57,8 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Validate | Open **Menu** and choose the validation entry. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. |
 | Save | Press Ctrl+S to save the page with its edits as HTML. **Save JSON-LD** writes the document alone. |
 | Change the language | Open **Menu** and choose English or Japanese. |
+
+A page written with `--no-edit` has no Edit mode and no undo. A reader can still browse, validate, and save the document.
 
 An edited document is saved with a new identity: a new CreationInfo, and a document identifier that ends with `.edited`. Hashes and verification codes are saved as they were read. `spdx3tohtml rehash` computes the package verification codes again.
 
