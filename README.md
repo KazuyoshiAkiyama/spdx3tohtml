@@ -36,6 +36,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--theme <name>` | Colors of the page. See [the themes](docs/themes.md). |
 | `--lang <ja\|en>` | Language the page opens in. |
 | `--edit <on\|off>` | `off` writes a page without Edit mode. |
+| `--view <both\|table\|graph>` | `table` or `graph` writes a page with that view only, for example to embed it. |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 
 [docs/cli.md](docs/cli.md) lists every option, the `rehash` subcommand, and the exit codes.

@@ -4,7 +4,7 @@ The generated page opens on the table in View mode. Its header switches between 
 
 ## Sub-features
 
-- `shell-start` opens on the Table page, on the Packages tab, in View mode, in the language of `<html lang>`.
+- `shell-start` opens on the Table page, on the Packages tab, in View mode, in the language of `<html lang>`. A page of `--view graph` opens on the Graph page, and `cli.md` holds the recipe of `--view`.
 - `shell-pages` switches between Table and Graph and keeps the selection. The graph is drawn when its page is first shown.
 - `shell-menu` opens a panel over the page. Its upper part is a navigation menu in four groups: the two pages, the six sheets, the actions (Search, Create Element, Create Relationship, Validation), and the two saves. An entry does what its control does, and the panel closes behind it. Escape closes the panel and returns the focus to Menu. Folding the header closes the panel too, and opening the panel closes the notice that offers Edit. Create Element and Create Relationship are shown in Edit only.
 - `shell-menu-settings` keeps the settings in the lower part of the panel, which stays open while they change: the type filter, the layout, the language buttons, the switch for the details panel, About, and Shortcuts.

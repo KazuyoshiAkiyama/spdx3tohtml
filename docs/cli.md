@@ -22,7 +22,7 @@ Without an input file the command reads standard input.
 | `--icon <file>` | Favicon and header image: `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico`. The image is embedded in the HTML at its full size. | No icon |
 | `--theme <name>` | Colors of the page, one of [the themes](themes.md). The page cannot switch the theme later. | `default` |
 | `--edit <on\|off>` | `off` writes a page that has no Edit mode. See [Write a page without Edit mode](#write-a-page-without-edit-mode). | `on` |
-| `--view <both\|table\|graph>` | `table` writes a page with the tables only, and `graph` a page with the graph only. | `both` |
+| `--view <both\|table\|graph>` | `table` writes a page that has the tables only, and `graph` a page that has the graph only. See [Write a page with one view](#write-a-page-with-one-view). | `both` |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
 | `-h, --help` | Print usage and exit. | |
@@ -39,6 +39,24 @@ A page written with `--edit off` has no Edit mode. The page leaves out the switc
 **Save JSON-LD**, **Save HTML**, and **Save as** stay. They write the document as the command read it, and the HTML that they write has no Edit mode either.
 
 The option removes the Edit controls. It does not protect the file. The page still carries the code of Edit mode, and a person who changes the HTML source can turn Edit mode back on.
+
+## Write a page with one view
+
+```sh
+spdx3tohtml input.spdx3.json --view table --edit off
+```
+
+Use `--view` to embed only the tables or only the graph in another page, for example in an `iframe`. The HTML file is self-contained with every value of the option.
+
+A page written with `--view table` has the six tables and the details panel. It has no Graph page and no control that opens one. The page leaves out the switch between Table and Graph, the layout choice, and the menu entries of the graph. A package name is text, not a link to the graph of the package.
+
+A page written with `--view graph` opens on the graph and has the details panel. It has no Table page, no sheets in the menu, and no **Show in table**.
+
+`--view` and `--edit` combine. With `--edit on`, Edit mode works in the view that the page has. A `--view table` page has no palette and no Relate controls, because they are part of the Graph page. Create Element and Create Relationship stay in the menu.
+
+**Save HTML** and **Save as** write a page with the same view.
+
+The option removes the other view from the page. It does not remove data. The page still carries the whole document and the code of both views.
 
 ## Recompute the package verification codes
 
