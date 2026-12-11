@@ -28,6 +28,7 @@ const mode = computed(() => (screen.value.mode.kind === 'edit' ? 'edit' : 'view'
 const page = computed(() => screen.value.page.kind);
 const views = computed(() => screen.value.views);
 const showsGraph = computed(() => views.value !== 'table');
+const showsTable = computed(() => views.value !== 'graph');
 // The render of this component. Calling it draws a change at once, where
 // the queue of Vue would draw it after the caller has measured the page.
 const instance = getCurrentInstance();
@@ -74,7 +75,7 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
   {
     id: 'sheets',
     copy: 'menuSheets',
-    entries: TAB_IDS.map((tab) => ({ role: 'menu-tab', copy: TAB_LABEL[tab], tab, act: () => props.bus.tab(tab) })),
+    entries: TAB_IDS.map((tab) => ({ role: 'menu-tab', copy: TAB_LABEL[tab], tab, views: ['both', 'table'], act: () => props.bus.tab(tab) })),
   },
   {
     id: 'actions',
@@ -353,7 +354,7 @@ onMounted(() => {
           </div>
         </div>
       </section>
-      <div id="table-wrap" :hidden="page !== 'table'">
+      <div v-if="showsTable" id="table-wrap" :hidden="page !== 'table'">
         <Island ref="tableIsland" class="table-host" />
       </div>
       <aside id="side">
@@ -362,7 +363,7 @@ onMounted(() => {
           <span class="side-label" data-role="side-label">{{ sideLabel }}</span>
         </div>
         <div class="side-links">
-          <button type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
+          <button v-if="showsTable" type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
           <button v-if="showsGraph" type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
         </div>
         <Island ref="inspectorIsland" id="inspector" />

@@ -1099,9 +1099,11 @@ export function mount(options: MountOptions): Mounted {
       drill(index) {
         drillInto(index);
       },
-      table() {
-        showInTable();
-      },
+      ...(shell?.table ? {
+        table() {
+          showInTable();
+        },
+      } : {}),
       expand,
       ...(screen.mode.kind === 'viewOnly' ? {} : {
         edit() {
@@ -1793,7 +1795,7 @@ function fileStem(title: string): string {
 interface PopupHandlers {
   close(): void;
   drill(index: number): void;
-  table(): void;
+  table?(): void;
   expand(index: number, link: ExpansionLink | null): void;
   edit?(): void;
 }
@@ -1893,10 +1895,14 @@ function popupActions(
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => handlers.drill(index));
-    const table = button(owner, text(lang, 'showInTable'), 'action');
-    table.dataset['role'] = 'popup-table';
-    table.addEventListener('click', () => handlers.table());
-    actions.append(drill, table);
+    actions.append(drill);
+    const onTable = handlers.table;
+    if (onTable) {
+      const table = button(owner, text(lang, 'showInTable'), 'action');
+      table.dataset['role'] = 'popup-table';
+      table.addEventListener('click', () => onTable());
+      actions.append(table);
+    }
     const onEdit = handlers.edit;
     if (onEdit) {
       const edit = button(owner, text(lang, 'popupEdit'), 'action');

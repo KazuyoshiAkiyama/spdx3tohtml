@@ -286,3 +286,89 @@ describe('a page written with --view table', () => {
     assert.match(editable.picks[0] ?? '', /<div id="app" data-view="table"><\/div>/);
   });
 });
+
+describe('a page written with --view graph', () => {
+  const PKG = 3;
+
+  it('opens on the graph and has no entry point into the tables', () => {
+    const page = open({ view: 'graph', page: 'table' });
+    assert.deepEqual(present(page, TABLE_ENTRY_POINTS), []);
+    assert.equal(shownPage(page), 'graph');
+    assert.equal(page.attached(), 1);
+    assert.equal(page.find('#graph-pane').hidden, false);
+    assert.equal(page.root.querySelector('tbody'), null);
+  });
+
+  it('keeps the layout select and the side toggle', () => {
+    const page = open({ view: 'graph' });
+    for (const selector of ['select[data-role="layout"]', 'input[data-role="side-toggle"]', '[data-role="zoom"]', '[data-role="legend"]', 'button[data-role="show-graph"]']) {
+      assert.notEqual(page.root.querySelector(selector), null, selector);
+    }
+  });
+
+  it('offers no sheet in the menu', () => {
+    const page = open({ view: 'graph' });
+    page.click('header button[data-role="menu"]');
+    assert.equal(page.root.querySelector('[data-role="menu-nav"] [data-group="sheets"]'), null);
+    assert.notEqual(page.root.querySelector('[data-role="menu-nav"] [data-group="actions"]'), null);
+  });
+
+  it('shows the inspector and a popup without a table button for a selected node', () => {
+    const page = open({ view: 'graph' });
+    page.select(PKG, 'node');
+    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
+    assert.notEqual(page.root.querySelector('.popup-host button[data-role="drill-down"]'), null);
+    assert.equal(page.root.querySelector('button[data-role="popup-table"]'), null);
+    assert.deepEqual(present(page, TABLE_ENTRY_POINTS), []);
+  });
+
+  it('reaches the document with an edit made in the inspector with --edit on', () => {
+    const page = open({ view: 'graph', mode: 'edit' });
+    page.select(PKG, 'node');
+    const field = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]');
+    field.value = '3.0';
+    field.dispatchEvent(new page.view.Event('change', { bubbles: true }));
+    assert.notEqual(page.mounted.getDocument(), page.source);
+    assert.notEqual(page.root.querySelector('[data-role="palette"]'), null);
+    assert.notEqual(page.root.querySelector('input[data-role="box-select"]'), null);
+  });
+
+  it('has the edit controls of the graph with --edit on and none with --edit off', () => {
+    const editable = open({ view: 'graph' });
+    for (const selector of ['[data-role="palette"]', 'input[data-role="box-select"]', 'button[data-role="bulk"]', 'button[data-role="mode-edit"]']) {
+      assert.notEqual(editable.root.querySelector(selector), null, selector);
+    }
+    const readOnly = open({ view: 'graph', edit: false });
+    assert.deepEqual(present(readOnly, ['[data-role="palette"]', 'input[data-role="box-select"]', 'button[data-role="bulk"]', '[data-role="modes"]', '[data-role="history"]', '.edit-only']), []);
+    assert.deepEqual(present(readOnly, TABLE_ENTRY_POINTS), []);
+  });
+
+  it('writes a saved page that keeps its view', async () => {
+    const page = open({ view: 'graph', edit: false });
+    page.click('header button[data-role="save-as"]');
+    await page.settle();
+    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="graph"><\/div>/);
+  });
+});
+
+describe('a default page', () => {
+  it('still has every entry point of the graph and of the tables', () => {
+    const page = open({});
+    const missing = [...new Set([...GRAPH_ENTRY_POINTS, ...TABLE_ENTRY_POINTS])]
+      .filter((selector) => !['button[data-role="package-graph"]', 'button[data-role="drill-down"]', 'button[data-role="menu-package-graph"]', 'button[data-role="menu-show-graph"]', 'button[data-role="popup-table"]'].includes(selector))
+      .filter((selector) => page.root.querySelector(selector) === null);
+    assert.deepEqual(missing, []);
+    assert.notEqual(page.cell('pkg', 'name').querySelector('button[data-role="package-graph"]'), null);
+    page.fire(page.row('pkg'), 'contextmenu');
+    assert.deepEqual([...page.root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-package-graph', 'menu-scope', 'menu-details']);
+    page.key('Escape');
+    page.fire(page.row('pkg'), 'click');
+    assert.notEqual(page.root.querySelector('#inspector button[data-role="drill-down"]'), null);
+    page.click('button[data-role="page-graph"]');
+    page.select(3, 'node');
+    assert.notEqual(page.root.querySelector('button[data-role="popup-table"]'), null);
+    assert.equal(shownPage(page), 'graph');
+    page.click('button[data-role="page-table"]');
+    assert.equal(shownPage(page), 'table');
+  });
+});
