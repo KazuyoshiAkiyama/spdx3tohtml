@@ -10,7 +10,7 @@ import { SHAPE_OUTLINE } from './shapes.ts';
 import { offerShown, panelShown, type Screen } from './screen.ts';
 import { familyColor } from './theme.ts';
 import { TAB_LABEL } from './table-page.ts';
-import type { ShellBus, ShellHandle, ShellPatch } from './shell.ts';
+import type { GraphHosts, ShellBus, ShellHandle, ShellPatch, TableHosts } from './shell.ts';
 
 const props = defineProps<{
   initialLang: 'en' | 'ja';
@@ -202,37 +202,39 @@ function patch(next: ShellPatch): void {
   draw();
 }
 
+function hostOf(island: { $el: HTMLElement } | null): HTMLElement {
+  const host = island?.$el;
+  if (!host) throw new Error('The page shell did not mount');
+  return host;
+}
+
+function graphHosts(): GraphHosts | null {
+  if (screen.value.views === 'table') return null;
+  return {
+    popupHost: hostOf(popupIsland.value),
+    legendHost: hostOf(legendIsland.value),
+    trailHost: hostOf(trailIsland.value),
+    scopeHost: hostOf(scopeIsland.value),
+    emptyHost: hostOf(emptyIsland.value),
+    depthHost: hostOf(depthIsland.value),
+    chooserHost: hostOf(chooserIsland.value),
+    graphHost: hostOf(graphIsland.value),
+  };
+}
+
+function tableHosts(): TableHosts | null {
+  if (screen.value.views === 'graph') return null;
+  return { tableHost: hostOf(tableIsland.value) };
+}
+
 onMounted(() => {
-  const typeHost = typeIsland.value?.$el;
-  const popupHost = popupIsland.value?.$el;
-  const legendHost = legendIsland.value?.$el;
-  const trailHost = trailIsland.value?.$el;
-  const scopeHost = scopeIsland.value?.$el;
-  const emptyHost = emptyIsland.value?.$el;
-  const depthHost = depthIsland.value?.$el;
-  const chooserHost = chooserIsland.value?.$el;
-  const graphHost = graphIsland.value?.$el;
-  const tableHost = tableIsland.value?.$el;
-  const inspector = inspectorIsland.value?.$el;
-  const validation = validationIsland.value?.$el;
-  const dialogHost = dialogIsland.value?.$el;
-  if (!typeHost || !popupHost || !legendHost || !trailHost || !scopeHost || !emptyHost || !depthHost || !chooserHost || !graphHost || !tableHost || !inspector || !validation || !dialogHost) {
-    throw new Error('The page shell did not mount');
-  }
   props.onReady({
-    typeHost,
-    popupHost,
-    legendHost,
-    trailHost,
-    scopeHost,
-    emptyHost,
-    depthHost,
-    chooserHost,
-    graphHost,
-    tableHost,
-    inspector,
-    validation,
-    dialogHost,
+    typeHost: hostOf(typeIsland.value),
+    graph: graphHosts(),
+    table: tableHosts(),
+    inspector: hostOf(inspectorIsland.value),
+    validation: hostOf(validationIsland.value),
+    dialogHost: hostOf(dialogIsland.value),
     setLang(next) {
       lang.value = next;
       draw();

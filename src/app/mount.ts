@@ -29,7 +29,7 @@ import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type Screen, type ScreenEvent } from './screen.ts';
-import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
+import type { GraphHosts, InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
@@ -143,7 +143,7 @@ export function mount(options: MountOptions): Mounted {
     unsaved: false,
     graphFailed: false,
   };
-  let screen = startScreen(options.parts.edit === false ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table');
+  let screen = startScreen(options.parts.edit === false ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
   let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
@@ -914,9 +914,9 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function closeChooser(): void {
-    if (!chooserOpen || !shell) return;
+    if (!chooserOpen || !shell?.graph) return;
     chooserOpen = false;
-    clear(shell.chooserHost);
+    clear(shell.graph.chooserHost);
   }
 
   function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {
@@ -934,7 +934,7 @@ export function mount(options: MountOptions): Mounted {
   const connectHooks: ConnectHooks = {
     probe: (source, target) => legalRelationshipTypes(state.doc, source, target).length > 0,
     complete(source, target, at) {
-      if (!allowEdit() || !shell) return;
+      if (!allowEdit() || !shell?.graph) return;
       const classes = legalRelationshipClasses(state.doc, source, target);
       const types = classes.find((choice) => choice.cls === 'Relationship')?.types ?? [];
       const only = types[0];
@@ -948,7 +948,7 @@ export function mount(options: MountOptions): Mounted {
       const toObj = objects[target];
       closeChooser();
       chooserOpen = true;
-      renderChooser(shell.chooserHost, {
+      renderChooser(shell.graph.chooserHost, {
         title: `${fromObj ? nodeLabel(fromObj) : ''} → ${toObj ? nodeLabel(toObj) : ''}`,
         classes,
         at,
@@ -1069,7 +1069,7 @@ export function mount(options: MountOptions): Mounted {
     if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ block: 'nearest' });
   }
 
-  function renderGraph(api: ShellHandle, center: number | null): Collapsed {
+  function renderGraph(api: GraphHosts, center: number | null): Collapsed {
     const current = state.lang;
     if (state.depthAuto) {
       state.depthAuto = false;
@@ -1137,8 +1137,8 @@ export function mount(options: MountOptions): Mounted {
     if (state.scope !== null && scopeAt() === null) state.scope = null;
     if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
-    renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
-    const collapsed = screen.page.kind === 'graph' ? renderGraph(shell, center) : NOTHING_COLLAPSED;
+    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
+    const collapsed = screen.page.kind === 'graph' && shell.graph ? renderGraph(shell.graph, center) : NOTHING_COLLAPSED;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, current, screen.mode.kind, {
       set(key, value) {
@@ -1187,7 +1187,7 @@ export function mount(options: MountOptions): Mounted {
       state.type = typeFilter.value;
       render();
     });
-    depthControl = createDepthControl(api.depthHost, {
+    if (api.graph) depthControl = createDepthControl(api.graph.depthHost, {
       set: setDepth,
       step: stepDepth,
       slide: slideDepth,
@@ -1200,7 +1200,7 @@ export function mount(options: MountOptions): Mounted {
         depthDrag = 'idle';
       },
     });
-    tablePage = createTablePage(api.tableHost, liveTable, {
+    if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, {
       tab(id) {
         send({ type: 'tab', tab: id });
         render();

@@ -22,8 +22,7 @@ export interface ShellPatch {
   layout: LayoutName;
 }
 
-export interface ShellHandle {
-  typeHost: HTMLElement;
+export interface GraphHosts {
   popupHost: HTMLElement;
   legendHost: HTMLElement;
   trailHost: HTMLElement;
@@ -32,7 +31,16 @@ export interface ShellHandle {
   depthHost: HTMLElement;
   chooserHost: HTMLElement;
   graphHost: HTMLElement;
+}
+
+export interface TableHosts {
   tableHost: HTMLElement;
+}
+
+export interface ShellHandle {
+  typeHost: HTMLElement;
+  graph: GraphHosts | null;
+  table: TableHosts | null;
   inspector: HTMLElement;
   validation: HTMLElement;
   dialogHost: HTMLElement;
