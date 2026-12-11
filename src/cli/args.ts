@@ -36,7 +36,7 @@ export function parseCli(argv: string[]): ParsedCli {
       lang: string;
       icon?: string;
       theme: string;
-      'no-edit': boolean;
+      edit: string;
       serve: boolean;
       port: string;
       help: boolean;
@@ -55,7 +55,7 @@ export function parseCli(argv: string[]): ParsedCli {
         lang: { type: 'string', default: 'en' },
         icon: { type: 'string' },
         theme: { type: 'string', default: 'default' },
-        'no-edit': { type: 'boolean', default: false },
+        edit: { type: 'string', default: 'on' },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -73,6 +73,8 @@ export function parseCli(argv: string[]): ParsedCli {
   if (lang === null) return { kind: 'error', message: 'Invalid language. Use ja or en.' };
   const theme = parsed.values.theme;
   if (!isThemeName(theme)) return { kind: 'error', message: `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}` };
+  const edit = parsed.values.edit;
+  if (edit !== 'on' && edit !== 'off') return { kind: 'error', message: 'Invalid edit mode. Use on or off.' };
   if (parsed.positionals.length > 1) {
     return { kind: 'error', message: 'Specify only one input file' };
   }
@@ -91,7 +93,7 @@ export function parseCli(argv: string[]): ParsedCli {
     lang,
     icon: parsed.values.icon ?? null,
     theme,
-    edit: !parsed.values['no-edit'],
+    edit: edit === 'on',
     serve: parsed.values.serve,
     port,
   };

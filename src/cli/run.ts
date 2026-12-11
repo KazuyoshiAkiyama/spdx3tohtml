@@ -18,7 +18,7 @@ Options:
       --icon <file>     Image for the favicon and the header: png, svg, jpg or ico
       --theme <name>    Colors of the page. The default is default. One of:
 ${themeLines()}
-      --no-edit         Write a page without Edit mode. The page can read and save the document, not change it
+      --edit <on|off>   off writes a page without Edit mode, which can read and save the document, not change it. The default is on
       --serve           Keep serving the HTML on 127.0.0.1 only
   -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
   -h, --help            Show usage and exit

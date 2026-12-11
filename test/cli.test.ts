@@ -317,15 +317,26 @@ describe('parseCli', () => {
     assert.equal(chosen.kind === 'convert' && chosen.port, 8080);
   });
 
-  it('includes edit mode unless --no-edit is given', () => {
+  it('includes edit mode unless --edit off is given', () => {
     const fallback = parseCli(['doc.json']);
     assert.equal(fallback.kind === 'convert' && fallback.edit, true);
-    const viewOnly = parseCli(['doc.json', '--no-edit']);
-    assert.equal(viewOnly.kind === 'convert' && viewOnly.edit, false);
+    const on = parseCli(['doc.json', '--edit', 'on']);
+    assert.equal(on.kind === 'convert' && on.edit, true);
+    const off = parseCli(['doc.json', '--edit', 'off']);
+    assert.equal(off.kind === 'convert' && off.edit, false);
+  });
+
+  it('rejects an --edit value other than on and off', () => {
+    assert.deepEqual(parseCli(['doc.json', '--edit', 'maybe']), { kind: 'error', message: 'Invalid edit mode. Use on or off.' });
+    assert.equal(parseCli(['doc.json', '--edit']).kind, 'error');
+  });
+
+  it('rejects --no-edit', () => {
+    assert.deepEqual(parseCli(['doc.json', '--no-edit']), { kind: 'error', message: 'Unknown option' });
   });
 });
 
-describe('--no-edit', () => {
+describe('--edit off', () => {
   const payload = JSON.stringify({
     '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
     '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }],
@@ -343,18 +354,19 @@ describe('--no-edit', () => {
     return io.out();
   }
 
-  it('marks the app element only when --no-edit is given', async () => {
-    const marked = await convert(['--no-edit']);
+  it('marks the app element only when --edit off is given', async () => {
+    const marked = await convert(['--edit', 'off']);
     const plain = await convert([]);
     assert.match(marked, /<div id="app" data-edit="off"><\/div>/);
     assert.equal(plain.includes('data-edit'), false);
     assert.equal(marked.replace(' data-edit="off"', ''), plain);
   });
 
-  it('lists --no-edit in the usage', async () => {
+  it('lists --edit in the usage', async () => {
     const io = streams();
     await run(['--help'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: true }, assets);
-    assert.match(io.out(), /--no-edit/);
+    assert.match(io.out(), /--edit <on\|off>/);
+    assert.equal(io.out().includes('--no-edit'), false);
   });
 });
 
