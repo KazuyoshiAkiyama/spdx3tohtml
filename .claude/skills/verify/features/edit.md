@@ -1,6 +1,6 @@
 # Edit mode: palette, inspector, connect, Relate, delete, and history
 
-The page starts in View, where nothing changes the document. A page written with `--no-edit` has no Edit mode at all, and `cli.md` holds its recipe. In Edit a user creates an element from a palette, edits its properties in the inspector, connects two nodes by dragging, relates many selected nodes to one target, deletes, and undoes.
+The page starts in View, where nothing changes the document. A page written with `--edit off` has no Edit mode at all, and `cli.md` holds its recipe. In Edit a user creates an element from a palette, edits its properties in the inspector, connects two nodes by dragging, relates many selected nodes to one target, deletes, and undoes.
 
 ## Sub-features
 

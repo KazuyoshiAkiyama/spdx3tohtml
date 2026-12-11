@@ -21,7 +21,7 @@ Without an input file the command reads standard input.
 | `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
 | `--icon <file>` | Favicon and header image: `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico`. The image is embedded in the HTML at its full size. | No icon |
 | `--theme <name>` | Colors of the page, one of [the themes](themes.md). The page cannot switch the theme later. | `default` |
-| `--no-edit` | Write a page that has no Edit mode. See [Write a page without Edit mode](#write-a-page-without-edit-mode). | Off |
+| `--edit <on\|off>` | `off` writes a page that has no Edit mode. See [Write a page without Edit mode](#write-a-page-without-edit-mode). | `on` |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
 | `-h, --help` | Print usage and exit. | |
@@ -30,10 +30,10 @@ Without an input file the command reads standard input.
 ## Write a page without Edit mode
 
 ```sh
-spdx3tohtml input.spdx3.json --no-edit
+spdx3tohtml input.spdx3.json --edit off
 ```
 
-A page written with `--no-edit` has no Edit mode. The page leaves out the switch between View and Edit, the palette, the Relate controls, and Undo and Redo. A double-click on a cell opens no editor, and Delete, Ctrl+Z, and Ctrl+Y do nothing. The tables, the graph, the details panel, the search, the filters, the validation lists, and the language switch work as they do in View.
+A page written with `--edit off` has no Edit mode. The page leaves out the switch between View and Edit, the palette, the Relate controls, and Undo and Redo. A double-click on a cell opens no editor, and Delete, Ctrl+Z, and Ctrl+Y do nothing. The tables, the graph, the details panel, the search, the filters, the validation lists, and the language switch work as they do in View.
 
 **Save JSON-LD**, **Save HTML**, and **Save as** stay. They write the document as the command read it, and the HTML that they write has no Edit mode either.
 
