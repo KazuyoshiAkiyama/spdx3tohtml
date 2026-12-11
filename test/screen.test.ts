@@ -88,10 +88,34 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['keeps a folded header through a fold of the panel', ['foldHeader', 'foldPanel', 'foldHeader'], 'view table panel panel-folded'],
 ];
 
+const VIEW_ONLY_TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
+  ['opens on the table', [], 'viewOnly table panel'],
+  ['makes no offer after a double click on a cell', ['doubleClick'], 'viewOnly table panel'],
+  ['makes no offer after a Delete', ['first', 'attempt'], 'viewOnly table panel'],
+  ['opens the card in the graph as View does', ['first', 'graph'], 'viewOnly graph card'],
+  ['opens the card from Show in graph', ['first', 'showInGraph'], 'viewOnly graph card'],
+  ['closes the card with its control', ['first', 'graph', 'closeCard'], 'viewOnly graph'],
+  ['closes the card with Escape', ['first', 'graph', 'escape'], 'viewOnly graph'],
+  ['shows the panel alone when it is pinned over an open card', ['first', 'graph', 'pin'], 'viewOnly graph panel'],
+  ['makes no offer after a Delete in the graph', ['first', 'graph', 'attempt'], 'viewOnly graph card'],
+  ['opens the menu over the page', ['menu'], 'viewOnly table panel menu'],
+  ['closes the menu when one of its entries is chosen', ['menu', 'menuGraph'], 'viewOnly graph'],
+  ['folds the header and the panel', ['foldHeader', 'foldPanel'], 'viewOnly table panel panel-folded header-folded'],
+  ['keeps the tab and the search', ['files', 'search', 'table'], 'viewOnly table panel'],
+];
+
 describe('the screen', () => {
   for (const [name, steps, screen] of TRANSITIONS) {
     it(name, () => {
       const page = openPage();
+      for (const step of steps) STEPS[step](page);
+      assert.equal(shown(page), screen);
+    });
+  }
+
+  for (const [name, steps, screen] of VIEW_ONLY_TRANSITIONS) {
+    it(`view-only ${name}`, () => {
+      const page = openPage(() => {}, false);
       for (const step of steps) STEPS[step](page);
       assert.equal(shown(page), screen);
     });
@@ -138,7 +162,7 @@ interface Page {
   select: GraphSelect;
 }
 
-function openPage(resize: () => void = () => {}): Page {
+function openPage(resize: () => void = () => {}, edit = true): Page {
   let select: GraphSelect = () => {
     throw new Error('The graph is not attached');
   };
@@ -157,7 +181,7 @@ function openPage(resize: () => void = () => {}): Page {
         { type: 'software_File', name: 'init.c', spdxId: 'urn:init' },
       ],
     })),
-    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    parts: { title: 'spdx3tohtml', css: '', js: '', ...(edit ? {} : { edit: false }) },
     searchDelay: 0,
     confirm: () => false,
     attachGraph: (_container, _elements, _layout, onSelect) => {
@@ -173,7 +197,9 @@ function shown(page: Page): string {
   const { mode, page: name, side, collapsed, header } = shell.dataset;
   const panes = ['graph-pane', 'table-wrap'].filter((id) => !(page.root.querySelector(`#${id}`) as HTMLElement).hidden);
   assert.deepEqual(panes, [name === 'graph' ? 'graph-pane' : 'table-wrap']);
-  const parts = [mode, name];
+  const viewOnly = page.root.querySelector('[data-role="modes"]') === null;
+  if (viewOnly) assert.equal(mode, 'view');
+  const parts = [viewOnly ? 'viewOnly' : mode, name];
   if (side === 'on') parts.push('panel');
   if (collapsed === 'on') parts.push('panel-folded');
   if (header === 'folded') parts.push('header-folded');
@@ -182,7 +208,8 @@ function shown(page: Page): string {
   const menuOpen = !(page.root.querySelector('[data-role="menu-panel"]') as HTMLElement).hidden;
   assert.equal(menu.getAttribute('aria-expanded'), menuOpen ? 'true' : 'false');
   if (menuOpen) parts.push('menu');
-  if (!(page.root.querySelector('[data-role="view-notice"]') as HTMLElement).hidden) parts.push('offer');
+  const notice = page.root.querySelector<HTMLElement>('[data-role="view-notice"]');
+  if (notice && !notice.hidden) parts.push('offer');
   return parts.join(' ');
 }
 

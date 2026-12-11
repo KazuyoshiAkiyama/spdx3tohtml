@@ -28,7 +28,7 @@ import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphV
 import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
-import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type ScreenEvent } from './screen.ts';
+import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type Screen, type ScreenEvent } from './screen.ts';
 import type { InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
@@ -142,7 +142,7 @@ export function mount(options: MountOptions): Mounted {
     unsaved: false,
     graphFailed: false,
   };
-  let screen = startScreen(options.mode ?? 'view', options.page ?? 'table');
+  let screen = startScreen(options.parts.edit === false ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table');
   let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
@@ -766,10 +766,11 @@ export function mount(options: MountOptions): Mounted {
 
   function applyLabels(): void {
     const current = state.lang;
+    const viewOnly = screen.mode.kind === 'viewOnly';
     nameTool('menu', text(current, 'menu'));
     nameTool('page-graph', text(current, 'pageGraph'));
     nameTool('page-table', text(current, 'pageTable'));
-    nameTool('save-as', text(current, 'saveAsHint'), text(current, 'saveAs'));
+    nameTool('save-as', text(current, viewOnly ? 'saveAsHintViewOnly' : 'saveAsHint'), text(current, 'saveAs'));
     nameTool('save-json', text(current, 'saveJson'), text(current, 'saveJsonShort'));
     nameTool('save-html', text(current, 'saveHtml'), text(current, 'saveHtmlShort'));
     writeText('[data-role="unsaved"]', text(current, 'unsaved'));
@@ -794,7 +795,7 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-role="graph-back"]', text(current, 'back'));
     nameTool('undo', text(current, 'undo'));
     nameTool('redo', text(current, 'redo'));
-    writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, 'shortcutsBody')}`);
+    writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${text(current, viewOnly ? 'shortcutsBodyViewOnly' : 'shortcutsBody')}`);
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) {
       search.placeholder = text(current, 'searchDocument');
@@ -1100,16 +1101,18 @@ export function mount(options: MountOptions): Mounted {
         showInTable();
       },
       expand,
-      edit() {
-        send({ type: 'panelRequested' });
-        if (!allowEdit()) {
+      ...(screen.mode.kind === 'viewOnly' ? {} : {
+        edit() {
+          send({ type: 'panelRequested' });
+          if (!allowEdit()) {
+            render();
+            return;
+          }
           render();
-          return;
-        }
-        render();
-        const focus = shell?.inspector.querySelector('input, textarea, select');
-        if (focus instanceof HTMLElement) focus.focus();
-      },
+          const focus = shell?.inspector.querySelector('input, textarea, select');
+          if (focus instanceof HTMLElement) focus.focus();
+        },
+      }),
     });
     popupKey = paneKey;
     countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
@@ -1135,7 +1138,7 @@ export function mount(options: MountOptions): Mounted {
     renderScope(shell.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
     const collapsed = screen.page.kind === 'graph' ? renderGraph(shell, center) : NOTHING_COLLAPSED;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, current, screen.mode.kind === 'edit', {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, current, screen.mode.kind, {
       set(key, value) {
         if (state.selected !== null) setValue(state.selected, key, value);
       },
@@ -1237,7 +1240,8 @@ export function mount(options: MountOptions): Mounted {
         focusField(source.key);
       },
     });
-    elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
+    const viewOnly = screen.mode.kind === 'viewOnly';
+    if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
       const next = createElement(state.doc, { type, name });
       edited(next);
       dropTrail();
@@ -1247,7 +1251,7 @@ export function mount(options: MountOptions): Mounted {
       setCard('element');
       render();
     });
-    relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
+    if (!viewOnly) relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
       const next = createRelationship(state.doc, { from, to, relationshipType });
       edited(next);
       dropTrail();
@@ -1257,15 +1261,17 @@ export function mount(options: MountOptions): Mounted {
       setCard('none');
       render();
     });
-    bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
+    if (!viewOnly) bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
       edited(result.document);
       state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
       render();
     });
     savedDialog = buildSavedDialog(doc, lang);
-    cascadeDialog = buildCascadeDialog(doc, lang);
-    rootDialog = buildRootDialog(doc, lang);
-    api.dialogHost.append(elementDialog.dialog, relationshipDialog.dialog, bulkDialog.dialog, savedDialog.dialog, cascadeDialog.dialog, rootDialog.dialog);
+    if (!viewOnly) {
+      cascadeDialog = buildCascadeDialog(doc, lang);
+      rootDialog = buildRootDialog(doc, lang);
+    }
+    api.dialogHost.append(...[elementDialog, relationshipDialog, bulkDialog, savedDialog, cascadeDialog, rootDialog].flatMap((built) => (built ? [built.dialog] : [])));
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -1280,13 +1286,13 @@ export function mount(options: MountOptions): Mounted {
       }
       if (busy) return;
       const typing = isTextTarget(event.target);
-      if (command && !typing && (key === 'z' || key === 'y')) {
+      if (command && !typing && screen.mode.kind !== 'viewOnly' && (key === 'z' || key === 'y')) {
         event.preventDefault();
         if (key === 'y' || event.shiftKey) redo();
         else undo();
         return;
       }
-      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && state.selected !== null) {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && screen.mode.kind !== 'viewOnly' && state.selected !== null) {
         event.preventDefault();
         removeSelected();
         return;
@@ -1754,7 +1760,7 @@ interface PaneKey {
   externalId: string | null;
   badge: number;
   links: string;
-  mode: InteractionMode;
+  mode: Screen['mode']['kind'];
 }
 
 function samePane(left: PaneKey | null, right: PaneKey): boolean {
@@ -1779,7 +1785,7 @@ interface PopupHandlers {
   drill(index: number): void;
   table(): void;
   expand(index: number, link: ExpansionLink | null): void;
-  edit(): void;
+  edit?(): void;
 }
 
 interface Collapsed {
@@ -1877,13 +1883,17 @@ function popupActions(
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => handlers.drill(index));
-    const edit = button(owner, text(lang, 'popupEdit'), 'action');
-    edit.dataset['role'] = 'popup-edit';
-    edit.addEventListener('click', () => handlers.edit());
     const table = button(owner, text(lang, 'showInTable'), 'action');
     table.dataset['role'] = 'popup-table';
     table.addEventListener('click', () => handlers.table());
-    actions.append(drill, table, edit);
+    actions.append(drill, table);
+    const onEdit = handlers.edit;
+    if (onEdit) {
+      const edit = button(owner, text(lang, 'popupEdit'), 'action');
+      edit.dataset['role'] = 'popup-edit';
+      edit.addEventListener('click', () => onEdit());
+      actions.append(edit);
+    }
   }
   const close = button(owner, text(lang, 'close'), 'action');
   close.dataset['role'] = 'popup-close';
@@ -1932,10 +1942,11 @@ function renderInspector(
   index: number | null,
   collapsed: Collapsed,
   lang: Lang,
-  editable: boolean,
+  mode: Screen['mode']['kind'],
   handlers: InspectorHandlers,
 ): void {
   clear(section);
+  const editable = mode === 'edit';
   section.dataset['editable'] = editable ? 'true' : 'false';
   const owner = section.ownerDocument;
   const heading = el(owner, 'h2', { text: text(lang, 'details') });
@@ -1990,7 +2001,7 @@ function renderInspector(
     const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
     if (!editable) lockEditor(editor, handlers.attempt);
     row.append(editor);
-    if (!PROTECTED.has(key)) {
+    if (mode !== 'viewOnly' && !PROTECTED.has(key)) {
       const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;
       remove.addEventListener('click', () => handlers.removeKey(key));
@@ -2000,6 +2011,7 @@ function renderInspector(
   }
   const absent = profileFields(typeName).filter((field) => !Object.hasOwn(obj, field.key));
   if (editable && absent.length > 0) section.append(classFieldList(owner, lang, absent, (field) => handlers.set(field.key, emptyValue(field))));
+  if (mode === 'viewOnly') return;
   section.append(addPropertyForm(owner, lang, (key) => Object.hasOwn(obj, key), (key, value) => handlers.set(key, value)));
   const removeObject = button(owner, text(lang, 'removeObject'), 'action');
   removeObject.dataset['role'] = 'delete-object';

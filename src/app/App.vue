@@ -23,7 +23,8 @@ const props = defineProps<{
 
 const lang = ref<'en' | 'ja'>(props.initialLang);
 const screen = shallowRef<Screen>(props.initialScreen);
-const mode = computed(() => screen.value.mode.kind);
+const viewOnly = computed(() => screen.value.mode.kind === 'viewOnly');
+const mode = computed(() => (screen.value.mode.kind === 'edit' ? 'edit' : 'view'));
 const page = computed(() => screen.value.page.kind);
 // The render of this component. Calling it draws a change at once, where
 // the queue of Vue would draw it after the caller has measured the page.
@@ -91,6 +92,10 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
     ],
   },
 ];
+
+const visibleGroups = computed(() => menuGroups.map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value)) })));
+const saveAsHint = computed<CopyKey>(() => (viewOnly.value ? 'saveAsHintViewOnly' : 'saveAsHint'));
+const shortcutsBody = computed<CopyKey>(() => (viewOnly.value ? 'shortcutsBodyViewOnly' : 'shortcutsBody'));
 
 function setMenu(open: boolean): void {
   props.bus.menu(open);
@@ -250,25 +255,25 @@ onMounted(() => {
         <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.bus.page('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
       </div>
       <input ref="searchInput" data-role="search" type="search" :placeholder="t('searchDocument')" :aria-label="t('searchDocument')" :title="t('searchDocument')" @input="onSearch" @compositionend="onSearch">
-      <div class="view-switch" data-role="modes">
+      <div v-if="!viewOnly" class="view-switch" data-role="modes">
         <button type="button" class="tool" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="props.bus.mode('view')" :title="t('modeView')" :aria-label="t('modeView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.view" /></svg><span class="tool-label sr-only" data-label>{{ t('modeView') }}</span></button>
         <button type="button" class="tool" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="props.bus.mode('edit')" :title="t('modeEdit')" :aria-label="t('modeEdit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.edit" /></svg><span class="tool-label sr-only" data-label>{{ t('modeEdit') }}</span></button>
       </div>
-      <div class="view-switch" data-role="history">
+      <div v-if="!viewOnly" class="view-switch" data-role="history">
         <button type="button" class="tool" data-role="undo" :disabled="undoDisabled" @click="props.bus.undo()" :title="t('undo')" :aria-label="t('undo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.undo" /></svg><span class="tool-label sr-only" data-label>{{ t('undo') }}</span></button>
         <button type="button" class="tool" data-role="redo" :disabled="redoDisabled" @click="props.bus.redo()" :title="t('redo')" :aria-label="t('redo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.redo" /></svg><span class="tool-label sr-only" data-label>{{ t('redo') }}</span></button>
       </div>
-      <button type="button" class="action tool" data-role="save-as" @click="props.bus.saveAs()" :title="t('saveAsHint')" :aria-label="t('saveAsHint')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.saveAs" /></svg><span class="tool-label sr-only" data-label>{{ t('saveAs') }}</span></button>
+      <button type="button" class="action tool" data-role="save-as" @click="props.bus.saveAs()" :title="t(saveAsHint)" :aria-label="t(saveAsHint)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.saveAs" /></svg><span class="tool-label sr-only" data-label>{{ t('saveAs') }}</span></button>
       <button type="button" class="primary tool" data-role="save-json" @click="props.bus.saveJson()" :title="t('saveJson')" :aria-label="t('saveJson')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveJsonShort') }}</span></button>
       <button type="button" class="action tool" data-role="save-html" @click="props.bus.saveHtml()" :title="t('saveHtml')" :aria-label="t('saveHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveHtmlShort') }}</span></button>
-      <span class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
-      <button type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
+      <span v-if="!viewOnly" class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
+      <button v-if="!viewOnly" type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
       <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="props.bus.foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>
     <div class="menu-anchor">
     <div id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu">
       <nav ref="menuNav" class="menu-nav" data-role="menu-nav" :aria-label="t('menu')">
-        <section v-for="group in menuGroups" :key="group.id" class="menu-group" :data-group="group.id">
+        <section v-for="group in visibleGroups" :key="group.id" class="menu-group" :data-group="group.id">
           <h2 :data-copy="group.copy">{{ t(group.copy) }}</h2>
           <button v-for="entry in group.entries" :key="entry.tab ?? entry.role" type="button" :class="{ 'edit-only': entry.edit }" :data-role="entry.role" :data-sheet="entry.tab" :data-copy="entry.copy" @click="runMenu(entry)">{{ t(entry.copy) }}</button>
         </section>
@@ -289,7 +294,7 @@ onMounted(() => {
           <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
         </label>
         <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
-        <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t('shortcutsBody') }}</p>
+        <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ t(shortcutsBody) }}</p>
       </section>
     </div>
     </div>
@@ -309,15 +314,15 @@ onMounted(() => {
             <button type="button" class="tool" data-role="zoom-out" @click="props.bus.zoom('out')" :title="t('zoomOut')" :aria-label="t('zoomOut')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.zoomOut" /></svg><span class="tool-label sr-only" data-label>{{ t('zoomOut') }}</span></button>
             <button type="button" class="tool" data-role="zoom-fit" @click="props.bus.zoom('fit')" :title="t('zoomFit')" :aria-label="t('zoomFit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fit" /></svg><span class="tool-label sr-only" data-label>{{ t('zoomFit') }}</span></button>
           </div>
-          <label class="check edit-only">
+          <label v-if="!viewOnly" class="check edit-only">
             <input data-role="box-select" type="checkbox" :checked="boxSelect" @change="onBoxSelect">
             <span data-role="box-select-label">{{ t('boxSelect') }}</span>
           </label>
-          <button type="button" class="action edit-only" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
-          <p class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
+          <button v-if="!viewOnly" type="button" class="action edit-only" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
+          <p v-if="!viewOnly" class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
         </div>
         <div class="graph-body">
-          <div class="palette" data-role="palette">
+          <div v-if="!viewOnly" class="palette" data-role="palette">
             <span class="palette-label" data-role="palette-label">{{ t('palette') }}</span>
             <input v-model="paletteFilter" type="search" data-role="palette-filter" :placeholder="t('filterPalette')" :aria-label="t('filterPalette')">
             <div class="palette-list" data-role="palette-list">
@@ -357,7 +362,7 @@ onMounted(() => {
         <Island ref="validationIsland" id="validation" />
       </aside>
     </div>
-    <div class="view-notice" data-role="view-notice" :hidden="!offerShown(screen)">
+    <div v-if="!viewOnly" class="view-notice" data-role="view-notice" :hidden="!offerShown(screen)">
       <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
       <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>
       <button type="button" class="action" data-role="notice-close" @click="props.bus.closeOffer()">{{ t('close') }}</button>
