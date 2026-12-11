@@ -18,6 +18,7 @@ Options:
       --icon <file>     Image for the favicon and the header: png, svg, jpg or ico
       --theme <name>    Colors of the page. The default is default. One of:
 ${themeLines()}
+      --no-edit         Write a page without Edit mode. The page can read and save the document, not change it
       --serve           Keep serving the HTML on 127.0.0.1 only
   -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
   -h, --help            Show usage and exit
@@ -96,6 +97,7 @@ export async function run(
     documentJson: serializeDocument(document),
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),
+    ...(parsed.edit ? {} : { edit: false }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {

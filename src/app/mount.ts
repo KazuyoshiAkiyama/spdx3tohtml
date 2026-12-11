@@ -88,6 +88,7 @@ export interface PageParts {
   css: string;
   js: string;
   icon?: string;
+  edit?: boolean;
 }
 
 export interface MountOptions {
@@ -478,6 +479,7 @@ export function mount(options: MountOptions): Mounted {
       documentJson,
       lang: state.lang,
       ...(options.parts.icon ? { icon: options.parts.icon } : {}),
+      ...(options.parts.edit === false ? { edit: false } : {}),
     });
   }
 

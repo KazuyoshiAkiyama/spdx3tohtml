@@ -325,6 +325,39 @@ describe('parseCli', () => {
   });
 });
 
+describe('--no-edit', () => {
+  const payload = JSON.stringify({
+    '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+    '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }],
+  });
+
+  async function convert(args: string[]): Promise<string> {
+    const io = streams();
+    assert.equal(await run([...args, '-o', '-'], {
+      stdin: [payload],
+      stdout: io.stdout,
+      stderr: io.stderr,
+      cwd: tmpdir(),
+      stdinIsTTY: false,
+    }, assets), 0);
+    return io.out();
+  }
+
+  it('marks the app element only when --no-edit is given', async () => {
+    const marked = await convert(['--no-edit']);
+    const plain = await convert([]);
+    assert.match(marked, /<div id="app" data-edit="off"><\/div>/);
+    assert.equal(plain.includes('data-edit'), false);
+    assert.equal(marked.replace(' data-edit="off"', ''), plain);
+  });
+
+  it('lists --no-edit in the usage', async () => {
+    const io = streams();
+    await run(['--help'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: true }, assets);
+    assert.match(io.out(), /--no-edit/);
+  });
+});
+
 describe('run warnings', () => {
   async function convert(input: Uint8Array | string): Promise<{ code: number; out: string; err: string }> {
     const io = streams();

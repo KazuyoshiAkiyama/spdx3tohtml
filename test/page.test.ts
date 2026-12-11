@@ -15,6 +15,15 @@ function pageFor(value: unknown): string {
 }
 
 describe('renderPage', () => {
+  it('marks the app element only when edit is off', () => {
+    const base = { title: 't', css: '', js: '', documentJson: '{}' };
+    const off = renderPage({ ...base, edit: false });
+    assert.match(off, /<div id="app" data-edit="off"><\/div>/);
+    assert.equal(renderPage({ ...base, edit: true }), renderPage(base));
+    assert.match(renderPage(base), /<div id="app"><\/div>/);
+    assert.equal(off.replace(' data-edit="off"', ''), renderPage(base));
+  });
+
   it('writes U+2029 as the six characters backslash u 2 0 2 9', () => {
     assert.equal(escapeJsonForScript('"a\u2029b"'), '"a\\u2029b"');
     const html = pageFor({ '@graph': [{ name: 'a\u2029b' }] });

@@ -17,7 +17,7 @@ if (root) {
     mount({
       root,
       document: parseDocument(data),
-      parts: { title: document.title, css, js, ...(icon ? { icon } : {}) },
+      parts: { title: document.title, css, js, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}) },
       lang,
       attachGraph: attachSigma,
     });

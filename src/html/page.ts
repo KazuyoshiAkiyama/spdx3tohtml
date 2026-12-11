@@ -12,6 +12,7 @@ export function renderPage(input: {
   documentJson: string;
   lang?: Lang;
   icon?: string;
+  edit?: boolean;
 }): string {
   const lang = input.lang ?? 'en';
   return `<!DOCTYPE html>
@@ -24,7 +25,7 @@ export function renderPage(input: {
 <style>${escapeEmbeddedSource(input.css)}</style>
 </head>
 <body>
-<div id="app"></div>
+<div id="app"${input.edit === false ? ' data-edit="off"' : ''}></div>
 <script type="application/ld+json" id="spdx-data">${escapeJsonForScript(input.documentJson)}</script>
 <script id="app-script">${escapeEmbeddedSource(input.js)}</script>
 </body>
