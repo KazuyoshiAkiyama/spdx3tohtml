@@ -15,26 +15,8 @@ interface Palette {
   blue: string;
   purple: string;
   pink: string;
-  highlight?: string;
-  extra?: string;
   summary: string;
 }
-
-const MATERIA_EXTRA = `
-body { background: #00000c; text-shadow: 1px 1px 0 #000010; }
-header, #side, .side-bar, .menu-panel, .graph-popup, .legend-host details, .depth-control, .palette, .connect-chooser, dialog, .combobox-list, .row-menu, .cell-popup, .filter-popup, .empty-state {
-  background: linear-gradient(135deg, #0a34b4 0%, #06197a 45%, #020a3c 100%);
-  border: 2px solid;
-  border-color: #f2f2fa #6c6c8c #54547a #d4d4e6;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 1px #20204a, 0 2px 6px rgb(0 0 0 / 0.6);
-}
-#graph-pane, #table-wrap { background: linear-gradient(135deg, #082a9a 0%, #051466 50%, #020a3c 100%); }
-.tabulator, .tabulator .tabulator-tableholder .tabulator-table, .tabulator-row, .tabulator-row.tabulator-row-even { background-color: transparent; }
-.tabulator-row.tabulator-selectable:hover { background: rgb(255 255 255 / 0.1); }
-.tabulator-row.tabulator-selected, .tabulator-row.tabulator-selected:hover { background: rgb(64 224 128 / 0.22); }
-input, select, textarea { text-shadow: none; }
-`;
 
 const PALETTES = {
   'solarized-light': {
@@ -92,12 +74,15 @@ const PALETTES = {
     scheme: 'light', bg: '#f6f8fa', panel: '#ffffff', ink: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', accentInk: '#ffffff',
     red: '#cf222e', orange: '#bc4c00', yellow: '#9a6700', green: '#1a7f37', cyan: '#1b7c83', blue: '#0969da', purple: '#8250df', pink: '#bf3989',
   },
-  'materia-ui': {
-    summary: 'An unofficial homage to materia-ui: the blue menu window of a 1997 role-playing game.',
-    scheme: 'dark', bg: '#020a3c', panel: '#06197a', ink: '#f4f4fa', muted: '#b4bce4', line: '#5a66b0', accent: '#40e080', accentInk: '#00102c',
-    red: '#f0484c', orange: '#f09438', yellow: '#f4dc48', green: '#40e080', cyan: '#58d8e8', blue: '#48a8f8', purple: '#c070f0', pink: '#f090c8',
-    highlight: '#8a7a18',
-    extra: MATERIA_EXTRA,
+  'cobalt2': {
+    summary: 'Cobalt2 by Wes Bos: white and yellow on a deep cobalt blue.',
+    scheme: 'dark', bg: '#122738', panel: '#193549', ink: '#ffffff', muted: '#93b8cc', line: '#234e6d', accent: '#ffc600', accentInk: '#122738',
+    red: '#ff628c', orange: '#ff9d00', yellow: '#ffc600', green: '#9eff80', cyan: '#2affdf', blue: '#0088ff', purple: '#b388ff', pink: '#fb94ff',
+  },
+  'night-owl': {
+    summary: 'Night Owl by Sarah Drasner: pale blue-white on a deep navy, tuned for low light.',
+    scheme: 'dark', bg: '#011627', panel: '#0b2942', ink: '#d6deeb', muted: '#8fa6bd', line: '#1d3b53', accent: '#82aaff', accentInk: '#011627',
+    red: '#ef5350', orange: '#f78c6c', yellow: '#ffcb8b', green: '#c5e478', cyan: '#7fdbca', blue: '#82aaff', purple: '#c792ea', pink: '#ff5874',
   },
 } as const satisfies Record<string, Palette>;
 
@@ -159,7 +144,7 @@ export function themeVariables(name: ThemeName): Record<string, string> {
     '--node-other': mix(p.blue, p.panel, 0.5),
     '--graph-ink': p.ink,
     '--graph-halo': p.panel,
-    '--graph-selected': p.highlight ?? mix(p.yellow, p.panel, 0.45),
+    '--graph-selected': mix(p.yellow, p.panel, 0.45),
     '--graph-badge': p.accent,
     '--graph-badge-ink': p.accentInk,
   };
@@ -169,5 +154,5 @@ export function themeCss(name: ThemeName): string {
   if (name === 'default') return '';
   const palette: Palette = PALETTES[name];
   const lines = Object.entries(themeVariables(name)).map(([key, value]) => `  ${key}: ${value};`);
-  return `\n/* theme: ${name} */\n:root {\n  color-scheme: ${palette.scheme};\n${lines.join('\n')}\n}\n${palette.extra ?? ''}`;
+  return `\n/* theme: ${name} */\n:root {\n  color-scheme: ${palette.scheme};\n${lines.join('\n')}\n}\n`;
 }

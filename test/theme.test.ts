@@ -69,8 +69,8 @@ function mounted(parts: { title: string; icon?: string }): HTMLElement {
 }
 
 describe('--theme', () => {
-  it('lists the thirteen themes, with the default first', () => {
-    assert.deepEqual(THEME_NAMES, ['default', 'solarized-light', 'solarized-dark', 'monokai', 'gruvbox-dark', 'gruvbox-light', 'dracula', 'nord', 'one-dark', 'catppuccin-mocha', 'tokyo-night', 'github-light', 'materia-ui']);
+  it('lists the fourteen themes, with the default first', () => {
+    assert.deepEqual(THEME_NAMES, ['default', 'solarized-light', 'solarized-dark', 'monokai', 'gruvbox-dark', 'gruvbox-light', 'dracula', 'nord', 'one-dark', 'catppuccin-mocha', 'tokyo-night', 'github-light', 'cobalt2', 'night-owl']);
   });
 
   it('writes a page with each theme, and with that theme alone', async () => {
@@ -79,7 +79,7 @@ describe('--theme', () => {
       assert.equal(result.code, 0, `${name}: ${result.err}`);
       const style = /<style>([\s\S]*?)<\/style>/.exec(result.out)?.[1] ?? '';
       assert.equal(style, `${assets.css}${themeCss(name)}`, name);
-      assert.deepEqual(style.match(/\/\* theme: [a-z-]+ \*\//g) ?? [], name === 'default' ? [] : [`/* theme: ${name} */`]);
+      assert.deepEqual(style.match(/\/\* theme: [a-z0-9-]+ \*\//g) ?? [], name === 'default' ? [] : [`/* theme: ${name} */`]);
       assert.equal(result.out.match(/<style>/g)?.length, 1);
     }
     assert.equal((await call(['in.spdx.json', '-o', '-'])).out, (await call(['in.spdx.json', '--theme', 'default', '-o', '-'])).out);
@@ -128,9 +128,9 @@ describe('--theme', () => {
   });
 
   it('refuses an unknown theme with the list of the themes, and writes nothing', async () => {
-    const result = await call(['in.spdx.json', '--theme', 'material-ui']);
+    const result = await call(['in.spdx.json', '--theme', 'not-a-theme']);
     assert.equal(result.code, 1);
-    assert.equal(result.err, `Unknown theme: material-ui. Use one of: ${THEME_NAMES.join(', ')}\n`);
+    assert.equal(result.err, `Unknown theme: not-a-theme. Use one of: ${THEME_NAMES.join(', ')}\n`);
     assert.equal(result.out, '');
     await assert.rejects(stat(join(result.cwd, 'in.spdx.html')));
     for (const name of THEME_NAMES) assert.match((await call(['--help'])).out, new RegExp(`\\b${name}\\b`));

@@ -15,7 +15,7 @@ function filesUnder(dir: string, extension: string): string[] {
     .sort();
 }
 
-const USER_DOCS = ['README.md', ...filesUnder('docs', '.md')];
+const USER_DOCS = ['README.md', 'THIRD-PARTY.md', ...filesUnder('docs', '.md')];
 const VERIFY_SKILL = '.claude/skills/verify';
 const VERIFY_DOCS = filesUnder(VERIFY_SKILL, '.md');
 const FEATURES = join(VERIFY_SKILL, 'features');
@@ -44,7 +44,7 @@ describe('documents', () => {
   });
 
   it('show every theme of --theme, each with its picture', () => {
-    const rows = matches(read('docs/themes.md'), /^\| `([a-z-]+)` \|.*\(images\/themes\/\1\.png\)/gm);
+    const rows = matches(read('docs/themes.md'), /^\| `([a-z0-9-]+)` \|.*\(images\/themes\/\1\.png\)/gm);
     assert.deepEqual(rows, [...THEME_NAMES], 'docs/themes.md needs one row for each name of THEME_NAMES, in that order, and scripts/shoot-themes.mjs writes the pictures');
     assert.deepEqual(rows.filter((name) => !existsSync(repoPath(`docs/images/themes/${name}.png`))), []);
   });
