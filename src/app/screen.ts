@@ -2,7 +2,7 @@ import type { TabId } from '../model/tables.ts';
 import type { InteractionMode, PageName } from './shell.ts';
 
 export interface Screen {
-  readonly mode: { readonly kind: 'view'; readonly offer: boolean } | { readonly kind: 'edit' };
+  readonly mode: { readonly kind: 'view'; readonly offer: boolean } | { readonly kind: 'edit' } | { readonly kind: 'viewOnly' };
   readonly page: { readonly kind: 'table' } | { readonly kind: 'graph'; readonly card: Card };
   readonly tab: TabId;
   readonly panel: {
@@ -29,9 +29,9 @@ export type ScreenEvent =
   | { readonly type: 'headerFolded'; readonly folded: boolean }
   | { readonly type: 'menu'; readonly open: boolean };
 
-export function startScreen(mode: InteractionMode, page: PageName): Screen {
+export function startScreen(mode: InteractionMode | 'viewOnly', page: PageName): Screen {
   return {
-    mode: mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
+    mode: mode === 'viewOnly' ? { kind: 'viewOnly' } : mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
     page: page === 'graph' ? { kind: 'graph', card: 'none' } : { kind: 'table' },
     tab: 'packages',
     panel: { pinned: false, folded: false },
@@ -58,6 +58,7 @@ export function offerShown(screen: Screen): boolean {
 }
 
 export function nextScreen(screen: Screen, event: ScreenEvent): Screen {
+  if (screen.mode.kind === 'viewOnly' && (event.type === 'editAttempted' || event.type === 'mode')) return screen;
   if (event.type === 'editAttempted') {
     return screen.mode.kind === 'view' && !screen.mode.offer ? { ...screen, mode: { kind: 'view', offer: true } } : screen;
   }

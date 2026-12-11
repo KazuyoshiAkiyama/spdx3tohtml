@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
+import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -95,6 +96,15 @@ describe('the screen', () => {
       assert.equal(shown(page), screen);
     });
   }
+
+  it('stays view-only whatever the user attempts or chooses', () => {
+    const screen = startScreen('viewOnly', 'table');
+    assert.equal(nextScreen(screen, { type: 'editAttempted' }), screen);
+    assert.equal(nextScreen(screen, { type: 'mode', mode: 'edit' }), screen);
+    assert.equal(nextScreen(screen, { type: 'mode', mode: 'view' }), screen);
+    assert.equal(offerShown(screen), false);
+    assert.equal(offerShown(nextScreen(startScreen('view', 'table'), { type: 'editAttempted' })), true);
+  });
 
   it('presses one mode and one page, the ones that are shown', () => {
     const page = openPage();
