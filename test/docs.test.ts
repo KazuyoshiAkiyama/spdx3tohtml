@@ -60,6 +60,13 @@ describe('documents', () => {
   });
 });
 
+describe('README', () => {
+  it('states why spdx3tohtml exists, before the first section', () => {
+    const introduction = read('README.md').split(/^## /m)[0] ?? '';
+    assert.match(introduction, /including people who are not engineers, share one view/, 'keep the motivation in the introduction of README.md');
+  });
+});
+
 describe('verify skill', () => {
   it('names only paths of the repository that exist', () => {
     const missing = VERIFY_DOCS.flatMap((doc) =>

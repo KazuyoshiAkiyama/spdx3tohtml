@@ -7,6 +7,8 @@
 
 spdx3tohtml turns an SPDX 3 JSON-LD document into one self-contained HTML file. Anyone who receives the file opens it in a browser and reads the SBOM as a table and as a graph, edits it, and saves it again. The file needs no server, no installation, and no network connection.
 
+spdx3tohtml exists so that the different people who work with an SBOM, including people who are not engineers, share one view of it.
+
 Try the [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/).
 
 ## Install
