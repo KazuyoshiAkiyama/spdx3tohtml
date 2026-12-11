@@ -17,7 +17,7 @@ Without an input file the command reads standard input.
 | Option | What it does | Default |
 | --- | --- | --- |
 | `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory. `spdx3tohtml.html` for standard input. |
-| `-t, --title <text>` | Title of the page, in the browser tab and in the header. | `spdx3tohtml` |
+| `-t, --title <text>` | Title of the page, in the browser tab and in the header. | The name of the input file, without its `.json` or `.jsonld` suffix; `spdx3tohtml` for standard input |
 | `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
 | `--icon <file>` | Favicon and header image: `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico`. The image is embedded in the HTML at its full size. | No icon |
 | `--theme <name>` | Colors of the page, one of [the themes](themes.md). The page cannot switch the theme later. | `default` |

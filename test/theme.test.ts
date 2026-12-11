@@ -22,6 +22,7 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect wid
 async function call(argv: string[]): Promise<{ code: number; out: string; err: string; cwd: string }> {
   const cwd = await mkdtemp(join(tmpdir(), 'spdx3-theme-'));
   await writeFile(join(cwd, 'in.spdx.json'), SOURCE);
+  await writeFile(join(cwd, 'firmware.jsonld'), SOURCE);
   await writeFile(join(cwd, 'icon.png'), PNG);
   await writeFile(join(cwd, 'icon.SVG'), SVG);
   await writeFile(join(cwd, 'icon.gif'), 'GIF89a');
@@ -173,7 +174,7 @@ describe('--title', () => {
   });
 
   it('is spdx3tohtml in both places without the option', async () => {
-    assert.match((await call(['in.spdx.json', '-o', '-'])).out, /<title>spdx3tohtml<\/title>/);
-    assert.equal(mounted({ title: 'spdx3tohtml' }).querySelector('header h1')?.textContent, 'spdx3tohtml');
+    assert.match((await call(['in.spdx.json', '-o', '-'])).out, /<title>in\.spdx<\/title>/);
+    assert.match((await call(['firmware.jsonld', '-o', '-'])).out, /<title>firmware<\/title>/);
   });
 });

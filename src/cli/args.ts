@@ -18,7 +18,7 @@ export type ParsedCli =
     kind: 'convert';
     input: string | null;
     output: string | null;
-    title: string;
+    title: string | null;
     lang: Lang;
     icon: string | null;
     theme: ThemeName;
@@ -31,7 +31,7 @@ export function parseCli(argv: string[]): ParsedCli {
   let parsed: {
     values: {
       output?: string;
-      title: string;
+      title?: string;
       lang: string;
       icon?: string;
       theme: string;
@@ -49,7 +49,7 @@ export function parseCli(argv: string[]): ParsedCli {
       strict: true,
       options: {
         output: { type: 'string', short: 'o' },
-        title: { type: 'string', short: 't', default: DEFAULT_TITLE },
+        title: { type: 'string', short: 't' },
         lang: { type: 'string', default: 'en' },
         icon: { type: 'string' },
         theme: { type: 'string', default: 'default' },
@@ -84,7 +84,7 @@ export function parseCli(argv: string[]): ParsedCli {
     kind: 'convert',
     input: parsed.positionals[0] ?? null,
     output: parsed.values.output ?? null,
-    title: parsed.values.title,
+    title: parsed.values.title ?? null,
     lang,
     icon: parsed.values.icon ?? null,
     theme,
@@ -142,4 +142,12 @@ function parsePort(value: string): number | null {
   const port = Number(value);
   if (port > 65535) return null;
   return port;
+}
+
+export function defaultTitle(input: string | null): string {
+  if (input === null) return DEFAULT_TITLE;
+  const base = basename(input);
+  if (base.endsWith('.jsonld')) return base.slice(0, -'.jsonld'.length);
+  if (base.endsWith('.json')) return base.slice(0, -'.json'.length);
+  return base;
 }

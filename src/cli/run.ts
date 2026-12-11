@@ -2,7 +2,7 @@ import { readFile, realpath, writeFile } from 'node:fs/promises';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
-import { outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
+import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
@@ -13,7 +13,7 @@ export const HELP = `Usage: spdx3tohtml [input file] [options]
 
 Options:
   -o, --output <path>   Output path. - writes to stdout. The default replaces a .json or .jsonld suffix with .html in the current directory. Standard input writes spdx3tohtml.html
-  -t, --title <text>    HTML title. The default is spdx3tohtml
+  -t, --title <text>    HTML title. The default is the name of the input file without its .json or .jsonld suffix. Standard input uses spdx3tohtml
       --lang <ja|en>    Initial language of the page. The default is en
       --icon <file>     Image for the favicon and the header: png, svg, jpg or ico
       --theme <name>    Colors of the page. The default is default. One of:
@@ -90,7 +90,7 @@ export async function run(
     }
   }
   const html = renderPage({
-    title: parsed.title,
+    title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
     documentJson: serializeDocument(document),
