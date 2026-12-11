@@ -69,8 +69,8 @@ function mounted(parts: { title: string; icon?: string }): HTMLElement {
 }
 
 describe('--theme', () => {
-  it('lists the seventeen themes, with the default first', () => {
-    assert.deepEqual(THEME_NAMES, ['default', 'solarized-light', 'solarized-dark', 'monokai', 'gruvbox-dark', 'gruvbox-light', 'dracula', 'nord', 'one-dark', 'catppuccin-mocha', 'tokyo-night', 'github-light', 'cobalt2', 'night-owl', 'ultramarine', 'crimson', 'viridian']);
+  it('lists the eighteen themes, with the default first', () => {
+    assert.deepEqual(THEME_NAMES, ['default', 'solarized-light', 'solarized-dark', 'monokai', 'gruvbox-dark', 'gruvbox-light', 'dracula', 'nord', 'one-dark', 'catppuccin-mocha', 'tokyo-night', 'github-light', 'cobalt2', 'night-owl', 'ultramarine', 'rose-pine', 'rose-pine-dawn', 'everforest']);
   });
 
   it('writes a page with each theme, and with that theme alone', async () => {

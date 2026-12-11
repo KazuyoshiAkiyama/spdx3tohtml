@@ -89,15 +89,20 @@ const PALETTES = {
     scheme: 'dark', bg: '#02082e', panel: '#061a6b', ink: '#f4f6ff', muted: '#a9b6e8', line: '#2a3f9e', accent: '#35e08a', accentInk: '#02120a',
     red: '#ff5a5a', orange: '#ff9f43', yellow: '#ffd23f', green: '#35e08a', cyan: '#4dd8e6', blue: '#5a8cff', purple: '#b78cff', pink: '#ff7ac3',
   },
-  'crimson': {
-    summary: 'An original palette of spdx3tohtml: white on a saturated crimson.',
-    scheme: 'dark', bg: '#2b020a', panel: '#66071a', ink: '#fff4f6', muted: '#e8a9b6', line: '#9e2a44', accent: '#ffd23f', accentInk: '#1a0d02',
-    red: '#ff2a2a', orange: '#ff9f43', yellow: '#ffd23f', green: '#35e08a', cyan: '#4dd8e6', blue: '#5a8cff', purple: '#b78cff', pink: '#ff7ac3',
+  'rose-pine': {
+    summary: 'Rosé Pine: soft rose and iris on a deep purple-black.',
+    scheme: 'dark', bg: '#191724', panel: '#1f1d2e', ink: '#e0def4', muted: '#908caa', line: '#403d52', accent: '#eb6f92', accentInk: '#191724',
+    red: '#eb6f92', orange: '#ea9a97', yellow: '#f6c177', green: '#5cb894', cyan: '#9ccfd8', blue: '#31748f', purple: '#c4a7e7', pink: '#ebbcba',
   },
-  'viridian': {
-    summary: 'An original palette of spdx3tohtml: white on a saturated viridian green.',
-    scheme: 'dark', bg: '#02231c', panel: '#046a4a', ink: '#f2fff8', muted: '#a9e8c8', line: '#1e9e72', accent: '#ffd23f', accentInk: '#1a0d02',
-    red: '#ff5a5a', orange: '#ff9f43', yellow: '#ffd23f', green: '#35e08a', cyan: '#4dd8e6', blue: '#5a8cff', purple: '#b78cff', pink: '#ff7ac3',
+  'rose-pine-dawn': {
+    summary: 'Rosé Pine Dawn: rose and iris on a pale cream.',
+    scheme: 'light', bg: '#faf4ed', panel: '#fffaf3', ink: '#464261', muted: '#797593', line: '#dfdad9', accent: '#b4637a', accentInk: '#fffaf3',
+    red: '#93334f', orange: '#d7827e', yellow: '#ea9d34', green: '#5f8f5a', cyan: '#56949f', blue: '#286983', purple: '#907aa9', pink: '#c97b9a',
+  },
+  'everforest': {
+    summary: 'Everforest by sainnhe: warm green and beige on a dark forest ground.',
+    scheme: 'dark', bg: '#2d353b', panel: '#343f44', ink: '#e0d4b8', muted: '#9da9a0', line: '#4f5b58', accent: '#a7c080', accentInk: '#2d353b',
+    red: '#e67e80', orange: '#e08a4c', yellow: '#dbbc7f', green: '#a7c080', cyan: '#83c092', blue: '#7fbbb3', purple: '#d699b6', pink: '#f2b8c6',
   },
 } as const satisfies Record<string, Palette>;
 

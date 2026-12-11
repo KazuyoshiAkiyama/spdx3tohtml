@@ -25,7 +25,8 @@ A theme sets the colors of the page, the table headings, the validation messages
 | `cobalt2` | Dark | ![cobalt2](images/themes/cobalt2.png) |
 | `night-owl` | Dark | ![night-owl](images/themes/night-owl.png) |
 | `ultramarine` | Dark | ![ultramarine](images/themes/ultramarine.png) |
-| `crimson` | Dark | ![crimson](images/themes/crimson.png) |
-| `viridian` | Dark | ![viridian](images/themes/viridian.png) |
+| `rose-pine` | Dark | ![rose-pine](images/themes/rose-pine.png) |
+| `rose-pine-dawn` | Light | ![rose-pine-dawn](images/themes/rose-pine-dawn.png) |
+| `everforest` | Dark | ![everforest](images/themes/everforest.png) |
 
 The sources and licenses of the color schemes are in [THIRD-PARTY.md](../THIRD-PARTY.md).

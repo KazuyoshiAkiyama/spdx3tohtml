@@ -17,5 +17,7 @@ A theme uses the published color values of its scheme. It contains no code, styl
 | GitHub light | Copyright (c) 2018 GitHub Inc. | MIT | <https://github.com/primer/primitives> |
 | Cobalt2 | Wes Bos | MIT | <https://github.com/wesbos/cobalt2-vscode> |
 | Night Owl | Copyright (c) 2018 Sarah Drasner | MIT | <https://github.com/sdras/night-owl-vscode-theme> |
+| Rosé Pine | Rosé Pine authors | MIT | <https://github.com/rose-pine/palette> |
+| Everforest | Copyright (c) 2019 sainnhe | MIT | <https://github.com/sainnhe/everforest> |
 
 The full text of each license is in the linked project.
