@@ -336,6 +336,28 @@ describe('parseCli', () => {
   });
 });
 
+describe('parseCli --view', () => {
+  it('shows both views unless --view says otherwise', () => {
+    for (const view of ['both', 'table', 'graph'] as const) {
+      const parsed = parseCli(['doc.json', '--view', view]);
+      assert.equal(parsed.kind === 'convert' && parsed.view, view);
+    }
+    const fallback = parseCli(['doc.json']);
+    assert.equal(fallback.kind === 'convert' && fallback.view, 'both');
+  });
+
+  it('rejects a --view value other than both, table and graph', () => {
+    assert.deepEqual(parseCli(['doc.json', '--view', 'tree']), { kind: 'error', message: 'Invalid view. Use both, table or graph.' });
+    assert.equal(parseCli(['doc.json', '--view']).kind, 'error');
+  });
+
+  it('combines with --edit', () => {
+    const parsed = parseCli(['doc.json', '--view', 'table', '--edit', 'off']);
+    assert.equal(parsed.kind === 'convert' && parsed.view, 'table');
+    assert.equal(parsed.kind === 'convert' && parsed.edit, false);
+  });
+});
+
 describe('--edit off', () => {
   const payload = JSON.stringify({
     '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

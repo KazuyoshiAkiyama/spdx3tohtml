@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { basename, isAbsolute, join } from 'node:path';
+import type { Views } from '../app/screen.ts';
 import type { Lang } from '../html/page.ts';
 import { isThemeName, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 
@@ -23,6 +24,7 @@ export type ParsedCli =
     icon: string | null;
     theme: ThemeName;
     edit: boolean;
+    view: Views;
     serve: boolean;
     port: number;
   };
@@ -37,6 +39,7 @@ export function parseCli(argv: string[]): ParsedCli {
       icon?: string;
       theme: string;
       edit: string;
+      view: string;
       serve: boolean;
       port: string;
       help: boolean;
@@ -56,6 +59,7 @@ export function parseCli(argv: string[]): ParsedCli {
         icon: { type: 'string' },
         theme: { type: 'string', default: 'default' },
         edit: { type: 'string', default: 'on' },
+        view: { type: 'string', default: 'both' },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -75,6 +79,8 @@ export function parseCli(argv: string[]): ParsedCli {
   if (!isThemeName(theme)) return { kind: 'error', message: `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}` };
   const edit = parsed.values.edit;
   if (edit !== 'on' && edit !== 'off') return { kind: 'error', message: 'Invalid edit mode. Use on or off.' };
+  const view = parsed.values.view;
+  if (view !== 'both' && view !== 'table' && view !== 'graph') return { kind: 'error', message: 'Invalid view. Use both, table or graph.' };
   if (parsed.positionals.length > 1) {
     return { kind: 'error', message: 'Specify only one input file' };
   }
@@ -94,6 +100,7 @@ export function parseCli(argv: string[]): ParsedCli {
     icon: parsed.values.icon ?? null,
     theme,
     edit: edit === 'on',
+    view,
     serve: parsed.values.serve,
     port,
   };

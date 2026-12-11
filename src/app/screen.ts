@@ -13,6 +13,8 @@ export interface Screen {
   readonly menu: 'open' | 'closed';
 }
 
+export type Views = 'both' | PageName;
+
 export type Card = 'none' | 'element' | 'outside';
 
 export type ScreenEvent =
