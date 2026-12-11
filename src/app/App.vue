@@ -7,7 +7,7 @@ import { text, type CopyKey } from './i18n.ts';
 import { ICON } from './icons.ts';
 import Island from './Island.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
-import { offerShown, panelShown, type Screen } from './screen.ts';
+import { offerShown, panelShown, type Screen, type Views } from './screen.ts';
 import { familyColor } from './theme.ts';
 import { TAB_LABEL } from './table-page.ts';
 import type { GraphHosts, ShellBus, ShellHandle, ShellPatch, TableHosts } from './shell.ts';
@@ -26,6 +26,8 @@ const screen = shallowRef<Screen>(props.initialScreen);
 const viewOnly = computed(() => screen.value.mode.kind === 'viewOnly');
 const mode = computed(() => (screen.value.mode.kind === 'edit' ? 'edit' : 'view'));
 const page = computed(() => screen.value.page.kind);
+const views = computed(() => screen.value.views);
+const showsGraph = computed(() => views.value !== 'table');
 // The render of this component. Calling it draws a change at once, where
 // the queue of Vue would draw it after the caller has measured the page.
 const instance = getCurrentInstance();
@@ -56,6 +58,7 @@ interface MenuEntry {
   copy: CopyKey;
   tab?: TabId;
   edit?: boolean;
+  views?: readonly Views[];
   act(): void;
 }
 
@@ -64,8 +67,8 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
     id: 'pages',
     copy: 'menuPages',
     entries: [
-      { role: 'menu-page-table', copy: 'pageTable', act: () => props.bus.page('table') },
-      { role: 'menu-page-graph', copy: 'pageGraph', act: () => props.bus.page('graph') },
+      { role: 'menu-page-table', copy: 'pageTable', views: ['both'], act: () => props.bus.page('table') },
+      { role: 'menu-page-graph', copy: 'pageGraph', views: ['both'], act: () => props.bus.page('graph') },
     ],
   },
   {
@@ -93,7 +96,9 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
   },
 ];
 
-const visibleGroups = computed(() => menuGroups.map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value)) })));
+const visibleGroups = computed(() => menuGroups
+  .map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value) && (entry.views?.includes(views.value) ?? true)) }))
+  .filter((group) => group.entries.length > 0));
 const saveAsHint = computed<CopyKey>(() => (viewOnly.value ? 'saveAsHintViewOnly' : 'saveAsHint'));
 const shortcutsBody = computed<CopyKey>(() => (viewOnly.value ? 'shortcutsBodyViewOnly' : 'shortcutsBody'));
 
@@ -252,7 +257,7 @@ onMounted(() => {
     <header id="toolbar">
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1><img v-if="props.icon" class="app-icon" data-role="app-icon" :src="props.icon" alt=""><span data-role="app-title">{{ props.title || t('product') }}</span></h1>
-      <div class="view-switch" data-role="pages">
+      <div v-if="views === 'both'" class="view-switch" data-role="pages">
         <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.bus.page('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
         <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.bus.page('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
       </div>
@@ -283,7 +288,7 @@ onMounted(() => {
       <section class="menu-settings" data-role="menu-settings">
         <h2 data-copy="menuSettings">{{ t('menuSettings') }}</h2>
         <Island ref="typeIsland" class="type-host" />
-        <select data-role="layout" :aria-label="t('layout')" @change="onLayout">
+        <select v-if="showsGraph" data-role="layout" :aria-label="t('layout')" @change="onLayout">
           <option data-label="layoutHierarchy" value="dagre" :selected="layout === 'dagre'">{{ t('layoutHierarchy') }}</option>
           <option data-label="layoutRadial" value="concentric" :selected="layout === 'concentric'">{{ t('layoutRadial') }}</option>
         </select>
@@ -291,7 +296,7 @@ onMounted(() => {
           <button type="button" data-lang="en" :aria-pressed="lang === 'en' ? 'true' : 'false'" @click="props.bus.lang('en')">{{ t('english') }}</button>
           <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
         </div>
-        <label class="check">
+        <label v-if="showsGraph" class="check">
           <input data-role="side-toggle" type="checkbox" :checked.prop="screen.panel.pinned" @change="onSide">
           <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
         </label>
@@ -301,7 +306,7 @@ onMounted(() => {
     </div>
     </div>
     <div id="workspace">
-      <section id="graph-pane" :hidden="page !== 'graph'">
+      <section v-if="showsGraph" id="graph-pane" :hidden="page !== 'graph'">
         <div class="graph-toolbar">
           <p data-role="counts">{{ counts }}</p>
           <button type="button" class="action" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ t('back') }}</button>
@@ -358,7 +363,7 @@ onMounted(() => {
         </div>
         <div class="side-links">
           <button type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
-          <button type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
+          <button v-if="showsGraph" type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
         </div>
         <Island ref="inspectorIsland" id="inspector" />
         <Island ref="validationIsland" id="validation" />

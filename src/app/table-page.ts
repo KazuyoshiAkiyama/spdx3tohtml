@@ -111,10 +111,10 @@ export interface TablePageHandlers {
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
   search(query: string): void;
-  packageGraph(index: number): void;
+  packageGraph?(index: number): void;
   scope(index: number): void;
   clearScope(): void;
-  showInGraph(index: number): void;
+  showInGraph?(index: number): void;
   canEdit(): boolean;
   edit(source: CellSource, value: CellValue): void;
   inspect(source: CellSource): void;
@@ -245,11 +245,13 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       menu.append(entry);
     };
     if (model.tab === 'packages') {
-      item('menu-package-graph', 'menuPackageGraph', handlers.packageGraph);
+      const { packageGraph } = handlers;
+      if (packageGraph) item('menu-package-graph', 'menuPackageGraph', packageGraph);
       item('menu-scope', 'menuScope', handlers.scope);
     }
     item('menu-details', 'details', handlers.select);
-    if (model.tab !== 'packages') item('menu-show-graph', 'showInGraph', handlers.showInGraph);
+    const { showInGraph } = handlers;
+    if (model.tab !== 'packages' && showInGraph) item('menu-show-graph', 'showInGraph', showInGraph);
     const focused = owner.activeElement;
     float(menu, focused);
     menu.querySelector('button')?.focus();
@@ -601,10 +603,11 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       cell(row, column) {
         if (!isColumn(tab, column)) return owner.createTextNode('');
         const cell = row.cells[column];
+        const { packageGraph } = handlers;
         return drawCell(owner, cell, {
           lang: model?.lang ?? 'en',
           chip: handlers.select,
-          jump: () => handlers.packageGraph(row.index),
+          ...(packageGraph ? { jump: () => packageGraph(row.index) } : {}),
           overflow() {
             if (cell?.kind === 'overflow') openPopup(row, column, cell);
           },

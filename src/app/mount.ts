@@ -1156,12 +1156,16 @@ export function mount(options: MountOptions): Mounted {
       attempt() {
         allowEdit();
       },
-      drill() {
-        if (state.selected === null) return;
-        drillInto(state.selected);
-        if (screen.page.kind !== 'graph') goPage('graph');
-      },
-      expand,
+      ...(shell.graph ? {
+        graph: {
+          drill() {
+            if (state.selected === null) return;
+            drillInto(state.selected);
+            if (screen.page.kind !== 'graph') goPage('graph');
+          },
+          expand,
+        },
+      } : {}),
       select(index) {
         select(index);
         render();
@@ -1221,16 +1225,18 @@ export function mount(options: MountOptions): Mounted {
         state.tableSearch = { ...state.tableSearch, [screen.tab]: query };
         render();
       },
-      packageGraph: openPackageGraph,
+      ...(api.graph ? { packageGraph: openPackageGraph } : {}),
       scope(index) {
         setScope(index);
         render();
       },
       clearScope,
-      showInGraph(index) {
-        select(index);
-        showInGraph();
-      },
+      ...(api.graph ? {
+        showInGraph(index: number) {
+          select(index);
+          showInGraph();
+        },
+      } : {}),
       canEdit: allowEdit,
       edit(source, value) {
         if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return;
@@ -1479,8 +1485,10 @@ interface InspectorHandlers {
   removeKey(key: string): void;
   removeObject(): void;
   attempt(): void;
-  drill(): void;
-  expand(index: number, link: ExpansionLink | null): void;
+  graph?: {
+    drill(): void;
+    expand(index: number, link: ExpansionLink | null): void;
+  };
   select(index: number): void;
 }
 
@@ -1972,12 +1980,15 @@ function renderInspector(
   }
   const licenses = licenseNotes(doc, index);
   if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));
-  const drill = button(owner, text(lang, 'drillDown'), 'action');
-  drill.dataset['role'] = 'drill-down';
-  drill.addEventListener('click', () => handlers.drill());
-  const actions = el(owner, 'div', { className: 'inspector-actions' });
-  actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => handlers.expand(index, link)), drill);
-  section.append(actions);
+  const onGraph = handlers.graph;
+  if (onGraph) {
+    const drill = button(owner, text(lang, 'drillDown'), 'action');
+    drill.dataset['role'] = 'drill-down';
+    drill.addEventListener('click', () => onGraph.drill());
+    const actions = el(owner, 'div', { className: 'inspector-actions' });
+    actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => onGraph.expand(index, link)), drill);
+    section.append(actions);
+  }
   const warning = referenceWarning(doc, index, lang);
   if (warning !== '') {
     const note = el(owner, 'p', { text: warning, className: 'warn' });

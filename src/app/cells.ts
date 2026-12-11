@@ -5,7 +5,7 @@ import { text } from './i18n.ts';
 export interface CellActions {
   lang: Lang;
   chip(index: number): void;
-  jump(): void;
+  jump?(): void;
   overflow(): void;
 }
 
@@ -41,8 +41,16 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       return node;
     }
     case 'jump': {
+      const jump = actions.jump;
+      if (!jump) {
+        node.className = 'cell-text';
+        node.textContent = cell.text;
+        if (cell.identifier) showEnd(node);
+        node.title = cell.text;
+        return node;
+      }
       node.className = 'cell-jump';
-      const link = control(owner, 'package-graph', cell.text, actions.jump, onLinkText);
+      const link = control(owner, 'package-graph', cell.text, jump, onLinkText);
       if (cell.identifier) showEnd(link);
       link.title = cell.text;
       node.append(link);
