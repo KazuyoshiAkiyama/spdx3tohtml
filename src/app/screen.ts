@@ -1,9 +1,11 @@
 import type { TabId } from '../model/tables.ts';
 import type { InteractionMode, PageName } from './shell.ts';
 
-export interface Screen {
+type TablePage = { readonly kind: 'table' };
+type GraphPage = { readonly kind: 'graph'; readonly card: Card };
+
+interface ScreenBase {
   readonly mode: { readonly kind: 'view'; readonly offer: boolean } | { readonly kind: 'edit' } | { readonly kind: 'viewOnly' };
-  readonly page: { readonly kind: 'table' } | { readonly kind: 'graph'; readonly card: Card };
   readonly tab: TabId;
   readonly panel: {
     readonly pinned: boolean;
@@ -14,6 +16,11 @@ export interface Screen {
 }
 
 export type Views = 'both' | PageName;
+
+export type Screen = ScreenBase & (
+  | { readonly views: 'both'; readonly page: TablePage | GraphPage }
+  | { readonly views: 'table'; readonly page: TablePage }
+  | { readonly views: 'graph'; readonly page: GraphPage });
 
 export type Card = 'none' | 'element' | 'outside';
 
@@ -31,15 +38,17 @@ export type ScreenEvent =
   | { readonly type: 'headerFolded'; readonly folded: boolean }
   | { readonly type: 'menu'; readonly open: boolean };
 
-export function startScreen(mode: InteractionMode | 'viewOnly', page: PageName): Screen {
-  return {
+export function startScreen(mode: InteractionMode | 'viewOnly', page: PageName, views: Views = 'both'): Screen {
+  const base: ScreenBase = {
     mode: mode === 'viewOnly' ? { kind: 'viewOnly' } : mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
-    page: page === 'graph' ? { kind: 'graph', card: 'none' } : { kind: 'table' },
     tab: 'packages',
     panel: { pinned: false, folded: false },
     header: 'open',
     menu: 'closed',
   };
+  if (views === 'table') return { ...base, views, page: { kind: 'table' } };
+  if (views === 'graph') return { ...base, views, page: { kind: 'graph', card: 'none' } };
+  return { ...base, views, page: page === 'graph' ? { kind: 'graph', card: 'none' } : { kind: 'table' } };
 }
 
 export function panelShown(screen: Screen): boolean {
@@ -76,14 +85,14 @@ function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttem
       if (settled.mode.kind === event.mode) return settled;
       return { ...settled, mode: event.mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false } };
     case 'page':
-      if (settled.page.kind === event.page) return settled;
+      if (settled.views !== 'both' || settled.page.kind === event.page) return settled;
       if (event.page === 'table') return { ...settled, page: { kind: 'table' } };
       return { ...settled, page: { kind: 'graph', card: event.card } };
     case 'tab':
+      if (settled.views === 'graph') return settled;
       return settled.tab === event.tab ? settled : { ...settled, tab: event.tab };
     case 'card':
-      if (settled.page.kind !== 'graph' || settled.page.card === event.card) return settled;
-      return { ...settled, page: { kind: 'graph', card: event.card } };
+      return withCard(settled, event.card);
     case 'panelPinned':
       return withPanel(settled, event.pinned, event.pinned ? false : settled.panel.folded);
     case 'panelFolded':
@@ -108,4 +117,10 @@ function withPanel(screen: Screen, pinned: boolean, folded: boolean): Screen {
 
 function panelCoversGraph(screen: Screen): boolean {
   return (screen.panel.pinned || screen.mode.kind === 'edit') && !screen.panel.folded;
+}
+
+function withCard(screen: Screen, card: Card): Screen {
+  if (screen.page.kind !== 'graph' || screen.page.card === card) return screen;
+  if (screen.views === 'graph') return { ...screen, page: { kind: 'graph', card } };
+  return { ...screen, views: 'both', page: { kind: 'graph', card } };
 }
