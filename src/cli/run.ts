@@ -19,6 +19,8 @@ Options:
       --theme <name>    Colors of the page. The default is default. One of:
 ${themeLines()}
       --edit <on|off>   off writes a page without Edit mode, which can read and save the document, not change it. The default is on
+      --view <both|table|graph>
+                        table writes a page with the tables only, graph a page with the graph only. The default is both
       --serve           Keep serving the HTML on 127.0.0.1 only
   -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
   -h, --help            Show usage and exit
@@ -98,6 +100,7 @@ export async function run(
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),
     ...(parsed.edit ? {} : { edit: false }),
+    ...(parsed.view === 'both' ? {} : { view: parsed.view }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {

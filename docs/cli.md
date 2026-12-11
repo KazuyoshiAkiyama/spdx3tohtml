@@ -22,6 +22,7 @@ Without an input file the command reads standard input.
 | `--icon <file>` | Favicon and header image: `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico`. The image is embedded in the HTML at its full size. | No icon |
 | `--theme <name>` | Colors of the page, one of [the themes](themes.md). The page cannot switch the theme later. | `default` |
 | `--edit <on\|off>` | `off` writes a page that has no Edit mode. See [Write a page without Edit mode](#write-a-page-without-edit-mode). | `on` |
+| `--view <both\|table\|graph>` | `table` writes a page with the tables only, and `graph` a page with the graph only. | `both` |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
 | `-h, --help` | Print usage and exit. | |

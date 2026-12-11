@@ -392,6 +392,54 @@ describe('--edit off', () => {
   });
 });
 
+describe('--view', () => {
+  const payload = JSON.stringify({
+    '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+    '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }],
+  });
+
+  async function convert(args: string[]): Promise<string> {
+    const io = streams();
+    assert.equal(await run([...args, '-o', '-'], {
+      stdin: [payload],
+      stdout: io.stdout,
+      stderr: io.stderr,
+      cwd: tmpdir(),
+      stdinIsTTY: false,
+    }, assets), 0);
+    return io.out();
+  }
+
+  it('marks the app element only for table and graph', async () => {
+    const plain = await convert([]);
+    assert.equal(await convert(['--view', 'both']), plain);
+    assert.equal(plain.includes('data-view'), false);
+    for (const view of ['table', 'graph']) {
+      const marked = await convert(['--view', view]);
+      assert.match(marked, new RegExp(`<div id="app" data-view="${view}"></div>`));
+      assert.equal(marked.replace(` data-view="${view}"`, ''), plain);
+    }
+  });
+
+  it('marks the app element with --edit off and --view together', async () => {
+    assert.match(await convert(['--edit', 'off', '--view', 'table']), /<div id="app" data-edit="off" data-view="table"><\/div>/);
+  });
+
+  it('rejects an invalid --view with exit 1 and no page', async () => {
+    const io = streams();
+    const code = await run(['--view', 'tree', '-o', '-'], { stdin: [payload], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, assets);
+    assert.equal(code, 1);
+    assert.equal(io.out(), '');
+    assert.match(io.err(), /Invalid view\. Use both, table or graph\./);
+  });
+
+  it('lists --view in the usage', async () => {
+    const io = streams();
+    await run(['--help'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: true }, assets);
+    assert.match(io.out(), /--view <both\|table\|graph>/);
+  });
+});
+
 describe('run warnings', () => {
   async function convert(input: Uint8Array | string): Promise<{ code: number; out: string; err: string }> {
     const io = streams();

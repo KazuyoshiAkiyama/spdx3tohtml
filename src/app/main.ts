@@ -9,6 +9,8 @@ const root = document.getElementById('app');
 const data = document.getElementById('spdx-data')?.textContent ?? '';
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
+const viewAttribute = root?.getAttribute('data-view');
+const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
 if (root) {
@@ -17,7 +19,7 @@ if (root) {
     mount({
       root,
       document: parseDocument(data),
-      parts: { title: document.title, css, js, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}) },
+      parts: { title: document.title, css, js, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}) },
       lang,
       attachGraph: attachSigma,
     });
