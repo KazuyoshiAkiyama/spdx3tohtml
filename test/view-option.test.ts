@@ -26,6 +26,9 @@ const PAGE_SWITCHES = [
   'button[data-role="menu-page-table"]',
   'button[data-role="menu-page-graph"]',
   '[data-group="pages"]',
+  '.side-links',
+  'button[data-role="show-table"]',
+  'button[data-role="show-graph"]',
 ];
 
 const GRAPH_ENTRY_POINTS = [
@@ -42,7 +45,6 @@ const GRAPH_ENTRY_POINTS = [
   '.depth-host',
   'select[data-role="layout"]',
   'input[data-role="side-toggle"]',
-  'button[data-role="show-graph"]',
   'button[data-role="drill-down"]',
   'button[data-role="package-graph"]',
   'button[data-role="menu-package-graph"]',
@@ -56,7 +58,6 @@ const TABLE_ENTRY_POINTS = [
   'button[data-role="tab"]',
   '#table-wrap',
   '.table-host',
-  'button[data-role="show-table"]',
   'button[data-role="popup-table"]',
 ];
 
@@ -249,7 +250,6 @@ describe('a page written with --view table', () => {
   it('keeps the table and the way to its panel, and edits a cell with --edit on', () => {
     const page = open({ view: 'table', mode: 'edit' });
     assert.notEqual(page.root.querySelector('#table-wrap'), null);
-    assert.notEqual(page.root.querySelector('button[data-role="show-table"]'), null);
     assert.notEqual(page.root.querySelector('button[data-role="menu-open-element"]'), null);
     for (const step of ['click', 'click', 'dblclick']) page.fire(page.cell('pkg', 'version'), step);
     const input = page.find<HTMLInputElement>('input[data-role="cell-editor"]');
@@ -302,7 +302,7 @@ describe('a page written with --view graph', () => {
 
   it('keeps the layout select and the side toggle', () => {
     const page = open({ view: 'graph' });
-    for (const selector of ['select[data-role="layout"]', 'input[data-role="side-toggle"]', '[data-role="zoom"]', '[data-role="legend"]', 'button[data-role="show-graph"]']) {
+    for (const selector of ['select[data-role="layout"]', 'input[data-role="side-toggle"]', '[data-role="zoom"]', '[data-role="legend"]']) {
       assert.notEqual(page.root.querySelector(selector), null, selector);
     }
   });

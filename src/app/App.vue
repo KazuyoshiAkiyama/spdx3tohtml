@@ -362,9 +362,9 @@ onMounted(() => {
           <button type="button" class="tool" data-role="side-collapse" aria-controls="side" :aria-expanded="collapsed ? 'false' : 'true'" @click="props.bus.collapse(!collapsed)" :title="t(collapsed ? 'expandPanel' : 'collapsePanel')" :aria-label="t(collapsed ? 'expandPanel' : 'collapsePanel')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(collapsed ? 'expandPanel' : 'collapsePanel') }}</span></button>
           <span class="side-label" data-role="side-label">{{ sideLabel }}</span>
         </div>
-        <div class="side-links">
-          <button v-if="showsTable" type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
-          <button v-if="showsGraph" type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
+        <div v-if="views === 'both'" class="side-links">
+          <button type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
+          <button type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
         </div>
         <Island ref="inspectorIsland" id="inspector" />
         <Island ref="validationIsland" id="validation" />
