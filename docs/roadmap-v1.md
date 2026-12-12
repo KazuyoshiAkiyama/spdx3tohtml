@@ -302,6 +302,8 @@ Out of scope:
 - Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.8.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
+**Prerequisite.** The work on this part needs a machine with more capacity than the present development machine. The owner chose their home PC. The agent that does the development work operates the home PC over Tailscale and SSH. The agent joins the tailnet and authenticates with an SSH key. The home PC must be awake, and the connection carries only TCP. The owner deferred the setup. The setup must be complete before the work on 0.8.0 starts.
+
 Exit criteria:
 
 - Before any ceiling is set, a baseline is measured on the CI runner and recorded in `docs/decisions.tsv` with the command that reproduces it.
@@ -466,9 +468,10 @@ Release automation:
 35. Can a diff page be edited and saved, and which of the two documents does a save write?
 36. What are the numbers of the two time ceilings, and what margin over the baseline do they keep?
 37. Does a diff page of two 10,000-element documents have its own ceiling?
+38. Which work runs on the home PC? The exit criteria take the baseline and the ceilings from the CI runner, and the owner did not say whether a measurement on the home PC counts.
 
 0.9.0:
 
-38. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.8.0?
-39. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
-40. Does 1.0.0 wait for a period of use after 0.9.0, and how long?
+39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.8.0?
+40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
+41. Does 1.0.0 wait for a period of use after 0.9.0, and how long?
