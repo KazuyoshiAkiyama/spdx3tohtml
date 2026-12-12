@@ -144,3 +144,210 @@ Risks:
 - The matching rule decides whether the feature can be trusted. A rule that is too loose shows a status on the wrong package. A rule that is too strict shows nothing. The rule is an open question and must be decided before the code.
 - How ingested statements are stored decides what Save JSON-LD writes, and that is part of the compatibility promise. This point is an open question too.
 - The table has six tabs modeled on the SPDX 2.3 spreadsheet of spdx/tools-java, by an earlier decision. A seventh tab extends that model. The README and the verify skill name the number of tabs.
+
+### D. Jump from a validation issue to its element
+
+**Goal.** A person who reads a validation issue reaches the element that causes it in one click.
+
+A row of either validation list already selects its object. The selection does not bring the element into view. The table can be on another tab or scrolled elsewhere, and the graph can show another region.
+
+In scope:
+
+- A click on a validation row shows the element on the page that is open: the table moves to the tab and the row of the element, or the graph centers its node.
+- The same behavior for both lists, the JSON Schema list and the model list.
+- An element written inline inside another object. The jump goes to the top-level object that encloses it, as the selection does today.
+
+Out of scope:
+
+- An automatic fix of the issue.
+- A change to what the two lists report.
+
+Exit criteria:
+
+- A Node test proves, for each list, that a row yields the tab and the row of its element.
+- The browser smoke clicks one row of each list on `incomplete-sample` and finds the element inside the viewport.
+- A page written with `--view table` and a page written with `--view graph` both pass the same check in the view that they have.
+
+Risks:
+
+- An issue at the root of the document has no element. The behavior of such a row is an open question.
+- Above the scene budget the graph draws a reduced set of nodes, so the element can be absent from the scene. The jump must add it to the scene or say why it cannot.
+
+### E. Performance and size ceilings
+
+**Goal.** A change that makes the page much larger or slower fails CI instead of reaching a release.
+
+In scope:
+
+- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.5.4, `app.js` is about 1.7 MB.
+- A ceiling on the time that the command takes to generate the HTML for a 10,000-element document.
+- A ceiling on the time from opening that HTML to a usable Packages table.
+- `scripts/gen-large-fixture.mjs` writes the 10,000-element document, so the fixture is generated and not committed.
+
+Out of scope:
+
+- Documents far above 10,000 elements. An earlier measurement found that a page of 53,755 elements did not load in 30 seconds. That size stays outside the promise of 0.6.
+- A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
+
+Exit criteria:
+
+- Before any ceiling is set, a baseline is measured on the CI runner and recorded in `docs/decisions.tsv` with the command that reproduces it.
+- Each ceiling is a number in the repository, and a CI job fails when a measurement passes it.
+- Each measurement states what it timed. A generation time that excludes the write to disk, or a startup time that stops before the first row is drawn, is not accepted.
+
+Risks:
+
+- A shared CI runner varies in speed. A ceiling that is close to the baseline fails at random, and that outcome would undo workstream A. The margin over the baseline is an open question.
+- The size budget and VEX pull in opposite directions. Set the budget after workstream C, from the measured size.
+
+### F. Fuzz and fix
+
+**Goal.** The defects that random input and random use can find are found before 1.0, and none of them returns.
+
+In scope:
+
+- Fuzzing of the command input: truncated JSON, wrong types, cyclic and dangling references, very long strings, and broken OpenVEX files.
+- Fuzzing of the page through the edit property tests of workstream B, with more seeds and longer edit sequences than CI runs.
+- A fix for each defect, with a regression test that holds the input or the seed that found it.
+
+Out of scope:
+
+- New features. A defect that needs a design change gets an issue and a row in `docs/decisions.tsv`, and the owner decides.
+
+Exit criteria:
+
+- Every defect that the period found has a fix and a pinned regression test, or an issue that says why it is deferred.
+- Each failing input joins the broken-input corpus of workstream B.
+- The stop condition of the period is met. The condition itself is an open question.
+
+Risks:
+
+- Fuzzing has no natural end. Without a stop condition this workstream delays the release without limit.
+- A fix late in the period can change saved JSON-LD. Run the round-trip tests of workstream B on every fix.
+
+### G. CONTRIBUTING.md
+
+**Goal.** A contributor, human or agent, learns the rules of the project from one file.
+
+`CONTRIBUTING.md` holds these parts.
+
+- The working method: the pstack flow, the rule that a behavior is verified in the real artifact before it is claimed, and the recording of decisions in `docs/decisions.tsv`.
+- The compatibility policy and the deprecation procedure of this roadmap.
+- How to add a theme. A theme is a palette and nothing else, and it passes the contrast check.
+- How to add support for an SPDX profile.
+- How to add a corpus entry, with the license check for a real SBOM.
+- The [Not doing](#not-doing) list.
+
+Out of scope:
+
+- A rule that a test or a lint can enforce. Such a rule goes into the test or the lint, and `CONTRIBUTING.md` names the check in one line.
+
+Exit criteria:
+
+- `CONTRIBUTING.md` exists and the README links to it.
+- `test/docs.test.ts` checks the links of `CONTRIBUTING.md` as it checks the other documents.
+- Each procedure names the command or the test that proves a contribution followed it.
+
+Risks:
+
+- The file can drift from the checks. Keep procedures short and point to the checks.
+- The compatibility policy would then live in two places, in this roadmap and in `CONTRIBUTING.md`. After 1.0 the policy lives in one document, and the other links to it.
+
+### H. Release automation
+
+**Goal.** A release is one action, and the git tag, the npm package, and the GitHub release never disagree.
+
+In scope:
+
+- A workflow that starts from a version tag, publishes to npm, and creates the GitHub release for the same commit.
+- A generated `CHANGELOG`. The repository has no changelog today.
+- A CI check of the dependencies for known vulnerabilities and for licenses. `.github/workflows/security-audit.yml` already runs `npm audit`. The license check is new and is compared with `THIRD-PARTY.md`.
+- A dry run of the whole workflow that publishes nothing.
+
+Out of scope:
+
+- Automatic version bumps. A person chooses the version number.
+
+Exit criteria:
+
+- The dry run passes from a tag on a test branch and shows the package contents, the changelog entry, and the release notes that a real run would publish.
+- A check fails when the version in `package.json`, the tag, and the changelog entry differ.
+- The license check fails on a dependency whose license `THIRD-PARTY.md` does not list.
+- 0.6.0 is published by the workflow and not by hand.
+
+Risks:
+
+- A publish to npm cannot be undone. The workflow must stop before the publish when any check fails, and the dry run must use the same steps as the real run.
+- The commit messages are the likely source of the changelog. Messages before 0.6 do not all follow one form.
+
+## 1.0: the compatibility declaration
+
+1.0 follows 0.6 after 0.6 has been in use without a defect that breaks a promised item. How long that period lasts is an open question.
+
+1.0 requires these steps.
+
+1. 0.6 is released, and every exit criterion of its workstreams still passes on `main`.
+2. A compatibility audit compares the product with each row of the promise. The audit checks every option, default, and exit code of [docs/cli.md](cli.md) against the contract tests. It checks that the round-trip tests cover every class that the page can edit. It checks that CI runs on Node.js 22.
+3. Each gap that the audit finds is fixed, with a test. A CLI change that the audit requires is made before 1.0, because the promise starts at 1.0.
+4. The compatibility policy and the deprecation procedure are published in the user documentation.
+5. 1.0.0 is released by the workflow of workstream H.
+
+1.0 adds no feature. A feature request that arrives during the audit goes to 1.1.
+
+## Deferred to 1.1
+
+The SBOM diff view is deferred to 1.1 on purpose. It is the first candidate after 1.0 and is not part of 0.6.
+
+## Not doing
+
+| Item | Reason |
+| --- | --- |
+| Conversion from SPDX 2.3 | bomsmith does that job. |
+| CSAF | It waits until demand is visible. |
+| The Functional Safety profile | It waits until SPDX 3.1 is final. |
+| Backward compatibility of the internals of the generated HTML | The HTML is a deliverable and not an edit target. |
+
+## Open questions
+
+The owner has not decided these points. Each one must be decided before the brief of its workstream is written.
+
+Compatibility promise:
+
+1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today.
+2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options?
+3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`.
+4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog.
+5. `docs/decisions.tsv` has five open rows: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0?
+
+VEX:
+
+6. Which rule matches an OpenVEX product to a package? The points to decide are exact or normalized comparison of the package URL, a product without a version, qualifiers and subpaths, and which properties of a package supply its package URL.
+7. How are ingested OpenVEX statements stored? They can become Security profile elements of the document, or they can stay beside the document as data of the page only. The first choice changes what Save JSON-LD writes.
+8. If the statements become elements, does the document count as edited and get a new identity, and does `profileConformance` gain `security`?
+9. What happens to an OpenVEX product that matches no package? Candidates are a row marked as unmatched, a warning on standard error, and a failure.
+10. Are OpenVEX product identifiers other than package URLs used, such as CPE names and hashes? Are subcomponents used?
+11. Which statement wins when two statements give one vulnerability and one package different statuses? The statements can come from two `--vex` files, or from OpenVEX and from the SPDX document.
+12. Which versions of the OpenVEX specification does the command read?
+13. Which Security profile classes and properties can be edited, and which are shown only? The CVSS, EPSS, SSVC, and exploit catalog relationships need an answer.
+14. Which badge does a package show when its statements have different statuses?
+15. Where does the Vulnerabilities tab stand among the tabs? Is it shown when the document has no vulnerability? Do Security profile elements leave the Other tab?
+16. What does `--vex` do with `--view graph`, whose page has no table?
+17. Which exit code does an unreadable or invalid `--vex` file give? Code 2, for wrong input, fits the present table of exit codes.
+
+Checks:
+
+18. On which Node.js versions does CI run? CI runs on Node.js 24 only today, and the promise names Node.js 22.
+19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine?
+20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted?
+21. Which revision of the official SPDX examples is pinned?
+22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency.
+23. What are the numbers of the size budget and of the two time ceilings, and what margin over the baseline do they keep?
+24. Where does a jump from a validation issue go when the issue is at the root of the document? Does the jump also focus the property that the issue names?
+25. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
+
+Release:
+
+26. Which tool generates the changelog, and from which source?
+27. How does the workflow authenticate to npm?
+28. Which tool checks the licenses of the dependencies, and which licenses are accepted?
+29. How long must 0.6 be in use before the audit for 1.0 starts?
