@@ -127,7 +127,7 @@ Out of scope:
 
 - CSAF. See [Not doing](#not-doing).
 - A graph view of VEX. The table comes first, and the graph is not needed.
-- Fetching a VEX document from a URL. `docs/decisions.tsv` records that the page and the command fetch no resource.
+- Fetching a VEX document from a URL. `--vex` takes local files. `docs/decisions.tsv` records that the page fetches no resource.
 - Writing OpenVEX.
 
 Exit criteria:
@@ -153,7 +153,7 @@ A row of either validation list already selects its object. The selection does n
 
 In scope:
 
-- A click on a validation row shows the element on the page that is open: the table moves to the tab and the row of the element, or the graph centers its node.
+- A click on a validation row shows the element on the page that is open. The table moves to the tab and the row of the element, or the graph centers its node.
 - The same behavior for both lists, the JSON Schema list and the model list.
 - An element written inline inside another object. The jump goes to the top-level object that encloses it, as the selection does today.
 
@@ -186,7 +186,7 @@ In scope:
 
 Out of scope:
 
-- Documents far above 10,000 elements. An earlier measurement found that a page of 53,755 elements did not load in 30 seconds. That size stays outside the promise of 0.6.
+- Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.6.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
 Exit criteria:
@@ -198,7 +198,7 @@ Exit criteria:
 Risks:
 
 - A shared CI runner varies in speed. A ceiling that is close to the baseline fails at random, and that outcome would undo workstream A. The margin over the baseline is an open question.
-- The size budget and VEX pull in opposite directions. Set the budget after workstream C, from the measured size.
+- VEX adds code to the bundle. A budget that is set before workstream C would be wrong, so set it afterwards from the measured size.
 
 ### F. Fuzz and fix
 
