@@ -17,5 +17,5 @@ export function noticesJson(): string {
 }
 
 export function defaultConfigText(): string {
-  return readFileSync(join(root, 'config', 'default.yaml'), 'utf8');
+  return readFileSync(join(root, 'docs', 'config-reference.yaml'), 'utf8');
 }

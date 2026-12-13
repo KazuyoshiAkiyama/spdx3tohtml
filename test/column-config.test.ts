@@ -267,7 +267,7 @@ describe('property columns', () => {
 });
 
 describe('--print-default-config', () => {
-  it('prints config/default.yaml and exits 0, without an input', async () => {
+  it('prints the commented reference, which is a configuration, and exits 0, without an input', async () => {
     const stdout = new PassThrough();
     let out = '';
     stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });

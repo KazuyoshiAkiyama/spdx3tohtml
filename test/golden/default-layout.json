@@ -1,0 +1,309 @@
+{
+  "packages": {
+    "pinned": true,
+    "columns": [
+      {
+        "id": "name",
+        "kind": "jump",
+        "level": "required",
+        "width": 200
+      },
+      {
+        "id": "id",
+        "kind": "text",
+        "level": "required",
+        "width": 260,
+        "monospace": true
+      },
+      {
+        "id": "type",
+        "kind": "text",
+        "level": "optional",
+        "width": 220
+      },
+      {
+        "id": "version",
+        "kind": "text",
+        "level": "required",
+        "width": 210
+      },
+      {
+        "id": "supplier",
+        "kind": "chips",
+        "level": "required"
+      },
+      {
+        "id": "originator",
+        "kind": "chips",
+        "level": "recommended"
+      },
+      {
+        "id": "download",
+        "kind": "text",
+        "level": "recommended",
+        "width": 260
+      },
+      {
+        "id": "hashes",
+        "kind": "overflow",
+        "level": "recommended",
+        "width": 190,
+        "monospace": true
+      },
+      {
+        "id": "homePage",
+        "kind": "text",
+        "level": "recommended",
+        "width": 240
+      },
+      {
+        "id": "concluded",
+        "kind": "chips",
+        "level": "required",
+        "width": 200
+      },
+      {
+        "id": "declared",
+        "kind": "chips",
+        "level": "required",
+        "width": 200
+      },
+      {
+        "id": "copyright",
+        "kind": "text",
+        "level": "required",
+        "width": 260
+      },
+      {
+        "id": "purl",
+        "kind": "text",
+        "level": "recommended",
+        "width": 240,
+        "monospace": true
+      },
+      {
+        "id": "cpe",
+        "kind": "text",
+        "width": 240,
+        "monospace": true
+      },
+      {
+        "id": "notice",
+        "kind": "overflow",
+        "width": 260
+      },
+      {
+        "id": "purpose",
+        "kind": "text",
+        "level": "optional",
+        "width": 210
+      },
+      {
+        "id": "files",
+        "kind": "number",
+        "width": 72
+      },
+      {
+        "id": "dependencyCount",
+        "kind": "number",
+        "width": 110
+      },
+      {
+        "id": "dependencies",
+        "kind": "chips",
+        "width": 260
+      }
+    ]
+  },
+  "files": {
+    "pinned": true,
+    "columns": [
+      {
+        "id": "name",
+        "kind": "jump",
+        "level": "required",
+        "width": 200
+      },
+      {
+        "id": "kind",
+        "kind": "text",
+        "width": 90
+      },
+      {
+        "id": "purpose",
+        "kind": "text",
+        "level": "optional",
+        "width": 210
+      },
+      {
+        "id": "package",
+        "kind": "chips"
+      },
+      {
+        "id": "fromFile",
+        "kind": "chips",
+        "level": "optional",
+        "width": 220
+      },
+      {
+        "id": "contentType",
+        "kind": "text",
+        "level": "optional",
+        "width": 130
+      },
+      {
+        "id": "hashes",
+        "kind": "overflow",
+        "level": "optional",
+        "width": 190,
+        "monospace": true
+      },
+      {
+        "id": "concluded",
+        "kind": "chips",
+        "level": "optional",
+        "width": 200
+      },
+      {
+        "id": "declared",
+        "kind": "chips",
+        "level": "optional",
+        "width": 200
+      },
+      {
+        "id": "copyright",
+        "kind": "text",
+        "level": "optional",
+        "width": 260
+      },
+      {
+        "id": "id",
+        "kind": "text",
+        "level": "required",
+        "width": 260,
+        "monospace": true
+      }
+    ]
+  },
+  "licenses": {
+    "pinned": true,
+    "columns": [
+      {
+        "id": "name",
+        "kind": "jump",
+        "width": 200
+      },
+      {
+        "id": "kind",
+        "kind": "text",
+        "width": 90
+      },
+      {
+        "id": "text",
+        "kind": "text",
+        "level": "required",
+        "width": 110
+      },
+      {
+        "id": "usedBy",
+        "kind": "number",
+        "width": 90
+      },
+      {
+        "id": "id",
+        "kind": "text",
+        "level": "required",
+        "width": 260,
+        "monospace": true
+      }
+    ]
+  },
+  "relationships": {
+    "pinned": true,
+    "columns": [
+      {
+        "id": "from",
+        "kind": "chips",
+        "level": "required",
+        "width": 220
+      },
+      {
+        "id": "relationshipType",
+        "kind": "text",
+        "level": "required",
+        "width": 180
+      },
+      {
+        "id": "to",
+        "kind": "chips",
+        "level": "optional",
+        "width": 220
+      },
+      {
+        "id": "scope",
+        "kind": "text",
+        "level": "optional",
+        "width": 100
+      },
+      {
+        "id": "class",
+        "kind": "text",
+        "level": "optional",
+        "width": 220
+      },
+      {
+        "id": "comment",
+        "kind": "text",
+        "level": "optional",
+        "width": 260
+      },
+      {
+        "id": "id",
+        "kind": "text",
+        "level": "required",
+        "width": 260,
+        "monospace": true
+      }
+    ]
+  },
+  "other": {
+    "pinned": true,
+    "columns": [
+      {
+        "id": "name",
+        "kind": "text",
+        "level": "optional",
+        "width": 200
+      },
+      {
+        "id": "type",
+        "kind": "text",
+        "level": "optional",
+        "width": 220
+      },
+      {
+        "id": "purpose",
+        "kind": "text",
+        "level": "optional",
+        "width": 210
+      },
+      {
+        "id": "profile",
+        "kind": "text",
+        "width": 140
+      },
+      {
+        "id": "summary",
+        "kind": "text",
+        "width": 320
+      },
+      {
+        "id": "id",
+        "kind": "text",
+        "level": "required",
+        "width": 260,
+        "monospace": true
+      }
+    ]
+  }
+}

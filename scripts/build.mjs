@@ -18,7 +18,7 @@ const { metafile } = await esbuild.build({
 });
 
 chmodSync('dist/cli.js', 0o755);
-copyFileSync('config/default.yaml', 'dist/default-columns.yaml');
+copyFileSync('docs/config-reference.yaml', 'dist/default-columns.yaml');
 
 const root = resolve('.').replaceAll('\\', '/');
 const read = (path) => {

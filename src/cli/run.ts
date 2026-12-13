@@ -23,9 +23,9 @@ ${themeLines()}
       --edit <on|off>   off writes a page without Edit mode, which can read and save the document, not change it. The default is on
       --view <both|table|graph>
                         table writes a page with the tables only, graph a page with the graph only. The default is both
-      --config <file>   YAML file that sets the columns of the tables: which columns, their order, level, width, align, and help text. The default is the layout that --print-default-config prints
+      --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
       --print-default-config
-                        Print the default column configuration and exit
+                        Print the default column configuration, with a comment on every column and setting, and exit
       --serve           Keep serving the HTML on 127.0.0.1 only
   -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
   -h, --help            Show usage and exit

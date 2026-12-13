@@ -1,0 +1,269 @@
+# Column configuration of spdx3tohtml: the complete reference.
+#
+# spdx3tohtml --print-default-config prints this text, and
+# docs/config-reference.yaml holds the same text. It is a valid configuration,
+# and it gives the default layout. Keep it, delete what you do not want, and
+# pass the result with --config. A column the default does not show is a
+# commented-out line: remove the "# " in front of it to show it. Do not edit
+# this file in the repository. npm run generate-columns writes it from
+# config/default.yaml, the schema of the configuration, and
+# src/config/column-descriptions.ts.
+#
+# Structure
+# version: number. The version of the configuration format. The only value is
+#   1.
+# tables: object. One entry for each table that the file changes. A table that
+#   the file names is replaced as a whole, pinned included. A table that the
+#   file leaves out keeps the default.
+# tables.<table>: one of packages, files, licenses, relationships, other. The
+#   Document tab has no columns.
+# tables.<table>.pinned: boolean. Whether the first column stays in view while
+#   the table scrolls sideways. Default: true, also when the table is named
+#   without it. Only the first column can be pinned; no column has a pin of
+#   its own.
+# tables.<table>.columns: object, at least one column. The columns of the
+#   table, as a map from a column name to its settings. The order of the map
+#   is the order of the columns. A column that is not listed is not shown.
+#   Write {} for a column with no setting.
+#
+# Settings of a column, all optional
+# level: one of required, recommended, optional. Tints the heading by how much
+#   a missing value matters in an SBOM: required is a defect, recommended
+#   leaves room to improve, optional is supplementary. Default: unset, and the
+#   heading has no tint.
+# width: number greater than 0. Width of the column in pixels. Default: 170.
+# minWidth: number greater than 0. The least width in pixels. Dragging the
+#   edge of the heading stops here. Also bounds the default width and the
+#   width of the first column on a narrow screen. Default: none.
+# maxWidth: number greater than 0. The greatest width in pixels. Dragging the
+#   edge of the heading stops here. Also bounds the default width and the
+#   width of the first column on a narrow screen. Default: none.
+# align: one of left, center, right. Alignment of the cells. Default: right
+#   for a number column, left for every other column.
+# help: string. A line of your own below the hint that the heading shows on
+#   hover. The hint is the name and the level of the column. Default: none.
+# monospace: boolean. Draw the cells in a monospace font. Default: false.
+# wrap: boolean. Wrap the text of the cells, and let the row grow to hold it.
+#   Default: false, and a long text ends with an ellipsis.
+#
+# Rules between the settings
+# Breaking one of these is an error. The page never changes a number that the
+# file holds.
+# minWidth must not be greater than maxWidth.
+# width must not be less than minWidth.
+# width must not be greater than maxWidth.
+#
+# The page also lets a reader hide a column from the right-click menu of its
+# heading. That is a feature of the page, and no setting.
+version: 1
+tables:
+  packages:
+    # Whether the first column stays in view while the table scrolls sideways.
+    # Default: true, also when the table is named without it. Only the first
+    # column can be pinned; no column has a pin of its own.
+    pinned: true
+    columns:
+      # The name of the element, or its identifier when it has none. SPDX
+      # property: name.
+      name: {level: required, width: 200}
+      # The identifier of the element: its spdxId, or its @id when it has no
+      # spdxId. SPDX property: spdxId.
+      spdxId: {level: required, width: 260, monospace: true}
+      # The class of the element, such as software_Package. SPDX property:
+      # type.
+      type: {level: optional, width: 220}
+      # The version of the package. SPDX property: software_packageVersion.
+      packageVersion: {level: required, width: 210}
+      # The agent that supplied the element, as a chip that opens the agent.
+      # SPDX property: suppliedBy.
+      suppliedBy: {level: required}
+      # The agents that originated the package, as chips. SPDX property:
+      # originatedBy.
+      originatedBy: {level: recommended}
+      # Where the package was downloaded from. SPDX property:
+      # software_downloadLocation.
+      downloadLocation: {level: recommended, width: 260}
+      # The hashes of the element: the first one shortened and a count, with
+      # the full list in a popup. SPDX property: verifiedUsing.
+      verifiedUsing: {level: recommended, width: 190, monospace: true}
+      # The home page of the package. SPDX property: software_homePage.
+      homePage: {level: recommended, width: 240}
+      # The licenses that the project concluded, as chips. The page builds
+      # them from the hasConcludedLicense relationships of the element. The
+      # heading reads hasConcludedLicense, the type of those relationships.
+      hasConcludedLicense: {level: required, width: 200}
+      # The licenses that the upstream declares, as chips. The page builds
+      # them from the hasDeclaredLicense relationships of the element. The
+      # heading reads hasDeclaredLicense, the type of those relationships.
+      hasDeclaredLicense: {level: required, width: 200}
+      # The copyright statement. The cell shows its first line; the inspector
+      # shows all of it. SPDX property: software_copyrightText.
+      copyrightText: {level: required, width: 260}
+      # The package URL, from the property or from an external identifier of
+      # type packageUrl. SPDX property: software_packageUrl.
+      packageUrl: {level: recommended, width: 240, monospace: true}
+      # The CPE 2.2 and 2.3 identifiers from the external identifiers of the
+      # package. Derived by the page; it has no SPDX property.
+      cpe: {width: 240, monospace: true}
+      # The copyright and attribution texts of the package and of what it
+      # contains: the first line and a count, with the full list in a popup.
+      # Derived by the page; it has no SPDX property.
+      notice: {width: 260}
+      # What the package or file is for, such as library or source. SPDX
+      # property: software_primaryPurpose.
+      primaryPurpose: {level: optional, width: 210}
+      # The number of files that the package contains, found through contains
+      # relationships. Derived by the page; it has no SPDX property.
+      files: {width: 72}
+      # The number of packages that the package depends on, found through
+      # dependsOn relationships. Derived by the page; it has no SPDX property.
+      dependencyCount: {width: 110}
+      # The packages that the package depends on, as chips. Derived by the
+      # page; it has no SPDX property.
+      dependencies: {width: 260}
+      # Any SPDX 3.0.1 property of the elements of the packages table can be a
+      # column too. Write its name without the profile prefix; the prefixed
+      # name is only accepted when two properties of the table share the bare
+      # name. The heading shows the full SPDX name. A name that no element of
+      # the table can carry is an error.
+      # builtTime: {level: optional, width: 180}
+  files:
+    # Whether the first column stays in view while the table scrolls sideways.
+    # Default: true, also when the table is named without it. Only the first
+    # column can be pinned; no column has a pin of its own.
+    pinned: true
+    columns:
+      # The name of the element, or its identifier when it has none. SPDX
+      # property: name.
+      name: {level: required, width: 200}
+      # What the row is: file, directory, or snippet in the files table, and
+      # the class of the license in the licenses table. Derived by the page;
+      # it has no SPDX property.
+      kind: {width: 90}
+      # What the package or file is for, such as library or source. SPDX
+      # property: software_primaryPurpose.
+      primaryPurpose: {level: optional, width: 210}
+      # The package that contains the file, found through contains
+      # relationships. The cell says Unowned when there is none. Derived by
+      # the page; it has no SPDX property.
+      package: {}
+      # The file that a snippet is cut from, as a chip. SPDX property:
+      # software_snippetFromFile.
+      snippetFromFile: {level: optional, width: 220}
+      # The media type of the file. SPDX property: contentType.
+      contentType: {level: optional, width: 130}
+      # The hashes of the element: the first one shortened and a count, with
+      # the full list in a popup. SPDX property: verifiedUsing.
+      verifiedUsing: {level: optional, width: 190, monospace: true}
+      # The licenses that the project concluded, as chips. The page builds
+      # them from the hasConcludedLicense relationships of the element. The
+      # heading reads hasConcludedLicense, the type of those relationships.
+      hasConcludedLicense: {level: optional, width: 200}
+      # The licenses that the upstream declares, as chips. The page builds
+      # them from the hasDeclaredLicense relationships of the element. The
+      # heading reads hasDeclaredLicense, the type of those relationships.
+      hasDeclaredLicense: {level: optional, width: 200}
+      # The copyright statement. The cell shows its first line; the inspector
+      # shows all of it. SPDX property: software_copyrightText.
+      copyrightText: {level: optional, width: 260}
+      # The identifier of the element: its spdxId, or its @id when it has no
+      # spdxId. SPDX property: spdxId.
+      spdxId: {level: required, width: 260, monospace: true}
+      # Any SPDX 3.0.1 property of the elements of the files table can be a
+      # column too. Write its name without the profile prefix; the prefixed
+      # name is only accepted when two properties of the table share the bare
+      # name. The heading shows the full SPDX name. A name that no element of
+      # the table can carry is an error.
+      # lineRange: {width: 200}
+  licenses:
+    # Whether the first column stays in view while the table scrolls sideways.
+    # Default: true, also when the table is named without it. Only the first
+    # column can be pinned; no column has a pin of its own.
+    pinned: true
+    columns:
+      # The name of the element, or its identifier when it has none. SPDX
+      # property: name.
+      name: {width: 200}
+      # What the row is: file, directory, or snippet in the files table, and
+      # the class of the license in the licenses table. Derived by the page;
+      # it has no SPDX property.
+      kind: {width: 90}
+      # Says licenseText or additionText when the license carries that text,
+      # and is blank when it does not. Derived by the page; it has no SPDX
+      # property.
+      text: {level: required, width: 110}
+      # The number of elements that refer to the license. Derived by the page;
+      # it has no SPDX property.
+      usedBy: {width: 90}
+      # The identifier of the element: its spdxId, or its @id when it has no
+      # spdxId. SPDX property: spdxId.
+      spdxId: {level: required, width: 260, monospace: true}
+      # Any SPDX 3.0.1 property of the elements of the licenses table can be a
+      # column too. Write its name without the profile prefix; the prefixed
+      # name is only accepted when two properties of the table share the bare
+      # name. The heading shows the full SPDX name. A name that no element of
+      # the table can carry is an error.
+      # isOsiApproved: {width: 140}
+  relationships:
+    # Whether the first column stays in view while the table scrolls sideways.
+    # Default: true, also when the table is named without it. Only the first
+    # column can be pinned; no column has a pin of its own.
+    pinned: true
+    columns:
+      # The element at the start of the relationship. A relationship with
+      # several ends has one row for each pair. SPDX property: from.
+      from: {level: required, width: 220}
+      # The type of the relationship, such as contains or dependsOn. SPDX
+      # property: relationshipType.
+      relationshipType: {level: required, width: 180}
+      # The element at the end of the relationship. SPDX property: to.
+      to: {level: optional, width: 220}
+      # The lifecycle scope of the relationship, when it has one. SPDX
+      # property: scope.
+      scope: {level: optional, width: 100}
+      # The class of the relationship, such as Relationship or
+      # LifecycleScopedRelationship. SPDX property: type.
+      type: {level: optional, width: 220}
+      # The comment of the relationship. The cell shows its first line. SPDX
+      # property: comment.
+      comment: {level: optional, width: 260}
+      # The identifier of the element: its spdxId, or its @id when it has no
+      # spdxId. SPDX property: spdxId.
+      spdxId: {level: required, width: 260, monospace: true}
+      # Any SPDX 3.0.1 property of the elements of the relationships table can
+      # be a column too. Write its name without the profile prefix; the
+      # prefixed name is only accepted when two properties of the table share
+      # the bare name. The heading shows the full SPDX name. A name that no
+      # element of the table can carry is an error.
+      # completeness: {width: 150}
+  other:
+    # Whether the first column stays in view while the table scrolls sideways.
+    # Default: true, also when the table is named without it. Only the first
+    # column can be pinned; no column has a pin of its own.
+    pinned: true
+    columns:
+      # The name of the element, or its identifier when it has none. SPDX
+      # property: name.
+      name: {level: optional, width: 200}
+      # The class of the element, such as software_Package. SPDX property:
+      # type.
+      type: {level: optional, width: 220}
+      # What the package or file is for, such as library or source. SPDX
+      # property: software_primaryPurpose.
+      primaryPurpose: {level: optional, width: 210}
+      # The profile that the class belongs to, such as Core or Software, or
+      # Extension for a class outside the profiles. Derived by the page; it
+      # has no SPDX property.
+      profile: {width: 140}
+      # The first of summary, statement, description, and comment that the
+      # element has. Derived by the page; it has no SPDX property.
+      summary: {width: 320}
+      # The identifier of the element: its spdxId, or its @id when it has no
+      # spdxId. SPDX property: spdxId.
+      spdxId: {level: required, width: 260, monospace: true}
+      # Any SPDX 3.0.1 property of the elements of the other table can be a
+      # column too. Write its name without the profile prefix; the prefixed
+      # name is only accepted when two properties of the table share the bare
+      # name. The heading shows the full SPDX name. A name that no element of
+      # the table can carry is an error.
+      # description: {width: 300, wrap: true}
