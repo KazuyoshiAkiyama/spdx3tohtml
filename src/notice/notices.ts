@@ -1,4 +1,3 @@
-import { text } from '../app/i18n.ts';
 import { THEME_INTRO, THEME_OUTRO } from './declared.ts';
 
 export type NoticeBasis =
@@ -121,17 +120,20 @@ function cell(value: string): string {
 }
 
 function basisSentence(basis: NoticeBasis): string {
-  if (basis.kind === 'inlined') return text('en', 'licensesBasisInlined', { host: basis.host });
-  if (basis.kind === 'generated') return text('en', 'licensesBasisGenerated', { file: basis.file });
-  return text('en', 'licensesBasisBundled');
+  if (basis.kind === 'inlined') return `${basis.host} contains this package, and the generated page bundles ${basis.host}.`;
+  if (basis.kind === 'generated') return `This package generated \`${basis.file}\`, and the generated page bundles that file.`;
+  return 'The generated page bundles this package.';
 }
 
+const GENERATED_NOTE = '`npm run generate-third-party` writes this file from the notices of the build. To change the file, run `npm run build`, and then run `npm run generate-third-party`.';
+const PRESERVED_INTRO = 'The source of this package also holds these legal notices:';
+
 export function renderThirdPartyMarkdown(notices: Notices): string {
-  const out: string[] = ['# Third-party notices', ''];
+  const out: string[] = ['# Third-party notices', '', GENERATED_NOTE, ''];
   out.push('## Bundled libraries', '');
   for (const entry of notices.packages) {
     out.push(`### ${entry.name} ${entry.version}`, '', `License: ${entry.license}. ${basisSentence(entry.basis)}`, '', block(entry.text), '');
-    if (entry.preserved.length > 0) out.push(text('en', 'licensesPreserved'), '', ...entry.preserved.flatMap((item) => [block(item), '']));
+    if (entry.preserved.length > 0) out.push(PRESERVED_INTRO, '', ...entry.preserved.flatMap((item) => [block(item), '']));
   }
   out.push('## Color themes', '', THEME_INTRO, '', '| Scheme | Author and copyright notice | License | Project |', '| --- | --- | --- | --- |');
   for (const theme of notices.themes) out.push(`| ${cell(theme.scheme)} | ${cell(theme.notice)} | ${cell(theme.license)} | <${theme.project}> |`);

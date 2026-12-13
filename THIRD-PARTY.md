@@ -1,10 +1,12 @@
 # Third-party notices
 
+`npm run generate-third-party` writes this file from the notices of the build. To change the file, run `npm run build`, and then run `npm run generate-third-party`.
+
 ## Bundled libraries
 
 ### @dagrejs/dagre 3.0.0
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 Copyright (c) 2012-2014 Chris Pettitt
@@ -28,7 +30,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /*! For license information please see dagre.esm.js.LEGAL.txt */
@@ -62,7 +64,7 @@ THE SOFTWARE.
 
 ### @dagrejs/graphlib 4.0.1
 
-License: MIT. Built into @dagrejs/dagre, which this page bundles.
+License: MIT. @dagrejs/dagre contains this package, and the generated page bundles @dagrejs/dagre.
 
 ```text
 Copyright (c) 2012-2014 Chris Pettitt
@@ -88,7 +90,7 @@ THE SOFTWARE.
 
 ### @vue/reactivity 3.5.47
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -114,7 +116,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /**
@@ -126,7 +128,7 @@ Notices kept from the source:
 
 ### @vue/runtime-core 3.5.47
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -152,7 +154,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /**
@@ -164,7 +166,7 @@ Notices kept from the source:
 
 ### @vue/runtime-dom 3.5.47
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -190,7 +192,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /**
@@ -202,7 +204,7 @@ Notices kept from the source:
 
 ### @vue/shared 3.5.47
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -228,7 +230,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /**
@@ -240,7 +242,7 @@ Notices kept from the source:
 
 ### ajv 8.20.0
 
-License: MIT. Its generator wrote src/model/validate-spdx.generated.js, which this page bundles.
+License: MIT. This package generated `src/model/validate-spdx.generated.js`, and the generated page bundles that file.
 
 ```text
 The MIT License (MIT)
@@ -268,7 +270,7 @@ SOFTWARE.
 
 ### events 3.3.0
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 MIT
@@ -297,7 +299,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### graphology 0.26.0
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -325,7 +327,7 @@ THE SOFTWARE.
 
 ### graphology-utils 2.5.2
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -353,7 +355,7 @@ THE SOFTWARE.
 
 ### sigma 4.0.6
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 Copyright (C) 2012-2026, Alexis Jacomy, Guillaume Plique, Benoît Simard https://www.sigmajs.org
@@ -370,7 +372,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OU
 IN THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
@@ -378,7 +380,7 @@ Notices kept from the source:
 
 ### tabulator-tables 6.7.1
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -406,7 +408,7 @@ SOFTWARE.
 
 ### vue 3.5.47
 
-License: MIT. Bundled in this page.
+License: MIT. The generated page bundles this package.
 
 ```text
 The MIT License (MIT)
@@ -432,7 +434,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Notices kept from the source:
+The source of this package also holds these legal notices:
 
 ```text
 /**
