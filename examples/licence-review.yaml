@@ -1,0 +1,40 @@
+# Columns for a licence review of one SBOM.
+#
+# The reviewer compares what each package declares with what the project
+# concluded, reads the copyright statement in full, and follows the download
+# location to the source. Everything else is left out of the three tables
+# below. The relationships and other tables are not part of this job and keep
+# the default columns.
+#
+# Levels: required is what the reviewer must fill in or check, recommended is
+# evidence for the check, optional is for looking things up.
+#
+# Build the page:
+#   spdx3tohtml fixtures/rich-sample.spdx.json --config examples/licence-review.yaml
+version: 1
+tables:
+  packages:
+    columns:
+      name: {level: required, width: 200, minWidth: 140}
+      packageVersion: {level: required, width: 100, minWidth: 80}
+      hasConcludedLicense: {level: required, width: 190, minWidth: 140, help: "The licence the project decided on. A blank cell means nobody has decided yet."}
+      hasDeclaredLicense: {level: required, width: 190, minWidth: 140, help: "The licence the upstream states. Compare it with the concluded licence."}
+      copyrightText: {level: required, width: 340, minWidth: 220, maxWidth: 520, wrap: true, help: "The whole statement, not a cut-off line. Check the holder and the years."}
+      notice: {level: recommended, width: 240, help: "Attribution notices that the licence requires you to reproduce."}
+      downloadLocation: {level: recommended, width: 280, maxWidth: 420, monospace: true, help: "Where the source came from. Open it to check the licence file."}
+      spdxId: {level: optional, width: 260, monospace: true, help: "Quote this identifier in a finding."}
+  files:
+    columns:
+      name: {level: required, width: 220, minWidth: 140}
+      package: {level: required, width: 180}
+      hasConcludedLicense: {level: required, width: 190, minWidth: 140, help: "A file whose licence differs from its package needs an explanation."}
+      hasDeclaredLicense: {level: required, width: 190, minWidth: 140}
+      copyrightText: {level: recommended, width: 300, maxWidth: 480}
+      spdxId: {level: optional, width: 260, monospace: true}
+  licenses:
+    columns:
+      name: {level: required, width: 220}
+      kind: {width: 100}
+      usedBy: {level: recommended, width: 100, help: "How many packages use this licence."}
+      text: {level: recommended, width: 110, help: "Open the text to check the licence is the one it says."}
+      spdxId: {level: optional, width: 260, monospace: true}

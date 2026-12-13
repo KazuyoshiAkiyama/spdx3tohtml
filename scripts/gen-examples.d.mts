@@ -9,6 +9,7 @@ export interface Sample {
 }
 
 export const FRONT_PAGE: string;
+export const LICENCE_REVIEW: string;
 export const GROUPS: { id: string; title: string; note: string }[];
 export const SAMPLES: Sample[];
 export function sampleArguments(sample: Sample, output: string): string[];

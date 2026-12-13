@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { FRONT_PAGE, frontPage, GROUPS, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
+import { FRONT_PAGE, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { repoPath } from './fixture.ts';
 
@@ -20,8 +20,14 @@ describe('examples', () => {
       assert.equal(sample?.group, 'themes');
     }
     const custom = SAMPLES.filter((sample) => sample.group === 'custom');
-    assert.deepEqual(custom.map((sample) => sample.file), ['s-bomb-sample.en.html']);
+    assert.deepEqual(custom.map((sample) => sample.file), ['s-bomb-sample.en.html', 'rich-sample.licence-review.en.html']);
     assert.deepEqual(custom[0]?.options.slice(2), ['--title', 'S-BOMB', '--icon', join('examples', 's-bomb-icon.png')]);
+    assert.deepEqual(custom[1]?.options.slice(2), ['--config', join('examples', LICENCE_REVIEW)]);
+  });
+
+  it('holds the configuration file of the licence review page and links it from the front page', async () => {
+    assert.ok((await readFile(repoPath('examples', LICENCE_REVIEW), 'utf8')).startsWith('# Columns for a licence review'));
+    assert.ok(frontPage().includes(`<a href="${LICENCE_REVIEW}">${LICENCE_REVIEW}</a>`));
   });
 
   for (const sample of SAMPLES) {

@@ -8,11 +8,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs';
 
 export const FRONT_PAGE = 'index.html';
+export const LICENCE_REVIEW = 'licence-review.yaml';
 
 export const GROUPS = [
   { id: 'samples', title: 'Samples', note: 'Each document in the default theme, with the interface in English and in Japanese. The language can be switched in the page.' },
   { id: 'themes', title: 'Themes', note: `The rich sample in each theme of --theme. ${DOCS}/themes.md describes the themes and gives their sources and licenses.` },
-  { id: 'custom', title: 'Customization', note: `A page with a title and an icon of its own. ${DOCS}/cli.md describes the options.` },
+  { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is that file of the licence review page: open it beside the page. ${DOCS}/cli.md describes the options.` },
 ];
 
 const DOCUMENTS = [
@@ -48,6 +49,13 @@ export const SAMPLES = [
     group: 'custom',
     text: 'The rich sample with --title "S-BOMB" and --icon: the title and the icon are in the browser tab and in the header.',
   },
+  {
+    file: 'rich-sample.licence-review.en.html',
+    fixture: 'rich-sample',
+    options: ['--lang', 'en', '--config', join('examples', LICENCE_REVIEW)],
+    group: 'custom',
+    text: `The rich sample with --config ${LICENCE_REVIEW}: only the columns of a licence review, in the order of the review, with the copyright statement wrapped.`,
+  },
 ];
 
 export function sampleArguments(sample, output) {
@@ -63,7 +71,9 @@ function escape(text) {
 }
 
 function linked(text) {
-  return escape(text).replace(/https:\/\/github\.com\/\S+?\/docs\/([a-z-]+\.md)/g, (url, name) => `<a href="${url}">docs/${name}</a>`);
+  return escape(text)
+    .replace(/https:\/\/github\.com\/\S+?\/docs\/([a-z-]+\.md)/g, (url, name) => `<a href="${url}">docs/${name}</a>`)
+    .replace(/(?<![\w.-])licence-review\.yaml(?![\w.-])(?= is that)/, (name) => `<a href="${name}">${name}</a>`);
 }
 
 export function frontPage() {
