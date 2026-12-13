@@ -53,6 +53,7 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Read the packages | The page opens on the Packages table. Each row shows the supplier, licenses, package URL, CPE, notice, hashes, file count, and dependencies of one package. |
 | Read the rest | Five more tabs hold the rest: Files, Licenses, Relationships, Document, and Other. |
 | Find something | Type in the search field of the header. Click a column heading to sort by it. Click the funnel of a heading to filter by it. |
+| Copy cells | Drag across cells to select a block. Press a cell of the `…` column to select a row. Right-click a heading and choose **Select column** to select a column. Shift+click and Shift+arrow extend the block. Press Ctrl+C to copy the block as tab-separated text, and paste it into a spreadsheet. The copy holds the full value of each cell, without the headings and without the hidden columns. A sort, a filter, or a search moves the block back to the first cell. |
 | Follow relationships | Click a package name to open its graph. The Graph page shows the whole document. |
 | Edit | Switch to **Edit**. Double-click a cell, or use the details panel. Create an element from the palette. Drag from a node to another node to connect them. |
 | Undo | Press Ctrl+Z to undo and Ctrl+Shift+Z to redo. |
