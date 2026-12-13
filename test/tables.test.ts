@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { classFields } from '../src/model/catalog.ts';
+import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { classAssignment } from '../src/model/classify.ts';
 import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
@@ -8,7 +8,7 @@ import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, shownRows, showsIdentifier, COLUMN_PROPERTY, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, shownRows, showsIdentifier, COLUMN_PROPERTY, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabPropertyKeys, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -566,5 +566,33 @@ describe('columns in the manner of a spreadsheet', () => {
   it('leaves out the hidden columns and always keeps the first', () => {
     const shown = visibleColumns(DEFAULT_LAYOUT.files.columns, new Set<ColumnId>(['name', 'kind', 'id'])).map((column) => column.id);
     assert.deepEqual(shown, ['name', 'purpose', 'package', 'fromFile', 'contentType', 'hashes', 'concluded', 'declared', 'copyright']);
+  });
+});
+
+describe('the tab of a class and the properties a tab can carry', () => {
+  it('puts each kind of element on the tab that its rows appear on', () => {
+    const types = ['software_Package', 'ai_AIPackage', 'dataset_DatasetPackage', 'software_File', 'software_Snippet', 'simplelicensing_LicenseExpression', 'expandedlicensing_CustomLicense', 'Relationship', 'LifecycleScopedRelationship', 'Person', 'SpdxDocument'];
+    const doc = documentOf(types.map((type, number) => ({ type, spdxId: `urn:e${number}`, name: type })));
+    const placed = new Map<string, GridTab>();
+    for (const tab of TAB_IDS) {
+      if (tab === 'document') continue;
+      for (const row of tabRows(doc, tab, null)) placed.set(String(graphOf(doc)[row.index]?.['type']), tab);
+    }
+    for (const type of types.filter((name) => name !== 'SpdxDocument')) assert.equal(tabOfClass(type), placed.get(type), type);
+  });
+
+  it('offers every property of a class on its tab, and none of another kind of element', () => {
+    for (const type of IN_SCOPE_CLASSES) {
+      const offered = new Set(tabPropertyKeys(tabOfClass(type)));
+      assert.deepEqual(classFields(type).map((field) => field.key).filter((key) => !offered.has(key)), [], type);
+    }
+    assert.ok(tabPropertyKeys('packages').includes('software_attributionText'));
+    assert.ok(tabPropertyKeys('packages').includes('builtTime'));
+    assert.ok(tabPropertyKeys('packages').includes('ai_limitation'));
+    assert.equal(tabPropertyKeys('packages').includes('simplelicensing_licenseText'), false);
+    assert.ok(tabPropertyKeys('licenses').includes('expandedlicensing_isOsiApproved'));
+    assert.equal(tabPropertyKeys('licenses').includes('builtTime'), false);
+    assert.ok(tabPropertyKeys('relationships').includes('completeness'));
+    assert.equal(tabPropertyKeys('files').includes('software_packageVersion'), false);
   });
 });

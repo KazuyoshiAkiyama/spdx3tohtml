@@ -1,4 +1,4 @@
-import { MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
+import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
@@ -148,15 +148,35 @@ export function tableFacts(doc: SpdxDocument): TableFacts {
   return built;
 }
 
-function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
-  if (isRelationship(obj)) return 'relationships';
-  const type = primaryType(obj);
-  if (isKindOf(type, 'SpdxDocument')) return firstDocument ? 'document' : 'other';
+export function tabOfClass(type: string): GridTab {
+  if (isKindOf(type, 'Relationship')) return 'relationships';
   if (isKindOf(type, 'software_Package')) return isKindOf(type, 'dataset_DatasetPackage') ? 'other' : 'packages';
   if (isKindOf(type, 'software_File') || isKindOf(type, 'software_Snippet')) return 'files';
   const profile = classAssignment(type)?.profile;
   if (profile === 'simplelicensing' || profile === 'expandedlicensing') return 'licenses';
   return 'other';
+}
+
+function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
+  if (isRelationship(obj)) return 'relationships';
+  const type = primaryType(obj);
+  if (firstDocument && isKindOf(type, 'SpdxDocument')) return 'document';
+  return tabOfClass(type);
+}
+
+const propertyKeysByTab = new Map<GridTab, readonly string[]>();
+
+export function tabPropertyKeys(tab: GridTab): readonly string[] {
+  const known = propertyKeysByTab.get(tab);
+  if (known) return known;
+  const keys = new Set<string>();
+  for (const type of IN_SCOPE_CLASSES) {
+    if (tabOfClass(type) !== tab) continue;
+    for (const field of classFields(type)) keys.add(field.key);
+  }
+  const sorted = [...keys].sort();
+  propertyKeysByTab.set(tab, sorted);
+  return sorted;
 }
 
 function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
