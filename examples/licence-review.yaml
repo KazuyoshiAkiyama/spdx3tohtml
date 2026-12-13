@@ -6,6 +6,12 @@
 # below. The relationships and other tables are not part of this job and keep
 # the default columns.
 #
+# sourceInfo is not a column of the default table. It is the SPDX property
+# software_sourceInfo, written without its profile prefix, and it says how the
+# source of the package was obtained. A licence conclusion rests on the source
+# that was read, so the reviewer sees it beside the download location instead
+# of opening the inspector of each package.
+#
 # Levels: required is what the reviewer must fill in or check, recommended is
 # evidence for the check, optional is for looking things up.
 #
@@ -22,6 +28,7 @@ tables:
       copyrightText: {level: required, width: 340, minWidth: 220, maxWidth: 520, wrap: true, help: "The whole statement, not a cut-off line. Check the holder and the years."}
       notice: {level: recommended, width: 240, help: "Attribution notices that the licence requires you to reproduce."}
       downloadLocation: {level: recommended, width: 280, maxWidth: 420, monospace: true, help: "Where the source came from. Open it to check the licence file."}
+      sourceInfo: {level: recommended, width: 260, help: "How the source was obtained. A licence conclusion rests on the source that was read."}
       spdxId: {level: optional, width: 260, monospace: true, help: "Quote this identifier in a finding."}
   files:
     columns:

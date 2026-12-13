@@ -54,7 +54,7 @@ export const SAMPLES = [
     fixture: 'rich-sample',
     options: ['--lang', 'en', '--config', join('examples', LICENCE_REVIEW)],
     group: 'custom',
-    text: `The rich sample with --config ${LICENCE_REVIEW}: only the columns of a licence review, in the order of the review, with the copyright statement wrapped.`,
+    text: `The rich sample with --config ${LICENCE_REVIEW}: only the columns of a licence review, in the order of the review, with the copyright statement wrapped, and the software_sourceInfo property as a column of its own.`,
   },
 ];
 

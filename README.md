@@ -69,7 +69,7 @@ An edited document is saved with a new identity: a new CreationInfo, and a docum
 
 The files of the live demo are under [examples/](examples/).
 
-[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a licence review: the columns that a reviewer reads, in the order of the review, with the copyright statement wrapped and the identifiers in monospace. [examples/rich-sample.licence-review.en.html](examples/rich-sample.licence-review.en.html) is the rich sample written with it. Compare it with [the page without it](examples/rich-sample.en.html).
+[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a licence review: the columns that a reviewer reads, in the order of the review, with the copyright statement wrapped, the identifiers in monospace, and `software_sourceInfo`, a property that the default table does not show, as a column. [examples/rich-sample.licence-review.en.html](examples/rich-sample.licence-review.en.html) is the rich sample written with it. Compare it with [the page without it](examples/rich-sample.en.html).
 
 | Sample | Content |
 | --- | --- |
