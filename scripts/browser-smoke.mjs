@@ -440,6 +440,70 @@ async function pasted(page) {
   });
 }
 
+async function primeClipboard(page, text) {
+  await page.evaluate((value) => {
+    const area = document.createElement('textarea');
+    area.dataset.smoke = 'prime';
+    area.value = value;
+    document.body.append(area);
+    area.select();
+  }, text);
+  await page.keyboard.press('Control+C');
+  await page.evaluate(() => document.querySelector('textarea[data-smoke="prime"]').remove());
+}
+
+async function tabToUnrenderedRow(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="tab"][data-tab="files"]');
+  await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]', { timeout: 5000 });
+  await page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]').first().click();
+  const before = await page.inputValue('#inspector [data-key="name"]');
+  await page.evaluate(() => {
+    const holder = document.querySelector('.tabulator-tableholder');
+    holder.scrollTop = holder.scrollHeight;
+  });
+  await page.waitForTimeout(300);
+  const unrendered = (await page.locator('.tabulator-row[aria-selected="true"]').count()) === 0;
+  if (unrendered) {
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(300);
+    const after = await page.inputValue('#inspector [data-key="name"]');
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
+    console.log(name, 'Tab to a row that is scrolled away:', JSON.stringify({ before, after, focused }));
+    if (after !== before) fail(`Tab with the inspector row scrolled away moved the inspector from "${before}" to "${after}"`);
+    if (focused !== 'true') fail('Tab with the inspector row scrolled away did not focus that row');
+  } else console.log(name, 'Tab to a row that is scrolled away: not driven, every row is rendered');
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-version"]', { timeout: 5000 });
+}
+
+async function copyOfCutCopyright(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-copyright"]');
+  await page.click('[data-role="mode-edit"]');
+  await cell.scrollIntoViewIfNeeded();
+  await cell.click();
+  const field = page.locator('#inspector textarea[data-key="software_copyrightText"]');
+  if ((await field.count()) === 0) console.log(name, 'copy of a cut copyright: not driven, the first package has none');
+  else {
+    const wanted = `${await field.inputValue()}\nsecond line`;
+    await field.fill(wanted);
+    await field.blur();
+    await page.waitForTimeout(300);
+    await cell.click();
+    const shown = await cell.innerText();
+    await page.keyboard.press('Control+C');
+    const copied = parseTsv(await pasted(page));
+    console.log(name, 'copy of a cut copyright:', JSON.stringify({ shown, copied }));
+    if (shown.includes('second line')) fail('the copyright cell shows more than its first line, so the copy check proves nothing');
+    if (JSON.stringify(copied) !== JSON.stringify([[wanted]])) fail(`the copy of a copyright of two lines is ${JSON.stringify(copied)}`);
+    await page.click('[data-role="undo"]');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { document.querySelector('#side').scrollTop = 0; });
+  }
+  await page.click('[data-role="mode-view"]');
+}
+
 async function rangeCopy(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
@@ -462,6 +526,12 @@ async function rangeCopy(page, name, shotPrefix) {
     await page.keyboard.press('Control+C');
     return parseTsv(await pasted(page));
   };
+  await primeClipboard(page, 'smoke-untouched');
+  await page.keyboard.press('Control+C');
+  const untouched = await pasted(page);
+  console.log(name, 'copy before any selection:', JSON.stringify(untouched));
+  if (untouched !== 'smoke-untouched') fail(`Ctrl+C before any selection replaced the clipboard with ${JSON.stringify(untouched)}`);
+
   const table = await copyBlock();
   const idColumn = idAt - 1;
   const titles = await page.evaluate((count) => [...document.querySelectorAll('.tabulator-row')].slice(0, count).map((row) => row.querySelector('.tabulator-cell[tabulator-field="c-id"] .tail-first')?.title ?? null), wanted);
@@ -473,6 +543,40 @@ async function rangeCopy(page, name, shotPrefix) {
   });
   await page.screenshot({ path: `${shotPrefix}-${name}-range.png` });
 
+  await primeClipboard(page, 'smoke-before');
+  await page.click('[data-role="table-shown"]');
+  await page.keyboard.press('Control+C');
+  const outside = parseTsv(await pasted(page));
+  console.log(name, 'copy with the focus outside the grid:', JSON.stringify({ lines: outside.length }));
+  if (JSON.stringify(outside) !== JSON.stringify(table)) fail('Ctrl+C with the focus outside the grid did not copy the range');
+
+  if (wanted > 1) {
+    await rows.nth(1).locator('.tabulator-cell[tabulator-field="c-version"]').click();
+    const inspected = () => page.evaluate(() => document.querySelector('.tabulator-row[aria-selected="true"] .tabulator-cell[tabulator-field="c-id"] .tail-first')?.title ?? null);
+    const before = await inspected();
+    await page.keyboard.press('Tab');
+    const after = await inspected();
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
+    console.log(name, 'Tab from the grid:', JSON.stringify({ before, after, focused }));
+    if (before === null || after !== before) fail(`Tab from the grid moved the inspector from "${before}" to "${after}"`);
+    if (focused !== 'true') fail('Tab from the grid did not focus the inspector row');
+  }
+  await tabToUnrenderedRow(page, name);
+
+  const search = page.locator('input[data-role="table-search"]');
+  await search.fill('smoke-no-such-row');
+  await page.waitForFunction(() => document.querySelectorAll('.tabulator-row').length === 0, null, { timeout: 5000 });
+  await primeClipboard(page, 'smoke-zero-rows');
+  await page.focus('.tabulator-tableholder');
+  await page.keyboard.press('Control+C');
+  const empty = await pasted(page);
+  console.log(name, 'copy from a table with no rows:', JSON.stringify(empty));
+  if (empty !== 'smoke-zero-rows') fail(`Ctrl+C on a table with no rows replaced the clipboard with "${empty}"`);
+  await search.fill('');
+  await page.waitForSelector('.tabulator-row', { timeout: 5000 });
+
+  await page.locator('#inspector h2, #inspector h3, #inspector label').first().click({ clickCount: 3 });
+  if (await page.evaluate(() => getSelection().isCollapsed)) fail('a triple click in the inspector selected no text, so the Select column check proves less');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-select"]');
   await page.keyboard.press('Control+C');
@@ -491,6 +595,19 @@ async function rangeCopy(page, name, shotPrefix) {
   const narrowed = await copyBlock();
   console.log(name, 'copy over a hidden column:', JSON.stringify({ fields: narrowed.map((line) => line.length) }));
   if (narrowed.length !== wanted || narrowed.some((line) => line.length !== width - 1)) fail(`a drag over ${width} columns with one hidden pasted lines of ${narrowed.map((line) => line.length).join(',')} fields`);
+  await primeClipboard(page, 'smoke-hidden-only');
+  const top = await rows.nth(0).locator('.tabulator-cell[tabulator-field="c-id"]').boundingBox();
+  const bottom = await rows.nth(wanted - 1).locator('.tabulator-cell[tabulator-field="c-id"]').boundingBox();
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const picked = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabulator-range-selected')].map((cell) => cell.getAttribute('tabulator-field')))]);
+  await page.keyboard.press('Control+C');
+  const hiddenOnly = await pasted(page);
+  console.log(name, 'copy of a hidden column alone:', JSON.stringify({ picked, pasted: hiddenOnly }));
+  if (picked.join() !== 'c-id') fail(`a drag down the hidden spdxId column selected ${picked.join(',')}`);
+  else if (hiddenOnly !== 'smoke-hidden-only') fail(`Ctrl+C on a range of a hidden column alone replaced the clipboard with ${JSON.stringify(hiddenOnly)}`);
   await page.click('[data-role="column-strip"][data-strip="id"]');
   await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title', { timeout: 5000 });
 }
@@ -556,7 +673,10 @@ async function tablePage(page, name, shotPrefix) {
   }
   if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
 
-  if (name === 'desktop') await rangeCopy(page, name, shotPrefix);
+  if (name === 'desktop') {
+    await rangeCopy(page, name, shotPrefix);
+    await copyOfCutCopyright(page, name);
+  }
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
 
