@@ -37,7 +37,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--lang <ja\|en>` | Language the page opens in. |
 | `--edit <on\|off>` | `off` writes a page without Edit mode. |
 | `--view <both\|table\|graph>` | `table` or `graph` writes a page with that view only, for example to embed it. |
-| `--config <file>` | YAML file that sets which columns the tables have and their order, level, width, alignment, and help text. `--print-default-config` prints the default. See [Configure the columns of the tables](docs/cli.md#configure-the-columns-of-the-tables). |
+| `--config <file>` | YAML file that sets which columns the tables have and their order, level, width, minimum and maximum width, alignment, help text, monospace, wrapping, and whether the first column is pinned. `--print-default-config` prints the default. See [Configure the columns of the tables](docs/cli.md#configure-the-columns-of-the-tables). |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 
 [docs/cli.md](docs/cli.md) lists every option, the `rehash` subcommand, and the exit codes.
@@ -69,6 +69,8 @@ An edited document is saved with a new identity: a new CreationInfo, and a docum
 
 The files of the live demo are under [examples/](examples/).
 
+[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a licence review: the columns that a reviewer reads, in the order of the review, with the copyright statement wrapped and the identifiers in monospace. [examples/rich-sample.licence-review.en.html](examples/rich-sample.licence-review.en.html) is the rich sample written with it. Compare it with [the page without it](examples/rich-sample.en.html).
+
 | Sample | Content |
 | --- | --- |
 | `rich-sample` | A synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
@@ -84,7 +86,7 @@ npm ci
 npm test                         # builds, then runs the tests
 npm run build                    # builds and typechecks
 npm run dev                      # serves the interface through Vite
-node scripts/gen-examples.mjs    # writes examples/ again
+npm run build && node scripts/gen-examples.mjs    # writes examples/ again, the licence review page included
 ```
 
 ## License

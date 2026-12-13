@@ -52,12 +52,15 @@ tables:
       cpe: {width: 240}
 ```
 
+[examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, a licence review, and [examples/rich-sample.licence-review.en.html](../examples/rich-sample.licence-review.en.html) is the page that it gives. The comments at the top of the file say why each table has the columns that it has.
+
 ### Structure
 
 | Key | Meaning |
 | --- | --- |
 | `version` | Required. The only value is `1`. |
 | `tables` | Required. One entry for each table that the file changes. |
+| `tables.<table>.pinned` | `true` or `false`. Whether the first column stays in view while the table scrolls sideways. Without it the table is pinned. |
 | `tables.<table>.columns` | Required, with at least one column. A map from a column name to its settings. |
 
 The tables are `packages`, `files`, `licenses`, `relationships`, and `other`. The Document tab has no columns.
@@ -76,6 +79,25 @@ Write `{}` for a column with no setting.
 | `width` | A number greater than 0 | Width of the column in pixels. Without `width`, the width is 170. |
 | `align` | `left`, `center`, or `right` | Alignment of the cells. Without `align`, a number column is right-aligned and every other column is left-aligned. |
 | `help` | Text | A line below the hint that the heading shows on hover. |
+| `minWidth` | A number greater than 0 | The least width of the column in pixels. Dragging the edge of the heading stops here. |
+| `maxWidth` | A number greater than 0 | The greatest width of the column in pixels. Dragging the edge of the heading stops here. |
+| `monospace` | `true` or `false` | Draws the cells of the column in a monospace font. Without it the font is the one of the page. |
+| `wrap` | `true` or `false` | Wraps the text of the cells of the column, and the row grows to hold it. Without it a long text ends with an ellipsis. |
+
+`minWidth` and `maxWidth` also bound the width that the page gives a column without `width`, 170, and the width of the first column on a narrow screen. A width outside them is an error, and the page never changes a number that the file holds.
+
+`pinned` is a setting of the table and not of a column. Only the first column can be pinned. A table that the file names and that has no `pinned` is pinned, because a table that the file names is replaced as a whole. With `pinned: false` no data column is fixed, and the row menu column still is.
+
+```yaml
+version: 1
+tables:
+  packages:
+    pinned: false
+    columns:
+      name: {level: required, width: 200, minWidth: 120}
+      copyrightText: {level: required, width: 320, minWidth: 200, maxWidth: 480, wrap: true}
+      spdxId: {monospace: true}
+```
 
 The levels say how much a missing value matters in an SBOM:
 
@@ -100,13 +122,25 @@ A column name is the local name of the SPDX property that the column shows, with
 
 ### Errors
 
-The command checks the whole file before it writes anything. It rejects an unknown table, an unknown column name, an unknown setting, a `level` or `align` that is not in the list, a `width` that is not a number greater than 0, a value of the wrong type, a missing or unsupported `version`, a duplicate key, an empty `columns`, and YAML that does not parse. The command ignores nothing, so a typo is never skipped. The command prints one line that names the place in the file, writes no page, and exits with code 2.
+The command checks the whole file before it writes anything. It rejects an unknown table, an unknown column name, an unknown setting, a `level` or `align` that is not in the list, a `width`, `minWidth`, or `maxWidth` that is not a number greater than 0, a `minWidth` greater than the `maxWidth`, a `width` below the `minWidth` or above the `maxWidth`, a `pinned`, `monospace`, or `wrap` that is not `true` or `false`, a value of the wrong type, a missing or unsupported `version`, a duplicate key, an empty `columns`, and YAML that does not parse. The command ignores nothing, so a typo is never skipped. The command prints one line that names the place in the file, writes no page, and exits with code 2.
 
 ```text
 Config tables.packages.columns.nmae: unknown column. Known columns: name, spdxId, type, ...
 ```
 
+```text
+Config tables.packages.columns.name.width: must not be less than minWidth (100)
+```
+
+A column cannot be hidden by a setting. `hidable` is an unknown setting, and so is a pin on a column.
+
 The page carries the file as written after the check. **Save HTML** and **Save as** write the same columns into the saved page.
+
+### Hide a column in the page
+
+A right click on the heading of a column opens a menu with **Filter…** and **Hide column**. The column then shrinks to a strip of 6 pixels in its place. Click the strip, or press Enter on it, to show the column again. The first column cannot be hidden: its **Hide column** is disabled.
+
+The strips are a view of the page. They are not saved in the JSON-LD or in the HTML that **Save HTML** writes, a reload shows every column, and the Columns picker keeps its own choice. **Show all** in the picker also opens every strip. A right click anywhere else on the page opens the menu of the browser. A touch screen has no way to hide a column.
 
 ## Write a page without Edit mode
 
