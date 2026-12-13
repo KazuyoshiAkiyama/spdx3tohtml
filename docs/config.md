@@ -47,7 +47,7 @@ Every setting of a column works on a property column. `level` is never taken fro
 | A number | The number, right-aligned and sorted as a number. The cell is blank when the property is absent. |
 | A reference | A chip with the label of the element that it names, or the identifier when the element is not in the document. |
 | A list of values | The first value and a count such as `+1`. A click opens the whole list. |
-| An object | One line with its type and its first four fields that hold plain values or lists of them, such as `PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9)`. A list of objects is a list of such lines. |
+| An object | One line with its type and its first four fields that hold plain values or lists of them, such as `PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9)`. A list of objects is a list of such lines. A copy of the cell holds every field in full. |
 | Nothing | A blank cell. |
 | A value of another shape than the schema says | The value as it is, as text or as a list. The page does not stop. |
 
