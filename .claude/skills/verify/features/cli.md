@@ -56,7 +56,7 @@ Preconditions:
 - **Examples.** Run `node scripts/gen-examples.mjs` from the repository root after a build. `git status --short examples` prints nothing.
 - **Offline page.** Run `grep -Eo '(src|href)="https?:[^"]*"' out.html | head`. It prints nothing.
 
-`test/cli.test.ts` and `test/page.test.ts` cover the same behavior in Node, including the port and Host rules. `test/theme.test.ts` covers the themes, the icon, and the title, `test/edit-off.test.ts` covers `--edit off`, `test/view-option.test.ts` covers `--view`, `test/verification-code.test.ts` covers `rehash`, and `test/examples.test.ts` covers the samples. Run them with `node --import ./test/register-vue.mjs --test test/cli.test.ts test/page.test.ts test/theme.test.ts test/edit-off.test.ts test/view-option.test.ts test/verification-code.test.ts test/examples.test.ts`.
+`test/cli.test.ts` and `test/page.test.ts` cover the same behavior in Node, including the port and Host rules. `test/theme.test.ts` covers the themes, the icon, and the title, `test/edit-off.test.ts` covers `--edit off`, `test/view-option.test.ts` covers `--view`, `test/verification-code.test.ts` covers `rehash`, `test/examples.test.ts` covers the samples, `test/cli-contract.test.ts` covers every combination of `--edit`, `--view`, `--lang`, and `--theme`, the refusals with their exit codes, and the text of the usage, and `test/reproducibility.test.ts` compares the bytes of two runs. Run them with `node --import ./test/register-vue.mjs --test test/cli.test.ts test/page.test.ts test/theme.test.ts test/edit-off.test.ts test/view-option.test.ts test/verification-code.test.ts test/examples.test.ts test/cli-contract.test.ts test/reproducibility.test.ts`.
 
 ## Gotchas
 

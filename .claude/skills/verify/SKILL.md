@@ -41,7 +41,14 @@ Rebuild after any change under `src/`, `schema/`, or `scripts/build.mjs`: the pa
 
 Read-only. Run it first, and again whenever a result surprises you. A stale `dist` is the usual cause of a proof that contradicts the source.
 
-Playwright is installed outside the repository. The smoke looks at `PLAYWRIGHT_PATH`, then `~/workspace/tools/browser-test/node_modules/playwright`, then `/tmp/bt/node_modules/playwright`. To install it: `mkdir -p /tmp/bt && cd /tmp/bt && npm init -y && npm i playwright && npx playwright install chromium --only-shell`.
+Playwright is pinned in `scripts/browser/` and is not part of the root package. Install it and its Chromium once per checkout:
+
+```sh
+npm ci --prefix scripts/browser
+npx --prefix scripts/browser playwright install --only-shell chromium
+```
+
+On a machine that lacks the system libraries of Chromium, add `--with-deps` to the second command. It needs root.
 
 ## Drive
 
@@ -57,7 +64,7 @@ One test file, without the rebuild that `npm test` does first:
 node --import ./test/register-vue.mjs --test test/catalog.test.ts
 ```
 
-The browser smoke. The third argument `interact` adds the box select, Relate, and the multi-line edit on the desktop viewport. On the rich sample the run takes about three minutes, so give it a timeout of five.
+The browser smoke. The third argument `interact` adds the box select, Relate, and the multi-line edit on the desktop viewport. A run takes about a minute on an idle machine and several minutes on a loaded one.
 
 ```sh
 node scripts/browser-smoke.mjs "$VERIFY_DIR/agl.html" "$VERIFY_DIR/smoke" interact
@@ -66,7 +73,7 @@ node scripts/browser-smoke.mjs "$VERIFY_DIR/rich.html" "$VERIFY_DIR/smoke-rich"
 
 It prints one line of facts per check and ends with `SMOKE OK`, or with `SMOKE FAIL` and one line per problem and exit code 1.
 
-For a behavior the smoke does not reach, drive the page with a short Playwright script kept in `VERIFY_DIR`, not in the repository. Load Playwright the way the smoke does (`createRequire` on the path the doctor printed), open `pathToFileURL(html).href`, and use the `data-role` handles that each feature file lists. The page marks its controls with `data-role`; prefer those to text, because the text follows the language switch. The embedded document is readable as `JSON.parse(document.querySelector('#spdx-data').textContent)`, which is the way to check that an edit reached the data and not only the screen.
+For a behavior the smoke does not reach, drive the page with a short Playwright script kept in `VERIFY_DIR`, not in the repository. Load Playwright the way the smoke does (`createRequire` on `scripts/browser/package.json`), open `pathToFileURL(html).href`, and use the `data-role` handles that each feature file lists. The page marks its controls with `data-role`; prefer those to text, because the text follows the language switch. The embedded document is readable as `JSON.parse(document.querySelector('#spdx-data').textContent)`, which is the way to check that an edit reached the data and not only the screen.
 
 For the command, run `node dist/cli.js` in a shell and record the arguments, standard output, standard error, and the exit code.
 
