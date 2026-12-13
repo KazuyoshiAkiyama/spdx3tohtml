@@ -15,3 +15,7 @@ export function repoPath(...parts: string[]): string {
 export function noticesJson(): string {
   return readFileSync(join(root, 'dist', 'notices.json'), 'utf8');
 }
+
+export function defaultConfigText(): string {
+  return readFileSync(join(root, 'config', 'default.yaml'), 'utf8');
+}

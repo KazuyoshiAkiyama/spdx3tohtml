@@ -26,6 +26,7 @@ try {
     css: readFileSync(join(here, 'app.css'), 'utf8'),
     js: readFileSync(join(here, 'app.js'), 'utf8'),
     notices: readFileSync(join(here, 'notices.json'), 'utf8'),
+    defaultConfig: readFileSync(join(here, 'default-columns.yaml'), 'utf8'),
   });
   process.exitCode = code;
 } catch (error) {

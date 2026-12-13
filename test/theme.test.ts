@@ -9,13 +9,13 @@ import { run } from '../src/cli/run.ts';
 import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { FAMILY_COLOR } from '../src/model/presentation.ts';
-import { repoPath, noticesJson } from './fixture.ts';
+import { repoPath, noticesJson, defaultConfigText } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
 });
-const assets = { css: 'body{margin:0}', js: '', notices: noticesJson() };
+const assets = { css: 'body{margin:0}', js: '', notices: noticesJson(), defaultConfig: defaultConfigText() };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 

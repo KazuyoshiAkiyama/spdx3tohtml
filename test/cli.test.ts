@@ -8,9 +8,9 @@ import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
-import { noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, noticesJson, repoPath } from './fixture.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson() };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText() };
 
 function streams(): { stdout: PassThrough; stderr: PassThrough; out(): string; err(): string } {
   let outText = '';

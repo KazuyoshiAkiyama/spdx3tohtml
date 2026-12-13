@@ -6,7 +6,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { mount, type PageParts } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
 import { readFileSync } from 'node:fs';
-import { parseNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
+import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 
 const ROOT = '/repo';
@@ -274,8 +274,8 @@ describe('the licenses entry of Menu', () => {
 describe('THIRD-PARTY.md', () => {
   const committed = readFileSync(repoPath('THIRD-PARTY.md'), 'utf8');
 
-  it('is the render of dist/notices.json', () => {
-    const fresh = renderThirdPartyMarkdown(parseNotices(noticesJson()));
+  it('is the render of dist/notices.json and dist/command-notices.json', () => {
+    const fresh = renderThirdPartyMarkdown(parseNotices(noticesJson()), parsePackageNotices(readFileSync(repoPath('dist', 'command-notices.json'), 'utf8')));
     assert.equal(committed === fresh, true, 'THIRD-PARTY.md is stale: run npm run build, then npm run generate-third-party');
   });
 
@@ -287,5 +287,16 @@ describe('THIRD-PARTY.md', () => {
     assert.ok(committed.includes('Permission is hereby granted, free of charge'));
     assert.ok(committed.includes('| Solarized | Copyright (c) 2011 Ethan Schoonover | MIT | <https://github.com/altercation/solarized> |'));
     assert.ok(committed.includes('SPDX 3.0.1 JSON Schema'));
+  });
+
+  it('holds the notice of every package that dist/cli.js bundles', () => {
+    const bundled = [...new Set([...readFileSync(repoPath('dist', 'cli.js'), 'utf8').matchAll(/^\/\/ node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\//gm)].map((match) => match[1] ?? ''))];
+    assert.ok(bundled.includes('js-yaml'), 'the command line tool bundles the YAML parser');
+    const listed = (committed.split('## Bundled in the command line tool')[1] ?? '').split('## Color themes')[0] ?? '';
+    for (const name of bundled) {
+      assert.ok(listed.includes(`### ${name} `), `${name} is bundled in dist/cli.js and has no notice`);
+    }
+    assert.ok(listed.includes('Vitaly Puzrin'));
+    assert.ok(listed.includes(GRANT));
   });
 });

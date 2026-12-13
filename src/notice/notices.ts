@@ -61,6 +61,31 @@ function basis(value: unknown, where: string): NoticeBasis {
   throw new Error(`Notices: ${where}.kind is not a known basis`);
 }
 
+function packageNotice(entry: unknown, where: string): PackageNotice {
+  const shape = record(entry, where);
+  return {
+    name: string(shape, 'name', where),
+    version: string(shape, 'version', where),
+    license: string(shape, 'license', where),
+    basis: basis(shape['basis'], `${where}.basis`),
+    text: string(shape, 'text', where),
+    preserved: list(shape['preserved'], `${where}.preserved`).map((item, index) => {
+      if (typeof item !== 'string') throw new Error(`Notices: ${where}.preserved[${index}] is not a string`);
+      return item;
+    }),
+  };
+}
+
+export function parsePackageNotices(json: string): PackageNotice[] {
+  let top: unknown;
+  try {
+    top = JSON.parse(json);
+  } catch {
+    throw new Error('Notices: the text is not JSON');
+  }
+  return list(top, 'the packages').map((entry, at) => packageNotice(entry, `packages[${at}]`));
+}
+
 export function parseNotices(json: string): Notices {
   let top: Shape;
   try {
@@ -77,21 +102,7 @@ export function parseNotices(json: string): Notices {
       license: string(product, 'license', 'product'),
       text: string(product, 'text', 'product'),
     },
-    packages: list(top['packages'], 'packages').map((entry, at) => {
-      const where = `packages[${at}]`;
-      const shape = record(entry, where);
-      return {
-        name: string(shape, 'name', where),
-        version: string(shape, 'version', where),
-        license: string(shape, 'license', where),
-        basis: basis(shape['basis'], `${where}.basis`),
-        text: string(shape, 'text', where),
-        preserved: list(shape['preserved'], `${where}.preserved`).map((item, index) => {
-          if (typeof item !== 'string') throw new Error(`Notices: ${where}.preserved[${index}] is not a string`);
-          return item;
-        }),
-      };
-    }),
+    packages: list(top['packages'], 'packages').map((entry, at) => packageNotice(entry, `packages[${at}]`)),
     themes: list(top['themes'], 'themes').map((entry, at) => {
       const where = `themes[${at}]`;
       const shape = record(entry, where);
@@ -128,12 +139,19 @@ function basisSentence(basis: NoticeBasis): string {
 const GENERATED_NOTE = '`npm run generate-third-party` writes this file from the notices of the build. To change the file, run `npm run build`, and then run `npm run generate-third-party`.';
 const PRESERVED_INTRO = 'The source of this package also holds these legal notices:';
 
-export function renderThirdPartyMarkdown(notices: Notices): string {
+function library(entry: PackageNotice, sentence: string): string[] {
+  const out = [`### ${entry.name} ${entry.version}`, '', `License: ${entry.license}. ${sentence}`, '', block(entry.text), ''];
+  if (entry.preserved.length > 0) out.push(PRESERVED_INTRO, '', ...entry.preserved.flatMap((item) => [block(item), '']));
+  return out;
+}
+
+export function renderThirdPartyMarkdown(notices: Notices, command: readonly PackageNotice[] = []): string {
   const out: string[] = ['# Third-party notices', '', GENERATED_NOTE, ''];
   out.push('## Bundled libraries', '');
-  for (const entry of notices.packages) {
-    out.push(`### ${entry.name} ${entry.version}`, '', `License: ${entry.license}. ${basisSentence(entry.basis)}`, '', block(entry.text), '');
-    if (entry.preserved.length > 0) out.push(PRESERVED_INTRO, '', ...entry.preserved.flatMap((item) => [block(item), '']));
+  for (const entry of notices.packages) out.push(...library(entry, basisSentence(entry.basis)));
+  if (command.length > 0) {
+    out.push('## Bundled in the command line tool', '', 'The command line tool, `dist/cli.js`, bundles these packages. The generated page does not.', '');
+    for (const entry of command) out.push(...library(entry, 'The command line tool bundles this package.'));
   }
   out.push('## Color themes', '', THEME_INTRO, '', '| Scheme | Author and copyright notice | License | Project |', '| --- | --- | --- | --- |');
   for (const theme of notices.themes) out.push(`| ${cell(theme.scheme)} | ${cell(theme.notice)} | ${cell(theme.license)} | <${theme.project}> |`);

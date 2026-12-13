@@ -23,10 +23,90 @@ Without an input file the command reads standard input.
 | `--theme <name>` | Colors of the page, one of [the themes](themes.md). The page cannot switch the theme later. | `default` |
 | `--edit <on\|off>` | `off` writes a page that has no Edit mode. See [Write a page without Edit mode](#write-a-page-without-edit-mode). | `on` |
 | `--view <both\|table\|graph>` | `table` writes a page that has the tables only, and `graph` a page that has the graph only. See [Write a page with one view](#write-a-page-with-one-view). | `both` |
+| `--config <file>` | YAML file that sets the columns of the tables. See [Configure the columns of the tables](#configure-the-columns-of-the-tables). | The layout that `--print-default-config` prints |
+| `--print-default-config` | Print the default column configuration to standard output and exit. | |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
 | `-h, --help` | Print usage and exit. | |
 | `-v, --version` | Print the version and exit. | |
+
+## Configure the columns of the tables
+
+```sh
+spdx3tohtml --print-default-config > columns.yaml
+spdx3tohtml input.spdx3.json --config columns.yaml
+```
+
+`--print-default-config` prints the layout that every page has without `--config`. Copy it, edit it, and pass the copy to `--config`. A page written without the option is the same as a page written with the printed file.
+
+The file is YAML 1.2, read with the core schema. `on`, `yes`, and `no` are text, not booleans. A key that appears twice is an error.
+
+```yaml
+version: 1
+tables:
+  packages:
+    columns:
+      name: {level: required, width: 200}
+      packageVersion: {level: required, width: 210, align: left}
+      downloadLocation: {level: recommended, width: 260, help: "Where to fetch it"}
+      cpe: {width: 240}
+```
+
+### Structure
+
+| Key | Meaning |
+| --- | --- |
+| `version` | Required. The only value is `1`. |
+| `tables` | Required. One entry for each table that the file changes. |
+| `tables.<table>.columns` | Required, with at least one column. A map from a column name to its settings. |
+
+The tables are `packages`, `files`, `licenses`, `relationships`, and `other`. The Document tab has no columns.
+
+The order of the map is the order of the columns. A column that the map does not list is not in that table, and the Columns picker does not offer it. The first column cannot be hidden in the picker.
+
+A table that the file names is replaced as a whole. A table that the file does not name keeps the default. The file never merges with the default inside a table.
+
+### Settings of a column
+
+Write `{}` for a column with no setting.
+
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| `level` | `required`, `recommended`, or `optional` | Tints the heading of the column. Without `level`, the column has the normal level: the heading has no tint. `normal` is not a value, so a file never writes it. |
+| `width` | A number greater than 0 | Width of the column in pixels. Without `width`, the width is 170. |
+| `align` | `left`, `center`, or `right` | Alignment of the cells. Without `align`, a number column is right-aligned and every other column is left-aligned. |
+| `help` | Text | A line below the hint that the heading shows on hover. |
+
+The levels say how much a missing value matters in an SBOM:
+
+- `required`: a missing value is a defect of the SBOM.
+- `recommended`: a missing value leaves room to improve the SBOM.
+- `optional`: the value is supplementary.
+- normal: no level is assigned, and the heading has no color.
+
+The hint of a column is the name of the column and its level, as `Version · Required`. `help` does not replace the hint. The text follows on its own line, as written, in both languages of the page.
+
+### Column names
+
+A column name is the local name of the SPDX property that the column shows, without the profile prefix, such as `packageVersion` for `software_packageVersion`. A column that shows no property has a name of its own. The internal identifiers of the page, such as `version`, `id`, `class`, and `purl`, are not names. In `relationships`, `type` is the column of the relationship type property `type`.
+
+| Table | Names, in the default order |
+| --- | --- |
+| `packages` | `name`, `spdxId`, `type`, `packageVersion`, `suppliedBy`, `originatedBy`, `downloadLocation`, `verifiedUsing`, `homePage`, `hasConcludedLicense`, `hasDeclaredLicense`, `copyrightText`, `packageUrl`, `cpe`, `notice`, `primaryPurpose`, `files`, `dependencyCount`, `dependencies` |
+| `files` | `name`, `kind`, `primaryPurpose`, `package`, `snippetFromFile`, `contentType`, `verifiedUsing`, `hasConcludedLicense`, `hasDeclaredLicense`, `copyrightText`, `spdxId` |
+| `licenses` | `name`, `kind`, `text`, `usedBy`, `spdxId` |
+| `relationships` | `from`, `relationshipType`, `to`, `scope`, `type`, `comment`, `spdxId` |
+| `other` | `name`, `type`, `primaryPurpose`, `profile`, `summary`, `spdxId` |
+
+### Errors
+
+The command checks the whole file before it writes anything. It rejects an unknown table, an unknown column name, an unknown setting, a `level` or `align` that is not in the list, a `width` that is not a number greater than 0, a value of the wrong type, a missing or unsupported `version`, a duplicate key, an empty `columns`, and YAML that does not parse. The command ignores nothing, so a typo is never skipped. The command prints one line that names the place in the file, writes no page, and exits with code 2.
+
+```text
+Config tables.packages.columns.nmae: unknown column. Known columns: name, spdxId, type, ...
+```
+
+The page carries the file as written after the check. **Save HTML** and **Save as** write the same columns into the saved page.
 
 ## Write a page without Edit mode
 
@@ -85,5 +165,5 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. Nothing is written. |
 | 3 | Writing or serving failed. |

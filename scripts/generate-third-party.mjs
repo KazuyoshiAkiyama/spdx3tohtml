@@ -1,13 +1,17 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { parseNotices, renderThirdPartyMarkdown } from '../src/notice/notices.ts';
+import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown } from '../src/notice/notices.ts';
 
-const source = new URL('../dist/notices.json', import.meta.url);
-let json;
-try {
-  json = readFileSync(source, 'utf8');
-} catch {
-  console.error('dist/notices.json is missing: run npm run build first');
-  process.exit(1);
+function built(name) {
+  try {
+    return readFileSync(new URL(`../dist/${name}`, import.meta.url), 'utf8');
+  } catch {
+    console.error(`dist/${name} is missing: run npm run build first`);
+    process.exit(1);
+  }
 }
-writeFileSync(new URL('../THIRD-PARTY.md', import.meta.url), renderThirdPartyMarkdown(parseNotices(json)));
+
+writeFileSync(
+  new URL('../THIRD-PARTY.md', import.meta.url),
+  renderThirdPartyMarkdown(parseNotices(built('notices.json')), parsePackageNotices(built('command-notices.json'))),
+);
 console.log('wrote THIRD-PARTY.md');

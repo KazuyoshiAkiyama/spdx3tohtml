@@ -51,7 +51,7 @@ const sample = JSON.stringify({
   ],
 });
 
-function open(layout: TableLayout | undefined, tab: GridTab = 'packages'): Element {
+function open(layout: TableLayout | undefined, tab: GridTab = 'packages', columns?: string, picks: string[] = []): Element {
   const doc = globalThis.document;
   doc.documentElement.lang = 'en';
   doc.body.replaceChildren();
@@ -60,12 +60,22 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages'): Eleme
   mount({
     root,
     document: parseDocument(sample),
-    parts: { title: 't', css: '', js: '', notices: noticesJson() },
+    parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(columns === undefined ? {} : { columns }) },
+    host: {
+      location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
+      open() {},
+      pick: async () => ({ name: 'report.html', write: async (content: string) => void picks.push(content) }),
+    },
     searchDelay: 0,
     confirm: () => false,
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     ...(layout === undefined ? {} : { layout }),
   });
+  const saved = root.querySelector<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
+  if (saved) {
+    saved.showModal = () => saved.setAttribute('open', '');
+    saved.close = () => saved.removeAttribute('open');
+  }
   root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
   return root;
 }
@@ -168,5 +178,27 @@ describe('a table page with a layout', () => {
   it('draws the other tabs as before', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {} } } } }), 'files');
     assert.deepEqual(heads(root), FROZEN.files.map(([id]) => id));
+  });
+});
+
+describe('Save as from a page with a column configuration', () => {
+  const saved = async (columns: string | undefined): Promise<string> => {
+    const picks: string[] = [];
+    const root = open(undefined, 'packages', columns, picks);
+    root.querySelector<HTMLElement>('header button[data-role="save-as"]')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(picks.length, 1);
+    return picks[0] ?? '';
+  };
+
+  it('writes the same configuration into the page', async () => {
+    const columns = '{"version":1,"tables":{"packages":{"columns":{"name":{},"cpe":{"help":"</script>"}}}}}';
+    const page = await saved(columns);
+    const tag = /<script type="application\/json" id="column-config">([\s\S]*?)<\/script>/.exec(page)?.[1];
+    assert.equal(JSON.stringify(JSON.parse(tag ?? 'null')), JSON.stringify(JSON.parse(columns)));
+  });
+
+  it('writes no configuration when the page had none', async () => {
+    assert.equal((await saved(undefined)).includes('column-config'), false);
   });
 });

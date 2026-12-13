@@ -19,6 +19,10 @@ export const NOT_BUNDLED: Readonly<Record<string, readonly string[]>> = {
   '@vue/runtime-dom': ['csstype'],
 };
 
+export const COMMAND_NOT_BUNDLED: Readonly<Record<string, readonly string[]>> = {
+  'js-yaml': ['argparse'],
+};
+
 export const THEME_INTRO =
   'A theme uses the published color values of its scheme. It contains no code, stylesheet, font, or image of these projects, and it is not an official port. Some colors are adjusted so that the text stays readable.';
 

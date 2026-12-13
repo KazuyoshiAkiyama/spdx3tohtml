@@ -14,6 +14,7 @@ export type ParsedCli =
   | { kind: 'recompute-help' }
   | { kind: 'recompute'; input: string | null; output: string | null }
   | { kind: 'version' }
+  | { kind: 'default-config' }
   | { kind: 'error'; message: string }
   | {
     kind: 'convert';
@@ -25,6 +26,7 @@ export type ParsedCli =
     theme: ThemeName;
     edit: boolean;
     view: Views;
+    config: string | null;
     serve: boolean;
     port: number;
   };
@@ -40,6 +42,8 @@ export function parseCli(argv: string[]): ParsedCli {
       theme: string;
       edit: string;
       view: string;
+      config?: string;
+      'print-default-config': boolean;
       serve: boolean;
       port: string;
       help: boolean;
@@ -60,6 +64,8 @@ export function parseCli(argv: string[]): ParsedCli {
         theme: { type: 'string', default: 'default' },
         edit: { type: 'string', default: 'on' },
         view: { type: 'string', default: 'both' },
+        config: { type: 'string' },
+        'print-default-config': { type: 'boolean', default: false },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
         help: { type: 'boolean', short: 'h', default: false },
@@ -72,6 +78,7 @@ export function parseCli(argv: string[]): ParsedCli {
 
   if (parsed.values.help) return { kind: 'help' };
   if (parsed.values.version) return { kind: 'version' };
+  if (parsed.values['print-default-config']) return { kind: 'default-config' };
 
   const lang = parseLang(parsed.values.lang);
   if (lang === null) return { kind: 'error', message: 'Invalid language. Use ja or en.' };
@@ -101,6 +108,7 @@ export function parseCli(argv: string[]): ParsedCli {
     theme,
     edit: edit === 'on',
     view,
+    config: parsed.values.config ?? null,
     serve: parsed.values.serve,
     port,
   };

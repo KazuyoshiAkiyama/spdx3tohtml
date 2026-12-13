@@ -15,6 +15,7 @@ export function renderPage(input: {
   icon?: string;
   edit?: boolean;
   view?: 'both' | 'table' | 'graph';
+  columns?: string;
 }): string {
   const lang = input.lang ?? 'en';
   return `<!DOCTYPE html>
@@ -29,7 +30,7 @@ export function renderPage(input: {
 <body>
 <div id="app"${input.edit === false ? ' data-edit="off"' : ''}${input.view === 'table' || input.view === 'graph' ? ` data-view="${input.view}"` : ''}></div>
 <script type="application/ld+json" id="spdx-data">${escapeJsonForScript(input.documentJson)}</script>
-<script type="application/json" id="license-notices">${escapeJsonForScript(input.notices)}</script>
+<script type="application/json" id="license-notices">${escapeJsonForScript(input.notices)}</script>${input.columns === undefined ? '' : `\n<script type="application/json" id="column-config">${escapeJsonForScript(input.columns)}</script>`}
 <script id="app-script">${escapeEmbeddedSource(input.js)}</script>
 </body>
 </html>
