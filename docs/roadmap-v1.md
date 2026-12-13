@@ -1,18 +1,19 @@
 # Roadmap to 1.0
 
-This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
+This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
 
 | Release | Content |
 | --- | --- |
-| [0.6.0](#060-vex-and-the-checks) | VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
-| [0.7.0](#070-validation-jump-and-accessibility) | The jump from a validation issue to its element, and accessibility. |
-| [0.8.0](#080-diff-view-and-large-sboms) | The SBOM diff view and support for large SBOMs. |
-| [0.9.0](#090-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
+| [0.6.0](#060-customization-of-the-tables) | Complete. The license notices, the column configuration file, hiding a column from its heading, and copying a range of cells. |
+| [0.7.0](#070-vex-and-the-checks) | VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
+| [0.8.0](#080-validation-jump-and-accessibility) | The jump from a validation issue to its element, and accessibility. |
+| [0.9.0](#090-diff-view-and-large-sboms) | The SBOM diff view and support for large SBOMs. |
+| [0.10.0](#0100-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
-Each release has parts. Each part has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
+Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
-0.5.x releases can still carry fixes while 0.6.0 is in progress.
+0.6.x releases can still carry fixes while 0.7.0 is in progress.
 
 ## The compatibility promise of 1.0
 
@@ -34,7 +35,52 @@ The generated HTML is a deliverable. A person edits the SBOM through the page an
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it.
 
-## 0.6.0: VEX and the checks
+## 0.6.0: customization of the tables
+
+This release is complete. A page can show the columns that a job needs, and a reader can copy a part of a table to a spreadsheet.
+
+### License notices
+
+**Contents.**
+
+- Every page that the command writes holds the license text of every library that the page bundles. **Menu** > **Licenses** shows the texts, and a saved page keeps them.
+- `THIRD-PARTY.md` is generated from the notices of the build by `npm run generate-third-party`. It also lists the packages that the command bundles.
+
+**Checks.** The build fails when a bundled package has no license file. `test/notices.test.ts` fails when `THIRD-PARTY.md` differs from the notices of the build.
+
+### Column configuration file
+
+**Contents.**
+
+- `--config <file>` reads a YAML file that sets the columns of each table and their order. `--print-default-config` prints the default layout.
+- A column takes `level`, `width`, `minWidth`, `maxWidth`, `align`, `help`, `monospace`, and `wrap`. A table takes `pinned`, which keeps its first column in view.
+- A column can show any SPDX 3.0.1 property that an element of the table can carry.
+- [config-reference.yaml](config-reference.yaml) is the generated reference, with a comment on every setting. [config.md](config.md) holds the rules.
+- [examples/licence-review.yaml](../examples/licence-review.yaml) is a configuration for a license review.
+
+**Checks.** `test/column-config.test.ts` and `test/property-column.test.ts` cover the settings, the errors, and the property columns. `test/config-reference.test.ts` compares the reference and the default layout with the committed files, so a change of a default shows in the diff of a commit.
+
+### Hiding a column from its heading
+
+**Contents.**
+
+- A right click on a heading opens a menu with **Hide column**. A hidden column stays as a thin strip, and a click on the strip shows the column again.
+- The first column cannot be hidden.
+
+**Checks.** `test/table-view.test.ts` covers the menu, the strip, and the first column. The browser smoke hides a column and shows it again.
+
+### Copying a range of cells
+
+**Contents.**
+
+- A drag selects a rectangle of cells. A press on a cell of the `…` column selects a row, and **Select column** in the menu of a heading selects a column.
+- Ctrl+C copies the range as tab-separated text, without the headings and without the hidden columns. The copy holds the full value of a cell that shows only a part of it.
+
+**Checks.** `test/tsv.test.ts` and `test/tables.test.ts` cover the text of a copy. The browser smoke selects, copies, and pastes ranges in Chromium.
+
+**Limits.** A drag on a touch screen selects nothing. Cmd+C on macOS, Firefox, Safari, and a paste into Excel are not tested.
+
+## 0.7.0: VEX and the checks
 
 The parts run in this order.
 
@@ -42,7 +88,7 @@ The parts run in this order.
 2. **Corpus and round trip** follows. The round-trip tests and the edit property tests must exist before VEX changes what the page saves.
 3. **VEX** is the largest part.
 4. **CONTRIBUTING.md** is written when the first three parts have fixed the procedures that it describes.
-5. **Release automation** goes last and ends with a dry run. The 0.6.0 release is the first real run.
+5. **Release automation** goes last and ends with a dry run. The 0.7.0 release is the first real run.
 
 ### Check foundation
 
@@ -54,12 +100,12 @@ In scope:
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
 - CLI contract tests. A table drives every combination of `--edit`, `--view`, and `--lang` with each theme. Each invalid value exits with a code other than 0. A snapshot pins the text of `--help` and of `rehash --help`.
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
-- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.5.4, `app.js` is about 1.7 MB. The budget is set at the end of 0.6.0 from the measured size, because VEX adds code.
+- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is set at the end of 0.7.0 from the measured size, because VEX adds code.
 
 Out of scope:
 
 - Visual regression, which is a set of screenshots for each theme and tab. It is welcome and does not block 1.0.
-- Time ceilings for large documents. They belong to [0.8.0](#large-sbom-support).
+- Time ceilings for large documents. They belong to [0.9.0](#large-sbom-support).
 
 Exit criteria:
 
@@ -184,14 +230,14 @@ Exit criteria:
 - The dry run passes from a tag on a test branch and shows the package contents, the changelog entry, and the release notes that a real run would publish.
 - A check fails when the version in `package.json`, the tag, and the changelog entry differ.
 - The license check fails on a dependency whose license `THIRD-PARTY.md` does not list.
-- 0.6.0 is published by the workflow and not by hand. The publish itself needs the approval of the owner.
+- 0.7.0 is published by the workflow and not by hand. The publish itself needs the approval of the owner.
 
 Risks:
 
 - A publish to npm cannot be undone. The workflow must stop before the publish when any check fails, and the dry run must use the same steps as the real run.
-- The commit messages are the likely source of the changelog. Messages before 0.6.0 do not all follow one form.
+- The commit messages are the likely source of the changelog. Messages before 0.7.0 do not all follow one form.
 
-## 0.7.0: validation jump and accessibility
+## 0.8.0: validation jump and accessibility
 
 The two parts are independent and can run side by side.
 
@@ -227,7 +273,7 @@ Risks:
 
 **Goal.** A person who uses only the keyboard can do every task of the page.
 
-The owner decided that 0.7.0 covers accessibility and named keyboard operation. The rest of the scope is an open question.
+The owner decided that 0.8.0 covers accessibility and named keyboard operation. The rest of the scope is an open question.
 
 In scope:
 
@@ -249,9 +295,9 @@ Risks:
 
 - Sigma draws the graph on a canvas, so a node is not a DOM element and cannot take the focus. A keyboard path to the tasks of the graph needs a design, and that design is an open question.
 - Tabulator owns the keyboard behavior inside a table. A conflict with it can force a change in how the page builds the table.
-- A keyboard-only run of the smoke is long. It must use the state-based waits of 0.6.0 so that it does not fail at random.
+- A keyboard-only run of the smoke is long. It must use the state-based waits of 0.7.0 so that it does not fail at random.
 
-## 0.8.0: diff view and large SBOMs
+## 0.9.0: diff view and large SBOMs
 
 Large-SBOM support measures its baseline first. The diff view follows. The ceilings are set last, because the diff view adds code and data to the page.
 
@@ -259,7 +305,7 @@ Large-SBOM support measures its baseline first. The diff view follows. The ceili
 
 **Goal.** A reader sees what changed between two versions of an SBOM in one HTML file.
 
-The owner decided that the diff view is part of 0.8.0. Its inputs, its matching rule, and its shape are open questions, and the brief of this part cannot be written before they are decided.
+The owner decided that the diff view is part of 0.9.0. Its inputs, its matching rule, and its shape are open questions, and the brief of this part cannot be written before they are decided.
 
 In scope:
 
@@ -284,7 +330,7 @@ Risks:
 
 - Two builds of one product often give the same package different identifiers, and an edited document is saved with a new identity. A rule that matches only by `spdxId` would then show every element as removed and added.
 - A page with two documents embeds about twice the data. This part and large-SBOM support share the release, and the ceilings must be measured with a diff page too.
-- The new command-line input becomes a promised item at 1.0. After 0.8.0, only 0.9.0 can still change it.
+- The new command-line input becomes a promised item at 1.0. After 0.9.0, only 0.10.0 can still change it.
 
 ### Large-SBOM support
 
@@ -299,10 +345,10 @@ In scope:
 
 Out of scope:
 
-- Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.8.0.
+- Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
-**Prerequisite.** The work on this part needs a machine with more capacity than the present development machine. The owner chose their home PC. The agent that does the development work operates the home PC over Tailscale and SSH. The agent joins the tailnet and authenticates with an SSH key. The home PC must be awake, and the connection carries only TCP. The owner deferred the setup. The setup must be complete before the work on 0.8.0 starts.
+**Prerequisite.** The work on this part needs a machine with more capacity than the present development machine. The owner chose their home PC. The agent that does the development work operates the home PC over Tailscale and SSH. The agent joins the tailnet and authenticates with an SSH key. The home PC must be awake, and the connection carries only TCP. The owner deferred the setup. The setup must be complete before the work on 0.9.0 starts.
 
 Exit criteria:
 
@@ -312,20 +358,20 @@ Exit criteria:
 
 Risks:
 
-- A shared CI runner varies in speed. A ceiling that is close to the baseline fails at random, and such a check would undo the check foundation of 0.6.0. The margin over the baseline is an open question.
+- A shared CI runner varies in speed. A ceiling that is close to the baseline fails at random, and such a check would undo the check foundation of 0.7.0. The margin over the baseline is an open question.
 - "Virtualization as needed" has no fixed size. Measure first, and change only what the measurement names as the cost.
 
-## 0.9.0: optimization, fixes, and the audit
+## 0.10.0: optimization, fixes, and the audit
 
 Optimization and the fuzz-and-fix period come first, in either order. The compatibility audit goes last, because a fix can change what the audit checks.
 
 ### Optimization
 
-**Goal.** The page and the command get faster or smaller where the measurements of 0.8.0 show a cost, and their behavior does not change.
+**Goal.** The page and the command get faster or smaller where the measurements of 0.9.0 show a cost, and their behavior does not change.
 
 In scope:
 
-- Optimizations whose target comes from a measurement. The list of targets is an open question until 0.8.0 has produced its numbers.
+- Optimizations whose target comes from a measurement. The list of targets is an open question until 0.9.0 has produced its numbers.
 
 Out of scope:
 
@@ -334,7 +380,7 @@ Out of scope:
 Exit criteria:
 
 - Each optimization records the number before and after, with the command that measures it.
-- Every ceiling of 0.8.0 and the size budget of 0.6.0 still pass, and no ceiling is raised to make a change fit.
+- Every ceiling of 0.9.0 and the size budget of 0.7.0 still pass, and no ceiling is raised to make a change fit.
 - The round-trip tests, the edit property tests, and the browser smoke pass unchanged.
 
 Risks:
@@ -348,7 +394,7 @@ Risks:
 In scope:
 
 - Fuzzing of the command input: truncated JSON, wrong types, cyclic and dangling references, very long strings, and broken OpenVEX files.
-- Fuzzing of the page through the edit property tests of 0.6.0, with more seeds and longer edit sequences than CI runs.
+- Fuzzing of the page through the edit property tests of 0.7.0, with more seeds and longer edit sequences than CI runs.
 - A fix for each defect, with a regression test that holds the input or the seed that found it.
 
 Out of scope:
@@ -358,7 +404,7 @@ Out of scope:
 Exit criteria:
 
 - Every defect that the period found has a fix and a pinned regression test, or an issue that says why it is deferred.
-- Each failing input joins the broken-input corpus of 0.6.0.
+- Each failing input joins the broken-input corpus of 0.7.0.
 - The stop condition of the period is met. The condition itself is an open question.
 
 Risks:
@@ -375,7 +421,7 @@ In scope:
 - A comparison of every option, default, and exit code of [docs/cli.md](cli.md) with the contract tests.
 - A check that the round-trip tests cover every class that the page can edit, including the Security profile classes.
 - A check that CI runs on Node.js 22.
-- A fix, with a test, for each gap that the audit finds. A change to the command line that the audit requires is made in 0.9.0, because the promise starts at 1.0.0.
+- A fix, with a test, for each gap that the audit finds. A change to the command line that the audit requires is made in 0.10.0, because the promise starts at 1.0.0.
 
 Out of scope:
 
@@ -385,21 +431,21 @@ Exit criteria:
 
 - A table in the repository maps each promised item to the test that pins it, and a check fails when an option of `--help` has no row.
 - Every gap that the audit found is closed.
-- The command line does not change after the audit. A later change means a 0.9.x release and a new audit of the changed item.
+- The command line does not change after the audit. A later change means a 0.10.x release and a new audit of the changed item.
 
 Risks:
 
-- The audit is the last point at which a mistake in the command line can be corrected without a major release. The diff input of 0.8.0 is the newest option and has had the least use.
+- The audit is the last point at which a mistake in the command line can be corrected without a major release. The diff input of 0.9.0 is the newest option and has had the least use.
 
 ## 1.0.0: the compatibility declaration
 
-1.0.0 declares compatibility and adds nothing else. It contains no feature and no fix. A defect that is found after 0.9.0 is fixed in a 0.9.x release first.
+1.0.0 declares compatibility and adds nothing else. It contains no feature and no fix. A defect that is found after 0.10.0 is fixed in a 0.10.x release first.
 
 1.0.0 requires these steps.
 
-1. 0.9.0 is released, and every exit criterion of every release still passes on `main`.
+1. 0.10.0 is released, and every exit criterion of every release still passes on `main`.
 2. The compatibility policy and the deprecation procedure are published in the user documentation.
-3. 1.0.0 is released by the release workflow of 0.6.0.
+3. 1.0.0 is released by the release workflow of 0.7.0.
 
 ## Not doing
 
@@ -452,14 +498,14 @@ Release automation:
 25. How does the workflow authenticate to npm?
 26. Which tool checks the licenses of the dependencies, and which licenses are accepted?
 
-0.7.0:
+0.8.0:
 
 27. Where does a jump from a validation issue go when the issue is at the root of the document? Does the jump also focus the property that the issue names?
 28. What does accessibility cover beyond keyboard operation? Candidates are screen reader support and a named standard with a conformance level.
 29. How does a person reach the tasks of the graph by keyboard? Candidates are keyboard navigation between nodes and an equivalent path through the table.
 30. Does an automated accessibility checker run in CI, and which one?
 
-0.8.0:
+0.9.0:
 
 31. How does the command take the second document of a diff? The option becomes part of the promised command line.
 32. Which rule decides that two elements of two documents are the same element? Candidates are the `spdxId`, the package URL, and the name with the version.
@@ -470,8 +516,8 @@ Release automation:
 37. Does a diff page of two 10,000-element documents have its own ceiling?
 38. Which work runs on the home PC? The exit criteria take the baseline and the ceilings from the CI runner, and the owner did not say whether a measurement on the home PC counts.
 
-0.9.0:
+0.10.0:
 
-39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.8.0?
+39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.9.0?
 40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
-41. Does 1.0.0 wait for a period of use after 0.9.0, and how long?
+41. Does 1.0.0 wait for a period of use after 0.10.0, and how long?
