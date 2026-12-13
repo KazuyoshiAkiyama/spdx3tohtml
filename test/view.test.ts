@@ -637,7 +637,7 @@ describe('navigation', () => {
     };
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-nav"] section')].map((group) => group.getAttribute('data-group')),
-      ['pages', 'sheets', 'actions', 'save'],
+      ['pages', 'sheets', 'actions', 'save', 'about'],
     );
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-sheet')),

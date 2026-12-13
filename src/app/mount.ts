@@ -30,6 +30,8 @@ import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../
 import { SHAPE_OUTLINE } from './shapes.ts';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type Screen, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
+import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
+import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
@@ -174,6 +176,7 @@ export function mount(options: MountOptions): Mounted {
   let validationKey: PaneKey | null = null;
   const host: SaveHost = { ...browserHost(window), ...options.host };
   let savedDialog: SavedDialog | null = null;
+  let licenseDialog: LicenseDialog | null = null;
   let cascadeDialog: CascadeDialog | null = null;
   let rootDialog: RootDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
@@ -828,6 +831,7 @@ export function mount(options: MountOptions): Mounted {
     elementDialog?.apply();
     relationshipDialog?.apply();
     savedDialog?.apply();
+    licenseDialog?.apply();
     bulkDialog?.apply();
     cascadeDialog?.apply();
     rootDialog?.apply();
@@ -1279,15 +1283,16 @@ export function mount(options: MountOptions): Mounted {
       render();
     });
     savedDialog = buildSavedDialog(doc, lang);
+    licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
     if (!viewOnly) {
       cascadeDialog = buildCascadeDialog(doc, lang);
       rootDialog = buildRootDialog(doc, lang);
     }
-    api.dialogHost.append(...[elementDialog, relationshipDialog, bulkDialog, savedDialog, cascadeDialog, rootDialog].flatMap((built) => (built ? [built.dialog] : [])));
+    api.dialogHost.append(...[elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog].flatMap((built) => (built ? [built.dialog] : [])));
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || cascadeDialog?.dialog.open || rootDialog?.dialog.open;
+      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || licenseDialog?.dialog.open || cascadeDialog?.dialog.open || rootDialog?.dialog.open;
       if (command && key === 's') {
         event.preventDefault();
         if (busy) return;
@@ -1390,6 +1395,9 @@ export function mount(options: MountOptions): Mounted {
     },
     menu(open) {
       send({ type: 'menu', open });
+    },
+    licenses() {
+      licenseDialog?.open();
     },
     validation() {
       send({ type: 'panelRequested' });

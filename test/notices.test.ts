@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
+import { parseDocument } from '../src/model/document.ts';
+import { mount, type PageParts } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
 import { parseNotices, type Notices } from '../src/notice/notices.ts';
-import { repoPath } from './fixture.ts';
+import { noticesJson, repoPath } from './fixture.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -194,4 +196,76 @@ describe('the notices inside the generated page', () => {
       assert.ok(notices.data.some((credit) => credit.name.includes('SPDX 3.0.1 JSON Schema')));
     });
   }
+});
+
+const SOURCE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
+    { type: 'Person', spdxId: 'urn:ann', creationInfo: '_:info', name: 'Ann' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:info', name: 'sample', rootElement: ['urn:p'] },
+    { type: 'software_Package', spdxId: 'urn:p', creationInfo: '_:info', name: 'pkg' },
+  ],
+});
+
+const PAGES: [label: string, parts: Partial<PageParts>][] = [
+  ['the default page', {}],
+  ['a page of --edit off', { edit: false }],
+  ['a page of --view table', { view: 'table' }],
+  ['a page of --view graph', { view: 'graph' }],
+];
+
+function mountPage(parts: Partial<PageParts>) {
+  const document = globalThis.document;
+  const view = document.defaultView as Window & typeof globalThis;
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  mount({
+    root,
+    document: parseDocument(SOURCE),
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...parts },
+    searchDelay: 0,
+    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+  });
+  const find = <T extends Element = HTMLElement>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const dialog = find<HTMLDialogElement>('dialog[data-role="license-dialog"]');
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  dialog.close = () => dialog.removeAttribute('open');
+  Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
+  const click = (selector: string): void => void find(selector).dispatchEvent(new view.Event('click', { bubbles: true, cancelable: true }));
+  return { find, click, dialog };
+}
+
+describe('the licenses entry of Menu', () => {
+  for (const [label, parts] of PAGES) {
+    it(`opens the notices of every library on ${label}, in both languages, and closes`, () => {
+      const page = mountPage(parts);
+      assert.equal(page.dialog.hasAttribute('open'), false);
+      page.click('button[data-role="menu-licenses"]');
+      assert.equal(page.dialog.hasAttribute('open'), true);
+      const shown = page.dialog.textContent ?? '';
+      assert.ok(shown.includes('Kazuyoshi Akiyama'));
+      for (const [name] of LIBRARIES) assert.ok(shown.includes(name), name);
+      assert.ok(shown.includes('Permission is hereby granted, free of charge'));
+      assert.ok(shown.includes('THE SOFTWARE IS PROVIDED "AS IS"'));
+      assert.ok(shown.includes('Ethan Schoonover'));
+      assert.equal(page.dialog.querySelector('h2')?.textContent, 'Licenses and notices');
+      page.click('button[data-lang="ja"]');
+      assert.equal(page.dialog.querySelector('h2')?.textContent, 'ライセンスと著作権表示');
+      assert.equal(page.find('button[data-role="menu-licenses"]').textContent, 'ライセンス');
+      page.click('button[data-role="license-close"]');
+      assert.equal(page.dialog.hasAttribute('open'), false);
+    });
+  }
+
+  it('holds no link and no way to fetch anything', () => {
+    const page = mountPage({});
+    assert.equal(page.dialog.querySelector('a, [href], [src], form'), null);
+  });
 });

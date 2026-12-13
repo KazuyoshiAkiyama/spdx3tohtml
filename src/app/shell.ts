@@ -62,6 +62,7 @@ export interface ShellBus {
   foldHeader(value: boolean): void;
   menu(open: boolean): void;
   validation(): void;
+  licenses(): void;
   saveJson(): void;
   saveHtml(): void;
   saveAs(): void;

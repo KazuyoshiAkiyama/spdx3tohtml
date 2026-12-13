@@ -1137,6 +1137,25 @@ dialog label { display: block; margin: 8px 0; }
 
 .dialog-list-type { color: var(--muted); }
 
+dialog[data-role="license-dialog"] { width: min(48rem, calc(100vw - 2rem)); }
+
+.license-body { max-height: 65vh; overflow: auto; }
+
+.license-body h3 { margin: 16px 0 8px; }
+
+.license-body h4 { margin: 12px 0 4px; }
+
+.license-body p { margin: 4px 0; overflow-wrap: anywhere; color: var(--muted); }
+
+.license-body pre {
+  margin: 6px 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
 dialog[data-role="root-dialog"] select { margin: 8px 0; }
 
 dialog menu {

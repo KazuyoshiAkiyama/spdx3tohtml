@@ -162,7 +162,7 @@ describe('a view-only page', () => {
 
   it('builds no dialog that edits, and keeps the dialog of Save as', () => {
     const page = open({ edit: false });
-    assert.deepEqual([...page.root.querySelectorAll('dialog')].map((dialog) => dialog.getAttribute('data-role')), ['saved-dialog']);
+    assert.deepEqual([...page.root.querySelectorAll('dialog')].map((dialog) => dialog.getAttribute('data-role')), ['saved-dialog', 'license-dialog']);
     assert.equal(open({ edit: true }).root.querySelectorAll('dialog').length > 1, true);
   });
 
@@ -171,7 +171,9 @@ describe('a view-only page', () => {
     choose(page, 'pkg');
     for (const language of ['en', 'ja'] as const) {
       page.click(`button[data-lang="${language}"]`);
-      const shown = page.root.innerHTML;
+      const copy = page.root.cloneNode(true) as HTMLElement;
+      copy.querySelector('dialog[data-role="license-dialog"]')?.remove();
+      const shown = copy.innerHTML;
       assert.doesNotMatch(shown, language === 'en' ? /\b(edit|edits|editing|undo|redo|palette)\b/i : /編集|元に戻す|やり直|部品/, language);
       assert.doesNotMatch(shown, /Ctrl\+Z|Delete object|switch to edit/i, language);
     }

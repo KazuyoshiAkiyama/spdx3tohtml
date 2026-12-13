@@ -95,6 +95,11 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
       { role: 'menu-save-html', copy: 'saveHtml', act: () => props.bus.saveHtml() },
     ],
   },
+  {
+    id: 'about',
+    copy: 'menuAbout',
+    entries: [{ role: 'menu-licenses', copy: 'licenses', act: () => props.bus.licenses() }],
+  },
 ];
 
 const visibleGroups = computed(() => menuGroups
