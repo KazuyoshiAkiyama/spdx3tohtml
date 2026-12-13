@@ -87,6 +87,7 @@ export interface PageParts {
   title: string;
   css: string;
   js: string;
+  notices: string;
   icon?: string;
   edit?: boolean;
   view?: 'table' | 'graph';
@@ -478,6 +479,7 @@ export function mount(options: MountOptions): Mounted {
       css: options.parts.css,
       js: options.parts.js,
       documentJson,
+      notices: options.parts.notices,
       lang: state.lang,
       ...(options.parts.icon ? { icon: options.parts.icon } : {}),
       ...(options.parts.edit === false ? { edit: false } : {}),

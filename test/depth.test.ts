@@ -6,6 +6,7 @@ import { graphElements, tierSize, typeLegend, type GraphElements, type GraphNode
 import { depthSteps, depthValueText, placeOfValue, thumbPlace, valueAtPlace } from '../src/app/depth-control.ts';
 import { mount } from '../src/app/mount.ts';
 import { labelDepth } from '../src/app/paint.ts';
+import { noticesJson } from './fixture.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
   return { data: { id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, type: 'software_File', ...more } };
@@ -278,7 +279,7 @@ describe('depth control', () => {
     mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,

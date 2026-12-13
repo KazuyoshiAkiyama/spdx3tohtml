@@ -28,7 +28,7 @@ import {
 } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { validateDocument } from '../src/model/validate.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { fixture, repoPath, noticesJson } from './fixture.ts';
 
 const ALL = { query: '', type: '' };
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';
@@ -273,7 +273,7 @@ describe('embedded source', () => {
 });
 
 describe('input files', () => {
-  const assets = { css: '', js: '' };
+  const assets = { css: '', js: '', notices: noticesJson() };
   const io = (cwd: string): { stdin: never[]; stdout: PassThrough; stderr: PassThrough; cwd: string; stdinIsTTY: boolean } => ({
     stdin: [],
     stdout: new PassThrough(),

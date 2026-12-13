@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
+import { parseHTML } from 'linkedom';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
-import { parseNotices } from '../src/notice/notices.ts';
+import { parseNotices, type Notices } from '../src/notice/notices.ts';
+import { repoPath } from './fixture.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -141,4 +144,54 @@ describe('parseNotices', () => {
     const notices = collect(library('lib'), [idOf('lib')]);
     assert.deepEqual(parseNotices(JSON.stringify(notices)), JSON.parse(JSON.stringify(notices)));
   });
+});
+
+const GRANT = 'Permission is hereby granted, free of charge';
+
+const LIBRARIES: [name: string, holder: string][] = [
+  ['vue', 'Yuxi (Evan) You'],
+  ['sigma', 'Alexis Jacomy'],
+  ['graphology', 'Guillaume Plique'],
+  ['graphology-utils', 'Guillaume Plique'],
+  ['events', 'Joyent, Inc.'],
+  ['tabulator-tables', 'Oli Folkerd'],
+  ['@dagrejs/dagre', 'Chris Pettitt'],
+  ['@dagrejs/graphlib', 'Chris Pettitt'],
+  ['ajv', 'Evgeny Poberezkin'],
+];
+
+const MODES: [label: string, args: string[]][] = [
+  ['the default page', []],
+  ['--edit off', ['--edit', 'off']],
+  ['--view table', ['--view', 'table']],
+  ['--view graph', ['--view', 'graph']],
+];
+
+function noticesOfPage(args: string[]): Notices {
+  const run = spawnSync(process.execPath, [repoPath('dist/cli.js'), repoPath('fixtures/example13.spdx3.json'), '-o', '-', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  assert.equal(run.status, 0, run.stderr);
+  const { document } = parseHTML(run.stdout);
+  const script = document.getElementById('license-notices');
+  assert.equal(script?.getAttribute('type'), 'application/json');
+  return parseNotices(script?.textContent ?? '');
+}
+
+describe('the notices inside the generated page', () => {
+  for (const [label, args] of MODES) {
+    it(`carry the MIT notice of every bundled library in ${label}`, () => {
+      const notices = noticesOfPage(args);
+      for (const [name, holder] of LIBRARIES) {
+        const found = notices.packages.find((entry) => entry.name === name);
+        assert.ok(found, `${name} has no notice`);
+        assert.ok(found.text.includes(holder), `${name} names ${holder}`);
+        assert.ok(found.text.includes(GRANT), `${name} carries the MIT grant`);
+      }
+      assert.ok(notices.product.text.includes('Kazuyoshi Akiyama'));
+      assert.ok(notices.product.text.includes(GRANT));
+      const sigma = notices.packages.find((entry) => entry.name === 'sigma');
+      assert.ok(sigma?.preserved.some((line) => line.includes('regenerator-runtime') && line.includes('Copyright (c) 2014-present, Facebook, Inc.')));
+      assert.ok(notices.themes.some((theme) => theme.notice.includes('Ethan Schoonover')));
+      assert.ok(notices.data.some((credit) => credit.name.includes('SPDX 3.0.1 JSON Schema')));
+    });
+  }
 });

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument, serializeDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
+import { noticesJson } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -70,7 +71,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', ...(options.edit ? {} : { edit: false }) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(options.edit ? {} : { edit: false }) },
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
     searchDelay: 0,

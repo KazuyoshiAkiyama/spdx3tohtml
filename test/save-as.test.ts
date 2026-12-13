@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
+import { noticesJson } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -44,7 +45,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const mounted = mount({
     root,
     document: parseDocument(SOURCE),
-    parts: { title, css: '', js: '' },
+    parts: { title, css: '', js: '', notices: noticesJson() },
     searchDelay: 0,
     confirm: () => false,
     host,

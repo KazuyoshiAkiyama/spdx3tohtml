@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { recomputeVerificationCodes, verificationCode } from '../src/cli/verification-code.ts';
 import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
+import { noticesJson } from './fixture.ts';
 
 // SHA-1 values of three files, and the codes over them as `sha1sum` gives
 // them for the sorted values joined without a separator.
@@ -115,7 +116,7 @@ describe('package verification code', () => {
 });
 
 describe('spdx3tohtml rehash', () => {
-  const assets = { css: '', js: '' };
+  const assets = { css: '', js: '', notices: noticesJson() };
   const source = `${JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRAPH }, null, 2)}\n`;
 
   async function call(argv: string[], stdin: string[] = [], stdinIsTTY = true): Promise<{ code: number; out: string; err: string; cwd: string }> {

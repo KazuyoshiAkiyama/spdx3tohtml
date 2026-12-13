@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { fixture } from './fixture.ts';
+import { fixture, noticesJson } from './fixture.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -48,7 +48,7 @@ function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
     searchDelay: 0,
     confirm: () => false,
     attachGraph: (_container, elements) => {

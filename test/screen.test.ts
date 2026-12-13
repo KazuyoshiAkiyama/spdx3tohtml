@@ -4,6 +4,7 @@ import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
+import { noticesJson } from './fixture.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -181,7 +182,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
         { type: 'software_File', name: 'init.c', spdxId: 'urn:init' },
       ],
     })),
-    parts: { title: 'spdx3tohtml', css: '', js: '', ...(edit ? {} : { edit: false }) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
     searchDelay: 0,
     confirm: () => false,
     attachGraph: (_container, _elements, _layout, onSelect) => {

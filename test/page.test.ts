@@ -11,12 +11,13 @@ function pageFor(value: unknown): string {
     css: 'body::after{content:"</style>"}',
     js: 'const marker = "</script>";',
     documentJson: JSON.stringify(value),
+    notices: '{}',
   });
 }
 
 describe('renderPage', () => {
   it('marks the app element only when edit is off', () => {
-    const base = { title: 't', css: '', js: '', documentJson: '{}' };
+    const base = { title: 't', css: '', js: '', documentJson: '{}', notices: '{}' };
     const off = renderPage({ ...base, edit: false });
     assert.match(off, /<div id="app" data-edit="off"><\/div>/);
     assert.equal(renderPage({ ...base, edit: true }), renderPage(base));
@@ -62,14 +63,14 @@ describe('renderPage', () => {
     assert.equal(escaped.includes('\0'), false);
     assert.equal(escaped, 'const pair = `a\\u0000b`; const cut = "a\\u0000b".split(`\\u0000`); const end = "<\\/script>"; const note = "<\\!-- x";');
     assert.equal(escapeEmbeddedSource(escaped), escaped);
-    const html = renderPage({ title: 'spdx3tohtml', css: '', js, documentJson: '{}' });
+    const html = renderPage({ title: 'spdx3tohtml', css: '', js, documentJson: '{}', notices: '{}' });
     assert.equal(html.includes('\0'), false);
     const { document } = parseHTML(html);
     assert.equal(document.getElementById('app-script')?.textContent, escaped);
   });
 
   it('declares the device width so a phone lays the page out at its own width', () => {
-    const html = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson: '{}' });
+    const html = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson: '{}', notices: '{}' });
     assert.equal(html.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
   });
 
@@ -94,6 +95,7 @@ describe('renderPage', () => {
       css: '',
       js: '',
       documentJson: serializeDocument(doc),
+      notices: '{}',
     });
     const data = html.match(/id="spdx-data">([\s\S]*?)<\/script>/);
     assert.ok(data?.[1]);
@@ -104,11 +106,21 @@ describe('renderPage', () => {
 
   it('changes only the lang attribute when the UI language changes', () => {
     const documentJson = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] });
-    const english = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson, lang: 'en' });
-    const japanese = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson, lang: 'ja' });
+    const english = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson, notices: '{}', lang: 'en' });
+    const japanese = renderPage({ title: 'spdx3tohtml', css: '', js: '', documentJson, notices: '{}', lang: 'ja' });
     assert.match(english, /<html lang="en">/);
     assert.match(japanese, /<html lang="ja">/);
     const data = (html: string) => html.match(/id="spdx-data">([\s\S]*?)<\/script>/)?.[1];
     assert.equal(data(english), data(japanese));
+  });
+});
+
+describe('renderPage notices', () => {
+  it('embeds the notices as inert JSON that survives a closing script tag', () => {
+    const notices = JSON.stringify({ text: 'a </script><!-- b' });
+    const html = renderPage({ title: 't', css: '', js: '', documentJson: '{}', notices });
+    const found = html.match(/<script type="application\/json" id="license-notices">([\s\S]*?)<\/script>/);
+    assert.ok(found?.[1]);
+    assert.equal(JSON.parse(found[1]).text, 'a </script><!-- b');
   });
 });

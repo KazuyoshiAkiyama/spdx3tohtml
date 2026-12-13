@@ -5,6 +5,7 @@ import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { shortcutsText } from '../src/app/i18n.ts';
 import { nextScreen, startScreen } from '../src/app/screen.ts';
+import { noticesJson } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -94,7 +95,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', ...(options.edit === false ? { edit: false } : {}), ...(options.view ? { view: options.view } : {}) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(options.edit === false ? { edit: false } : {}), ...(options.view ? { view: options.view } : {}) },
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
     searchDelay: 0,

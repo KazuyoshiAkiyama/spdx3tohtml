@@ -6,7 +6,7 @@ import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture } from './fixture.ts';
+import { fixture, noticesJson } from './fixture.ts';
 
 function page() {
   const document = globalThis.document;
@@ -23,7 +23,7 @@ function page() {
   const mounted = mount({
     root,
     document: parseDocument(fixture('agl-base-files.spdx.json')),
-    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
     page: 'graph',
     searchDelay: 0,
     confirm: () => true,

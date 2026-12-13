@@ -6,7 +6,7 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { fixture, repoPath, noticesJson } from './fixture.ts';
 
 describe('mount', () => {
   it('lists the package, filters rows, and keeps extension keys after a rename', () => {
@@ -16,7 +16,7 @@ describe('mount', () => {
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -78,7 +78,7 @@ describe('mount', () => {
     mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
@@ -104,7 +104,7 @@ describe('mount', () => {
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
@@ -131,7 +131,7 @@ describe('mount', () => {
           name: '<img src="https://evil.example/x">',
         }],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -148,7 +148,7 @@ describe('mount', () => {
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: (message) => {
@@ -218,7 +218,7 @@ describe('mount', () => {
         '@context': 'c',
         '@graph': [{ type: 'software_Package', name: 'fstab', spdxId: 'urn:fstab' }],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -267,7 +267,7 @@ describe('mount', () => {
           { type: 'software_Package', name: 'beta', spdxId: 'urn:beta' },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -308,7 +308,7 @@ describe('graph controls', () => {
     mount({
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -437,7 +437,7 @@ describe('graph controls', () => {
           { type: 'software_File', name: 'gamma', spdxId: 'gamma' },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -506,7 +506,7 @@ describe('graph controls', () => {
     mount({
       root,
       document: doc,
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -571,7 +571,7 @@ describe('navigation', () => {
     mount({
       root,
       document: parseDocument(source),
-      parts: { title: 'spdx3tohtml', css: '', js: '' },
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,

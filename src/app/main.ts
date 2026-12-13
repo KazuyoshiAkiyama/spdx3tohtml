@@ -7,6 +7,7 @@ import './style.css';
 
 const root = document.getElementById('app');
 const data = document.getElementById('spdx-data')?.textContent ?? '';
+const notices = document.getElementById('license-notices')?.textContent ?? '';
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
 const viewAttribute = root?.getAttribute('data-view');
@@ -19,7 +20,7 @@ if (root) {
     mount({
       root,
       document: parseDocument(data),
-      parts: { title: document.title, css, js, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}) },
+      parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}) },
       lang,
       attachGraph: attachSigma,
     });

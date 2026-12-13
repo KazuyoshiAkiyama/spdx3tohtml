@@ -10,6 +10,7 @@ export function renderPage(input: {
   css: string;
   js: string;
   documentJson: string;
+  notices: string;
   lang?: Lang;
   icon?: string;
   edit?: boolean;
@@ -28,6 +29,7 @@ export function renderPage(input: {
 <body>
 <div id="app"${input.edit === false ? ' data-edit="off"' : ''}${input.view === 'table' || input.view === 'graph' ? ` data-view="${input.view}"` : ''}></div>
 <script type="application/ld+json" id="spdx-data">${escapeJsonForScript(input.documentJson)}</script>
+<script type="application/json" id="license-notices">${escapeJsonForScript(input.notices)}</script>
 <script id="app-script">${escapeEmbeddedSource(input.js)}</script>
 </body>
 </html>

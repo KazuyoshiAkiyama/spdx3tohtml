@@ -11,3 +11,7 @@ export function fixture(name: string): string {
 export function repoPath(...parts: string[]): string {
   return join(root, ...parts);
 }
+
+export function noticesJson(): string {
+  return readFileSync(join(root, 'dist', 'notices.json'), 'utf8');
+}

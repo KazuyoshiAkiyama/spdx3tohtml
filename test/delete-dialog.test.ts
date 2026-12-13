@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
 import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
+import { noticesJson } from './fixture.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -39,7 +40,7 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,

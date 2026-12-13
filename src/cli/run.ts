@@ -60,7 +60,7 @@ export interface CliIo {
 export async function run(
   argv: string[],
   io: CliIo,
-  assets: { css: string; js: string },
+  assets: { css: string; js: string; notices: string },
 ): Promise<number> {
   const parsed = parseCli(argv);
   if (parsed.kind === 'help') {
@@ -97,6 +97,7 @@ export async function run(
     css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
     documentJson: serializeDocument(document),
+    notices: assets.notices,
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),
     ...(parsed.edit ? {} : { edit: false }),

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { mount, type Mounted, type MountOptions } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
+import { noticesJson } from './fixture.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -39,7 +40,7 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '' },
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
     page: 'graph',
     searchDelay: 0,
     mode: 'edit',
