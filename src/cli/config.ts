@@ -65,16 +65,15 @@ export function parseColumnConfig(source: string): ColumnConfig {
   }
   if (!validate(data)) {
     const [failure] = validate.errors ?? [];
-    const { path, reason } = failure ? describe(failure as unknown as Failure) : { path: '', reason: 'is not valid' };
+    const { path, reason } = failure ? describe(failure) : { path: '', reason: 'is not valid' };
     throw new ConfigError(mention(path, reason));
   }
-  const config = data as ColumnConfig;
   try {
-    resolveLayout(config);
+    resolveLayout(data);
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     const split = error.message.indexOf(': ');
     throw new ConfigError(mention(error.message.slice(0, split), error.message.slice(split + 2)));
   }
-  return config;
+  return data;
 }
