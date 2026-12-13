@@ -8,7 +8,7 @@ import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, shownRows, showsIdentifier, COLUMN_PROPERTY, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabPropertyKeys, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, showsIdentifier, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -257,7 +257,7 @@ describe('identifier cells', () => {
     rel('urn:r', 'urn:named', 'contains', ['urn:bare-file', outside]),
   ]);
   const identifiers = (tab: GridTab): string[] => tabRows(doc, tab, null).flatMap((row) =>
-    Object.entries(row.cells).flatMap(([column, cell]) => ((cell.kind === 'text' || cell.kind === 'jump') && cell.identifier === true ? [`${column} ${cell.text}`] : [])));
+    Object.entries(row.cells).flatMap(([column, cell]) => ((cell?.kind === 'text' || cell?.kind === 'jump') && cell.identifier === true ? [`${column} ${cell.text}`] : [])));
 
   it('marks the spdxId or the @id of every row, and a name that falls back to it', () => {
     assert.deepEqual(identifiers('packages'), ['id urn:named', 'name urn:bare-package', 'id urn:bare-package']);
@@ -489,7 +489,7 @@ describe('columns in the manner of a spreadsheet', () => {
   });
 
   it('heads a column with the SPDX name and gives a derived column none', () => {
-    const named = (tab: GridTab): (string | undefined)[] => DEFAULT_LAYOUT[tab].columns.map((column) => COLUMN_PROPERTY[column.id]);
+    const named = (tab: GridTab): (string | undefined)[] => DEFAULT_LAYOUT[tab].columns.map((column) => COLUMN_PROPERTY[column.id as KnownColumnId]);
     assert.deepEqual(named('packages'), [
       'name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
       'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense',
@@ -501,7 +501,7 @@ describe('columns in the manner of a spreadsheet', () => {
     for (const column of DEFAULT_LAYOUT.packages.columns) {
       const cell = row.cells[column.id];
       const key = cell && cell.kind !== 'jump' ? cell.source?.key : undefined;
-      if (key !== undefined) assert.equal(key, COLUMN_PROPERTY[column.id], column.id);
+      if (key !== undefined) assert.equal(key, COLUMN_PROPERTY[column.id as KnownColumnId], column.id);
     }
   });
 
@@ -583,16 +583,118 @@ describe('the tab of a class and the properties a tab can carry', () => {
 
   it('offers every property of a class on its tab, and none of another kind of element', () => {
     for (const type of IN_SCOPE_CLASSES) {
-      const offered = new Set(tabPropertyKeys(tabOfClass(type)));
+      const offered = tabProperties(tabOfClass(type));
       assert.deepEqual(classFields(type).map((field) => field.key).filter((key) => !offered.has(key)), [], type);
     }
-    assert.ok(tabPropertyKeys('packages').includes('software_attributionText'));
-    assert.ok(tabPropertyKeys('packages').includes('builtTime'));
-    assert.ok(tabPropertyKeys('packages').includes('ai_limitation'));
-    assert.equal(tabPropertyKeys('packages').includes('simplelicensing_licenseText'), false);
-    assert.ok(tabPropertyKeys('licenses').includes('expandedlicensing_isOsiApproved'));
-    assert.equal(tabPropertyKeys('licenses').includes('builtTime'), false);
-    assert.ok(tabPropertyKeys('relationships').includes('completeness'));
-    assert.equal(tabPropertyKeys('files').includes('software_packageVersion'), false);
+    assert.ok(tabProperties('packages').has('software_attributionText'));
+    assert.ok(tabProperties('packages').has('builtTime'));
+    assert.ok(tabProperties('packages').has('ai_limitation'));
+    assert.equal(tabProperties('packages').has('simplelicensing_licenseText'), false);
+    assert.ok(tabProperties('licenses').has('expandedlicensing_isOsiApproved'));
+    assert.equal(tabProperties('licenses').has('builtTime'), false);
+    assert.ok(tabProperties('relationships').has('completeness'));
+    assert.equal(tabProperties('files').has('software_packageVersion'), false);
+  });
+});
+
+describe('property columns', () => {
+  const doc = documentOf([
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: ['urn:p1'] },
+    { type: 'software_Package', spdxId: 'urn:p1', name: 'one', builtTime: '2026-03-01T00:00:00Z', software_attributionText: ['Thanks to A', 'Thanks to B'], software_contentIdentifier: [{ type: 'software_ContentIdentifier', software_contentIdentifierType: 'gitoid', software_contentIdentifierValue: 'gitoid:blob:sha1:abc' }] },
+    { type: 'software_Package', spdxId: 'urn:p2', name: 'two', builtTime: '2025-01-01T00:00:00Z', software_attributionText: 'Only one notice' },
+    { type: 'software_Package', spdxId: 'urn:p3', name: 'three' },
+    { type: 'software_Package', spdxId: 'urn:p4', name: 'four', builtTime: ['2024-01-01', '2024-02-02'], releaseTime: 20240101, standardName: 7, ai_energyConsumption: { notes: { deep: true } } },
+    { type: 'software_Package', spdxId: 'urn:p5', name: 'five', builtTime: { when: 'yesterday' } },
+    { type: 'software_File', spdxId: 'urn:f1', name: 'a.c', software_byteRange: { type: 'PositiveIntegerRange', beginIntegerRange: 1, endIntegerRange: 9 } },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT', expandedlicensing_isOsiApproved: true },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:odd', simplelicensing_licenseExpression: 'ODD', expandedlicensing_isOsiApproved: false },
+    rel('urn:r1', 'urn:p1', 'dependsOn', ['urn:p2'], { security_score: 7.5, comment: 'c' }),
+    rel('urn:r2', 'urn:p1', 'dependsOn', ['urn:p3'], { security_score: 2 }),
+    rel('urn:r3', 'urn:p2', 'dependsOn', ['urn:p3']),
+    { type: 'Annotation', spdxId: 'urn:a1', subject: 'urn:p1', statement: 'reviewed' },
+    { type: 'Annotation', spdxId: 'urn:a2', subject: 'urn:nowhere', statement: 'stale' },
+    { type: 'software_Sbom', spdxId: 'urn:sbom', name: 'sbom', rootElement: ['urn:p1', 'urn:gone'] },
+  ]);
+  const cellOf = (tab: GridTab, name: string, id: string, keys: string[]): Cell | undefined =>
+    tabRows(doc, tab, null, keys).find((row) => cellText(row.cells.name) === name || cellText(row.cells.id) === name)?.cells[propertyColumnId(id)];
+
+  it('shows a single scalar as text, and a missing property as a blank cell that can still be edited', () => {
+    assert.deepEqual(cellOf('packages', 'one', 'builtTime', ['builtTime']), { kind: 'text', text: '2026-03-01T00:00:00Z', source: { index: 1, key: 'builtTime' } });
+    assert.deepEqual(cellOf('packages', 'three', 'builtTime', ['builtTime']), { kind: 'text', text: '', source: { index: 3, key: 'builtTime' } });
+    assert.deepEqual(cellOf('packages', 'three', 'software_attributionText', ['software_attributionText']), { kind: 'overflow', first: '', values: [], source: { index: 3, key: 'software_attributionText' } });
+  });
+
+  it('shows a boolean as true or false and a number as a number, and leaves a missing number blank', () => {
+    const osi = tabRows(doc, 'licenses', null, ['expandedlicensing_isOsiApproved']).map((row) => cellText(row.cells[propertyColumnId('expandedlicensing_isOsiApproved')]));
+    assert.deepEqual(osi, ['true', 'false']);
+    const scores = tabRows(doc, 'relationships', null, ['security_score']).map((row) => row.cells[propertyColumnId('security_score')]);
+    assert.deepEqual(scores.map((cell) => cell?.kind), ['number', 'number', 'text']);
+    assert.deepEqual(scores.map(cellText), ['7.5', '2', '']);
+  });
+
+  it('shows many scalars as the first value and a count, with the full list kept for the popup', () => {
+    const cell = cellOf('packages', 'one', 'software_attributionText', ['software_attributionText']);
+    assert.deepEqual(cell, { kind: 'overflow', first: 'Thanks to A', values: ['Thanks to A', 'Thanks to B'], source: { index: 1, key: 'software_attributionText' } });
+  });
+
+  it('resolves a reference to the label of its target and keeps the identifier of one that is not in the document', () => {
+    const rows = tabRows(doc, 'other', null, ['subject', 'rootElement']);
+    const chips = (id: string, key: string): readonly { label: string; index: number | null }[] => {
+      const cell = rows.find((row) => cellText(row.cells.id) === id)?.cells[propertyColumnId(key)];
+      assert.equal(cell?.kind, 'chips');
+      return cell?.kind === 'chips' ? cell.chips.map(({ label, index }) => ({ label, index })) : [];
+    };
+    assert.deepEqual(chips('urn:a1', 'subject'), [{ label: 'one', index: 1 }]);
+    assert.deepEqual(chips('urn:a2', 'subject'), [{ label: 'urn:nowhere', index: null }]);
+    assert.deepEqual(chips('urn:sbom', 'rootElement'), [{ label: 'one', index: 1 }, { label: 'urn:gone', index: null }]);
+  });
+
+  it('shows an object as one line with its type and scalar fields, many of them as a list', () => {
+    const single = cellOf('files', 'a.c', 'software_byteRange', ['software_byteRange']);
+    assert.deepEqual(single, { kind: 'text', text: 'PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9)', source: { index: 6, key: 'software_byteRange' } });
+    const many = cellOf('packages', 'one', 'software_contentIdentifier', ['software_contentIdentifier']);
+    assert.equal(many?.kind, 'overflow');
+    assert.deepEqual(many?.kind === 'overflow' ? many.values : [], ['software_ContentIdentifier (software_contentIdentifierType: gitoid, software_contentIdentifierValue: gitoid:blob:sha1:abc)']);
+  });
+
+  it('renders a value whose shape contradicts the schema instead of failing', () => {
+    const shown = (name: string, key: string): Cell | undefined => cellOf('packages', name, key, [key]);
+    assert.deepEqual(shown('two', 'software_attributionText'), { kind: 'overflow', first: 'Only one notice', values: ['Only one notice'], source: { index: 2, key: 'software_attributionText' } });
+    const list = shown('four', 'builtTime');
+    assert.deepEqual(list?.kind === 'overflow' ? list.values : null, ['2024-01-01', '2024-02-02']);
+    assert.equal(cellText(shown('four', 'releaseTime')), '20240101');
+    assert.equal(cellText(shown('four', 'standardName')), '7');
+    assert.equal(cellText(shown('five', 'builtTime')), '{when: yesterday}');
+    assert.equal(cellText(shown('four', 'ai_energyConsumption')), '{…}');
+  });
+
+  it('is built once for the same document, tab, scope and properties, and not mixed with another set of properties', () => {
+    const first = tabRows(doc, 'packages', null, ['builtTime', 'releaseTime']);
+    assert.equal(tabRows(doc, 'packages', null, ['releaseTime', 'builtTime', 'builtTime']), first);
+    assert.notEqual(tabRows(doc, 'packages', null, ['builtTime']), first);
+    assert.deepEqual(Object.keys(tabRows(doc, 'packages', null)[0]?.cells ?? {}).filter((id) => id.startsWith('property:')), []);
+    assert.deepEqual(Object.keys(tabRows(doc, 'packages', null, ['builtTime'])[0]?.cells ?? {}).filter((id) => id.startsWith('property:')), ['property:builtTime']);
+  });
+
+  it('sorts, filters, searches and counts a property column like any other', () => {
+    const column = propertyColumnId('builtTime');
+    const rows = tabRows(doc, 'packages', null, ['builtTime']);
+    const order = (sort: 'asc' | 'desc'): string[] => shownRows(doc, rows, { query: '', type: '' }, { column, direction: sort }).map((row) => cellText(row.cells.name));
+    assert.deepEqual(order('asc'), ['five', 'four', 'two', 'one', 'three']);
+    assert.deepEqual(order('desc'), ['one', 'two', 'four', 'five', 'three']);
+    const filtered = filterRows(rows, { [column]: { contains: '2025', values: null } });
+    assert.deepEqual(filtered.map((row) => cellText(row.cells.name)), ['two']);
+    assert.deepEqual(searchRows(rows, 'yesterday').map((row) => cellText(row.cells.name)), ['five']);
+    assert.deepEqual(columnFacets(rows, column).map((facet) => facet.value).filter((value) => value.startsWith('2026') || value === ''), ['2026-03-01T00:00:00Z', '']);
+    const scores = tabRows(doc, 'relationships', null, ['security_score']);
+    const byScore = shownRows(doc, scores, { query: '', type: '' }, { column: propertyColumnId('security_score'), direction: 'asc' }).map((row) => cellText(row.cells[propertyColumnId('security_score')]));
+    assert.deepEqual(byScore, ['2', '7.5', '']);
+    assert.equal(tabCounts(doc, null, { packages: ['builtTime'], files: [], licenses: [], relationships: [], other: [] }).packages, 5);
+  });
+
+  it('does not change the cells of the known columns', () => {
+    const plain = tabRows(doc, 'packages', null);
+    const withProperties = tabRows(doc, 'packages', null, ['builtTime', 'software_attributionText']);
+    assert.deepEqual(withProperties.map((row) => Object.fromEntries(Object.entries(row.cells).filter(([id]) => !id.startsWith('property:')))), plain.map((row) => row.cells));
   });
 });

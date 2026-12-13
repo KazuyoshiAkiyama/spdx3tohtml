@@ -1,4 +1,4 @@
-import { COLUMN_PROPERTY, GRID_TABS, TAB_CELL_KINDS, type Column, type ColumnAlign, type ColumnId, type ColumnLevel, type GridTab, type TableLayout, type TableSpec } from '../model/tables.ts';
+import { COLUMN_PROPERTY, GRID_TABS, propertyColumnId, propertyColumnKind, TAB_CELL_KINDS, tabProperties, type CellKind, type Column, type ColumnAlign, type ColumnId, type ColumnLevel, type GridTab, type KnownColumnId, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { DEFAULT_CONFIG } from './default-config.generated.ts';
 
 export interface ColumnSettings {
@@ -26,15 +26,20 @@ export class ConfigError extends Error {}
 
 const PROFILE_PREFIX = /^[a-z]+_/;
 
-function externalName(id: ColumnId): string {
-  return COLUMN_PROPERTY[id]?.replace(PROFILE_PREFIX, '') ?? id;
+function bareName(name: string): string {
+  return name.replace(PROFILE_PREFIX, '');
 }
 
-function namesOf(tab: GridTab): ReadonlyMap<string, ColumnId> {
-  return new Map((Object.keys(TAB_CELL_KINDS[tab]) as ColumnId[]).map((id) => [externalName(id), id]));
+export function externalName(id: KnownColumnId): string {
+  const property = COLUMN_PROPERTY[id];
+  return property === undefined ? id : bareName(property);
 }
 
-export const COLUMN_NAMES: Readonly<Record<GridTab, ReadonlyMap<string, ColumnId>>> = {
+function namesOf(tab: GridTab): ReadonlyMap<string, KnownColumnId> {
+  return new Map((Object.keys(TAB_CELL_KINDS[tab]) as KnownColumnId[]).map((id) => [externalName(id), id]));
+}
+
+export const COLUMN_NAMES: Readonly<Record<GridTab, ReadonlyMap<string, KnownColumnId>>> = {
   packages: namesOf('packages'),
   files: namesOf('files'),
   licenses: namesOf('licenses'),
@@ -54,15 +59,75 @@ function checkedWidths(path: string, { width, minWidth, maxWidth }: ColumnSettin
   }
 }
 
+function distance(left: string, right: string): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, at) => at);
+  for (let row = 1; row <= left.length; row += 1) {
+    const current = [row];
+    for (let column = 1; column <= right.length; column += 1) {
+      const cost = left[row - 1] === right[column - 1] ? 0 : 1;
+      current.push(Math.min((previous[column] ?? 0) + 1, (current[column - 1] ?? 0) + 1, (previous[column - 1] ?? 0) + cost));
+    }
+    previous = current;
+  }
+  return previous[right.length] ?? 0;
+}
+
+const SUGGESTIONS = 3;
+
+function nearest(name: string, candidates: readonly string[]): string[] {
+  const limit = Math.max(2, Math.floor(name.length / 3));
+  return candidates
+    .map((candidate) => ({ candidate, away: distance(name.toLowerCase(), candidate.toLowerCase()) }))
+    .filter(({ away }) => away <= limit)
+    .sort((left, right) => left.away - right.away || (left.candidate < right.candidate ? -1 : 1))
+    .slice(0, SUGGESTIONS)
+    .map(({ candidate }) => candidate);
+}
+
+function carriedBy(tab: GridTab, name: string): GridTab[] {
+  return GRID_TABS.filter((other) => other !== tab && [...tabProperties(other).keys()].some((key) => key === name || bareName(key) === bareName(name)));
+}
+
+export interface ResolvedColumn {
+  id: ColumnId;
+  kind: CellKind;
+}
+
+function spellings(keys: readonly string[]): string[] {
+  return keys.map((key) => (keys.filter((other) => bareName(other) === bareName(key)).length > 1 ? key : bareName(key)));
+}
+
+export function resolveColumnName(tab: GridTab, name: string, path: string, keys: readonly string[] = [...tabProperties(tab).keys()]): ResolvedColumn {
+  const known = COLUMN_NAMES[tab].get(name);
+  if (known !== undefined) return { id: known, kind: TAB_CELL_KINDS[tab][known] ?? 'text' };
+  const bare = bareName(name);
+  const sharing = keys.filter((key) => bareName(key) === bare);
+  const chosen = sharing.length === 1 ? sharing[0] : sharing.find((key) => key === name);
+  if (chosen === undefined && sharing.length > 1) {
+    throw new ConfigError(`${path}: ambiguous column. Several properties of this table are called ${bare}. Write one of ${sharing.join(', ')}`);
+  }
+  if (chosen !== undefined) {
+    const backing = [...COLUMN_NAMES[tab]].find(([, id]) => COLUMN_PROPERTY[id] === chosen);
+    if (backing !== undefined) throw new ConfigError(`${path}: ${chosen} is the property of the known column ${backing[0]}. Write ${backing[0]}`);
+    if (sharing.length === 1 && name !== bare) {
+      throw new ConfigError(`${path}: write the bare name ${bare}. The profile prefix is only accepted when two properties of this table share one bare name`);
+    }
+    return { id: propertyColumnId(chosen), kind: propertyColumnKind(tab, chosen) ?? 'text' };
+  }
+  const accepted = `Known columns: ${[...COLUMN_NAMES[tab].keys()].join(', ')}. Any SPDX 3.0.1 property of the elements in this table is also accepted`;
+  const elsewhere = carriedBy(tab, name);
+  if (elsewhere.length > 0) {
+    throw new ConfigError(`${path}: unknown column. ${name} is an SPDX property, but no element of the ${tab} table can carry it. Tables that can: ${elsewhere.join(', ')}. ${accepted}`);
+  }
+  const close = nearest(bare, [...new Set([...COLUMN_NAMES[tab].keys(), ...spellings(keys)])]);
+  const hint = close.length === 0 ? '' : ` Did you mean ${close.join(', ')}?`;
+  throw new ConfigError(`${path}: unknown column.${hint} ${accepted}`);
+}
+
 function tableSpec(tab: GridTab, table: TableSettings): TableSpec {
-  const names = COLUMN_NAMES[tab];
   const columns = Object.entries(table.columns).map(([name, settings]) => {
     const path = `tables.${tab}.columns.${name}`;
-    const id = names.get(name);
-    const kind = id === undefined ? undefined : TAB_CELL_KINDS[tab][id];
-    if (id === undefined || kind === undefined) {
-      throw new ConfigError(`${path}: unknown column. Known columns: ${[...names.keys()].join(', ')}`);
-    }
+    const { id, kind } = resolveColumnName(tab, name, path);
     checkedWidths(path, settings);
     const { level, width, minWidth, maxWidth, align, help, monospace, wrap } = settings;
     return {

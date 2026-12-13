@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
-import { DEFAULT_LAYOUT, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
+import { DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
 import { GRID_TABS, type TableLayout } from '../src/model/tables.ts';
 import { run } from '../src/cli/run.ts';
 import { renderPage } from '../src/html/page.ts';
@@ -86,9 +86,17 @@ describe('--config', () => {
   const rejected: [label: string, yaml: string, message: RegExp][] = [
     ['an unknown table', 'version: 1\ntables:\n  package:\n    columns:\n      name: {}\n', /^Config tables\.package: unknown table\. Known tables: packages, files, licenses, relationships, other$/m],
     ['the document tab, which has no columns', 'version: 1\ntables:\n  document:\n    columns:\n      name: {}\n', /^Config tables\.document: unknown table/m],
-    ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Known columns: name, spdxId, type, packageVersion,/m],
+    ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Did you mean name\? Known columns: name, spdxId, type, packageVersion, .*, dependencies\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
+    ['builtDate, which is not an SPDX name, and suggests builtTime', PACKAGES('      builtDate: {}\n'), /^Config tables\.packages\.columns\.builtDate: unknown column\. Did you mean builtTime\? Known columns: name, /m],
+    ['releaseDate, which is not an SPDX name, and suggests releaseTime', PACKAGES('      releaseDate: {}\n'), /^Config tables\.packages\.columns\.releaseDate: unknown column\. Did you mean releaseTime\? Known columns: /m],
+    ['a name that is far from every column and property, and suggests nothing', PACKAGES('      zzzzzzzzzz: {}\n'), /^Config tables\.packages\.columns\.zzzzzzzzzz: unknown column\. Known columns: name, /m],
+    ['a property that no element of the table can carry, and names the table that can', PACKAGES('      isOsiApproved: {}\n'), /^Config tables\.packages\.columns\.isOsiApproved: unknown column\. isOsiApproved is an SPDX property, but no element of the packages table can carry it\. Tables that can: licenses\. Known columns: /m],
+    ['a property of the elements of another table of several', 'version: 1\ntables:\n  licenses:\n    columns:\n      builtTime: {}\n', /^Config tables\.licenses\.columns\.builtTime: unknown column\. builtTime is an SPDX property, but no element of the licenses table can carry it\. Tables that can: packages, files, other\. /m],
+    ['a property with its profile prefix when the bare name is unambiguous', PACKAGES('      software_attributionText: {}\n'), /^Config tables\.packages\.columns\.software_attributionText: write the bare name attributionText\. The profile prefix is only accepted when two properties of this table share one bare name$/m],
+    ['the property of a known column under its prefixed name', PACKAGES('      software_packageVersion: {}\n'), /^Config tables\.packages\.columns\.software_packageVersion: software_packageVersion is the property of the known column packageVersion\. Write packageVersion$/m],
+    ['two spellings of one property', PACKAGES('      attributionText: {}\n      software_attributionText: {}\n'), /^Config tables\.packages\.columns\.software_attributionText: write the bare name attributionText\./m],
     ['an internal column identifier', PACKAGES('      version: {}\n'), /^Config tables\.packages\.columns\.version: unknown column\./m],
-    ['the internal identifier of the type of a relationship', 'version: 1\ntables:\n  relationships:\n    columns:\n      class: {}\n', /^Config tables\.relationships\.columns\.class: unknown column\. Known columns: from, relationshipType, to, scope, type, comment, spdxId$/m],
+    ['the internal identifier of the type of a relationship', 'version: 1\ntables:\n  relationships:\n    columns:\n      class: {}\n', /^Config tables\.relationships\.columns\.class: unknown column\. Known columns: from, relationshipType, to, scope, type, comment, spdxId\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
     ['an unknown setting', PACKAGES('      name: {colour: red}\n'), /^Config tables\.packages\.columns\.name\.colour: unknown setting\. Known settings: level, width, minWidth, maxWidth, align, help, monospace, wrap$/m],
     ['an unknown key of a table', 'version: 1\ntables:\n  packages:\n    columns:\n      name: {}\n    sort: name\n', /^Config tables\.packages\.sort: unknown key\. Known keys: pinned, columns$/m],
     ['an unknown key of the file', 'version: 1\ntables: {}\nextra: 1\n', /^Config extra: unknown key\. Known keys: version, tables$/m],
@@ -184,6 +192,77 @@ describe('the table and column settings of round two', () => {
 
   it('puts the packages, files, licenses, relationships and other tables of the default config on the pinned first column', () => {
     for (const tab of GRID_TABS) assert.equal(DEFAULT_LAYOUT[tab].pinned, true, tab);
+  });
+});
+
+describe('property columns', () => {
+  const layoutOf = (columns: string): TableLayout => resolveLayout({ version: 1, tables: { packages: { columns: Object.fromEntries(columns.split(' ').map((name) => [name, {}])) } } });
+
+  it('shows any property that an element of the table can carry as a column, between the known ones and in the order written', () => {
+    const { columns } = layoutOf('name attributionText builtTime limitation spdxId').packages;
+    assert.deepEqual(columns.map((column) => [column.id, column.kind]), [
+      ['name', 'jump'], ['property:software_attributionText', 'overflow'], ['property:builtTime', 'text'], ['property:ai_limitation', 'text'], ['id', 'text'],
+    ]);
+  });
+
+  it('gives each value kind the cell kind its column is drawn with', () => {
+    const kinds = (tab: 'packages' | 'other', names: string[]): Record<string, string> =>
+      Object.fromEntries(resolveLayout({ version: 1, tables: { [tab]: { columns: Object.fromEntries(names.map((name) => [name, {}])) } } })[tab].columns.map((column) => [column.id, column.kind]));
+    assert.deepEqual(kinds('packages', ['builtTime', 'attributionText', 'contentIdentifier', 'energyConsumption']), {
+      'property:builtTime': 'text',
+      'property:software_attributionText': 'overflow',
+      'property:software_contentIdentifier': 'overflow',
+      'property:ai_energyConsumption': 'text',
+    });
+    assert.deepEqual(kinds('other', ['subject', 'rootElement', 'statement']), {
+      'property:subject': 'chips',
+      'property:rootElement': 'chips',
+      'property:statement': 'text',
+    });
+  });
+
+  it('applies every setting of a column to a property column and keeps pinned and the other tables as they are', () => {
+    const layout = resolveLayout({ version: 1, tables: { packages: { pinned: false, columns: { name: {}, attributionText: { level: 'optional', width: 300, minWidth: 100, maxWidth: 400, align: 'right', help: 'Notices', monospace: true, wrap: true } } } } });
+    assert.deepEqual(layout.packages.columns[1], { id: 'property:software_attributionText', kind: 'overflow', level: 'optional', width: 300, minWidth: 100, maxWidth: 400, align: 'right', help: 'Notices', monospace: true, wrap: true });
+    assert.equal(layout.packages.pinned, false);
+    assert.equal(layout.files, DEFAULT_LAYOUT.files);
+  });
+
+  it('leaves the level unset when the file gives none, whatever the schema says', () => {
+    const layout = resolveLayout({ version: 1, tables: { other: { columns: { name: {}, annotationType: {} } } } });
+    assert.equal(layout.other.columns[1]?.id, 'property:annotationType');
+    assert.equal(layout.other.columns[1]?.level, undefined);
+  });
+
+  it('accepts a property on the tab of every class that can carry it', () => {
+    assert.equal(resolveLayout({ version: 1, tables: { licenses: { columns: { name: {}, isOsiApproved: {} } } } }).licenses.columns[1]?.id, 'property:expandedlicensing_isOsiApproved');
+    assert.equal(resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, completeness: {} } } } }).relationships.columns[1]?.id, 'property:completeness');
+  });
+
+  it('asks for the prefixed spelling, and accepts only that one, when two properties share a bare name', () => {
+    const keys = ['core_foo', 'software_foo', 'bar'];
+    assert.throws(() => resolveColumnName('packages', 'foo', 'p', keys), { message: 'p: ambiguous column. Several properties of this table are called foo. Write one of core_foo, software_foo' });
+    assert.throws(() => resolveColumnName('packages', 'ai_foo', 'p', keys), /Write one of core_foo, software_foo/);
+    assert.equal(resolveColumnName('packages', 'software_foo', 'p', keys).id, 'property:software_foo');
+    assert.equal(resolveColumnName('packages', 'bar', 'p', keys).id, 'property:bar');
+  });
+
+  it('offers at most three close names and none that are far away', () => {
+    const message = (name: string): string => {
+      try {
+        resolveColumnName('packages', name, 'p');
+      } catch (error) {
+        return String(error instanceof Error ? error.message : error);
+      }
+      return '';
+    };
+    assert.match(message('buildTime'), /Did you mean builtTime\?/);
+    assert.match(message('nmae'), /Did you mean name\?/);
+    for (const name of ['sourceInf', 'verifiedUsin', 'ddescription', 'standardNam']) {
+      const hint = /Did you mean ([^?]*)\?/.exec(message(name))?.[1];
+      assert.ok(hint !== undefined && hint.split(', ').length <= 3, name);
+    }
+    assert.doesNotMatch(message('qqqqqqqq'), /Did you mean/);
   });
 });
 

@@ -4,7 +4,9 @@ import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from 
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel, nodeLabel } from './presentation.ts';
+import { propertyCell, propertyCellKind } from './property-cells.ts';
 import { objectMatches, type Filter } from './query.ts';
+import type { PropertyFact } from './schema-facts.generated.ts';
 
 export const TAB_IDS = ['packages', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
 
@@ -38,7 +40,7 @@ export function cellSource(cell: Cell | undefined): CellSource | undefined {
 
 export type CellKind = Cell['kind'];
 
-export type ColumnId =
+export type KnownColumnId =
   | 'name' | 'version' | 'supplier' | 'originator' | 'declared' | 'concluded' | 'purl' | 'cpe'
   | 'notice' | 'download' | 'hashes' | 'files' | 'dependencyCount' | 'dependencies' | 'purpose' | 'id'
   | 'kind' | 'package' | 'fromFile' | 'contentType' | 'copyright'
@@ -46,6 +48,28 @@ export type ColumnId =
   | 'from' | 'relationshipType' | 'to' | 'scope' | 'class' | 'comment'
   | 'type' | 'profile' | 'summary'
   | 'homePage';
+
+export type PropertyColumnId = `property:${string}`;
+
+export type ColumnId = KnownColumnId | PropertyColumnId;
+
+const PROPERTY_PREFIX = 'property:';
+
+export function propertyColumnId(key: string): PropertyColumnId {
+  return `${PROPERTY_PREFIX}${key}`;
+}
+
+export function isPropertyColumn(id: ColumnId): id is PropertyColumnId {
+  return id.startsWith(PROPERTY_PREFIX);
+}
+
+export function propertyKeyOf(id: PropertyColumnId): string {
+  return id.slice(PROPERTY_PREFIX.length);
+}
+
+export function propertyKeys(columns: readonly Column[]): readonly string[] {
+  return columns.flatMap(({ id }) => (isPropertyColumn(id) ? [propertyKeyOf(id)] : []));
+}
 
 export type ColumnLevel = 'required' | 'recommended' | 'optional';
 
@@ -73,7 +97,7 @@ export interface TableSpec {
 
 export type TableLayout = Readonly<Record<GridTab, TableSpec>>;
 
-export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
+export const COLUMN_PROPERTY: Readonly<Partial<Record<KnownColumnId, string>>> = {
   name: 'name',
   id: 'spdxId',
   type: 'type',
@@ -98,7 +122,7 @@ export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
   comment: 'comment',
 };
 
-export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<ColumnId, CellKind>>>>> = {
+export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<KnownColumnId, CellKind>>>>> = {
   packages: {
     name: 'jump', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
     download: 'text', hashes: 'overflow', homePage: 'text', concluded: 'chips', declared: 'chips',
@@ -164,19 +188,24 @@ function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
   return tabOfClass(type);
 }
 
-const propertyKeysByTab = new Map<GridTab, readonly string[]>();
+const propertiesByTab = new Map<GridTab, ReadonlyMap<string, PropertyFact>>();
 
-export function tabPropertyKeys(tab: GridTab): readonly string[] {
-  const known = propertyKeysByTab.get(tab);
+export function tabProperties(tab: GridTab): ReadonlyMap<string, PropertyFact> {
+  const known = propertiesByTab.get(tab);
   if (known) return known;
-  const keys = new Set<string>();
+  const facts = new Map<string, PropertyFact>();
   for (const type of IN_SCOPE_CLASSES) {
     if (tabOfClass(type) !== tab) continue;
-    for (const field of classFields(type)) keys.add(field.key);
+    for (const field of classFields(type)) if (!facts.has(field.key)) facts.set(field.key, field);
   }
-  const sorted = [...keys].sort();
-  propertyKeysByTab.set(tab, sorted);
+  const sorted = new Map([...facts].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
+  propertiesByTab.set(tab, sorted);
   return sorted;
+}
+
+export function propertyColumnKind(tab: GridTab, key: string): CellKind | undefined {
+  const fact = tabProperties(tab).get(key);
+  return fact === undefined ? undefined : propertyCellKind(fact);
 }
 
 function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -344,25 +373,39 @@ export function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<num
   return new Set([scope, ...(tableFacts(doc).contents.get(scope) ?? [])]);
 }
 
-export function tabCounts(doc: SpdxDocument, scope: number | null): Readonly<Record<TabId, number>> {
-  const counts = tableFacts(doc).counts;
-  if (scope === null) return counts;
-  return { ...counts, files: tabRows(doc, 'files', scope).length, relationships: tabRows(doc, 'relationships', scope).length };
+export type PropertyKeys = Readonly<Record<GridTab, readonly string[]>>;
+
+const NO_KEYS: PropertyKeys = { packages: [], files: [], licenses: [], relationships: [], other: [] };
+
+export function layoutPropertyKeys(layout: TableLayout): PropertyKeys {
+  return Object.fromEntries(GRID_TABS.map((tab) => [tab, propertyKeys(layout[tab].columns)])) as unknown as PropertyKeys;
 }
 
-export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null): readonly Row[] {
+export function tabCounts(doc: SpdxDocument, scope: number | null, keys: PropertyKeys = NO_KEYS): Readonly<Record<TabId, number>> {
+  const counts = tableFacts(doc).counts;
+  if (scope === null) return counts;
+  return { ...counts, files: tabRows(doc, 'files', scope, keys.files).length, relationships: tabRows(doc, 'relationships', scope, keys.relationships).length };
+}
+
+export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[] = []): readonly Row[] {
   const cache = rowsByRoot.get(doc.root) ?? new Map<string, readonly Row[]>();
   rowsByRoot.set(doc.root, cache);
   const scoped = tab === 'other' ? null : scope;
-  const key = `${tab}\u0000${scoped ?? ''}`;
+  const wanted = [...new Set(keys)].sort();
+  const key = `${tab}\u0000${scoped ?? ''}\u0000${wanted.join('\u0000')}`;
   const known = cache.get(key);
   if (known) return known;
-  const built = buildRows(doc, tab, scoped);
+  const built = buildRows(doc, tab, scoped, wanted);
   cache.set(key, built);
   return built;
 }
 
-function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[] {
+function propertyCells(index: DocumentIndex, tab: GridTab, obj: JsonObject, at: number, keys: readonly string[]): Row['cells'] {
+  const facts = tabProperties(tab);
+  return Object.fromEntries(keys.map((key) => [propertyColumnId(key), propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(index, ids, source))]));
+}
+
+function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[]): Row[] {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
@@ -370,7 +413,7 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[]
   if (tab === 'relationships') {
     for (const at of index.relationships) {
       const obj = index.graph[at];
-      if (obj) rows.push(...relationshipRows(index, obj, at, within));
+      if (obj) rows.push(...relationshipRows(index, obj, at, within, propertyCells(index, tab, obj, at, keys)));
     }
     return rows;
   }
@@ -378,7 +421,7 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null): Row[]
     const obj = index.graph[at];
     if (held !== tab || !obj) return;
     if (tab === 'files' && within !== null && !within.has(at)) return;
-    rows.push({ key: String(at), index: at, cells: cellsFor(tab, index, facts, obj, at), marked: at === scope });
+    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, index, facts, obj, at), ...propertyCells(index, tab, obj, at, keys) }, marked: at === scope });
   });
   if (tab === 'other') {
     const order = new Intl.Collator('en');
@@ -579,13 +622,14 @@ function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at:
   };
 }
 
-function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, within: ReadonlySet<number> | null): Row[] {
+function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, within: ReadonlySet<number> | null, generic: Row['cells']): Row[] {
   const ends = endpoints(obj);
   const inScope = (id: string | undefined): boolean => {
     const end = id === undefined ? undefined : first(index, id);
     return end !== undefined && within !== null && within.has(end);
   };
   const shared = {
+    ...generic,
     relationshipType: property(obj, at, 'relationshipType'),
     scope: property(obj, at, 'scope'),
     class: text(primaryType(obj)),
@@ -698,7 +742,7 @@ export interface Facet {
   identifier?: true;
 }
 
-const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<ColumnId>(['purl', 'cpe', 'download', 'homePage', 'id', 'copyright', 'comment', 'summary']);
+const TEXT_ONLY: ReadonlySet<ColumnId> = new Set<KnownColumnId>(['purl', 'cpe', 'download', 'homePage', 'id', 'copyright', 'comment', 'summary']);
 
 export function offersValues(column: Column): boolean {
   return column.kind !== 'overflow' && !TEXT_ONLY.has(column.id);

@@ -14,7 +14,7 @@ import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
-import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
@@ -124,6 +124,8 @@ export function mount(options: MountOptions): Mounted {
   releasePage = null;
   activeApp?.unmount();
   activeApp = null;
+  const tableLayout = options.layout ?? DEFAULT_LAYOUT;
+  const propertyKeysOf = layoutPropertyKeys(tableLayout);
   const state: PageState = {
     doc: options.document,
     selected: null,
@@ -355,6 +357,10 @@ export function mount(options: MountOptions): Mounted {
     goPage('table');
   }
 
+  function rowsOf(tab: GridTab, scope: number | null): readonly Row[] {
+    return tabRows(state.doc, tab, scope, propertyKeysOf[tab]);
+  }
+
   function showInTable(): void {
     endJump(true);
     const selected = state.selected;
@@ -362,13 +368,13 @@ export function mount(options: MountOptions): Mounted {
     if (selected !== null && tab !== undefined) {
       send({ type: 'tab', tab });
       const scope = scopeAt();
-      if (scope !== null && tab !== 'document' && !tabRows(state.doc, tab, scope).some((row) => row.index === selected)) setScope(null);
+      if (scope !== null && tab !== 'document' && !rowsOf(tab, scope).some((row) => row.index === selected)) setScope(null);
       const within = state.tableSearch[tab] ?? '';
-      if (tab !== 'document' && within !== '' && !searchRows(tabRows(state.doc, tab, scopeAt()), within).some((row) => row.index === selected)) {
+      if (tab !== 'document' && within !== '' && !searchRows(rowsOf(tab, scopeAt()), within).some((row) => row.index === selected)) {
         state.tableSearch = { ...state.tableSearch, [tab]: '' };
       }
       const filters = state.filters[tab];
-      if (tab !== 'document' && filters && !filterRows(tabRows(state.doc, tab, scopeAt()), filters).some((row) => row.index === selected)) {
+      if (tab !== 'document' && filters && !filterRows(rowsOf(tab, scopeAt()), filters).some((row) => row.index === selected)) {
         state.filters = { ...state.filters, [tab]: NO_FILTERS };
       }
     }
@@ -542,7 +548,7 @@ export function mount(options: MountOptions): Mounted {
       lang: state.lang,
       tab: screen.tab,
       editor: (source: CellSource) => cellEditor(held, source),
-      counts: tabCounts(state.doc, scope),
+      counts: tabCounts(state.doc, scope, propertyKeysOf),
       selected: state.selected,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
@@ -551,7 +557,7 @@ export function mount(options: MountOptions): Mounted {
       if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
       return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: panelCache.panel };
     }
-    const base = tabRows(state.doc, screen.tab, scope);
+    const base = rowsOf(screen.tab, scope);
     const sort = state.sorts[screen.tab] ?? null;
     const filters = state.filters[screen.tab] ?? NO_FILTERS;
     const within = state.tableSearch[screen.tab] ?? '';
@@ -1216,7 +1222,7 @@ export function mount(options: MountOptions): Mounted {
         depthDrag = 'idle';
       },
     });
-    if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, options.layout ?? DEFAULT_LAYOUT, {
+    if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, tableLayout, {
       tab(id) {
         send({ type: 'tab', tab: id });
         render();

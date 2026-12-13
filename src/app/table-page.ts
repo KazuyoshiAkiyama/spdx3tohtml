@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, offersValues, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -50,7 +50,7 @@ const COLUMN_LABEL = {
   profile: 'columnProfile',
   summary: 'columnSummary',
   homePage: 'columnHomePage',
-} as const satisfies Record<ColumnId, CopyKey>;
+} as const satisfies Record<KnownColumnId, CopyKey>;
 
 const LEVEL_LABEL = {
   required: 'levelRequired',
@@ -59,11 +59,12 @@ const LEVEL_LABEL = {
 } as const satisfies Record<ColumnLevel, CopyKey>;
 
 export function columnTitle(lang: Lang, column: ColumnId): string {
+  if (isPropertyColumn(column)) return propertyKeyOf(column);
   return COLUMN_PROPERTY[column] ?? text(lang, COLUMN_LABEL[column]);
 }
 
 function columnHint(lang: Lang, column: Column): string {
-  const label = text(lang, COLUMN_LABEL[column.id]);
+  const label = isPropertyColumn(column.id) ? propertyKeyOf(column.id) : text(lang, COLUMN_LABEL[column.id]);
   const head = column.level === undefined ? label : `${label} · ${text(lang, LEVEL_LABEL[column.level])}`;
   return column.help === undefined ? head : `${head}\n${column.help}`;
 }
