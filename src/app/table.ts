@@ -364,19 +364,52 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const source = rowOf(row);
       if (source) lines.push(ids.map((id) => handlers.text(source, id)));
     }
-    return toTsv(lines);
+    return ids.length === 0 || lines.length === 0 ? null : toTsv(lines);
   }
 
-  host.addEventListener('copy', (event) => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+  function selectsTextElsewhere(): boolean {
+    const selection = owner.getSelection();
+    if (!selection || selection.isCollapsed) return false;
+    return !(selection.anchorNode && host.contains(selection.anchorNode));
+  }
+
+  function spansCells(): boolean {
+    const [range] = table.getRanges();
+    return range !== undefined && range.getRows().length * range.getColumns().length > 1;
+  }
+
+  const onCopy = (event: ClipboardEvent): void => {
+    if (!(event.target instanceof Element) || event.target.closest('input, textarea, dialog')) return;
+    if (host.getClientRects().length === 0) return;
+    if (!host.contains(owner.activeElement) && (selectsTextElsewhere() || !spansCells())) return;
     const text = copied();
     if (text === null || !event.clipboardData) return;
     event.preventDefault();
     event.clipboardData.setData('text/plain', text);
-  });
+  };
+  owner.addEventListener('copy', onCopy);
+
+  async function focusInspected(key: string): Promise<void> {
+    const rendered = host.querySelector<HTMLElement>('.tabulator-row[aria-selected="true"]');
+    if (rendered) {
+      rendered.focus();
+      return;
+    }
+    await table.scrollToRow(key, 'center', false);
+    const row = table.getRow(key);
+    if (row) row.getElement().focus();
+  }
 
   host.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || !(event.target instanceof HTMLElement) || !event.target.classList.contains('tabulator-tableholder')) return;
+    if (!(event.target instanceof HTMLElement) || !event.target.classList.contains('tabulator-tableholder')) return;
+    if (event.key === 'Tab' && !event.shiftKey) {
+      const [key] = lit;
+      if (key === undefined) return;
+      event.preventDefault();
+      void focusInspected(key);
+      return;
+    }
+    if (event.key !== 'Enter') return;
     event.preventDefault();
     event.stopPropagation();
     const [range] = table.getRanges();
@@ -448,6 +481,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus();
     },
     destroy() {
+      owner.removeEventListener('copy', onCopy);
       table.destroy();
     },
   };
