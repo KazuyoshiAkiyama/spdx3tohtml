@@ -100,7 +100,7 @@ In scope:
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
 - CLI contract tests. A table drives every combination of `--edit`, `--view`, and `--lang` with each theme. Each invalid value exits with a code other than 0. A snapshot pins the text of `--help` and of `rehash --help`.
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
-- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is set at the end of 0.7.0 from the measured size, because VEX adds code.
+- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is set at the end of 0.7.0 from the measured size, because VEX adds code. Until then `test/size-budget.test.ts` holds a provisional limit, which is the size measured when the test was written.
 
 Out of scope:
 
