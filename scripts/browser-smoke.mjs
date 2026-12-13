@@ -348,7 +348,8 @@ async function columnFilter(page, name, shotPrefix) {
   if (narrows && state.pressed !== 'true') fail('the heading does not show its filter as active');
   if (!state.focused) fail('the focus did not return to the funnel button');
   await page.locator('.tabulator-col [data-column="name"]').click({ button: 'right' });
-  if ((await popups()) !== 1) fail('a right click on a heading opened no filter');
+  await page.click('[data-role="column-menu-filter"]');
+  if ((await popups()) !== 1) fail('the filter item of the heading menu opened no filter');
   await page.keyboard.press('Escape');
   if ((await popups()) !== 0) fail('Escape did not close the filter');
   await page.screenshot({ path: `${shotPrefix}-${name}-filtered.png` });
@@ -401,6 +402,97 @@ async function cellEdit(page, name, shotPrefix) {
   await page.waitForTimeout(200);
   if ((await cell.innerText()) !== before) fail('Undo did not restore the purpose');
   await page.click('[data-role="mode-view"]');
+}
+
+function parseTsv(text) {
+  const lines = [];
+  let line = [];
+  let field = '';
+  let quoted = false;
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    if (quoted) {
+      if (char !== '"') field += char;
+      else if (text[at + 1] === '"') { field += '"'; at++; } else quoted = false;
+    } else if (char === '"' && field === '') quoted = true;
+    else if (char === '\t') { line.push(field); field = ''; }
+    else if (char === '\n') { line.push(field); lines.push(line); line = []; field = ''; }
+    else field += char;
+  }
+  line.push(field);
+  lines.push(line);
+  return text === '' ? [] : lines;
+}
+
+async function pasted(page) {
+  await page.evaluate(() => {
+    const area = document.createElement('textarea');
+    area.dataset.smoke = 'paste';
+    document.body.append(area);
+    area.focus();
+  });
+  await page.keyboard.press('Control+V');
+  return page.evaluate(() => {
+    const area = document.querySelector('textarea[data-smoke="paste"]');
+    const value = area.value;
+    area.remove();
+    return value;
+  });
+}
+
+async function rangeCopy(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.waitForSelector('.tabulator-row', { timeout: 5000 });
+  const rows = page.locator('.tabulator-row');
+  const wanted = Math.min(await rows.count(), 3);
+  const fields = await rows.first().locator('.tabulator-cell').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('tabulator-field')));
+  const idAt = fields.indexOf('c-id');
+  if (idAt < 1) return fail('the Packages tab has no spdxId cell to copy');
+  const last = Math.min(idAt + 1, fields.length - 1);
+  const width = last;
+  const copyBlock = async () => {
+    const from = await rows.nth(0).locator('.tabulator-cell').nth(1).boundingBox();
+    const to = await rows.nth(wanted - 1).locator('.tabulator-cell').nth(last).boundingBox();
+    await page.mouse.move(from.x + 6, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
+    await page.mouse.move(to.x + 6, to.y + to.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press('Control+C');
+    return parseTsv(await pasted(page));
+  };
+  const table = await copyBlock();
+  const idColumn = idAt - 1;
+  const titles = await page.evaluate((count) => [...document.querySelectorAll('.tabulator-row')].slice(0, count).map((row) => row.querySelector('.tabulator-cell[tabulator-field="c-id"] .tail-first')?.title ?? null), wanted);
+  console.log(name, 'range copy:', JSON.stringify({ wanted, width, lines: table.length, fields: table.map((line) => line.length), id: table[0]?.[idColumn] }));
+  if (table.length !== wanted) fail(`a drag over ${wanted} rows pasted ${table.length} lines`);
+  if (table.some((line) => line.length !== width)) fail(`a drag over ${width} columns pasted lines of ${table.map((line) => line.length).join(',')} fields`);
+  titles.forEach((title, at) => {
+    if (title === null || table[at]?.[idColumn] !== title) fail(`the pasted spdxId of row ${at + 1} is "${table[at]?.[idColumn]}", not "${title}"`);
+  });
+  await page.screenshot({ path: `${shotPrefix}-${name}-range.png` });
+
+  await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
+  await page.click('[data-role="column-menu-select"]');
+  await page.keyboard.press('Control+C');
+  const column = parseTsv(await pasted(page));
+  const shown = (await page.textContent('[data-role="table-shown"]')) ?? '';
+  const numbers = shown.replace(/[,.](?=\d{3})/g, '').match(/\d+/g) ?? [];
+  console.log(name, 'select column:', JSON.stringify({ shown, lines: column.length, fields: column[0]?.length }));
+  if (!numbers.includes(String(column.length))) fail(`Select column pasted ${column.length} lines while the table shows "${shown}"`);
+  if (column.some((line) => line.length !== 1)) fail('Select column pasted more than one field per line');
+
+  if (width < 2) return;
+  await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
+  await page.click('[data-role="column-menu-hide"]');
+  await page.waitForSelector('[data-role="column-strip"][data-strip="id"]', { timeout: 5000 });
+  await page.waitForSelector('.tabulator-row', { timeout: 5000 });
+  const narrowed = await copyBlock();
+  console.log(name, 'copy over a hidden column:', JSON.stringify({ fields: narrowed.map((line) => line.length) }));
+  if (narrowed.length !== wanted || narrowed.some((line) => line.length !== width - 1)) fail(`a drag over ${width} columns with one hidden pasted lines of ${narrowed.map((line) => line.length).join(',')} fields`);
+  await page.click('[data-role="column-strip"][data-strip="id"]');
+  await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title', { timeout: 5000 });
 }
 
 async function tablePage(page, name, shotPrefix) {
@@ -464,6 +556,7 @@ async function tablePage(page, name, shotPrefix) {
   }
   if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
 
+  if (name === 'desktop') await rangeCopy(page, name, shotPrefix);
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
 
@@ -474,7 +567,7 @@ async function tablePage(page, name, shotPrefix) {
     const field = document.querySelector('#inspector textarea[data-key="name"]');
     const grid = document.querySelector('.table-page')?.getBoundingClientRect();
     const side = document.querySelector('#side')?.getBoundingClientRect();
-    return { name: field?.value ?? null, selected: document.querySelectorAll('.tabulator-row.tabulator-selected').length, below: !!grid && !!side && side.top >= grid.bottom - 1, sideHeight: side?.height ?? 0 };
+    return { name: field?.value ?? null, selected: document.querySelectorAll('.tabulator-row[aria-selected="true"]').length, below: !!grid && !!side && side.top >= grid.bottom - 1, sideHeight: side?.height ?? 0 };
   });
   console.log(name, 'selection:', JSON.stringify({ picked, ...detail }));
   if (detail.name !== picked) fail(`selecting the package ${picked} showed ${detail.name} in the inspector`);

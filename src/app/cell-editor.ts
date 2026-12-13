@@ -75,6 +75,10 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     });
   }
   input.addEventListener('blur', () => finish(true, false));
+  input.addEventListener('mousedown', (event) => event.stopPropagation());
+  input.addEventListener('keydown', (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.startsWith('Arrow')) event.stopPropagation();
+  });
   for (const type of ['click', 'dblclick'] as const) input.addEventListener(type, (event) => event.stopPropagation());
 
   cell.classList.add('cell-editing');

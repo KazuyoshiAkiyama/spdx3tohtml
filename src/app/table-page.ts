@@ -453,7 +453,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       hide.setAttribute('aria-disabled', 'true');
       hide.title = text(lang, 'columnHideFirst');
     }
-    menu.append(filter, hide);
+    const select = action(owner, 'column-menu-select', text(lang, 'columnSelect'), () => {
+      dismiss();
+      grid?.grid.selectColumn(column);
+    }, '');
+    select.setAttribute('role', 'menuitem');
+    menu.append(filter, hide, select);
     float(menu, anchor);
     filter.focus();
   }
@@ -659,6 +664,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       },
       edit(row, column, holder) {
         if (isColumn(tab, column)) editCell(row, column, holder);
+      },
+      text(row, column) {
+        return isColumn(tab, column) ? cellText(row.cells[column]) : '';
       },
       cell(row, column) {
         if (!isColumn(tab, column)) return owner.createTextNode('');

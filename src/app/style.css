@@ -1442,6 +1442,7 @@ input.cell-editor {
   background: var(--bg);
   color: var(--ink);
   font: inherit;
+  user-select: text;
 }
 
 input.cell-editor[type="checkbox"] { width: auto; height: auto; min-height: 0; margin: 6px; }
@@ -1668,9 +1669,34 @@ td.cell-wrap, .tabulator-row .tabulator-cell.cell-wrap { white-space: normal; ov
 
 .tabulator .tabulator-header .tabulator-col.tabulator-frozen { background: var(--panel); }
 
-.tabulator-row.tabulator-selectable:hover { background: var(--bg); }
+.tabulator-row:hover { background: var(--bg); }
 
-.tabulator-row.tabulator-selected, .tabulator-row.tabulator-selected:hover { background: var(--selected); }
+.tabulator-row[aria-selected="true"], .tabulator-row[aria-selected="true"]:hover { background: var(--selected); }
+
+.tabulator .tabulator-tableholder .tabulator-range-overlay { display: none; }
+
+.tabulator-row .tabulator-cell.tabulator-range-selected:not(.tabulator-range-only-cell-selected):not(.tabulator-range-row-header) {
+  background-color: color-mix(in srgb, var(--accent) 24%, var(--panel));
+}
+
+.tabulator:focus-within .tabulator-row .tabulator-cell.tabulator-range-only-cell-selected { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.tabulator .tabulator-tableholder .tabulator-row .tabulator-cell.tabulator-range-row-header {
+  background-color: inherit;
+  color: var(--ink);
+}
+
+.tabulator .tabulator-tableholder .tabulator-row.tabulator-range-selected .tabulator-cell.tabulator-range-row-header {
+  background-color: color-mix(in srgb, var(--accent) 24%, var(--panel));
+}
+
+.tabulator .tabulator-header .tabulator-col.tabulator-range-highlight,
+.tabulator .tabulator-header .tabulator-col.tabulator-range-selected {
+  background-color: var(--panel);
+  color: var(--ink);
+}
+
+.tabulator .tabulator-header .tabulator-col.tabulator-range-selected { box-shadow: inset 0 -2px 0 var(--accent); }
 
 .tabulator-row:focus-visible {
   outline: 2px solid var(--accent);

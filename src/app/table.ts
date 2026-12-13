@@ -1,3 +1,4 @@
+import { toTsv } from '../model/tsv.ts';
 import { icon } from './icons.ts';
 import { TabulatorFull, type TabulatorCell, type TabulatorRow } from 'tabulator-tables';
 
@@ -42,6 +43,7 @@ export interface GridHandlers<R extends GridRow> {
   expand(column: string): void;
   cell(row: R, column: string): Node;
   edit(row: R, column: string, holder: HTMLElement): void;
+  text(row: R, column: string): string;
 }
 
 export interface GridModel<R extends GridRow> {
@@ -60,11 +62,13 @@ export interface Grid<R extends GridRow> {
   update(model: GridModel<R>): void;
   reveal(key: string): void;
   redraw(): void;
+  selectColumn(column: string): void;
   destroy(): void;
 }
 
 const LONG_PRESS = 550;
 const MENU_WIDTH = 40;
+const FIELD_PREFIX = 'c-';
 
 export function canMountTabulator(view: Window | null): boolean {
   return typeof view?.getComputedStyle === 'function';
@@ -229,6 +233,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let loading = false;
   let wanted: string | null = null;
   let menuLabel = '';
+  let lit: string[] = [];
+  const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
   const rowOf = (row: TabulatorRow): R | undefined => {
     const key = row.getData().key;
     return typeof key === 'string' ? byKey.get(key) : undefined;
@@ -239,14 +245,20 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     layout: 'fitData',
     renderVertical: 'virtual',
     renderHorizontal: 'basic',
-    selectableRows: true,
+    selectableRange: 1,
+    selectableRangeRows: true,
+    selectableRangeAutoFocus: false,
+    keybindings: { navNext: false, navPrev: false },
     autoColumns: false,
     reactiveData: false,
     debugInvalidOptions: false,
     data: [],
     rowFormatter(row: TabulatorRow) {
       const element = row.getElement();
-      element.classList.toggle('row-marked', rowOf(row)?.marked === true);
+      const source = rowOf(row);
+      element.classList.toggle('row-marked', source?.marked === true);
+      if (source && pending?.selected === source.index) element.setAttribute('aria-selected', 'true');
+      else element.removeAttribute('aria-selected');
       if (element.tabIndex === 0) return;
       wireRow(element, () => rowOf(row), handlers);
     },
@@ -264,7 +276,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
         },
       },
       ...columns.map((column, place) => (column.collapsed ? {
-        field: `c-${column.id}`,
+        field: `${FIELD_PREFIX}${column.id}`,
         title: column.id,
         width: STRIP_WIDTH,
         minWidth: STRIP_WIDTH,
@@ -280,7 +292,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
         },
         formatter: () => '',
       } : {
-        field: `c-${column.id}`,
+        field: `${FIELD_PREFIX}${column.id}`,
         title: column.id,
         width: column.width,
         ...(column.minWidth === undefined ? {} : { minWidth: column.minWidth }),
@@ -324,12 +336,54 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
 
   function mark(): void {
     if (!pending) return;
-    const selected = pending.selected;
-    table.deselectRow();
-    if (selected === null) return;
-    const keys = pending.rows.filter((row) => row.index === selected).map((row) => row.key);
-    if (keys.length > 0) table.selectRow(keys);
+    const { selected } = pending;
+    const keys = selected === null ? [] : pending.rows.filter((row) => row.index === selected).map((row) => row.key);
+    for (const key of lit) flag(key, false);
+    for (const key of keys) flag(key, true);
+    lit = keys;
   }
+
+  function flag(key: string, on: boolean): void {
+    const row = table.getRow(key);
+    if (!row) return;
+    if (on) row.getElement().setAttribute('aria-selected', 'true');
+    else row.getElement().removeAttribute('aria-selected');
+  }
+
+  function copied(): string | null {
+    const [range] = table.getRanges();
+    if (!range) return null;
+    const ids: string[] = [];
+    for (const column of range.getColumns()) {
+      const field = column.getField();
+      const id = field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : '';
+      if (shownColumns.has(id)) ids.push(id);
+    }
+    const lines: string[][] = [];
+    for (const row of range.getRows()) {
+      const source = rowOf(row);
+      if (source) lines.push(ids.map((id) => handlers.text(source, id)));
+    }
+    return toTsv(lines);
+  }
+
+  host.addEventListener('copy', (event) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    const text = copied();
+    if (text === null || !event.clipboardData) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', text);
+  });
+
+  host.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLElement) || !event.target.classList.contains('tabulator-tableholder')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const [range] = table.getRanges();
+    const first = range?.getRows()[0];
+    const source = first ? rowOf(first) : undefined;
+    if (source) handlers.select(source);
+  }, true);
 
   function scroll(): void {
     if (wanted === null || loading || !byKey.has(wanted)) return;
@@ -364,6 +418,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   }
 
   table.on('tableBuilt', () => {
+    // Tabulator's Enter handler throws for a column without a Tabulator editor.
+    host.querySelector<HTMLElement>('.tabulator-table')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') event.stopPropagation();
+    });
     ready = true;
     write();
   });
@@ -379,6 +437,15 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     },
     redraw() {
       if (ready) table.redraw(true);
+    },
+    selectColumn(column) {
+      const rows = table.getRows();
+      const first = rows[0]?.getCell(`${FIELD_PREFIX}${column}`);
+      const last = rows[rows.length - 1]?.getCell(`${FIELD_PREFIX}${column}`);
+      const [range] = table.getRanges();
+      if (!first || !last || !range) return;
+      range.setBounds(first, last);
+      host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus();
     },
     destroy() {
       table.destroy();
@@ -474,6 +541,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       if (found && typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'center' });
     },
     redraw() {},
+    selectColumn() {},
     destroy() {
       table.remove();
     },

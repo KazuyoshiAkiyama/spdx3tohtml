@@ -1423,10 +1423,20 @@ describe('hiding a column from its heading', () => {
     const event = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
     heading.dispatchEvent(event);
     assert.equal(event.defaultPrevented, true);
-    assert.deepEqual([...page.root.querySelectorAll('[data-role="column-menu"] button')].map((button) => button.getAttribute('data-role')), ['column-menu-filter', 'column-menu-hide']);
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="column-menu"] button')].map((button) => button.getAttribute('data-role')), ['column-menu-filter', 'column-menu-hide', 'column-menu-select']);
     const elsewhere = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
     page.find('.table-status').dispatchEvent(elsewhere);
     assert.equal(elsewhere.defaultPrevented, false);
+  });
+
+  it('closes the menu on Select column and leaves the column in place', () => {
+    const page = open();
+    const before = heads(page);
+    menuOf(page, 'supplier');
+    assert.equal(page.find('button[data-role="column-menu-select"]').textContent, 'Select column');
+    page.click('button[data-role="column-menu-select"]');
+    assert.equal(page.root.querySelector('[data-role="column-menu"]'), null);
+    assert.deepEqual(heads(page), before);
   });
 
   it('leaves a strip button in place of the hidden column, and a click on the strip brings the column back', () => {
