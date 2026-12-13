@@ -15,11 +15,14 @@ else
   if [ -n "$newer" ]; then bad "dist is older than: $(echo "$newer" | tr '\n' ' ')- run npm run build"; else say "ok   dist is not older than src"; fi
 fi
 
-pw=""
-for candidate in "${PLAYWRIGHT_PATH:-}" "$HOME/workspace/tools/browser-test/node_modules/playwright" /tmp/bt/node_modules/playwright; do
-  if [ -n "$candidate" ] && [ -d "$candidate" ]; then pw=$candidate; break; fi
-done
-if [ -n "$pw" ]; then say "ok   playwright at $pw"; else bad "playwright not found: set PLAYWRIGHT_PATH (the browser recipes cannot run; npm test still can)"; fi
+pw=scripts/browser/node_modules/playwright
+if ! node -e "require('./$pw')" 2>/dev/null; then
+  bad "playwright is not installed: run npm ci --prefix scripts/browser (the browser recipes cannot run; npm test still can)"
+elif ! node -e "require('./$pw').chromium.launch().then((browser) => browser.close()).catch((error) => { console.error(error.message); process.exit(1); })"; then
+  bad "Chromium does not start: run npx --prefix scripts/browser playwright install --only-shell chromium"
+else
+  say "ok   playwright at $pw starts Chromium"
+fi
 
 for fixture in fixtures/rich-sample.spdx.json fixtures/agl-base-files.spdx.json; do
   if [ -f "$fixture" ]; then say "ok   $fixture"; else bad "$fixture is missing"; fi

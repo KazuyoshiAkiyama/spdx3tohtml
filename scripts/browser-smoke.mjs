@@ -1,23 +1,11 @@
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const candidates = [
-  process.env.PLAYWRIGHT_PATH,
-  join(homedir(), 'workspace/tools/browser-test/node_modules/playwright'),
-  '/tmp/bt/node_modules/playwright',
-].filter(Boolean);
 let chromium;
-for (const candidate of candidates) {
-  if (!existsSync(candidate)) continue;
-  const require = createRequire(join(candidate, 'noop.js'));
-  ({ chromium } = require(candidate));
-  break;
-}
-if (!chromium) {
-  console.error('playwright not found; set PLAYWRIGHT_PATH or install it in ~/workspace/tools/browser-test');
+try {
+  ({ chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright'));
+} catch {
+  console.error('playwright is not installed: run npm ci --prefix scripts/browser');
   process.exit(2);
 }
 
@@ -29,32 +17,101 @@ if (!target) {
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const interact = process.argv[4] === 'interact';
 
+const DEADLINE = 60_000;
+
+function trackPending() {
+  const frame = window.requestAnimationFrame.bind(window);
+  const cancelFrame = window.cancelAnimationFrame.bind(window);
+  const timer = window.setTimeout.bind(window);
+  const cancelTimer = window.clearTimeout.bind(window);
+  const pending = new Map();
+  window.requestAnimationFrame = (run) => {
+    const id = frame((now) => {
+      pending.delete(`frame ${id}`);
+      run(now);
+    });
+    pending.set(`frame ${id}`, String(run));
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    pending.delete(`frame ${id}`);
+    cancelFrame(id);
+  };
+  window.setTimeout = (run, delay, ...args) => {
+    const id = timer(() => {
+      pending.delete(`timer ${id}`);
+      run(...args);
+    }, delay);
+    pending.set(`timer ${id}`, `${delay} ms ${run}`);
+    return id;
+  };
+  window.clearTimeout = (id) => {
+    pending.delete(`timer ${id}`);
+    cancelTimer(id);
+  };
+  const settled = (limit) => new Promise((resolve, reject) => {
+    const deadline = timer(() => {
+      const left = [...pending].map(([id, what]) => `${id}: ${what.replace(/\s+/g, ' ').slice(0, 120)}`);
+      reject(new Error(`the page did not settle in ${limit} ms, still pending: ${left.join(' | ') || 'nothing, but it draws no frames'}`));
+    }, limit);
+    let quiet = 0;
+    const look = () => {
+      quiet = pending.size === 0 ? quiet + 1 : 0;
+      if (quiet < 2) {
+        next();
+        return;
+      }
+      cancelTimer(deadline);
+      resolve();
+    };
+    // A resize observer runs after the frame callbacks, so look only when the frame is over.
+    const next = () => frame(() => timer(look, 0));
+    next();
+  });
+  window.smoke = { settled, wheels: 0 };
+  window.addEventListener('wheel', () => { window.smoke.wheels += 1; }, { capture: true, passive: true });
+}
+
+async function settle(page) {
+  await page.evaluate((limit) => window.smoke.settled(limit), DEADLINE);
+}
+
+async function wheel(page, deltaY) {
+  const before = await page.evaluate(() => window.smoke.wheels);
+  await page.mouse.wheel(0, deltaY);
+  await page.waitForFunction((count) => window.smoke.wheels > count, before);
+  await settle(page);
+}
+
 async function interactions(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
-  await page.waitForSelector('canvas', { timeout: 15000 });
-  await page.waitForTimeout(1000);
+  await page.waitForSelector('canvas');
+  await settle(page);
   await page.click('[data-role="mode-edit"]');
+  await settle(page);
   const bulkBefore = await page.isDisabled('[data-role="bulk"]');
   if (!bulkBefore) fail('Relate is enabled before any selection');
   await page.check('[data-role="box-select"]');
+  await settle(page);
   const box = await page.locator('#graph').boundingBox();
   await page.mouse.move(box.x + 4, box.y + box.height - 4);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
   await page.mouse.move(box.x + box.width - 4, box.y + 4, { steps: 8 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  await settle(page);
   if (await page.isDisabled('[data-role="bulk"]')) {
     fail('Relate stayed disabled after a box select over the whole canvas');
     return;
   }
   await page.click('[data-role="bulk"]');
+  await settle(page);
   const offered = await page.locator('[data-role="bulk-target"] option').count();
   const total = await page.evaluate(() => JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'].length);
   if (offered >= total) fail(`the box selected nothing: ${offered} targets offered for ${total} objects`);
   await page.click('[data-role="bulk-apply"]');
-  await page.waitForTimeout(300);
+  await settle(page);
   const status = await page.textContent('[data-role="bulk-status"]');
   const created = Number(/\d+/.exec(status ?? '')?.[0] ?? 0);
   console.log(name, 'box select:', JSON.stringify({ total, offered, status }));
@@ -63,9 +120,10 @@ async function interactions(page, name) {
   await page.mouse.down();
   await page.mouse.move(box.x + 6, box.y + box.height - 6, { steps: 4 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  await settle(page);
   if (!(await page.isDisabled('[data-role="bulk"]'))) fail('an empty box kept the earlier selection for Relate');
   await page.uncheck('[data-role="box-select"]');
+  await settle(page);
 
   const objectCount = () => page.evaluate(() => {
     const shown = /(\d+)\D+(\d+)\D*$/.exec(document.querySelector('[data-role="counts"]').textContent.split(' · ')[1] ?? '');
@@ -73,7 +131,7 @@ async function interactions(page, name) {
   });
   const beforeCreate = await objectCount();
   await page.click('[data-role="palette-type"][data-type="software_File"]');
-  await page.waitForTimeout(300);
+  await settle(page);
   if ((await objectCount()) !== beforeCreate + 1) fail('a palette click did not create an element');
   const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-key'));
   if (focused !== 'name') fail(`the name field did not take the focus after a palette click: ${focused}`);
@@ -86,6 +144,7 @@ async function interactions(page, name) {
   for (let y = box.y + 20; y < box.y + box.height && !target; y += 16) {
     for (let x = box.x + 50; x < box.x + Math.min(box.width, 520) && !target; x += 16) {
       await page.mouse.move(x, y);
+      await settle(page);
       const state = await page.evaluate(() => {
         const ring = document.querySelector('[data-role="connect-ring"]');
         return ring && !ring.hidden ? ring.dataset.state : null;
@@ -99,24 +158,26 @@ async function interactions(page, name) {
   }
   await page.mouse.down();
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  await settle(page);
   const offeredTypes = await page.locator('[data-role="connect-type"]').count();
   if (offeredTypes < 2) fail(`the chooser offered ${offeredTypes} relationship types`);
   await page.locator('[data-role="connect-type"]').first().click();
-  await page.waitForTimeout(300);
+  await settle(page);
   const connected = await page.textContent('[data-role="bulk-status"]');
   console.log(name, 'connect:', JSON.stringify({ target, offeredTypes, connected }));
   if ((await objectCount()) !== beforeCreate + 2) fail('choosing a type did not add a relationship');
   await page.click('[data-role="undo"]');
   await page.click('[data-role="undo"]');
-  await page.waitForTimeout(300);
+  await settle(page);
   if ((await objectCount()) !== beforeCreate) fail('two undos did not remove the new element and its relationship');
 
   await page.click('[data-role="page-table"]');
+  await settle(page);
   const field = page.locator('#inspector textarea[data-key="name"]');
   const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);
   for (let row = 0; row < rowCount && (await field.count()) === 0; row += 1) {
     await page.locator('.tabulator-row').nth(row).locator('.tabulator-cell').nth(2).click();
+    await settle(page);
   }
   if ((await field.count()) === 0) {
     fail('no table row opened an object with a name');
@@ -126,12 +187,13 @@ async function interactions(page, name) {
   const original = await field.inputValue();
   await field.fill(`${original}\nsecond line`);
   await field.blur();
-  await page.waitForTimeout(300);
+  await settle(page);
   const stored = await page.locator(`#inspector textarea[data-key="${key}"]`).inputValue();
   console.log(name, 'multi-line edit:', JSON.stringify({ key, stored }));
   if (stored !== `${original}\nsecond line`) fail(`a line break was lost in ${key}: ${JSON.stringify(stored)}`);
   await page.locator('.tabulator-row').first().focus();
   await page.keyboard.press('Enter');
+  await settle(page);
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
@@ -141,6 +203,7 @@ async function palette(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
   await page.click('[data-role="mode-edit"]');
+  await settle(page);
   const stage = await page.evaluate(() => {
     const box = document.querySelector('.graph-stage').getBoundingClientRect();
     return { width: Math.round(box.width), height: Math.round(box.height), share: Math.round((box.height / window.innerHeight) * 100) };
@@ -149,6 +212,7 @@ async function palette(page, name) {
   if (stage.share < MIN_STAGE_SHARE) fail(`the graph stage is ${stage.share}% of the height of the window in Edit, under ${MIN_STAGE_SHARE}%`);
   const other = page.locator('[data-role="open-element"]');
   await other.scrollIntoViewIfNeeded();
+  await settle(page);
   const reached = await other.evaluate((button) => {
     const box = button.getBoundingClientRect();
     return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === button;
@@ -156,6 +220,7 @@ async function palette(page, name) {
   if (!reached) fail('the Other type control of the palette cannot be reached in Edit');
   else {
     await other.click();
+    await settle(page);
     if ((await page.locator('dialog[open]').count()) !== 1) fail('the Other type control opened no dialog');
     await page.keyboard.press('Escape');
   }
@@ -189,7 +254,7 @@ async function labels(page, name, shotPrefix) {
   for (const canvas of ['human', 'graph']) {
     await page.click(`[data-role="view-${canvas}"]`);
     await page.click('[data-role="zoom-fit"]');
-    await page.waitForTimeout(2000);
+    await settle(page);
     const fitted = await labelFacts(page);
     if (fitted === null) {
       fail('the graph does not report its label boxes');
@@ -206,11 +271,10 @@ async function labels(page, name, shotPrefix) {
     const seen = [fitted.labels];
     for (const [fx, fy] of [[0.3, 0.3], [0.55, 0.5]]) {
       await page.click('[data-role="zoom-fit"]');
-      await page.waitForTimeout(400);
+      await settle(page);
       await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
       for (let step = 1; step <= 6; step += 1) {
-        await page.mouse.wheel(0, -240);
-        await page.waitForTimeout(350);
+        await wheel(page, -240);
         const facts = await labelFacts(page);
         seen.push(facts.labels);
         if (facts.collisions > 0) fail(`${canvas} view: ${facts.collisions} label collisions after ${step} wheel steps at ${fx},${fy}`);
@@ -222,7 +286,7 @@ async function labels(page, name, shotPrefix) {
   }
   await page.click('[data-role="view-human"]');
   await page.click('[data-role="zoom-fit"]');
-  await page.waitForTimeout(400);
+  await settle(page);
 }
 
 async function toolbar(page, name, roles) {
@@ -263,7 +327,7 @@ async function inspectorLayout(page, name, shotPrefix, where) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   for (const mode of ['edit', 'view']) {
     await page.click(`[data-role="mode-${mode}"]`);
-    await page.waitForTimeout(200);
+    await settle(page);
     const facts = await page.evaluate(() => {
       const side = document.querySelector('#side');
       const label = (el) => `${el.tagName.toLowerCase()}[${(el.dataset.key ?? el.dataset.role ?? el.textContent ?? '').trim().slice(0, 24)}]`;
@@ -321,6 +385,7 @@ async function columnFilter(page, name, shotPrefix) {
   }
   const before = await shownCount();
   await funnel.click();
+  await settle(page);
   if ((await popups()) !== 1) {
     fail('the funnel button opened no filter');
     return;
@@ -336,7 +401,7 @@ async function columnFilter(page, name, shotPrefix) {
   await page.locator('[data-role="filter-value"]').first().check();
   await page.screenshot({ path: `${shotPrefix}-${name}-filter.png` });
   await page.click('[data-role="filter-apply"]');
-  await page.waitForTimeout(200);
+  await settle(page);
   const after = await shownCount();
   const state = await page.evaluate(() => {
     const button = document.querySelector('[data-role="column-filter"][data-filter-column="purpose"]');
@@ -349,13 +414,15 @@ async function columnFilter(page, name, shotPrefix) {
   if (!state.focused) fail('the focus did not return to the funnel button');
   await page.locator('.tabulator-col [data-column="name"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-filter"]');
+  await settle(page);
   if ((await popups()) !== 1) fail('the filter item of the heading menu opened no filter');
   await page.keyboard.press('Escape');
+  await settle(page);
   if ((await popups()) !== 0) fail('Escape did not close the filter');
   await page.screenshot({ path: `${shotPrefix}-${name}-filtered.png` });
   if (!narrows) return;
   await page.click('[data-role="filters-clear"]');
-  await page.waitForTimeout(200);
+  await settle(page);
   if ((await shownCount()) !== before) fail('clearing the filters did not bring every row back');
   if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
 }
@@ -364,9 +431,11 @@ async function cellEdit(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
+  await settle(page);
   const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-purpose"]');
   const before = await cell.innerText();
   await cell.dblclick();
+  await settle(page);
   const editor = page.locator('input[data-role="cell-editor"]');
   if ((await editor.count()) !== 1) {
     fail('a double click on a purpose cell opened no editor');
@@ -389,17 +458,18 @@ async function cellEdit(page, name, shotPrefix) {
   await page.screenshot({ path: `${shotPrefix}-${name}-cell-edit.png` });
   const [typed, wanted] = before === 'install' ? ['arc', 'archive'] : ['ins', 'install'];
   await page.keyboard.type(typed);
+  await settle(page);
   const narrowed = await options.allInnerTexts();
   if (narrowed[0] !== wanted) fail(`typing "${typed}" lists ${JSON.stringify(narrowed)}`);
   await options.first().click();
-  await page.waitForTimeout(200);
+  await settle(page);
   const after = await cell.innerText();
   const stored = await page.evaluate(() => document.querySelector('#inspector [data-key="software_primaryPurpose"]')?.value);
   console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
   if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the inspector`);
   if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
   await page.click('[data-role="undo"]');
-  await page.waitForTimeout(200);
+  await settle(page);
   if ((await cell.innerText()) !== before) fail('Undo did not restore the purpose');
   await page.click('[data-role="mode-view"]');
 }
@@ -432,6 +502,7 @@ async function pasted(page) {
     area.focus();
   });
   await page.keyboard.press('Control+V');
+  await settle(page);
   return page.evaluate(() => {
     const area = document.querySelector('textarea[data-smoke="paste"]');
     const value = area.value;
@@ -455,18 +526,20 @@ async function primeClipboard(page, text) {
 async function tabToUnrenderedRow(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="files"]');
-  await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]', { timeout: 5000 });
+  await settle(page);
+  await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]');
   await page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]').first().click();
+  await settle(page);
   const before = await page.inputValue('#inspector [data-key="name"]');
   await page.evaluate(() => {
     const holder = document.querySelector('.tabulator-tableholder');
     holder.scrollTop = holder.scrollHeight;
   });
-  await page.waitForTimeout(300);
+  await settle(page);
   const unrendered = (await page.locator('.tabulator-row[aria-selected="true"]').count()) === 0;
   if (unrendered) {
     await page.keyboard.press('Tab');
-    await page.waitForTimeout(300);
+    await settle(page);
     const after = await page.inputValue('#inspector [data-key="name"]');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab to a row that is scrolled away:', JSON.stringify({ before, after, focused }));
@@ -474,7 +547,8 @@ async function tabToUnrenderedRow(page, name) {
     if (focused !== 'true') fail('Tab with the inspector row scrolled away did not focus that row');
   } else console.log(name, 'Tab to a row that is scrolled away: not driven, every row is rendered');
   await page.click('[data-role="tab"][data-tab="packages"]');
-  await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-version"]', { timeout: 5000 });
+  await settle(page);
+  await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-version"]');
 }
 
 async function copyOfCutCopyright(page, name) {
@@ -483,14 +557,16 @@ async function copyOfCutCopyright(page, name) {
   await page.click('[data-role="mode-edit"]');
   await cell.scrollIntoViewIfNeeded();
   await cell.click();
+  await settle(page);
   const field = page.locator('#inspector textarea[data-key="software_copyrightText"]');
   if ((await field.count()) === 0) console.log(name, 'copy of a cut copyright: not driven, the first package has none');
   else {
     const wanted = `${await field.inputValue()}\nsecond line`;
     await field.fill(wanted);
     await field.blur();
-    await page.waitForTimeout(300);
+    await settle(page);
     await cell.click();
+    await settle(page);
     const shown = await cell.innerText();
     await page.keyboard.press('Control+C');
     const copied = parseTsv(await pasted(page));
@@ -498,16 +574,18 @@ async function copyOfCutCopyright(page, name) {
     if (shown.includes('second line')) fail('the copyright cell shows more than its first line, so the copy check proves nothing');
     if (JSON.stringify(copied) !== JSON.stringify([[wanted]])) fail(`the copy of a copyright of two lines is ${JSON.stringify(copied)}`);
     await page.click('[data-role="undo"]');
-    await page.waitForTimeout(200);
+    await settle(page);
     await page.evaluate(() => { document.querySelector('#side').scrollTop = 0; });
   }
   await page.click('[data-role="mode-view"]');
+  await settle(page);
 }
 
 async function rangeCopy(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
-  await page.waitForSelector('.tabulator-row', { timeout: 5000 });
+  await settle(page);
+  await page.waitForSelector('.tabulator-row');
   const rows = page.locator('.tabulator-row');
   const wanted = Math.min(await rows.count(), 3);
   const fields = await rows.first().locator('.tabulator-cell').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('tabulator-field')));
@@ -523,6 +601,7 @@ async function rangeCopy(page, name, shotPrefix) {
     await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
     await page.mouse.move(to.x + 6, to.y + to.height / 2, { steps: 5 });
     await page.mouse.up();
+    await settle(page);
     await page.keyboard.press('Control+C');
     return parseTsv(await pasted(page));
   };
@@ -552,9 +631,11 @@ async function rangeCopy(page, name, shotPrefix) {
 
   if (wanted > 1) {
     await rows.nth(1).locator('.tabulator-cell[tabulator-field="c-version"]').click();
+    await settle(page);
     const inspected = () => page.evaluate(() => document.querySelector('.tabulator-row[aria-selected="true"] .tabulator-cell[tabulator-field="c-id"] .tail-first')?.title ?? null);
     const before = await inspected();
     await page.keyboard.press('Tab');
+    await settle(page);
     const after = await inspected();
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab from the grid:', JSON.stringify({ before, after, focused }));
@@ -565,7 +646,8 @@ async function rangeCopy(page, name, shotPrefix) {
 
   const search = page.locator('input[data-role="table-search"]');
   await search.fill('smoke-no-such-row');
-  await page.waitForFunction(() => document.querySelectorAll('.tabulator-row').length === 0, null, { timeout: 5000 });
+  await settle(page);
+  await page.waitForFunction(() => document.querySelectorAll('.tabulator-row').length === 0);
   await primeClipboard(page, 'smoke-zero-rows');
   await page.focus('.tabulator-tableholder');
   await page.keyboard.press('Control+C');
@@ -573,9 +655,11 @@ async function rangeCopy(page, name, shotPrefix) {
   console.log(name, 'copy from a table with no rows:', JSON.stringify(empty));
   if (empty !== 'smoke-zero-rows') fail(`Ctrl+C on a table with no rows replaced the clipboard with "${empty}"`);
   await search.fill('');
-  await page.waitForSelector('.tabulator-row', { timeout: 5000 });
+  await settle(page);
+  await page.waitForSelector('.tabulator-row');
 
   await page.locator('#inspector h2, #inspector h3, #inspector label').first().click({ clickCount: 3 });
+  await settle(page);
   if (await page.evaluate(() => getSelection().isCollapsed)) fail('a triple click in the inspector selected no text, so the Select column check proves less');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-select"]');
@@ -590,8 +674,9 @@ async function rangeCopy(page, name, shotPrefix) {
   if (width < 2) return;
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-hide"]');
-  await page.waitForSelector('[data-role="column-strip"][data-strip="id"]', { timeout: 5000 });
-  await page.waitForSelector('.tabulator-row', { timeout: 5000 });
+  await settle(page);
+  await page.waitForSelector('[data-role="column-strip"][data-strip="id"]');
+  await page.waitForSelector('.tabulator-row');
   const narrowed = await copyBlock();
   console.log(name, 'copy over a hidden column:', JSON.stringify({ fields: narrowed.map((line) => line.length) }));
   if (narrowed.length !== wanted || narrowed.some((line) => line.length !== width - 1)) fail(`a drag over ${width} columns with one hidden pasted lines of ${narrowed.map((line) => line.length).join(',')} fields`);
@@ -602,6 +687,7 @@ async function rangeCopy(page, name, shotPrefix) {
   await page.mouse.down();
   await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height / 2, { steps: 5 });
   await page.mouse.up();
+  await settle(page);
   const picked = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabulator-range-selected')].map((cell) => cell.getAttribute('tabulator-field')))]);
   await page.keyboard.press('Control+C');
   const hiddenOnly = await pasted(page);
@@ -609,12 +695,13 @@ async function rangeCopy(page, name, shotPrefix) {
   if (picked.join() !== 'c-id') fail(`a drag down the hidden spdxId column selected ${picked.join(',')}`);
   else if (hiddenOnly !== 'smoke-hidden-only') fail(`Ctrl+C on a range of a hidden column alone replaced the clipboard with ${JSON.stringify(hiddenOnly)}`);
   await page.click('[data-role="column-strip"][data-strip="id"]');
-  await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title', { timeout: 5000 });
+  await settle(page);
+  await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title');
 }
 
 async function tablePage(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
-  await page.waitForSelector('.tabulator-row', { timeout: 15000 }).catch(() => fail('no .tabulator-row appeared on the start page'));
+  await page.waitForSelector('.tabulator-row').catch(() => fail('no .tabulator-row appeared on the start page'));
   const start = await page.evaluate(() => ({
     page: document.querySelector('.shell')?.getAttribute('data-page'),
     tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab'),
@@ -645,12 +732,13 @@ async function tablePage(page, name, shotPrefix) {
   let cutIdentifiers = 0;
   for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'packages']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    await settle(page);
     if (tab === 'document') {
       if ((await page.locator('[data-role="document-panel"] dt').count()) < 1) fail('the Document tab shows no panel');
       continue;
     }
     if (start.counts[tab] === 0) continue;
-    await page.waitForSelector('.tabulator-row', { timeout: 5000 }).catch(() => fail(`the ${tab} tab shows no rows`));
+    await page.waitForSelector('.tabulator-row').catch(() => fail(`the ${tab} tab shows no rows`));
     const shown = await page.textContent('[data-role="table-shown"]');
     const numbers = (shown ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g) ?? [];
     if (!numbers.includes(String(start.counts[tab]))) fail(`the ${tab} tab says "${shown}" for ${start.counts[tab]} rows`);
@@ -682,6 +770,7 @@ async function tablePage(page, name, shotPrefix) {
 
   const first = page.locator('.tabulator-row').first();
   await first.locator('.tabulator-cell').nth(2).click();
+  await settle(page);
   const picked = await first.locator('[data-role="package-graph"]').textContent();
   const detail = await page.evaluate(() => {
     const field = document.querySelector('#inspector textarea[data-key="name"]');
@@ -699,6 +788,7 @@ async function tablePage(page, name, shotPrefix) {
   if (start.counts.packages > 1) {
     await first.focus();
     await page.keyboard.press('ArrowDown');
+    await settle(page);
     const moved = await page.evaluate(() => document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null);
     if (moved === picked || moved === null) fail('the arrow key did not move the selection to the next row');
   }
@@ -707,24 +797,29 @@ async function tablePage(page, name, shotPrefix) {
   if ((await overflow.count()) > 0) {
     await overflow.scrollIntoViewIfNeeded();
     await overflow.click();
+    await settle(page);
     if ((await page.locator('[data-role="cell-popup"] li').count()) < 1) fail('an overflow cell opened no popup');
     await page.keyboard.press('Escape');
+    await settle(page);
     if ((await page.locator('[data-role="cell-popup"]').count()) !== 0) fail('Escape did not close the cell popup');
   }
 
   await first.locator('[data-role="row-menu-open"]').click();
+  await settle(page);
   const items = await page.locator('[data-role="row-menu"] [role="menuitem"]').count();
   if (items !== 3) fail(`the row menu of a package offers ${items} items`);
   await page.keyboard.press('Escape');
   await first.locator('.tabulator-cell').nth(2).click({ button: 'right' });
+  await settle(page);
   if ((await page.locator('[data-role="row-menu"]').count()) !== 1) fail('a right click opened no row menu');
   await page.click('[data-role="menu-scope"]');
+  await settle(page);
   if (!(await page.locator('.table-status [data-role="scope-chip"]').isVisible())) fail('scoping the tables showed no scope chip');
   await page.click('.table-status [data-role="scope-clear"]');
 
   await page.locator('.tabulator-row').first().locator('[data-role="package-graph"]').click();
-  await page.waitForSelector('canvas', { timeout: 15000 }).catch(() => fail('no canvas appeared after the graph jump'));
-  await page.waitForTimeout(800);
+  await page.waitForSelector('canvas').catch(() => fail('no canvas appeared after the graph jump'));
+  await settle(page);
   const jump = await page.evaluate(() => ({
     page: document.querySelector('.shell')?.getAttribute('data-page'),
     chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
@@ -749,18 +844,20 @@ async function tablePage(page, name, shotPrefix) {
     await inspectorLayout(page, name, shotPrefix, 'graph');
   }
   await page.click('#graph-pane [data-role="scope-clear"]');
+  await settle(page);
   if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
 
   for (const tab of ['files', 'licenses']) {
     if (start.counts[tab] === 0) continue;
     await page.click('[data-role="page-table"]');
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    await settle(page);
     const link = page.locator('.tabulator-row').first().locator('[data-role="package-graph"]');
-    await link.waitFor({ timeout: 5000 }).catch(() => fail(`the first cell of the ${tab} tab is not a link to the graph`));
+    await link.waitFor().catch(() => fail(`the first cell of the ${tab} tab is not a link to the graph`));
     if ((await link.count()) === 0) continue;
     const named = await link.textContent();
     await link.click();
-    await page.waitForTimeout(800);
+    await settle(page);
     const landed = await page.evaluate(() => ({
       page: document.querySelector('.shell')?.getAttribute('data-page'),
       chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
@@ -798,7 +895,7 @@ async function propertyCard(page, name, shotPrefix) {
   await page.click('[data-role="page-graph"]');
   await page.click('[data-role="view-human"]');
   await page.click('[data-role="zoom-fit"]');
-  await page.waitForTimeout(2000);
+  await settle(page);
   const points = await page.evaluate(() => {
     const graph = document.querySelector('#graph');
     const origin = graph.getBoundingClientRect();
@@ -815,7 +912,7 @@ async function propertyCard(page, name, shotPrefix) {
   let clipped = null;
   for (const point of points.slice(0, 20)) {
     await page.mouse.click(point.x, point.y);
-    await page.waitForTimeout(300);
+    await settle(page);
     if ((await popup.count()) === 0) continue;
     clipped = await popup.evaluate((element) => {
       const values = [...element.querySelectorAll('dd')];
@@ -830,7 +927,7 @@ async function propertyCard(page, name, shotPrefix) {
   }
   const size = page.viewportSize();
   await page.setViewportSize({ width: size.width, height: WINDOW_LOWER_THAN_CARD });
-  await page.waitForTimeout(300);
+  await settle(page);
   const facts = await page.evaluate(() => {
     const popup = document.querySelector('[data-role="graph-popup"]');
     const box = popup.getBoundingClientRect();
@@ -856,6 +953,7 @@ async function propertyCard(page, name, shotPrefix) {
   console.log(name, 'card:', JSON.stringify({ clipped, ...facts }));
   await page.screenshot({ path: `${shotPrefix}-${name}-card.png` });
   await page.setViewportSize(size);
+  await settle(page);
   if (!facts.inside) fail('the property card runs outside the graph stage');
   if (!facts.scrolls) fail('the property card does not scroll in a stage lower than its content');
   if (!facts.onTop) fail('the graph covers the property card');
@@ -871,6 +969,7 @@ async function propertyCard(page, name, shotPrefix) {
     }));
     const resting = await lineOf();
     await value.focus();
+    await settle(page);
     const focused = await lineOf();
     console.log(name, 'card value:', JSON.stringify({ resting, focused }));
     if (!resting.ellipsis) fail('a long value of the property card is cut without an ellipsis');
@@ -878,6 +977,7 @@ async function propertyCard(page, name, shotPrefix) {
   }
   await page.click('[data-role="popup-close"]');
   await page.click('[data-role="mode-edit"]');
+  await settle(page);
   const handle = page.locator('[data-role="connect-handle"]');
   if (!(await handle.isVisible())) fail('the selected node shows no connect handle in Edit');
   else {
@@ -895,11 +995,14 @@ for (const view of [
   { name: 'iphone', width: 390, height: 844, isMobile: true },
 ]) {
   const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true });
+  page.setDefaultTimeout(DEADLINE);
+  await page.addInitScript(trackPending);
   page.on('console', (msg) => {
     if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
   });
   page.on('pageerror', (err) => problems.push(`[${view.name}] pageerror: ${err.message}`));
   await page.goto(pathToFileURL(target).href);
+  await settle(page);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
   const validation = await page.evaluate(() => ({
@@ -911,7 +1014,7 @@ for (const view of [
   console.log(view.name, 'validation:', JSON.stringify(validation));
   if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation pane does not hold one schema list and one model conformance list`);
   await tablePage(page, view.name, shotPrefix);
-  await page.waitForTimeout(1000);
+  await settle(page);
   const hosts = await page.evaluate(() => {
     const pick = (sel) => {
       const el = document.querySelector(sel);
@@ -928,6 +1031,7 @@ for (const view of [
   await propertyCard(page, view.name, shotPrefix);
   if (interact && view.name === 'desktop') {
     await page.reload();
+    await settle(page);
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }

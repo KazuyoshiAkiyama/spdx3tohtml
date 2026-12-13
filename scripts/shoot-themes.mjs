@@ -1,6 +1,5 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { THEME_NAMES } from '../src/html/themes.ts';
@@ -9,20 +8,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'docs', 'images', 'themes');
 const VIEWPORT = { width: 1200, height: 750 };
 
-const candidates = [
-  process.env.PLAYWRIGHT_PATH,
-  join(homedir(), 'workspace/tools/browser-test/node_modules/playwright'),
-  '/tmp/bt/node_modules/playwright',
-].filter(Boolean);
 let chromium;
-for (const candidate of candidates) {
-  if (!existsSync(candidate)) continue;
-  const require = createRequire(join(candidate, 'noop.js'));
-  ({ chromium } = require(candidate));
-  break;
-}
-if (!chromium) {
-  console.error('playwright not found; set PLAYWRIGHT_PATH or install it in ~/workspace/tools/browser-test');
+try {
+  ({ chromium } = createRequire(join(ROOT, 'scripts', 'browser', 'package.json'))('./node_modules/playwright'));
+} catch {
+  console.error('playwright is not installed: run npm ci --prefix scripts/browser');
   process.exit(2);
 }
 
