@@ -28,10 +28,10 @@ export interface CellSource {
 }
 
 export type Cell =
-  | { kind: 'text'; text: string; identifier?: true; source?: CellSource }
+  | { kind: 'text'; text: string; whole?: string; identifier?: true; source?: CellSource }
   | { kind: 'number'; value: number; source?: CellSource }
   | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
-  | { kind: 'overflow'; first: string; values: readonly string[]; source?: CellSource }
+  | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
   | { kind: 'jump'; text: string; identifier?: true };
 
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
@@ -473,7 +473,10 @@ function text(value: string, source?: CellSource): Cell {
 }
 
 function property(obj: JsonObject, at: number, key: string, shown: (value: string) => string = (value) => value): Cell {
-  return text(shown(str(obj, key)), { index: at, key });
+  const whole = str(obj, key);
+  const cut = shown(whole);
+  const source = { index: at, key };
+  return cut === whole ? text(whole, source) : { kind: 'text', text: cut, whole, source };
 }
 
 function identifier(obj: JsonObject, at: number): Cell {
@@ -604,7 +607,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
 }
 
 function firstLine(value: string): string {
-  return value.split('\n', 1)[0] ?? '';
+  return value.split(/\r?\n/, 1)[0] ?? '';
 }
 
 function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
@@ -692,6 +695,11 @@ export function cellText(cell: Cell | undefined): string {
       return exhaustive;
     }
   }
+}
+
+export function wholeText(cell: Cell | undefined): string {
+  if (cell && (cell.kind === 'text' || cell.kind === 'overflow') && cell.whole !== undefined) return cell.whole;
+  return cellText(cell);
 }
 
 export interface TableSort {

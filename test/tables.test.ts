@@ -8,7 +8,7 @@ import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { activeColumns, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, showsIdentifier, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellText, wholeText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, showsIdentifier, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -651,7 +651,7 @@ describe('property columns', () => {
 
   it('shows an object as one line with its type and scalar fields, many of them as a list', () => {
     const single = cellOf('files', 'a.c', 'software_byteRange', ['software_byteRange']);
-    assert.deepEqual(single, { kind: 'text', text: 'PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b])', source: { index: 6, key: 'software_byteRange' } });
+    assert.deepEqual(single, { kind: 'text', text: 'PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b])', whole: 'PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b], deep: {x: 1})', source: { index: 6, key: 'software_byteRange' } });
     const many = cellOf('packages', 'one', 'software_contentIdentifier', ['software_contentIdentifier']);
     assert.equal(many?.kind, 'overflow');
     assert.deepEqual(many?.kind === 'overflow' ? many.values : [], ['software_ContentIdentifier (software_contentIdentifierType: gitoid, software_contentIdentifierValue: gitoid:blob:sha1:abc)']);
@@ -696,5 +696,44 @@ describe('property columns', () => {
     const plain = tabRows(doc, 'packages', null);
     const withProperties = tabRows(doc, 'packages', null, ['builtTime', 'software_attributionText']);
     assert.deepEqual(withProperties.map((row) => Object.fromEntries(Object.entries(row.cells).filter(([id]) => !id.startsWith('property:')))), plain.map((row) => row.cells));
+  });
+});
+
+describe('the copy text of a cell', () => {
+  it('holds every line of a copyright and a comment that the cell cuts to its first line', () => {
+    const doc = documentOf([
+      { type: 'software_File', spdxId: 'urn:file', name: 'boot.bin', software_copyrightText: 'one\ntwo' },
+      { type: 'software_Package', spdxId: 'urn:pkg', name: 'firmware', software_copyrightText: 'single' },
+      rel('urn:r1', 'urn:pkg', 'contains', ['urn:file'], { comment: 'first\r\nsecond' }),
+    ]);
+    const file = rowOf(tabRows(doc, 'files', null), 'boot.bin');
+    assert.equal(cellText(file.cells.copyright), 'one');
+    assert.equal(wholeText(file.cells.copyright), 'one\ntwo');
+    const [relationship] = tabRows(doc, 'relationships', null);
+    assert.equal(cellText(relationship?.cells.comment), 'first');
+    assert.equal(wholeText(relationship?.cells.comment), 'first\r\nsecond');
+    assert.equal(wholeText(rowOf(tabRows(doc, 'packages', null), 'firmware').cells.copyright), 'single');
+  });
+
+  it('holds every field and the whole of each long value of an object that a property cell summarizes', () => {
+    const long = 'x'.repeat(60);
+    const doc = documentOf([
+      { type: 'software_Package', spdxId: 'urn:pkg', name: 'firmware', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'other', identifier: long, comment: 'c', issuingAuthority: 'a', identifierLocator: ['l'] }] },
+    ]);
+    const cell = rowOf(tabRows(doc, 'packages', null, ['externalIdentifier']), 'firmware').cells[propertyColumnId('externalIdentifier')];
+    const whole = wholeText(cell);
+    assert.ok(!cellText(cell).includes(long));
+    assert.ok(whole.includes(`identifier: ${long}`), whole);
+    assert.ok(whole.includes('identifierLocator: [l]'), whole);
+    assert.ok(!whole.includes('…'), whole);
+  });
+
+  it('holds the fields of an object inside an object that a property cell leaves out', () => {
+    const doc = documentOf([
+      { type: 'software_Package', spdxId: 'urn:pkg', name: 'firmware', extension: [{ type: 'ex_Extension', inner: { type: 'ex_Inner', depth: 2 }, list: [{ code: 'A' }, { code: 'B' }], nothing: null }] },
+    ]);
+    const cell = rowOf(tabRows(doc, 'packages', null, ['extension']), 'firmware').cells[propertyColumnId('extension')];
+    assert.equal(cellText(cell), 'ex_Extension');
+    assert.equal(wholeText(cell), 'ex_Extension (inner: ex_Inner (depth: 2), list: [{code: A}, {code: B}])');
   });
 });

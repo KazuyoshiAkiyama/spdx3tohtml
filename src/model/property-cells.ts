@@ -24,7 +24,10 @@ function scalarText(value: Json): string | undefined {
   return undefined;
 }
 
-function fieldText(value: Json): string | undefined {
+type Extent = 'summary' | 'whole';
+
+function fieldText(value: Json, extent: Extent): string | undefined {
+  if (extent === 'whole') return value === null ? undefined : shown(value, extent);
   const scalar = scalarText(value);
   if (scalar !== undefined) return clipped(scalar);
   if (!Array.isArray(value)) return undefined;
@@ -32,26 +35,31 @@ function fieldText(value: Json): string | undefined {
   return items.every((item) => item !== undefined) ? `[${items.map((item) => clipped(item ?? '')).join(', ')}]` : undefined;
 }
 
-function summarized(item: JsonObject): string {
+function summarized(item: JsonObject, extent: Extent): string {
   const type = typeof item['type'] === 'string' ? item['type'] : '';
   const fields = Object.entries(item)
     .filter(([key]) => key !== 'type')
     .flatMap(([key, value]) => {
-      const shown = fieldText(value);
+      const shown = fieldText(value, extent);
       return shown === undefined ? [] : [`${key}: ${shown}`];
     });
-  const listed = fields.slice(0, SUMMARY_FIELDS).join(', ');
-  const more = fields.length > SUMMARY_FIELDS ? ', …' : '';
-  if (type === '') return listed === '' ? '{…}' : `{${listed}${more}}`;
+  const kept = extent === 'summary' ? fields.slice(0, SUMMARY_FIELDS) : fields;
+  const listed = kept.join(', ');
+  const more = fields.length > kept.length ? ', …' : '';
+  if (type === '') return listed === '' && extent === 'summary' ? '{…}' : `{${listed}${more}}`;
   return listed === '' ? type : `${type} (${listed}${more})`;
 }
 
-function shown(item: Json): string {
+function shown(item: Json, extent: Extent): string {
   const scalar = scalarText(item);
   if (scalar !== undefined) return scalar;
-  if (isJsonObject(item)) return summarized(item);
-  if (Array.isArray(item)) return `[${item.map(shown).join(', ')}]`;
+  if (isJsonObject(item)) return summarized(item, extent);
+  if (Array.isArray(item)) return `[${item.map((entry) => shown(entry, extent)).join(', ')}]`;
   return '';
+}
+
+function texts(items: readonly Json[], extent: Extent): string[] {
+  return items.map((item) => shown(item, extent)).filter((item) => item !== '');
 }
 
 function blank(kind: CellKind, source: CellSource, chips: ChipCell): Cell {
@@ -70,7 +78,10 @@ export function propertyCell(obj: JsonObject, at: number, key: string, fact: Pro
     if (ids.length > 0) return chips(ids, source);
   }
   if (kind === 'number' && typeof value === 'number') return { kind: 'number', value, source };
-  const values = (Array.isArray(value) ? value : [value]).map(shown).filter((item) => item !== '');
-  if (Array.isArray(value) || fact?.many === true) return { kind: 'overflow', first: values[0] ?? '', values, source };
-  return { kind: 'text', text: values[0] ?? '', source };
+  const items = Array.isArray(value) ? value : [value];
+  const values = texts(items, 'summary');
+  const whole = texts(items, 'whole').join('\n');
+  const cut = whole === values.join('\n') ? {} : { whole };
+  if (Array.isArray(value) || fact?.many === true) return { kind: 'overflow', first: values[0] ?? '', values, ...cut, source };
+  return { kind: 'text', text: values[0] ?? '', ...cut, source };
 }
