@@ -140,7 +140,7 @@ Config tables.packages.columns.name.minWidth: must not be greater than maxWidth 
 
 ## Hide a column in the page
 
-Hiding is a feature of the page and no setting, and `hidable` is an unknown setting. A right click on a heading opens a menu with Filter and Hide column. The column stays as a thin strip, and a click on the strip, or Enter on it, shows it again. The first column cannot be hidden: its Hide column is disabled. Show all in the Columns picker opens every strip. The page does not keep the state, a reload shows every column, and the saved document never holds it. A touch screen has no way to hide a column.
+Hiding is a feature of the page. The file has no setting for it, and `hidable` is an unknown setting. A right click on a heading opens a menu with Filter and Hide column. The column stays as a thin strip, and a click on the strip, or Enter on it, shows it again. The first column cannot be hidden. Its Hide column is disabled. Show all in the Columns picker opens every strip. The page does not keep the state, a reload shows every column, and the saved document never holds it. A touch screen has no way to hide a column.
 
 ## A file for one job
 
