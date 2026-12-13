@@ -24,13 +24,21 @@ function scalarText(value: Json): string | undefined {
   return undefined;
 }
 
+function fieldText(value: Json): string | undefined {
+  const scalar = scalarText(value);
+  if (scalar !== undefined) return clipped(scalar);
+  if (!Array.isArray(value)) return undefined;
+  const items = value.map(scalarText);
+  return items.every((item) => item !== undefined) ? `[${items.map((item) => clipped(item ?? '')).join(', ')}]` : undefined;
+}
+
 function summarized(item: JsonObject): string {
   const type = typeof item['type'] === 'string' ? item['type'] : '';
   const fields = Object.entries(item)
     .filter(([key]) => key !== 'type')
     .flatMap(([key, value]) => {
-      const shown = scalarText(value);
-      return shown === undefined ? [] : [`${key}: ${clipped(shown)}`];
+      const shown = fieldText(value);
+      return shown === undefined ? [] : [`${key}: ${shown}`];
     });
   const listed = fields.slice(0, SUMMARY_FIELDS).join(', ');
   const more = fields.length > SUMMARY_FIELDS ? ', …' : '';

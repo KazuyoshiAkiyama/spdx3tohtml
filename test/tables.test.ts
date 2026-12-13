@@ -605,7 +605,7 @@ describe('property columns', () => {
     { type: 'software_Package', spdxId: 'urn:p3', name: 'three' },
     { type: 'software_Package', spdxId: 'urn:p4', name: 'four', builtTime: ['2024-01-01', '2024-02-02'], releaseTime: 20240101, standardName: 7, ai_energyConsumption: { notes: { deep: true } } },
     { type: 'software_Package', spdxId: 'urn:p5', name: 'five', builtTime: { when: 'yesterday' } },
-    { type: 'software_File', spdxId: 'urn:f1', name: 'a.c', software_byteRange: { type: 'PositiveIntegerRange', beginIntegerRange: 1, endIntegerRange: 9 } },
+    { type: 'software_File', spdxId: 'urn:f1', name: 'a.c', software_byteRange: { type: 'PositiveIntegerRange', beginIntegerRange: 1, endIntegerRange: 9, tags: ['a', 'b'], deep: { x: 1 } } },
     { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT', expandedlicensing_isOsiApproved: true },
     { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:odd', simplelicensing_licenseExpression: 'ODD', expandedlicensing_isOsiApproved: false },
     rel('urn:r1', 'urn:p1', 'dependsOn', ['urn:p2'], { security_score: 7.5, comment: 'c' }),
@@ -651,7 +651,7 @@ describe('property columns', () => {
 
   it('shows an object as one line with its type and scalar fields, many of them as a list', () => {
     const single = cellOf('files', 'a.c', 'software_byteRange', ['software_byteRange']);
-    assert.deepEqual(single, { kind: 'text', text: 'PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9)', source: { index: 6, key: 'software_byteRange' } });
+    assert.deepEqual(single, { kind: 'text', text: 'PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b])', source: { index: 6, key: 'software_byteRange' } });
     const many = cellOf('packages', 'one', 'software_contentIdentifier', ['software_contentIdentifier']);
     assert.equal(many?.kind, 'overflow');
     assert.deepEqual(many?.kind === 'overflow' ? many.values : [], ['software_ContentIdentifier (software_contentIdentifierType: gitoid, software_contentIdentifierValue: gitoid:blob:sha1:abc)']);
