@@ -14,7 +14,8 @@ import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
-import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, displayName, documentPanel, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
@@ -102,6 +103,7 @@ export interface MountOptions {
   lang?: Lang;
   mode?: InteractionMode;
   page?: PageName;
+  layout?: TableLayout;
   confirm?: (message: string) => boolean;
   host?: Partial<SaveHost>;
   now?: () => Date;
@@ -1212,7 +1214,7 @@ export function mount(options: MountOptions): Mounted {
         depthDrag = 'idle';
       },
     });
-    if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, {
+    if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, options.layout ?? DEFAULT_LAYOUT, {
       tab(id) {
         send({ type: 'tab', tab: id });
         render();

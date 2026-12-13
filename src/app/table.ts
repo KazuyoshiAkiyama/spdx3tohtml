@@ -6,6 +6,7 @@ export interface GridColumn {
   width: number;
   numeric: boolean;
   level: string;
+  align?: 'left' | 'center' | 'right';
 }
 
 export interface GridRow {
@@ -78,6 +79,11 @@ function funnelButton<R extends GridRow>(owner: Document, column: string, handle
     handlers.filter(column, { x: box.left, y: box.bottom }, funnel);
   });
   return funnel;
+}
+
+function aligned(node: Node, column: GridColumn): Node {
+  if (column.align && node instanceof HTMLElement) node.style.textAlign = column.align;
+  return node;
 }
 
 function writeHead<R extends GridRow>(head: Head, model: GridModel<R>, column: string): void {
@@ -221,7 +227,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
         width: column.width,
         frozen: place === 0,
         headerSort: false,
-        hozAlign: column.numeric ? 'right' : 'left',
+        hozAlign: column.align ?? (column.numeric ? 'right' : 'left'),
         titleFormatter() {
           const holder = owner.createElement('span');
           holder.className = 'column-head';
@@ -236,7 +242,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
         },
         formatter(cell: TabulatorCell) {
           const row = rowOf(cell.getRow());
-          return row ? handlers.cell(row, column.id) : '';
+          return row ? aligned(handlers.cell(row, column.id), column) : '';
         },
         cellDblClick(_event: Event, cell: TabulatorCell) {
           const row = rowOf(cell.getRow());
@@ -357,7 +363,8 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: re
       for (const column of columns) {
         const cell = owner.createElement('td');
         cell.dataset['column'] = column.id;
-        cell.append(handlers.cell(row, column.id));
+        cell.append(aligned(handlers.cell(row, column.id), column));
+        if (column.align) cell.style.textAlign = column.align;
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
         element.append(cell);
       }

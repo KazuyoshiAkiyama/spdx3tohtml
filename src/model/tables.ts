@@ -12,6 +12,8 @@ export type TabId = (typeof TAB_IDS)[number];
 
 export type GridTab = Exclude<TabId, 'document'>;
 
+export const GRID_TABS: readonly GridTab[] = TAB_IDS.filter((id): id is GridTab => id !== 'document');
+
 export interface Chip {
   index: number | null;
   id: string;
@@ -49,11 +51,18 @@ export type ColumnLevel = 'required' | 'recommended' | 'optional';
 
 export const COLUMN_LEVELS: readonly ColumnLevel[] = ['required', 'recommended', 'optional'];
 
+export type ColumnAlign = 'left' | 'center' | 'right';
+
 export interface Column {
   id: ColumnId;
   kind: CellKind;
   level?: ColumnLevel;
+  width?: number;
+  align?: ColumnAlign;
+  help?: string;
 }
+
+export type TableLayout = Readonly<Record<GridTab, readonly Column[]>>;
 
 export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
   name: 'name',
@@ -80,41 +89,24 @@ export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
   comment: 'comment',
 };
 
-type ColumnSpec = readonly [ColumnId, CellKind] | readonly [ColumnId, CellKind, ColumnLevel];
-
-function columns(...specs: readonly ColumnSpec[]): readonly Column[] {
-  return specs.map(([id, kind, level]) => (level === undefined ? { id, kind } : { id, kind, level }));
-}
-
-export const TAB_COLUMNS: Readonly<Record<GridTab, readonly Column[]>> = {
-  packages: columns(
-    ['name', 'jump', 'required'], ['id', 'text', 'required'], ['type', 'text', 'optional'],
-    ['version', 'text', 'required'], ['supplier', 'chips', 'required'], ['originator', 'chips', 'recommended'],
-    ['download', 'text', 'recommended'], ['hashes', 'overflow', 'recommended'], ['homePage', 'text', 'recommended'],
-    ['concluded', 'chips', 'required'], ['declared', 'chips', 'required'],
-    ['copyright', 'text', 'required'], ['purl', 'text', 'recommended'], ['cpe', 'text'],
-    ['notice', 'overflow'], ['purpose', 'text', 'optional'],
-    ['files', 'number'], ['dependencyCount', 'number'], ['dependencies', 'chips'],
-  ),
-  files: columns(
-    ['name', 'jump', 'required'], ['kind', 'text'], ['purpose', 'text', 'optional'], ['package', 'chips'],
-    ['fromFile', 'chips', 'optional'], ['contentType', 'text', 'optional'], ['hashes', 'overflow', 'optional'],
-    ['concluded', 'chips', 'optional'], ['declared', 'chips', 'optional'], ['copyright', 'text', 'optional'],
-    ['id', 'text', 'required'],
-  ),
-  licenses: columns(['name', 'jump'], ['kind', 'text'], ['text', 'text', 'required'], ['usedBy', 'number'], ['id', 'text', 'required']),
-  relationships: columns(
-    ['from', 'chips', 'required'], ['relationshipType', 'text', 'required'], ['to', 'chips', 'optional'],
-    ['scope', 'text', 'optional'], ['class', 'text', 'optional'], ['comment', 'text', 'optional'], ['id', 'text', 'required'],
-  ),
-  other: columns(
-    ['name', 'text', 'optional'], ['type', 'text', 'optional'], ['purpose', 'text', 'optional'], ['profile', 'text'],
-    ['summary', 'text'], ['id', 'text', 'required'],
-  ),
+export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<ColumnId, CellKind>>>>> = {
+  packages: {
+    name: 'jump', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
+    download: 'text', hashes: 'overflow', homePage: 'text', concluded: 'chips', declared: 'chips',
+    copyright: 'text', purl: 'text', cpe: 'text', notice: 'overflow', purpose: 'text',
+    files: 'number', dependencyCount: 'number', dependencies: 'chips',
+  },
+  files: {
+    name: 'jump', kind: 'text', purpose: 'text', package: 'chips', fromFile: 'chips', contentType: 'text',
+    hashes: 'overflow', concluded: 'chips', declared: 'chips', copyright: 'text', id: 'text',
+  },
+  licenses: { name: 'jump', kind: 'text', text: 'text', usedBy: 'number', id: 'text' },
+  relationships: { from: 'chips', relationshipType: 'text', to: 'chips', scope: 'text', class: 'text', comment: 'text', id: 'text' },
+  other: { name: 'text', type: 'text', purpose: 'text', profile: 'text', summary: 'text', id: 'text' },
 };
 
-export function visibleColumns(tab: GridTab, hidden: ReadonlySet<ColumnId>): readonly Column[] {
-  return TAB_COLUMNS[tab].filter((column, place) => place === 0 || !hidden.has(column.id));
+export function visibleColumns(columns: readonly Column[], hidden: ReadonlySet<ColumnId>): readonly Column[] {
+  return columns.filter((column, place) => place === 0 || !hidden.has(column.id));
 }
 
 export interface Row {

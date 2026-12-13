@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, offersValues, TAB_COLUMNS, TAB_IDS, visibleColumns, type Cell, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, offersValues, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -62,9 +62,10 @@ export function columnTitle(lang: Lang, column: ColumnId): string {
   return COLUMN_PROPERTY[column] ?? text(lang, COLUMN_LABEL[column]);
 }
 
-function columnHint(lang: Lang, column: ColumnId, level: ColumnLevel | undefined): string {
-  const label = text(lang, COLUMN_LABEL[column]);
-  return level === undefined ? label : `${label} · ${text(lang, LEVEL_LABEL[level])}`;
+function columnHint(lang: Lang, column: Column): string {
+  const label = text(lang, COLUMN_LABEL[column.id]);
+  const head = column.level === undefined ? label : `${label} · ${text(lang, LEVEL_LABEL[column.level])}`;
+  return column.help === undefined ? head : `${head}\n${column.help}`;
 }
 
 const SECTION_LABEL = {
@@ -73,13 +74,6 @@ const SECTION_LABEL = {
   profiles: 'sectionProfiles',
 } as const satisfies Record<PanelSectionId, CopyKey>;
 
-const WIDE = 260;
-const COLUMN_WIDTH: Partial<Record<ColumnId, number>> = {
-  name: 200, version: 210, fromFile: 220, declared: 200, concluded: 200, purl: 240, cpe: 240, notice: WIDE, download: WIDE,
-  hashes: 190, homePage: 240, files: 72, dependencyCount: 110, dependencies: WIDE, purpose: 210, id: WIDE, kind: 90,
-  contentType: 130, copyright: WIDE, text: 110, usedBy: 90, from: 220, to: 220, relationshipType: 180,
-  scope: 100, class: 220, comment: WIDE, type: 220, profile: 140, summary: 320,
-};
 const DEFAULT_WIDTH = 170;
 const NARROW_SCREEN = 720;
 const NARROW_FIRST = 150;
@@ -142,10 +136,6 @@ function action(owner: Document, role: string, label: string, act: () => void, c
   return made;
 }
 
-function isColumn(tab: GridTab, id: string): id is ColumnId {
-  return TAB_COLUMNS[tab].some((column) => column.id === id);
-}
-
 export interface ScopeName {
   name: string;
   package: boolean;
@@ -163,8 +153,9 @@ export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear
   return chip;
 }
 
-export function createTablePage(host: HTMLElement, live: boolean, handlers: TablePageHandlers): TablePage {
+export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
   const owner = host.ownerDocument;
+  const isColumn = (tab: GridTab, id: string): id is ColumnId => layout[tab].some((column) => column.id === id);
   const page = node(owner, 'div', 'table-page');
   const tabs = node(owner, 'div', 'tab-bar', 'tabs');
   tabs.setAttribute('role', 'tablist');
@@ -291,7 +282,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
   function openFilter(column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
     if (!model || model.tab === 'document') return;
     const lang = model.lang;
-    const definition = TAB_COLUMNS[model.tab].find((entry) => entry.id === column);
+    const definition = layout[model.tab].find((entry) => entry.id === column);
     if (!definition) return;
     const current = model.filters[column];
     const facets = offersValues(definition) ? model.facets(column) : [];
@@ -431,7 +422,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     title.textContent = text(lang, 'columnsPick');
     const list = node(owner, 'ul', 'filter-values', 'column-list');
     const checks: HTMLInputElement[] = [];
-    TAB_COLUMNS[tab].slice(1).forEach((column) => {
+    layout[tab].slice(1).forEach((column) => {
       const item = node(owner, 'li');
       const label = node(owner, 'label', 'check');
       const check = node(owner, 'input', '', 'column-toggle');
@@ -441,7 +432,7 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
       check.addEventListener('change', () => applyColumns(tab, column.id, check.checked));
       const name = node(owner, 'span', 'filter-name');
       name.textContent = columnTitle(lang, column.id);
-      name.title = columnHint(lang, column.id, column.level);
+      name.title = columnHint(lang, column);
       if (column.level) name.dataset['level'] = column.level;
       label.append(check, name);
       item.append(label);
@@ -582,11 +573,12 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     const holder = node(owner, 'div', 'grid-host');
     body.append(holder);
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
-    const columns: GridColumn[] = visibleColumns(tab, hiddenOf(tab)).map((column, place) => ({
+    const columns: GridColumn[] = visibleColumns(layout[tab], hiddenOf(tab)).map((column, place) => ({
       id: column.id,
-      width: place === 0 && narrow ? NARROW_FIRST : COLUMN_WIDTH[column.id] ?? DEFAULT_WIDTH,
+      width: place === 0 && narrow ? NARROW_FIRST : column.width ?? DEFAULT_WIDTH,
       numeric: column.kind === 'number',
       level: column.level ?? '',
+      ...(column.align === undefined ? {} : { align: column.align }),
     }));
     const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, columns, {
       select: (row) => handlers.select(row.index),
@@ -623,9 +615,9 @@ export function createTablePage(host: HTMLElement, live: boolean, handlers: Tabl
     const titles: Record<string, string> = {};
     const hints: Record<string, string> = {};
     const filterTitles: Record<string, string> = {};
-    for (const column of TAB_COLUMNS[next.tab]) {
+    for (const column of layout[next.tab]) {
       titles[column.id] = columnTitle(next.lang, column.id);
-      hints[column.id] = columnHint(next.lang, column.id, column.level);
+      hints[column.id] = columnHint(next.lang, column);
       filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
     }
     gridFor(next.tab).update({

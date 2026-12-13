@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { load, CORE_SCHEMA } from 'js-yaml';
+import { COLUMN_NAMES, ConfigError, DEFAULT_LAYOUT, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
+import { mount } from '../src/app/mount.ts';
+import { parseDocument } from '../src/model/document.ts';
+import { GRID_TABS, type GridTab, type TableLayout } from '../src/model/tables.ts';
+import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
+import { noticesJson, repoPath } from './fixture.ts';
+
+type Frozen = readonly [id: string, kind: string, level: string | undefined, width: number | undefined];
+
+const FROZEN: Readonly<Record<GridTab, readonly Frozen[]>> = {
+  packages: [
+    ['name', 'jump', 'required', 200], ['id', 'text', 'required', 260], ['type', 'text', 'optional', 220],
+    ['version', 'text', 'required', 210], ['supplier', 'chips', 'required', undefined], ['originator', 'chips', 'recommended', undefined],
+    ['download', 'text', 'recommended', 260], ['hashes', 'overflow', 'recommended', 190], ['homePage', 'text', 'recommended', 240],
+    ['concluded', 'chips', 'required', 200], ['declared', 'chips', 'required', 200], ['copyright', 'text', 'required', 260],
+    ['purl', 'text', 'recommended', 240], ['cpe', 'text', undefined, 240], ['notice', 'overflow', undefined, 260],
+    ['purpose', 'text', 'optional', 210], ['files', 'number', undefined, 72], ['dependencyCount', 'number', undefined, 110],
+    ['dependencies', 'chips', undefined, 260],
+  ],
+  files: [
+    ['name', 'jump', 'required', 200], ['kind', 'text', undefined, 90], ['purpose', 'text', 'optional', 210],
+    ['package', 'chips', undefined, undefined], ['fromFile', 'chips', 'optional', 220], ['contentType', 'text', 'optional', 130],
+    ['hashes', 'overflow', 'optional', 190], ['concluded', 'chips', 'optional', 200], ['declared', 'chips', 'optional', 200],
+    ['copyright', 'text', 'optional', 260], ['id', 'text', 'required', 260],
+  ],
+  licenses: [
+    ['name', 'jump', undefined, 200], ['kind', 'text', undefined, 90], ['text', 'text', 'required', 110],
+    ['usedBy', 'number', undefined, 90], ['id', 'text', 'required', 260],
+  ],
+  relationships: [
+    ['from', 'chips', 'required', 220], ['relationshipType', 'text', 'required', 180], ['to', 'chips', 'optional', 220],
+    ['scope', 'text', 'optional', 100], ['class', 'text', 'optional', 220], ['comment', 'text', 'optional', 260],
+    ['id', 'text', 'required', 260],
+  ],
+  other: [
+    ['name', 'text', 'optional', 200], ['type', 'text', 'optional', 220], ['purpose', 'text', 'optional', 210],
+    ['profile', 'text', undefined, 140], ['summary', 'text', undefined, 320], ['id', 'text', 'required', 260],
+  ],
+};
+
+const sample = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: ['urn:p'] },
+    { type: 'software_Package', spdxId: 'urn:p', name: 'pkg', software_packageVersion: '1.0' },
+    { type: 'software_File', spdxId: 'urn:f', name: 'boot.bin' },
+  ],
+});
+
+function open(layout: TableLayout | undefined, tab: GridTab = 'packages'): Element {
+  const doc = globalThis.document;
+  doc.documentElement.lang = 'en';
+  doc.body.replaceChildren();
+  const root = doc.createElement('div');
+  doc.body.append(root);
+  mount({
+    root,
+    document: parseDocument(sample),
+    parts: { title: 't', css: '', js: '', notices: noticesJson() },
+    searchDelay: 0,
+    confirm: () => false,
+    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    ...(layout === undefined ? {} : { layout }),
+  });
+  root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
+  return root;
+}
+
+const heads = (root: Element): string[] => [...root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
+const head = (root: Element, column: string): Element => {
+  const found = root.querySelector(`thead button[data-column="${column}"]`);
+  assert.ok(found, column);
+  return found;
+};
+
+describe('the default column layout', () => {
+  it('is the table of every tab before the layout became configurable', () => {
+    for (const tab of GRID_TABS) {
+      assert.deepEqual(DEFAULT_LAYOUT[tab].map((column) => [column.id, column.kind, column.level, column.width]), FROZEN[tab].map((row) => [...row]), tab);
+      assert.ok(DEFAULT_LAYOUT[tab].every((column) => column.align === undefined && column.help === undefined), tab);
+    }
+  });
+
+  it('is the content of config/default.yaml, in the generated module', () => {
+    const yaml = readFileSync(repoPath('config', 'default.yaml'), 'utf8');
+    assert.equal(readFileSync(repoPath('src', 'config', 'default-config.generated.ts'), 'utf8'), renderDefaultConfig(yaml), 'run npm run generate-columns');
+    assert.equal(readFileSync(repoPath('src', 'config', 'validate-config.generated.js'), 'utf8'), renderConfigValidator(), 'run npm run generate-columns');
+    const config = load(yaml, { schema: CORE_SCHEMA }) as ColumnConfig;
+    assert.deepEqual(resolveLayout(config, DEFAULT_LAYOUT), DEFAULT_LAYOUT);
+  });
+
+  it('draws every tab with the columns of the default, in order', () => {
+    for (const tab of GRID_TABS) assert.deepEqual(heads(open(undefined, tab)), FROZEN[tab].map(([id]) => id), tab);
+  });
+});
+
+describe('column names of a configuration file', () => {
+  it('are unique in each tab', () => {
+    for (const tab of GRID_TABS) assert.equal(new Set(COLUMN_NAMES[tab].keys()).size, COLUMN_NAMES[tab].size, tab);
+  });
+
+  it('name the type property of a relationship type, and never an internal identifier', () => {
+    assert.equal(COLUMN_NAMES.relationships.get('type'), 'class');
+    assert.equal(COLUMN_NAMES.packages.get('type'), 'type');
+    for (const internal of ['version', 'id', 'class', 'purl', 'download']) {
+      assert.throws(() => resolveLayout({ version: 1, tables: { packages: { columns: { [internal]: {} } } } }), (error: unknown) => error instanceof ConfigError && /tables\.packages\.columns\.[a-z]+: unknown column\. Known columns: name, spdxId/.test(error.message), internal);
+    }
+  });
+});
+
+describe('resolving a configuration over the default', () => {
+  it('replaces a mentioned tab as a whole and leaves every other tab as the default', () => {
+    const layout = resolveLayout({ version: 1, tables: { files: { columns: { spdxId: {}, name: { level: 'required' } } } } });
+    assert.deepEqual(layout.files.map((column) => column.id), ['id', 'name']);
+    for (const tab of GRID_TABS.filter((id) => id !== 'files')) assert.equal(layout[tab], DEFAULT_LAYOUT[tab], tab);
+  });
+
+  it('takes order, level, width, align, and help from the file, and gives no level to a column without one', () => {
+    const layout = resolveLayout({
+      version: 1,
+      tables: { packages: { columns: { packageVersion: { level: 'optional', width: 90, align: 'center', help: 'Release' }, name: {} } } },
+    });
+    assert.deepEqual(layout.packages, [
+      { id: 'version', kind: 'text', level: 'optional', width: 90, align: 'center', help: 'Release' },
+      { id: 'name', kind: 'jump' },
+    ]);
+  });
+});
+
+describe('a table page with a layout', () => {
+  it('lists the columns in the order of the file and leaves out the others', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { packageVersion: {}, name: {}, spdxId: {} } } } }));
+    assert.deepEqual(heads(root), ['version', 'name', 'id']);
+  });
+
+  it('colors a column by its level and leaves a column without one uncolored', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'recommended' }, cpe: {} } } } }));
+    assert.equal(head(root, 'name').closest('th')?.getAttribute('data-level'), 'recommended');
+    assert.equal(head(root, 'cpe').closest('th')?.hasAttribute('data-level'), false);
+  });
+
+  it('shows the help under the label and the level in the tooltip', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'required', help: 'What it is called' }, cpe: { help: 'Only help' }, spdxId: {} } } } }));
+    assert.equal(head(root, 'name').getAttribute('title'), 'Name · Required\nWhat it is called');
+    assert.equal(head(root, 'cpe').getAttribute('title'), 'CPE\nOnly help');
+    assert.equal(head(root, 'id').getAttribute('title'), 'ID');
+  });
+
+  it('aligns the cells of a column that sets align, numbers included', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, files: { align: 'left' }, cpe: { align: 'center' } } } } }));
+    const style = (column: string): string | undefined => root.querySelector<HTMLElement>(`tbody td[data-column="${column}"]`)?.style.textAlign;
+    assert.equal(style('files'), 'left');
+    assert.equal(style('cpe'), 'center');
+    assert.equal(style('name'), '');
+    assert.equal(root.querySelector<HTMLElement>('tbody td[data-column="files"] .cell-number')?.style.textAlign, 'left');
+  });
+
+  it('offers the listed columns in the Columns picker, and the first one cannot be hidden', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { spdxId: {}, name: {}, cpe: {} } } } }));
+    root.querySelector<HTMLElement>('[data-role="columns-open"]')?.click();
+    assert.deepEqual([...root.querySelectorAll('input[data-role="column-toggle"]')].map((check) => check.getAttribute('data-column')), ['name', 'cpe']);
+  });
+
+  it('draws the other tabs as before', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {} } } } }), 'files');
+    assert.deepEqual(heads(root), FROZEN.files.map(([id]) => id));
+  });
+});
