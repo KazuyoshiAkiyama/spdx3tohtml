@@ -145,7 +145,7 @@ describe('--config', () => {
   }
 });
 
-describe('the table and column settings of round two', () => {
+describe('pinned, monospace, wrap, minWidth and maxWidth', () => {
   const given = async (yaml: string): Promise<TableLayout> => {
     const outcome = await convert(['--config', 'columns.yaml'], yaml);
     assert.equal(outcome.code, 0, outcome.err);

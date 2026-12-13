@@ -1074,7 +1074,7 @@ describe('column filters', () => {
     assert.deepEqual(values(), ['Acme2', '(blank)1']);
   });
 
-  it('opens the filter from the funnel as before while no column menu is open', () => {
+  it('opens the filter from the funnel while no column menu is open', () => {
     const { funnel, root, fire } = openFiltered();
     fire(funnel('purpose'), 'click');
     assert.equal(root.querySelector('[data-role="column-menu"]'), null);
@@ -1494,7 +1494,7 @@ describe('hiding a column from its heading', () => {
     assert.ok(heads(page).includes('supplier') && heads(page).includes('cpe'));
   });
 
-  it('keeps the picker behaviour: an unchecked column leaves the table without a strip', () => {
+  it('an unchecked column in the picker leaves the table without a strip', () => {
     const page = open();
     page.click('[data-role="columns-open"]');
     const box = page.find<HTMLInputElement>('input[data-role="column-toggle"][data-column="supplier"]');

@@ -76,7 +76,7 @@ function header() {
     '#',
     '# Rules between the settings',
     ...comment('Breaking one of these is an error. The page never changes a number that the file holds.', 0),
-    ...COLUMN_WIDTH_RULES.flatMap((rule) => entry(rule)),
+    ...COLUMN_WIDTH_RULES.flatMap(({ setting, relation, bound }) => entry(`${setting} must not be ${relation} than ${bound}.`)),
     '#',
     ...comment('The page also lets a reader hide a column from the right-click menu of its heading. That is a feature of the page, and no setting.', 0),
   ];

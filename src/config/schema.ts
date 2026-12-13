@@ -1,11 +1,11 @@
-import { COLUMN_LEVELS, GRID_TABS } from '../model/tables.ts';
+import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, GRID_TABS } from '../model/tables.ts';
 
 export const COLUMN_ALIGNS = ['left', 'center', 'right'] as const;
 
 export const COLUMN_WIDTH_RULES = [
-  'minWidth must not be greater than maxWidth.',
-  'width must not be less than minWidth.',
-  'width must not be greater than maxWidth.',
+  { setting: 'minWidth', relation: 'greater', bound: 'maxWidth' },
+  { setting: 'width', relation: 'less', bound: 'minWidth' },
+  { setting: 'width', relation: 'greater', bound: 'maxWidth' },
 ] as const;
 
 export const COLUMN_CONFIG_SCHEMA = {
@@ -37,7 +37,7 @@ export const COLUMN_CONFIG_SCHEMA = {
       additionalProperties: false,
       properties: {
         level: { enum: [...COLUMN_LEVELS], description: 'Tints the heading by how much a missing value matters in an SBOM: required is a defect, recommended leaves room to improve, optional is supplementary. Default: unset, and the heading has no tint.' },
-        width: { type: 'number', exclusiveMinimum: 0, description: 'Width of the column in pixels. Default: 170.' },
+        width: { type: 'number', exclusiveMinimum: 0, description: `Width of the column in pixels. Default: ${DEFAULT_COLUMN_WIDTH}.` },
         minWidth: { type: 'number', exclusiveMinimum: 0, description: 'The least width in pixels. Dragging the edge of the heading stops here. Also bounds the default width and the width of the first column on a narrow screen. Default: none.' },
         maxWidth: { type: 'number', exclusiveMinimum: 0, description: 'The greatest width in pixels. Dragging the edge of the heading stops here. Also bounds the default width and the width of the first column on a narrow screen. Default: none.' },
         align: { enum: [...COLUMN_ALIGNS], description: 'Alignment of the cells. Default: right for a number column, left for every other column.' },

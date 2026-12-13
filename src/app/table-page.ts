@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, filterActive, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -75,7 +75,6 @@ const SECTION_LABEL = {
   profiles: 'sectionProfiles',
 } as const satisfies Record<PanelSectionId, CopyKey>;
 
-const DEFAULT_WIDTH = 170;
 const NARROW_SCREEN = 720;
 const NARROW_FIRST = 150;
 
@@ -633,7 +632,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
     const columns: GridColumn[] = visibleColumns(layout[tab].columns, hiddenOf(tab)).map((column, place) => ({
       id: column.id,
-      width: clampWidth(place === 0 && narrow ? NARROW_FIRST : column.width ?? DEFAULT_WIDTH, column),
+      width: clampWidth(place === 0 && narrow ? NARROW_FIRST : column.width ?? DEFAULT_COLUMN_WIDTH, column),
       numeric: column.kind === 'number',
       level: column.level ?? '',
       monospace: column.monospace === true,

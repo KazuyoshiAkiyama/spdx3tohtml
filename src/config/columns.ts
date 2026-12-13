@@ -1,5 +1,6 @@
 import { COLUMN_PROPERTY, GRID_TABS, propertyColumnId, propertyColumnKind, TAB_CELL_KINDS, tabProperties, type CellKind, type Column, type ColumnAlign, type ColumnId, type ColumnLevel, type GridTab, type KnownColumnId, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { DEFAULT_CONFIG } from './default-config.generated.ts';
+import { COLUMN_WIDTH_RULES } from './schema.ts';
 
 export interface ColumnSettings {
   level?: ColumnLevel;
@@ -47,15 +48,14 @@ export const COLUMN_NAMES: Readonly<Record<GridTab, ReadonlyMap<string, KnownCol
   other: namesOf('other'),
 };
 
-function checkedWidths(path: string, { width, minWidth, maxWidth }: ColumnSettings): void {
-  if (minWidth !== undefined && maxWidth !== undefined && minWidth > maxWidth) {
-    throw new ConfigError(`${path}.minWidth: must not be greater than maxWidth (${maxWidth})`);
-  }
-  if (width !== undefined && minWidth !== undefined && width < minWidth) {
-    throw new ConfigError(`${path}.width: must not be less than minWidth (${minWidth})`);
-  }
-  if (width !== undefined && maxWidth !== undefined && width > maxWidth) {
-    throw new ConfigError(`${path}.width: must not be greater than maxWidth (${maxWidth})`);
+function checkedWidths(path: string, settings: ColumnSettings): void {
+  for (const { setting, relation, bound } of COLUMN_WIDTH_RULES) {
+    const value = settings[setting];
+    const limit = settings[bound];
+    if (value === undefined || limit === undefined) continue;
+    if (relation === 'greater' ? value > limit : value < limit) {
+      throw new ConfigError(`${path}.${setting}: must not be ${relation} than ${bound} (${limit})`);
+    }
   }
 }
 
