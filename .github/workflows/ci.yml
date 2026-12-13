@@ -16,4 +16,26 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      - name: npm test, with the CLI contract table, the help snapshots, the reproducibility test and the size budget
+        run: npm test
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/browser/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix scripts/browser
+      - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o "$RUNNER_TEMP/rich.html"
+      - run: node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$RUNNER_TEMP/agl.html"
+      - run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-rich"
+      - run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/agl.html" "$RUNNER_TEMP/smoke-agl" interact
