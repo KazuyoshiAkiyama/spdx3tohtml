@@ -21,6 +21,7 @@
     "build": "vite build && node scripts/build.mjs && tsc --noEmit",
     "dev": "vite",
     "generate-validator": "node scripts/generate-validator.mjs",
+    "generate-third-party": "node scripts/generate-third-party.mjs",
     "prepack": "npm run build",
     "pretest": "vite build && node scripts/build.mjs",
     "test": "node --import ./test/register-vue.mjs --test test/*.test.ts"

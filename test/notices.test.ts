@@ -5,7 +5,8 @@ import { parseHTML } from 'linkedom';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type PageParts } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
-import { parseNotices, type Notices } from '../src/notice/notices.ts';
+import { readFileSync } from 'node:fs';
+import { parseNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 
 const ROOT = '/repo';
@@ -267,5 +268,24 @@ describe('the licenses entry of Menu', () => {
   it('holds no link and no way to fetch anything', () => {
     const page = mountPage({});
     assert.equal(page.dialog.querySelector('a, [href], [src], form'), null);
+  });
+});
+
+describe('THIRD-PARTY.md', () => {
+  const committed = readFileSync(repoPath('THIRD-PARTY.md'), 'utf8');
+
+  it('is the render of dist/notices.json', () => {
+    const fresh = renderThirdPartyMarkdown(parseNotices(noticesJson()));
+    assert.equal(committed === fresh, true, 'THIRD-PARTY.md is stale: run npm run build, then npm run generate-third-party');
+  });
+
+  it('holds the full license text of every library, the color theme credits, and the data credit', () => {
+    for (const [name, holder] of LIBRARIES) {
+      assert.ok(committed.includes(`### ${name} `), name);
+      assert.ok(committed.includes(holder), holder);
+    }
+    assert.ok(committed.includes('Permission is hereby granted, free of charge'));
+    assert.ok(committed.includes('| Solarized | Copyright (c) 2011 Ethan Schoonover | MIT | <https://github.com/altercation/solarized> |'));
+    assert.ok(committed.includes('SPDX 3.0.1 JSON Schema'));
   });
 });

@@ -1,3 +1,6 @@
+import { text } from '../app/i18n.ts';
+import { THEME_INTRO, THEME_OUTRO } from './declared.ts';
+
 export type NoticeBasis =
   | { kind: 'bundled' }
   | { kind: 'inlined'; host: string }
@@ -101,4 +104,38 @@ export function parseNotices(json: string): Notices {
       return { name: string(shape, 'name', where), source: string(shape, 'source', where), license: string(shape, 'license', where) };
     }),
   };
+}
+
+function fence(content: string): string {
+  const longest = Math.max(0, ...[...content.matchAll(/`+/g)].map((run) => run[0].length));
+  return '`'.repeat(Math.max(3, longest + 1));
+}
+
+function block(content: string): string {
+  const mark = fence(content);
+  return `${mark}text\n${content.replace(/\n+$/, '')}\n${mark}`;
+}
+
+function cell(value: string): string {
+  return value.replaceAll('|', '\\|');
+}
+
+function basisSentence(basis: NoticeBasis): string {
+  if (basis.kind === 'inlined') return text('en', 'licensesBasisInlined', { host: basis.host });
+  if (basis.kind === 'generated') return text('en', 'licensesBasisGenerated', { file: basis.file });
+  return text('en', 'licensesBasisBundled');
+}
+
+export function renderThirdPartyMarkdown(notices: Notices): string {
+  const out: string[] = ['# Third-party notices', ''];
+  out.push('## Bundled libraries', '');
+  for (const entry of notices.packages) {
+    out.push(`### ${entry.name} ${entry.version}`, '', `License: ${entry.license}. ${basisSentence(entry.basis)}`, '', block(entry.text), '');
+    if (entry.preserved.length > 0) out.push(text('en', 'licensesPreserved'), '', ...entry.preserved.flatMap((item) => [block(item), '']));
+  }
+  out.push('## Color themes', '', THEME_INTRO, '', '| Scheme | Author and copyright notice | License | Project |', '| --- | --- | --- | --- |');
+  for (const theme of notices.themes) out.push(`| ${cell(theme.scheme)} | ${cell(theme.notice)} | ${cell(theme.license)} | <${theme.project}> |`);
+  out.push('', THEME_OUTRO, '', '## Data', '', '| Data | Source | License |', '| --- | --- | --- |');
+  for (const credit of notices.data) out.push(`| ${cell(credit.name)} | <${credit.source}> | ${cell(credit.license)} |`);
+  return `${out.join('\n')}\n`;
 }
