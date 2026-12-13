@@ -1069,7 +1069,15 @@ describe('column filters', () => {
     const heading = find('thead button[data-column="supplier"]').parentElement;
     assert.ok(heading);
     fire(heading, 'contextmenu');
+    assert.equal(popup(), null);
+    fire(find('[data-role="column-menu"] button[data-role="column-menu-filter"]'), 'click');
     assert.deepEqual(values(), ['Acme2', '(blank)1']);
+  });
+
+  it('opens the filter from the funnel as before while no column menu is open', () => {
+    const { funnel, root, fire } = openFiltered();
+    fire(funnel('purpose'), 'click');
+    assert.equal(root.querySelector('[data-role="column-menu"]'), null);
   });
 
   it('keeps the rows of the checked values, marks the heading, and counts what is shown', () => {
@@ -1401,5 +1409,98 @@ describe('editing a cell in place', () => {
     assert.equal(editorIn(page.cell('firmware', 'version')), null);
     assert.equal(page.find('[data-role="view-notice"]').hidden, false);
     assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
+  });
+});
+
+describe('hiding a column from its heading', () => {
+  const menuOf = (page: ReturnType<typeof open>, column: string): void => page.fire(page.find(`thead button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
+  const heads = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
+  const strips = (page: ReturnType<typeof open>): HTMLButtonElement[] => [...page.root.querySelectorAll<HTMLButtonElement>('thead button[data-role="column-strip"]')];
+
+  it('opens a menu with the filter and the hide item, and prevents the browser menu on the heading only', () => {
+    const page = open();
+    const heading = page.find('thead button[data-column="supplier"]').parentElement as Element;
+    const event = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
+    heading.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="column-menu"] button')].map((button) => button.getAttribute('data-role')), ['column-menu-filter', 'column-menu-hide']);
+    const elsewhere = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
+    page.find('.table-status').dispatchEvent(elsewhere);
+    assert.equal(elsewhere.defaultPrevented, false);
+  });
+
+  it('leaves a strip button in place of the hidden column, and a click on the strip brings the column back', () => {
+    const page = open();
+    const before = heads(page);
+    assert.ok(before.includes('supplier'));
+    menuOf(page, 'supplier');
+    page.click('button[data-role="column-menu-hide"]');
+    assert.equal(page.root.querySelector('[data-role="column-menu"]'), null);
+    assert.equal(heads(page).includes('supplier'), false);
+    const [strip] = strips(page);
+    assert.equal(strips(page).length, 1);
+    assert.equal(strip?.getAttribute('aria-label'), 'Show column: suppliedBy');
+    assert.equal(page.root.querySelectorAll('tbody tr').length, 3);
+    page.fire(strip as Element, 'click');
+    assert.deepEqual(heads(page), before);
+    assert.equal(strips(page).length, 0);
+  });
+
+  it('does nothing on a right click of a strip', () => {
+    const page = open();
+    menuOf(page, 'supplier');
+    page.click('button[data-role="column-menu-hide"]');
+    const view = page.document.defaultView as Window & typeof globalThis;
+    const event = new view.Event('contextmenu', { bubbles: true, cancelable: true });
+    strips(page)[0]?.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, false);
+    assert.equal(page.root.querySelector('[data-role="column-menu"]'), null);
+  });
+
+  it('cannot hide the first column: the item is disabled with a reason and the column stays', () => {
+    const page = open();
+    menuOf(page, 'name');
+    const hide = page.find<HTMLButtonElement>('button[data-role="column-menu-hide"]');
+    assert.equal(hide.disabled, true);
+    assert.equal(hide.getAttribute('aria-disabled'), 'true');
+    assert.equal(hide.title, 'The first column always stays visible');
+    page.fire(hide, 'click');
+    assert.equal(heads(page)[0], 'name');
+    assert.equal(strips(page).length, 0);
+  });
+
+  it('keeps the hidden columns of one tab out of the others and out of the saved document', () => {
+    const page = open();
+    const before = JSON.stringify(graphOf(page.mounted.getDocument()));
+    menuOf(page, 'supplier');
+    page.click('button[data-role="column-menu-hide"]');
+    assert.equal(JSON.stringify(graphOf(page.mounted.getDocument())), before);
+    page.tab('files');
+    assert.equal(strips(page).length, 0);
+    page.tab('packages');
+    assert.equal(strips(page).length, 1);
+  });
+
+  it('expands every strip when the column picker says Show all', () => {
+    const page = open();
+    menuOf(page, 'supplier');
+    page.click('button[data-role="column-menu-hide"]');
+    menuOf(page, 'cpe');
+    page.click('button[data-role="column-menu-hide"]');
+    assert.equal(strips(page).length, 2);
+    page.click('[data-role="columns-open"]');
+    page.click('button[data-role="columns-all"]');
+    assert.equal(strips(page).length, 0);
+    assert.ok(heads(page).includes('supplier') && heads(page).includes('cpe'));
+  });
+
+  it('keeps the picker behaviour: an unchecked column leaves the table without a strip', () => {
+    const page = open();
+    page.click('[data-role="columns-open"]');
+    const box = page.find<HTMLInputElement>('input[data-role="column-toggle"][data-column="supplier"]');
+    box.checked = false;
+    page.fire(box, 'change');
+    assert.equal(heads(page).includes('supplier'), false);
+    assert.equal(strips(page).length, 0);
   });
 });

@@ -188,6 +188,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
   const hidden: Record<GridTab, Set<ColumnId>> = { packages: new Set(), files: new Set(), licenses: new Set(), relationships: new Set(), other: new Set() };
+  const collapsed: Record<GridTab, Set<ColumnId>> = { packages: new Set(), files: new Set(), licenses: new Set(), relationships: new Set(), other: new Set() };
+  let carried = 0;
   const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let closeFloating: (() => void) | null = null;
 
@@ -392,19 +394,68 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     contains.focus();
   }
 
-  function applyColumns(tab: GridTab, column: ColumnId, shown: boolean): void {
-    if (shown) hidden[tab].delete(column);
-    else {
-      hidden[tab].add(column);
-      if (filterActive(model?.filters[column])) handlers.filter(column, null);
-    }
+  function rebuild(tab: GridTab): void {
     if (grid?.tab === tab) {
+      carried = (body.querySelector('.tabulator-tableholder') ?? body).scrollLeft;
       grid.grid.destroy();
       grid = null;
     }
     if (!model) return;
     drawStatus(model);
     drawGrid(model);
+  }
+
+  function setShown(tab: GridTab, column: ColumnId, shown: boolean): void {
+    collapsed[tab].delete(column);
+    if (shown) hidden[tab].delete(column);
+    else {
+      hidden[tab].add(column);
+      if (filterActive(model?.filters[column])) handlers.filter(column, null);
+    }
+  }
+
+  function applyColumns(tab: GridTab, column: ColumnId, shown: boolean): void {
+    setShown(tab, column, shown);
+    rebuild(tab);
+  }
+
+  function setCollapsed(tab: GridTab, column: ColumnId, shut: boolean): void {
+    if (shut) collapsed[tab].add(column);
+    else collapsed[tab].delete(column);
+    rebuild(tab);
+  }
+
+  function openColumnMenu(tab: GridTab, column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
+    if (!model) return;
+    const lang = model.lang;
+    const menu = node(owner, 'div', 'row-menu', 'column-menu');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', text(lang, 'columnMenu', { column: columnTitle(lang, column) }));
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      const view = owner.defaultView;
+      const width = view?.innerWidth ?? 0;
+      const height = view?.innerHeight ?? 0;
+      menu.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - 232) : at.x)}px`;
+      menu.style.top = `${Math.max(4, height > 0 ? Math.min(at.y, height - 100) : at.y)}px`;
+    }
+    const filter = action(owner, 'column-menu-filter', text(lang, 'columnFilter'), () => {
+      dismiss();
+      openFilter(column, at, anchor);
+    }, '');
+    filter.setAttribute('role', 'menuitem');
+    const hide = action(owner, 'column-menu-hide', text(lang, 'columnHide'), () => {
+      dismiss();
+      setCollapsed(tab, column, true);
+    }, '');
+    hide.setAttribute('role', 'menuitem');
+    if (layout[tab].columns[0]?.id === column) {
+      hide.disabled = true;
+      hide.setAttribute('aria-disabled', 'true');
+      hide.title = text(lang, 'columnHideFirst');
+    }
+    menu.append(filter, hide);
+    float(menu, anchor);
+    filter.focus();
   }
 
   function openPicker(tab: GridTab, anchor: HTMLElement): void {
@@ -454,8 +505,10 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       for (const check of checks) {
         if (check.checked) continue;
         check.checked = true;
-        applyColumns(tab, check.dataset['column'] as ColumnId, true);
+        setShown(tab, check.dataset['column'] as ColumnId, true);
       }
+      collapsed[tab].clear();
+      rebuild(tab);
     });
     const close = action(owner, 'columns-close', text(lang, 'close'), () => {
       dismiss();
@@ -584,11 +637,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       level: column.level ?? '',
       monospace: column.monospace === true,
       wrap: column.wrap === true,
+      collapsed: place > 0 && collapsed[tab].has(column.id),
       ...(column.align === undefined ? {} : { align: column.align }),
       ...(column.minWidth === undefined ? {} : { minWidth: column.minWidth }),
       ...(column.maxWidth === undefined ? {} : { maxWidth: column.maxWidth }),
     }));
-    const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns }, {
+    const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
       select: (row) => handlers.select(row.index),
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
@@ -596,6 +650,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       menu: openMenu,
       filter(column, at, anchor) {
         if (isColumn(tab, column)) openFilter(column, at, anchor);
+      },
+      columnMenu(column, at, anchor) {
+        if (isColumn(tab, column)) openColumnMenu(tab, column, at, anchor);
+      },
+      expand(column) {
+        if (isColumn(tab, column)) setCollapsed(tab, column, false);
       },
       edit(row, column, holder) {
         if (isColumn(tab, column)) editCell(row, column, holder);
@@ -614,6 +674,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         });
       },
     });
+    carried = 0;
     grid = { tab, grid: made };
     return made;
   }
@@ -623,10 +684,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const titles: Record<string, string> = {};
     const hints: Record<string, string> = {};
     const filterTitles: Record<string, string> = {};
+    const stripTitles: Record<string, string> = {};
     for (const column of layout[next.tab].columns) {
       titles[column.id] = columnTitle(next.lang, column.id);
       hints[column.id] = columnHint(next.lang, column);
       filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
+      stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
     }
     gridFor(next.tab).update({
       rows: next.rows,
@@ -636,6 +699,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       hints,
       filtered: new Set(activeColumns(next.filters)),
       filterTitles,
+      stripTitles,
       menuLabel: text(next.lang, 'rowMenu'),
     });
   }

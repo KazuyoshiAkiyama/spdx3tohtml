@@ -11,12 +11,16 @@ export interface GridColumn {
   maxWidth?: number;
   monospace: boolean;
   wrap: boolean;
+  collapsed: boolean;
 }
 
 export interface GridSpec {
   pinned: boolean;
   columns: readonly GridColumn[];
+  scrollLeft: number;
 }
+
+export const STRIP_WIDTH = 6;
 
 export interface GridRow {
   key: string;
@@ -34,6 +38,8 @@ export interface GridHandlers<R extends GridRow> {
   sort(column: string): void;
   menu(row: R, at: GridPoint): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
+  columnMenu(column: string, at: GridPoint, anchor: HTMLElement): void;
+  expand(column: string): void;
   cell(row: R, column: string): Node;
   edit(row: R, column: string, holder: HTMLElement): void;
 }
@@ -46,6 +52,7 @@ export interface GridModel<R extends GridRow> {
   hints: Readonly<Record<string, string>>;
   filtered: ReadonlySet<string>;
   filterTitles: Readonly<Record<string, string>>;
+  stripTitles: Readonly<Record<string, string>>;
   menuLabel: string;
 }
 
@@ -88,6 +95,26 @@ function funnelButton<R extends GridRow>(owner: Document, column: string, handle
     handlers.filter(column, { x: box.left, y: box.bottom }, funnel);
   });
   return funnel;
+}
+
+function stripButton<R extends GridRow>(owner: Document, column: string, handlers: GridHandlers<R>): HTMLButtonElement {
+  const strip = owner.createElement('button');
+  strip.type = 'button';
+  strip.className = 'column-strip';
+  strip.dataset['role'] = 'column-strip';
+  strip.dataset['strip'] = column;
+  strip.addEventListener('click', (event) => {
+    event.stopPropagation();
+    handlers.expand(column);
+  });
+  return strip;
+}
+
+function writeStrip<R extends GridRow>(strip: HTMLButtonElement, model: GridModel<R>, column: string): void {
+  const label = model.stripTitles[column] ?? column;
+  strip.title = label;
+  strip.setAttribute('aria-label', label);
+  strip.closest('th, .tabulator-col')?.classList.toggle('column-filtered', model.filtered.has(column));
 }
 
 function cellClasses(column: GridColumn): string[] {
@@ -190,8 +217,10 @@ function menuButton<R extends GridRow>(owner: Document, label: string, current: 
   return open;
 }
 
-export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, columns }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
+export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, columns, scrollLeft }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
+  const strips = new Map<string, HTMLButtonElement>();
+  let restore: number | null = scrollLeft > 0 ? scrollLeft : null;
   const byKey = new Map<string, R>();
   const heads = new Map<string, Head>();
   let ready = false;
@@ -234,7 +263,23 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
           return menuButton(owner, menuLabel, () => rowOf(cell.getRow()), handlers);
         },
       },
-      ...columns.map((column, place) => ({
+      ...columns.map((column, place) => (column.collapsed ? {
+        field: `c-${column.id}`,
+        title: column.id,
+        width: STRIP_WIDTH,
+        minWidth: STRIP_WIDTH,
+        maxWidth: STRIP_WIDTH,
+        headerSort: false,
+        resizable: false,
+        cssClass: 'column-collapsed',
+        titleFormatter() {
+          const strip = stripButton(owner, column.id, handlers);
+          strips.set(column.id, strip);
+          if (pending) writeStrip(strip, pending, column.id);
+          return strip;
+        },
+        formatter: () => '',
+      } : {
         field: `c-${column.id}`,
         title: column.id,
         width: column.width,
@@ -271,7 +316,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
           const funnel = heads.get(column.id)?.funnel;
           if (!funnel) return;
           event.preventDefault();
-          handlers.filter(column.id, { x: event.clientX, y: event.clientY }, funnel);
+          handlers.columnMenu(column.id, { x: event.clientX, y: event.clientY }, funnel);
         },
       })),
     ],
@@ -298,6 +343,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const model = pending;
     menuLabel = model.menuLabel;
     for (const [id, head] of heads) writeHead(head, model, id);
+    for (const [id, strip] of strips) writeStrip(strip, model, id);
     if (model.rows === shown) {
       mark();
       scroll();
@@ -309,6 +355,9 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     loading = true;
     void Promise.resolve(table.setData(model.rows.map((row) => ({ key: row.key })))).then(() => {
       loading = false;
+      const holder = host.querySelector('.tabulator-tableholder');
+      if (restore !== null && holder) holder.scrollLeft = restore;
+      restore = null;
       mark();
       scroll();
     });
@@ -337,8 +386,9 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   };
 }
 
-export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, columns }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
+export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, columns, scrollLeft }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
+  const strips = new Map<string, HTMLButtonElement>();
   const table = owner.createElement('table');
   table.dataset['pinned'] = String(pinned);
   const head = owner.createElement('tr');
@@ -346,6 +396,14 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
   const heads = new Map<string, Head>();
   for (const column of columns) {
     const cell = owner.createElement('th');
+    if (column.collapsed) {
+      const strip = stripButton(owner, column.id, handlers);
+      strips.set(column.id, strip);
+      cell.className = 'column-collapsed';
+      cell.append(strip);
+      head.append(cell);
+      continue;
+    }
     const sort = owner.createElement('button');
     sort.type = 'button';
     sort.dataset['column'] = column.id;
@@ -353,7 +411,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     const funnel = funnelButton(owner, column.id, handlers);
     cell.addEventListener('contextmenu', (event) => {
       event.preventDefault();
-      handlers.filter(column.id, { x: event.clientX, y: event.clientY }, funnel);
+      handlers.columnMenu(column.id, { x: event.clientX, y: event.clientY }, funnel);
     });
     heads.set(column.id, { title: sort, funnel, level: column.level });
     cell.append(sort, funnel);
@@ -364,6 +422,8 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
   const body = owner.createElement('tbody');
   table.append(thead, body);
   host.append(table);
+  const scroller = host.closest('.table-body');
+  if (scroller && scrollLeft > 0) scroller.scrollLeft = scrollLeft;
   let shown: readonly R[] | null = null;
   let drawn: { row: R; element: HTMLTableRowElement }[] = [];
 
@@ -380,11 +440,15 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       for (const column of columns) {
         const cell = owner.createElement('td');
         cell.dataset['column'] = column.id;
+        element.append(cell);
+        if (column.collapsed) {
+          cell.className = 'column-collapsed';
+          continue;
+        }
         cell.classList.add(...cellClasses(column));
         cell.append(aligned(handlers.cell(row, column.id), column));
         if (column.align) cell.style.textAlign = column.align;
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
-        element.append(cell);
       }
       wireRow(element, () => row, handlers);
       body.append(element);
@@ -395,6 +459,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
   return {
     update(model) {
       for (const [id, entry] of heads) writeHead(entry, model, id);
+      for (const [id, strip] of strips) writeStrip(strip, model, id);
       if (model.rows !== shown) {
         shown = model.rows;
         draw(model);

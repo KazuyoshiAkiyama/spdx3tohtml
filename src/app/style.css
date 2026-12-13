@@ -1732,6 +1732,37 @@ td.cell-wrap, .tabulator-row .tabulator-cell.cell-wrap { white-space: normal; ov
 
 .column-filtered .column-title { color: var(--accent); }
 
+.column-strip {
+  position: relative;
+  z-index: 12;
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--line);
+  padding: 0;
+  cursor: pointer;
+}
+
+.column-strip:hover, .column-strip:focus-visible, .column-filtered .column-strip { background: var(--accent); }
+
+th.column-collapsed, td.column-collapsed {
+  width: 6px;
+  min-width: 6px;
+  max-width: 6px;
+  padding: 0;
+}
+
+td.column-collapsed, .tabulator-row .tabulator-cell.column-collapsed {
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.tabulator .tabulator-header .tabulator-col.column-collapsed .tabulator-col-content { padding: 0; }
+
+.tabulator-row .tabulator-cell.column-collapsed { padding: 0; }
+
 [data-level="required"] { background-color: var(--level-required); }
 [data-level="recommended"] { background-color: var(--level-recommended); }
 [data-level="optional"] { background-color: var(--level-optional); }
