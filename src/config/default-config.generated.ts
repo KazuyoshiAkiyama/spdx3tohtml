@@ -4,6 +4,7 @@ export const DEFAULT_CONFIG: ColumnConfig = {
   "version": 1,
   "tables": {
     "packages": {
+      "pinned": true,
       "columns": {
         "name": {
           "level": "required",
@@ -11,7 +12,8 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "spdxId": {
           "level": "required",
-          "width": 260
+          "width": 260,
+          "monospace": true
         },
         "type": {
           "level": "optional",
@@ -33,7 +35,8 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "verifiedUsing": {
           "level": "recommended",
-          "width": 190
+          "width": 190,
+          "monospace": true
         },
         "homePage": {
           "level": "recommended",
@@ -53,10 +56,12 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "packageUrl": {
           "level": "recommended",
-          "width": 240
+          "width": 240,
+          "monospace": true
         },
         "cpe": {
-          "width": 240
+          "width": 240,
+          "monospace": true
         },
         "notice": {
           "width": 260
@@ -77,6 +82,7 @@ export const DEFAULT_CONFIG: ColumnConfig = {
       }
     },
     "files": {
+      "pinned": true,
       "columns": {
         "name": {
           "level": "required",
@@ -100,7 +106,8 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "verifiedUsing": {
           "level": "optional",
-          "width": 190
+          "width": 190,
+          "monospace": true
         },
         "hasConcludedLicense": {
           "level": "optional",
@@ -116,11 +123,13 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "spdxId": {
           "level": "required",
-          "width": 260
+          "width": 260,
+          "monospace": true
         }
       }
     },
     "licenses": {
+      "pinned": true,
       "columns": {
         "name": {
           "width": 200
@@ -137,11 +146,13 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "spdxId": {
           "level": "required",
-          "width": 260
+          "width": 260,
+          "monospace": true
         }
       }
     },
     "relationships": {
+      "pinned": true,
       "columns": {
         "from": {
           "level": "required",
@@ -169,11 +180,13 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "spdxId": {
           "level": "required",
-          "width": 260
+          "width": 260,
+          "monospace": true
         }
       }
     },
     "other": {
+      "pinned": true,
       "columns": {
         "name": {
           "level": "optional",
@@ -195,7 +208,8 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "spdxId": {
           "level": "required",
-          "width": 260
+          "width": 260,
+          "monospace": true
         }
       }
     }

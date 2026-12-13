@@ -95,6 +95,16 @@ describe('the default column layout', () => {
     }
   });
 
+  it('pins the first column of every table, sets monospace on the identifiers, and wraps nothing', () => {
+    const mono = ['id', 'hashes', 'purl', 'cpe'];
+    for (const tab of GRID_TABS) {
+      const { pinned, columns } = DEFAULT_LAYOUT[tab];
+      assert.equal(pinned, true, tab);
+      assert.deepEqual(columns.filter((column) => column.monospace === true).map((column) => column.id), columns.map((column) => column.id).filter((id) => mono.includes(id)), tab);
+      assert.ok(columns.every((column) => column.wrap === undefined && column.minWidth === undefined && column.maxWidth === undefined), tab);
+    }
+  });
+
   it('is the content of config/default.yaml, in the generated module', () => {
     const yaml = readFileSync(repoPath('config', 'default.yaml'), 'utf8');
     assert.equal(readFileSync(repoPath('src', 'config', 'default-config.generated.ts'), 'utf8'), renderDefaultConfig(yaml), 'run npm run generate-columns');
