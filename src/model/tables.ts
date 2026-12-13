@@ -380,7 +380,8 @@ export type PropertyKeys = Readonly<Record<GridTab, readonly string[]>>;
 const NO_KEYS: PropertyKeys = { packages: [], files: [], licenses: [], relationships: [], other: [] };
 
 export function layoutPropertyKeys(layout: TableLayout): PropertyKeys {
-  return Object.fromEntries(GRID_TABS.map((tab) => [tab, propertyKeys(layout[tab].columns)])) as unknown as PropertyKeys;
+  const keysOf = (tab: GridTab): readonly string[] => propertyKeys(layout[tab].columns);
+  return { packages: keysOf('packages'), files: keysOf('files'), licenses: keysOf('licenses'), relationships: keysOf('relationships'), other: keysOf('other') };
 }
 
 export function tabCounts(doc: SpdxDocument, scope: number | null, keys: PropertyKeys = NO_KEYS): Readonly<Record<TabId, number>> {

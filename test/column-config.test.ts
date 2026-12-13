@@ -280,7 +280,8 @@ describe('--print-default-config', () => {
     assert.equal(given.code, 0, given.err);
     const config = embedded(given.out);
     assert.ok(config);
-    const nothing = Object.fromEntries(GRID_TABS.map((tab) => [tab, { pinned: true, columns: [] }])) as unknown as TableLayout;
+    const EMPTY = { pinned: true, columns: [] };
+    const nothing: TableLayout = { packages: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
     assert.deepEqual(resolveLayout(config, nothing), DEFAULT_LAYOUT);
   });
 });

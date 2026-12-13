@@ -16,7 +16,8 @@ const REFERENCE = repoPath('docs', 'config-reference.yaml');
 const LAYOUT_GOLDEN = repoPath('test', 'golden', 'default-layout.json');
 const defaults = (): string => readFileSync(repoPath('config', 'default.yaml'), 'utf8');
 const reference = (): string => readFileSync(REFERENCE, 'utf8');
-const NOTHING = Object.fromEntries(GRID_TABS.map((tab) => [tab, { pinned: true, columns: [] }])) as unknown as TableLayout;
+const EMPTY = { pinned: true, columns: [] };
+const NOTHING: TableLayout = { packages: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
 
 interface Example {
   tab: GridTab;
