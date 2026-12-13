@@ -1,0 +1,9 @@
+Usage: spdx3tohtml rehash [input file] [options]
+
+Reads an SPDX 3 JSON-LD document and computes again every PackageVerificationCode
+that a package carries in verifiedUsing, from the SHA-1 hashes of the files that
+the package contains. The input file is not changed.
+
+Options:
+  -o, --output <path>   Output path. The default, and -, write to stdout
+  -h, --help            Show usage and exit

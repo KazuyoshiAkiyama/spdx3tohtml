@@ -1,0 +1,27 @@
+Usage: spdx3tohtml [input file] [options]
+
+Options:
+  -o, --output <path>   Output path. - writes to stdout. The default replaces a .json or .jsonld suffix with .html in the current directory. Standard input writes spdx3tohtml.html
+  -t, --title <text>    HTML title. The default is the name of the input file without its .json or .jsonld suffix. Standard input uses spdx3tohtml
+      --lang <ja|en>    Initial language of the page. The default is en
+      --icon <file>     Image for the favicon and the header: png, svg, jpg or ico
+      --theme <name>    Colors of the page. The default is default. One of:
+                        default, solarized-light, solarized-dark, monokai,
+                        gruvbox-dark, gruvbox-light, dracula, nord,
+                        one-dark, catppuccin-mocha, tokyo-night, github-light,
+                        cobalt2, night-owl, ultramarine, rose-pine,
+                        rose-pine-dawn, everforest
+      --edit <on|off>   off writes a page without Edit mode, which can read and save the document, not change it. The default is on
+      --view <both|table|graph>
+                        table writes a page with the tables only, graph a page with the graph only. The default is both
+      --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
+      --print-default-config
+                        Print the default column configuration, with a comment on every column and setting, and exit
+      --serve           Keep serving the HTML on 127.0.0.1 only
+  -p, --port <number>   Port for --serve. The default is 4173. 0 picks a free port
+  -h, --help            Show usage and exit
+  -v, --version         Show the version and exit
+
+Subcommand:
+  spdx3tohtml rehash [input file] [-o <path>]
+                        Compute each PackageVerificationCode again and write the document as JSON

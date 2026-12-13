@@ -28,9 +28,16 @@ function lineDiff(expected: readonly string[], actual: readonly string[]): strin
   return out;
 }
 
-export function assertGolden(actual: string, goldenPath: string, label: string): void {
+export interface GoldenUpdate {
+  changed: string;
+  command: string;
+}
+
+const COLUMNS_UPDATE: GoldenUpdate = { changed: 'The default configuration', command: UPDATE_GOLDENS };
+
+export function assertGolden(actual: string, goldenPath: string, label: string, update: GoldenUpdate = COLUMNS_UPDATE): void {
   const expected = readFileSync(goldenPath, 'utf8');
   if (actual === expected) return;
   const changes = lineDiff(expected.split('\n'), actual.split('\n'));
-  assert.fail(`${label} differs from the golden file ${goldenPath}. "-" is a line of the golden, "+" a line of the current output, each with its line number.\n${changes.join('\n')}\nThe default configuration changed. If that is intended, run ${UPDATE_GOLDENS} and commit the new golden files with the change.`);
+  assert.fail(`${label} differs from the golden file ${goldenPath}. "-" is a line of the golden, "+" a line of the current output, each with its line number.\n${changes.join('\n')}\n${update.changed} changed. If that is intended, run ${update.command} and commit the new golden files with the change.`);
 }

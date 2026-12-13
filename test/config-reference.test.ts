@@ -55,6 +55,16 @@ describe('the golden files of the default configuration', () => {
     assert.equal(readFileSync(path, 'utf8'), 'a\nb: 200\nc\n');
     assertGolden('a\nb: 200\nc\n', path, 'The sample');
   });
+
+  it('names another command that updates a golden file when the caller gives one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'golden-'));
+    const path = join(dir, 'golden.txt');
+    writeFileSync(path, 'a\n');
+    assert.throws(() => assertGolden('b\n', path, 'The help', { changed: 'The help text', command: 'node dist/cli.js --help > golden.txt' }), (error: unknown) => {
+      const message = error instanceof Error ? error.message : '';
+      return message.includes('The help text changed. If that is intended, run node dist/cli.js --help > golden.txt') && !message.includes(UPDATE_GOLDENS);
+    });
+  });
 });
 
 describe('the commented reference', () => {
