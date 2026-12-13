@@ -7,6 +7,15 @@ export interface GridColumn {
   numeric: boolean;
   level: string;
   align?: 'left' | 'center' | 'right';
+  minWidth?: number;
+  maxWidth?: number;
+  monospace: boolean;
+  wrap: boolean;
+}
+
+export interface GridSpec {
+  pinned: boolean;
+  columns: readonly GridColumn[];
 }
 
 export interface GridRow {
@@ -79,6 +88,10 @@ function funnelButton<R extends GridRow>(owner: Document, column: string, handle
     handlers.filter(column, { x: box.left, y: box.bottom }, funnel);
   });
   return funnel;
+}
+
+function cellClasses(column: GridColumn): string[] {
+  return [...(column.monospace ? ['cell-mono'] : []), ...(column.wrap ? ['cell-wrap'] : [])];
 }
 
 function aligned(node: Node, column: GridColumn): Node {
@@ -177,7 +190,7 @@ function menuButton<R extends GridRow>(owner: Document, label: string, current: 
   return open;
 }
 
-export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: readonly GridColumn[], handlers: GridHandlers<R>): Grid<R> {
+export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, columns }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const byKey = new Map<string, R>();
   const heads = new Map<string, Head>();
@@ -225,7 +238,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
         field: `c-${column.id}`,
         title: column.id,
         width: column.width,
-        frozen: place === 0,
+        ...(column.minWidth === undefined ? {} : { minWidth: column.minWidth }),
+        ...(column.maxWidth === undefined ? {} : { maxWidth: column.maxWidth }),
+        frozen: pinned && place === 0,
+        cssClass: cellClasses(column).join(' '),
         headerSort: false,
         hozAlign: column.align ?? (column.numeric ? 'right' : 'left'),
         titleFormatter() {
@@ -321,9 +337,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, columns: re
   };
 }
 
-export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: readonly GridColumn[], handlers: GridHandlers<R>): Grid<R> {
+export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, columns }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const table = owner.createElement('table');
+  table.dataset['pinned'] = String(pinned);
   const head = owner.createElement('tr');
   head.append(owner.createElement('th'));
   const heads = new Map<string, Head>();
@@ -363,6 +380,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, columns: re
       for (const column of columns) {
         const cell = owner.createElement('td');
         cell.dataset['column'] = column.id;
+        cell.classList.add(...cellClasses(column));
         cell.append(aligned(handlers.cell(row, column.id), column));
         if (column.align) cell.style.textAlign = column.align;
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));

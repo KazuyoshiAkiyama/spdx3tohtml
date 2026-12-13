@@ -77,6 +77,10 @@ const SECTION_LABEL = {
 const DEFAULT_WIDTH = 170;
 const NARROW_SCREEN = 720;
 const NARROW_FIRST = 150;
+
+function clampWidth(width: number, { minWidth = 0, maxWidth = Infinity }: Column): number {
+  return Math.min(Math.max(width, minWidth), maxWidth);
+}
 const FILTER_WIDTH = 288;
 const FACET_LIMIT = 300;
 const DOUBLE_CLICK = 600;
@@ -575,12 +579,16 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
     const columns: GridColumn[] = visibleColumns(layout[tab].columns, hiddenOf(tab)).map((column, place) => ({
       id: column.id,
-      width: place === 0 && narrow ? NARROW_FIRST : column.width ?? DEFAULT_WIDTH,
+      width: clampWidth(place === 0 && narrow ? NARROW_FIRST : column.width ?? DEFAULT_WIDTH, column),
       numeric: column.kind === 'number',
       level: column.level ?? '',
+      monospace: column.monospace === true,
+      wrap: column.wrap === true,
       ...(column.align === undefined ? {} : { align: column.align }),
+      ...(column.minWidth === undefined ? {} : { minWidth: column.minWidth }),
+      ...(column.maxWidth === undefined ? {} : { maxWidth: column.maxWidth }),
     }));
-    const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, columns, {
+    const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns }, {
       select: (row) => handlers.select(row.index),
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);

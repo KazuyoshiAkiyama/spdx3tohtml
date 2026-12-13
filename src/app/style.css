@@ -33,6 +33,7 @@
   --graph-badge: #1d4e89;
   --graph-badge-ink: #f7fbff;
   font-family: ui-sans-serif, system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1622,6 +1623,18 @@ button.chip:hover { border-color: var(--accent); }
 .document-panel .chip { max-width: 100%; margin-bottom: 2px; }
 
 .menu-cell { text-align: center; }
+
+td.cell-mono, .tabulator-row .tabulator-cell.cell-mono { font-family: var(--mono); font-size: 0.93em; }
+
+td.cell-wrap, .tabulator-row .tabulator-cell.cell-wrap { white-space: normal; overflow-wrap: anywhere; }
+
+.cell-wrap .cell-text, .cell-wrap .cell-chips, .cell-wrap .cell-overflow, .cell-wrap .cell-jump,
+.cell-wrap .cell-overflow button, .cell-wrap .cell-jump button, .cell-wrap .chip {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 .tabulator {
   border: 0;

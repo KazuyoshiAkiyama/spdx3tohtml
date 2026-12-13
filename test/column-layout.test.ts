@@ -169,6 +169,18 @@ describe('a table page with a layout', () => {
     assert.equal(root.querySelector<HTMLElement>('tbody td[data-column="files"] .cell-number')?.style.textAlign, 'left');
   });
 
+  it('draws the cells of a monospace column in the monospace style and no other', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, spdxId: { monospace: true }, cpe: { monospace: false } } } } }));
+    const mono = (column: string): boolean => root.querySelector(`tbody td[data-column="${column}"]`)?.classList.contains('cell-mono') ?? false;
+    assert.deepEqual(['name', 'id', 'cpe'].map(mono), [false, true, false]);
+  });
+
+  it('lets the cells of a wrap column wrap and keeps every other column truncated', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, copyrightText: { wrap: true }, cpe: {} } } } }));
+    const wraps = (column: string): boolean => root.querySelector(`tbody td[data-column="${column}"]`)?.classList.contains('cell-wrap') ?? false;
+    assert.deepEqual(['name', 'copyright', 'cpe'].map(wraps), [false, true, false]);
+  });
+
   it('offers the listed columns in the Columns picker, and the first one cannot be hidden', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { spdxId: {}, name: {}, cpe: {} } } } }));
     root.querySelector<HTMLElement>('[data-role="columns-open"]')?.click();
