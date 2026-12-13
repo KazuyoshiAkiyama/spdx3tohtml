@@ -1,9 +1,41 @@
 import vue from '@vitejs/plugin-vue';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { collectNotices } from './src/notice/collect.ts';
+
+function noticesPlugin(): Plugin {
+  return {
+    name: 'spdx3tohtml-notices',
+    apply: 'build',
+    generateBundle() {
+      const notices = collectNotices({
+        moduleIds: [...this.getModuleIds()],
+        root: resolve('.').replaceAll('\\', '/'),
+        source: {
+          read: (path) => {
+            try {
+              return readFileSync(path, 'utf8');
+            } catch {
+              return undefined;
+            }
+          },
+          list: (dir) => {
+            try {
+              return readdirSync(dir);
+            } catch {
+              return [];
+            }
+          },
+        },
+      });
+      this.emitFile({ type: 'asset', fileName: 'notices.json', source: JSON.stringify(notices) });
+    },
+  };
+}
 
 export default defineConfig(({ command }) => {
-  const plugins = [vue()];
+  const plugins = [vue(), noticesPlugin()];
   const define = {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
   };

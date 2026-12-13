@@ -1,0 +1,49 @@
+import type { DataCredit, ThemeCredit } from './notices.ts';
+
+export interface InlinedPackage {
+  name: string;
+  host: string;
+}
+
+export interface GeneratedPackage {
+  name: string;
+  file: string;
+}
+
+export const INLINED: readonly InlinedPackage[] = [{ name: '@dagrejs/graphlib', host: '@dagrejs/dagre' }];
+
+export const GENERATED: readonly GeneratedPackage[] = [{ name: 'ajv', file: 'src/model/validate-spdx.generated.js' }];
+
+export const NOT_BUNDLED: Readonly<Record<string, readonly string[]>> = {
+  vue: ['@vue/compiler-dom', '@vue/compiler-sfc', '@vue/server-renderer'],
+  '@vue/runtime-dom': ['csstype'],
+};
+
+export const THEME_INTRO =
+  'A theme uses the published color values of its scheme. It contains no code, stylesheet, font, or image of these projects, and it is not an official port. Some colors are adjusted so that the text stays readable.';
+
+export const THEME_OUTRO = 'The full text of each license is in the linked project.';
+
+export const THEME_CREDITS: readonly ThemeCredit[] = [
+  { scheme: 'Solarized', notice: 'Copyright (c) 2011 Ethan Schoonover', license: 'MIT', project: 'https://github.com/altercation/solarized' },
+  { scheme: 'Monokai', notice: 'Wimer Hazenberg, 2006', license: 'No open license is stated for the original scheme. Only its widely published color values are used. Nothing of Monokai Pro is used.', project: 'https://monokai.pro/history' },
+  { scheme: 'Gruvbox', notice: 'Pavel Pertsev (morhetz)', license: 'MIT/X11, as the README of the project states', project: 'https://github.com/morhetz/gruvbox' },
+  { scheme: 'Dracula', notice: 'Copyright (c) 2023 Dracula Theme', license: 'MIT', project: 'https://github.com/dracula/dracula-theme' },
+  { scheme: 'Nord', notice: 'Copyright (c) 2016-present Sven Greb', license: 'MIT', project: 'https://github.com/nordtheme/nord' },
+  { scheme: 'One Dark', notice: 'Copyright (c) 2014 GitHub Inc.', license: 'MIT', project: 'https://github.com/atom/atom/tree/master/packages/one-dark-ui' },
+  { scheme: 'Catppuccin', notice: 'Copyright (c) 2021 Catppuccin', license: 'MIT', project: 'https://github.com/catppuccin/catppuccin' },
+  { scheme: 'Tokyo Night', notice: 'Copyright (c) 2018-present Enkia', license: 'MIT', project: 'https://github.com/tokyo-night/tokyo-night-vscode-theme' },
+  { scheme: 'GitHub light', notice: 'Copyright (c) 2018 GitHub Inc.', license: 'MIT', project: 'https://github.com/primer/primitives' },
+  { scheme: 'Cobalt2', notice: 'Wes Bos', license: 'MIT', project: 'https://github.com/wesbos/cobalt2-vscode' },
+  { scheme: 'Night Owl', notice: 'Copyright (c) 2018 Sarah Drasner', license: 'MIT', project: 'https://github.com/sdras/night-owl-vscode-theme' },
+  { scheme: 'Rosé Pine', notice: 'Rosé Pine authors', license: 'MIT', project: 'https://github.com/rose-pine/palette' },
+  { scheme: 'Everforest', notice: 'Copyright (c) 2019 sainnhe', license: 'MIT', project: 'https://github.com/sainnhe/everforest' },
+];
+
+export const DATA_CREDITS: readonly DataCredit[] = [
+  {
+    name: 'SPDX 3.0.1 JSON Schema, unmodified, embedded in the validator',
+    source: 'https://spdx.org/schema/3.0.1/spdx-json-schema.json',
+    license: 'Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0.',
+  },
+];
