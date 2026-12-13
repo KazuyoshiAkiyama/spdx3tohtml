@@ -58,6 +58,7 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Validate | Open **Menu** and choose the validation entry. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. |
 | Save | Press Ctrl+S to save the page with its edits as HTML. **Save JSON-LD** writes the document alone. |
 | Change the language | Open **Menu** and choose English or Japanese. |
+| Read the licenses | Open **Menu** and choose Licenses. The page carries the license text of every library it bundles, so a saved file keeps the notices. |
 
 A page written with `--edit off` has no Edit mode and no undo. A reader can still browse, validate, and save the document.
 
