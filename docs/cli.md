@@ -88,7 +88,7 @@ The hint of a column is the name of the column and its level, as `Version · Req
 
 ### Column names
 
-A column name is the local name of the SPDX property that the column shows, without the profile prefix, such as `packageVersion` for `software_packageVersion`. A column that shows no property has a name of its own. The internal identifiers of the page, such as `version`, `id`, `class`, and `purl`, are not names. In `relationships`, `type` is the column of the relationship type property `type`.
+A column name is the local name of the SPDX property that the column shows, without the profile prefix, such as `packageVersion` for `software_packageVersion`. A column that shows no property has a name of its own. The internal identifiers of the page, such as `version`, `id`, `class`, and `purl`, are not names. In `relationships`, `type` is the column that shows the `type` property of the relationship, which is its class, such as `Relationship`. It is not `relationshipType`.
 
 | Table | Names, in the default order |
 | --- | --- |

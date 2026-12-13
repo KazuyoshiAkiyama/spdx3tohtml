@@ -37,7 +37,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--lang <ja\|en>` | Language the page opens in. |
 | `--edit <on\|off>` | `off` writes a page without Edit mode. |
 | `--view <both\|table\|graph>` | `table` or `graph` writes a page with that view only, for example to embed it. |
-| `--config <file>` | YAML file that sets the order, level, width, and help of the table columns. `--print-default-config` prints the default. See [Configure the columns of the tables](docs/cli.md#configure-the-columns-of-the-tables). |
+| `--config <file>` | YAML file that sets which columns the tables have and their order, level, width, alignment, and help text. `--print-default-config` prints the default. See [Configure the columns of the tables](docs/cli.md#configure-the-columns-of-the-tables). |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 
 [docs/cli.md](docs/cli.md) lists every option, the `rehash` subcommand, and the exit codes.
