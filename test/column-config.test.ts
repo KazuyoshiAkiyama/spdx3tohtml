@@ -59,7 +59,7 @@ describe('--config', () => {
     const config = embedded(given.out);
     assert.ok(config);
     const layout = resolveLayout(config);
-    assert.deepEqual(layout.packages.map((column) => [column.id, column.level, column.width]), [['id', 'optional', undefined], ['name', undefined, 99]]);
+    assert.deepEqual(layout.packages.columns.map((column) => [column.id, column.level, column.width]), [['id', 'optional', undefined], ['name', undefined, 99]]);
     assert.equal(layout.files, DEFAULT_LAYOUT.files);
   });
 
@@ -89,9 +89,24 @@ describe('--config', () => {
     ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Known columns: name, spdxId, type, packageVersion,/m],
     ['an internal column identifier', PACKAGES('      version: {}\n'), /^Config tables\.packages\.columns\.version: unknown column\./m],
     ['the internal identifier of the type of a relationship', 'version: 1\ntables:\n  relationships:\n    columns:\n      class: {}\n', /^Config tables\.relationships\.columns\.class: unknown column\. Known columns: from, relationshipType, to, scope, type, comment, spdxId$/m],
-    ['an unknown setting', PACKAGES('      name: {colour: red}\n'), /^Config tables\.packages\.columns\.name\.colour: unknown setting\. Known settings: level, width, align, help$/m],
-    ['an unknown key of a table', 'version: 1\ntables:\n  packages:\n    columns:\n      name: {}\n    sort: name\n', /^Config tables\.packages\.sort: unknown key\. Known keys: columns$/m],
+    ['an unknown setting', PACKAGES('      name: {colour: red}\n'), /^Config tables\.packages\.columns\.name\.colour: unknown setting\. Known settings: level, width, minWidth, maxWidth, align, help, monospace, wrap$/m],
+    ['an unknown key of a table', 'version: 1\ntables:\n  packages:\n    columns:\n      name: {}\n    sort: name\n', /^Config tables\.packages\.sort: unknown key\. Known keys: pinned, columns$/m],
     ['an unknown key of the file', 'version: 1\ntables: {}\nextra: 1\n', /^Config extra: unknown key\. Known keys: version, tables$/m],
+    ['hidable, which is a feature of the page and never a setting', PACKAGES('      name: {hidable: true}\n'), /^Config tables\.packages\.columns\.name\.hidable: unknown setting\. Known settings: /m],
+    ['a pin on a column', PACKAGES('      name: {pinned: true}\n'), /^Config tables\.packages\.columns\.name\.pinned: unknown setting/m],
+    ['pinned as text', 'version: 1\ntables:\n  packages:\n    pinned: sometimes\n    columns:\n      name: {}\n', /^Config tables\.packages\.pinned: must be a boolean$/m],
+    ['pinned as a number', 'version: 1\ntables:\n  packages:\n    pinned: 1\n    columns:\n      name: {}\n', /^Config tables\.packages\.pinned: must be a boolean$/m],
+    ['monospace as text', PACKAGES('      name: {monospace: "yes"}\n'), /^Config tables\.packages\.columns\.name\.monospace: must be a boolean$/m],
+    ['wrap as a number', PACKAGES('      name: {wrap: 1}\n'), /^Config tables\.packages\.columns\.name\.wrap: must be a boolean$/m],
+    ['a minWidth that is text', PACKAGES('      name: {minWidth: narrow}\n'), /^Config tables\.packages\.columns\.name\.minWidth: must be a number$/m],
+    ['a maxWidth that is text', PACKAGES('      name: {maxWidth: wide}\n'), /^Config tables\.packages\.columns\.name\.maxWidth: must be a number$/m],
+    ['a zero minWidth', PACKAGES('      name: {minWidth: 0}\n'), /^Config tables\.packages\.columns\.name\.minWidth: must be greater than 0$/m],
+    ['a negative minWidth', PACKAGES('      name: {minWidth: -1}\n'), /^Config tables\.packages\.columns\.name\.minWidth: must be greater than 0$/m],
+    ['a zero maxWidth', PACKAGES('      name: {maxWidth: 0}\n'), /^Config tables\.packages\.columns\.name\.maxWidth: must be greater than 0$/m],
+    ['a negative maxWidth', PACKAGES('      name: {maxWidth: -9}\n'), /^Config tables\.packages\.columns\.name\.maxWidth: must be greater than 0$/m],
+    ['a minWidth above the maxWidth', PACKAGES('      name: {minWidth: 300, maxWidth: 200}\n'), /^Config tables\.packages\.columns\.name\.minWidth: must not be greater than maxWidth \(200\)$/m],
+    ['a width below the minWidth', PACKAGES('      name: {width: 80, minWidth: 100}\n'), /^Config tables\.packages\.columns\.name\.width: must not be less than minWidth \(100\)$/m],
+    ['a width above the maxWidth', PACKAGES('      name: {width: 400, maxWidth: 300}\n'), /^Config tables\.packages\.columns\.name\.width: must not be greater than maxWidth \(300\)$/m],
     ['an invalid level', PACKAGES('      name: {level: mandatory}\n'), /^Config tables\.packages\.columns\.name\.level: must be one of required, recommended, optional$/m],
     ['the name of the unlevelled state as a level', PACKAGES('      name: {level: normal}\n'), /columns\.name\.level: must be one of/],
     ['an invalid align', PACKAGES('      name: {align: middle}\n'), /^Config tables\.packages\.columns\.name\.align: must be one of left, center, right$/m],
@@ -122,6 +137,56 @@ describe('--config', () => {
   }
 });
 
+describe('the table and column settings of round two', () => {
+  const given = async (yaml: string): Promise<TableLayout> => {
+    const outcome = await convert(['--config', 'columns.yaml'], yaml);
+    assert.equal(outcome.code, 0, outcome.err);
+    const config = embedded(outcome.out);
+    assert.ok(config);
+    return resolveLayout(config);
+  };
+
+  it('pins the first column of a table unless the table says pinned: false', async () => {
+    assert.equal((await given(PACKAGES('      name: {}\n'))).packages.pinned, true);
+    assert.equal((await given('version: 1\ntables:\n  packages:\n    pinned: true\n    columns:\n      name: {}\n')).packages.pinned, true);
+    assert.equal((await given('version: 1\ntables:\n  packages:\n    pinned: false\n    columns:\n      name: {}\n')).packages.pinned, false);
+  });
+
+  it('does not inherit pinned from the default for a table the file names', async () => {
+    const layout = resolveLayout({ version: 1, tables: { files: { columns: { name: {} } } } }, { ...DEFAULT_LAYOUT, files: { pinned: false, columns: [] } });
+    assert.equal(layout.files.pinned, true);
+    assert.equal(layout.packages.pinned, DEFAULT_LAYOUT.packages.pinned);
+  });
+
+  it('keeps monospace, wrap, minWidth and maxWidth on the column that sets them', async () => {
+    const layout = await given(PACKAGES('      name: {width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true}\n      cpe: {monospace: false, wrap: false}\n      notice: {}\n'));
+    assert.deepEqual(layout.packages.columns, [
+      { id: 'name', kind: 'jump', width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true },
+      { id: 'cpe', kind: 'text', monospace: false, wrap: false },
+      { id: 'notice', kind: 'overflow' },
+    ]);
+  });
+
+  it('accepts a width on a bound and a minWidth equal to the maxWidth', async () => {
+    const layout = await given(PACKAGES('      name: {width: 100, minWidth: 100}\n      cpe: {width: 200, maxWidth: 200}\n      notice: {minWidth: 120, maxWidth: 120}\n'));
+    assert.deepEqual(layout.packages.columns.map((column) => [column.width, column.minWidth, column.maxWidth]), [[100, 100, undefined], [200, undefined, 200], [undefined, 120, 120]]);
+  });
+
+  it('accepts a minWidth or a maxWidth without a width', async () => {
+    const layout = await given(PACKAGES('      name: {minWidth: 500}\n      cpe: {maxWidth: 40}\n'));
+    assert.deepEqual(layout.packages.columns.map((column) => [column.width, column.minWidth, column.maxWidth]), [[undefined, 500, undefined], [undefined, undefined, 40]]);
+  });
+
+  it('does not change a number it was given', async () => {
+    const layout = await given(PACKAGES('      name: {width: 123.5, minWidth: 10.25, maxWidth: 999.75}\n'));
+    assert.deepEqual(layout.packages.columns.map((column) => [column.width, column.minWidth, column.maxWidth]), [[123.5, 10.25, 999.75]]);
+  });
+
+  it('puts the packages, files, licenses, relationships and other tables of the default config on the pinned first column', () => {
+    for (const tab of GRID_TABS) assert.equal(DEFAULT_LAYOUT[tab].pinned, true, tab);
+  });
+});
+
 describe('--print-default-config', () => {
   it('prints config/default.yaml and exits 0, without an input', async () => {
     const stdout = new PassThrough();
@@ -136,7 +201,7 @@ describe('--print-default-config', () => {
     assert.equal(given.code, 0, given.err);
     const config = embedded(given.out);
     assert.ok(config);
-    const nothing = Object.fromEntries(GRID_TABS.map((tab) => [tab, []])) as unknown as TableLayout;
+    const nothing = Object.fromEntries(GRID_TABS.map((tab) => [tab, { pinned: true, columns: [] }])) as unknown as TableLayout;
     assert.deepEqual(resolveLayout(config, nothing), DEFAULT_LAYOUT);
   });
 });

@@ -58,11 +58,20 @@ export interface Column {
   kind: CellKind;
   level?: ColumnLevel;
   width?: number;
+  minWidth?: number;
+  maxWidth?: number;
   align?: ColumnAlign;
   help?: string;
+  monospace?: boolean;
+  wrap?: boolean;
 }
 
-export type TableLayout = Readonly<Record<GridTab, readonly Column[]>>;
+export interface TableSpec {
+  pinned: boolean;
+  columns: readonly Column[];
+}
+
+export type TableLayout = Readonly<Record<GridTab, TableSpec>>;
 
 export const COLUMN_PROPERTY: Readonly<Partial<Record<ColumnId, string>>> = {
   name: 'name',

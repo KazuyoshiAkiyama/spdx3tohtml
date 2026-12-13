@@ -155,7 +155,7 @@ export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear
 
 export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
   const owner = host.ownerDocument;
-  const isColumn = (tab: GridTab, id: string): id is ColumnId => layout[tab].some((column) => column.id === id);
+  const isColumn = (tab: GridTab, id: string): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
   const page = node(owner, 'div', 'table-page');
   const tabs = node(owner, 'div', 'tab-bar', 'tabs');
   tabs.setAttribute('role', 'tablist');
@@ -282,7 +282,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openFilter(column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
     if (!model || model.tab === 'document') return;
     const lang = model.lang;
-    const definition = layout[model.tab].find((entry) => entry.id === column);
+    const definition = layout[model.tab].columns.find((entry) => entry.id === column);
     if (!definition) return;
     const current = model.filters[column];
     const facets = offersValues(definition) ? model.facets(column) : [];
@@ -422,7 +422,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     title.textContent = text(lang, 'columnsPick');
     const list = node(owner, 'ul', 'filter-values', 'column-list');
     const checks: HTMLInputElement[] = [];
-    layout[tab].slice(1).forEach((column) => {
+    layout[tab].columns.slice(1).forEach((column) => {
       const item = node(owner, 'li');
       const label = node(owner, 'label', 'check');
       const check = node(owner, 'input', '', 'column-toggle');
@@ -573,7 +573,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const holder = node(owner, 'div', 'grid-host');
     body.append(holder);
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
-    const columns: GridColumn[] = visibleColumns(layout[tab], hiddenOf(tab)).map((column, place) => ({
+    const columns: GridColumn[] = visibleColumns(layout[tab].columns, hiddenOf(tab)).map((column, place) => ({
       id: column.id,
       width: place === 0 && narrow ? NARROW_FIRST : column.width ?? DEFAULT_WIDTH,
       numeric: column.kind === 'number',
@@ -615,7 +615,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const titles: Record<string, string> = {};
     const hints: Record<string, string> = {};
     const filterTitles: Record<string, string> = {};
-    for (const column of layout[next.tab]) {
+    for (const column of layout[next.tab].columns) {
       titles[column.id] = columnTitle(next.lang, column.id);
       hints[column.id] = columnHint(next.lang, column);
       filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });

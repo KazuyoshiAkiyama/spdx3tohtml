@@ -21,6 +21,7 @@ export const COLUMN_CONFIG_SCHEMA = {
       additionalProperties: false,
       required: ['columns'],
       properties: {
+        pinned: { type: 'boolean' },
         columns: { type: 'object', minProperties: 1, additionalProperties: { $ref: '#/$defs/settings' } },
       },
     },
@@ -30,8 +31,12 @@ export const COLUMN_CONFIG_SCHEMA = {
       properties: {
         level: { enum: [...COLUMN_LEVELS] },
         width: { type: 'number', exclusiveMinimum: 0 },
+        minWidth: { type: 'number', exclusiveMinimum: 0 },
+        maxWidth: { type: 'number', exclusiveMinimum: 0 },
         align: { enum: [...COLUMN_ALIGNS] },
         help: { type: 'string' },
+        monospace: { type: 'boolean' },
+        wrap: { type: 'boolean' },
       },
     },
   },

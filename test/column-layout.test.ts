@@ -90,8 +90,8 @@ const head = (root: Element, column: string): Element => {
 describe('the default column layout', () => {
   it('is the table of every tab before the layout became configurable', () => {
     for (const tab of GRID_TABS) {
-      assert.deepEqual(DEFAULT_LAYOUT[tab].map((column) => [column.id, column.kind, column.level, column.width]), FROZEN[tab].map((row) => [...row]), tab);
-      assert.ok(DEFAULT_LAYOUT[tab].every((column) => column.align === undefined && column.help === undefined), tab);
+      assert.deepEqual(DEFAULT_LAYOUT[tab].columns.map((column) => [column.id, column.kind, column.level, column.width]), FROZEN[tab].map((row) => [...row]), tab);
+      assert.ok(DEFAULT_LAYOUT[tab].columns.every((column) => column.align === undefined && column.help === undefined), tab);
     }
   });
 
@@ -125,7 +125,7 @@ describe('column names of a configuration file', () => {
 describe('resolving a configuration over the default', () => {
   it('replaces a mentioned tab as a whole and leaves every other tab as the default', () => {
     const layout = resolveLayout({ version: 1, tables: { files: { columns: { spdxId: {}, name: { level: 'required' } } } } });
-    assert.deepEqual(layout.files.map((column) => column.id), ['id', 'name']);
+    assert.deepEqual(layout.files.columns.map((column) => column.id), ['id', 'name']);
     for (const tab of GRID_TABS.filter((id) => id !== 'files')) assert.equal(layout[tab], DEFAULT_LAYOUT[tab], tab);
   });
 
@@ -134,7 +134,7 @@ describe('resolving a configuration over the default', () => {
       version: 1,
       tables: { packages: { columns: { packageVersion: { level: 'optional', width: 90, align: 'center', help: 'Release' }, name: {} } } },
     });
-    assert.deepEqual(layout.packages, [
+    assert.deepEqual(layout.packages.columns, [
       { id: 'version', kind: 'text', level: 'optional', width: 90, align: 'center', help: 'Release' },
       { id: 'name', kind: 'jump' },
     ]);
