@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
+import { nodeColor } from '../src/app/theme.ts';
 import { run } from '../src/cli/run.ts';
 import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';
@@ -125,6 +126,13 @@ describe('--theme', () => {
       for (const node of nodes) assert.ok(distance(node, v['--panel'] ?? '') >= 60, `${name}: ${node} is too near the stage`);
       assert.ok(distance(v['--graph-selected'] ?? '', v['--panel'] ?? '') >= 60, `${name}: the selection is too near the stage`);
       assert.ok(contrast(v['--graph-ink'] ?? '', v['--graph-halo'] ?? '') >= 4.5, `${name}: the label of a node`);
+    }
+  });
+
+  it('gives each family of node the color of the theme in the graph', () => {
+    for (const [family, color] of Object.entries(FAMILY_COLOR)) {
+      const view = { getComputedStyle: () => ({ getPropertyValue: (name: string) => (name === `--node-${family}` ? '#010203' : '') }) };
+      assert.equal(nodeColor({ defaultView: view, documentElement: {} } as unknown as Document, color), '#010203', `add ${family} to FAMILIES of src/app/theme.ts`);
     }
   });
 

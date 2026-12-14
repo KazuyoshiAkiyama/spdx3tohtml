@@ -7,6 +7,7 @@ import { mount, type PageParts } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
 import { readFileSync } from 'node:fs';
 import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
+import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 
 const ROOT = '/repo';
@@ -197,6 +198,14 @@ describe('the notices inside the generated page', () => {
       assert.ok(notices.data.some((credit) => credit.name.includes('SPDX 3.0.1 JSON Schema')));
     });
   }
+});
+
+describe('the credits of the color schemes', () => {
+  it('name the scheme of every theme, apart from the two of this project', () => {
+    const slug = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll(' ', '-');
+    const credited = parseNotices(noticesJson()).themes.map((theme) => slug(theme.scheme));
+    assert.deepEqual(THEME_NAMES.filter((name) => !credited.some((scheme) => name.startsWith(scheme))), ['default', 'ultramarine'], 'add the credit to THEME_CREDITS of src/notice/declared.ts');
+  });
 });
 
 const SOURCE = JSON.stringify({
