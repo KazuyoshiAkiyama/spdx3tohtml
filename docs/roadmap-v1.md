@@ -428,7 +428,7 @@ Out of scope:
 - Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
-**Status.** The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner is open until the job `measure` runs on GitHub. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
+**Status.** The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The job `measure` ran on GitHub for the first time on 2026-12-14, in the CI run 49421184093. Its numbers are not recorded yet, so the baseline on the CI runner is still open. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
 
 **What the baseline shows.** A document of 10,000 elements converts in 0.2 seconds, and its Packages table is usable after 0.6 seconds. The AGL image has 107,566 elements, which is more than this part covers. It converts in 2.3 seconds and is usable after 6.7 seconds. The same code differs by 8 to 22% between two sessions on one machine, so compare two versions in one session. A CPU profile puts most of the load time into the validation against the JSON Schema, and for the AGL image also into the index of the tables.
 
@@ -597,7 +597,7 @@ Release automation:
 33. Which change counts as "changed"? The points to decide are properties, relationships, and VEX statuses. **Decided on 2026-12-14:** a change of a property, an added or removed relationship, and a change of a VEX status. The creation information and the identity of the document do not count.
 34. Where does the page show the diff? Candidates are marks in the present tables, a new tab, and marks in the graph. **Decided on 2026-12-14:** marks in the present tables, with a filter. A removed element is a ghost row. There is no new tab.
 35. Can a diff page be edited and saved, and which of the two documents does a save write? **Decided on 2026-12-14:** no. A diff page is read-only.
-36. What are the numbers of the two time ceilings, and what margin over the baseline do they keep? **Decided on 2026-12-14:** the baseline on the CI runner comes first, and each ceiling is about twice its baseline, because the runner varies. The numbers are still missing, because the job `measure` has not run on GitHub yet.
+36. What are the numbers of the two time ceilings, and what margin over the baseline do they keep? **Decided on 2026-12-14:** the baseline on the CI runner comes first, and each ceiling is about twice its baseline, because the runner varies. The numbers are still missing, because the first CI run wrote its measurements only where a login is needed.
 37. Does a diff page of two 10,000-element documents have its own ceiling? **Decided on 2026-12-14:** yes, a looser one that is based on its own measurement.
 38. Which work runs on the home PC? The exit criteria take the baseline and the ceilings from the CI runner, and the owner did not say whether a measurement on the home PC counts. **Decided on 2026-12-14:** the reference measurements, such as the AGL image. The ceilings are judged on the CI runner. Both are recorded with the machine and the versions.
 

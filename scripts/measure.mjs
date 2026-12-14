@@ -173,3 +173,5 @@ try {
 const text = `${rows.join('\n')}\n`;
 if (values.record) appendFileSync(values.record, existsSync(values.record) ? text : `${HEADER.join('\t')}\n${text}`);
 process.stdout.write(`${HEADER.join('\t')}\n${text}`);
+// Without a login, GitHub serves only the annotations of a run, not its log or its artifacts.
+if (process.env.GITHUB_ACTIONS) console.log(`::notice title=measurements::${text.trimEnd().replaceAll('%', '%25').replaceAll('\n', '%0A')}`);

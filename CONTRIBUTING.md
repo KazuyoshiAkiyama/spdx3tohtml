@@ -138,7 +138,12 @@ node scripts/measure.mjs --runs 7 --record docs/measurements.tsv --diff /tmp/lar
 
 2. Commit the new rows. Do not delete an old row.
 
-CI measures the generated document, and a diff of its two editions, in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run.
+CI measures the generated document, and a diff of its two editions, in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run, which needs a login. The job also writes them as annotations, without the header row, and the public API serves these without a login. The first command gives the `id` of the job `measure`:
+
+```sh
+curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/actions/runs/<run>/jobs
+curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/check-runs/<id>/annotations
+```
 
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 
