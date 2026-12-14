@@ -9,7 +9,7 @@
 //   rows       from the navigation to the frame after the first rows of the Packages table are in the page
 //   usable     from the navigation to the answer to a click on the first row, sent as soon as the rows are on the screen
 //   heap       JavaScript memory of the page after a garbage collection, with the table open, without the storage of typed arrays
-//   graph      from the click on the Graph button to the first frame in which the graph has the place of a drawn node
+//   graph      from the click on the Graph button to the first painted frame after the graph has chosen its first labels
 //   renderer   the largest resident memory of the process of the page, with the graph included (Linux only)
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -58,7 +58,7 @@ function convert(input, output) {
 }
 
 function watchPage() {
-  const marks = { label: '' };
+  const marks = {};
   window.marks = marks;
   // A message that is sent in a frame arrives after the frame is painted.
   const afterPaint = (run) => requestAnimationFrame(() => {
@@ -66,7 +66,7 @@ function watchPage() {
     port1.onmessage = run;
     port2.postMessage(null);
   });
-  const painted = (name) => afterPaint(() => { marks[name] ??= performance.now(); });
+  const painted = (name) => afterPaint(() => { marks[name] = performance.now(); });
   const label = () => document.querySelector('[data-role="side-label"]')?.textContent ?? '';
   new MutationObserver(() => {
     if (!marks.seen && document.querySelector('.tabulator-row .tabulator-cell')) {
@@ -82,14 +82,14 @@ function watchPage() {
     if (!event.target.closest('[data-role="page-graph"]')) return;
     const start = event.timeStamp;
     const drawn = () => {
-      if (document.querySelector('#graph canvas') && document.querySelector('#graph').labelBoxes?.().length > 0) afterPaint(() => { marks.graph = performance.now() - start; });
+      if (document.querySelector('#graph')?.labelBoxes?.().length > 0) afterPaint(() => { marks.graph = performance.now() - start; });
       else requestAnimationFrame(drawn);
     };
     requestAnimationFrame(drawn);
   }, { capture: true });
 }
 
-const kibOf = (file, name) => Number(new RegExp(`^${name}:\\s+(\\d+) kB`, 'm').exec(readFileSync(file, 'utf8'))?.[1] ?? NaN);
+const kibOf = (file, name) => Number(new RegExp(`^${name}:\\s+(\\d+) kB`, 'm').exec(readFileSync(file, 'utf8'))?.[1]);
 
 async function open(html, packages) {
   const browser = await chromium.launch();
@@ -108,12 +108,12 @@ async function open(html, packages) {
     page.on('crash', () => note('the page crashed'));
     const reached = (mark) => Promise.race([failed, page.waitForFunction((name) => window.marks[name], mark)]);
     await page.addInitScript(watchPage);
-    await page.goto(pathToFileURL(html).href, { timeout: DEADLINE });
+    await page.goto(pathToFileURL(html).href);
     await reached('rows');
     await page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-type"]').click();
     await reached('usable');
     const shown = await page.locator('[data-role="tab"][data-tab="packages"]').textContent();
-    const counted = Number(shown?.replace(/\D/g, ''));
+    const counted = Number(shown.replace(/\D/g, ''));
     const removed = values.diff ? Number((await page.locator('[data-role="show-removed"]').textContent()).replace(/\D/g, '')) : 0;
     if (counted !== packages + removed) throw new Error(`the Packages tab says ${shown}, and the document has ${packages} packages and ${removed} removed ones`);
     const session = await page.context().newCDPSession(page);

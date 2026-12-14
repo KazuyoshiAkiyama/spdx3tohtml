@@ -1,6 +1,5 @@
 import { DocumentError, parseDocument } from '../model/document.ts';
 import { ConfigError, resolveLayout, type ColumnConfig } from '../config/columns.ts';
-import type { LicenseTexts } from '../model/license-texts.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import { attachSigma } from './graph.ts';
@@ -30,7 +29,7 @@ if (root) {
       parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
-      ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) as LicenseTexts } : {}),
+      ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(old ? { diff: { name: old.dataset['name'] ?? '', doc: parseDocument(old.textContent) } } : {}),
       lang,
       attachGraph: attachSigma,

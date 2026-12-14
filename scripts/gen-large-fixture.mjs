@@ -5,7 +5,7 @@ const target = Number(process.argv[3] ?? 10000);
 const out = process.argv[2];
 const edition = process.argv[4] ?? 'new';
 if (!out || !(target >= 100) || !['new', 'old'].includes(edition)) {
-  console.error('usage: node scripts/gen-large-fixture.mjs <output.json> [target-elements] [new | old]');
+  console.error('usage: node scripts/gen-large-fixture.mjs <output.json> [objects] [new | old]');
   process.exit(2);
 }
 

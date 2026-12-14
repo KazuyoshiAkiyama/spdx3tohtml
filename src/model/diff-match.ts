@@ -143,7 +143,7 @@ function incident(source: Source, edges: readonly Edge[]): ReadonlyMap<number, r
   }
   const addPropertyLinks = (value: Json | undefined, type: string, owner: string): void => {
     if (typeof value === 'string') {
-      if (source.byId.has(value)) add(value, { incoming: true, type, other: owner });
+      add(value, { incoming: true, type, other: owner });
     } else if (Array.isArray(value)) for (const item of value) addPropertyLinks(item, type, owner);
     else if (isObject(value)) for (const item of Object.values(value)) addPropertyLinks(item, type, owner);
   };
@@ -205,8 +205,8 @@ export function matchElements(before: Source, after: Source): Match {
   const match = new Map<number, number>();
   const basis = new Map<number, Basis>();
   const newIdOf = new Map<string, string>();
-  const newId = (id: string): string => newIdOf.get(id) ?? id;
-  const old = sideOf(before, newId);
+  const renamed = (id: string): string => newIdOf.get(id) ?? id;
+  const old = sideOf(before, renamed);
   const now = sideOf(after, (id) => id);
   const pair = (was: number, is: number, by: Basis): void => {
     match.set(was, is);
@@ -221,7 +221,10 @@ export function matchElements(before: Source, after: Source): Match {
   const pairBy = (by: Basis, keysOf: (obj: JsonObject) => readonly string[]): void => {
     const olds = groupBy(old.unpaired, (at) => keysOf(before.graph[at] ?? {}));
     const news = groupBy(now.unpaired, (at) => keysOf(after.graph[at] ?? {}));
-    let groups = [...olds].flatMap(([key, held]) => (news.has(key) ? [{ held, found: news.get(key) ?? [] }] : []));
+    let groups = [...olds].flatMap(([key, held]) => {
+      const found = news.get(key);
+      return found ? [{ held, found }] : [];
+    });
     const pairedAny = (pairGroup: (held: readonly number[], found: readonly number[]) => void): boolean => {
       const waiting = old.unpaired.size;
       const open = (group: (typeof groups)[number]): (typeof groups)[number] => ({ held: group.held.filter((at) => old.unpaired.has(at)), found: group.found.filter((at) => now.unpaired.has(at)) });
@@ -252,14 +255,15 @@ export function matchElements(before: Source, after: Source): Match {
       };
       const path = [enter(first, partner)];
       for (let here = path.at(-1); here; here = path.at(-1)) {
-        const was = here.waiting.pop();
+        const { waiting, found } = here;
+        const was = waiting.pop();
         if (was === undefined) {
           path.pop();
           continue;
         }
         if (!old.unpaired.has(was)) continue;
         const trait = whole(old, was);
-        const is = keysOf(before.graph[was] ?? {}).flatMap((key) => here?.found.get(key) ?? []).find((at) => now.unpaired.has(at) && whole(now, at) === trait);
+        const is = keysOf(before.graph[was] ?? {}).flatMap((key) => found.get(key) ?? []).find((at) => now.unpaired.has(at) && whole(now, at) === trait);
         if (is !== undefined) path.push(enter(was, is));
       }
     };
@@ -300,5 +304,5 @@ export function matchElements(before: Source, after: Source): Match {
   pairBy('name', nameKeys((obj) => str(obj, 'software_primaryPurpose')));
   pairBy('name', nameKeys(() => ''));
 
-  return { match, basis, removed: old.unpaired, added: now.unpaired, oldEdges: old.edges, newEdges: now.edges, canonBefore: canonOf(before, newId), canonAfter: canonOf(after, (id) => id) };
+  return { match, basis, removed: old.unpaired, added: now.unpaired, oldEdges: old.edges, newEdges: now.edges, canonBefore: canonOf(before, renamed), canonAfter: canonOf(after, (id) => id) };
 }

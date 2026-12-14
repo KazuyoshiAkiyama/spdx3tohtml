@@ -1,5 +1,3 @@
-// Writes src/cli/license-texts.json.br, the texts of every license of one release of the SPDX License List.
-// Usage: node scripts/gen-license-texts.mjs   (needs git and the network)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +7,7 @@ import { LICENSE_LIST } from '../src/notice/declared.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'spdx-licenses-'));
 try {
-  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args]);
   git('init', '-q');
   git('sparse-checkout', 'set', '--no-cone', '/json/details/');
   git('fetch', '-q', '--depth', '1', '--filter=blob:none', `${LICENSE_LIST.repository}.git`, LICENSE_LIST.commit);

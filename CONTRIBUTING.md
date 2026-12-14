@@ -31,7 +31,7 @@ The browser commands of this file need the setup of the [verify skill](.claude/s
 
 ## Get the source
 
-Clone only `main`, because the branch `gh-pages` holds the generated example pages, about 60 MB of HTML that no contribution needs.
+Clone only `main`, because the branch `gh-pages` holds the generated example pages, about 70 MB of HTML that no contribution needs.
 
 ```sh
 git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx3tohtml.git
