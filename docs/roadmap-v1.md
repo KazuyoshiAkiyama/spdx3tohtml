@@ -21,7 +21,7 @@ From 1.0, a minor or patch release does not break the items in the first table.
 
 | Promised | What the promise covers |
 | --- | --- |
-| The command line | The options, their defaults, and the exit codes that [docs/cli.md](cli.md) lists. |
+| The command line | The options, their defaults, and the exit codes that [docs/cli.md](cli.md) lists. The 18 theme names of `--theme` are included. A release can add a theme, and it does not remove or rename one. |
 | The meaning of saved JSON-LD | A document that the page saves means the same when spdx3tohtml or another SPDX 3 tool reads it again. |
 | SPDX 3.0.1 | The command reads SPDX 3.0.1 JSON-LD and the page validates against it. |
 | Node.js 22 or later | The command runs on Node.js 22 and on every later release line. |
@@ -33,7 +33,7 @@ From 1.0, a minor or patch release does not break the items in the first table.
 
 The generated HTML is a deliverable. A person edits the SBOM through the page and saves it. No person or tool is expected to edit or parse the HTML source, so its internals can change between versions.
 
-**Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it.
+**Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
 ## 0.6.0: customization of the tables
 
@@ -217,7 +217,7 @@ Risks:
 In scope:
 
 - A workflow that starts from a version tag, publishes to npm, and creates the GitHub release for the same commit.
-- A generated `CHANGELOG`. The repository has no changelog today.
+- A `CHANGELOG.md` that a person writes, and a script that drafts its entries from the git log.
 - A CI check of the dependencies for known vulnerabilities and for licenses. `.github/workflows/security-audit.yml` already runs `npm audit`. The license check is new and is compared with `THIRD-PARTY.md`.
 - A dry run of the whole workflow that publishes nothing.
 
@@ -462,11 +462,11 @@ The owner has not decided these points, except the ones that say "Decided". Each
 
 Compatibility promise:
 
-1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today.
+1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today. **Decided on 2026-12-14:** yes. A new theme is not a break. Removing or renaming one is a break.
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options?
 3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/meaning.ts` implements it.
-4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog.
-5. `docs/decisions.tsv` has five open rows: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0?
+4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
+5. `docs/decisions.tsv` has five open rows: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five.
 
 VEX:
 
@@ -494,9 +494,9 @@ Checks:
 
 Release automation:
 
-24. Which tool generates the changelog, and from which source?
-25. How does the workflow authenticate to npm?
-26. Which tool checks the licenses of the dependencies, and which licenses are accepted?
+24. Which tool generates the changelog, and from which source? **Decided on 2026-12-14:** no new tool. A person writes `CHANGELOG.md`, and `scripts/draft-changelog.mjs` drafts entries from the git log for the editor of the release.
+25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance.
+26. Which tool checks the licenses of the dependencies, and which licenses are accepted? **Decided on 2026-12-14:** a script, `scripts/check-licenses.mjs`, compares the licenses with `THIRD-PARTY.md`. The accepted licenses are fixed to the set of the present dependencies, and a new license fails CI. The decision names the MIT, Apache-2.0, BSD, and ISC families. The present dependencies also hold MPL-2.0 (`lightningcss`) and PSF-2.0 (`argparse`), and the owner has not confirmed these two.
 
 0.8.0:
 

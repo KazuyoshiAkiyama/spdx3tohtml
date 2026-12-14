@@ -1,4 +1,4 @@
-import { THEME_INTRO, THEME_OUTRO } from './declared.ts';
+import { ACCEPTED_LICENSES, THEME_INTRO, THEME_OUTRO } from './declared.ts';
 
 export type NoticeBasis =
   | { kind: 'bundled' }
@@ -153,6 +153,8 @@ export function renderThirdPartyMarkdown(notices: Notices, command: readonly Pac
     out.push('## Bundled in the command line tool', '', 'The command line tool, `dist/cli.js`, bundles these packages. The generated page does not.', '');
     for (const entry of command) out.push(...library(entry, 'The command line tool bundles this package.'));
   }
+  out.push('## Licenses of the dependencies', '', 'A package that this project installs, for the build and the tests too, has one of these licenses. `node scripts/check-licenses.mjs` fails on any other license.', '');
+  out.push(...ACCEPTED_LICENSES.map((license) => `- ${license}`), '');
   out.push('## Color themes', '', THEME_INTRO, '', '| Scheme | Author and copyright notice | License | Project |', '| --- | --- | --- | --- |');
   for (const theme of notices.themes) out.push(`| ${cell(theme.scheme)} | ${cell(theme.notice)} | ${cell(theme.license)} | <${theme.project}> |`);
   out.push('', THEME_OUTRO, '', '## Data', '', '| Data | Source | License |', '| --- | --- | --- |');

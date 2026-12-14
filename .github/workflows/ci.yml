@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 jobs:
   test:
@@ -15,6 +16,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Licenses of the dependencies
+        run: node scripts/check-licenses.mjs
       - run: npm run build
       - name: npm test, with the CLI contract table, the help snapshots, the reproducibility test and the size budget
         run: npm test

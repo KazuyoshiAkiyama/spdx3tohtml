@@ -17,7 +17,7 @@ function filesUnder(dir: string, extension: string): string[] {
 
 const CONTRIBUTING = 'CONTRIBUTING.md';
 const ROADMAP = 'docs/roadmap-v1.md';
-const USER_DOCS = ['README.md', CONTRIBUTING, 'THIRD-PARTY.md', ...filesUnder('docs', '.md')];
+const USER_DOCS = ['README.md', CONTRIBUTING, 'CHANGELOG.md', 'THIRD-PARTY.md', ...filesUnder('docs', '.md')];
 const VERIFY_SKILL = '.claude/skills/verify';
 const VERIFY_DOCS = filesUnder(VERIFY_SKILL, '.md');
 const FEATURES = join(VERIFY_SKILL, 'features');

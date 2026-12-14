@@ -8,6 +8,7 @@ import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
+import packageJson from '../package.json' with { type: 'json' };
 import { defaultConfigText, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText() };
@@ -49,7 +50,7 @@ describe('run', () => {
       cwd: tmpdir(),
       stdinIsTTY: true,
     }, assets), 0);
-    assert.equal(version.out(), '0.6.0\n');
+    assert.equal(version.out(), `${packageJson.version}\n`);
   });
 
   it('rejects a terminal stdin, extra files, unknown options, and a bad port', async () => {

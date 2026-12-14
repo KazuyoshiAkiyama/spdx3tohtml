@@ -4,6 +4,10 @@
   "description": "Turn SPDX 3 JSON-LD into one self-contained HTML file you can browse and edit",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KazuyoshiAkiyama/spdx3tohtml.git"
+  },
   "engines": {
     "node": ">=22"
   },

@@ -33,7 +33,7 @@ The browser commands of this file need the setup of the [verify skill](.claude/s
 
 The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.
 
-**Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it.
+**Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
 **Proof.** `test/cli-contract.test.ts` pins the options and the exit codes. `test/corpus.test.ts` and `test/edit-property.test.ts` compare the meaning of saved documents.
 
@@ -55,6 +55,8 @@ node scripts/shoot-themes.mjs
 ```
 
 **Proof.** `npm test` passes. `test/theme.test.ts` checks the contrast and the distance between the colors, and `test/notices.test.ts` checks the credit.
+
+The theme names are part of the [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10). Do not remove or rename a theme.
 
 ## Add support for an SPDX profile
 
@@ -90,6 +92,27 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 ```
 
 **Proof.** `test/corpus.test.ts` passes. It fails for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
+
+## Add or update a dependency
+
+1. Install the package, and commit `package-lock.json`.
+2. Run `node scripts/check-licenses.mjs`. If it names a license that is not accepted, choose another package or ask the owner. Only the owner extends `ACCEPTED_LICENSES` in `src/notice/declared.ts`.
+3. Run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`. The notices name the version of each bundled package, and `THIRD-PARTY.md` gets a newly accepted license.
+
+**Proof.** `node scripts/check-licenses.mjs` and `npm test` pass.
+
+## Release
+
+The [release workflow](.github/workflows/release.yml) starts from a pushed tag. It publishes to npm and creates the GitHub release only if the tag is `v<x.y.z>`, its commit is on `main`, and the owner approves the publish. Any other tag that starts with `v` is a dry run, which does the same checks and builds the same package without the last two jobs. The summary of the run shows the package contents and the release notes.
+
+1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to complete the entry **Unreleased** of `CHANGELOG.md`. Write for a user of the command, and name each break and each deprecation.
+2. Create a test branch. Run `npm version <x.y.z>-rc.1 --no-git-tag-version`, and name the entry `<x.y.z>-rc.1 - <yyyy-mm-dd>`.
+3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result.
+4. Tag the commit `v<x.y.z>-rc.1`, and push the branch and the tag. Read the summary of the run.
+5. Do steps 2 and 3 on `main` with `<x.y.z>`. Push `main`, wait for CI, and then push the tag `v<x.y.z>`.
+6. Read the summary of the run, and approve the environment `npm`. A publish to npm cannot be undone.
+
+**Proof.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
 
 ## Not doing
 

@@ -29,4 +29,6 @@ A theme sets the colors of the page, the table headings, the validation messages
 | `rose-pine-dawn` | Light | ![rose-pine-dawn](images/themes/rose-pine-dawn.png) |
 | `everforest` | Dark | ![everforest](images/themes/everforest.png) |
 
+The theme names are part of the [compatibility promise](roadmap-v1.md#the-compatibility-promise-of-10). A release can add a theme, and it does not remove or rename one.
+
 The sources and licenses of the color schemes are in [THIRD-PARTY.md](../THIRD-PARTY.md).

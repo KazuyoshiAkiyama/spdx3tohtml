@@ -482,6 +482,18 @@ The source of this package also holds these legal notices:
 /*! js-yaml 5.6.0 https://github.com/nodeca/js-yaml @license MIT */
 ```
 
+## Licenses of the dependencies
+
+A package that this project installs, for the build and the tests too, has one of these licenses. `node scripts/check-licenses.mjs` fails on any other license.
+
+- Apache-2.0
+- BSD-2-Clause
+- BSD-3-Clause
+- ISC
+- MIT
+- MPL-2.0
+- PSF-2.0
+
 ## Color themes
 
 A theme uses the published color values of its scheme. It contains no code, stylesheet, font, or image of these projects, and it is not an official port. Some colors are adjusted so that the text stays readable.

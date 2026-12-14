@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { repoPath } from './fixture.ts';
+
+const folders: string[] = [];
+after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
+
+function folderWith(files: Record<string, string>): string {
+  const folder = mkdtempSync(join(tmpdir(), 'release-'));
+  folders.push(folder);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+  return folder;
+}
+
+function script(name: string, cwd: string, ...args: string[]) {
+  return spawnSync(process.execPath, [repoPath(`scripts/${name}`), ...args], { cwd, encoding: 'utf8' });
+}
+
+describe('scripts/check-release.mjs', () => {
+  const CHANGELOG = '# Changelog\n\nIntro.\n\n## 1.2.3 - 2026-12-14\n\n### Added\n\n- A thing.\n\n## 1.2.2 - 2026-12-01\n\n- Older.\n';
+  const release = ({ version = '1.2.3', lock = version, changelog = CHANGELOG }: { version?: string; lock?: string; changelog?: string } = {}): string => folderWith({
+    'package.json': JSON.stringify({ version }),
+    'package-lock.json': JSON.stringify({ version: lock, packages: { '': { version: lock } } }),
+    'CHANGELOG.md': changelog,
+  });
+
+  it('prints the changelog entry of the version, and nothing of the entry before it', () => {
+    const { status, stdout } = script('check-release.mjs', release(), 'v1.2.3');
+    assert.deepEqual([status, stdout], [0, '### Added\n\n- A thing.\n']);
+  });
+
+  const FAILURES: [label: string, given: Parameters<typeof release>[0], tag: string[], message: RegExp][] = [
+    ['another tag', {}, ['v1.2.4'], /the tag is v1\.2\.4, and package\.json has the version 1\.2\.3/],
+    ['a tag without the v', {}, ['1.2.3'], /the tag is 1\.2\.3/],
+    ['another version in package.json', { version: '1.2.4' }, ['v1.2.3'], /the first entry of CHANGELOG\.md is 1\.2\.3/],
+    ['another version in package-lock.json', { lock: '1.2.2' }, ['v1.2.3'], /package-lock\.json has the version 1\.2\.2/],
+    ['another version in the changelog', { changelog: '## 1.2.2 - 2026-12-01\n\n- Older.\n' }, ['v1.2.3'], /the first entry of CHANGELOG\.md is 1\.2\.2/],
+    ['an entry that is still named Unreleased', { changelog: '## Unreleased\n\n- A thing.\n' }, ['v1.2.3'], /it must be "1\.2\.3 - <yyyy-mm-dd>"/],
+    ['an empty entry', { changelog: '## 1.2.3 - 2026-12-14\n\n## 1.2.2 - 2026-12-01\n\n- Older.\n' }, ['v1.2.3'], /the first entry of CHANGELOG\.md is empty/],
+    ['no tag', {}, [], /Usage/],
+  ];
+  for (const [label, given, tag, message] of FAILURES) {
+    it(`fails on ${label}, and prints no release notes`, () => {
+      const { status, stdout, stderr } = script('check-release.mjs', release(given), ...tag);
+      assert.deepEqual([status, stdout], [1, '']);
+      assert.match(stderr, message);
+    });
+  }
+});
+
+describe('scripts/check-licenses.mjs', () => {
+  const project = (added: object = {}, notices = readFileSync(repoPath('THIRD-PARTY.md'), 'utf8')): string => {
+    const lock = JSON.parse(readFileSync(repoPath('package-lock.json'), 'utf8'));
+    Object.assign(lock.packages, added);
+    return folderWith({
+      'THIRD-PARTY.md': notices,
+      'package-lock.json': JSON.stringify(lock),
+      'scripts/browser/package-lock.json': readFileSync(repoPath('scripts/browser/package-lock.json'), 'utf8'),
+    });
+  };
+
+  it('accepts the dependencies of this project', () => {
+    assert.equal(script('check-licenses.mjs', project()).status, 0);
+  });
+
+  for (const license of ['GPL-3.0-only', '(MIT OR GPL-3.0-only)', undefined]) {
+    it(`fails on a dependency with ${license ?? 'no license'}, and names only that one`, () => {
+      const { status, stderr } = script('check-licenses.mjs', project({ 'node_modules/vue/node_modules/@scope/new': { version: '1.0.0', license } }));
+      assert.equal(status, 1);
+      assert.deepEqual(stderr.match(/^\S*package-lock\.json: .+$/gm), [`package-lock.json: @scope/new 1.0.0: ${license ?? 'no license'}`]);
+    });
+  }
+
+  it('fails when THIRD-PARTY.md lists no license', () => {
+    assert.equal(script('check-licenses.mjs', project({}, '# Third-party notices\n')).status, 1);
+  });
+});
+
+describe('scripts/draft-changelog.mjs', () => {
+  it('sorts the commits since the last tag, marks a break, and keeps a subject of another form', () => {
+    const folder = folderWith({});
+    const git = (...args: string[]): void => {
+      const { status, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', ...args], { cwd: folder, encoding: 'utf8' });
+      assert.equal(status, 0, stderr);
+    };
+    const commit = (subject: string): void => git('commit', '-q', '--allow-empty', '-m', subject);
+    git('init', '-q');
+    commit('feat: before the tag');
+    git('tag', 'v1.0.0');
+    for (const subject of ['fix: a defect', 'feat(table): a column', 'feat!: an option is gone', 'docs: a page', 'Tidy up']) commit(subject);
+    const { status, stdout, stderr } = script('draft-changelog.mjs', folder);
+    assert.equal(status, 0, stderr);
+    assert.equal(
+      stdout.replace(/ \([0-9a-f]{7,}\)$/gm, ''),
+      '## <version> - <yyyy-mm-dd>\n\n### Breaking changes\n\n- an option is gone\n\n### Added\n\n- a column\n\n### Fixed\n\n- a defect\n\n### Not sorted\n\n- Tidy up\n',
+    );
+    assert.match(stderr, /leaves out: 1 docs/);
+  });
+});

@@ -23,6 +23,8 @@ export const COMMAND_NOT_BUNDLED: Readonly<Record<string, readonly string[]>> = 
   'js-yaml': ['argparse'],
 };
 
+export const ACCEPTED_LICENSES: readonly string[] = ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MIT', 'MPL-2.0', 'PSF-2.0'];
+
 export const THEME_INTRO =
   'A theme uses the published color values of its scheme. It contains no code, stylesheet, font, or image of these projects, and it is not an official port. Some colors are adjusted so that the text stays readable.';
 

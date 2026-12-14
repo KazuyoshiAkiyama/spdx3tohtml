@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
+import packageJson from '../package.json' with { type: 'json' };
 import { noticesJson } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
@@ -135,10 +136,10 @@ describe('saving an edited document', () => {
     const info = byId(graph, String(document['creationInfo']));
     assert.equal(info?.['created'], '2027-01-02T03:04:05Z');
     assert.equal(info?.['specVersion'], '3.0.1');
-    assert.match(String(info?.['comment']), /^Edited with spdx3tohtml \d+\.\d+\.\d+\. Original document: urn:doc$/);
+    assert.equal(info?.['comment'], `Edited with spdx3tohtml ${packageJson.version}. Original document: urn:doc`);
     const tools = (info?.['createdUsing'] as string[]).map((id) => byId(graph, id));
     assert.deepEqual(tools.map((tool) => tool?.['type']), ['Tool']);
-    assert.match(String(tools[0]?.['name']), /^spdx3tohtml \d+\.\d+\.\d+$/);
+    assert.equal(String(tools[0]?.['name']), `spdx3tohtml ${packageJson.version}`);
     assert.deepEqual((info?.['createdBy'] as string[]).map((id) => byId(graph, id)?.['type']), ['SoftwareAgent']);
     const pkg = byId(graph, 'urn:p');
     assert.equal(pkg?.['creationInfo'], '_:info');
