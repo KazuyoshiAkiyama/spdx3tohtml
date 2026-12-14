@@ -33,4 +33,6 @@ Only a small document whose license permits redistribution is committed. The AGL
 
 `node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Without them, `npm test` skips their tests. With the environment variable `CORPUS=all`, a missing document is a failure.
 
+Two documents are for measurements, and [scripts/measure-samples.json](../scripts/measure-samples.json) lists them. One is the Syft document of the table. The other is the SBOM of the AGL image `agl-ivi-demo-flutter`, snapshot `2026-12-13-b3952`, with 107,566 elements and no stated license. It is fetched and never committed.
+
 A revision changes only by a decision, because it changes what the tests prove. To change one, edit the URL, the SHA-256, and the expected result in the manifest.

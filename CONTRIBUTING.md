@@ -93,6 +93,27 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 
 **Proof.** `test/corpus.test.ts` passes. It fails for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
 
+## Measure large documents
+
+[docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top. Close other programs first, because they change the times.
+
+1. Run these commands. The second one writes the document of 10,000 elements, and the third one fetches the real documents.
+
+```sh
+npm run build
+node scripts/gen-large-fixture.mjs /tmp/large-10000.json 10000
+node scripts/fetch-samples.mjs scripts/measure-samples.json
+node scripts/measure.mjs --runs 7 --record docs/measurements.tsv /tmp/large-10000.json fixtures/external/syft/*.jsonld fixtures/external/agl/*.json
+```
+
+2. Commit the new rows. Do not delete an old row.
+
+CI measures the generated document in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run.
+
+The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
+
+**Proof.** `test/measurements.test.ts` checks the form of the rows, and `test/large-fixture.test.ts` checks the generated document.
+
 ## Add or update a dependency
 
 1. Install the package, and commit `package-lock.json`.

@@ -1,0 +1,20 @@
+{
+  "sources": [
+    {
+      "id": "agl-image",
+      "origin": "Automotive Grade Linux, image agl-ivi-demo-flutter, master snapshot 2026-12-13-b3952, qemux86-64. The server keeps a snapshot for about a week. After that, keep the file from an earlier fetch, or pin a newer snapshot and measure again",
+      "license": "NOASSERTION",
+      "samples": [
+        {"file":"fixtures/external/agl/agl-ivi-demo-flutter-qemux86-64-20261213034422.spdx.json","url":"https://download.automotivelinux.org/AGL/snapshots/master/2026-12-13-b3952/qemux86-64/deploy/images/qemux86-64/agl-ivi-demo-flutter-qemux86-64-20261213034422.spdx.json","sha256":"1330e5694e5abb31eeb51d4b3fefd8169a72d0a5d4c87640e53b5df06c9a0543"}
+      ]
+    },
+    {
+      "id": "syft",
+      "origin": "Syft 1.46.0, container image ubuntu:24.04, published in https://github.com/kartben/spdx3_viz",
+      "license": "CC0-1.0",
+      "samples": [
+        {"file":"fixtures/external/syft/ubuntu-24.04-linux-amd64.spdx3.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/docker/ubuntu-24.04-linux-amd64.spdx3.jsonld","sha256":"84d28fbc09c90efe53aafe8452a3b0af3ce58d2b3269fe676243afc751f3cd95"}
+      ]
+    }
+  ]
+}

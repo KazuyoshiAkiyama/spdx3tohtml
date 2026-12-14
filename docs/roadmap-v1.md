@@ -340,7 +340,38 @@ The owner added this part on 2026-12-14. A `software_downloadLocation` that is a
 
 ## 0.9.0: diff view and large SBOMs
 
-Large-SBOM support measures its baseline first. The diff view follows. The ceilings are set last, because the diff view adds code and data to the page.
+Large-SBOM support measures its baseline first. The diff view follows. The ceilings are set last, because the diff view adds code and data to the page. The owner added two smaller parts on 2026-12-14, the default columns and the license texts. They come before the ceilings for the same reason.
+
+### Default columns
+
+**Goal.** The default Packages table says each fact once.
+
+In scope:
+
+- The VEX column leaves the default columns, because the Vulnerabilities column shows the identifier and the status of each vulnerability. A column configuration can still place it as `vex`.
+
+Exit criteria:
+
+- The VEX column is absent by default, and present when a configuration names it.
+
+### License texts
+
+**Goal.** A reader sees the text of a listed license that the document only names.
+
+In scope:
+
+- When a license is one identifier of the SPDX License List and the document has no text for it, the page shows the text of the list. `--license-texts off` turns it off.
+- The page marks such a text with its source and the version of the list. Save JSON-LD does not write it.
+- The package holds the texts of one pinned version of the list, compressed, and a page embeds only the texts that it uses. The command does not use the network.
+
+Out of scope:
+
+- A text for a compound expression, a `LicenseRef`, or a license with an exception.
+
+Exit criteria:
+
+- Tests cover a filled text, its mark, a save without it, the off switch, and an expression that gets no text.
+- The size budget is measured again, and it counts the bundled texts.
 
 ### SBOM diff view
 
@@ -391,7 +422,11 @@ Out of scope:
 - Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
-**Prerequisite.** The work on this part needs a machine with more capacity than the present development machine. The owner chose their home PC. The agent that does the development work operates the home PC over Tailscale and SSH. The agent joins the tailnet and authenticates with an SSH key. The home PC must be awake, and the connection carries only TCP. The owner deferred the setup. The setup must be complete before the work on 0.9.0 starts.
+**Status.** The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner is open until the job `measure` runs on GitHub. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
+
+**What the baseline shows.** A document of 10,000 elements converts in 0.2 seconds, and its Packages table is usable after 0.6 seconds. The AGL image has 107,566 elements, which is more than this part covers. It converts in 2.3 seconds and is usable after 6.7 seconds. The same code differs by 8 to 22% between two sessions on one machine, so compare two versions in one session. A CPU profile puts most of the load time into the validation against the JSON Schema, and for the AGL image also into the index of the tables.
+
+**The home PC.** The owner chose their home PC for the reference measurements. The development environment has no connection to it, so the owner runs the same commands there.
 
 Exit criteria:
 
@@ -551,14 +586,14 @@ Release automation:
 
 0.9.0:
 
-31. How does the command take the second document of a diff? The option becomes part of the promised command line.
-32. Which rule decides that two elements of two documents are the same element? Candidates are the `spdxId`, the package URL, and the name with the version.
-33. Which change counts as "changed"? The points to decide are properties, relationships, and VEX statuses.
-34. Where does the page show the diff? Candidates are marks in the present tables, a new tab, and marks in the graph.
-35. Can a diff page be edited and saved, and which of the two documents does a save write?
-36. What are the numbers of the two time ceilings, and what margin over the baseline do they keep?
-37. Does a diff page of two 10,000-element documents have its own ceiling?
-38. Which work runs on the home PC? The exit criteria take the baseline and the ceilings from the CI runner, and the owner did not say whether a measurement on the home PC counts.
+31. How does the command take the second document of a diff? The option becomes part of the promised command line. **Decided on 2026-12-14:** the positional input is the new document, and `--diff <old-file>` gives the old one.
+32. Which rule decides that two elements of two documents are the same element? Candidates are the `spdxId`, the package URL, and the name with the version. **Decided on 2026-12-14:** in layers. The exact `spdxId` comes first, then the package URL without its version, and then the name. The page shows which of them matched. An element without a match is added or removed.
+33. Which change counts as "changed"? The points to decide are properties, relationships, and VEX statuses. **Decided on 2026-12-14:** a change of a property, an added or removed relationship, and a change of a VEX status. The creation information and the identity of the document do not count.
+34. Where does the page show the diff? Candidates are marks in the present tables, a new tab, and marks in the graph. **Decided on 2026-12-14:** marks in the present tables, with a filter. A removed element is a ghost row. There is no new tab.
+35. Can a diff page be edited and saved, and which of the two documents does a save write? **Decided on 2026-12-14:** no. A diff page is read-only.
+36. What are the numbers of the two time ceilings, and what margin over the baseline do they keep? **Decided on 2026-12-14:** the baseline on the CI runner comes first, and each ceiling is about twice its baseline, because the runner varies. The numbers are still missing, because the job `measure` has not run on GitHub yet.
+37. Does a diff page of two 10,000-element documents have its own ceiling? **Decided on 2026-12-14:** yes, a looser one that is based on its own measurement.
+38. Which work runs on the home PC? The exit criteria take the baseline and the ceilings from the CI runner, and the owner did not say whether a measurement on the home PC counts. **Decided on 2026-12-14:** the reference measurements, such as the AGL image. The ceilings are judged on the CI runner. Both are recorded with the machine and the versions.
 
 0.10.0:
 

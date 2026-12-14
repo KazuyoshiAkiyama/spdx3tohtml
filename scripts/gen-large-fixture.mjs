@@ -1,8 +1,9 @@
 import { writeFileSync } from 'node:fs';
 
-const target = Number(process.argv[3] ?? 60000);
+// The number of objects in @graph, relationships included.
+const target = Number(process.argv[3] ?? 10000);
 const out = process.argv[2];
-if (!out) {
+if (!out || !(target >= 100)) {
   console.error('usage: node scripts/gen-large-fixture.mjs <output.json> [target-elements]');
   process.exit(2);
 }
@@ -10,7 +11,6 @@ if (!out) {
 const B = 'https://example.org/spdx/large';
 const CI = '_:CreationInfo0';
 const filesPerPackage = 20;
-const packageCount = Math.max(10, Math.floor(target / (filesPerPackage + 4)));
 
 const graph = [];
 graph.push({
@@ -29,12 +29,14 @@ graph.push({ type: 'software_Sbom', spdxId: sbomId, creationInfo: CI, name: 'Lar
 graph.push({ type: 'SpdxDocument', spdxId: `${B}/document`, creationInfo: CI, name: 'Large synthetic document', profileConformance: ['core', 'software'], rootElement: [sbomId] });
 
 let rel = 0;
+const full = () => graph.length >= target;
 const relationship = (from, relationshipType, to) => {
+  if (full()) return;
   rel += 1;
   graph.push({ type: 'Relationship', spdxId: `${B}/relationship/${rel}`, creationInfo: CI, from, relationshipType, to: [to] });
 };
 
-for (let p = 0; p < packageCount; p += 1) {
+for (let p = 0; !full(); p += 1) {
   const pkgId = `${B}/package/pkg-${p}`;
   graph.push({
     type: 'software_Package', spdxId: pkgId, creationInfo: CI, name: `pkg-${p}`,
@@ -44,7 +46,7 @@ for (let p = 0; p < packageCount; p += 1) {
     software_copyrightText: 'Copyright (c) 2026 Example Generator Org',
     verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: String(p).padStart(64, '0') }],
   });
-  for (let f = 0; f < filesPerPackage; f += 1) {
+  for (let f = 0; f < filesPerPackage && !full(); f += 1) {
     const fileId = `${B}/file/pkg-${p}-file-${f}`;
     graph.push({
       type: 'software_File', spdxId: fileId, creationInfo: CI, name: `src/pkg-${p}/file-${f}.c`,
