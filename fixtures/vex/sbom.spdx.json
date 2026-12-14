@@ -1,0 +1,309 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:CreationInfo0",
+      "created": "2026-12-14T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/vex/agent/maintainer"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/vex/agent/maintainer",
+      "creationInfo": "_:CreationInfo0",
+      "name": "Example Maintainer"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/vex/document/vex",
+      "creationInfo": "_:CreationInfo0",
+      "name": "VEX example",
+      "profileConformance": [
+        "core",
+        "software",
+        "security"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/vex/sbom/firmware"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/vex/sbom/firmware",
+      "creationInfo": "_:CreationInfo0",
+      "name": "firmware SBOM",
+      "profileConformance": [
+        "core",
+        "software",
+        "security"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/vex/package/alpha",
+        "https://example.org/spdx/vex/package/beta",
+        "https://example.org/spdx/vex/package/gamma",
+        "https://example.org/spdx/vex/package/delta",
+        "https://example.org/spdx/vex/package/epsilon",
+        "https://example.org/spdx/vex/package/zeta",
+        "https://example.org/spdx/vex/package/eta",
+        "https://example.org/spdx/vex/package/theta"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/alpha",
+      "creationInfo": "_:CreationInfo0",
+      "name": "alpha",
+      "software_packageVersion": "1.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:npm/alpha@1.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/beta",
+      "creationInfo": "_:CreationInfo0",
+      "name": "beta",
+      "software_packageVersion": "2.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:maven/org.example/beta@2.0.0?type=jar#META-INF/MANIFEST.MF"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/gamma",
+      "creationInfo": "_:CreationInfo0",
+      "name": "gamma",
+      "software_packageVersion": "3.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:npm/%40scope/Gamma@3.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/delta",
+      "creationInfo": "_:CreationInfo0",
+      "name": "delta",
+      "software_packageVersion": "4.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:PyPI/Delta@4.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/epsilon",
+      "creationInfo": "_:CreationInfo0",
+      "name": "epsilon",
+      "software_packageVersion": "5.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:npm/epsilon@5.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/zeta",
+      "creationInfo": "_:CreationInfo0",
+      "name": "zeta",
+      "software_packageVersion": "6.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:npm/zeta@6.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/eta",
+      "creationInfo": "_:CreationInfo0",
+      "name": "eta",
+      "software_packageVersion": "7.0.0",
+      "software_packageUrl": "pkg:npm/eta@7.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/vex/package/theta",
+      "creationInfo": "_:CreationInfo0",
+      "name": "theta",
+      "software_packageVersion": "8.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cpe23",
+          "identifier": "cpe:2.3:a:example:theta:8.0.0:*:*:*:*:*:*:*"
+        }
+      ]
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/vex/vulnerability/CVE-2026-1001",
+      "creationInfo": "_:CreationInfo0",
+      "name": "CVE-2026-1001",
+      "summary": "Heap overflow in the parser"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/vex/vulnerability/CVE-2026-1002",
+      "creationInfo": "_:CreationInfo0",
+      "name": "CVE-2026-1002",
+      "summary": "Path traversal in the archive reader"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/vex/vulnerability/VULN-1003",
+      "creationInfo": "_:CreationInfo0",
+      "name": "VULN-1003",
+      "summary": "Prototype pollution, known by the CVE identifier too",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "cve",
+          "identifier": "CVE-2026-1003"
+        }
+      ]
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/vex/vulnerability/CVE-2026-1004",
+      "creationInfo": "_:CreationInfo0",
+      "name": "CVE-2026-1004",
+      "summary": "No statement and no package yet"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/vex/vulnerability/CVE-2026-1005",
+      "creationInfo": "_:CreationInfo0",
+      "name": "CVE-2026-1005",
+      "summary": "Associated with a package and assessed, never classified"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/root",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/sbom/firmware",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/vex/package/alpha",
+        "https://example.org/spdx/vex/package/beta",
+        "https://example.org/spdx/vex/package/gamma",
+        "https://example.org/spdx/vex/package/delta",
+        "https://example.org/spdx/vex/package/epsilon",
+        "https://example.org/spdx/vex/package/zeta",
+        "https://example.org/spdx/vex/package/eta",
+        "https://example.org/spdx/vex/package/theta"
+      ]
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/01",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/vulnerability/CVE-2026-1002",
+      "to": [
+        "https://example.org/spdx/vex/package/alpha"
+      ],
+      "security_publishedTime": "2026-12-01T00:00:00Z",
+      "relationshipType": "affects",
+      "security_statusNotes": "Reported by the SBOM author.",
+      "security_actionStatement": "Upgrade alpha to 1.1.0."
+    },
+    {
+      "type": "security_VexNotAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/02",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/vulnerability/CVE-2026-1001",
+      "to": [
+        "https://example.org/spdx/vex/package/beta"
+      ],
+      "security_publishedTime": "2026-12-01T00:00:00Z",
+      "relationshipType": "doesNotAffect",
+      "security_justificationType": "vulnerableCodeNotPresent",
+      "security_impactStatement": "The parser is not linked."
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/associated",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/package/epsilon",
+      "relationshipType": "hasAssociatedVulnerability",
+      "to": [
+        "https://example.org/spdx/vex/vulnerability/CVE-2026-1005"
+      ]
+    },
+    {
+      "type": "security_CvssV3VulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/03",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/vulnerability/CVE-2026-1005",
+      "to": [
+        "https://example.org/spdx/vex/package/epsilon"
+      ],
+      "security_publishedTime": "2026-12-01T00:00:00Z",
+      "relationshipType": "hasAssessmentFor",
+      "security_score": 7.5,
+      "security_severity": "high",
+      "security_vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+    },
+    {
+      "type": "security_EpssVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/04",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/vulnerability/CVE-2026-1005",
+      "to": [
+        "https://example.org/spdx/vex/package/epsilon"
+      ],
+      "security_publishedTime": "2026-12-01T00:00:00Z",
+      "relationshipType": "hasAssessmentFor",
+      "security_probability": 0.04,
+      "security_percentile": 0.87
+    },
+    {
+      "type": "security_SsvcVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/05",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/vulnerability/CVE-2026-1005",
+      "to": [
+        "https://example.org/spdx/vex/package/epsilon"
+      ],
+      "security_publishedTime": "2026-12-01T00:00:00Z",
+      "relationshipType": "hasAssessmentFor",
+      "security_decisionType": "attend"
+    },
+    {
+      "type": "security_ExploitCatalogVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/vex/relationship/06",
+      "creationInfo": "_:CreationInfo0",
+      "from": "https://example.org/spdx/vex/vulnerability/CVE-2026-1005",
+      "to": [
+        "https://example.org/spdx/vex/package/epsilon"
+      ],
+      "security_publishedTime": "2026-12-01T00:00:00Z",
+      "relationshipType": "hasAssessmentFor",
+      "security_catalogType": "kev",
+      "security_exploited": true,
+      "security_locator": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    }
+  ]
+}

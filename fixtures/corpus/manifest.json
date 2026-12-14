@@ -176,6 +176,9 @@
       "samples": [
         {"file":"fixtures/rich-sample.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/minimum-elements.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/vex/sbom.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/vex/vendor.openvex.json","about":"OpenVEX, not SPDX: --vex reads it","expect":{"exit":2}},
+        {"file":"fixtures/vex/distributor.openvex.json","about":"OpenVEX, not SPDX: --vex reads it","expect":{"exit":2}},
         {"file":"fixtures/zephyr-shape.spdx.json","expect":{"exit":0,"schema":1,"model":0}},
         {"file":"fixtures/incomplete-sample.spdx.json","expect":{"exit":0,"schema":15,"model":7}},
         {"file":"fixtures/corpus/synthetic/cycles.json","expect":{"exit":0,"schema":0,"model":0}},

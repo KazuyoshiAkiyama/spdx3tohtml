@@ -1,0 +1,41 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://example.org/vex/vendor",
+  "author": "Example Vendor",
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": { "name": "CVE-2026-1001" },
+      "products": [
+        { "identifiers": { "purl": "pkg:npm/alpha@1.0.0" } },
+        { "identifiers": { "purl": "pkg:npm/epsilon@5.0.1" } }
+      ],
+      "status": "affected",
+      "action_statement": "Upgrade alpha to 1.1.0."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-1002" },
+      "products": [{ "identifiers": { "purl": "pkg:npm/alpha@1.0.0" } }],
+      "status": "fixed",
+      "status_notes": "The vendor build carries the patch."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-1002" },
+      "products": [
+        { "identifiers": { "purl": "pkg:maven/org.example/beta@2.0.0" } },
+        { "identifiers": { "purl": "pkg:npm/zeta" } }
+      ],
+      "status": "under_investigation"
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-1003" },
+      "products": [
+        { "@id": "pkg:npm/@scope/gamma@3.0.0" },
+        { "identifiers": { "cpe23": "cpe:2.3:a:example:theta:8.0.0:*:*:*:*:*:*:*" } }
+      ],
+      "status": "not_affected",
+      "justification": "component_not_present"
+    }
+  ]
+}

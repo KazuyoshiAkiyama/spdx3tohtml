@@ -1,0 +1,237 @@
+import { isKindOf, primaryType } from './classify.ts';
+import { elementId, endpoints, type SpdxDocument } from './document.ts';
+import { documentIndex } from './index.ts';
+import { isJsonObject, type JsonObject } from './json.ts';
+
+export const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
+
+export type VexStatus = (typeof VEX_STATUSES)[number];
+
+export interface VexProduct {
+  label: string;
+  purls: readonly string[];
+}
+
+export interface VexStatement {
+  source: string;
+  vulnerability: string;
+  status: VexStatus;
+  products: readonly VexProduct[];
+  justification: string;
+  details: readonly string[];
+}
+
+export const NO_VEX: readonly VexStatement[] = [];
+
+export function purlKey(purl: string): string | null {
+  const path = /^pkg:\/*([^#?]*)/i.exec(purl)?.[1];
+  const at = path?.lastIndexOf('@') ?? -1;
+  if (path === undefined || at < 0) return null;
+  try {
+    const [type, ...rest] = path.slice(0, at).split('/').filter((part) => part !== '').map((part) => encodeURIComponent(decodeURIComponent(part).toLowerCase()));
+    const version = decodeURIComponent(path.slice(at + 1));
+    if (type === undefined || rest.length === 0 || version === '') return null;
+    return `pkg:${[type, ...rest].join('/')}@${version}`;
+  } catch {
+    return null;
+  }
+}
+
+export interface Claim {
+  source: string | null;
+  status: VexStatus;
+  justification: string;
+  details: readonly string[];
+}
+
+export type Product = { kind: 'element'; index: number } | { kind: 'outside'; id: string } | { kind: 'unmatched'; label: string };
+
+export interface Finding {
+  key: string;
+  vulnerability: string;
+  element: number | null;
+  product: Product | null;
+  claims: readonly Claim[];
+  assessments: readonly string[];
+}
+
+export interface VexFacts {
+  findings: readonly Finding[];
+  badges: ReadonlyMap<number, readonly { status: VexStatus; count: number }[]>;
+}
+
+const VEX_CLASSES: Readonly<Record<string, VexStatus>> = {
+  security_VexAffectedVulnAssessmentRelationship: 'affected',
+  security_VexUnderInvestigationVulnAssessmentRelationship: 'under_investigation',
+  security_VexFixedVulnAssessmentRelationship: 'fixed',
+  security_VexNotAffectedVulnAssessmentRelationship: 'not_affected',
+};
+
+const ASSESSMENTS: Readonly<Record<string, (obj: JsonObject) => string>> = {
+  security_CvssV2VulnAssessmentRelationship: (obj) => said('CVSS v2', obj['security_score'], obj['security_severity']),
+  security_CvssV3VulnAssessmentRelationship: (obj) => said('CVSS v3', obj['security_score'], obj['security_severity']),
+  security_CvssV4VulnAssessmentRelationship: (obj) => said('CVSS v4', obj['security_score'], obj['security_severity']),
+  security_EpssVulnAssessmentRelationship: (obj) => said('EPSS', obj['security_probability'], obj['security_percentile'] === undefined ? undefined : `percentile ${String(obj['security_percentile'])}`),
+  security_SsvcVulnAssessmentRelationship: (obj) => said('SSVC', obj['security_decisionType']),
+  security_ExploitCatalogVulnAssessmentRelationship: (obj) => said('Exploit catalog', obj['security_catalogType'], obj['security_exploited'] === undefined ? undefined : obj['security_exploited'] ? 'exploited' : 'not exploited'),
+};
+
+function said(...parts: unknown[]): string {
+  return parts.filter((part) => typeof part === 'string' || typeof part === 'number').join(' ');
+}
+
+function str(obj: JsonObject, key: string): string {
+  const value = obj[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function identifiers(obj: JsonObject, type: string): string[] {
+  const value = obj['externalIdentifier'];
+  return (Array.isArray(value) ? value : []).flatMap((item) => (isJsonObject(item) && str(item, 'externalIdentifierType') === type && str(item, 'identifier') !== '' ? [str(item, 'identifier')] : []));
+}
+
+const CVE = /^CVE-\d{4}-\d{4,}$/;
+
+function productKey(product: Product, unlabelled: number): string {
+  if (product.kind === 'element') return `e${product.index}`;
+  if (product.kind === 'outside') return `o${product.id}`;
+  return product.label === '' ? `n${unlabelled}` : `u${purlKey(product.label) ?? product.label}`;
+}
+
+const factsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], VexFacts>>();
+
+export function vexFacts(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX): VexFacts {
+  const byStatements = factsByRoot.get(doc.root) ?? new WeakMap<readonly VexStatement[], VexFacts>();
+  factsByRoot.set(doc.root, byStatements);
+  const known = byStatements.get(statements);
+  if (known) return known;
+  const built = deriveFacts(doc, statements);
+  byStatements.set(statements, built);
+  return built;
+}
+
+interface Pair {
+  element: number | null;
+  product: Product | null;
+  claims: Claim[];
+  assessments: string[];
+}
+
+interface Slot {
+  label: string;
+  elements: number[];
+  pairs: Map<string, Pair>;
+}
+
+function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): VexFacts {
+  const { graph, byId, relationships } = documentIndex(doc);
+  const packages = new Map<string, number[]>();
+  const slots: Slot[] = [];
+  const slotOfName = new Map<string, Slot>();
+  const slotOfCve = new Map<string, Slot>();
+  const slotOfElement = new Map<number, Slot>();
+  const labels = new Map<number, string>();
+  const slotOutside = new Map<string, Slot>();
+  const addSlot = (label: string): Slot => {
+    const slot: Slot = { label, elements: [], pairs: new Map() };
+    slots.push(slot);
+    return slot;
+  };
+  graph.forEach((obj, at) => {
+    const type = primaryType(obj);
+    if (isKindOf(type, 'software_Package')) {
+      for (const key of identifiers(obj, 'packageUrl').map(purlKey)) {
+        if (key === null) continue;
+        const held = packages.get(key) ?? [];
+        if (!held.includes(at)) packages.set(key, [...held, at]);
+      }
+    }
+    if (!isKindOf(type, 'security_Vulnerability')) return;
+    const names = [str(obj, 'name'), ...identifiers(obj, 'cve')].filter((name) => name !== '');
+    const cves = names.filter((name) => CVE.test(name));
+    const label = names[0] ?? elementId(obj) ?? '';
+    labels.set(at, label);
+    const slot = cves.map((cve) => slotOfCve.get(cve)).find((held) => held !== undefined) ?? addSlot(label);
+    slot.elements.push(at);
+    slotOfElement.set(at, slot);
+    for (const cve of cves) if (!slotOfCve.has(cve)) slotOfCve.set(cve, slot);
+    for (const name of names) if (!slotOfName.has(name)) slotOfName.set(name, slot);
+  });
+
+  const pairOf = (slot: Slot, product: Product, element = slot.elements[0] ?? null): Pair => {
+    const key = productKey(product, slot.pairs.size);
+    const held = slot.pairs.get(key) ?? { element, product, claims: [], assessments: [] };
+    slot.pairs.set(key, held);
+    return held;
+  };
+  const pairAt = (id: string, product: Product): Pair | undefined => {
+    const at = byId.get(id)?.[0];
+    const slot = at === undefined ? slotOutside.get(id) ?? addSlot(id) : slotOfElement.get(at);
+    if (at === undefined && slot) slotOutside.set(id, slot);
+    return slot && pairOf(slot, product, at);
+  };
+  const productOf = (id: string): Product => {
+    const at = byId.get(id)?.[0];
+    return at === undefined ? { kind: 'outside', id } : { kind: 'element', index: at };
+  };
+
+  for (const at of relationships) {
+    const obj = graph[at];
+    if (!obj) continue;
+    const { from, to } = endpoints(obj);
+    if (obj['relationshipType'] === 'hasAssociatedVulnerability') {
+      for (const id of to) for (const owner of from) pairAt(id, productOf(owner));
+      continue;
+    }
+    const type = primaryType(obj);
+    if (!isKindOf(type, 'security_VulnAssessmentRelationship')) continue;
+    const status = Object.entries(VEX_CLASSES).find(([name]) => isKindOf(type, name))?.[1];
+    const assess = Object.entries(ASSESSMENTS).find(([name]) => isKindOf(type, name))?.[1];
+    if (status === undefined && assess === undefined) continue;
+    const spdx: Claim | null = status === undefined ? null : {
+      source: null,
+      status,
+      justification: str(obj, 'security_justificationType'),
+      details: ['security_statusNotes', 'security_impactStatement', 'security_actionStatement'].map((key) => str(obj, key)).filter((line) => line !== ''),
+    };
+    for (const id of from) {
+      for (const target of to) {
+        const held = pairAt(id, productOf(target));
+        if (spdx) held?.claims.push(spdx);
+        if (assess) held?.assessments.push(assess(obj));
+      }
+    }
+  }
+
+  for (const statement of statements) {
+    let slot = slotOfName.get(statement.vulnerability);
+    if (!slot) {
+      slot = addSlot(statement.vulnerability);
+      slotOfName.set(statement.vulnerability, slot);
+    }
+    const made: Claim = { source: statement.source, status: statement.status, justification: statement.justification, details: statement.details };
+    for (const product of statement.products) {
+      const matched = [...new Set(product.purls.flatMap((purl) => packages.get(purlKey(purl) ?? '') ?? []))];
+      if (matched.length === 0) pairOf(slot, { kind: 'unmatched', label: product.label }).claims.push(made);
+      for (const index of matched) pairOf(slot, { kind: 'element', index }).claims.push(made);
+    }
+  }
+
+  const findings: Finding[] = [];
+  const tally = new Map<number, Map<VexStatus, number>>();
+  for (const slot of slots) {
+    const pairs = [...slot.pairs.values()];
+    const paired = new Set(pairs.map((pair) => pair.element));
+    const alone = slot.elements.filter((element) => !paired.has(element)).map((element): Pair => ({ element, product: null, claims: [], assessments: [] }));
+    for (const { element, product, claims, assessments } of [...pairs, ...alone]) {
+      findings.push({ key: String(findings.length), vulnerability: labels.get(element ?? -1) ?? slot.label, element, product, claims, assessments });
+      const last = claims.at(-1);
+      if (product?.kind !== 'element' || !last) continue;
+      const held = tally.get(product.index) ?? new Map<VexStatus, number>();
+      held.set(last.status, (held.get(last.status) ?? 0) + 1);
+      tally.set(product.index, held);
+    }
+  }
+  const badges = new Map([...tally].map(([index, held]) => [index, VEX_STATUSES.flatMap((status) => (held.has(status) ? [{ status, count: held.get(status) ?? 0 }] : []))]));
+  return { findings, badges };
+}

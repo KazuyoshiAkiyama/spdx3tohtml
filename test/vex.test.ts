@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseOpenVex } from '../src/cli/openvex.ts';
+import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { documentIndex } from '../src/model/index.ts';
+import { NO_VEX, purlKey, vexFacts, type Finding, type VexStatement } from '../src/model/vex.ts';
+import { fixture } from './fixture.ts';
+
+const doc = parseDocument(fixture('vex/sbom.spdx.json'));
+const vendor = parseOpenVex(fixture('vex/vendor.openvex.json'), 'vendor.openvex.json');
+const distributor = parseOpenVex(fixture('vex/distributor.openvex.json'), 'distributor.openvex.json');
+
+function nameOf(index: number, of: SpdxDocument = doc): string {
+  const name = documentIndex(of).graph[index]?.['name'];
+  return typeof name === 'string' ? name : String(name);
+}
+
+function describeFinding(finding: Finding, of: SpdxDocument = doc): string {
+  const { product } = finding;
+  const where = product === null ? 'no product' : product.kind === 'element' ? nameOf(product.index, of) : product.kind === 'outside' ? `outside ${product.id}` : `unmatched ${product.label}`;
+  const claims = finding.claims.map((claim) => `${claim.status} ${claim.source ?? 'SPDX'}`).join(', ');
+  return `${finding.vulnerability} | ${where} | ${claims}${finding.assessments.length === 0 ? '' : ` | ${finding.assessments.join('; ')}`}`;
+}
+
+function table(statements = [...vendor, ...distributor]): string[] {
+  return vexFacts(doc, statements).findings.map((finding) => describeFinding(finding));
+}
+
+describe('purlKey', () => {
+  const same: [string, string][] = [
+    ['pkg:PyPI/Delta@4.0.0', 'pkg:pypi/delta@4.0.0'],
+    ['PKG:npm/alpha@1.0.0', 'pkg:npm/alpha@1.0.0'],
+    ['pkg://npm/alpha@1.0.0', 'pkg:npm/alpha@1.0.0'],
+    ['pkg:maven/org.example/beta@2.0.0?type=jar&classifier=sources#META-INF/MANIFEST.MF', 'pkg:maven/org.example/beta@2.0.0'],
+    ['pkg:npm/%40Scope/Gamma@3.0.0', 'pkg:npm/@scope/gamma@3.0.0'],
+    ['pkg:npm/x@1.0.0%2Bbuild', 'pkg:npm/x@1.0.0+build'],
+  ];
+  for (const [one, other] of same) {
+    it(`matches ${one} and ${other}`, () => {
+      assert.notEqual(purlKey(one), null);
+      assert.equal(purlKey(one), purlKey(other));
+    });
+  }
+
+  const different: [string, string][] = [
+    ['pkg:generic/x@1.0.0-RC1', 'pkg:generic/x@1.0.0-rc1'],
+    ['pkg:generic/a%2Fb@1', 'pkg:generic/a/b@1'],
+    ['pkg:npm/alpha@1.0.0', 'pkg:npm/alpha@1.0.1'],
+    ['pkg:npm/alpha@1.0.0', 'pkg:pypi/alpha@1.0.0'],
+    ['pkg:npm/@scope/gamma@3.0.0', 'pkg:npm/gamma@3.0.0'],
+  ];
+  for (const [one, other] of different) {
+    it(`tells ${one} from ${other}`, () => assert.notEqual(purlKey(one), purlKey(other)));
+  }
+
+  const none = ['', 'https://example.org/alpha@1.0.0', 'cpe:2.3:a:example:theta:8.0.0:*:*:*:*:*:*:*', 'pkg:npm/zeta', 'pkg:npm/@scope/gamma', 'pkg:npm/alpha@', 'pkg:npm@1.0.0', 'pkg:@1.0.0', 'pkg:npm/%zz@1.0.0', 'pkg:npm/alpha@%E0%A4%A'];
+  for (const purl of none) {
+    it(`reads ${JSON.stringify(purl)} as no package URL with a version`, () => assert.equal(purlKey(purl), null));
+  }
+});
+
+describe('the findings of the VEX fixtures', () => {
+  it('group the claims by vulnerability and package, in the order that the files and the document give', () => {
+    assert.deepEqual(table(), [
+      'CVE-2026-1001 | beta | not_affected SPDX',
+      'CVE-2026-1001 | alpha | affected vendor.openvex.json, not_affected distributor.openvex.json',
+      'CVE-2026-1001 | unmatched pkg:npm/epsilon@5.0.1 | affected vendor.openvex.json',
+      'CVE-2026-1001 | unmatched pkg:npm/eta@7.0.0 | not_affected distributor.openvex.json',
+      'CVE-2026-1002 | alpha | affected SPDX, fixed vendor.openvex.json',
+      'CVE-2026-1002 | beta | under_investigation vendor.openvex.json',
+      'CVE-2026-1002 | unmatched pkg:npm/zeta | under_investigation vendor.openvex.json',
+      'VULN-1003 | gamma | not_affected vendor.openvex.json',
+      'VULN-1003 | unmatched  | not_affected vendor.openvex.json',
+      'VULN-1003 | delta | affected distributor.openvex.json',
+      'CVE-2026-1004 | no product | ',
+      'CVE-2026-1005 | epsilon |  | CVSS v3 7.5 high; EPSS 0.04 percentile 0.87; SSVC attend; Exploit catalog kev exploited',
+      'CVE-2026-2001 | alpha | under_investigation distributor.openvex.json',
+    ]);
+  });
+
+  it('let the later file win, so that the other order of the files gives the other status', () => {
+    const swapped = table([...distributor, ...vendor]);
+    assert.ok(swapped.includes('CVE-2026-1001 | alpha | not_affected distributor.openvex.json, affected vendor.openvex.json'));
+  });
+
+  it('put every OpenVEX claim after the claims of the document', () => {
+    const [pair] = vexFacts(doc, [...vendor, ...distributor]).findings.filter((finding) => finding.vulnerability === 'CVE-2026-1002' && finding.product?.kind === 'element' && nameOf(finding.product.index) === 'alpha');
+    assert.deepEqual(pair?.claims.map((claim) => [claim.source, claim.status, claim.justification, claim.details]), [
+      [null, 'affected', '', ['Reported by the SBOM author.', 'Upgrade alpha to 1.1.0.']],
+      ['vendor.openvex.json', 'fixed', '', ['The vendor build carries the patch.']],
+    ]);
+  });
+
+  it('take the justification and the details from a statement of the document', () => {
+    const found = vexFacts(doc, NO_VEX).findings.find((finding) => finding.vulnerability === 'CVE-2026-1001');
+    assert.deepEqual(found?.claims.map((claim) => [claim.justification, claim.details]), [['vulnerableCodeNotPresent', ['The parser is not linked.']]]);
+  });
+
+  it('keep what the document says when there is no OpenVEX file', () => {
+    assert.deepEqual(vexFacts(doc, NO_VEX).findings.map((finding) => describeFinding(finding)), [
+      'CVE-2026-1001 | beta | not_affected SPDX',
+      'CVE-2026-1002 | alpha | affected SPDX',
+      'VULN-1003 | no product | ',
+      'CVE-2026-1004 | no product | ',
+      'CVE-2026-1005 | epsilon |  | CVSS v3 7.5 high; EPSS 0.04 percentile 0.87; SSVC attend; Exploit catalog kev exploited',
+    ]);
+  });
+
+  it('join a statement to a vulnerability by its name or by its cve identifier, and name an unknown one by the statement', () => {
+    const found = vexFacts(doc, [...vendor, ...distributor]).findings;
+    const element = (name: string): number | null | undefined => found.find((finding) => finding.vulnerability === name)?.element;
+    assert.equal(nameOf(element('VULN-1003') ?? -1), 'VULN-1003');
+    assert.equal(found.filter((finding) => finding.vulnerability === 'VULN-1003').length, 3);
+    assert.equal(element('CVE-2026-2001'), null);
+  });
+
+  it('give each finding its own key', () => {
+    const keys = vexFacts(doc, [...vendor, ...distributor]).findings.map((finding) => finding.key);
+    assert.equal(new Set(keys).size, keys.length);
+  });
+
+  it('count the status of the last claim for each package, most severe first', () => {
+    const { badges } = vexFacts(doc, [...vendor, ...distributor]);
+    const byName = Object.fromEntries([...badges].map(([index, list]) => [nameOf(index), list]));
+    assert.deepEqual(byName, {
+      alpha: [{ status: 'under_investigation', count: 1 }, { status: 'fixed', count: 1 }, { status: 'not_affected', count: 1 }],
+      beta: [{ status: 'under_investigation', count: 1 }, { status: 'not_affected', count: 1 }],
+      gamma: [{ status: 'not_affected', count: 1 }],
+      delta: [{ status: 'affected', count: 1 }],
+    });
+  });
+
+  it('count a package once for each finding, and give no badge to a package without a claim', () => {
+    const { badges } = vexFacts(doc, NO_VEX);
+    assert.deepEqual([...badges].map(([index, list]) => [nameOf(index), list]), [
+      ['beta', [{ status: 'not_affected', count: 1 }]],
+      ['alpha', [{ status: 'affected', count: 1 }]],
+    ]);
+  });
+});
+
+describe('the match of a product to a package', () => {
+  const read = (graph: object[], statements = NO_VEX): string[] => {
+    const held = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
+    return vexFacts(held, statements).findings.map((finding) => describeFinding(finding, held));
+  };
+
+  it('names an element outside the document, and does not call it unmatched', () => {
+    assert.deepEqual(read([
+      { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'V-1' },
+      { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v', relationshipType: 'fixedIn', to: ['urn:elsewhere'] },
+    ]), ['V-1 | outside urn:elsewhere | fixed SPDX']);
+  });
+
+  it('names a vulnerability by its spdxId when it has no name and no cve identifier', () => {
+    assert.deepEqual(read([{ type: 'security_Vulnerability', spdxId: 'urn:v' }]), ['urn:v | no product | ']);
+  });
+
+  it('joins the vulnerabilities of the document that have the same CVE identifier, so that the last claim wins over each of them', () => {
+    const graph = [
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/p@1' }] },
+      { type: 'security_Vulnerability', spdxId: 'urn:v1', name: 'CVE-2026-0001' },
+      { type: 'security_Vulnerability', spdxId: 'urn:v2', name: 'VULN-2', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }] },
+      { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v2', relationshipType: 'affects', to: ['urn:p'] },
+    ];
+    const product = { label: 'pkg:npm/p@1', purls: ['pkg:npm/p@1'] };
+    assert.deepEqual(read(graph, [{ source: 's', vulnerability: 'CVE-2026-0001', status: 'not_affected', products: [product], justification: '', details: [] }]), ['VULN-2 | p | affected SPDX, not_affected s', 'CVE-2026-0001 | no product | ']);
+  });
+
+  it('gives each vulnerability of the document a finding of its own, joined or not', () => {
+    const held = parseDocument(JSON.stringify({ '@context': 'c', '@graph': [
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      ...['urn:v1', 'urn:v2', 'urn:v3'].map((spdxId) => ({ type: 'security_Vulnerability', spdxId, name: 'CVE-2026-0001' })),
+      { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v2', relationshipType: 'fixedIn', to: ['urn:p'] },
+    ] }));
+    assert.deepEqual(vexFacts(held).findings.map((finding) => [finding.element, finding.claims.length]), [[2, 1], [1, 0], [3, 0]]);
+  });
+
+  it('keeps vulnerabilities with the same name and different CVE identifiers apart, so that neither claim hides the other', () => {
+    const vulnerability = (spdxId: string, cve: string) => ({ type: 'security_Vulnerability', spdxId, name: 'Buffer overflow', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: cve }] });
+    assert.deepEqual(read([
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      vulnerability('urn:v1', 'CVE-2026-0001'),
+      vulnerability('urn:v2', 'CVE-2026-0002'),
+      { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:r1', from: 'urn:v1', relationshipType: 'affects', to: ['urn:p'] },
+      { type: 'security_VexNotAffectedVulnAssessmentRelationship', spdxId: 'urn:r2', from: 'urn:v2', relationshipType: 'doesNotAffect', to: ['urn:p'] },
+    ]), ['Buffer overflow | p | affected SPDX', 'Buffer overflow | p | not_affected SPDX']);
+  });
+
+  it('joins two spellings of a package URL that matches no package', () => {
+    const statement = { vulnerability: 'V-1', justification: '', details: [] };
+    const product = (purl: string) => [{ label: purl, purls: [purl] }];
+    assert.deepEqual(read([], [{ ...statement, source: 'a', status: 'affected', products: product('pkg:npm/nu@9') }, { ...statement, source: 'b', status: 'fixed', products: product('pkg:NPM/nu@9?arch=x') }]), ['V-1 | unmatched pkg:npm/nu@9 | affected a, fixed b']);
+  });
+
+  it('keeps a statement of the document about a vulnerability that the document does not hold', () => {
+    assert.deepEqual(read([
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:elsewhere', relationshipType: 'affects', to: ['urn:p'] },
+    ]), ['urn:elsewhere | p | affected SPDX']);
+  });
+
+  it('gives each product without a label a finding of its own, so that two of them never conflict', () => {
+    const unnamed = { label: '', purls: [] };
+    const statement = { source: 's', vulnerability: 'V-1', justification: '', details: [] };
+    assert.deepEqual(read([], [{ ...statement, status: 'fixed', products: [unnamed] }, { ...statement, status: 'affected', products: [unnamed] }]), ['V-1 | unmatched  | fixed s', 'V-1 | unmatched  | affected s']);
+  });
+
+  it('matches a package of a dataset, which is a kind of package, and no other kind of element', () => {
+    const purl = [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/d@1' }];
+    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', status: 'fixed', products: [{ label: 'pkg:npm/d@1', purls: ['pkg:npm/d@1'] }], justification: '', details: [] }];
+    const of = (type: string): string[] => read([{ type, spdxId: 'urn:d', name: 'd', externalIdentifier: purl }], statements);
+    assert.deepEqual(of('dataset_DatasetPackage'), ['V-1 | d | fixed s']);
+    assert.deepEqual(of('software_File'), ['V-1 | unmatched pkg:npm/d@1 | fixed s']);
+  });
+
+  it('matches a statement with no product to nothing, and labels it with the empty string', () => {
+    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', status: 'fixed', products: [{ label: '', purls: [] }], justification: '', details: [] }];
+    assert.deepEqual(vexFacts(doc, statements).findings.filter((finding) => finding.product?.kind === 'unmatched').map((finding) => describeFinding(finding)), ['V-1 | unmatched  | fixed s']);
+  });
+});

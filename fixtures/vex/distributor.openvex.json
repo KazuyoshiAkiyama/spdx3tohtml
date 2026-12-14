@@ -1,0 +1,29 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://example.org/vex/distributor",
+  "author": "Example Distributor",
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": { "name": "CVE-2026-1001" },
+      "products": [
+        { "identifiers": { "purl": "pkg:npm/alpha@1.0.0" } },
+        { "identifiers": { "purl": "pkg:npm/eta@7.0.0" } }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path"
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-1003" },
+      "products": [{ "identifiers": { "purl": "pkg:pypi/delta@4.0.0" } }],
+      "status": "affected",
+      "action_statement": "Apply the distributor patch 4.0.0-1."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-2001" },
+      "products": [{ "identifiers": { "purl": "pkg:npm/alpha@1.0.0" } }],
+      "status": "under_investigation"
+    }
+  ]
+}
