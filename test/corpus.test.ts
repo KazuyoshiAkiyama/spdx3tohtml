@@ -15,8 +15,7 @@ import { assertSameMeaning } from './meaning.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
-// Committed before the rule that a committed sample states its license.
-const COMMITTED_WITHOUT_LICENSE = ['agl'];
+const COMMITTED_BEFORE_LICENSE_RULE = ['agl'];
 
 function recordProblems(sources: readonly Source[]): string[] {
   const problems: string[] = [];
@@ -34,7 +33,7 @@ function recordProblems(sources: readonly Source[]): string[] {
       }
       if (!sample.sha256) problems.push(`${sample.file} has a url and no sha256`);
       if (source.revision && !sample.url.includes(source.revision)) problems.push(`${sample.file} has a url without the revision ${source.revision}`);
-      if (!isFetched(sample) && source.license === 'NOASSERTION' && !COMMITTED_WITHOUT_LICENSE.includes(source.id)) {
+      if (!isFetched(sample) && source.license === 'NOASSERTION' && !COMMITTED_BEFORE_LICENSE_RULE.includes(source.id)) {
         problems.push(`${sample.file} is committed and its source ${source.id} states no license`);
       }
     }
@@ -52,8 +51,7 @@ function sha(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-// A fetched sample that is missing is a skip, unless CORPUS=all says that the files were fetched.
-function present(sample: Sample, t: TestContext): boolean {
+function presentOrSkip(sample: Sample, t: TestContext): boolean {
   if (existsSync(repoPath(sample.file))) return true;
   if (process.env['CORPUS'] === 'all') assert.fail(`${sample.file} is missing and CORPUS=all. Run: node scripts/fetch-samples.mjs`);
   t.skip(`${sample.file} is not fetched. Run: node scripts/fetch-samples.mjs`);
@@ -81,15 +79,14 @@ describe('the records of the corpus', () => {
     assert.deepEqual(recordProblems(sources({ samples: [sample('fixtures/a.json', { url: undefined })] })), ['fixtures/a.json has no url and does not belong to the source spdx3tohtml']);
   });
 
-  it('name every file under fixtures/corpus and every JSON file directly in fixtures', () => {
+  it('name every file under fixtures, apart from the fetched ones', () => {
     const named = new Set(SAMPLES.map((sample) => sample.file));
-    const onDisk = [...filesUnder('fixtures/corpus'), ...readdirSync(repoPath('fixtures')).filter((name) => name.endsWith('.json')).map((name) => `fixtures/${name}`)];
-    assert.deepEqual(onDisk.filter((file) => !named.has(file)), []);
+    assert.deepEqual(filesUnder('fixtures').filter((file) => !named.has(file) && !file.startsWith('fixtures/external/')), []);
   });
 
   for (const sample of SAMPLES.filter((item) => item.url !== undefined)) {
     it(`match the sha256 of ${sample.file}`, (t) => {
-      if (!present(sample, t)) return;
+      if (!presentOrSkip(sample, t)) return;
       assert.equal(sha(readFileSync(repoPath(sample.file))), sample.sha256);
     });
   }
@@ -106,12 +103,12 @@ describe('the documents of the corpus', () => {
     const run = spawnSync(process.execPath, [CLI, repoPath(sample.file), '--lang', 'en', '-o', out], { encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS });
     return { code: run.status, stderr: run.stderr, out };
   };
-  // What the page reads at start: the text of the script with the id spdx-data.
   const embedded = (sample: Sample, index: number): string => {
     let text = generated.get(sample.file);
     if (text === undefined) {
       const run = generate(sample, index);
       assert.equal(run.code, 0, run.stderr);
+      assert.doesNotMatch(run.stderr, /cannot be carried exactly|invalid UTF-8/);
       const found = /<script [^>]*id="spdx-data"[^>]*>([\s\S]*?)<\/script>/.exec(readFileSync(run.out, 'utf8'));
       assert.ok(found?.[1]);
       text = found[1];
@@ -164,7 +161,7 @@ describe('the documents of the corpus', () => {
     const expected = sample.expect;
     describe(sample.file, () => {
       it('ends as the manifest says', (t) => {
-        if (!present(sample, t)) return;
+        if (!presentOrSkip(sample, t)) return;
         if (expected.exit === 2) {
           const run = generate(sample, index);
           assert.equal(run.code, 2);
@@ -180,7 +177,7 @@ describe('the documents of the corpus', () => {
       if (expected.exit !== 0) return;
 
       it('comes up in the table and in the graph without a console error or warning', (t) => {
-        if (!present(sample, t)) return;
+        if (!presentOrSkip(sample, t)) return;
         const text = embedded(sample, index);
         const seen: unknown[][] = [];
         const { error, warn } = console;
@@ -207,7 +204,7 @@ describe('the documents of the corpus', () => {
       });
 
       it('is saved as JSON-LD with the same meaning, again after it is read again', async (t) => {
-        if (!present(sample, t)) return;
+        if (!presentOrSkip(sample, t)) return;
         const read = sampleText(sample);
         const first = await saveJson(embedded(sample, index));
         assertSameMeaning(first, read);
@@ -251,6 +248,10 @@ describe('the meaning of a document', () => {
     const twins = (a: string, b: string): string => JSON.stringify({ '@graph': [{ spdxId: 'urn:x', name: a }, { spdxId: 'urn:x', name: b }] });
     assertSameMeaning(twins('p', 'q'), twins('q', 'p'));
     assert.throws(() => assertSameMeaning(twins('p', 'r'), twins('p', 'q')), /does not mean the same/);
+  });
+
+  it('sees a number too large for JSON that became null', () => {
+    assert.throws(() => assertSameMeaning('{"@graph":[{"a":null}]}', '{"@graph":[{"a":1e400}]}'), /does not mean the same/);
   });
 
   it('counts an own __proto__ key', () => {

@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { TODO_IRI } from '../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../src/model/classify.ts';
 import { checkModelConformance } from '../src/model/conformance.ts';
-import { elementId, graphOf, parseDocument, refIds, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
+import { elementId, graphOf, parseDocument, refIds, serializeDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, deleteImpact, removeElement, setProperty } from '../src/model/edit.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { REFERENCE_KEYS } from '../src/model/schema-facts.generated.ts';
@@ -11,7 +11,7 @@ import { stampEdited } from '../src/model/stamp.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { isFetched, isValid, SAMPLES, sampleText, type Sample } from './corpus.ts';
 import { fixture } from './fixture.ts';
-import { countOf, EDITS, makeRandom, nextEdit } from './random-edits.ts';
+import { countOf, EDITS, makeRandom, nextEdit, type Applied } from './random-edits.ts';
 
 const SEEDS = Array.from({ length: Number(process.env['EDIT_SEEDS'] ?? 8) }, (_, at) => at + 1);
 const STEPS = 20;
@@ -22,7 +22,7 @@ const SPECIFICATION_TERM = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\//;
 const STAMPED = /spdx3tohtml(?:CreationInfo|-agent|-tool)/;
 const EDITED = /\.edited(?:-\d+)?$/;
 const LISTS = ['element', 'rootElement', 'from', 'to'];
-const OWN_LISTS = ['import', 'profileConformance', 'creationInfo'];
+const GROWING = ['import', 'profileConformance'];
 const REFERENCES = new Set(REFERENCE_KEYS);
 
 function walk(value: Json, visit: (key: string, item: Json) => void): void {
@@ -52,54 +52,60 @@ function unresolved(doc: SpdxDocument): Set<string> {
   return new Set(used.filter(([, id]) => !defined.has(id) && !SPECIFICATION_TERM.test(id) && !id.startsWith(TODO_IRI)).map(([key, id]) => `${key} -> ${id}`));
 }
 
-function ownedBy(doc: SpdxDocument): Map<string, JsonObject[]> {
+function byIdentifier(doc: SpdxDocument, norm: (id: string) => string): Map<string, JsonObject[]> {
   const found = new Map<string, JsonObject[]>();
   for (const obj of graphOf(doc)) {
-    const id = elementId(obj);
-    if (id !== undefined) found.set(id, [...(found.get(id) ?? []), obj]);
+    const id = norm(elementId(obj) ?? 'no identifier');
+    found.set(id, [...(found.get(id) ?? []), obj]);
   }
   return found;
-}
-
-interface Check {
-  base: SpdxDocument;
-  before: SpdxDocument;
-  after: SpdxDocument;
-  touched: ReadonlySet<string>;
-  gone: boolean;
 }
 
 function conformanceLines(doc: SpdxDocument, norm: (id: string) => string): Map<string, string> {
   return new Map(checkModelConformance(doc).map((line) => [`${norm(line.id ?? '')} ${line.key}`, norm(line.id ?? '')]));
 }
 
-export function problems({ base, before, after, touched, gone }: Check): string[] {
+interface Check {
+  base: SpdxDocument;
+  // The document that the edit should give, apart from what a delete takes with it and what the SpdxDocument gains.
+  expected: SpdxDocument;
+  after: SpdxDocument;
+  touched: ReadonlySet<string>;
+  by: 'edit' | 'delete' | 'save';
+}
+
+const same = (id: string): string => id;
+
+function canonical(value: Json, norm: (id: string) => string, key = ''): string {
+  if (typeof value === 'string') return JSON.stringify(key === 'spdxId' || key === '@id' || REFERENCES.has(key) ? norm(value) : value);
+  if (Array.isArray(value)) return `[${value.map((item) => canonical(item, norm, key)).join()}]`;
+  if (typeof value !== 'object' || value === null) return String(value);
+  return `{${Object.entries(value).map(([name, item]) => `${JSON.stringify(name)}:${canonical(item, norm, name)}`).sort().join()}}`;
+}
+
+function problems({ base, expected, after, touched, by }: Check): string[] {
   const out = validateDocument(after).map((issue) => `invalid: ${issue.instancePath} ${issue.message}`);
   const allowed = unresolved(base);
   for (const ref of unresolved(after)) if (!allowed.has(ref)) out.push(`unresolved reference: ${ref}`);
 
-  const renamable = new Set([...touched, ...graphOf(base).flatMap((obj) => (['SpdxDocument', 'software_Sbom'].some((cls) => isKindOf(primaryType(obj), cls)) ? [elementId(obj) ?? ''] : []))]);
-  const norm = (id: string): string => {
+  // A save renames the SpdxDocument and each software_Sbom, and nothing else.
+  const renamable = new Set(graphOf(expected).flatMap((obj) => (['SpdxDocument', 'software_Sbom'].some((cls) => isKindOf(primaryType(obj), cls)) ? [elementId(obj) ?? ''] : [])));
+  const norm = by !== 'save' ? same : (id: string): string => {
     const stem = id.replace(EDITED, '');
     return stem !== id && renamable.has(stem) ? stem : id;
   };
-  const meaning = (obj: JsonObject, skip: readonly string[]): string =>
-    JSON.stringify(Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key))), (_key, value: unknown) => {
-      if (typeof value === 'string') return norm(value);
-      return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1))) : value;
-    });
-  const normalized = (doc: SpdxDocument): Map<string, JsonObject[]> => new Map([...ownedBy(doc)].map(([id, objs]) => [norm(id), objs]));
-  const was = normalized(before);
-  const now = normalized(after);
+  const was = byIdentifier(expected, same);
+  const now = byIdentifier(after, norm);
+
+  for (const id of now.keys()) if (!was.has(id) && !(by === 'save' ? STAMPED.test(id) : touched.has(id))) out.push(`appeared: ${id}`);
 
   const vanished = [...was.keys()].filter((id) => !now.has(id));
-  for (const id of now.keys()) if (!was.has(id) && !touched.has(id) && !STAMPED.test(id)) out.push(`appeared: ${id}`);
-
-  const lost = new Set(touched);
+  // An identifier that a second object shares is still there after a delete of the first.
+  const lost = new Set(by === 'delete' ? [...touched].filter((id) => !was.has(id)) : []);
   const dependent = (obj: JsonObject): boolean =>
-    [obj['from'], obj['to']].some((end) => refIds(end).length > 0 && refIds(end).every((id) => lost.has(norm(id)))) ||
-    Object.entries(obj).some(([key, value]) => !LISTS.includes(key) && strings(value).some((text) => lost.has(norm(text))));
-  for (let more = gone; more; ) {
+    [obj['from'], obj['to']].some((end) => refIds(end).length > 0 && refIds(end).every((id) => lost.has(id))) ||
+    Object.entries(obj).some(([key, value]) => !LISTS.includes(key) && strings(value).some((text) => lost.has(text)));
+  for (let more = by === 'delete'; more; ) {
     more = false;
     for (const id of vanished) {
       if (!lost.has(id) && (was.get(id) ?? []).some(dependent)) {
@@ -110,70 +116,89 @@ export function problems({ base, before, after, touched, gone }: Check): string[
   }
   for (const id of vanished) if (!lost.has(id)) out.push(`vanished: ${id}`);
 
+  const inBase = byIdentifier(base, same);
   for (const [id, all] of was) {
     const next = now.get(id);
-    if (!next || touched.has(id)) continue;
-    const objs = gone && next.length < all.length ? all.filter((obj) => !dependent(obj)) : all;
+    if (!next) continue;
+    const objs = by === 'delete' && next.length < all.length ? all.filter((obj) => !dependent(obj)) : all;
     if (next.length !== objs.length) out.push(`${id}: ${objs.length} objects became ${next.length}`);
     objs.forEach((old, at) => {
       const current = next[at];
       if (!current) return;
       const isDocument = isKindOf(primaryType(old), 'SpdxDocument');
-      const skip = [...LISTS, ...(isDocument ? OWN_LISTS : [])];
-      if (meaning(old, skip) !== meaning(current, skip)) out.push(`changed: ${id}`);
-      const known = new Set(LISTS.flatMap((key) => refIds(old[key]).map(norm)));
+      const restamped = by === 'save' && (isDocument || !inBase.has(id)) && renamable.size > 0;
+      const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(restamped ? ['creationInfo'] : [])];
+      const rest = (obj: JsonObject): JsonObject => Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key)));
+      if (canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
       for (const key of LISTS) {
-        const listed = new Set(refIds(current[key]).map(norm));
-        for (const item of listed) if (!known.has(item) && !(isDocument && !was.has(item))) out.push(`${id}: ${key} gained ${item}`);
-        for (const item of refIds(old[key]).map(norm)) if (!listed.has(item) && now.has(item)) out.push(`${id}: ${key} lost ${item}, which is still there`);
+        const kept = refIds(old[key]).filter((item) => !lost.has(item));
+        const listed = refIds(current[key]).map(norm);
+        const own = isDocument && key === 'element' ? listed.filter((item) => was.has(item) || kept.includes(item)) : listed;
+        const rerooted = by === 'delete' && key === 'rootElement' && kept.length === 0 && refIds(old[key]).length > 0 && own.every((item) => refIds(current['element']).includes(item));
+        if (own.join('\n') !== kept.join('\n') && !rerooted) out.push(`${id}: ${key} is ${own.join(' ')} and not ${kept.join(' ')}`);
       }
       if (!isDocument) return;
-      for (const key of ['import', 'profileConformance']) {
-        const kept = new Set((Array.isArray(current[key]) ? current[key] : []).map((item) => JSON.stringify(item)));
-        for (const item of Array.isArray(old[key]) ? old[key] : []) if (!kept.has(JSON.stringify(item))) out.push(`${id}: ${key} lost ${JSON.stringify(item)}`);
+      for (const key of GROWING) {
+        const held = new Set([current[key] ?? []].flat().map((item) => canonical(item, same)));
+        for (const item of [old[key] ?? []].flat()) if (!held.has(canonical(item, same))) out.push(`${id}: ${key} lost ${JSON.stringify(item)}`);
       }
     });
   }
 
-  const lines = conformanceLines(before, norm);
+  const onlyDocuments = (obj: JsonObject): boolean => refIds(obj['element']).every((member) => isKindOf(primaryType(now.get(norm(member))?.[0] ?? {}), 'SpdxDocument'));
   // The page asks for a root only when a delete takes the last one and a member can replace it.
-  // It does not ask when every member is an SpdxDocument, or when a collection without a root gains a member.
-  const unasked = (id: string): boolean => (was.get(id) ?? []).every((obj) => refIds(obj['rootElement']).length === 0) || (now.get(id) ?? []).every((obj) => refIds(obj['element']).every((member) => isKindOf(primaryType(now.get(norm(member))?.[0] ?? {}), 'SpdxDocument')));
-  for (const [line, id] of conformanceLines(after, norm)) if (!lines.has(line) && !touched.has(id) && !(line.endsWith(' rootElement') && unasked(id))) out.push(`model conformance: ${line}`);
+  const hadNoRoot = (id: string): boolean => (was.get(id) ?? []).every((obj) => refIds(obj['rootElement']).length === 0);
+  const hasNoCandidate = (id: string): boolean => (now.get(id) ?? []).every(onlyDocuments);
+  const lines = conformanceLines(expected, same);
+  for (const [line, id] of conformanceLines(after, norm)) {
+    if (!lines.has(line) && !touched.has(id) && !(line.endsWith(' rootElement') && (hadNoRoot(id) || hasNoCandidate(id)))) out.push(`model conformance: ${line}`);
+  }
   return out.slice(0, 10);
 }
 
-function runCase(sample: Sample, seed: number): { log: string[]; text: string; found: string[] } {
+function expectedOf(doc: SpdxDocument, { set, removed }: Pick<Applied, 'set' | 'removed'>): SpdxDocument {
+  return withGraph(doc, graphOf(doc).flatMap((obj, at) => {
+    if (at === removed) return [];
+    if (at !== set?.at) return [obj];
+    const { [set.key]: _former, ...rest } = obj;
+    return [set.value === undefined ? rest : { ...rest, [set.key]: set.value }];
+  }));
+}
+
+function runCase(sample: Sample, seed: number): { log: string[]; names: string[]; text: string; found: string[] } {
   const base = parseDocument(sampleText(sample));
   const random = makeRandom(seed);
   const log: string[] = [];
-  const everything = new Set<string>();
+  const names: string[] = [];
   const found: string[] = [];
   let doc = base;
   for (let step = 0; step < STEPS && found.length === 0; step += 1) {
     const edit = nextEdit(doc, random);
     if (!edit) break;
-    APPLIED.set(edit.name, (APPLIED.get(edit.name) ?? 0) + 1);
-    log.push(`${step + 1}. ${edit.name} ${edit.applied.touched.join(' ')}`);
-    edit.applied.touched.forEach((id) => everything.add(id));
-    found.push(...problems({ base, before: doc, after: edit.applied.document, touched: new Set(edit.applied.touched), gone: edit.name === 'delete' }));
-    doc = edit.applied.document;
+    const { document, touched, set } = edit.applied;
+    names.push(edit.name);
+    log.push(`${step + 1}. ${edit.name} ${touched.join(' ')}${set ? ` ${set.key} = ${JSON.stringify(set.value)}` : ''}`);
+    found.push(...problems({ base, expected: expectedOf(doc, edit.applied), after: document, touched: new Set(touched), by: edit.name === 'delete' ? 'delete' : 'edit' }));
+    doc = document;
   }
   const stamp = stampEdited(base, doc, { now: SAVED_AT, version: '1.0.0' });
   const text = serializeDocument(stamp?.document ?? doc);
-  if (found.length === 0) found.push(...problems({ base, before: base, after: parseDocument(text), touched: everything, gone: true }).map((line) => `after save: ${line}`));
-  return { log, text, found };
+  if (found.length === 0) found.push(...problems({ base, expected: doc, after: parseDocument(text), touched: new Set(), by: 'save' }).map((line) => `after save: ${line}`));
+  return { log, names, text, found };
 }
 
-const APPLIED = new Map<string, number>();
 const USED = SAMPLES.filter((sample) => isValid(sample) && !isFetched(sample) && countOf(parseDocument(sampleText(sample)), 'CreationInfo') > 0);
+
+it('edit property: there are seeds and samples to run', () => {
+  assert.ok(SEEDS.length > 0 && USED.length > 0);
+});
 
 for (const sample of USED) {
   for (const seed of SEEDS) {
     const name = `edit property: ${sample.file} seed ${seed}`;
     it(name, () => {
       const { log, found } = runCase(sample, seed);
-      const again = `node --import ./test/register-vue.mjs --test --test-name-pattern='^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$' test/edit-property.test.ts`;
+      const again = `EDIT_SEEDS=${seed} node --import ./test/register-vue.mjs --test --test-name-pattern='^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$' test/edit-property.test.ts`;
       assert.deepEqual(found, [], `\n${found.join('\n')}\nedits:\n${log.join('\n')}\nrun again: ${again}\n`);
     });
   }
@@ -187,7 +212,8 @@ it('edit property: one seed gives one saved text, and two seeds give two', () =>
 });
 
 it('edit property: every row of EDITS is applied', () => {
-  for (const name of Object.keys(EDITS)) assert.ok((APPLIED.get(name) ?? 0) > 0, `The row ${name} was never applied`);
+  const used = new Set(Array.from({ length: 8 }, (_, at) => runCase(FIRST, at + 1).names).flat());
+  assert.deepEqual(Object.keys(EDITS).filter((name) => !used.has(name)), []);
 });
 
 function control(): { base: SpdxDocument; index: number } {
@@ -202,22 +228,23 @@ it('edit property control: removing a referenced element is an unresolved refere
   const index = graphOf(base).findIndex((obj) => elementId(obj) === relationship?.['from']);
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
   const after = removeElement(base, index);
-  assert.ok(problems({ base, before: base, after, touched: new Set([id]), gone: true }).some((line) => line.startsWith('unresolved reference')));
+  assert.ok(problems({ base, expected: expectedOf(base, { removed: index }), after, touched: new Set([id]), by: 'delete' }).some((line) => line.startsWith('unresolved reference')));
 });
 
-it('edit property control: an edit to an element that is not in touched is a change', () => {
+it('edit property control: a value that the edit did not write is a change', () => {
   const { base, index } = control();
   const after = setProperty(base, index, 'name', 'Renamed');
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
-  assert.deepEqual(problems({ base, before: base, after, touched: new Set([id]), gone: false }), []);
-  assert.deepEqual(problems({ base, before: base, after, touched: new Set(), gone: false }), [`changed: ${id}`]);
+  const expected = expectedOf(base, { set: { at: index, key: 'name', value: 'Renamed' } });
+  assert.deepEqual(problems({ base, expected, after, touched: new Set([id]), by: 'edit' }), []);
+  assert.deepEqual(problems({ base, expected: base, after, touched: new Set([id]), by: 'edit' }), [`changed: ${id}`]);
 });
 
 it('edit property control: a value of the wrong type is a validation issue', () => {
   const { base, index } = control();
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
   const after = setProperty(base, index, 'name', 42);
-  assert.ok(problems({ base, before: base, after, touched: new Set([id]), gone: false }).some((line) => line.startsWith('invalid')));
+  assert.ok(problems({ base, expected: base, after, touched: new Set([id]), by: 'edit' }).some((line) => line.startsWith('invalid')));
 });
 
 it('edit property: an element created in a document without a CreationInfo is valid', { todo: 'createElement finds no CreationInfo to name, and the schema requires one' }, () => {
@@ -229,4 +256,13 @@ it('edit property: a delete of the SpdxDocument names the references that its im
   const mapped = setProperty(base, graphOf(base).findIndex((obj) => obj['type'] === 'software_Package'), 'suppliedBy', 'https://example.org/outside');
   const at = graphOf(mapped).findIndex((obj) => obj['type'] === 'SpdxDocument');
   assert.ok(deleteImpact(mapped, at).properties > 0);
+});
+
+it('edit property: a save renames references to the SpdxDocument and leaves equal text in other properties alone', { todo: 'stampEdited renames every string that equals the identifier' }, () => {
+  const id = 'https://example.org/sbom.json';
+  const read = parseDocument(fixture('corpus/synthetic/unusual-values.json').replaceAll('urn:corpus:doc', id));
+  const at = graphOf(read).findIndex((obj) => obj['spdxId'] === 'urn:corpus:a');
+  const doc = setProperty(read, at, 'comment', id);
+  const saved = stampEdited(read, doc, { now: SAVED_AT, version: '1.0.0' })?.document ?? doc;
+  assert.equal(graphOf(saved)[at]?.['comment'], id);
 });

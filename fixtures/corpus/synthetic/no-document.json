@@ -1,0 +1,65 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:info",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:corpus:ann"
+      ]
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:corpus:ann",
+      "creationInfo": "_:info",
+      "name": "Ann"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:a",
+      "creationInfo": "_:info",
+      "name": "a",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "ab"
+        }
+      ],
+      "comment": "kept"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:b",
+      "creationInfo": "_:info",
+      "name": "b"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:c",
+      "creationInfo": "_:info",
+      "name": "c"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:d",
+      "creationInfo": "_:info",
+      "name": "d"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "urn:corpus:rel",
+      "creationInfo": "_:info",
+      "comment": "three targets, not in alphabetical order",
+      "from": "urn:corpus:a",
+      "to": [
+        "urn:corpus:d",
+        "urn:corpus:b",
+        "urn:corpus:c"
+      ],
+      "relationshipType": "dependsOn"
+    }
+  ]
+}

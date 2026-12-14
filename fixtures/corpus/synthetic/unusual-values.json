@@ -1,0 +1,126 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:info",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:corpus:ann"
+      ]
+    },
+    {
+      "type": "CreationInfo",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:corpus:ann"
+      ],
+      "comment": "has no identifier"
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:corpus:ann",
+      "creationInfo": "_:info",
+      "name": "Ann"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:corpus:doc",
+      "creationInfo": "_:info",
+      "name": "doc",
+      "profileConformance": [
+        "core",
+        "software",
+        "dataset",
+        "ai"
+      ],
+      "rootElement": [
+        "urn:corpus:c",
+        "urn:corpus:a"
+      ],
+      "element": [
+        "urn:corpus:ann",
+        "urn:corpus:a",
+        "urn:corpus:b",
+        "urn:corpus:c",
+        "urn:corpus:d",
+        "urn:corpus:rel",
+        "urn:corpus:data",
+        "urn:corpus:ai"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:a",
+      "creationInfo": "_:info",
+      "name": "a",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "ab"
+        }
+      ],
+      "comment": "kept"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:b",
+      "creationInfo": "_:info",
+      "name": "b"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:c",
+      "creationInfo": "_:info",
+      "name": "c"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:d",
+      "creationInfo": "_:info",
+      "name": "d"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "urn:corpus:rel",
+      "creationInfo": "_:info",
+      "comment": "three targets, not in alphabetical order",
+      "from": "urn:corpus:a",
+      "to": [
+        "urn:corpus:d",
+        "urn:corpus:b",
+        "urn:corpus:c"
+      ],
+      "relationshipType": "dependsOn"
+    },
+    {
+      "type": "dataset_DatasetPackage",
+      "spdxId": "urn:corpus:data",
+      "creationInfo": "_:info",
+      "name": "📦 data",
+      "dataset_datasetSize": 0,
+      "dataset_datasetType": [
+        "text"
+      ]
+    },
+    {
+      "type": "ai_AIPackage",
+      "spdxId": "urn:corpus:ai",
+      "creationInfo": "_:info",
+      "name": "model",
+      "ai_energyConsumption": {
+        "type": "ai_EnergyConsumption",
+        "ai_trainingEnergyConsumption": [
+          {
+            "type": "ai_EnergyConsumptionDescription",
+            "ai_energyQuantity": -1.5,
+            "ai_energyUnit": "kilowattHour"
+          }
+        ]
+      }
+    }
+  ]
+}

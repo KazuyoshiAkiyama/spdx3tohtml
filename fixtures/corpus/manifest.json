@@ -186,6 +186,8 @@
         {"file":"fixtures/corpus/synthetic/graph-object.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/graph-with-a-string.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/hostile-strings.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/synthetic/no-document.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/synthetic/unusual-values.json","expect":{"exit":0,"schema":0,"model":10}},
         {"file":"fixtures/corpus/synthetic/missing-context.json","expect":{"exit":0,"schema":1,"model":0}},
         {"file":"fixtures/corpus/synthetic/missing-required.json","expect":{"exit":0,"schema":5,"model":0}},
         {"file":"fixtures/corpus/synthetic/root-array.json","expect":{"exit":2}},

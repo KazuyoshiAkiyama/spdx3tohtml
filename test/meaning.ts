@@ -6,10 +6,9 @@ function canonical(value: unknown): string {
   if (typeof value === 'object' && value !== null) {
     return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(',')}}`;
   }
-  return JSON.stringify(value);
+  return typeof value === 'number' ? String(value) : JSON.stringify(value);
 }
 
-// Sorting the canonical text of each element puts two elements that share an id, or have none, in an order that depends on their content only.
 function meaning(text: string): string {
   const root: unknown = JSON.parse(text);
   if (typeof root !== 'object' || root === null || Array.isArray(root)) return canonical(root);

@@ -36,6 +36,9 @@ export function makeRandom(seed: number): Random {
 export interface Applied {
   document: SpdxDocument;
   touched: string[];
+  // What setProperty or removeProperty was asked to write. No value: the property was removed.
+  set?: { at: number; key: string; value?: Json };
+  removed?: number;
 }
 
 export type Edit = (doc: SpdxDocument, random: Random) => Applied | null;
@@ -175,7 +178,7 @@ export const EDITS: Record<string, Edit> = {
       const candidates = collection ? rootCandidates(next, collection) : [];
       if (candidates.length > 0) next = setProperty(next, at, 'rootElement', some(random, candidates, candidates.length));
     }
-    return { document: next, touched: [idAt(doc, index)] };
+    return { document: next, touched: [idAt(doc, index)], removed: index };
   },
 
   setScalar(doc, random) {
@@ -183,7 +186,8 @@ export const EDITS: Record<string, Edit> = {
     const obj = index === undefined ? undefined : objectAt(doc, index);
     const field = obj && random.pick(classFields(primaryType(obj)).filter((entry) => !entry.many && SCALAR_KINDS.includes(entry.kind) && entry.key !== 'spdxId'));
     if (index === undefined || !field) return null;
-    return { document: setProperty(doc, index, field.key, scalarValue(field, random)), touched: [idAt(doc, index)] };
+    const value = scalarValue(field, random);
+    return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], set: { at: index, key: field.key, value } };
   },
 
   setRef(doc, random) {
@@ -204,7 +208,8 @@ export const EDITS: Record<string, Edit> = {
       if (value !== undefined) values.add(value);
     }
     if (values.size === 0) return null;
-    return { document: setProperty(doc, index, field.key, field.many ? [...values] : [...values][0] ?? ''), touched: [idAt(doc, index)] };
+    const value = field.many ? [...values] : [...values][0] ?? '';
+    return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], set: { at: index, key: field.key, value } };
   },
 
   removeProperty(doc, random) {
@@ -213,7 +218,7 @@ export const EDITS: Record<string, Edit> = {
     const fields = obj ? classFields(primaryType(obj)) : [];
     const key = obj && random.pick(Object.keys(obj).filter((name) => !['type', 'spdxId', 'import'].includes(name) && !fields.some((field) => field.key === name && field.required)));
     if (index === undefined || key === undefined) return null;
-    return { document: removeProperty(doc, index, key), touched: [idAt(doc, index)] };
+    return { document: removeProperty(doc, index, key), touched: [idAt(doc, index)], set: { at: index, key } };
   },
 };
 

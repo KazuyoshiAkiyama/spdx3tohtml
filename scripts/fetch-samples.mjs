@@ -36,7 +36,7 @@ for (const sample of samples) {
   try {
     if (existsSync(path)) {
       const found = sha(readFileSync(path));
-      if (found !== sample.sha256) throw new Error(`${sample.url} has other bytes: sha256 ${found}, the manifest says ${sample.sha256}. ${sample.file} is not overwritten`);
+      if (found !== sample.sha256) throw new Error(`The local file ${sample.file} has other bytes: sha256 ${found}, the manifest says ${sample.sha256}. Delete it to fetch it again`);
       present += 1;
       continue;
     }

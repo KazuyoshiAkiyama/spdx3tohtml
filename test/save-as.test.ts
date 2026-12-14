@@ -19,7 +19,7 @@ interface Picked {
   written: string | null;
 }
 
-function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml') {
+function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE) {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -44,7 +44,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   };
   const mounted = mount({
     root,
-    document: parseDocument(SOURCE),
+    document: parseDocument(source),
     parts: { title, css: '', js: '', notices: noticesJson() },
     searchDelay: 0,
     confirm: () => false,
@@ -201,6 +201,16 @@ describe('saving an edited document', () => {
       assert.equal(saved['@graph'].length, 7);
       assert.ok(byId(embedded(html)['@graph'], 'urn:doc.edited'));
     });
+  });
+
+  it('keeps the edit of a document that has no SpdxDocument', async () => {
+    const source = JSON.parse(SOURCE) as { '@graph': Record<string, unknown>[] };
+    source['@graph'] = source['@graph'].filter((obj) => obj['type'] !== 'SpdxDocument');
+    const { click, edit, settle, picks } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
+    edit('2.0');
+    click('header button[data-role="save-as"]');
+    await settle();
+    assert.equal(byId(embedded(picks[0]?.written)['@graph'], 'urn:p')?.['software_packageVersion'], '2.0');
   });
 
   it('points an element that was created in the page at the new creation information', async () => {
