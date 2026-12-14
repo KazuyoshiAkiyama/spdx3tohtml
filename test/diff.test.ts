@@ -131,6 +131,15 @@ describe('elements that share a name', () => {
     assert.deepEqual(outcome(tree('old', ['a', 'b'], (name) => ({ comment: `old ${name}` })), doc), { added: [], removed: [], changed: ['LICENSE (name)', 'LICENSE (name)'], same: ['a (name)', 'b (name)'] });
   });
 
+  it('match together with the elements around them, when whole groups look alike', () => {
+    const groups = (build: string, files: readonly string[][]): SpdxDocument => docOf(...files.flat().map((id) => file(`urn:${build}:${id}`, { name: id.replace(/\d/, '') })), ...[1, 2, 3].flatMap((at) => [
+      pkg(`urn:${build}:${at}`, 'lib'), link(`urn:${build}:link${at}`, `urn:${build}:${at}`, 'contains', `urn:${build}:LICENSE${at}`, `urn:${build}:README${at}`),
+    ]));
+    const old = groups('old', [['LICENSE1', 'LICENSE2', 'LICENSE3'], ['README3', 'README1', 'README2']]);
+    const next = groups('new', [['README2', 'README3', 'README1'], ['LICENSE3', 'LICENSE2', 'LICENSE1']]);
+    assert.equal(marked(diffDocuments(old, next, NO_VEX)), 0);
+  });
+
   it('show no change when every spdxId is new and the order is reversed', () => {
     for (const name of ['vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
       const root = JSON.parse(fixture(name)) as { '@graph': JsonObject[] };

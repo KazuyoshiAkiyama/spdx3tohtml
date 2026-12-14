@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { escapeHtmlText } from '../src/html/escape.ts';
 import { THEME_NAMES, themeSummary } from '../src/html/themes.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,12 +83,8 @@ export function checksumLine(file, page) {
   return `${createHash('sha256').update(page).digest('hex')}  ${file}`;
 }
 
-function escape(text) {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-}
-
 function linked(text) {
-  return escape(text)
+  return escapeHtmlText(text)
     .replace(/https:\/\/github\.com\/\S+?\/docs\/([a-z-]+\.md)/g, (url, name) => `<a href="${url}">docs/${name}</a>`)
     .replace(/(?<![\w.-])licence-review\.yaml(?![\w.-])(?= is that)/, (name) => `<a href="${name}">${name}</a>`);
 }
@@ -95,8 +92,8 @@ function linked(text) {
 export function frontPage() {
   const sections = GROUPS.map((group) => {
     const items = SAMPLES.filter((sample) => sample.group === group.id)
-      .map((sample) => `    <li><a href="${escape(sample.file)}">${escape(sample.file)}</a><span>${escape(sample.text)}</span></li>`);
-    return `<section>\n  <h2>${escape(group.title)}</h2>\n  <p>${linked(group.note)}</p>\n  <ul>\n${items.join('\n')}\n  </ul>\n</section>`;
+      .map((sample) => `    <li><a href="${escapeHtmlText(sample.file)}">${escapeHtmlText(sample.file)}</a><span>${escapeHtmlText(sample.text)}</span></li>`);
+    return `<section>\n  <h2>${escapeHtmlText(group.title)}</h2>\n  <p>${linked(group.note)}</p>\n  <ul>\n${items.join('\n')}\n  </ul>\n</section>`;
   });
   return `<!DOCTYPE html>
 <html lang="en">

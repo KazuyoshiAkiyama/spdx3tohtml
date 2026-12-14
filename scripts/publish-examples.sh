@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Replaces the branch gh-pages of origin with one commit that has no parent and holds the site of the examples.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 site=$(mktemp -d)
