@@ -71,15 +71,16 @@ An edited document is saved with a new identity: a new CreationInfo, and a docum
 
 ## Examples
 
-The files of the live demo are under [examples/](examples/).
+The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) holds a page for each sample below. The workflow [Pages](.github/workflows/pages.yml) writes the pages from `main` and puts them on the branch `gh-pages`.
 
-[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a licence review. It keeps the columns that a reviewer reads, in the order of the review. The copyright statement wraps, the identifiers are in monospace, and `software_sourceInfo` is a column, although the default table does not show that property. [examples/rich-sample.licence-review.en.html](examples/rich-sample.licence-review.en.html) is the rich sample written with it. Compare it with [the page without it](examples/rich-sample.en.html).
+[examples/licence-review.yaml](examples/licence-review.yaml) is a column configuration for a licence review. It keeps the columns that a reviewer reads, in the order of the review. The copyright statement wraps, the identifiers are in monospace, and `software_sourceInfo` is a column, although the default table does not show that property. [One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.licence-review.en.html) is the rich sample written with it. Compare it with [the page without it](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.en.html).
 
 | Sample | Content |
 | --- | --- |
 | `rich-sample` | A synthetic firmware product of about 650 objects, with every class that the page creates. Every name in it is invented. |
 | `agl-base-files` | A real build document of one package from Automotive Grade Linux. |
 | `incomplete-sample` | A synthetic document that fails validation. |
+| `large-sample` | A synthetic document of 10,000 objects, which `scripts/gen-large-fixture.mjs` writes. |
 
 [docs/sample-sources.md](docs/sample-sources.md) gives the source and the license of the sample data and of the bundled schema.
 
@@ -92,7 +93,7 @@ npm ci
 npm test                         # builds, then runs the tests
 npm run build                    # builds and typechecks
 npm run dev                      # serves the interface through Vite
-npm run build && node scripts/gen-examples.mjs    # writes examples/ again, the licence review page included
+npm run build && node scripts/gen-examples.mjs    # writes the example pages to examples/, which git ignores
 ```
 
 ## License

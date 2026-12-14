@@ -441,7 +441,7 @@ The copy on GitHub Pages is the way the owner chose, and the facts above support
 
 GitHub Pages serves every project site of one account from one origin. The sample therefore breaks the rule that the origin serves nothing else. The sample can accept the break, because its data is public and it uses no cookie.
 
-The choice has a consequence for how the site is published. At 0.6.0 the repository has no publishing workflow, and the example pages on GitHub Pages are the committed files of `examples/`. A file that is published and not committed needs a publishing workflow that builds the site and adds the data.
+The choice has a consequence for how the site is published. The workflow [Pages](../.github/workflows/pages.yml) builds the example pages and puts them on the branch `gh-pages`. A file that is published and not committed on `main` is added there.
 
 The workflow can fetch a release document on each run and compare a SHA-256, so a release document needs no copy of its own while its address lasts. When the address moves, the publish fails at the fetch, and the owner sets the new address. A snapshot document needs a home outside the tree, because its address expires. Which source the workflow uses is an [open question](#open-questions).
 

@@ -7,3 +7,5 @@ dist/
 coverage/
 *.tsbuildinfo
 fixtures/external/
+# The workflow Pages publishes these on the branch gh-pages.
+examples/*.html

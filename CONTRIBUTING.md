@@ -29,6 +29,18 @@ node scripts/browser-smoke.mjs /tmp/rich.html /tmp/smoke-rich
 
 The browser commands of this file need the setup of the [verify skill](.claude/skills/verify/SKILL.md#doctor).
 
+## Get the source
+
+Clone only `main`, because the branch `gh-pages` holds the generated example pages, about 60 MB of HTML that no contribution needs.
+
+```sh
+git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx3tohtml.git
+```
+
+Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replaces it after each push to `main`. Commit `test/golden/examples.sha256` when `node scripts/gen-examples.mjs` changes it.
+
+**Proof.** `test/examples.test.ts` writes every page again and compares its SHA-256 with that file.
+
 ## Compatibility
 
 The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.

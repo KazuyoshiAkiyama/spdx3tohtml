@@ -40,7 +40,7 @@ spdx3tohtml input.spdx3.json --config columns.yaml
 
 `--print-default-config` prints [config-reference.yaml](config-reference.yaml): the default layout, with a comment on every table, setting, and column. Copy it, delete what you do not want, and pass the copy to `--config`. A page written without the option is the same as a page written with the printed file. The command checks the file before it writes anything. On an error it prints one line that names the place in the file, writes no page, and exits with code 2.
 
-[config.md](config.md) holds the rules that the comments cannot: how a file combines with the default, how any SPDX property becomes a column, and what the errors say. [examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, and [examples/rich-sample.licence-review.en.html](../examples/rich-sample.licence-review.en.html) is the page that it gives.
+[config.md](config.md) holds the rules that the comments cannot: how a file combines with the default, how any SPDX property becomes a column, and what the errors say. [examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, and [this page of the live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/rich-sample.licence-review.en.html) is the page that it gives.
 
 ## Add OpenVEX statements
 

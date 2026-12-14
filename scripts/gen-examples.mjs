@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { THEME_NAMES, themeSummary } from '../src/html/themes.ts';
@@ -7,6 +9,9 @@ import { THEME_NAMES, themeSummary } from '../src/html/themes.ts';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs';
 
+const GENERATED = 'large-sample';
+
+export const CHECKSUMS = join(ROOT, 'test', 'golden', 'examples.sha256');
 export const FRONT_PAGE = 'index.html';
 export const LICENCE_REVIEW = 'licence-review.yaml';
 
@@ -20,6 +25,7 @@ const DOCUMENTS = [
   { fixture: 'rich-sample', text: 'A synthetic firmware product of about 650 objects, with an element of every class that the page creates' },
   { fixture: 'agl-base-files', text: 'A real build document of one package, base-files of Automotive Grade Linux' },
   { fixture: 'incomplete-sample', text: 'A synthetic document of 22 objects that fails validation, to show how the page reports problems' },
+  { fixture: GENERATED, text: 'A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB' },
 ];
 
 const LANGUAGES = [
@@ -58,12 +64,22 @@ export const SAMPLES = [
   },
 ];
 
-export function sampleArguments(sample, output) {
-  return [join('dist', 'cli.js'), join('fixtures', `${sample.fixture}.spdx.json`), ...sample.options, '-o', output];
+export function writeSample(sample, output) {
+  const run = (...args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
+  const name = `${sample.fixture}.spdx.json`;
+  const write = (input) => run(join('dist', 'cli.js'), input, ...sample.options, '-o', output);
+  if (sample.fixture !== GENERATED) return write(join('fixtures', name));
+  const dir = mkdtempSync(join(tmpdir(), 'spdx3-large-'));
+  try {
+    const made = run(join('scripts', 'gen-large-fixture.mjs'), join(dir, name), '10000');
+    return made.status === 0 ? write(join(dir, name)) : made;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
-export function writeSample(sample, output) {
-  return spawnSync(process.execPath, sampleArguments(sample, output), { cwd: ROOT, encoding: 'utf8' });
+export function checksumLine(file, page) {
+  return `${createHash('sha256').update(page).digest('hex')}  ${file}`;
 }
 
 function escape(text) {
@@ -102,7 +118,7 @@ li span { display: block; opacity: 0.8; }
 </head>
 <body>
 <h1>spdx3tohtml examples</h1>
-<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file of about 2 MB that holds the document and the viewer, and it loads nothing else.</p>
+<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that holds the document and the viewer, and it loads nothing else.</p>
 ${sections.join('\n')}
 </body>
 </html>
@@ -110,13 +126,17 @@ ${sections.join('\n')}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const lines = [];
   for (const sample of SAMPLES) {
-    const result = writeSample(sample, join('examples', sample.file));
+    const output = join(ROOT, 'examples', sample.file);
+    const result = writeSample(sample, output);
     if (result.status !== 0) {
       console.error(`${sample.file}: ${result.stderr}`);
       process.exit(1);
     }
+    lines.push(checksumLine(sample.file, readFileSync(output)));
   }
+  writeFileSync(CHECKSUMS, `${lines.join('\n')}\n`);
   writeFileSync(join(ROOT, 'examples', FRONT_PAGE), frontPage());
   console.log(`wrote ${SAMPLES.length} samples and ${FRONT_PAGE} to examples/`);
 }
