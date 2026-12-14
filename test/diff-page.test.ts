@@ -7,7 +7,7 @@ import { fixture, noticesJson } from './fixture.ts';
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 
-function open({ old = BEFORE, diff = true, lang = 'en', mode }: { old?: string; diff?: boolean; lang?: 'en' | 'ja'; mode?: 'edit' } = {}) {
+function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { old?: string; next?: string; diff?: boolean; lang?: 'en' | 'ja'; mode?: 'edit' } = {}) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = lang;
@@ -16,7 +16,7 @@ function open({ old = BEFORE, diff = true, lang = 'en', mode }: { old?: string; 
   document.body.append(root);
   mount({
     root,
-    document: parseDocument(AFTER),
+    document: parseDocument(next),
     parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
     ...(diff ? { diff: { name: 'before.spdx.json', doc: parseDocument(old) } } : {}),
     ...(mode ? { mode } : {}),
@@ -77,6 +77,7 @@ describe('the page of a diff', () => {
 
   it('lists the changes of a row in a popup and in the details of the element', () => {
     const page = open();
+    assert.equal(page.row('delta').querySelector('.cell-more')?.textContent, '+2');
     page.click(page.row('delta').querySelector('[data-column="change"] button') as Element);
     const expected = ['− contains gone.c', '+ contains new.c', '+ CVE-2026-3001: affected'];
     assert.deepEqual(page.all('[data-role="cell-popup"] li').map((item) => item.textContent), expected);
@@ -95,6 +96,20 @@ describe('the page of a diff', () => {
     page.click(old.querySelector('[data-column="version"]') as Element);
     assert.equal(page.find('#inspector').textContent?.includes('No object is selected'), true);
     assert.deepEqual(page.all('tbody tr[aria-selected="true"] td[data-column="name"]').map((cell) => cell.textContent), ['old-lib']);
+  });
+
+  it('links a removed row only to the elements that the newer document still has', () => {
+    const doc = (...names: string[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+      ...names.map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })),
+      ...(names.includes('gone') ? [{ type: 'Relationship', spdxId: 'urn:link', from: 'urn:gone', relationshipType: 'dependsOn', to: ['urn:lost', 'urn:kept'] }] : []),
+    ] });
+    const page = open({ old: doc('gone', 'lost', 'kept'), next: doc('other', 'kept', 'more') });
+    const cell = page.row('gone').querySelector('[data-column="dependencies"]');
+    assert.match(cell?.textContent ?? '', /lost/);
+    const links = [...cell?.querySelectorAll('button.chip') ?? []];
+    assert.deepEqual(links.map((link) => link.textContent), ['kept']);
+    page.click(links[0] as Element);
+    assert.deepEqual(page.all('tbody tr[aria-selected="true"] td[data-column="name"]').map((name) => name.textContent), ['kept']);
   });
 
   it('filters a removed row by its type, like the others', () => {
