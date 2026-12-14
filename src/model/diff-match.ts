@@ -41,6 +41,12 @@ function compared(obj: JsonObject): boolean {
   return identified && !isRelationship(obj) && isKindOf(type, 'Element') && !isKindOf(type, 'SpdxDocument');
 }
 
+// JSON-LD writes a reference as a string or as an object that holds only `@id`.
+export function referenceOf(value: Json): string | undefined {
+  if (typeof value === 'string') return value;
+  return isObject(value) && Object.keys(value).length === 1 && typeof value['@id'] === 'string' ? value['@id'] : undefined;
+}
+
 // A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
 export function valueNode(source: Source, id: string): JsonObject | undefined {
   const node = source.graph[source.byId.get(id)?.[0] ?? -1];
@@ -68,23 +74,24 @@ export type Canon = (value: Json) => string;
 function canonOf(source: Source, sameAs: (id: string) => string): Canon {
   const open = new Set<string>();
   const canon: Canon = (value) => {
-    if (typeof value === 'string') {
-      const node = source.graph[source.byId.get(value)?.[0] ?? -1];
+    const id = referenceOf(value);
+    if (id !== undefined) {
+      const node = source.graph[source.byId.get(id)?.[0] ?? -1];
       if (node && isKindOf(primaryType(node), 'SpdxDocument')) return '"document"';
       const link = node !== undefined && isRelationship(node);
-      if (node === undefined || (!link && !valueNode(source, value))) return JSON.stringify(sameAs(value));
-      if (open.has(value) || open.size >= MAX_NESTING) return '"_:"';
-      open.add(value);
+      if (node === undefined || (!link && !valueNode(source, id))) return JSON.stringify(sameAs(id));
+      if (open.has(id) || open.size >= MAX_NESTING) return '"_:"';
+      open.add(id);
       const { from, relationshipType } = node;
       const text = canon(link ? { from: from ?? null, relationshipType: relationshipType ?? null, to: endpoints(node).to } : node);
-      open.delete(value);
+      open.delete(id);
       return text;
     }
     // JSON-LD arrays have no order.
     if (Array.isArray(value)) return value.length === 1 && value[0] !== undefined ? canon(value[0]) : `[${value.map(canon).sort().join(',')}]`;
     if (!isObject(value)) return JSON.stringify(value);
-    const identity = isKindOf(primaryType(value), 'Element') ? (key: string): boolean => key === 'creationInfo' || (key === '@id' && str(value, key).startsWith('_:')) : (key: string): boolean => NOT_COMPARED.has(key);
-    const keys = Object.keys(value).filter((key) => !identity(key)).sort();
+    const isElement = isKindOf(primaryType(value), 'Element');
+    const keys = Object.keys(value).filter((key) => !NOT_COMPARED.has(key) || (isElement && key !== 'creationInfo' && !str(value, key).startsWith('_:'))).sort();
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canon(value[key] ?? null)}`).join(',')}}`;
   };
   return canon;

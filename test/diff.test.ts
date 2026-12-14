@@ -74,6 +74,19 @@ describe('the diff of the fixture pair', () => {
     assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['externalIdentifier: packageUrl pkg:npm/a@1 → packageUrl pkg:npm/a@2']);
   });
 
+  it('reads a reference that is written as an object like one that is a string', () => {
+    const build = (ref: Json, id: string, identifier: string): SpdxDocument => docOf(
+      pkg('urn:p', 'a', { externalIdentifier: [ref] }),
+      { type: 'ExternalIdentifier', '@id': id, externalIdentifierType: 'other', identifier },
+    );
+    for (const id of ['_:b', 'urn:e']) {
+      const old = build({ '@id': id }, id, '1');
+      assert.equal(marked(diffDocuments(old, build(id, id, '1'), NO_VEX)), 0);
+      const doc = build({ '@id': id }, id, '2');
+      assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['externalIdentifier: other 1 → other 2']);
+    }
+  });
+
   it('keeps the target of a reference that is written as an object', () => {
     const doc = (id: string): SpdxDocument => docOf(pkg('urn:p', 'a', { suppliedBy: { '@id': id } }));
     assert.equal(marked(diffDocuments(doc('urn:x'), doc('urn:x'), NO_VEX)), 0);

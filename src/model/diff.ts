@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
-import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, valueNode, type Basis, type Edge, type Source } from './diff-match.ts';
+import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, referenceOf, sourceOf, valueNode, type Basis, type Edge, type Source } from './diff-match.ts';
 import type { Json, JsonObject } from './json.ts';
 import { vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
@@ -87,14 +87,15 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
     return (obj && nameOf(obj)) || id;
   };
   const shown = (source: Source, value: Json, nesting = 0): string => {
-    if (typeof value === 'string') {
-      const node = nesting < MAX_NESTING ? valueNode(source, value) : undefined;
-      return node ? shown(source, node, nesting + 1) : label(source, value);
+    const id = referenceOf(value);
+    if (id !== undefined) {
+      const node = nesting < MAX_NESTING ? valueNode(source, id) : undefined;
+      return node ? shown(source, node, nesting + 1) : label(source, id);
     }
     if (!isObject(value)) return JSON.stringify(value);
     return Object.keys(value).filter((key) => key !== 'type' && !NOT_COMPARED.has(key)).map((key) => items(value[key]).map((item) => shown(source, item, nesting)).join(', ')).join(' ');
   };
-  const raw = (value: Json): string => (typeof value === 'string' ? value : JSON.stringify(value));
+  const raw = (value: Json): string => referenceOf(value) ?? JSON.stringify(value);
   const propertyDetails = (old: JsonObject, obj: JsonObject, skip: ReadonlySet<string>): Detail[] =>
     [...new Set([...Object.keys(old), ...Object.keys(obj)])].filter((key) => !NOT_COMPARED.has(key) && !skip.has(key)).sort(byInterest).flatMap((key): Detail[] => {
       const [gone, came] = pairOff(items(old[key]), items(obj[key]), (value, side) => canons[side](value));
