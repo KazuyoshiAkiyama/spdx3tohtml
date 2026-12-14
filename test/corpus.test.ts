@@ -15,7 +15,7 @@ import { assertSameMeaning } from './meaning.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
-const COMMITTED_BEFORE_LICENSE_RULE = ['agl'];
+const COMMITTED_BEFORE_LICENSE_RULE = ['fixtures/agl-base-files.spdx.json'];
 
 function recordProblems(sources: readonly Source[]): string[] {
   const problems: string[] = [];
@@ -32,8 +32,9 @@ function recordProblems(sources: readonly Source[]): string[] {
         continue;
       }
       if (!sample.sha256) problems.push(`${sample.file} has a url and no sha256`);
+      if (/github/.test(new URL(sample.url).hostname) && !/\/[0-9a-f]{40}\//.test(sample.url)) problems.push(`${sample.file} has a url of GitHub without a commit`);
       if (source.revision && !sample.url.includes(source.revision)) problems.push(`${sample.file} has a url without the revision ${source.revision}`);
-      if (!isFetched(sample) && source.license === 'NOASSERTION' && !COMMITTED_BEFORE_LICENSE_RULE.includes(source.id)) {
+      if (!isFetched(sample) && source.license === 'NOASSERTION' && !COMMITTED_BEFORE_LICENSE_RULE.includes(sample.file)) {
         problems.push(`${sample.file} is committed and its source ${source.id} states no license`);
       }
     }
@@ -69,6 +70,7 @@ describe('the records of the corpus', () => {
     const corpus = readFileSync(repoPath('docs', 'sample-sources.md'), 'utf8').split('\n## Corpus of test documents\n')[1] ?? '';
     const counts = [...corpus.matchAll(/^\|[^|]+\| (\d+) \|/gm)].map((match) => Number(match[1]));
     assert.equal(counts.reduce((sum, count) => sum + count, 0), SAMPLES.length, 'update the Documents column of docs/sample-sources.md');
+    assert.deepEqual(SOURCES.filter(({ revision }) => revision && !corpus.includes(revision.slice(0, 12))).map(({ id }) => id), [], 'add a row with the revision to docs/sample-sources.md');
   });
 
   it('report a source with an empty license and a source with no origin', () => {

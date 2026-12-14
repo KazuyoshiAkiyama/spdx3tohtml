@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseRestrictions } from '../scripts/model-cardinality.mjs';
+import { readdirSync } from 'node:fs';
+import { MODEL_TAG, parseRestrictions } from '../scripts/model-cardinality.mjs';
 import { MODEL_CARDINALITY_UPDATES } from '../src/model/model-cardinality.generated.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from '../src/model/schema-facts.generated.ts';
+import { DATA_CREDITS } from '../src/notice/declared.ts';
+import { repoPath } from './fixture.ts';
+
+describe('the SPDX version', () => {
+  it('is the same in the schema, the model source, and the credit', () => {
+    assert.deepEqual(readdirSync(repoPath('schema')).filter((name) => name.startsWith('spdx-')), [`spdx-json-schema-${MODEL_TAG}.json`]);
+    assert.ok(DATA_CREDITS.some((credit) => credit.name.startsWith(`SPDX ${MODEL_TAG} JSON Schema`) && credit.source.includes(`/${MODEL_TAG}/`)));
+  });
+});
 
 describe('model cardinality updates', () => {
   it('are the ones the SPDX 3.0.1 model states', () => {

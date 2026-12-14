@@ -10,7 +10,7 @@ import {
   profileFields,
   RELATIONSHIP_CLASSES,
 } from '../src/model/catalog.ts';
-import { classAssignment, isKindOf, primaryType } from '../src/model/classify.ts';
+import { classAssignment, isKindOf, primaryType, PROFILES } from '../src/model/classify.ts';
 import { checkModelConformance, modelBounds } from '../src/model/conformance.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import type { Json } from '../src/model/json.ts';
@@ -20,7 +20,7 @@ import { CLASS_PARENTS, CONCRETE_CLASSES, RELATIONSHIP_TYPES } from '../src/mode
 import { validateDocument } from '../src/model/validate.ts';
 import { fixture } from './fixture.ts';
 
-const MAJOR = ['core', 'software', 'simplelicensing', 'expandedlicensing', 'ai', 'dataset', 'build', 'security'];
+const MAJOR: readonly string[] = PROFILES.filter((profile) => profile !== 'extension');
 
 function seed(): SpdxDocument {
   return parseDocument(JSON.stringify({

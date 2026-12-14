@@ -202,9 +202,10 @@ describe('the notices inside the generated page', () => {
 
 describe('the credits of the color schemes', () => {
   it('name the scheme of every theme, apart from the two of this project', () => {
-    const slug = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll(' ', '-');
+    const VARIANT = /-(light|dark|mocha|dawn)$/;
+    const slug = (name: string): string => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll(' ', '-').replace(VARIANT, '');
     const credited = parseNotices(noticesJson()).themes.map((theme) => slug(theme.scheme));
-    assert.deepEqual(THEME_NAMES.filter((name) => !credited.some((scheme) => name.startsWith(scheme))), ['default', 'ultramarine'], 'add the credit to THEME_CREDITS of src/notice/declared.ts');
+    assert.deepEqual(THEME_NAMES.filter((name) => !credited.includes(slug(name))), ['default', 'ultramarine'], 'add the credit to THEME_CREDITS of src/notice/declared.ts, with the name of the theme as its scheme');
   });
 });
 

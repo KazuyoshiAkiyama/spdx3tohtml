@@ -129,6 +129,12 @@ describe('--theme', () => {
     }
   });
 
+  it('has the same default family colors in the stylesheet and in the graph', async () => {
+    const css = await readFile(repoPath('src', 'app', 'style.css'), 'utf8');
+    const colors = [...css.matchAll(/^ +--node-([a-z]+): (#[0-9a-f]{6});$/gm)].map((match) => [match[1], match[2]]);
+    assert.deepEqual(Object.fromEntries(colors), FAMILY_COLOR);
+  });
+
   it('gives each family of node the color of the theme in the graph', () => {
     for (const [family, color] of Object.entries(FAMILY_COLOR)) {
       const view = { getComputedStyle: () => ({ getPropertyValue: (name: string) => (name === `--node-${family}` ? '#010203' : '') }) };
