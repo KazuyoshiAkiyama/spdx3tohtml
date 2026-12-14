@@ -7,6 +7,7 @@ import { mount, type PageParts } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
 import { readFileSync } from 'node:fs';
 import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
+import { BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 
@@ -287,6 +288,19 @@ describe('THIRD-PARTY.md', () => {
   it('is the render of dist/notices.json and dist/command-notices.json', () => {
     const fresh = renderThirdPartyMarkdown(parseNotices(noticesJson()), parsePackageNotices(readFileSync(repoPath('dist', 'command-notices.json'), 'utf8')));
     assert.equal(committed === fresh, true, 'THIRD-PARTY.md is stale: run npm run build, then npm run generate-third-party');
+  });
+
+  it('states the truth about the licenses that are accepted for development only', () => {
+    const { files, dependencies } = JSON.parse(readFileSync(repoPath('package.json'), 'utf8'));
+    assert.deepEqual([files, dependencies], [['dist', 'schema', 'README.md', 'LICENSE', 'THIRD-PARTY.md'], undefined]);
+    const bundled = [...parseNotices(noticesJson()).packages, ...parsePackageNotices(readFileSync(repoPath('dist', 'command-notices.json'), 'utf8'))];
+    const installed = Object.entries<{ license?: string; dev?: boolean }>(JSON.parse(readFileSync(repoPath('package-lock.json'), 'utf8')).packages);
+    for (const { license, package: name } of BUILD_ONLY_LICENSES) {
+      assert.deepEqual(bundled.filter((entry) => entry.license === license || entry.name === name), [], license);
+      const holders = installed.filter(([, entry]) => entry.license === license);
+      assert.ok(holders.length > 0, `no dependency has ${license} any more: delete its row`);
+      assert.deepEqual(holders.filter(([path, entry]) => !entry.dev || !path.startsWith(`node_modules/${name}`)), [], license);
+    }
   });
 
   it('holds the full license text of every library, the color theme credits, and the data credit', () => {

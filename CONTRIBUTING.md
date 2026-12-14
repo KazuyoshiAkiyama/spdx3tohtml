@@ -96,21 +96,30 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 ## Add or update a dependency
 
 1. Install the package, and commit `package-lock.json`.
-2. Run `node scripts/check-licenses.mjs`. If it names a license that is not accepted, choose another package or ask the owner. Only the owner extends `ACCEPTED_LICENSES` in `src/notice/declared.ts`.
+2. Run `node scripts/check-licenses.mjs`. If it names a license that is not accepted, choose another package or ask the owner. Only the owner extends `ACCEPTED_LICENSES` and `BUILD_ONLY_LICENSES` in `src/notice/declared.ts`.
 3. Run `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`. The notices name the version of each bundled package, and `THIRD-PARTY.md` gets a newly accepted license.
 
 **Proof.** `node scripts/check-licenses.mjs` and `npm test` pass.
 
 ## Release
 
-The [release workflow](.github/workflows/release.yml) starts from a pushed tag. It publishes to npm and creates the GitHub release only if the tag is `v<x.y.z>`, its commit is on `main`, and the owner approves the publish. Any other tag that starts with `v` is a dry run, which does the same checks and builds the same package without the last two jobs. The summary of the run shows the package contents and the release notes.
+The owner publishes to npm by hand. The [release workflow](.github/workflows/release.yml) is ready but on hold: a pushed tag starts no workflow, and a run by hand is a dry run that never publishes.
 
-1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to complete the entry **Unreleased** of `CHANGELOG.md`. Write for a user of the command, and name each break and each deprecation.
-2. Create a test branch. Run `npm version <x.y.z>-rc.1 --no-git-tag-version`, and name the entry `<x.y.z>-rc.1 - <yyyy-mm-dd>`.
+1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
+2. Run `npm version <x.y.z> --no-git-tag-version`.
 3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result.
-4. Tag the commit `v<x.y.z>-rc.1`, and push the branch and the tag. Read the summary of the run.
-5. Do steps 2 and 3 on `main` with `<x.y.z>`. Push `main`, wait for CI, and then push the tag `v<x.y.z>`.
-6. Read the summary of the run, and approve the environment `npm`. A publish to npm cannot be undone.
+4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package.
+5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.
+6. To rehearse on GitHub, start the workflow **Release** by hand on the tag before the publish. Its summary shows the release notes and the package contents.
+7. Run `npm publish` on the tagged commit. A publish to npm cannot be undone.
+
+**Enable the release workflow.** Only the owner decides this. Do these steps in this order.
+
+1. On GitHub, create the environment `npm` with the owner as a required reviewer. Without a reviewer, the workflow stops before the publish.
+2. On npm, add a trusted publisher for this repository, the workflow `release.yml`, and the environment `npm`, and allow `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
+3. In `release.yml`, add the trigger `push` with `tags: ["v*"]` beside `workflow_dispatch`, and delete the comment about the hold.
+
+From then on, a pushed tag `v<x.y.z>` on `main` publishes to npm and creates the GitHub release after the owner approves the run. Any other tag that starts with `v` is a dry run.
 
 **Proof.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
 

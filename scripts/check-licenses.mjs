@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 const LOCKFILES = ['package-lock.json', 'scripts/browser/package-lock.json'];
 
 const section = readFileSync('THIRD-PARTY.md', 'utf8').split('\n## Licenses of the dependencies\n')[1]?.split('\n## ')[0] ?? '';
-const accepted = new Set([...section.matchAll(/^- (.+)$/gm)].map((match) => match[1]));
+const accepted = new Set([...section.matchAll(/^- ([\w.+-]+)/gm)].map((match) => match[1]));
 if (accepted.size === 0) {
   console.error('THIRD-PARTY.md lists no license under "Licenses of the dependencies"');
   process.exit(1);

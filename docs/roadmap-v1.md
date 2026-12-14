@@ -21,8 +21,9 @@ From 1.0, a minor or patch release does not break the items in the first table.
 
 | Promised | What the promise covers |
 | --- | --- |
-| The command line | The options, their defaults, and the exit codes that [docs/cli.md](cli.md) lists. The 18 theme names of `--theme` are included. A release can add a theme, and it does not remove or rename one. |
+| The command line | The options, their defaults, and the exit codes that [docs/cli.md](cli.md) lists. `rehash`, `--serve`, and the default port are included, and so are the 18 theme names of `--theme`. A release can add a theme, and it does not remove or rename one. |
 | The meaning of saved JSON-LD | A document that the page saves means the same when spdx3tohtml or another SPDX 3 tool reads it again. |
+| Reproducible pages | One version of the command writes the same bytes for the same input and the same options, on every operating system and on Node.js 22 and 24. |
 | SPDX 3.0.1 | The command reads SPDX 3.0.1 JSON-LD and the page validates against it. |
 | Node.js 22 or later | The command runs on Node.js 22 and on every later release line. |
 
@@ -463,7 +464,7 @@ The owner has not decided these points, except the ones that say "Decided". Each
 Compatibility promise:
 
 1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today. **Decided on 2026-12-14:** yes. A new theme is not a break. Removing or renaming one is a break.
-2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options?
+2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options? **Decided on 2026-12-14:** yes, all three.
 3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/meaning.ts` implements it.
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
 5. `docs/decisions.tsv` has five open rows: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five.
@@ -477,7 +478,7 @@ VEX:
 10. Are OpenVEX product identifiers other than package URLs used, such as CPE names and hashes? Are subcomponents used? **Decided on 2026-12-14:** no. Only package URLs are used.
 11. Which statement wins when two statements give one vulnerability and one package different statuses? The statements can come from two `--vex` files, or from OpenVEX and from the SPDX document. **Decided on 2026-12-14:** the last one. A later `--vex` file wins over an earlier one, and OpenVEX wins over a statement of the SPDX document. The row shows a conflict mark.
 12. Which versions of the OpenVEX specification does the command read? **Decided on 2026-12-14:** 0.2.x only.
-13. Which Security profile classes and properties can be edited, and which are shown only? The CVSS, EPSS, SSVC, and exploit catalog relationships need an answer. **Decided on 2026-12-14:** every Security profile element is shown only in 0.7.0, these relationships included. The rule holds in the whole page: the details panel, the tables, the palette, the dialogs, and the Delete key.
+13. Which Security profile classes and properties can be edited, and which are shown only? The CVSS, EPSS, SSVC, and exploit catalog relationships need an answer. **Decided on 2026-12-14:** every Security profile element is shown only in 0.7.0, these relationships included. The rule holds in the whole page: the details panel, the tables, the palette, the dialogs, and the Delete key. No Security profile element can be created either. A delete of a package still takes the package out of the assessments that name it, and it removes an assessment that names no other product.
 14. Which badge does a package show when its statements have different statuses? **Decided on 2026-12-14:** the most severe status that is present, with the counts. The order is `affected`, `under_investigation`, `fixed`, `not_affected`. The package shows one badge with a count for each status that is present, in this order.
 15. Where does the Vulnerabilities tab stand among the tabs? Is it shown when the document has no vulnerability? Do Security profile elements leave the Other tab? **Decided on 2026-12-14:** right after Packages, and it is shown when it is empty. Security profile elements leave the Other tab.
 16. What does `--vex` do with `--view graph`, whose page has no table? **Decided on 2026-12-14:** the two together are an error with exit code 2.
@@ -485,8 +486,8 @@ VEX:
 
 Checks:
 
-18. On which Node.js versions does CI run? CI runs on Node.js 24 only today, and the promise names Node.js 22.
-19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine?
+18. On which Node.js versions does CI run? The promise names Node.js 22. **Decided on 2026-12-14:** Node.js 22 and 24.
+19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. `test/examples.test.ts` compares the pages with committed bytes on both Node.js versions. CI runs on Linux only.
 20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
 21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
 22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.10.0 outgrows it.
@@ -495,8 +496,8 @@ Checks:
 Release automation:
 
 24. Which tool generates the changelog, and from which source? **Decided on 2026-12-14:** no new tool. A person writes `CHANGELOG.md`, and `scripts/draft-changelog.mjs` drafts entries from the git log for the editor of the release.
-25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance.
-26. Which tool checks the licenses of the dependencies, and which licenses are accepted? **Decided on 2026-12-14:** a script, `scripts/check-licenses.mjs`, compares the licenses with `THIRD-PARTY.md`. The accepted licenses are fixed to the set of the present dependencies, and a new license fails CI. The decision names the MIT, Apache-2.0, BSD, and ISC families. The present dependencies also hold MPL-2.0 (`lightningcss`) and PSF-2.0 (`argparse`), and the owner has not confirmed these two.
+25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance. **Changed on 2026-12-14:** this is prepared and on hold until the owner enables it. Until then the owner publishes by hand, and a pushed tag starts no workflow. [CONTRIBUTING.md](../CONTRIBUTING.md#release) has the steps.
+26. Which tool checks the licenses of the dependencies, and which licenses are accepted? **Decided on 2026-12-14:** a script, `scripts/check-licenses.mjs`, compares the licenses with `THIRD-PARTY.md`. The accepted licenses are fixed to the set of the present dependencies, and a new license fails CI. The decision names the MIT, Apache-2.0, BSD, and ISC families. MPL-2.0 (`lightningcss`, through `vite`) and PSF-2.0 (`argparse`, through `js-yaml`) are accepted too, on the condition that the documents say clearly that both are for development only. `THIRD-PARTY.md` says so, and `test/notices.test.ts` checks it.
 
 0.8.0:
 

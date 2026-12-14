@@ -1,8 +1,8 @@
 name: Release
 
+# On hold: a run by hand is a dry run, and a pushed tag starts nothing. CONTRIBUTING.md says how to enable the publish.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,13 +32,6 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      # GitHub creates a missing environment without protection, and the publish would then start without an approval.
-      - name: Require an approval for the environment npm
-        run: |
-          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/npm" --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
-          test "$reviewers" -gt 0
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Compare the tag, package.json, and the changelog
         run: |
           mkdir release
@@ -57,7 +50,7 @@ jobs:
         id: mode
         run: |
           publish=false
-          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && git merge-base --is-ancestor HEAD origin/main; then
+          if [ "$GITHUB_EVENT_NAME" = push ] && [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && git merge-base --is-ancestor HEAD origin/main; then
             publish=true
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
@@ -75,6 +68,14 @@ jobs:
             tar -tzf release/*.tgz | sort
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      # GitHub creates a missing environment without protection, and the publish would then start without an approval.
+      - name: Require an approval for the environment npm
+        if: steps.mode.outputs.publish == 'true'
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/npm" --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
+          test "$reviewers" -gt 0
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         with:
           name: release

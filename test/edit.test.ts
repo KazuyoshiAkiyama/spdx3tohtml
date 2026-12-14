@@ -201,6 +201,14 @@ describe('delete cascade across relationships', () => {
     assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc']);
   });
 
+  it('removes an assessment that names only the deleted package, and takes the package out of one that names another', () => {
+    const assessment = (id: string, to: string[]): JsonObject => ({ type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: id, relationshipType: 'affects', from: 'urn:x:V', to });
+    const doc = build([{ type: 'security_Vulnerability', spdxId: 'urn:x:V' }, assessment('urn:x:S1', ['urn:x:A']), assessment('urn:x:S2', ['urn:x:A', 'urn:x:B'])]);
+    const { document } = removeElementCascade(doc, at(doc, 'urn:x:A'));
+    assert.deepEqual(ids(document), ['urn:x:B', 'urn:x:agent', 'urn:x:doc', 'urn:x:V', 'urn:x:S2']);
+    assert.deepEqual(graphOf(document)[at(document, 'urn:x:S2')]?.['to'], ['urn:x:B']);
+  });
+
   it('follows a chain of three relationships', () => {
     const doc = build([
       { type: 'Relationship', spdxId: 'urn:x:R2', relationshipType: 'delegatedTo', from: 'urn:x:agent', to: ['urn:x:R1'] },

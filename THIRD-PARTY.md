@@ -491,8 +491,11 @@ A package that this project installs, for the build and the tests too, has one o
 - BSD-3-Clause
 - ISC
 - MIT
-- MPL-2.0
-- PSF-2.0
+
+The licenses of the next list are accepted for development only. Another development dependency installs each package of the list. The package is present only in `node_modules` when the project is built, and the published package does not contain it. The published package holds `dist`, `schema`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.
+
+- MPL-2.0: `lightningcss`, which `vite` installs
+- PSF-2.0: `argparse`, which `js-yaml` installs
 
 ## Color themes
 
