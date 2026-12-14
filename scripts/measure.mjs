@@ -5,13 +5,13 @@
 //   rss        the largest resident memory of that process
 //   html       the size of the page
 //   load       from the navigation to the load event
-//   rows       from the navigation to the first rows of the Packages table on the screen
+//   rows       from the navigation to the frame after the first rows of the Packages table are in the page
 //   usable     from the navigation to the answer to a click on the first row, sent as soon as the rows are on the screen
-//   heap       JavaScript memory of the page after a garbage collection, with the table open
-//   graph      from the click on the Graph button to the drawn graph
+//   heap       JavaScript memory of the page after a garbage collection, with the table open, without the storage of typed arrays
+//   graph      from the click on the Graph button to the first frame in which the graph has the place of a drawn node
 //   renderer   the largest resident memory of the process of the page, with the graph included (Linux only)
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { arch, cpus, platform, release, tmpdir, totalmem } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -25,8 +25,15 @@ const { values, positionals } = parseArgs({
   options: { runs: { type: 'string', default: '5' }, record: { type: 'string' } },
 });
 const runs = Number(values.runs);
-if (positionals.length === 0 || !(runs >= 1)) {
+if (positionals.length === 0 || !(Number.isInteger(runs) && runs >= 1)) {
   console.error('usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] <document.json> [more documents]');
+  process.exit(2);
+}
+
+const built = statSync(join(root, 'dist', 'cli.js')).mtimeMs;
+const newer = ['src', 'schema'].flatMap((dir) => readdirSync(join(root, dir), { recursive: true }).map((name) => join(dir, name))).find((path) => statSync(join(root, path)).mtimeMs > built);
+if (newer !== undefined) {
+  console.error(`${newer} is newer than dist: run npm run build`);
   process.exit(2);
 }
 
@@ -74,7 +81,7 @@ function watchPage() {
     if (!event.target.closest('[data-role="page-graph"]')) return;
     const start = event.timeStamp;
     const drawn = () => {
-      if (document.querySelector('#graph canvas')) afterPaint(() => { marks.graph = performance.now() - start; });
+      if (document.querySelector('#graph canvas') && document.querySelector('#graph').labelBoxes?.().length > 0) afterPaint(() => { marks.graph = performance.now() - start; });
       else requestAnimationFrame(drawn);
     };
     requestAnimationFrame(drawn);
@@ -89,20 +96,28 @@ async function open(html, packages) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.setDefaultTimeout(DEADLINE);
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('crash', () => errors.push('the page crashed'));
+    let stop = () => {};
+    const failed = new Promise((_done, fail) => { stop = fail; });
+    failed.catch(() => {});
+    const note = (message) => {
+      errors.push(message);
+      stop(new Error(message));
+    };
+    page.on('pageerror', (error) => note(error.message));
+    page.on('crash', () => note('the page crashed'));
+    const reached = (mark) => Promise.race([failed, page.waitForFunction((name) => window.marks[name], mark)]);
     await page.addInitScript(watchPage);
     await page.goto(pathToFileURL(html).href, { timeout: DEADLINE });
-    await page.waitForFunction(() => window.marks.rows);
+    await reached('rows');
     await page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-type"]').click();
-    await page.waitForFunction(() => window.marks.usable);
+    await reached('usable');
     const shown = await page.locator('[data-role="tab"][data-tab="packages"]').textContent();
     if (Number(shown?.replace(/\D/g, '')) !== packages) throw new Error(`the Packages tab says ${shown}, and the document has ${packages} packages`);
     const session = await page.context().newCDPSession(page);
     await session.send('HeapProfiler.collectGarbage');
     const heap = (await session.send('Runtime.getHeapUsage')).usedSize / MIB;
     await page.locator('[data-role="page-graph"]').click();
-    await page.waitForFunction(() => window.marks.graph);
+    await Promise.race([reached('graph'), page.getByText('The graph cannot be drawn').first().waitFor().then(() => { throw new Error('the graph cannot be drawn'); })]);
     const marks = await page.evaluate(() => ({ ...window.marks, load: performance.getEntriesByType('navigation')[0].loadEventEnd }));
     const result = { load: marks.load, rows: marks.rows, usable: marks.usable, heap, graph: marks.graph };
     if (platform() === 'linux') {
