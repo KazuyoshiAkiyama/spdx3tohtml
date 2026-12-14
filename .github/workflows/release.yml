@@ -1,7 +1,8 @@
 name: Release
 
-# On hold: a run by hand never publishes, and a pushed tag starts nothing. CONTRIBUTING.md says how to enable the publish.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:

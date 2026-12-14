@@ -219,7 +219,7 @@ Risks:
 
 ### Release automation
 
-**Status.** Complete as far as the owner wants it in 0.7.0. The workflow is built and on hold, and the owner publishes 0.7.0 by hand. The first and the last exit criterion wait until the owner enables the workflow: no dry run has run on GitHub, and the workflow does not publish 0.7.0. The check of the versions and the license check are in use.
+**Status.** Built in 0.7.0 and enabled for 0.8.0. The owner published 0.7.0 by hand, and then configured the trusted publisher on npm. The first and the last exit criterion are met when the workflow has published 0.8.0. The check of the versions and the license check are in use.
 
 **Goal.** A release is one action, and the git tag, the npm package, and the GitHub release never disagree.
 
@@ -239,7 +239,7 @@ Exit criteria:
 - The dry run passes from a tag on a test branch and shows the package contents, the changelog entry, and the release notes that a real run would publish.
 - A check fails when the version in `package.json`, the tag, and the changelog entry differ.
 - The license check fails on a dependency whose license `THIRD-PARTY.md` does not list.
-- 0.7.0 is published by the workflow and not by hand. The publish itself needs the approval of the owner.
+- 0.8.0 is published by the workflow and not by hand. The publish itself needs the approval of the owner.
 
 Risks:
 
@@ -373,6 +373,8 @@ In scope:
 - A ceiling on the time from opening that HTML to a usable Packages table.
 - The changes that the measurements show are needed to meet the ceilings, for example more virtualization. The table already draws virtual rows through Tabulator.
 - `scripts/gen-large-fixture.mjs` writes the 10,000-element document, so the fixture is generated and not committed.
+- Measurements of performance and of resource use on large documents, such as the AGL SBOM and the generated 10,000-element document. The owner asked for them on 2026-12-14. They cover the conversion time, the peak memory of the command, the size of the generated HTML, the load time and the render time in the browser, and the memory of the page.
+- A record of these measurements in the repository, with the machine, the versions, and the command that reproduces each number.
 
 Out of scope:
 
@@ -385,6 +387,7 @@ Exit criteria:
 
 - Before any ceiling is set, a baseline is measured on the CI runner and recorded in `docs/decisions.tsv` with the command that reproduces it.
 - Each ceiling is a number in the repository, and a CI job fails when a measurement passes it.
+- Each ceiling and each budget names the recorded measurement that it is based on. A limit without a measurement is not accepted.
 - Each measurement states what it timed. A generation time that excludes the write to disk, or a startup time that stops before the first row is drawn, is not accepted.
 
 Risks:
@@ -526,7 +529,7 @@ Checks:
 Release automation:
 
 24. Which tool generates the changelog, and from which source? **Decided on 2026-12-14:** no new tool. A person writes `CHANGELOG.md`, and `scripts/draft-changelog.mjs` drafts entries from the git log for the editor of the release.
-25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance. **Changed on 2026-12-14:** this is prepared and on hold until the owner enables it. Until then the owner publishes by hand, and a pushed tag starts no workflow. [CONTRIBUTING.md](../CONTRIBUTING.md#release) has the steps.
+25. How does the workflow authenticate to npm? **Decided on 2026-12-14:** by Trusted Publishing with the OIDC token of GitHub Actions, without an npm token and with provenance. The owner published 0.7.0 by hand. **Enabled on 2026-12-14:** from 0.8.0 on, a pushed version tag starts the workflow, and it publishes after the owner approves the environment `npm`. The trusted publisher must publish once before 2026-12-16 12:09 UTC, or it expires. [CONTRIBUTING.md](../CONTRIBUTING.md#release) has the steps.
 26. Which tool checks the licenses of the dependencies, and which licenses are accepted? **Decided on 2026-12-14:** a script, `scripts/check-licenses.mjs`, compares the licenses with `THIRD-PARTY.md`. The accepted licenses are fixed to the set of the present dependencies, and a new license fails CI. The decision names the MIT, Apache-2.0, BSD, and ISC families. MPL-2.0 (`lightningcss`, through `vite`) and PSF-2.0 (`argparse`, through `js-yaml`) are accepted too, on the condition that the documents say clearly that both are for development only. `THIRD-PARTY.md` says so, and `test/notices.test.ts` checks it.
 
 0.8.0:

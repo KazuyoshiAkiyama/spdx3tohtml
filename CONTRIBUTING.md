@@ -103,23 +103,22 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 
 ## Release
 
-The owner publishes to npm by hand. The [release workflow](.github/workflows/release.yml) is ready but on hold: a pushed tag starts no workflow, and a run by hand never publishes. A run by hand on a version tag is a dry run. On any other ref, it stops at the comparison of the versions.
+The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`.
 3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result.
 4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package.
 5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.
-6. To rehearse on GitHub, start the workflow **Release** by hand on the tag before the publish. Its summary shows the release notes and the package contents.
-7. Run `npm publish` on the tagged commit. A publish to npm cannot be undone.
+6. Open the run of the workflow **Release** on GitHub. Its summary shows the release notes and the package contents.
+7. The owner approves the job **publish**. A publish to npm cannot be undone. If the owner rejects the job, nothing is published.
 
-**Enable the release workflow.** Only the owner decides this. Do these steps in this order.
+Any other tag that starts with `v` is a dry run, and so is a run that is started by hand.
 
-1. On GitHub, create the environment `npm` with the owner as a required reviewer. Without a reviewer, the workflow stops before the publish.
-2. On npm, add a trusted publisher for this repository, the workflow `release.yml`, and the environment `npm`, and allow `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
-3. In `release.yml`, add the trigger `push` with `tags: ["v*"]` beside `workflow_dispatch`, and delete the comment about the hold.
+**Settings outside the repository.** The workflow needs both of these settings, and only the owner changes them.
 
-From then on, a pushed tag `v<x.y.z>` on `main` publishes to npm and creates the GitHub release after the owner approves the run. Any other tag that starts with `v` is a dry run.
+- On GitHub, the environment `npm` has the owner as a required reviewer. Without a reviewer, the workflow stops before the publish.
+- On npm, the trusted publisher of the package names this repository, the workflow `release.yml`, and the environment `npm`, and it allows `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
 
 **Proof.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
 
