@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
 import { run } from '../src/cli/run.ts';
-import { parseDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { listedText, usedTexts } from '../src/model/license-texts.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
@@ -54,6 +54,11 @@ describe('the text of a license', () => {
     assert.equal(found(listed({ name: 'MIT', simplelicensing_licenseText: ' ' })), 'MIT');
     assert.equal(found({ ...listed({ name: 'MIT' }), type: 'expandedlicensing_CustomLicense' }), undefined);
     assert.equal(found({ type: 'software_Package', spdxId: 'urn:q', name: 'MIT' }), undefined);
+  });
+
+  it('is found for an element that only names the license, also when another element holds its own text', () => {
+    const doc = parseDocument(source(listed({ name: 'MIT', simplelicensing_licenseText: 'Our own copy' }), expression('MIT')));
+    assert.deepEqual(graphOf(doc).map((obj) => listedText(usedTexts(LIST, doc), obj)?.license).slice(-2), [undefined, 'MIT']);
   });
 
   it('is taken once for each license that the document uses', () => {

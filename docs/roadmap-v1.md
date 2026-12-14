@@ -366,7 +366,7 @@ Exit criteria:
 
 In scope:
 
-- When a license is one identifier of the SPDX License List and the document has no text for it, the page shows the text of the list. `--license-texts off` turns it off.
+- When a license is one identifier of the SPDX License List and the element that names it holds no text, the page shows the text of the list. `--license-texts off` turns it off.
 - The page marks such a text with its source and the version of the list. Save JSON-LD does not write it.
 - The package holds the texts of one pinned version of the list, compressed, and a page embeds only the texts that it uses. The command does not use the network.
 

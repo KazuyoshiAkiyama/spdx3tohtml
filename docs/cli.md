@@ -134,7 +134,7 @@ A document often names a license by its identifier and does not hold its text. F
 
 The page adds a text only if one identifier of the list names the license, such as `MIT`. That is the expression of a `simplelicensing_LicenseExpression`, or the address or the name of an `expandedlicensing_ListedLicense`. The page adds none in these cases:
 
-- The document has its own text for the license.
+- The element that names the license holds its own text. Another element that only names the same license still gets the text of the list.
 - The expression combines licenses with `AND` or `OR`, or adds an exception with `WITH`.
 - The license is a `LicenseRef`.
 
