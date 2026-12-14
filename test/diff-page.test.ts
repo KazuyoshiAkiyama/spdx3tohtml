@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { mount } from '../src/app/mount.ts';
+import { parseDocument } from '../src/model/document.ts';
+import { fixture, noticesJson } from './fixture.ts';
+
+const BEFORE = fixture('diff/before.spdx.json');
+const AFTER = fixture('diff/after.spdx.json');
+
+function open({ old = BEFORE, diff = true, lang = 'en', mode }: { old?: string; diff?: boolean; lang?: 'en' | 'ja'; mode?: 'edit' } = {}) {
+  const document = globalThis.document;
+  const owner = document.defaultView as Window & typeof globalThis;
+  document.documentElement.lang = lang;
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  mount({
+    root,
+    document: parseDocument(AFTER),
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    ...(diff ? { diff: { name: 'before.spdx.json', doc: parseDocument(old) } } : {}),
+    ...(mode ? { mode } : {}),
+    lang,
+    searchDelay: 0,
+    confirm: () => true,
+    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+  });
+  const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
+  const find = (selector: string): HTMLElement => {
+    const found = root.querySelector<HTMLElement>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const click = (target: string | Element): void => void (typeof target === 'string' ? find(target) : target).dispatchEvent(new owner.Event('click', { bubbles: true, cancelable: true }));
+  const names = (): string[] => all('tbody tr').map((row) => `${row.querySelector('td[data-column="name"]')?.textContent} ${row.querySelector('.change-mark')?.textContent ?? ''}`);
+  const row = (name: string): HTMLElement => {
+    const found = all('tbody tr').find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    assert.ok(found, name);
+    return found;
+  };
+  const key = (name: string): Event => {
+    const event = Object.assign(new owner.Event('keydown', { bubbles: true, cancelable: true }), { key: name, ctrlKey: true });
+    document.dispatchEvent(event);
+    return event;
+  };
+  return { root, all, find, click, names, row, key };
+}
+
+const tab = (id: string): string => `button[data-role="tab"][data-tab="${id}"]`;
+
+describe('the page of a diff', () => {
+  it('marks every row of the packages, with the removed ones at the end', () => {
+    const page = open();
+    assert.deepEqual(page.names(), ['alpha Changed', 'new-lib Added', 'beta Changed', 'gamma Same', 'delta Changed', 'zeta Changed', 'eta Changed', 'old-lib Removed']);
+    assert.equal(page.find(tab('packages')).textContent, 'Packages8');
+    assert.equal(page.find('[data-role="diff-base"]').textContent, 'Compared with before.spdx.json');
+  });
+
+  it('names the basis that matched a row', () => {
+    const page = open();
+    const basis = (name: string): string | undefined => page.row(name).querySelector('.change-basis')?.textContent;
+    assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map(basis), ['matched by spdxId', 'matched by package URL', 'matched by name', undefined]);
+  });
+
+  it('keeps the rows of the chosen changes, and all rows again when none is chosen', () => {
+    const page = open();
+    assert.deepEqual(page.all('[data-role="change-switch"] button').map((button) => button.textContent), ['Added 1', 'Removed 1', 'Changed 5']);
+    page.click('[data-role="show-removed"]');
+    assert.deepEqual(page.names(), ['old-lib Removed']);
+    assert.equal(page.find('[data-role="show-removed"]').getAttribute('aria-pressed'), 'true');
+    page.click('[data-role="show-added"]');
+    assert.deepEqual(page.names(), ['new-lib Added', 'old-lib Removed']);
+    page.click('[data-role="show-removed"]');
+    page.click('[data-role="show-added"]');
+    assert.equal(page.names().length, 8);
+  });
+
+  it('lists the changes of a row in a popup and in the details of the element', () => {
+    const page = open();
+    page.click(page.row('delta').querySelector('[data-column="change"] button') as Element);
+    const expected = ['− contains gone.c', '+ contains new.c', '+ CVE-2026-3001: affected'];
+    assert.deepEqual(page.all('[data-role="cell-popup"] li').map((item) => item.textContent), expected);
+    page.click('[data-role="cell-popup-close"]');
+    page.click(page.row('delta').querySelector('[data-column="version"]') as Element);
+    assert.deepEqual(page.all('[data-role="inspector-changes"] li').map((item) => item.textContent), expected);
+    page.click(page.row('gamma').querySelector('[data-column="version"]') as Element);
+    assert.equal(page.root.querySelector('[data-role="inspector-changes"]'), null);
+  });
+
+  it('shows a removed row without a link, and a click on it marks the row and clears the details', () => {
+    const page = open();
+    page.click(page.row('delta').querySelector('[data-column="version"]') as Element);
+    const old = page.row('old-lib');
+    assert.deepEqual([...old.querySelectorAll('[data-role="package-graph"], button.chip')], []);
+    page.click(old.querySelector('[data-column="version"]') as Element);
+    assert.equal(page.find('#inspector').textContent?.includes('No object is selected'), true);
+    assert.deepEqual(page.all('tbody tr[aria-selected="true"] td[data-column="name"]').map((cell) => cell.textContent), ['old-lib']);
+  });
+
+  it('filters a removed row by its type, like the others', () => {
+    const page = open();
+    const choose = (wanted: string): void => {
+      const type = page.find('select[data-role="type-filter"]') as HTMLSelectElement;
+      const option = [...type.options].find((item) => item.value === wanted);
+      assert.ok(option, wanted);
+      option.selected = true;
+      type.dispatchEvent(new (globalThis.document.defaultView as Window & typeof globalThis).Event('change', { bubbles: true }));
+    };
+    choose('software_Package');
+    assert.equal(page.names().length, 8);
+    choose('software_File');
+    assert.deepEqual(page.names(), []);
+  });
+
+  it('has no Edit mode and no control that saves, also when Edit is asked for', () => {
+    const page = open({ mode: 'edit' });
+    const forbidden = ['modes', 'history', 'mode-edit', 'save-as', 'save-json', 'save-html', 'open-relationship', 'unsaved'].map((role) => `[data-role="${role}"]`).join();
+    assert.deepEqual(page.all(forbidden), []);
+    page.click('[data-role="menu"]');
+    assert.deepEqual(page.all('[data-role^="menu-save"]'), []);
+    assert.equal(page.key('s').defaultPrevented, false);
+  });
+
+  it('speaks Japanese', () => {
+    const page = open({ lang: 'ja' });
+    assert.deepEqual(page.names().slice(0, 2), ['alpha 変更あり', 'new-lib 追加']);
+    assert.equal(page.find('[data-role="diff-base"]').textContent, 'before.spdx.json と比較');
+  });
+
+  it('counts no change for a document compared with itself', () => {
+    const page = open({ old: AFTER });
+    assert.deepEqual(page.all('[data-role="change-switch"] button').map((button) => button.textContent), ['Added 0', 'Removed 0', 'Changed 0']);
+  });
+});
+
+describe('a page without a second document', () => {
+  it('has no mark, no switch, and no change column, and keeps its controls', () => {
+    const page = open({ diff: false });
+    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [data-change]'), []);
+    assert.equal(page.all('[data-role="save-json"]').length, 1);
+    assert.equal(page.all('[data-role="mode-edit"]').length, 1);
+  });
+});

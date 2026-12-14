@@ -1,5 +1,6 @@
 // Measures the command and the page on documents, and prints one TSV row for each number.
-// Usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] <document.json> [more documents]
+// Usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] <document.json> [more documents]
+// With --diff, the command gets the old document too, and the page is the page of a diff.
 // Each run starts a new process and a new browser, so nothing is warm except the disk cache.
 //   command    from the start of the process to its exit, with the read, the write to disk and the start of Node
 //   rss        the largest resident memory of that process
@@ -22,11 +23,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright');
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { runs: { type: 'string', default: '5' }, record: { type: 'string' } },
+  options: { runs: { type: 'string', default: '5' }, record: { type: 'string' }, diff: { type: 'string' } },
 });
 const runs = Number(values.runs);
 if (positionals.length === 0 || !(Number.isInteger(runs) && runs >= 1)) {
-  console.error('usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] <document.json> [more documents]');
+  console.error('usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] <document.json> [more documents]');
   process.exit(2);
 }
 
@@ -44,7 +45,7 @@ const REPORT_RSS = `data:text/javascript,${encodeURIComponent("import { writeSyn
 function convert(input, output) {
   return new Promise((done, fail) => {
     const start = performance.now();
-    const child = spawn(process.execPath, ['--import', REPORT_RSS, join(root, 'dist', 'cli.js'), input, '-o', output], { stdio: ['ignore', 'ignore', 'inherit', 'pipe'] });
+    const child = spawn(process.execPath, ['--import', REPORT_RSS, join(root, 'dist', 'cli.js'), input, '-o', output, ...(values.diff ? ['--diff', resolve(values.diff)] : [])], { stdio: ['ignore', 'ignore', 'inherit', 'pipe'] });
     let rss = '';
     child.stdio[3].on('data', (chunk) => { rss += chunk; });
     let command = 0;
@@ -112,7 +113,9 @@ async function open(html, packages) {
     await page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-type"]').click();
     await reached('usable');
     const shown = await page.locator('[data-role="tab"][data-tab="packages"]').textContent();
-    if (Number(shown?.replace(/\D/g, '')) !== packages) throw new Error(`the Packages tab says ${shown}, and the document has ${packages} packages`);
+    const counted = Number(shown?.replace(/\D/g, ''));
+    const removed = values.diff ? Number((await page.locator('[data-role="show-removed"]').textContent()).replace(/\D/g, '')) : 0;
+    if (counted !== packages + removed) throw new Error(`the Packages tab says ${shown}, and the document has ${packages} packages and ${removed} removed ones`);
     const session = await page.context().newCDPSession(page);
     await session.send('HeapProfiler.collectGarbage');
     const heap = (await session.send('Runtime.getHeapUsage')).usedSize / MIB;
@@ -161,7 +164,7 @@ try {
       if (samples[0][metric] === undefined) continue;
       const sorted = samples.map((sample) => sample[metric]).sort((a, b) => a - b);
       const median = (sorted[(runs - 1) >> 1] + sorted[runs >> 1]) / 2;
-      rows.push([new Date().toISOString().replace(/\.\d+/, ''), version, commit, machine, process.version, browser, basename(path), graph.length, metric, unit, shown(median), shown(sorted[0]), shown(sorted.at(-1)), runs].join('\t'));
+      rows.push([new Date().toISOString().replace(/\.\d+/, ''), version, commit, machine, process.version, browser, `${basename(path)}${values.diff ? ` --diff ${basename(values.diff)}` : ''}`, graph.length, metric, unit, shown(median), shown(sorted[0]), shown(sorted.at(-1)), runs].join('\t'));
     }
   }
 } finally {

@@ -28,6 +28,7 @@ export interface GridRow {
   key: string;
   index: number | null;
   marked: boolean;
+  change?: string;
 }
 
 export interface GridPoint {
@@ -276,6 +277,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const element = row.getElement();
       const source = rowOf(row);
       element.classList.toggle('row-marked', source?.marked === true);
+      if (source?.change !== undefined) element.dataset['change'] = source.change;
       if (source && isMarked(pending, source)) element.setAttribute('aria-selected', 'true');
       else element.removeAttribute('aria-selected');
       setStops(element, element === tabRow ? 0 : -1);
@@ -698,6 +700,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       const element = owner.createElement('tr');
       element.dataset['key'] = row.key;
       if (row.marked) element.className = 'row-marked';
+      if (row.change !== undefined) element.dataset['change'] = row.change;
       const menu = owner.createElement('td');
       menu.className = 'menu-cell';
       menu.append(menuButton(owner, model.menuLabel, () => row, handlers));

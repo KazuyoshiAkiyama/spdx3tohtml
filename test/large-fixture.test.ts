@@ -9,11 +9,11 @@ import { checkModelConformance } from '../src/model/conformance.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { repoPath } from './fixture.ts';
 
-it('writes a valid document with exactly the number of elements that was asked for', () => {
+for (const edition of ['new', 'old']) it(`writes a valid document with exactly the number of elements that was asked for, in the ${edition} edition`, () => {
   const dir = mkdtempSync(join(tmpdir(), 'large-'));
   try {
     const out = join(dir, 'large.json');
-    const made = spawnSync(process.execPath, [repoPath('scripts/gen-large-fixture.mjs'), out, '1000'], { encoding: 'utf8' });
+    const made = spawnSync(process.execPath, [repoPath('scripts/gen-large-fixture.mjs'), out, '1000', edition], { encoding: 'utf8' });
     assert.equal(made.status, 0, made.stderr);
     const doc = parseDocument(readFileSync(out, 'utf8'));
     const graph = doc.root['@graph'] as { spdxId?: string; '@id'?: string }[];

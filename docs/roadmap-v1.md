@@ -377,7 +377,7 @@ Exit criteria:
 
 **Goal.** A reader sees what changed between two versions of an SBOM in one HTML file.
 
-The owner decided that the diff view is part of 0.9.0. Its inputs, its matching rule, and its shape are open questions, and the brief of this part cannot be written before they are decided.
+**Status.** Complete. [cli.md](cli.md#compare-with-an-older-document) describes the result, and `test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` hold it. The owner decided the open questions 31 to 35 on 2026-12-14.
 
 In scope:
 

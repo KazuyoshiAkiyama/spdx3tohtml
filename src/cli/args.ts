@@ -28,6 +28,7 @@ export type ParsedCli =
     view: Views;
     config: string | null;
     vex: string[];
+    diff: string | null;
     serve: boolean;
     port: number;
   };
@@ -45,6 +46,7 @@ export function parseCli(argv: string[]): ParsedCli {
       view: string;
       config?: string;
       vex?: string[];
+      diff?: string;
       'print-default-config': boolean;
       serve: boolean;
       port: string;
@@ -68,6 +70,7 @@ export function parseCli(argv: string[]): ParsedCli {
         view: { type: 'string', default: 'both' },
         config: { type: 'string' },
         vex: { type: 'string', multiple: true },
+        diff: { type: 'string' },
         'print-default-config': { type: 'boolean', default: false },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
@@ -113,6 +116,7 @@ export function parseCli(argv: string[]): ParsedCli {
     view,
     config: parsed.values.config ?? null,
     vex: parsed.values.vex ?? [],
+    diff: parsed.values.diff ?? null,
     serve: parsed.values.serve,
     port,
   };

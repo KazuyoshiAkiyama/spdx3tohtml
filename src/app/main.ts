@@ -12,6 +12,7 @@ const data = document.getElementById('spdx-data')?.textContent ?? '';
 const notices = document.getElementById('license-notices')?.textContent ?? '';
 const columns = document.getElementById('column-config')?.textContent ?? '';
 const vex = document.getElementById('vex-statements')?.textContent ?? '';
+const old = document.getElementById('diff-base');
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
 const viewAttribute = root?.getAttribute('data-view');
@@ -27,6 +28,7 @@ if (root) {
       parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}) },
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
+      ...(old ? { diff: { name: old.dataset['name'] ?? '', doc: parseDocument(old.textContent) } } : {}),
       lang,
       attachGraph: attachSigma,
     });

@@ -18,6 +18,7 @@ const props = defineProps<{
   initialScreen: Screen;
   title: string;
   icon: string;
+  saves: boolean;
   bus: ShellBus;
   onReady: (handle: ShellHandle) => void;
 }>();
@@ -105,6 +106,7 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
 ];
 
 const visibleGroups = computed(() => menuGroups
+  .filter((group) => props.saves || group.id !== 'save')
   .map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value) && (entry.views?.includes(views.value) ?? true)) }))
   .filter((group) => group.entries.length > 0));
 const saveAsHint = computed<CopyKey>(() => (viewOnly.value ? 'saveAsHintViewOnly' : 'saveAsHint'));
@@ -293,9 +295,11 @@ onMounted(() => {
         <button type="button" class="tool" data-role="undo" :disabled="undoDisabled" @click="props.bus.undo()" :title="t('undo')" :aria-label="t('undo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.undo" /></svg><span class="tool-label sr-only" data-label>{{ t('undo') }}</span></button>
         <button type="button" class="tool" data-role="redo" :disabled="redoDisabled" @click="props.bus.redo()" :title="t('redo')" :aria-label="t('redo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.redo" /></svg><span class="tool-label sr-only" data-label>{{ t('redo') }}</span></button>
       </div>
+      <template v-if="saves">
       <button type="button" class="action tool" data-role="save-as" @click="props.bus.saveAs()" :title="t(saveAsHint)" :aria-label="t(saveAsHint)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.saveAs" /></svg><span class="tool-label sr-only" data-label>{{ t('saveAs') }}</span></button>
       <button type="button" class="primary tool" data-role="save-json" @click="props.bus.saveJson()" :title="t('saveJson')" :aria-label="t('saveJson')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveJsonShort') }}</span></button>
       <button type="button" class="action tool" data-role="save-html" @click="props.bus.saveHtml()" :title="t('saveHtml')" :aria-label="t('saveHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveHtmlShort') }}</span></button>
+      </template>
       <span v-if="!viewOnly" class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
       <button v-if="!viewOnly" type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
       <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="props.bus.foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>

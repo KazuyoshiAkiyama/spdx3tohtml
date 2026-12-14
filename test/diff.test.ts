@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseOpenVex } from '../src/cli/openvex.ts';
+import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
+import { changeCounts, detailText, diffCounts, diffRows, type DiffBase } from '../src/model/diff-rows.ts';
+import { diffDocuments, type DocumentDiff } from '../src/model/diff.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import type { Json, JsonObject } from '../src/model/json.ts';
+import { cellText, GRID_TABS, layoutPropertyKeys, scopeIndex, type GridTab } from '../src/model/tables.ts';
+import { NO_VEX, vexFacts } from '../src/model/vex.ts';
+import { isFetched, isValid, SAMPLES, sampleText } from './corpus.ts';
+import { fixture } from './fixture.ts';
+
+const before = parseDocument(fixture('diff/before.spdx.json'));
+const after = parseDocument(fixture('diff/after.spdx.json'));
+const KEYS = layoutPropertyKeys(DEFAULT_LAYOUT);
+
+const INFO = { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' };
+const docOf = (...graph: JsonObject[]): SpdxDocument => parseDocument(JSON.stringify({ '@context': 'c', '@graph': [INFO, ...graph] }));
+const pkg = (spdxId: string, name: string, more: JsonObject = {}): JsonObject => ({ type: 'software_Package', spdxId, creationInfo: '_:info', name, ...more });
+const link = (spdxId: string, from: string, relationshipType: string, ...to: string[]): JsonObject => ({ type: 'Relationship', spdxId, creationInfo: '_:info', from, relationshipType, to });
+
+function labelOf(obj: JsonObject | undefined): string {
+  return String(obj?.['name'] ?? obj?.['simplelicensing_licenseExpression'] ?? obj?.['spdxId']);
+}
+
+function outcome(old: SpdxDocument, doc: SpdxDocument) {
+  const diff = diffDocuments(old, doc, NO_VEX);
+  const of = (kind: string): string[] => [...diff.after.elements].filter(([, change]) => change.kind === kind).map(([at, change]) => `${labelOf(graphOf(doc)[at])}${'basis' in change ? ` (${change.basis})` : ''}`).sort();
+  return { added: of('added'), removed: [...diff.before.elements.keys()].map((at) => labelOf(graphOf(old)[at])).sort(), changed: of('changed'), same: of('same') };
+}
+
+function details(diff: DocumentDiff, doc: SpdxDocument, name: string): string[] {
+  const at = graphOf(doc).findIndex((obj) => obj['name'] === name);
+  const change = diff.after.elements.get(at);
+  return change?.kind === 'changed' ? change.details.map(detailText) : [];
+}
+
+const marked = (diff: DocumentDiff): number => [diff.before, diff.after].flatMap((side) => [side.elements, side.edges, side.findings]).flatMap((held) => [...held.values()]).filter(({ kind }) => kind !== 'same').length;
+
+describe('the diff of the fixture pair', () => {
+  it('holds exactly the known elements in each set, with the basis that matched them', () => {
+    assert.deepEqual(outcome(before, after), {
+      added: ['Apache-2.0', 'new-lib', 'new.c'],
+      removed: ['gone.c', 'old-lib'],
+      changed: ['alpha (spdxId)', 'beta (packageUrl)', 'delta (spdxId)', 'eta (name)', 'zeta (spdxId)'],
+      same: ['CVE-2026-3001 (spdxId)', 'Example Maintainer (spdxId)', 'MIT (spdxId)', 'firmware after (root)', 'gamma (name)', 'kept.c (spdxId)'],
+    });
+  });
+
+  it('names what changed in each element', () => {
+    const diff = diffDocuments(before, after, NO_VEX);
+    assert.deepEqual(details(diff, after, 'alpha'), ['software_packageVersion: 1.0.0 → 1.1.0']);
+    assert.deepEqual(details(diff, after, 'beta'), ['software_packageVersion: 1.0.0 → 2.0.0', 'externalIdentifier: packageUrl pkg:npm/beta@1.0.0 → packageUrl pkg:npm/beta@2.0.0']);
+    assert.deepEqual(details(diff, after, 'delta'), ['− contains gone.c', '+ contains new.c', '+ CVE-2026-3001: affected']);
+    assert.deepEqual(details(diff, after, 'eta'), ['− software_homePage: https://example.org/eta']);
+    assert.deepEqual(details(diff, after, 'zeta'), ['CVE-2026-3001: affected → fixed']);
+  });
+
+  it('puts the version first and the name second', () => {
+    const old = docOf(pkg('urn:p', 'a', { software_packageVersion: '1', comment: 'x' }));
+    const doc = docOf(pkg('urn:p', 'b', { software_packageVersion: '2', comment: 'y' }));
+    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'b'), ['software_packageVersion: 1 → 2', 'name: a → b', 'comment: x → y']);
+  });
+
+  it('swaps added and removed when the two documents change places', () => {
+    const { added, removed } = outcome(after, before);
+    assert.deepEqual({ added, removed }, { added: ['gone.c', 'old-lib'], removed: ['Apache-2.0', 'new-lib', 'new.c'] });
+  });
+});
+
+describe('the diff of a document with itself', () => {
+  for (const sample of SAMPLES.filter((item) => item.expect.exit === 0 && isFetched(item))) {
+    it(`is empty: ${sample.file}`, () => {
+      const text = sampleText(sample);
+      assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(text), NO_VEX)), 0);
+    });
+  }
+
+  it('is empty after the order of the elements, of the keys, and of the items changes', () => {
+    const turned = (value: Json): Json => {
+      if (Array.isArray(value)) return value.map(turned).reverse();
+      return typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).reverse().map(([key, held]) => [key, held === undefined ? null : turned(held)])) : value;
+    };
+    const text = fixture('rich-sample.spdx.json');
+    assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(JSON.stringify(turned(JSON.parse(text) as Json))), NO_VEX)), 0);
+  });
+});
+
+describe('matching', () => {
+  it('prefers the spdxId to the package URL, and the package URL to the name', () => {
+    const old = docOf(pkg('urn:a', 'one', { software_packageUrl: 'pkg:npm/x@1' }), pkg('urn:b', 'two', { software_packageUrl: 'pkg:npm/y@1' }));
+    const doc = docOf(pkg('urn:a', 'two', { software_packageUrl: 'pkg:npm/y@1' }), pkg('urn:c', 'one', { software_packageUrl: 'pkg:npm/y@2' }));
+    assert.deepEqual(outcome(old, doc).changed, ['one (packageUrl)', 'two (spdxId)']);
+  });
+
+  it('keeps apart the packages whose package URLs differ in more than the version', () => {
+    const old = docOf(pkg('urn:1', 'a', { software_packageUrl: 'pkg:deb/debian/x@1?arch=amd64' }), pkg('urn:2', 'b', { software_packageUrl: 'pkg:deb/debian/x@1?arch=arm64' }));
+    const doc = docOf(pkg('urn:3', 'c', { software_packageUrl: 'pkg:deb/debian/x@2?arch=arm64' }), pkg('urn:4', 'd', { software_packageUrl: 'pkg:deb/debian/x@2?arch=amd64' }));
+    const { newPositionOf } = diffDocuments(old, doc, NO_VEX);
+    assert.deepEqual([...newPositionOf].sort(), [[1, 2], [2, 1]]);
+  });
+
+  it('does not guess between elements that share a name, and pairs those that are equal', () => {
+    const version = (value: string): JsonObject => ({ software_packageVersion: value });
+    const old = docOf(pkg('urn:1', 'x', version('1')), pkg('urn:2', 'x', version('2')), pkg('urn:3', 'x', version('3')));
+    const doc = docOf(pkg('urn:4', 'x', version('2')), pkg('urn:5', 'x', version('8')), pkg('urn:6', 'x', version('9')));
+    const found = outcome(old, doc);
+    assert.deepEqual({ ...found }, { added: ['x', 'x'], removed: ['x', 'x'], changed: [], same: ['x (name)'] });
+  });
+
+  it('does not match two elements of different types by their name', () => {
+    assert.deepEqual(outcome(docOf(pkg('urn:1', 'x')), docOf({ ...pkg('urn:2', 'x'), type: 'software_File' })), { added: ['x'], removed: ['x'], changed: [], same: [] });
+  });
+});
+
+describe('elements that share a name', () => {
+  const file = (spdxId: string, more: JsonObject = {}): JsonObject => ({ type: 'software_File', spdxId, creationInfo: '_:info', name: 'LICENSE', ...more });
+  const tree = (build: string, names: readonly string[], text: (name: string) => JsonObject = () => ({})): SpdxDocument => docOf(...names.flatMap((name) => [
+    pkg(`urn:${build}:${name}`, name), file(`urn:${build}:${name}:file`, text(name)), link(`urn:${build}:${name}:link`, `urn:${build}:${name}`, 'contains', `urn:${build}:${name}:file`),
+  ]));
+
+  it('match through the package that contains them', () => {
+    const diff = diffDocuments(tree('old', ['a', 'b', 'c']), tree('new', ['c', 'b']), NO_VEX);
+    assert.deepEqual(outcome(tree('old', ['a', 'b', 'c']), tree('new', ['c', 'b'])), { added: [], removed: ['LICENSE', 'a'], changed: [], same: ['LICENSE (name)', 'LICENSE (name)', 'b (name)', 'c (name)'] });
+    assert.equal(diff.before.edges.size, 1);
+  });
+
+  it('match through that package when their content changed too', () => {
+    const doc = tree('new', ['b', 'a'], (name) => ({ comment: `new ${name}` }));
+    assert.deepEqual(outcome(tree('old', ['a', 'b'], (name) => ({ comment: `old ${name}` })), doc), { added: [], removed: [], changed: ['LICENSE (name)', 'LICENSE (name)'], same: ['a (name)', 'b (name)'] });
+  });
+
+  it('show no change when every spdxId is new and the order is reversed', () => {
+    for (const name of ['vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
+      const root = JSON.parse(fixture(name)) as { '@graph': JsonObject[] };
+      const ids = new Set(root['@graph'].map((obj) => obj['spdxId']));
+      const renamed = (value: Json): Json => {
+        if (typeof value === 'string') return ids.has(value) ? `urn:new:${value}` : value;
+        if (Array.isArray(value)) return value.map(renamed);
+        return typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, held]) => [key, renamed(held ?? null)])) : value;
+      };
+      const doc = parseDocument(JSON.stringify({ ...root, '@graph': root['@graph'].map(renamed).reverse() }));
+      assert.equal(marked(diffDocuments(parseDocument(fixture(name)), doc, NO_VEX)), 0, name);
+    }
+  });
+});
+
+describe('a small document with many nested references', () => {
+  const inTime = (doc: () => SpdxDocument): void => {
+    const start = performance.now();
+    assert.equal(marked(diffDocuments(doc(), doc(), NO_VEX)), 0);
+    assert.ok(performance.now() - start < 5000, 'the diff took more than 5 seconds');
+  };
+
+  it('is compared without a doubling for each level', () => {
+    const ends = (at: number): string => (at === 0 ? 'urn:p' : `urn:r${at - 1}`);
+    inTime(() => docOf(pkg('urn:p', 'p'), ...Array.from({ length: 24 }, (_, at) => link(`urn:r${at}`, ends(at), 'other', ends(at)))));
+  });
+
+  it('is compared when thousands of blank nodes form a chain', () => {
+    inTime(() => docOf(pkg('urn:p', 'p', { verifiedUsing: ['_:n0'] }), ...Array.from({ length: 5000 }, (_, at): JsonObject => ({ type: 'Hash', '@id': `_:n${at}`, comment: `_:n${at + 1}` }))));
+  });
+});
+
+describe('what does not count as a change', () => {
+  it('is a reference to an element that only one of the documents describes', () => {
+    const p = pkg('urn:p', 'p', { suppliedBy: 'urn:org' });
+    const bare = docOf(p, link('urn:r', 'urn:p', 'dependsOn', 'urn:x'));
+    const full = docOf(p, link('urn:r', 'urn:p', 'dependsOn', 'urn:x'), pkg('urn:x', 'x'), { type: 'Organization', spdxId: 'urn:org', creationInfo: '_:info', name: 'ACME' });
+    assert.deepEqual(outcome(full, bare), { added: [], removed: ['ACME', 'x'], changed: [], same: ['p (spdxId)'] });
+    assert.deepEqual(outcome(bare, full), { added: ['ACME', 'x'], removed: [], changed: [], same: ['p (spdxId)'] });
+  });
+
+  it('is a target that a relationship names twice', () => {
+    const held = [pkg('urn:p', 'p'), pkg('urn:q', 'q')];
+    assert.equal(marked(diffDocuments(docOf(...held, link('urn:r', 'urn:p', 'dependsOn', 'urn:q', 'urn:q')), docOf(...held, link('urn:r', 'urn:p', 'dependsOn', 'urn:q')), NO_VEX)), 0);
+  });
+
+  it('is a new creation information, a new document, and a new spdxId of a matched element', () => {
+    const build = (id: string, created: string): SpdxDocument => parseDocument(JSON.stringify({ '@context': 'c', '@graph': [
+      { ...INFO, created }, { type: 'SpdxDocument', spdxId: `urn:doc:${id}`, creationInfo: '_:info', name: id, rootElement: [`urn:${id}:p`] },
+      pkg(`urn:${id}:p`, 'p'), pkg(`urn:${id}:q`, 'q'), link(`urn:${id}:r`, `urn:${id}:p`, 'dependsOn', `urn:${id}:q`), link(`urn:${id}:s`, `urn:doc:${id}`, 'describes', `urn:${id}:p`),
+    ] }));
+    assert.equal(marked(diffDocuments(build('one', '2026-01-01T00:00:00Z'), build('two', '2026-02-01T00:00:00Z'), NO_VEX)), 0);
+  });
+
+  it('is one relationship split into two', () => {
+    const held = [pkg('urn:p', 'p'), pkg('urn:q', 'q'), pkg('urn:r', 'r')];
+    const old = docOf(...held, link('urn:1', 'urn:p', 'dependsOn', 'urn:q', 'urn:r'));
+    const doc = docOf(...held, link('urn:2', 'urn:p', 'dependsOn', 'urn:r'), link('urn:3', 'urn:p', 'dependsOn', 'urn:q'));
+    assert.equal(marked(diffDocuments(old, doc, NO_VEX)), 0);
+  });
+});
+
+describe('a change that is easy to miss', () => {
+  it('is a text that starts like the name of a blank node', () => {
+    const doc = docOf(pkg('urn:p', 'p', { comment: '_: second' }));
+    assert.deepEqual(details(diffDocuments(docOf(pkg('urn:p', 'p', { comment: '_: first' })), doc, NO_VEX), doc, 'p'), ['comment: _: first → _: second']);
+  });
+
+  it('is the score of an assessment', () => {
+    const build = (score: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'security_Vulnerability', spdxId: 'urn:v', creationInfo: '_:info', name: 'CVE-2026-1' },
+      { type: 'security_CvssV3VulnAssessmentRelationship', spdxId: 'urn:a', creationInfo: '_:info', from: 'urn:v', relationshipType: 'hasAssessmentFor', to: ['urn:p'], security_score: score, security_severity: 'high', security_vectorString: 'x' });
+    const { findings } = diffDocuments(build('7.0'), build('9.8'), NO_VEX).after;
+    assert.deepEqual([...findings.values()].map(({ kind }) => kind), ['changed']);
+  });
+});
+
+describe('the statements of --vex', () => {
+  it('give the same status to a package when only one document describes the vulnerability', () => {
+    const vex = parseOpenVex(fixture('vex/vendor.openvex.json'), 'v.json');
+    const p = pkg('urn:p', 'alpha', { software_packageUrl: 'pkg:npm/alpha@1.0.0' });
+    const full = docOf(p, { type: 'security_Vulnerability', spdxId: 'urn:v', creationInfo: '_:info', name: 'CVE-2026-1001' });
+    assert.notEqual(vexFacts(full, vex).findings.length, 0);
+    assert.deepEqual(details(diffDocuments(full, docOf(p), vex), docOf(p), 'alpha'), []);
+    assert.deepEqual([...diffDocuments(full, docOf(p), vex).after.findings.values()].filter(({ kind }) => kind !== 'same'), []);
+  });
+
+  it('count for both documents, so they alone are no change', () => {
+    const vex = parseOpenVex(fixture('vex/vendor.openvex.json').replaceAll('pkg:npm/alpha@1.0.0', 'pkg:npm/beta@2.0.0'), 'v.json');
+    assert.equal(vexFacts(after, vex).findings.some(({ claims }) => claims.some(({ source }) => source === 'v.json')), true);
+    const text = fixture('diff/after.spdx.json');
+    assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(text), vex)), 0);
+  });
+});
+
+describe('the rows of a diff', () => {
+  const base: DiffBase = { name: 'before.spdx.json', doc: before };
+  const rows = (tab: GridTab, scope: number | null = null) => diffRows(base, after, tab, scope, KEYS[tab], NO_VEX);
+
+  it('add the removed elements to the rows of the new document', () => {
+    const names = rows('packages').map((row) => `${cellText(row.cells.name)} ${row.change}`);
+    assert.deepEqual(names, ['alpha changed', 'new-lib added', 'beta changed', 'gamma same', 'delta changed', 'zeta changed', 'eta changed', 'old-lib removed']);
+    const old = rows('packages').at(-1);
+    assert.equal(old?.index, null);
+    assert.equal(cellText(old?.cells.version), '0.9.0');
+  });
+
+  it('count the changes of each tab', () => {
+    assert.deepEqual(Object.fromEntries(GRID_TABS.map((tab) => [tab, changeCounts(rows(tab))])), {
+      packages: { added: 1, removed: 1, changed: 5 },
+      vulnerabilities: { added: 1, removed: 0, changed: 1 },
+      files: { added: 1, removed: 1, changed: 0 },
+      licenses: { added: 1, removed: 0, changed: 0 },
+      relationships: { added: 3, removed: 2, changed: 0 },
+      other: { added: 0, removed: 0, changed: 0 },
+    });
+  });
+
+  it('agree with the count of each tab, in the whole document and in the scope of one package', () => {
+    const delta = scopeIndex(after, 'https://example.org/spdx/diff/shared/package/delta');
+    assert.notEqual(delta, null);
+    for (const scope of [null, delta]) {
+      const counts = diffCounts(base, after, scope, KEYS, NO_VEX);
+      for (const tab of GRID_TABS) assert.equal(counts[tab], rows(tab, scope).length, `${tab} in the scope ${String(scope)}`);
+    }
+    assert.deepEqual(rows('files', delta).map((row) => `${cellText(row.cells.name)} ${row.change}`), ['new.c added', 'gone.c removed']);
+  });
+});

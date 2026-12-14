@@ -39,6 +39,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--view <both\|table\|graph>` | `table` or `graph` writes a page with that view only, for example to embed it. |
 | `--config <file>` | YAML file that sets which columns the tables have and how they look. Any SPDX property of a table's elements can be a column. `--print-default-config` prints the default with a comment on every setting. See [the reference](docs/config-reference.yaml) and [the rules](docs/config.md). |
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give it again for more files. See [Add OpenVEX statements](docs/cli.md#add-openvex-statements). |
+| `--diff <file>` | Older SPDX 3 document. The page marks what was added, removed, and changed since then. See [Compare with an older document](docs/cli.md#compare-with-an-older-document). |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 
 [docs/cli.md](docs/cli.md) lists every option, the `rehash` subcommand, and the exit codes.
@@ -56,6 +57,7 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Read the rest | Five more tabs hold the rest: Files, Licenses, Relationships, Document, and Other. |
 | Find something | Type in the search field of the header. Click a column heading to sort by it. Click the funnel of a heading to filter by it. |
 | Copy cells | Drag across cells to select a block. Press a cell of the `…` column to select a row. Right-click a heading and choose **Select column** to select a column. Shift+click and Shift+arrow extend the block. Press Ctrl+C to copy the block as tab-separated text, and paste it into a spreadsheet. The copy holds the full value of each cell, without the headings and without the hidden columns. A sort, a filter, or a search moves the block back to the first cell. |
+| See what changed | Write the page with `--diff <older document>`. The **Change** column marks each row, and the buttons **Added**, **Removed**, and **Changed** filter by it. Click a change to read all changes of that row. This page is for reading, so it has no Edit mode and does not save. |
 | Follow relationships | Click a package name to open its graph. The Graph page shows the whole document. |
 | Edit | Switch to **Edit**. Double-click a cell, or use the details panel. Create an element from the palette. Drag from a node to another node to connect them. Elements of the Security profile, such as vulnerabilities, are shown only. |
 | Undo | Press Ctrl+Z to undo and Ctrl+Shift+Z to redo. |

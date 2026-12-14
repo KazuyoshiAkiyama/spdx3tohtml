@@ -1,0 +1,173 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:creation",
+      "created": "2026-11-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/diff/shared/agent/maintainer"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/diff/shared/agent/maintainer",
+      "creationInfo": "_:creation",
+      "name": "Example Maintainer"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/diff/before/document",
+      "creationInfo": "_:creation",
+      "name": "firmware before",
+      "profileConformance": [
+        "core",
+        "software",
+        "security",
+        "simpleLicensing"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/diff/before/sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/diff/before/sbom",
+      "creationInfo": "_:creation",
+      "name": "firmware before",
+      "profileConformance": [
+        "core",
+        "software",
+        "security",
+        "simpleLicensing"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/diff/shared/package/alpha"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/shared/package/alpha",
+      "creationInfo": "_:creation",
+      "name": "alpha",
+      "software_packageVersion": "1.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/before/package/beta",
+      "creationInfo": "_:creation",
+      "name": "beta",
+      "software_packageVersion": "1.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:npm/beta@1.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/before/package/gamma",
+      "creationInfo": "_:creation",
+      "name": "gamma",
+      "software_packageVersion": "3.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/shared/package/delta",
+      "creationInfo": "_:creation",
+      "name": "delta",
+      "software_packageVersion": "4.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/shared/package/zeta",
+      "creationInfo": "_:creation",
+      "name": "zeta",
+      "software_packageVersion": "6.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/before/package/eta",
+      "creationInfo": "_:creation",
+      "name": "eta",
+      "software_packageVersion": "7.0.0",
+      "software_homePage": "https://example.org/eta"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/before/package/old-lib",
+      "creationInfo": "_:creation",
+      "name": "old-lib",
+      "software_packageVersion": "0.9.0"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/diff/shared/file/kept.c",
+      "creationInfo": "_:creation",
+      "name": "kept.c"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/diff/before/file/gone.c",
+      "creationInfo": "_:creation",
+      "name": "gone.c"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/diff/shared/license/mit",
+      "creationInfo": "_:creation",
+      "simplelicensing_licenseExpression": "MIT"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/diff/shared/vulnerability/CVE-2026-3001",
+      "creationInfo": "_:creation",
+      "name": "CVE-2026-3001"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/diff/before/relationship/1",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/package/alpha",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/diff/shared/file/kept.c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/diff/before/relationship/2",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/package/delta",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/diff/before/file/gone.c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/diff/before/relationship/3",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/package/alpha",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/diff/shared/license/mit"
+      ]
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/diff/before/relationship/4",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/vulnerability/CVE-2026-3001",
+      "relationshipType": "affects",
+      "to": [
+        "https://example.org/spdx/diff/shared/package/zeta"
+      ],
+      "security_assessedElement": "https://example.org/spdx/diff/shared/package/zeta",
+      "security_actionStatement": "Update zeta"
+    }
+  ]
+}

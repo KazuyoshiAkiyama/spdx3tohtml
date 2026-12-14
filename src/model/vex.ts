@@ -24,18 +24,27 @@ export interface VexStatement {
 
 export const NO_VEX: readonly VexStatement[] = [];
 
-export function purlKey(purl: string): string | null {
-  const path = /^pkg:\/*([^#?]*)/i.exec(purl)?.[1];
-  const at = path?.lastIndexOf('@') ?? -1;
-  if (path === undefined || at < 0) return null;
+export interface PurlParts {
+  path: string;
+  version: string;
+  qualifiersAndSubpath: string;
+}
+
+export function purlParts(purl: string): PurlParts | null {
+  const [, named = '', rest = ''] = /^pkg:\/*([^#?]*)(.*)$/is.exec(purl) ?? [];
+  const at = named.lastIndexOf('@');
   try {
-    const [type, ...rest] = path.slice(0, at).split('/').filter((part) => part !== '').map((part) => encodeURIComponent(decodeURIComponent(part).toLowerCase()));
-    const version = decodeURIComponent(path.slice(at + 1));
-    if (type === undefined || rest.length === 0 || version === '') return null;
-    return `pkg:${[type, ...rest].join('/')}@${version}`;
+    const [type, ...names] = (at < 0 ? named : named.slice(0, at)).split('/').filter((part) => part !== '').map((part) => encodeURIComponent(decodeURIComponent(part).toLowerCase()));
+    if (type === undefined || names.length === 0) return null;
+    return { path: `pkg:${[type, ...names].join('/')}`, version: at < 0 ? '' : decodeURIComponent(named.slice(at + 1)), qualifiersAndSubpath: rest };
   } catch {
     return null;
   }
+}
+
+export function purlKey(purl: string): string | null {
+  const parts = purlParts(purl);
+  return parts === null || parts.version === '' ? null : `${parts.path}@${parts.version}`;
 }
 
 export interface Claim {

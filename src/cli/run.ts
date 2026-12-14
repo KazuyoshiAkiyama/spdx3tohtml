@@ -28,6 +28,7 @@ ${themeLines()}
                         table writes a page with the tables only, graph a page with the graph only. The default is both
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
       --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement names. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
+      --diff <file>     Older SPDX 3 document to compare with. The page shows the input file and marks in the tables what was added, removed, and changed since the older one. It cannot edit or save. It needs a table, so --view graph is an error
       --print-default-config
                         Print the default column configuration, with a comment on every column and setting, and exit
       --serve           Keep serving the HTML on 127.0.0.1 only
@@ -136,6 +137,13 @@ export async function run(
       throw error;
     }
   }
+  let old: SpdxDocument | null = null;
+  if (parsed.diff !== null) {
+    if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
+    const base = await readDocument(io, parsed.diff, HELP, 'the page', `${oneLine(basename(parsed.diff))}: `);
+    if (typeof base === 'number') return base;
+    old = base;
+  }
   warnUnmatched(io, document, vex);
   const html = renderPage({
     title: parsed.title ?? defaultTitle(parsed.input),
@@ -149,6 +157,7 @@ export async function run(
     ...(parsed.view === 'both' ? {} : { view: parsed.view }),
     ...(columns === null ? {} : { columns }),
     ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
+    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), documentJson: serializeDocument(old) } }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {
@@ -156,6 +165,9 @@ export async function run(
   } else {
     if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
       return fail(io, 1, 'The output path is the input file');
+    }
+    if (parsed.diff !== null && await samePath(resolveInput(io.cwd, parsed.diff), destination)) {
+      return fail(io, 1, 'The output path is the file that --diff names');
     }
     try {
       await writeFile(destination, html);
@@ -198,7 +210,7 @@ function iconType(path: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-async function readDocument(io: CliIo, input: string | null, help: string, holder: string): Promise<SpdxDocument | number> {
+async function readDocument(io: CliIo, input: string | null, help: string, holder: string, prefix = ''): Promise<SpdxDocument | number> {
   let bytes: Uint8Array;
   if (input === null) {
     if (io.stdinIsTTY) return fail(io, 1, help);
@@ -207,7 +219,7 @@ async function readDocument(io: CliIo, input: string | null, help: string, holde
     try {
       bytes = await readFile(resolveInput(io.cwd, input));
     } catch {
-      return fail(io, 2, 'Cannot read the input');
+      return fail(io, 2, `${prefix}Cannot read the input`);
     }
   }
   const decoded = decodeInput(bytes);
@@ -218,13 +230,13 @@ async function readDocument(io: CliIo, input: string | null, help: string, holde
     document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
   } catch (error) {
     const message = error instanceof DocumentError ? error.message : 'The input is not JSON';
-    return fail(io, 2, message);
+    return fail(io, 2, `${prefix}${message}`);
   }
   if (decoded.replaced) {
-    io.stderr.write('Warning: the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n');
+    io.stderr.write(`Warning: ${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n`);
   }
   if (inexactNumbers > 0) {
-    io.stderr.write(`Warning: ${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value\n`);
+    io.stderr.write(`Warning: ${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value\n`);
   }
   return document;
 }

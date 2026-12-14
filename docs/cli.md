@@ -25,6 +25,7 @@ Without an input file the command reads standard input.
 | `--view <both\|table\|graph>` | `table` writes a page that has the tables only, and `graph` a page that has the graph only. See [Write a page with one view](#write-a-page-with-one-view). | `both` |
 | `--config <file>` | YAML file that sets the columns of the tables. See [Configure the columns of the tables](#configure-the-columns-of-the-tables). | The layout that `--print-default-config` prints |
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give the option again for more files. See [Add OpenVEX statements](#add-openvex-statements). | No statements |
+| `--diff <file>` | Older SPDX 3 document to compare the input with. See [Compare with an older document](#compare-with-an-older-document). | No comparison |
 | `--print-default-config` | Print the default column configuration to standard output and exit. | |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
@@ -79,6 +80,49 @@ The statements stay beside the document. They do not become elements, so Save JS
 The cells of the Vulnerabilities tab have no editor. The page shows the elements of the Security profile and does not create, change, or delete them, in Edit mode too. If you delete a package, the page takes it out of the assessments that name it, and it removes an assessment that names no other product.
 
 `--vex` needs a table. With `--view graph` the command exits with code 2.
+
+## Compare with an older document
+
+```sh
+spdx3tohtml new.spdx3.json --diff old.spdx3.json -o changes.html
+```
+
+`--diff` takes the older document, and the input is the newer one. The page shows the newer document, and its tables mark what changed since the older one.
+
+Each table has a **Change** column after its first column. A row is `Added`, `Removed`, `Changed`, or `Same`. For a changed row, the column shows the first change and the number of the others. Click it to read all of them. The details panel lists the changes of the selected element too.
+
+The buttons **Added**, **Removed**, and **Changed** above the table count these rows. Click one to keep only its rows, and click another to add its rows.
+
+A removed element is a row at the end of the table, with its name struck through. The page shows the cells of the older document for it. A click on it clears the details panel, because the newer document does not contain the element. The graph and the Document tab show the newer document only.
+
+The command matches an element of the older document to one of the newer document in this order:
+
+1. The same `spdxId`.
+2. For a package, the same package URL without its version. If several packages share it, the version and the qualifiers decide.
+3. The same type and the same name. A license expression counts as a name, and an element without a name uses its first external identifier.
+
+The Change column names the rule that matched, for example `matched by package URL`. The root SBOM of one document always matches the root SBOM of the other. If several elements share a name, their properties and their relationships tell them apart, for example the `LICENSE` files of several packages. An element that stays ambiguous has no match, because a guess would show a false change.
+
+An element without a match is added or removed. An element that has no name and no external identifier can match only by its `spdxId`. If the tool that wrote the documents gives such an element a new `spdxId` each time, it shows as removed and added.
+
+An element counts as changed in these cases:
+
+- A property has another value.
+- A relationship that starts at the element was added or removed. An assessment of a vulnerability is an exception. It marks its row in the Vulnerabilities tab, not the vulnerability element.
+- The VEX status of the package for a vulnerability differs.
+
+These differences do not count as a change:
+
+- the creation information, and the document element itself
+- the `spdxId` of a matched element, and the list of the elements of an SBOM
+- the order of elements and of values
+- one relationship with several targets, written as several relationships
+
+With `--vex`, the statements apply to both documents. A change of the OpenVEX files alone is therefore not a change in this page.
+
+The page is for reading. It has no Edit mode, whatever `--edit` says, and it does not save.
+
+The HTML file holds both documents. `--diff` needs a table, so with `--view graph` the command exits with code 2. The exit code is also 2 when the file cannot be read or is not an SPDX 3 document.
 
 ## Write a page without Edit mode
 

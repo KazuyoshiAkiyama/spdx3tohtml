@@ -1,10 +1,11 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
-import { drawCell, drawFullCell, showEnd } from './cells.ts';
+import { CHANGE_LABEL, drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
@@ -63,7 +64,8 @@ const COLUMN_LABEL = {
   details: 'columnDetails',
   assessments: 'columnAssessments',
   source: 'columnSource',
-} as const satisfies Record<KnownColumnId, CopyKey>;
+  change: 'columnChange',
+} as const satisfies Record<KnownColumnId | 'change', CopyKey>;
 
 const LEVEL_LABEL = {
   required: 'levelRequired',
@@ -73,7 +75,7 @@ const LEVEL_LABEL = {
 
 export function columnTitle(lang: Lang, column: ColumnId): string {
   if (isPropertyColumn(column)) return propertyKeyOf(column);
-  return COLUMN_PROPERTY[column] ?? text(lang, COLUMN_LABEL[column]);
+  return (column === 'change' ? undefined : COLUMN_PROPERTY[column]) ?? text(lang, COLUMN_LABEL[column]);
 }
 
 function columnHint(lang: Lang, column: Column): string {
@@ -115,7 +117,14 @@ export interface TablePageModel {
   scope: ScopeName | null;
   panel: readonly PanelSection[];
   document: number | null;
+  diff: { oldName: string; counts: Readonly<Record<MarkedChange, number>> } | null;
 }
+
+export const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
+
+export type MarkedChange = (typeof MARKED_CHANGES)[number];
+
+const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
 
 export interface TablePageHandlers {
   tab(id: TabId): void;
@@ -312,7 +321,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     menu.querySelector('button')?.focus();
   }
 
-  function openPopup(row: Row, column: ColumnId, cell: Extract<Cell, { kind: 'overflow' }>): void {
+  function openPopup(row: Row, column: ColumnId, cell: Extract<Cell, { kind: 'overflow' | 'change' }>): void {
     if (!model) return;
     const lang = model.lang;
     const popup = node(owner, 'div', 'cell-popup', 'cell-popup');
@@ -323,7 +332,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     name.textContent = cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id);
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
     const list = node(owner, 'ul');
-    for (const value of cell.values) {
+    for (const value of cell.kind === 'change' ? cell.details : cell.values) {
       const entry = node(owner, 'li');
       entry.textContent = value;
       list.append(entry);
@@ -410,7 +419,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
           syncAll();
         });
         const name = node(owner, 'span', facet.value === '' ? 'filter-name cell-muted' : 'filter-name');
-        name.textContent = facet.value === '' ? text(lang, 'filterBlank') : facet.value;
+        name.textContent = facet.value === '' ? text(lang, 'filterBlank') : column === 'change' ? text(lang, CHANGE_LABEL[facet.value as ChangeKind]) : facet.value;
         name.title = name.textContent;
         if (facet.identifier) showEnd(name);
         const count = node(owner, 'span', 'tab-count');
@@ -640,6 +649,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const shown = node(owner, 'p', '', 'table-shown');
     shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
     statusLead.append(shown);
+    if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
     if (activeColumns(next.filters).length > 0) {
       statusLead.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
     }
@@ -657,6 +667,31 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const count = node(owner, 'span', 'columns-hidden', 'columns-hidden');
     count.textContent = text(next.lang, 'columnsHidden', { count: hidden[tab].size });
     statusTrail.append(count);
+  }
+
+  function changeSwitch(next: TablePageModel, diff: NonNullable<TablePageModel['diff']>): HTMLElement {
+    const group = node(owner, 'span', 'change-switch', 'change-switch');
+    group.setAttribute('role', 'group');
+    const base = node(owner, 'span', 'diff-base', 'diff-base');
+    base.textContent = text(next.lang, 'comparedWith', { name: diff.oldName });
+    base.title = base.textContent;
+    group.setAttribute('aria-label', base.textContent);
+    group.append(base);
+    const chosen = next.filters.change?.values ?? [];
+    const number = new Intl.NumberFormat(next.lang);
+    for (const change of MARKED_CHANGES) {
+      const on = chosen.includes(change);
+      const label = `${text(next.lang, CHANGE_LABEL[change])} ${number.format(diff.counts[change])}`;
+      const toggle = action(owner, CHANGE_ROLE[change], label, () => {
+        const values = on ? chosen.filter((value) => value !== change) : [...chosen, change];
+        handlers.filter('change', values.length === 0 ? null : { contains: next.filters.change?.contains ?? '', values });
+      }, 'action change-mark');
+      toggle.dataset['change'] = change;
+      toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+      toggle.title = text(next.lang, 'changeToggle');
+      group.append(toggle);
+    }
+    return group;
   }
 
   function drawPanel(next: TablePageModel): void {
@@ -718,8 +753,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }));
     const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
       select(row) {
-        if (tab === 'vulnerabilities') handlers.entry(row);
-        else if (row.index !== null) handlers.select(row.index);
+        if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row);
+        else handlers.select(row.index);
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
@@ -755,7 +790,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
           ...(tab === 'packages' ? { status: (status: VexStatus) => openStatus(row, status) } : {}),
           ...(open && target !== null ? { jump: () => open(target) } : {}),
           overflow() {
-            if (cell?.kind === 'overflow') openPopup(row, column, cell);
+            if (cell?.kind === 'overflow' || cell?.kind === 'change') openPopup(row, column, cell);
           },
         });
       },

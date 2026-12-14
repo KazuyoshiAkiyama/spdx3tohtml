@@ -1,0 +1,189 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:creation",
+      "created": "2026-12-01T00:00:00Z",
+      "createdBy": [
+        "https://example.org/spdx/diff/shared/agent/maintainer"
+      ],
+      "specVersion": "3.0.1"
+    },
+    {
+      "type": "Person",
+      "spdxId": "https://example.org/spdx/diff/shared/agent/maintainer",
+      "creationInfo": "_:creation",
+      "name": "Example Maintainer"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "https://example.org/spdx/diff/after/document",
+      "creationInfo": "_:creation",
+      "name": "firmware after",
+      "profileConformance": [
+        "core",
+        "software",
+        "security",
+        "simpleLicensing"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/diff/after/sbom"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "https://example.org/spdx/diff/after/sbom",
+      "creationInfo": "_:creation",
+      "name": "firmware after",
+      "profileConformance": [
+        "core",
+        "software",
+        "security",
+        "simpleLicensing"
+      ],
+      "rootElement": [
+        "https://example.org/spdx/diff/shared/package/alpha"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/shared/package/alpha",
+      "creationInfo": "_:creation",
+      "name": "alpha",
+      "software_packageVersion": "1.1.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/after/package/new-lib",
+      "creationInfo": "_:creation",
+      "name": "new-lib",
+      "software_packageVersion": "0.1.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/after/package/beta",
+      "creationInfo": "_:creation",
+      "name": "beta",
+      "software_packageVersion": "2.0.0",
+      "externalIdentifier": [
+        {
+          "type": "ExternalIdentifier",
+          "externalIdentifierType": "packageUrl",
+          "identifier": "pkg:npm/beta@2.0.0"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/after/package/gamma",
+      "creationInfo": "_:creation",
+      "software_packageVersion": "3.0.0",
+      "name": "gamma"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/shared/package/delta",
+      "creationInfo": "_:creation",
+      "name": "delta",
+      "software_packageVersion": "4.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/shared/package/zeta",
+      "creationInfo": "_:creation",
+      "name": "zeta",
+      "software_packageVersion": "6.0.0"
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "https://example.org/spdx/diff/after/package/eta",
+      "creationInfo": "_:creation",
+      "name": "eta",
+      "software_packageVersion": "7.0.0"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/diff/after/file/new.c",
+      "creationInfo": "_:creation",
+      "name": "new.c"
+    },
+    {
+      "type": "software_File",
+      "spdxId": "https://example.org/spdx/diff/shared/file/kept.c",
+      "creationInfo": "_:creation",
+      "name": "kept.c"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/diff/shared/license/mit",
+      "creationInfo": "_:creation",
+      "simplelicensing_licenseExpression": "MIT"
+    },
+    {
+      "type": "simplelicensing_LicenseExpression",
+      "spdxId": "https://example.org/spdx/diff/shared/license/apache",
+      "creationInfo": "_:creation",
+      "simplelicensing_licenseExpression": "Apache-2.0"
+    },
+    {
+      "type": "security_Vulnerability",
+      "spdxId": "https://example.org/spdx/diff/shared/vulnerability/CVE-2026-3001",
+      "creationInfo": "_:creation",
+      "name": "CVE-2026-3001"
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/diff/after/relationship/1",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/package/alpha",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/diff/shared/file/kept.c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/diff/after/relationship/2",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/package/delta",
+      "relationshipType": "contains",
+      "to": [
+        "https://example.org/spdx/diff/after/file/new.c"
+      ]
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "https://example.org/spdx/diff/after/relationship/3",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/package/alpha",
+      "relationshipType": "hasConcludedLicense",
+      "to": [
+        "https://example.org/spdx/diff/shared/license/mit"
+      ]
+    },
+    {
+      "type": "security_VexFixedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/diff/after/relationship/4",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/vulnerability/CVE-2026-3001",
+      "relationshipType": "fixedIn",
+      "to": [
+        "https://example.org/spdx/diff/shared/package/zeta"
+      ],
+      "security_assessedElement": "https://example.org/spdx/diff/shared/package/zeta"
+    },
+    {
+      "type": "security_VexAffectedVulnAssessmentRelationship",
+      "spdxId": "https://example.org/spdx/diff/after/relationship/5",
+      "creationInfo": "_:creation",
+      "from": "https://example.org/spdx/diff/shared/vulnerability/CVE-2026-3001",
+      "relationshipType": "affects",
+      "to": [
+        "https://example.org/spdx/diff/shared/package/delta"
+      ],
+      "security_assessedElement": "https://example.org/spdx/diff/shared/package/delta",
+      "security_actionStatement": "Wait for delta 4.0.1"
+    }
+  ]
+}

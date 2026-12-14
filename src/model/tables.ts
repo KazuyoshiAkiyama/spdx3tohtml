@@ -1,5 +1,6 @@
 import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
+import type { Basis, ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
@@ -36,7 +37,8 @@ export type Cell =
   | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
   | { kind: 'findings'; findings: readonly { key: string; label: string; status?: VexStatus }[] }
-  | { kind: 'jump'; text: string; identifier?: true; target?: number | null };
+  | { kind: 'jump'; text: string; identifier?: true; target?: number | null }
+  | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly string[] };
 
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
   return cell !== undefined && 'source' in cell ? cell.source : undefined;
@@ -56,7 +58,9 @@ export type KnownColumnId =
 
 export type PropertyColumnId = `property:${string}`;
 
-export type ColumnId = KnownColumnId | PropertyColumnId;
+export type ConfigurableColumnId = KnownColumnId | PropertyColumnId;
+
+export type ColumnId = ConfigurableColumnId | 'change';
 
 const PROPERTY_PREFIX = 'property:';
 
@@ -158,6 +162,8 @@ export interface Row {
   index: number | null;
   cells: Readonly<Partial<Record<ColumnId, Cell>>>;
   marked: boolean;
+  change?: ChangeKind;
+  removedElement?: JsonObject;
 }
 
 export interface TableFacts {
@@ -778,6 +784,8 @@ export function cellText(cell: Cell | undefined): string {
       return cell.statuses.map(({ status, count }) => (count === undefined ? status : `${status} ${count}`)).join(', ');
     case 'findings':
       return cell.findings.map(({ label, status }) => (status === undefined ? label : `${label} ${status}`)).join(', ');
+    case 'change':
+      return [cell.change, ...cell.details, ...(cell.basis === null ? [] : [`(${cell.basis})`])].join('\n');
     default: {
       const exhaustive: never = cell;
       return exhaustive;
@@ -804,7 +812,7 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
   if (needle !== '' || filter.type !== '') {
     const typed = { query: '', type: filter.type };
     kept = rows.filter((row) => {
-      const obj = row.index === null ? undefined : graph[row.index];
+      const obj = row.index === null ? row.removedElement : graph[row.index];
       if (obj ? !objectMatches(obj, typed) : filter.type !== '') return false;
       if (needle === '' || (obj && objectMatches(obj, { query: needle, type: '' }))) return true;
       return Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle));
@@ -853,6 +861,7 @@ export function filterValues(cell: Cell | undefined): readonly string[] {
     return labels.length > 0 ? labels : [''];
   }
   if (cell?.kind === 'statuses') return cell.statuses.length > 0 ? cell.statuses.map(({ status }) => status) : [''];
+  if (cell?.kind === 'change') return [cell.change];
   if (cell?.kind === 'findings') return cell.findings.length > 0 ? [...new Set(cell.findings.map(({ label }) => label))] : [''];
   return [cellText(cell)];
 }

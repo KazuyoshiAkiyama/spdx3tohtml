@@ -15,12 +15,12 @@ try {
 
 const target = process.argv[2];
 if (!target) {
-  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard]');
+  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard | diff]');
   process.exit(2);
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-if (!['', 'interact', 'jump', 'keyboard'].includes(mode)) {
+if (!['', 'interact', 'jump', 'keyboard', 'diff'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
   process.exit(2);
 }
@@ -1519,6 +1519,53 @@ async function keyboard(page, name, shotPrefix) {
   for (const message of blind) fail(message);
 }
 
+async function diff(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await audit(page, name, 'diff');
+  const saves = await page.locator('[data-role="save-as"], [data-role="save-json"], [data-role="save-html"], [data-role="modes"]').count();
+  if (saves > 0) fail(`the page of a diff has ${saves} controls that edit or save`);
+  const tabs = await page.locator('[data-role="tab"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.tab).filter((tab) => tab !== 'document'));
+  for (const change of ['added', 'removed', 'changed']) {
+    let found = null;
+    for (const tab of tabs) {
+      await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+      await settle(page);
+      const toggle = page.locator(`[data-role="show-${change}"]`);
+      const count = Number((await toggle.textContent()).replace(/\D/g, ''));
+      if (count === 0) continue;
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await settle(page);
+      const held = await page.evaluate((role) => document.activeElement?.dataset.role === role, `show-${change}`);
+      if (!held) fail(`${change} in ${tab}: the switch loses the focus`);
+      const rows = await page.locator('.tabulator-row').evaluateAll((drawn) => drawn.map((row) => {
+        const mark = row.querySelector('[tabulator-field="c-change"] .change-mark');
+        const box = mark?.getBoundingClientRect();
+        return { change: row.dataset.change, text: mark?.textContent ?? '', seen: !!box && box.width > 0, link: row.dataset.change === 'removed' && row.querySelector('button.chip:not([data-index]), [data-role="package-graph"]') !== null };
+      }));
+      const stray = rows.filter((row) => row.change !== change || !row.seen || row.link);
+      if (rows.length === 0 || rows.length > count || stray.length > 0) fail(`${change} in ${tab}: ${rows.length} rows for a count of ${count}, and wrong ones: ${JSON.stringify(stray.slice(0, 2))}`);
+      if (found === null) {
+        found = { tab, count, text: rows[0]?.text };
+        await page.screenshot({ path: `${shotPrefix}-${name}-diff-${change}.png` });
+        if (change === 'changed') {
+          await page.locator('.tabulator-row .cell-change button').first().click();
+          await settle(page);
+          found.details = await page.locator('[data-role="cell-popup"] li').count();
+          if (found.details < 1) fail('the popup of a changed row lists no change');
+          await audit(page, name, 'changes of a row');
+          await page.keyboard.press('Escape');
+        }
+      }
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await settle(page);
+    }
+    console.log(name, `diff, ${change}:`, JSON.stringify(found));
+    if (found === null) fail(`no tab has an element that was ${change}`);
+  }
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -1547,6 +1594,11 @@ for (const view of [
   if (mode === 'keyboard') {
     await audit(page, view.name, 'first page');
     if (view.name === 'desktop') await keyboard(page, view.name, shotPrefix);
+    await page.close();
+    continue;
+  }
+  if (mode === 'diff') {
+    await diff(page, view.name, shotPrefix);
     await page.close();
     continue;
   }

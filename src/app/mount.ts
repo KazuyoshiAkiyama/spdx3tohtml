@@ -15,6 +15,7 @@ import { scopeElements } from '../model/scope.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
+import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
@@ -63,7 +64,7 @@ type LayoutValue = (typeof LAYOUTS)[number]['value'];
 interface PageState {
   doc: SpdxDocument;
   selected: number | null;
-  // The row of the Vulnerabilities tab that was chosen. It counts only while its element stays selected.
+  // The chosen row of the Vulnerabilities tab, or a removed row. It counts only while the selection stays.
   entry: { key: string; selected: number | null } | null;
   query: string;
   type: string;
@@ -113,6 +114,7 @@ export interface MountOptions {
   page?: PageName;
   layout?: TableLayout;
   vex?: readonly VexStatement[];
+  diff?: DiffBase;
   confirm?: (message: string) => boolean;
   host?: Partial<SaveHost>;
   now?: () => Date;
@@ -132,7 +134,8 @@ export function mount(options: MountOptions): Mounted {
   releasePage = null;
   activeApp?.unmount();
   activeApp = null;
-  const tableLayout = options.layout ?? DEFAULT_LAYOUT;
+  const base = options.diff ?? null;
+  const tableLayout = base ? withChangeColumn(options.layout ?? DEFAULT_LAYOUT) : options.layout ?? DEFAULT_LAYOUT;
   const propertyKeysOf = layoutPropertyKeys(tableLayout);
   const vex = options.vex ?? NO_VEX;
   const state: PageState = {
@@ -161,7 +164,7 @@ export function mount(options: MountOptions): Mounted {
     unsaved: false,
     graphFailed: false,
   };
-  let screen = startScreen(options.parts.edit === false ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
+  let screen = startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
   let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
@@ -371,7 +374,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function rowsOf(tab: GridTab, scope: number | null): readonly Row[] {
-    return tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
+    return base ? diffRows(base, state.doc, tab, scope, propertyKeysOf[tab], vex) : tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
   }
 
   function uncover(tab: GridTab, asked: (row: Row) => boolean): void {
@@ -650,29 +653,31 @@ export function mount(options: MountOptions): Mounted {
       lang: state.lang,
       tab: screen.tab,
       editor: (source: CellSource) => cellEditor(held, source),
-      counts: tabCounts(state.doc, scope, propertyKeysOf, vex),
+      counts: base ? diffCounts(base, state.doc, scope, propertyKeysOf, vex) : tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
-      entry: screen.tab === 'vulnerabilities' && state.entry?.selected === state.selected ? state.entry.key : null,
+      entry: state.entry?.selected === state.selected && (screen.tab === 'vulnerabilities' || state.selected === null) ? state.entry.key : null,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
+      diff: null,
     };
     if (screen.tab === 'document') {
       if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
       return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: panelCache.panel };
     }
-    const base = rowsOf(screen.tab, scope);
+    const all = rowsOf(screen.tab, scope);
     const sort = state.sorts[screen.tab] ?? null;
     const filters = state.filters[screen.tab] ?? NO_FILTERS;
     const within = state.tableSearch[screen.tab] ?? '';
-    if (shownCache?.base !== base || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
-      const searched = searchRows(shownRows(state.doc, base, { query: state.query, type: state.type }, sort), within);
-      shownCache = { base, query: state.query, type: state.type, sort, filters, within, searched, rows: filterRows(searched, filters) };
+    if (shownCache?.base !== all || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
+      const searched = searchRows(shownRows(state.doc, all, { query: state.query, type: state.type }, sort), within);
+      shownCache = { base: all, query: state.query, type: state.type, sort, filters, within, searched, rows: filterRows(searched, filters) };
     }
     const searched = shownCache.searched;
     return {
       ...shared,
       rows: shownCache.rows,
-      total: base.length,
+      total: all.length,
+      diff: base ? { oldName: base.name, counts: changeCounts(all) } : null,
       sort,
       filters,
       search: within,
@@ -1310,7 +1315,8 @@ export function mount(options: MountOptions): Mounted {
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
     const collapsed = screen.page.kind === 'graph' && shell.graph ? renderGraph(shell.graph, center) : NOTHING_COLLAPSED;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, current, screen.mode.kind, {
+    const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, changes, current, screen.mode.kind, {
       set(key, value) {
         if (state.selected !== null) setValue(state.selected, key, value);
       },
@@ -1464,6 +1470,7 @@ export function mount(options: MountOptions): Mounted {
       const key = event.key.toLowerCase();
       const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || licenseDialog?.dialog.open || cascadeDialog?.dialog.open || rootDialog?.dialog.open;
       if (command && key === 's') {
+        if (base) return;
         event.preventDefault();
         if (busy) return;
         const active = doc.activeElement;
@@ -1669,6 +1676,7 @@ export function mount(options: MountOptions): Mounted {
     initialScreen: screen,
     title: options.parts.title,
     icon: options.parts.icon ?? '',
+    saves: base === null,
     bus,
     onReady: wire,
   });
@@ -2176,6 +2184,7 @@ function renderInspector(
   doc: SpdxDocument,
   index: number | null,
   collapsed: Collapsed,
+  changes: readonly string[],
   lang: Lang,
   mode: Screen['mode']['kind'],
   handlers: InspectorHandlers,
@@ -2204,6 +2213,14 @@ function renderInspector(
     list.dataset['role'] = 'inspector-relations';
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
     section.append(list);
+  }
+  if (changes.length > 0) {
+    const list = el(owner, 'ul');
+    for (const change of changes) list.append(el(owner, 'li', { text: change }));
+    const part = el(owner, 'div', { className: 'inspector-changes' });
+    part.dataset['role'] = 'inspector-changes';
+    part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
+    section.append(part);
   }
   const licenses = licenseNotes(doc, index);
   if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));

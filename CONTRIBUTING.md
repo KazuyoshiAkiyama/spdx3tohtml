@@ -109,18 +109,20 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 
 [docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top. Close other programs first, because they change the times.
 
-1. Run these commands. The second one writes the document of 10,000 elements, and the third one fetches the real documents.
+1. Run these commands. The second one writes the document of 10,000 elements, the third one writes an older edition of it for `--diff`, and the fourth one fetches the real documents.
 
 ```sh
 npm run build
 node scripts/gen-large-fixture.mjs /tmp/large-10000.json 10000
+node scripts/gen-large-fixture.mjs /tmp/large-10000-old.json 10000 old
 node scripts/fetch-samples.mjs scripts/measure-samples.json
 node scripts/measure.mjs --runs 7 --record docs/measurements.tsv /tmp/large-10000.json fixtures/external/syft/*.jsonld fixtures/external/agl/*.json
+node scripts/measure.mjs --runs 7 --record docs/measurements.tsv --diff /tmp/large-10000-old.json /tmp/large-10000.json
 ```
 
 2. Commit the new rows. Do not delete an old row.
 
-CI measures the generated document in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run.
+CI measures the generated document, and a diff of its two editions, in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run.
 
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 

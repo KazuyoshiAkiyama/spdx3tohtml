@@ -1,7 +1,12 @@
 import type { Lang } from '../html/page.ts';
 import { cellText, showsIdentifier, type Cell } from '../model/tables.ts';
+import type { Basis, ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
-import { text } from './i18n.ts';
+import { text, type CopyKey } from './i18n.ts';
+
+export const CHANGE_LABEL = { added: 'changeAdded', removed: 'changeRemoved', changed: 'changeChanged', same: 'changeSame' } as const satisfies Record<ChangeKind, CopyKey>;
+
+const BASIS_LABEL = { spdxId: 'basisSpdxId', packageUrl: 'basisPackageUrl', name: 'basisName', root: 'basisRoot' } as const satisfies Record<Basis, CopyKey>;
 
 export interface CellActions {
   lang: Lang;
@@ -93,6 +98,37 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         node.append(more);
       }
       return node;
+    case 'change': {
+      node.className = 'cell-change';
+      const mark = owner.createElement('span');
+      mark.className = 'change-mark';
+      mark.dataset['change'] = cell.change;
+      mark.textContent = text(actions.lang, CHANGE_LABEL[cell.change]);
+      node.append(mark);
+      const [first] = cell.details;
+      if (first !== undefined) {
+        const open = control(owner, 'cell-overflow', '', actions.overflow);
+        const line = owner.createElement('span');
+        line.className = 'cell-text';
+        line.textContent = first;
+        open.append(line);
+        open.title = cell.details.join('\n');
+        if (cell.details.length > 1) {
+          const more = owner.createElement('span');
+          more.className = 'cell-more';
+          more.textContent = `+${cell.details.length - 1}`;
+          open.append(more);
+        }
+        node.append(open);
+      }
+      if (cell.basis !== null) {
+        const basis = owner.createElement('span');
+        basis.className = 'cell-muted change-basis';
+        basis.textContent = text(actions.lang, BASIS_LABEL[cell.basis]);
+        node.append(basis);
+      }
+      return node;
+    }
     case 'jump': {
       const jump = actions.jump;
       if (!jump) {

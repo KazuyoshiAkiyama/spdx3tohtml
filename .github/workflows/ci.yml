@@ -85,6 +85,10 @@ jobs:
             node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/incomplete-$view.html"
             node scripts/browser-smoke.mjs "$RUNNER_TEMP/incomplete-$view.html" "$RUNNER_TEMP/smoke-$view" jump
           done
+      - name: The page of a diff, with one element of each change
+        run: |
+          node dist/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json --lang en -o "$RUNNER_TEMP/diff.html"
+          node scripts/browser-smoke.mjs "$RUNNER_TEMP/diff.html" "$RUNNER_TEMP/smoke-diff" diff
 
   measure:
     runs-on: ubuntu-latest
@@ -103,9 +107,11 @@ jobs:
       - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
       - run: npm run build
       - run: node scripts/gen-large-fixture.mjs "$RUNNER_TEMP/large-10000.json" 10000
-      - name: Time and memory of a 10,000-element document
+      - run: node scripts/gen-large-fixture.mjs "$RUNNER_TEMP/large-10000-old.json" 10000 old
+      - name: Time and memory of a 10,000-element document, and of a diff of two
         run: |
           node scripts/measure.mjs --runs 9 --record "$RUNNER_TEMP/measurements.tsv" "$RUNNER_TEMP/large-10000.json"
+          node scripts/measure.mjs --runs 9 --record "$RUNNER_TEMP/measurements.tsv" --diff "$RUNNER_TEMP/large-10000-old.json" "$RUNNER_TEMP/large-10000.json"
           { echo '```text'; cat "$RUNNER_TEMP/measurements.tsv"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:

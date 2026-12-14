@@ -3,12 +3,14 @@ import { writeFileSync } from 'node:fs';
 // The number of objects in @graph, relationships included.
 const target = Number(process.argv[3] ?? 10000);
 const out = process.argv[2];
-if (!out || !(target >= 100)) {
-  console.error('usage: node scripts/gen-large-fixture.mjs <output.json> [target-elements]');
+const edition = process.argv[4] ?? 'new';
+if (!out || !(target >= 100) || !['new', 'old'].includes(edition)) {
+  console.error('usage: node scripts/gen-large-fixture.mjs <output.json> [target-elements] [new | old]');
   process.exit(2);
 }
 
-const B = 'https://example.org/spdx/large';
+const old = edition === 'old';
+const B = `https://example.org/spdx/large${old ? '-old' : ''}`;
 const CI = '_:CreationInfo0';
 const filesPerPackage = 20;
 
@@ -37,19 +39,23 @@ const relationship = (from, relationshipType, to) => {
 };
 
 for (let p = 0; !full(); p += 1) {
+  const renamed = old && p % 10 === 7;
+  const reversioned = old && p % 10 === 3;
+  const name = renamed ? `former-${p}` : `pkg-${p}`;
+  const version = `${reversioned ? '0.9' : '1.0'}.${p % 50}`;
   const pkgId = `${B}/package/pkg-${p}`;
   graph.push({
-    type: 'software_Package', spdxId: pkgId, creationInfo: CI, name: `pkg-${p}`,
-    software_packageVersion: `1.0.${p % 50}`, software_primaryPurpose: 'library',
+    type: 'software_Package', spdxId: pkgId, creationInfo: CI, name,
+    software_packageVersion: version, software_primaryPurpose: 'library',
     suppliedBy: `${B}/agent/generator`,
-    software_packageUrl: `pkg:generic/pkg-${p}@1.0.${p % 50}`,
+    software_packageUrl: `pkg:generic/${name}@${version}`,
     software_copyrightText: 'Copyright (c) 2026 Example Generator Org',
     verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: String(p).padStart(64, '0') }],
   });
   for (let f = 0; f < filesPerPackage && !full(); f += 1) {
     const fileId = `${B}/file/pkg-${p}-file-${f}`;
     graph.push({
-      type: 'software_File', spdxId: fileId, creationInfo: CI, name: `src/pkg-${p}/file-${f}.c`,
+      type: 'software_File', spdxId: fileId, creationInfo: CI, name: `src/${name}/file-${f}.c`,
       verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: String(p * 100 + f).padStart(64, '0') }],
     });
     relationship(pkgId, 'contains', fileId);
