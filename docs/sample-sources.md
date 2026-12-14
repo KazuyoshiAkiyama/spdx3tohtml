@@ -5,9 +5,31 @@ The MIT License of spdx3tohtml does not cover this data. Each item keeps the ter
 | Item | Files | Source | Terms |
 | --- | --- | --- | --- |
 | SPDX 3.0.1 JSON Schema, unmodified | `schema/spdx-json-schema-3.0.1.json` | <https://spdx.org/schema/3.0.1/spdx-json-schema.json> | Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0. |
-| Official SPDX example, unmodified | `fixtures/example13.spdx3.json` | <https://github.com/spdx/spdx-examples/blob/master/software/example13/spdx3.0/example13.spdx3.json> | The COPYING file of that repository is GPL-3.0. The file is a test input and is not in the published package. |
 | AGL package document, unmodified | `fixtures/agl-base-files.spdx.json`, `examples/agl-base-files.*.html` | <https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json> | Published by the Automotive Grade Linux project. Rights stay with the original rights holders. |
 
 The example pages embed the AGL document in full. To redistribute them, keep this attribution: SPDX 3 sample data from Automotive Grade Linux, master snapshot `2026-12-08-b3947` (qemux86-64).
 
-Every other fixture and sample is synthetic and written for this project.
+## Corpus of test documents
+
+The tests run the command and the page on a corpus of SPDX documents. [fixtures/corpus/manifest.json](../fixtures/corpus/manifest.json) gives the origin, the license, and the basis for the license of every document, with its URL and its SHA-256. No document of the corpus is in the published package.
+
+| Source | Documents | Revision | License | Where the file is |
+| --- | --- | --- | --- | --- |
+| [spdx-examples](https://github.com/spdx/spdx-examples), the official examples | 26 | commit `08a3552c7a53` | CC0-1.0 | In this repository |
+| [spdx-spec](https://github.com/spdx/spdx-spec) | 1 | tag `3.0.1`, commit `61a649da8ca2` | Community-Spec-1.0 | In this repository |
+| [spdx-3-model](https://github.com/spdx/spdx-3-model), not valid SPDX 3.0.1 | 2 | tag `3.0.1`, commit `a745f63e8643` | Community-Spec-1.0 | In this repository |
+| Zephyr, West SPDX generator | 4 | [spdx3_viz](https://github.com/kartben/spdx3_viz) commit `a651dc51b204` | CC0-1.0 | 2 in this repository, 2 fetched |
+| Syft, Ubuntu 24.04 image | 1 | spdx3_viz commit `a651dc51b204` | CC0-1.0 | Fetched |
+| Microsoft sbom-tool, Windows 11 media | 1 | spdx3_viz commit `a651dc51b204` | CC0-1.0 | Fetched |
+| Pitloom, [sentimentdemo](https://github.com/bact/sentimentdemo) | 1 | commit `4a06af6e5359` | CC0-1.0 | Fetched |
+| [Microsoft sbom-tool](https://github.com/microsoft/sbom-tool), its own sample | 1 | commit `b4b88061abbb` | MIT | Fetched |
+| [Yocto Project](https://downloads.yoctoproject.org/releases/yocto/), core-image-minimal | 2 | releases 5.2 and 6.1.1 | None stated | Fetched |
+| Trivy, cdxgen, spdx-maven-plugin, and Linux kernel documents | 4 | spdx3_viz commit `a651dc51b204` | None stated | Fetched |
+| AGL package document | 1 | See the table above | None stated | In this repository |
+| Synthetic, written for this project | 22 | | MIT | In this repository |
+
+Only a small document whose license permits redistribution is committed. The AGL package document is the one exception. It was committed before this rule.
+
+`node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Without them, `npm test` skips their tests. With the environment variable `CORPUS=all`, a missing document is a failure.
+
+A revision changes only by a decision, because it changes what the tests prove. To change one, edit the URL, the SHA-256, and the expected result in the manifest.

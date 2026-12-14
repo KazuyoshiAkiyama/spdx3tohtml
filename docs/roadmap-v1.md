@@ -458,13 +458,13 @@ Risks:
 
 ## Open questions
 
-The owner has not decided these points. Each one must be decided before the brief of its part is written.
+The owner has not decided these points, except the ones that say "Decided". Each one must be decided before the brief of its part is written. The numbers stay the same, because other files name them.
 
 Compatibility promise:
 
 1. Are the theme names part of the promised command line? `--theme` takes one of 18 names today.
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options?
-3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`.
+3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/meaning.ts` implements it.
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog.
 5. `docs/decisions.tsv` has five open rows: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0?
 
@@ -487,9 +487,9 @@ Checks:
 
 18. On which Node.js versions does CI run? CI runs on Node.js 24 only today, and the promise names Node.js 22.
 19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine?
-20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted?
-21. Which revision of the official SPDX examples is pinned?
-22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency.
+20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
+21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
+22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.10.0 outgrows it.
 23. What is the number of the size budget, and what margin over the measured size does it keep?
 
 Release automation:

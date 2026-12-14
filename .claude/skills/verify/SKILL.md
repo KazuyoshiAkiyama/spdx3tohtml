@@ -64,6 +64,15 @@ One test file, without the rebuild that `npm test` does first:
 node --import ./test/register-vue.mjs --test test/catalog.test.ts
 ```
 
+`test/corpus.test.ts` runs the command, the page, and a save on every document of `fixtures/corpus/manifest.json`. The large ones are not in the repository, and their tests skip until you fetch them:
+
+```sh
+node scripts/fetch-samples.mjs   # needs the network; exits 1 when a file is missing or has other bytes
+CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
+```
+
+`test/edit-property.test.ts` applies seeded random edits. A failure prints its seed and the command that runs that case again. `EDIT_SEEDS=250` runs more seeds than the fixed eight and takes about eight minutes.
+
 The browser smoke. The third argument `interact` adds the box select, Relate, and the multi-line edit on the desktop viewport. A run takes about a minute on an idle machine and several minutes on a loaded one.
 
 ```sh
