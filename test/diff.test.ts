@@ -87,6 +87,74 @@ describe('the diff of the fixture pair', () => {
     }
   });
 
+  it('tells packages with one package URL apart by their files', () => {
+    const build = (run: string, copies: readonly string[]): SpdxDocument => docOf(...copies.flatMap((copy) => [
+      pkg(`urn:${run}:${copy}`, 'lodash', { software_packageUrl: 'pkg:npm/lodash@4' }),
+      { type: 'software_File', spdxId: `urn:${run}:file:${copy}`, name: 'LICENSE', verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: copy }] },
+      link(`urn:${run}:link:${copy}`, `urn:${run}:${copy}`, 'contains', `urn:${run}:file:${copy}`),
+    ]));
+    const diff = diffDocuments(build('old', ['aa', 'bb']), build('new', ['bb', 'aa']), NO_VEX);
+    assert.equal(marked(diff), 0);
+    assert.ok([...diff.after.elements.values()].some((change) => 'basis' in change && change.basis === 'packageUrl'));
+  });
+
+  it('tells packages with one name apart by their version, also when another property changed', () => {
+    const build = (run: string, comment: string): SpdxDocument => docOf(...['1.1', '3.0'].map((version) => pkg(`urn:${run}:${version}`, 'openssl', { software_packageVersion: version, comment })));
+    const doc = build('new', 'b');
+    const diff = diffDocuments(build('old', 'a'), doc, NO_VEX);
+    assert.equal(marked(diff), 2);
+    assert.deepEqual(details(diff, doc, 'openssl'), ['comment: a → b']);
+  });
+
+  it('matches by a package URL that stands beside its package', () => {
+    const build = (run: string, name: string): SpdxDocument => docOf(
+      pkg(`urn:${run}`, name, { externalIdentifier: [`urn:${run}:id`] }),
+      { type: 'ExternalIdentifier', spdxId: `urn:${run}:id`, externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/a@1' },
+    );
+    const doc = build('new', 'b');
+    assert.deepEqual(details(diffDocuments(build('old', 'a'), doc, NO_VEX), doc, 'b'), ['name: a → b']);
+  });
+
+  it('marks a vulnerability when a new assessment is overridden by the one that was there', () => {
+    const assess = (spdxId: string, type: string, relationshipType: string): JsonObject => ({ ...link(spdxId, 'urn:v', relationshipType, 'urn:p'), type });
+    const build = (...more: JsonObject[]): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-1' }, ...more, assess('urn:fixed', 'security_VexFixedVulnAssessmentRelationship', 'fixedIn'));
+    const diff = diffDocuments(build(), build(assess('urn:affected', 'security_VexAffectedVulnAssessmentRelationship', 'affects')), NO_VEX);
+    assert.deepEqual([...diff.after.findings.values()], [{ kind: 'changed', basis: null, details: [{ kind: 'property', key: 'conflict', before: [], after: ['affected · SPDX'] }] }]);
+  });
+
+  it('matches an element without a name by its content only when nothing in it changed', () => {
+    const build = (run: string, statement: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'Annotation', spdxId: `urn:${run}`, annotationType: 'other', subject: 'urn:p', statement });
+    const same = diffDocuments(build('old', 'a'), build('new', 'a'), NO_VEX);
+    assert.deepEqual([same.before.elements.size, [...same.after.elements.values()].at(-1)], [0, { kind: 'same', basis: 'content' }]);
+    assert.equal(marked(diffDocuments(build('old', 'a'), build('new', 'b'), NO_VEX)), 2);
+  });
+
+  it('marks a package when a license set inside its license set changed, also when no set has a name', () => {
+    const build = (run: string, license: string): SpdxDocument => docOf(
+      pkg('urn:p', 'p'), ...['MIT', 'ISC', 'Zlib'].map((name) => ({ type: 'expandedlicensing_ListedLicense', spdxId: `urn:${name}`, name })),
+      { type: 'expandedlicensing_ConjunctiveLicenseSet', spdxId: `urn:${run}:inner`, expandedlicensing_member: ['urn:MIT', `urn:${license}`] },
+      { type: 'expandedlicensing_DisjunctiveLicenseSet', spdxId: `urn:${run}:outer`, expandedlicensing_member: ['urn:MIT', `urn:${run}:inner`] },
+      link(`urn:${run}:link`, 'urn:p', 'hasDeclaredLicense', `urn:${run}:outer`),
+    );
+    const packageAt = (doc: SpdxDocument): number => graphOf(doc).findIndex(({ name }) => name === 'p');
+    for (const [license, kind] of [['ISC', 'same'], ['Zlib', 'changed']] as const) {
+      const doc = build('new', license);
+      assert.equal(diffDocuments(build('old', 'ISC'), doc, NO_VEX).after.elements.get(packageAt(doc))?.kind, kind);
+    }
+  });
+
+  it('marks an element when one of two relationships with different scopes goes', () => {
+    const build = (...scopes: string[]): SpdxDocument => docOf(pkg('urn:p', 'p'), pkg('urn:q', 'q'), ...scopes.map((scope) => ({ ...link(`urn:${scope}`, 'urn:p', 'dependsOn', 'urn:q'), type: 'LifecycleScopedRelationship', scope })));
+    const doc = build('build');
+    assert.deepEqual(details(diffDocuments(build('build', 'runtime'), doc, NO_VEX), doc, 'p'), ['− dependsOn q']);
+  });
+
+  it('does not mark an element when one of two equal relationships goes', () => {
+    const build = (...links: string[]): SpdxDocument => docOf(pkg('urn:p', 'p'), pkg('urn:q', 'q'), ...links.map((id) => link(id, 'urn:p', 'dependsOn', 'urn:q')));
+    const diff = diffDocuments(build('urn:1', 'urn:2'), build('urn:1'), NO_VEX);
+    assert.deepEqual([[...diff.after.elements.values()].map(({ kind }) => kind), [...diff.before.edges.values()].map(({ kind }) => kind)], [['same', 'same'], ['removed']]);
+  });
+
   it('keeps the target of a reference that is written as an object', () => {
     const doc = (id: string): SpdxDocument => docOf(pkg('urn:p', 'a', { suppliedBy: { '@id': id } }));
     assert.equal(marked(diffDocuments(doc('urn:x'), doc('urn:x'), NO_VEX)), 0);
@@ -99,6 +167,17 @@ describe('the diff of the fixture pair', () => {
   });
 });
 
+function withNewIdsReversed(text: string): string {
+  const root = JSON.parse(text) as { '@graph': JsonObject[] };
+  const ids = new Map(root['@graph'].flatMap(({ spdxId }, at) => (typeof spdxId === 'string' ? [[spdxId, `urn:fresh:${at}`]] : [])));
+  const renamed = (value: Json): Json => {
+    if (typeof value === 'string') return ids.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(renamed);
+    return typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, held]) => [key, renamed(held ?? null)])) : value;
+  };
+  return JSON.stringify({ ...root, '@graph': root['@graph'].map(renamed).reverse() });
+}
+
 describe('the diff of a document with itself', () => {
   for (const sample of SAMPLES.filter((item) => item.expect.exit === 0 && isFetched(item))) {
     it(`is empty: ${sample.file}`, (t) => {
@@ -106,7 +185,20 @@ describe('the diff of a document with itself', () => {
       const text = sampleText(sample);
       assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(text), NO_VEX)), 0);
     });
+
+    it(`is empty after every spdxId and the order changed: ${sample.file}`, (t) => {
+      if (!presentOrSkip(sample, t)) return;
+      const text = sampleText(sample);
+      assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(withNewIdsReversed(text)), NO_VEX)), 0);
+    });
   }
+
+  it('is empty after every spdxId and the order changed, without a fetched sample', () => {
+    for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
+      const text = fixture(name);
+      assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(withNewIdsReversed(text)), NO_VEX)), 0, name);
+    }
+  });
 
   it('is empty after the order of the elements, of the keys, and of the items changes', () => {
     const turned = (value: Json): Json => {
@@ -169,20 +261,6 @@ describe('elements that share a name', () => {
     const old = groups('old', [['LICENSE1', 'LICENSE2', 'LICENSE3'], ['README3', 'README1', 'README2']]);
     const next = groups('new', [['README2', 'README3', 'README1'], ['LICENSE3', 'LICENSE2', 'LICENSE1']]);
     assert.equal(marked(diffDocuments(old, next, NO_VEX)), 0);
-  });
-
-  it('show no change when every spdxId is new and the order is reversed', () => {
-    for (const name of ['vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
-      const root = JSON.parse(fixture(name)) as { '@graph': JsonObject[] };
-      const ids = new Set(root['@graph'].map((obj) => obj['spdxId']));
-      const renamed = (value: Json): Json => {
-        if (typeof value === 'string') return ids.has(value) ? `urn:new:${value}` : value;
-        if (Array.isArray(value)) return value.map(renamed);
-        return typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, held]) => [key, renamed(held ?? null)])) : value;
-      };
-      const doc = parseDocument(JSON.stringify({ ...root, '@graph': root['@graph'].map(renamed).reverse() }));
-      assert.equal(marked(diffDocuments(parseDocument(fixture(name)), doc, NO_VEX)), 0, name);
-    }
   });
 });
 

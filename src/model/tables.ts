@@ -8,7 +8,7 @@ import { individualLabel, nodeLabel } from './presentation.ts';
 import { propertyCell, propertyCellKind } from './property-cells.ts';
 import { objectMatches, type Filter } from './query.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import { NO_VEX, vexFacts, type Finding, type VexFacts, type VexStatement, type VexStatus } from './vex.ts';
+import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement, type VexStatus } from './vex.ts';
 import { webAddress } from './web-address.ts';
 
 export const TAB_IDS = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
@@ -36,7 +36,7 @@ export type Cell =
   | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
   | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
-  | { kind: 'findings'; findings: readonly { key: string; label: string; status?: VexStatus }[] }
+  | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }
   | { kind: 'jump'; text: string; identifier?: true; target?: number | null }
   | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly string[] };
 
@@ -701,8 +701,6 @@ function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, wit
   return rows;
 }
 
-const SPDX_SOURCE = 'SPDX';
-
 function withoutSource(cell: Cell): Cell {
   if (!('source' in cell)) return cell;
   const { source: _source, ...rest } = cell;
@@ -730,7 +728,7 @@ function vulnerabilityRows(doc: SpdxDocument, index: DocumentIndex, facts: Table
     if (within !== null && !(product?.kind === 'element' && within.has(product.index))) continue;
     const obj = element === null ? undefined : index.graph[element];
     const last = finding.claims.at(-1);
-    const overridden = finding.claims.filter((claim) => claim.status !== last?.status).map((claim) => `${claim.status} · ${claim.source ?? SPDX_SOURCE}`);
+    const overridden = overriddenClaims(finding);
     const own = Object.fromEntries(Object.entries(propertyCells(index, 'vulnerabilities', obj ?? {}, element ?? -1, keys)).map(([id, cell]) => [id, cell && withoutSource(cell)]));
     rows.push({
       key: finding.key,

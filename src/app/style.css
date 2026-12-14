@@ -1532,9 +1532,11 @@ button.vex-badge:hover { border-color: var(--accent); }
 
 .finding { display: flex; width: fit-content; margin-bottom: 2px; padding: 0; color: var(--accent); }
 
+span.finding { color: var(--ink); }
+
 .finding-name { overflow: hidden; text-overflow: ellipsis; }
 
-.finding-name, [data-role="package-findings-more"] { padding: 0 8px; }
+.finding-name, .findings-more { padding: 0 8px; }
 
 .finding .vex-badge { flex: none; margin: 0; border-width: 0 0 0 1px; border-radius: 0; line-height: inherit; }
 

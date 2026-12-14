@@ -65,6 +65,13 @@ export interface Finding {
   assessments: readonly string[];
 }
 
+export const SPDX_SOURCE = 'SPDX';
+
+export function overriddenClaims({ claims }: Finding): string[] {
+  const last = claims.at(-1);
+  return claims.filter(({ status }) => status !== last?.status).map(({ status, source }) => `${status} · ${source ?? SPDX_SOURCE}`);
+}
+
 export interface VexFacts {
   findings: readonly Finding[];
   badges: ReadonlyMap<number, readonly { status: VexStatus; count: number }[]>;

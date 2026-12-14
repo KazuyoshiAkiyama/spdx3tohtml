@@ -66,7 +66,7 @@ interface PageState {
   doc: SpdxDocument;
   selected: number | null;
   // The chosen row of the Vulnerabilities tab, or a removed row. It counts only while the selection stays.
-  entry: { key: string; selected: number | null } | null;
+  entry: { tab: TabId; key: string; selected: number | null } | null;
   query: string;
   type: string;
   sorts: Partial<Record<TabId, TableSort>>;
@@ -396,7 +396,7 @@ export function mount(options: MountOptions): Mounted {
 
   function selectEntry(row: Row): void {
     select(row.index);
-    state.entry = { key: row.key, selected: state.selected };
+    state.entry = { tab: screen.tab, key: row.key, selected: state.selected };
     render();
   }
 
@@ -660,7 +660,7 @@ export function mount(options: MountOptions): Mounted {
       editor: (source: CellSource) => cellEditor(held, source),
       counts: base ? diffCounts(base, state.doc, scope, propertyKeysOf, vex) : tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
-      entry: state.entry?.selected === state.selected && (screen.tab === 'vulnerabilities' || state.selected === null) ? state.entry.key : null,
+      entry: state.entry?.tab === screen.tab && state.entry.selected === state.selected ? state.entry.key : null,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
       diff: null,

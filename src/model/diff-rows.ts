@@ -63,8 +63,9 @@ function cellOfRemovedRow(cell: Cell, match: DocumentDiff['newPositionOf']): Cel
   switch (cell.kind) {
     case 'chips':
       return { kind: 'chips', unowned: cell.unowned, chips: cell.chips.map((chip) => ({ ...chip, index: chip.index === null ? null : match.get(chip.index) ?? null })) };
-    case 'jump':
     case 'findings':
+      return { kind: 'findings', findings: cell.findings.map((finding) => ({ ...finding, key: null })) };
+    case 'jump':
     case 'statuses':
       return { kind: 'text', text: cellText(cell), ...(cell.kind === 'jump' && cell.identifier ? { identifier: true as const } : {}) };
     default: {

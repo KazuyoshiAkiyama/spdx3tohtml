@@ -6,7 +6,7 @@ import { text, type CopyKey } from './i18n.ts';
 
 export const CHANGE_LABEL = { added: 'changeAdded', removed: 'changeRemoved', changed: 'changeChanged', same: 'changeSame' } as const satisfies Record<ChangeKind, CopyKey>;
 
-const BASIS_LABEL = { spdxId: 'basisSpdxId', packageUrl: 'basisPackageUrl', name: 'basisName', root: 'basisRoot' } as const satisfies Record<Basis, CopyKey>;
+const BASIS_LABEL = { spdxId: 'basisSpdxId', packageUrl: 'basisPackageUrl', name: 'basisName', content: 'basisContent', root: 'basisRoot' } as const satisfies Record<Basis, CopyKey>;
 
 export interface CellActions {
   lang: Lang;
@@ -80,14 +80,17 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         node.append(total);
       }
       for (const { key, label, status } of cell.findings.slice(0, FINDINGS_SHOWN)) {
-        const open = control(owner, 'package-finding', '', () => actions.finding(key, false));
+        const open = key === null ? owner.createElement('span') : control(owner, 'package-finding', '', () => actions.finding(key, false));
         const name = owner.createElement('span');
         name.className = 'finding-name';
         name.textContent = label;
         open.append(name);
         open.className = 'chip finding';
-        open.dataset['finding'] = key;
-        open.title = `${status === undefined ? label : `${label} · ${status}`}\n${text(actions.lang, 'openFinding')}`;
+        open.title = status === undefined ? label : `${label} · ${status}`;
+        if (key !== null) {
+          open.dataset['finding'] = key;
+          open.title += `\n${text(actions.lang, 'openFinding')}`;
+        }
         if (status !== undefined) {
           const badge = owner.createElement('span');
           badge.className = 'vex-badge';
@@ -99,9 +102,11 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       }
       const left = cell.findings[FINDINGS_SHOWN];
       if (left) {
-        const more = control(owner, 'package-findings-more', `+${cell.findings.length - FINDINGS_SHOWN}`, () => actions.finding(left.key, true));
-        more.className = 'chip finding';
-        more.title = text(actions.lang, 'openAllFindings', { count: cell.findings.length });
+        const { key } = left;
+        const more = key === null ? owner.createElement('span') : control(owner, 'package-findings-more', '', () => actions.finding(key, true));
+        more.className = 'chip finding findings-more';
+        more.textContent = `+${cell.findings.length - FINDINGS_SHOWN}`;
+        more.title = key === null ? cellText({ kind: 'findings', findings: cell.findings.slice(FINDINGS_SHOWN) }) : text(actions.lang, 'openAllFindings', { count: cell.findings.length });
         node.append(more);
       }
       return node;

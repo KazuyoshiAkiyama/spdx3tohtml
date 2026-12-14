@@ -103,10 +103,13 @@ The command matches an element of the older document to one of the newer documen
 1. The same `spdxId`.
 2. For a package, the same package URL without its version. If several packages share it, the version and the qualifiers decide.
 3. The same type and the same name. A license expression counts as a name, and an element without a name uses its first external identifier.
+4. For an element that has neither, the same type, the same content, and the same relationships.
 
-The Change column names the rule that matched, for example `matched by package URL`. The root SBOM of one document always matches the root SBOM of the other. If several elements share a name, their properties and their relationships tell them apart, for example the `LICENSE` files of several packages. An element that stays ambiguous has no match, because a guess would show a false change.
+The Change column names the rule that matched, for example `matched by package URL`. The root SBOM of one document always matches the root SBOM of the other. If several elements share a name, the version of a package, the other properties, and the relationships tell them apart, for example the `LICENSE` files of several packages. An element that stays ambiguous has no match, because a guess would show a false change.
 
-An element without a match is added or removed. An element that has no name and no external identifier can match only by its `spdxId`. If the tool that wrote the documents gives such an element a new `spdxId` each time, it shows as removed and added.
+The first rule trusts the `spdxId`. Some tools number the elements of each document, for example `#Package-1`. If such a tool adds a package, the numbers of the later packages shift, and the page compares two different packages that have the same `spdxId`.
+
+An element without a match is added or removed. An element that has no name and no external identifier, such as an `Annotation`, shows as removed and added if its content changed and the tool that wrote the documents gave it a new `spdxId`.
 
 An element counts as changed in these cases:
 
@@ -117,7 +120,8 @@ An element counts as changed in these cases:
 These differences do not count as a change:
 
 - the creation information, and the document element itself
-- the `spdxId` of a matched element, and the list of the elements of an SBOM
+- the `spdxId` of a matched element, and the list of the elements of an SBOM or of another collection, such as a `Bundle`
+- the name of the root SBOM, if its `spdxId` differs too
 - the `spdxId` of a value that stands beside its element, such as an `ExternalIdentifier` in the output of sbom-tool
 - the order of elements and of values
 - one relationship with several targets, written as several relationships

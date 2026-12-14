@@ -2,7 +2,7 @@ import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
 import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, referenceOf, sourceOf, valueNode, type Basis, type Edge, type Source } from './diff-match.ts';
 import type { Json, JsonObject } from './json.ts';
-import { vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
+import { overriddenClaims, vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
 export type { Basis };
 
@@ -84,7 +84,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
 
   const label = (source: Source, id: string): string => {
     const obj = source.graph[source.byId.get(id)?.[0] ?? -1];
-    return (obj && nameOf(obj)) || id;
+    return (obj && nameOf(source, obj)) || id;
   };
   const shown = (source: Source, value: Json, nesting = 0): string => {
     const id = referenceOf(value);
@@ -119,8 +119,13 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   const [goneEdges, cameEdges] = pairOff(oldRest, newRest, edgeIdentity, (old, other) => {
     edges.after.set(other.key, { kind: 'changed', basis: null, details: propertyDetails(before.graph[old.at] ?? {}, after.graph[other.at] ?? {}, EDGE_ENDS) });
   });
-  for (const edge of goneEdges) noteRelation(before, edge, 'removed', match.get(before.byId.get(edge.from)?.[0] ?? -1));
-  for (const edge of cameEdges) noteRelation(after, edge, 'added', after.byId.get(edge.from)?.[0]);
+  const noteRelations = (unpaired: readonly Edge[], side: DocumentSide, others: readonly Edge[], otherSide: DocumentSide, change: 'added' | 'removed', ownerOf: (id: string) => number | undefined): void => {
+    if (unpaired.length === 0) return;
+    const inOther = new Set(others.map((edge) => wholeEdge(edge, otherSide)));
+    for (const edge of unpaired) noteRelation(sources[side], edge, change, inOther.has(wholeEdge(edge, side)) ? undefined : ownerOf(edge.from));
+  };
+  noteRelations(goneEdges, 'before', newEdges, 'after', 'removed', (id) => match.get(before.byId.get(id)?.[0] ?? -1));
+  noteRelations(cameEdges, 'after', oldEdges, 'before', 'added', (id) => after.byId.get(id)?.[0]);
   for (const [held, list] of [[edges.before, oldEdges], [edges.after, newEdges]] as const) {
     for (const { key, repeatedKeys } of list) {
       const change = held.get(key);
@@ -139,15 +144,15 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   const noteStatus = (finding: Finding, owner: number | undefined, was: VexStatus | null, is: VexStatus | null): void => {
     if (owner !== undefined && was !== is) note(statuses, owner, { kind: 'vex', vulnerability: finding.vulnerability, before: was, after: is });
   };
-  const textsOf = (finding: Finding): Record<'assessments' | 'justification' | 'details', readonly string[]> => {
+  const textsOf = (finding: Finding): Record<'assessments' | 'justification' | 'details' | 'conflict', readonly string[]> => {
     const claim = finding.claims.at(-1);
-    return { assessments: finding.assessments, justification: claim?.justification ? [claim.justification] : [], details: claim?.details ?? [] };
+    return { assessments: finding.assessments, justification: claim?.justification ? [claim.justification] : [], details: claim?.details ?? [], conflict: overriddenClaims(finding) };
   };
   const claimDetails = (old: Finding, finding: Finding): Detail[] => {
     const status: Detail = { kind: 'vex', vulnerability: finding.vulnerability, before: statusOf(old), after: statusOf(finding) };
     const was = textsOf(old);
     const is = textsOf(finding);
-    const texts = (['assessments', 'justification', 'details'] as const).flatMap((key): Detail[] => {
+    const texts = (['assessments', 'justification', 'details', 'conflict'] as const).flatMap((key): Detail[] => {
       const [gone, came] = pairOff(was[key], is[key], (text) => text);
       return gone.length + came.length === 0 ? [] : [{ kind: 'property', key, before: gone, after: came }];
     });

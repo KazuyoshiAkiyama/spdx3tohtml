@@ -3,23 +3,25 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/cli/openvex.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
+import type { VexStatement } from '../src/model/vex.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
-const vex = FILES.flatMap((name) => parseOpenVex(fixture(`vex/${name}`), name));
+const VEX = FILES.flatMap((name) => parseOpenVex(fixture(`vex/${name}`), name));
 
 interface Options {
   source?: string;
   statements?: boolean;
+  vex?: readonly VexStatement[];
   view?: 'table';
   mode?: MountOptions['mode'];
   lang?: 'en' | 'ja';
   layout?: MountOptions['layout'];
 }
 
-function open({ source = SBOM, statements = true, view, mode, lang = 'en', layout }: Options = {}) {
+function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 'en', layout }: Options = {}) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = lang;
@@ -145,6 +147,20 @@ describe('the Vulnerabilities tab of a page', () => {
     const other = page.rowWhere('vulnerability', 'CVE-2026-1002', ['product', 'alpha']);
     page.fire(other, 'click');
     assert.equal(page.inspected(), 'CVE-2026-1002');
+  });
+
+  it('marks no row of another tab for a row that only OpenVEX names', () => {
+    const bom = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': ['zero', 'one'].map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name, software_packageUrl: `pkg:npm/${name}@1` })) });
+    const statement = JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-9' }, products: [{ '@id': 'pkg:npm/one@1' }], status: 'fixed' }] });
+    const page = open({ source: bom, vex: parseOpenVex(statement, 'a.json') });
+    page.tab('vulnerabilities');
+    page.fire(page.rowWhere('vulnerability', 'CVE-9'), 'click');
+    const selected = (): number => page.rows().filter((row) => row.getAttribute('aria-selected') === 'true').length;
+    assert.equal(selected(), 1);
+    page.tab('packages');
+    assert.equal(selected(), 0);
+    page.tab('vulnerabilities');
+    assert.equal(selected(), 1);
   });
 
   it('opens no editor for a double click in Edit mode', () => {
@@ -318,7 +334,7 @@ describe('saving a page that has statements', () => {
   it('keeps the statements in the HTML that it writes', async () => {
     const [html] = await open().saves('save-html');
     const found = /<script type="application\/json" id="vex-statements">([\s\S]*?)<\/script>/.exec(html ?? '');
-    assert.deepEqual(JSON.parse(found?.[1] ?? 'null'), JSON.parse(JSON.stringify(vex)));
+    assert.deepEqual(JSON.parse(found?.[1] ?? 'null'), JSON.parse(JSON.stringify(VEX)));
   });
 
   it('writes no element for the statements when the page has none', async () => {

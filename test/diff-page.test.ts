@@ -112,6 +112,20 @@ describe('the page of a diff', () => {
     assert.deepEqual(page.all('tbody tr[aria-selected="true"] td[data-column="name"]').map((name) => name.textContent), ['kept']);
   });
 
+  it('keeps the total and the names of the vulnerabilities of a removed package, without links', () => {
+    const vulnerable = (...names: string[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+      ...names.map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })),
+      ...['1', '2', '3', '4'].flatMap((cve) => [{ type: 'security_Vulnerability', spdxId: `urn:cve:${cve}`, name: `CVE-${cve}` },
+        ...names.map((name) => ({ type: 'Relationship', spdxId: `urn:${name}:${cve}`, from: `urn:${name}`, relationshipType: 'hasAssociatedVulnerability', to: [`urn:cve:${cve}`] }))]),
+    ] });
+    const page = open({ old: vulnerable('gone', 'kept'), next: vulnerable('kept') });
+    const cell = page.row('gone').querySelector('[data-column="vulnerabilities"]');
+    assert.equal(cell?.querySelector('[data-role="package-findings-total"]')?.textContent, 'Total 4 · No status 4');
+    assert.match(cell?.textContent ?? '', /CVE-1.*\+1$/);
+    assert.equal(cell?.querySelector('button'), null);
+    assert.ok(page.row('kept').querySelector('[data-column="vulnerabilities"] button'));
+  });
+
   it('filters a removed row by its type, like the others', () => {
     const page = open();
     const choose = (wanted: string): void => {

@@ -4,7 +4,7 @@ import { documentIndex } from './index.ts';
 import type { Json, JsonObject } from './json.ts';
 import { purlParts, type PurlParts } from './vex.ts';
 
-export type Basis = 'spdxId' | 'packageUrl' | 'name' | 'root';
+export type Basis = 'spdxId' | 'packageUrl' | 'name' | 'content' | 'root';
 
 export const NOT_COMPARED = new Set(['spdxId', '@id', 'creationInfo']);
 // Blank nodes and relationships can name each other, and without a limit a small document takes minutes.
@@ -34,10 +34,10 @@ export function sourceOf(doc: SpdxDocument): Source {
   return { doc, graph, byId, root: roots.length === 1 && root !== undefined && isKindOf(primaryType(graph[root] ?? {}), 'ElementCollection') ? root : null };
 }
 
-function compared(obj: JsonObject): boolean {
+function compared(source: Source, obj: JsonObject): boolean {
   const type = primaryType(obj);
   const id = elementId(obj);
-  const identified = id === undefined ? nameOf(obj) !== '' : !id.startsWith('_:');
+  const identified = id === undefined ? nameOf(source, obj) !== '' : !id.startsWith('_:');
   return identified && !isRelationship(obj) && isKindOf(type, 'Element') && !isKindOf(type, 'SpdxDocument');
 }
 
@@ -53,25 +53,29 @@ export function valueNode(source: Source, id: string): JsonObject | undefined {
   return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
 }
 
-function identifiersOf(obj: JsonObject): JsonObject[] {
-  const known = obj['externalIdentifier'];
-  return (Array.isArray(known) ? known : []).filter(isObject);
+function identifiersOf(source: Source, obj: JsonObject): JsonObject[] {
+  const known = obj['externalIdentifier'] ?? [];
+  return (Array.isArray(known) ? known : [known]).flatMap((value) => {
+    const id = referenceOf(value);
+    const item = id === undefined ? value : valueNode(source, id);
+    return isObject(item) ? [item] : [];
+  });
 }
 
-export function nameOf(obj: JsonObject): string {
+export function nameOf(source: Source, obj: JsonObject): string {
   const name = str(obj, 'name') || str(obj, 'simplelicensing_licenseExpression');
   if (name !== '') return name;
-  return identifiersOf(obj).map((item) => str(item, 'identifier')).find((id) => id !== '') ?? '';
+  return identifiersOf(source, obj).map((item) => str(item, 'identifier')).find((id) => id !== '') ?? '';
 }
 
-function purls(obj: JsonObject): string[] {
-  const named = identifiersOf(obj).filter((item) => str(item, 'externalIdentifierType') === 'packageUrl');
+function purls(source: Source, obj: JsonObject): string[] {
+  const named = identifiersOf(source, obj).filter((item) => str(item, 'externalIdentifierType') === 'packageUrl');
   return [str(obj, 'software_packageUrl'), ...named.map((item) => str(item, 'identifier'))].filter((purl) => purl !== '');
 }
 
 export type Canon = (value: Json) => string;
 
-function canonOf(source: Source, sameAs: (id: string) => string): Canon {
+function canonOf(source: Source, sameAs: (id: string) => string | null): Canon {
   const open = new Set<string>();
   const canon: Canon = (value) => {
     const id = referenceOf(value);
@@ -79,7 +83,8 @@ function canonOf(source: Source, sameAs: (id: string) => string): Canon {
       const node = source.graph[source.byId.get(id)?.[0] ?? -1];
       if (node && isKindOf(primaryType(node), 'SpdxDocument')) return '"document"';
       const link = node !== undefined && isRelationship(node);
-      if (node === undefined || (!link && !valueNode(source, id))) return JSON.stringify(sameAs(id));
+      const same = node === undefined || (!link && !valueNode(source, id)) ? sameAs(id) : null;
+      if (node === undefined || same !== null) return JSON.stringify(same ?? id);
       if (open.has(id) || open.size >= MAX_NESTING) return '"_:"';
       open.add(id);
       const { from, relationshipType } = node;
@@ -161,7 +166,7 @@ function incident(source: Source, edges: readonly Edge[]): ReadonlyMap<number, r
     else if (isObject(value)) for (const item of Object.values(value)) addPropertyLinks(item, type, owner);
   };
   for (const obj of source.graph) {
-    if (!compared(obj)) continue;
+    if (!compared(source, obj)) continue;
     for (const key of Object.keys(obj)) if (!NOT_COMPARED.has(key) && key !== 'element') addPropertyLinks(obj[key], key, elementId(obj) ?? '');
   }
   return links;
@@ -181,12 +186,14 @@ interface Side {
 
 function sideOf(source: Source, newId: (id: string) => string): Side {
   const edges = edgesOf(source);
-  const unpaired = new Set(source.graph.flatMap((obj, at) => (compared(obj) ? [at] : [])));
-  // An element that still has no partner is named by its type and name, because its id may differ between the documents.
+  const unpaired = new Set(source.graph.flatMap((obj, at) => (compared(source, obj) ? [at] : [])));
+  // The id of an element without a partner may differ between the documents, so its type and name stand for it, or its content when it has no name.
   const canon = canonOf(source, (id) => {
     const at = source.byId.get(id)?.[0];
     const obj = at !== undefined && unpaired.has(at) ? source.graph[at] : undefined;
-    return obj ? `${primaryType(obj)} ${nameOf(obj)}` : newId(id);
+    if (!obj) return newId(id);
+    const name = nameOf(source, obj);
+    return name === '' ? null : `${primaryType(obj)} ${name}`;
   });
   return { source, canon, edges, links: incident(source, edges), unpaired };
 }
@@ -231,9 +238,10 @@ export function matchElements(before: Source, after: Source): Match {
     if (oldId !== undefined && newId !== undefined) newIdOf.set(oldId, newId);
   };
 
-  const pairBy = (by: Basis, keysOf: (obj: JsonObject) => readonly string[]): void => {
-    const olds = groupBy(old.unpaired, (at) => keysOf(before.graph[at] ?? {}));
-    const news = groupBy(now.unpaired, (at) => keysOf(after.graph[at] ?? {}));
+  type KeysOf = (source: Source, obj: JsonObject) => readonly string[];
+  const pairBy = (by: Basis, keysOf: KeysOf, alike: 'identical' | 'similar' = 'similar'): void => {
+    const olds = groupBy(old.unpaired, (at) => keysOf(before, before.graph[at] ?? {}));
+    const news = groupBy(now.unpaired, (at) => keysOf(after, after.graph[at] ?? {}));
     let groups = [...olds].flatMap(([key, held]) => {
       const found = news.get(key);
       return found ? [{ held, found }] : [];
@@ -264,7 +272,7 @@ export function matchElements(before: Source, after: Source): Match {
     const pairTogether = (first: number, partner: number): void => {
       const enter = (was: number, is: number): { waiting: number[]; found: Map<string, number[]> } => {
         pair(was, is, by);
-        return { waiting: neighbours(old, was), found: groupBy(neighbours(now, is), (at) => keysOf(after.graph[at] ?? {})) };
+        return { waiting: neighbours(old, was), found: groupBy(neighbours(now, is), (at) => keysOf(after, after.graph[at] ?? {})) };
       };
       const path = [enter(first, partner)];
       for (let here = path.at(-1); here; here = path.at(-1)) {
@@ -276,7 +284,7 @@ export function matchElements(before: Source, after: Source): Match {
         }
         if (!old.unpaired.has(was)) continue;
         const trait = whole(old, was);
-        const is = keysOf(before.graph[was] ?? {}).flatMap((key) => found.get(key) ?? []).find((at) => now.unpaired.has(at) && whole(now, at) === trait);
+        const is = keysOf(before, before.graph[was] ?? {}).flatMap((key) => found.get(key) ?? []).find((at) => now.unpaired.has(at) && whole(now, at) === trait);
         if (is !== undefined) path.push(enter(was, is));
       }
     };
@@ -294,6 +302,10 @@ export function matchElements(before: Source, after: Source): Match {
         }
       }
     });
+    if (alike === 'identical') {
+      while (pairUnique(whole) || (by === 'content' && pairInterchangeable()));
+      return;
+    }
     pairLast();
     while (groups.length > 0 && (TRAITS_STRICTEST_FIRST.some(pairUnique) || pairInterchangeable() || pairLast()));
   };
@@ -303,19 +315,23 @@ export function matchElements(before: Source, after: Source): Match {
     if (is !== undefined) pair(was, is, 'spdxId');
   }
   if (before.root !== null && after.root !== null && old.unpaired.has(before.root) && now.unpaired.has(after.root)) pair(before.root, after.root, 'root');
-  const purlKeys = (keyOf: (parts: PurlParts) => string) => (obj: JsonObject): string[] => {
+  const purlKeys = (keyOf: (parts: PurlParts) => string): KeysOf => (source, obj) => {
     if (!isKindOf(primaryType(obj), 'software_Package')) return [];
-    return purls(obj).flatMap((purl) => {
+    return purls(source, obj).flatMap((purl) => {
       const parts = purlParts(purl);
       return parts ? [keyOf(parts)] : [];
     });
   };
+  const nameKeys = (more: (obj: JsonObject) => string): KeysOf => (source, obj) => (nameOf(source, obj) === '' ? [] : [`${primaryType(obj)}\n${nameOf(source, obj)}\n${more(obj)}`]);
+  const withoutPackageUrl: KeysOf = (source, obj) => (purls(source, obj).length > 0 ? [] : nameKeys(() => '')(source, obj));
+  pairBy('name', withoutPackageUrl, 'identical');
   pairBy('packageUrl', purlKeys(({ path, version, qualifiersAndSubpath }) => `${path}@${version}${qualifiersAndSubpath}`));
   pairBy('packageUrl', purlKeys(({ path, qualifiersAndSubpath }) => `${path}${qualifiersAndSubpath}`));
   pairBy('packageUrl', purlKeys(({ path }) => path));
-  const nameKeys = (more: (obj: JsonObject) => string) => (obj: JsonObject): string[] => (nameOf(obj) === '' ? [] : [`${primaryType(obj)}\n${nameOf(obj)}\n${more(obj)}`]);
+  pairBy('name', nameKeys((obj) => `${str(obj, 'software_primaryPurpose')}\n${str(obj, 'software_packageVersion')}`));
   pairBy('name', nameKeys((obj) => str(obj, 'software_primaryPurpose')));
   pairBy('name', nameKeys(() => ''));
+  pairBy('content', (source, obj) => (nameOf(source, obj) === '' ? [primaryType(obj)] : []), 'identical');
 
   return { match, basis, removed: old.unpaired, added: now.unpaired, oldEdges: old.edges, newEdges: now.edges, canonBefore: canonOf(before, renamed), canonAfter: canonOf(after, (id) => id) };
 }

@@ -728,8 +728,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   function openStatus(row: Row, status: VexStatus): void {
     const cell = row.cells.vulnerabilities;
-    const first = cell?.kind === 'findings' ? cell.findings.find((finding) => finding.status === status) : undefined;
-    if (first) handlers.finding(first.key, row.index);
+    const first = cell?.kind === 'findings' ? cell.findings.find((finding) => finding.status === status)?.key : undefined;
+    if (first) handlers.finding(first, row.index);
   }
 
   function gridFor(tab: GridTab): Grid<Row> {
