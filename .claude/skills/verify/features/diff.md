@@ -16,25 +16,11 @@ A user runs `spdx3tohtml <new> --diff <old>` and reads in one HTML file what was
 ## How to get to it (user POV)
 
 - Run `spdx3tohtml <new> --diff <old>`, and open the HTML.
-- Choose a tab, then **Added**, **Removed**, or **Changed** above the table.
 
 ## Driving it with Playwright
 
-Preconditions:
-
-- `.claude/skills/verify/doctor.sh` exits 0.
-- `VERIFY_DIR/diff.html` is written with `node dist/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json -o "$VERIFY_DIR/diff.html"`.
-
-Handles: `[data-role="change-switch"]` with `[data-role="show-added"]`, `[data-role="show-removed"]`, and `[data-role="show-changed"]`, `[data-role="diff-base"]`, `.tabulator-row[data-change]`, `.tabulator-cell[tabulator-field="c-change"]` with `.change-mark[data-change]` and `.change-basis`, `[data-role="cell-popup"]`, and `[data-role="inspector-changes"]`.
-
-- **Every set.** Run `node scripts/browser-smoke.mjs "$VERIFY_DIR/diff.html" "$VERIFY_DIR/smoke-diff" diff`. It chooses each change with the keyboard in every tab, checks the rows, opens the popup of a changed row, and runs axe-core, on the desktop and on the phone viewport.
-- **Known sets.** Packages reads `Added 1`, `Removed 1`, and `Changed 5`. `old-lib` is removed, `new-lib` is added, and `gamma` is the same and matched by name.
-- **Control.** Write a page of `after.spdx.json` with itself as `--diff`. Every switch of every tab reads 0.
-
-`test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` cover the same behavior in Node. They include the diff of every document of the corpus with itself.
+- Write `VERIFY_DIR/diff.html` with `node dist/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json -o "$VERIFY_DIR/diff.html"`, and run `node scripts/browser-smoke.mjs "$VERIFY_DIR/diff.html" "$VERIFY_DIR/smoke-diff" diff`.
 
 ## Gotchas
 
-- The other modes of `scripts/browser-smoke.mjs` need Edit mode or Save, so run only the mode `diff` on this page.
-- The name of the old document is cut off in the status line when it is long. The tooltip holds the whole name.
-- The type filter of the header lists the types of the new document only.
+- The other modes of `scripts/browser-smoke.mjs` need Edit mode or Save, so they fail on this page.
