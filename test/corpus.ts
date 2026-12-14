@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import type { TestContext } from 'node:test';
 import { repoPath } from './fixture.ts';
 
 export type Expected = { exit: 2 } | { exit: 0; schema: number; model: number };
@@ -34,4 +36,11 @@ export function isValid(sample: Sample): boolean {
 
 export function sampleText(sample: Sample): string {
   return readFileSync(repoPath(sample.file), 'utf8');
+}
+
+export function presentOrSkip(sample: Sample, t: TestContext): boolean {
+  if (existsSync(repoPath(sample.file))) return true;
+  if (process.env['CORPUS'] === 'all') assert.fail(`${sample.file} is missing and CORPUS=all. Run: node scripts/fetch-samples.mjs`);
+  t.skip(`${sample.file} is not fetched. Run: node scripts/fetch-samples.mjs`);
+  return false;
 }

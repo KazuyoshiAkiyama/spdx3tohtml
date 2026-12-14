@@ -8,7 +8,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { cellText, GRID_TABS, layoutPropertyKeys, scopeIndex, type GridTab } from '../src/model/tables.ts';
 import { NO_VEX, vexFacts } from '../src/model/vex.ts';
-import { isFetched, isValid, SAMPLES, sampleText } from './corpus.ts';
+import { isFetched, isValid, presentOrSkip, SAMPLES, sampleText } from './corpus.ts';
 import { fixture } from './fixture.ts';
 
 const before = parseDocument(fixture('diff/before.spdx.json'));
@@ -71,7 +71,8 @@ describe('the diff of the fixture pair', () => {
 
 describe('the diff of a document with itself', () => {
   for (const sample of SAMPLES.filter((item) => item.expect.exit === 0 && isFetched(item))) {
-    it(`is empty: ${sample.file}`, () => {
+    it(`is empty: ${sample.file}`, (t) => {
+      if (!presentOrSkip(sample, t)) return;
       const text = sampleText(sample);
       assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(text), NO_VEX)), 0);
     });

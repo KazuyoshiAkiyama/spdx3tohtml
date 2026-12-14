@@ -4,13 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, before, describe, it, type TestContext } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import { noticesJson, repoPath } from './fixture.ts';
-import { SAMPLES, SOURCES, isFetched, isValid, sampleText, type Sample, type Source } from './corpus.ts';
+import { SAMPLES, SOURCES, isFetched, isValid, presentOrSkip, sampleText, type Sample, type Source } from './corpus.ts';
 import { assertSameMeaning } from './meaning.ts';
 
 const CLI = repoPath('dist', 'cli.js');
@@ -50,13 +50,6 @@ function filesUnder(dir: string): string[] {
 
 function sha(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
-}
-
-function presentOrSkip(sample: Sample, t: TestContext): boolean {
-  if (existsSync(repoPath(sample.file))) return true;
-  if (process.env['CORPUS'] === 'all') assert.fail(`${sample.file} is missing and CORPUS=all. Run: node scripts/fetch-samples.mjs`);
-  t.skip(`${sample.file} is not fetched. Run: node scripts/fetch-samples.mjs`);
-  return false;
 }
 
 describe('the records of the corpus', () => {
