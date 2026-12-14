@@ -16,13 +16,22 @@ The project works with the skills of [pstack](https://github.com/michael-denyer/
 
 **Verify in the real artifact.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not prove the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and one recipe for each feature.
 
-**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question. Give the time, the area, the decision, the reason, the evidence, and the result.
+**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question. Give the time in UTC, the area, the decision, the reason, the evidence, and the result, which is `decided`, `open`, or `closed`.
 
-**Proof.** `npm run build` and `npm test` pass, and `node scripts/browser-smoke.mjs` ends with `SMOKE OK` on the pages that [ci.yml](.github/workflows/ci.yml) generates. CI runs the same commands on every pull request. `test/docs.test.ts` checks the form of a decision row.
+**Proof.** These commands pass, and the last one ends with `SMOKE OK`. [CI](.github/workflows/ci.yml) runs them too, with a second page. `test/docs.test.ts` checks the form of a decision row.
+
+```sh
+npm run build
+npm test
+node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o /tmp/rich.html
+node scripts/browser-smoke.mjs /tmp/rich.html /tmp/smoke-rich
+```
+
+The browser commands of this file need the setup of the [verify skill](.claude/skills/verify/SKILL.md#doctor).
 
 ## Compatibility
 
-From 1.0, a minor or patch release does not break a promised item: the command line, the meaning of saved JSON-LD, SPDX 3.0.1, and Node.js 22 or later. The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the source. It says what each item covers and what is not promised.
+The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it.
 
@@ -33,9 +42,9 @@ From 1.0, a minor or patch release does not break a promised item: the command l
 A theme is a palette and nothing else. It has no stylesheet of its own.
 
 1. Add the palette to `src/html/themes.ts`.
-2. Find the license of the color scheme, and add the credit to `THEME_CREDITS` in `src/notice/declared.ts`.
+2. Find the license of the color scheme, and add the credit to `THEME_CREDITS` in `src/notice/declared.ts`. Its `scheme` is the name of the theme.
 3. Add a row to [docs/themes.md](docs/themes.md), and add the name to the list in `test/theme.test.ts`. Update the number of combinations in `test/cli-contract.test.ts`.
-4. Run these commands. The pictures need the browser setup of the [verify skill](.claude/skills/verify/SKILL.md#doctor).
+4. Run these commands. The last one draws the pictures of all themes. Commit only the new picture.
 
 ```sh
 npm run build
@@ -51,13 +60,14 @@ node scripts/shoot-themes.mjs
 
 The page supports every profile of SPDX 3.0.1 that has classes. The classes of the Extension profile are shown, but they are not in the palette. A new profile therefore needs a newer schema, and the owner decides on a move to another SPDX version first.
 
-1. Put the schema in `schema/` and name it in `scripts/generate-validator.mjs` and `scripts/model-cardinality.mjs`. Run `npm run generate-validator` and `node scripts/model-cardinality.mjs`.
+1. Replace the SPDX schema in `schema/`. Change its file name in `scripts/generate-validator.mjs`, `scripts/model-cardinality.mjs`, and `test/classify.test.ts`, the version in `MODEL_TAG` of `scripts/model-cardinality.mjs`, and the credit in `DATA_CREDITS` of `src/notice/declared.ts`. Then run `npm run generate-validator` and `node scripts/model-cardinality.mjs`, which fetches the SPDX model.
 2. Add the profile to `PROFILES` in `src/model/classify.ts` and to `MAJOR_PROFILES` in `src/model/catalog.ts`. `npm run build` then fails at each table that needs an entry.
 3. Give its nodes a color: add the family to `FAMILIES` in `src/app/theme.ts`, and add its variable to `src/app/style.css` and to `src/html/themes.ts`.
-4. If the profile adds relationship types or classes, add their rules to `src/model/relationship-rules.ts`.
-5. Add one element of each class to `scripts/gen-rich-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, and `node scripts/gen-examples.mjs`.
+4. Give each new relationship type a color in `EDGE_COLOR` of `src/model/presentation.ts` and a rule in `src/model/relationship-rules.ts`. No test finds a missing rule: without one, the page allows the type between any two elements.
+5. Add one element of each class to `scripts/gen-rich-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
+6. Run `npm test`. Some tests pin the version, the classes, or the number of schema issues, so they fail. Check each difference against the new schema before you update the expected value.
 
-**Proof.** `npm test` passes. `test/classify.test.ts` requires a family for every class of the schema. `test/catalog.test.ts` creates and validates one element of each class and requires it in the rich sample. `test/theme.test.ts` checks the colors.
+**Proof.** `npm test` passes. `test/classify.test.ts` requires a family for every class of the schema and a color for every relationship type. `test/catalog.test.ts` creates and validates one element of each class and requires it in the rich sample. `test/theme.test.ts` checks the colors.
 
 ## Add a corpus entry
 
@@ -65,8 +75,8 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 
 1. Find the license that the source states for the document, and quote the statement in `licenseBasis`. If the source states none, the license is `NOASSERTION`, and `licenseBasis` says where you looked.
 2. Commit the file under `fixtures/corpus/` only if it is small and the license permits redistribution. Any other file is fetched: its path in the manifest is `fixtures/external/<file>`, which git ignores.
-3. Add the file to its source in the manifest with its `url`, its `sha256`, and the expected result. The `url` names a fixed revision. A document that you wrote for this project belongs to the source `spdx3tohtml` and needs neither.
-4. Update the number of documents in `docs/sample-sources.md`.
+3. Add the file to its source in the manifest with its `url`, its `sha256`, and the expected result. A new source also needs an `id`, an `origin`, and the `revision`, if it has one. The `url` names a fixed revision. A document that you wrote for this project belongs to the source `spdx3tohtml` and needs no `url` and no `sha256`.
+4. Update the row of the source in `docs/sample-sources.md`, or add one.
 5. Run these commands.
 
 ```sh

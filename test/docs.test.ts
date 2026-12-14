@@ -59,7 +59,7 @@ describe('documents', () => {
   it('link only to headings that exist', () => {
     const broken = [...USER_DOCS, ...VERIFY_DOCS].flatMap((doc) =>
       [...read(doc).matchAll(/\]\((?!https?:)([^)#\s]*)#([^)\s]+)\)/g)]
-        .filter(([, target, anchor]) => !anchors(target ? join(dirname(doc), target) : doc).includes(anchor ?? ''))
+        .filter(([, target, anchor]) => /^$|\.md$/.test(target ?? '') && !anchors(target ? join(dirname(doc), target) : doc).includes(anchor ?? ''))
         .map(([, target, anchor]) => `${doc} -> ${target}#${anchor}`));
     assert.deepEqual(broken, [], 'fix or remove each link');
   });
@@ -99,14 +99,11 @@ describe('CONTRIBUTING.md', () => {
     }
   });
 
-  it('repeats the policy and the Not doing list of the roadmap without a difference', () => {
-    const promise = section(ROADMAP, 'The compatibility promise of 1.0');
-    const policy = section(CONTRIBUTING, 'Compatibility');
-    const deprecation = /^\*\*Deprecation\.\*\* .+$/m.exec(promise)?.[0];
-    assert.ok(deprecation && policy.includes(deprecation), `repeat the deprecation paragraph of ${ROADMAP}`);
-    const promised = matches(promise.split('| Not promised |')[0] ?? '', /^\| ([^|]+) \|/gm).filter((item) => !/^(Promised|---)$/.test(item));
-    assert.ok(promised.length > 0);
-    assert.deepEqual(promised.filter((item) => !policy.toLowerCase().includes(item.toLowerCase())), [], 'name each promised item');
+  it('repeats the deprecation procedure and the Not doing list of the roadmap without a difference', () => {
+    const deprecation = (text: string): string[] => matches(text, /^(\*\*Deprecation\.\*\* .+)$/gm);
+    const source = deprecation(section(ROADMAP, 'The compatibility promise of 1.0'));
+    assert.equal(source.length, 1);
+    assert.deepEqual(deprecation(section(CONTRIBUTING, 'Compatibility')), source);
     const table = (doc: string): string[] => section(doc, 'Not doing').split('\n').filter((line) => line.startsWith('|'));
     assert.deepEqual(table(CONTRIBUTING), table(ROADMAP));
   });
@@ -117,14 +114,14 @@ describe('docs/decisions.tsv', () => {
     const [header, ...rows] = read('docs/decisions.tsv').trimEnd().split('\n');
     assert.equal(header, 'ts\tphase\tdecision\twhy\tevidence\tresult');
     const wrong = rows.filter((row) => !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ(\t[^\t]+){4}\t(decided|open|closed)$/.test(row));
-    assert.deepEqual(wrong, []);
+    assert.deepEqual(wrong, [], 'write six fields, the time as 2026-01-31T00:00:00Z, and the result decided, open, or closed');
   });
 });
 
 describe('verify skill', () => {
   it('and CONTRIBUTING.md name only paths of the repository that exist', () => {
     const missing = [CONTRIBUTING, ...VERIFY_DOCS].flatMap((doc) =>
-      matches(read(doc), /`((?:src|test|scripts|docs|fixtures|examples|schema)\/[\w./-]+)`/g)
+      matches(read(doc), /(?:^|[\s`(])((?:src|test|scripts|docs|fixtures|examples|schema)\/[\w./-]*\w)(?![\w./-]*[<*{])/gm)
         .filter((path) => !existsSync(repoPath(path)))
         .map((path) => `${doc} names ${path}`));
     assert.deepEqual(missing, [], 'name the file that holds the behavior now, or delete the sentence');
