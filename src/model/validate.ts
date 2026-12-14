@@ -8,6 +8,8 @@ export interface ValidationIssue {
   instancePath: string;
   message: string;
   graphIndex: number | null;
+  // The property of the object in @graph, or of the root, that holds the cause.
+  field: string | null;
 }
 
 const issuesByRoot = new WeakMap<JsonObject, ValidationIssue[]>();
@@ -30,7 +32,7 @@ function toIssue(error: ErrorObject): ValidationIssue {
   return {
     instancePath: error.instancePath,
     message: describe(error),
-    graphIndex: graphIndex(error.instancePath),
+    ...placeOf(error),
   };
 }
 
@@ -80,8 +82,22 @@ function isUmbrella(issue: ValidationIssue): boolean {
   return UMBRELLA.test(issue.message);
 }
 
-function graphIndex(instancePath: string): number | null {
-  const match = /^\/@graph\/(\d+)(?:\/|$)/.exec(instancePath);
-  if (!match?.[1]) return null;
-  return Number(match[1]);
+const FIELD_PARAMS = ['missingProperty', 'unevaluatedProperty', 'additionalProperty'] as const;
+
+function placeOf(error: ErrorObject): Pick<ValidationIssue, 'graphIndex' | 'field'> {
+  const steps = error.instancePath.split('/').slice(1).map((step) => step.replaceAll('~1', '/').replaceAll('~0', '~'));
+  const inGraph = steps[0] === '@graph' && /^\d+$/.test(steps[1] ?? '');
+  return {
+    graphIndex: inGraph ? Number(steps[1]) : null,
+    field: steps[inGraph ? 2 : 0] ?? namedProperty(error.params),
+  };
+}
+
+function namedProperty(params: unknown): string | null {
+  if (typeof params !== 'object' || params === null) return null;
+  for (const name of FIELD_PARAMS) {
+    const value: unknown = Reflect.get(params, name);
+    if (typeof value === 'string') return value;
+  }
+  return null;
 }

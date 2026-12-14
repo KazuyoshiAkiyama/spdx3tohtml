@@ -37,7 +37,7 @@ describe('model conformance check', () => {
     assert.deepEqual(validateDocument(doc), []);
     const issues = checkModelConformance(doc);
     assert.deepEqual(issues.filter((issue) => issue.graphIndex === 2), [
-      { graphIndex: 2, id: 'urn:t:pkg', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
+      { graphIndex: 2, id: 'urn:t:pkg', cls: 'software_Package', key: 'name', field: 'name', count: 0, minCount: 1 },
     ]);
     assert.deepEqual(issues.filter((issue) => issue.graphIndex === 3).map((issue) => issue.key).sort(), [
       'releaseTime', 'software_downloadLocation', 'software_packageVersion', 'software_primaryPurpose', 'suppliedBy',
@@ -53,8 +53,8 @@ describe('model conformance check', () => {
     };
     const issues = checkModelConformance(documentOf([INFO, ANN, data]));
     assert.deepEqual(issues, [
-      { graphIndex: 2, id: 'urn:t:data', cls: 'dataset_DatasetPackage', key: 'originatedBy', count: 2, minCount: 1, maxCount: 1 },
-      { graphIndex: 2, id: 'urn:t:data', cls: 'dataset_DatasetPackage', key: 'releaseTime', count: 0, minCount: 1 },
+      { graphIndex: 2, id: 'urn:t:data', cls: 'dataset_DatasetPackage', key: 'originatedBy', field: 'originatedBy', count: 2, minCount: 1, maxCount: 1 },
+      { graphIndex: 2, id: 'urn:t:data', cls: 'dataset_DatasetPackage', key: 'releaseTime', field: 'releaseTime', count: 0, minCount: 1 },
     ]);
     const empty = checkModelConformance(documentOf([INFO, ANN, { ...data, releaseTime: '2026-01-01T00:00:00Z', originatedBy: [] }]));
     assert.deepEqual(empty.map((issue) => [issue.key, issue.count]), [['originatedBy', 0]]);
@@ -77,7 +77,7 @@ describe('model conformance check', () => {
   it('reports a collection that lists elements and names no root', () => {
     const collection = (more: JsonObject): JsonObject => ({ type: 'software_Sbom', spdxId: 'urn:t:sbom', creationInfo: '_:info', ...more });
     const issuesOf = (more: JsonObject) => checkModelConformance(documentOf([INFO, ANN, collection(more)]));
-    const missing = [{ graphIndex: 2, id: 'urn:t:sbom', cls: 'software_Sbom', key: 'rootElement', count: 0, minCount: 1 }];
+    const missing = [{ graphIndex: 2, id: 'urn:t:sbom', cls: 'software_Sbom', key: 'rootElement', field: 'rootElement', count: 0, minCount: 1 }];
     assert.deepEqual(issuesOf({ element: ['urn:t:ann'], rootElement: [] }), missing);
     assert.deepEqual(issuesOf({ element: ['urn:t:ann'] }), missing);
     assert.deepEqual(issuesOf({ element: ['urn:t:ann'], rootElement: ['urn:t:ann'] }), []);
@@ -114,10 +114,10 @@ describe('model conformance check', () => {
       },
     ]);
     assert.deepEqual(checkModelConformance(doc), [
-      { graphIndex: 2, id: 'urn:t:inline-pkg', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
-      { graphIndex: 3, id: 'urn:t:bom', cls: 'Bom', key: 'rootElement', count: 0, minCount: 1 },
-      { graphIndex: 3, id: 'urn:t:inline-file', cls: 'software_File', key: 'name', count: 0, minCount: 1 },
-      { graphIndex: 3, id: 'urn:t:deep', cls: 'software_Package', key: 'name', count: 0, minCount: 1 },
+      { graphIndex: 2, id: 'urn:t:inline-pkg', cls: 'software_Package', key: 'name', field: 'rootElement', count: 0, minCount: 1 },
+      { graphIndex: 3, id: 'urn:t:bom', cls: 'Bom', key: 'rootElement', field: 'rootElement', count: 0, minCount: 1 },
+      { graphIndex: 3, id: 'urn:t:inline-file', cls: 'software_File', key: 'name', field: 'element', count: 0, minCount: 1 },
+      { graphIndex: 3, id: 'urn:t:deep', cls: 'software_Package', key: 'name', field: 'element', count: 0, minCount: 1 },
     ]);
   });
 

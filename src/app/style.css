@@ -320,9 +320,7 @@ header input[type="search"] {
   color: var(--muted);
 }
 
-.bulk-status:empty {
-  display: none;
-}
+.bulk-status:empty { position: absolute; }
 
 #graph-pane .graph-toolbar p {
   margin: 0;

@@ -332,7 +332,7 @@ onMounted(() => {
             <span data-role="box-select-label">{{ t('boxSelect') }}</span>
           </label>
           <button v-if="!viewOnly" type="button" class="action edit-only" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
-          <p v-if="!viewOnly" class="bulk-status" data-role="bulk-status">{{ bulkStatus }}</p>
+          <p class="bulk-status" data-role="bulk-status" role="status">{{ bulkStatus }}</p>
         </div>
         <div class="graph-body">
           <div v-if="!viewOnly" class="palette" data-role="palette">

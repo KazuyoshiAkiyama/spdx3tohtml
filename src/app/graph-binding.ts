@@ -19,6 +19,7 @@ export interface ConnectHooks {
 export interface GraphBinding {
   update(elements: GraphElements, layout: string): void;
   show(indexes: readonly number[]): void;
+  center?(index: number): void;
   setBoxSelect(enabled: boolean): void;
   setConnect?(source: number | null): void;
   setDepthFade?(value: number | null): void;

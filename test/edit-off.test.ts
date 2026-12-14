@@ -28,7 +28,6 @@ const EDIT_ONLY = [
   'button[data-role="open-relationship"]',
   'input[data-role="box-select"]',
   'button[data-role="bulk"]',
-  '[data-role="bulk-status"]',
   'button[data-role="menu-open-element"]',
   'button[data-role="menu-open-relationship"]',
   '[data-role="palette"]',

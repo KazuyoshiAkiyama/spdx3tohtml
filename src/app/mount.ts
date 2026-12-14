@@ -381,6 +381,7 @@ export function mount(options: MountOptions): Mounted {
       if (tab !== 'document' && filters && !filterRows(rowsOf(tab, scopeAt()), filters).some((row) => row.index === selected)) {
         state.filters = { ...state.filters, [tab]: NO_FILTERS };
       }
+      if (tab !== 'document' && !shownRows(state.doc, rowsOf(tab, scopeAt()), { query: state.query, type: state.type }, null).some((row) => row.index === selected)) clearFilter();
     }
     goPage('table');
     if (selected !== null) tablePage?.reveal(selected);
@@ -388,12 +389,53 @@ export function mount(options: MountOptions): Mounted {
 
   function showInGraph(): void {
     const selected = state.selected;
-    if (selected !== null && scopeAt() !== null) {
-      const whole = wholeElements(state.canvas);
-      const drawn = whole.nodes.some((node) => node.data.index === selected) || whole.edges.some((edge) => edge.data.index === selected);
-      if (!drawn) setScope(null);
-    }
+    if (selected !== null && scopeAt() !== null && !draws(wholeElements(state.canvas), selected)) setScope(null);
     goPage('graph');
+  }
+
+  function drawnWithoutScope(canvas: CanvasKind, index: number): boolean {
+    return draws(graphElements(state.doc, { query: '', type: '' }, { canvas }), index);
+  }
+
+  function centerInGraph(index: number): void {
+    const obj = graphOf(state.doc)[index];
+    if (!obj) return;
+    if (!draws(wholeElements(state.canvas), index) && !drawnWithoutScope(state.canvas, index)) {
+      const other = state.canvas === 'human' ? 'graph' : 'human';
+      state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.canvas, other: drawnWithoutScope(other, index) ? other : null };
+      paint();
+      return;
+    }
+    if (!draws(wholeElements(state.canvas), index)) setScope(null);
+    const center = detailOf();
+    if (center !== null && !draws(detailElements(state.doc, center), index)) {
+      record();
+      dropTrail();
+    }
+    depthValue = null;
+    reveal(index);
+    if (!draws(currentElements(), index)) clearFilter();
+    else render();
+    graph?.center?.(index);
+  }
+
+  function jumpTo({ graphIndex, field }: IssuePlace): void {
+    if (graphIndex === null && screen.views !== 'graph') {
+      send({ type: 'tab', tab: 'document' });
+      goPage('table');
+      if (field !== null) tablePage?.focusRoot(field);
+      return;
+    }
+    const index = graphIndex ?? tableFacts(state.doc).document;
+    if (index === null) {
+      state.report = { kind: 'rootNotDrawn' };
+      paint();
+      return;
+    }
+    select(index);
+    if (screen.page.kind === 'table') showInTable();
+    else centerInGraph(index);
+    if (graphIndex !== null && field !== null) focusField(field);
   }
 
   function depthActive(): boolean {
@@ -465,13 +507,13 @@ export function mount(options: MountOptions): Mounted {
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
-    const id = `n${index}`;
-    if ((info.depth.get(id) ?? 0) <= limit) return;
     const pinned = new Set(state.expansion.pinned);
-    pinned.add(id);
-    for (const ancestor of ancestorsOf(info, id)) {
-      if ((info.depth.get(ancestor) ?? 0) > limit) pinned.add(ancestor);
-    }
+    const shown = (id: string): boolean => pinned.has(id) || (info.depth.get(id) ?? 0) <= limit;
+    const links = info.depth.has(`n${index}`) ? [] : wholeElements('human').edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
+    const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];
+    const missing = ends.flatMap((id) => [id, ...ancestorsOf(info, id)]).filter((id) => !shown(id));
+    if (missing.length === 0) return;
+    for (const id of missing) pinned.add(id);
     state.expansion = { counts: state.expansion.counts, pinned };
   }
 
@@ -1101,7 +1143,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function focusField(key: string): void {
-    const fields = shell?.inspector.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key]') ?? [];
+    const fields = shell?.inspector.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], [data-role="class-field"]') ?? [];
     const field = [...fields].find((entry) => entry.dataset['key'] === key);
     if (!field) return;
     field.focus();
@@ -1214,7 +1256,7 @@ export function mount(options: MountOptions): Mounted {
     inspectorKey = inspectorPane;
     const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
     if (!samePane(validationKey, validationPane)) {
-      renderValidation(shell.validation, validateDocument(state.doc), checkModelConformance(state.doc), current, select);
+      renderValidation(shell.validation, validateDocument(state.doc), checkModelConformance(state.doc), current, jumpTo);
     }
     validationKey = validationPane;
     paint();
@@ -1755,14 +1797,27 @@ function shownOnlyAt(doc: SpdxDocument, index: number): boolean {
 
 type Report =
   | { kind: 'shownOnly' }
+  | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
+  | { kind: 'rootNotDrawn' }
   | { kind: 'bulk'; created: number; skipped: number }
   | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
   | { kind: 'rooted'; name: string; count: number }
   | { kind: 'connected'; type: string; from: string; to: string };
 
+const CANVAS_LABEL = { human: 'viewHuman', graph: 'viewGraph' } as const satisfies Record<CanvasKind, CopyKey>;
+
+function draws(elements: GraphElements, index: number): boolean {
+  return elements.nodes.some((node) => node.data.index === index) || elements.edges.some((edge) => edge.data.index === index);
+}
+
 function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
   if (report.kind === 'shownOnly') return text(lang, 'shown-only');
+  if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
+  if (report.kind === 'notDrawn') {
+    if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
+    return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, CANVAS_LABEL[report.here]), other: text(lang, CANVAS_LABEL[report.other]) });
+  }
   if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
   if (report.kind === 'rooted') return text(lang, 'rooted', { name: report.name, count: report.count });
@@ -2319,17 +2374,19 @@ function addPropertyForm(
   return form;
 }
 
+type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
+
 function renderValidation(
   section: HTMLElement,
   issues: readonly ValidationIssue[],
   modelIssues: readonly ModelIssue[],
   lang: Lang,
-  onSelect: (index: number) => void,
+  onJump: (place: IssuePlace) => void,
 ): void {
   clear(section);
   const owner = section.ownerDocument;
   section.append(el(owner, 'h2', { text: text(lang, 'validation') }));
-  const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; graphIndex: number | null }[]): void => {
+  const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; place: IssuePlace }[]): void => {
     const box = el(owner, 'div');
     box.dataset['role'] = role;
     box.append(el(owner, 'h3', { text: title }));
@@ -2341,8 +2398,7 @@ function renderValidation(
         const item = el(owner, 'li');
         const control = button(owner, entry.label);
         control.dataset['role'] = entry.role;
-        const graphIndex = entry.graphIndex;
-        if (graphIndex !== null) control.addEventListener('click', () => onSelect(graphIndex));
+        control.addEventListener('click', () => onJump(entry.place));
         item.append(control);
         list.append(item);
       }
@@ -2353,12 +2409,12 @@ function renderValidation(
   issueList('schema-issues', text(lang, 'schemaIssues'), text(lang, 'schemaOk'), issues.map((issue) => ({
     label: `${issue.instancePath} ${issue.message}`,
     role: 'issue',
-    graphIndex: issue.graphIndex,
+    place: issue,
   })));
   issueList('model-issues', text(lang, 'modelIssues'), text(lang, 'modelOk'), modelIssues.map((issue) => ({
     label: modelIssueText(lang, issue),
     role: 'model-issue',
-    graphIndex: issue.graphIndex,
+    place: issue,
   })));
 }
 

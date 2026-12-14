@@ -475,7 +475,7 @@ Compatibility promise:
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options? **Decided on 2026-12-14:** yes, all three.
 3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/meaning.ts` implements it.
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
-5. `docs/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. The decision does not cover the open rows that were added later.
+5. `docs/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. **Extended on 2026-12-14:** the rows that were added later do not block 1.0 either.
 
 VEX:
 
@@ -495,7 +495,7 @@ VEX:
 Checks:
 
 18. On which Node.js versions does CI run? The promise names Node.js 22. **Decided on 2026-12-14:** Node.js 22 and 24.
-19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. `test/examples.test.ts` compares the pages with committed bytes on both Node.js versions. CI runs on Linux only.
+19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. `test/examples.test.ts` compares the pages with committed bytes on both Node.js versions. CI runs on Linux only, and the owner decided on 2026-12-14 that no job for macOS or Windows is added.
 20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
 21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
 22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.10.0 outgrows it.
@@ -509,10 +509,10 @@ Release automation:
 
 0.8.0:
 
-27. Where does a jump from a validation issue go when the issue is at the root of the document? Does the jump also focus the property that the issue names?
-28. What does accessibility cover beyond keyboard operation? Candidates are screen reader support and a named standard with a conformance level.
-29. How does a person reach the tasks of the graph by keyboard? Candidates are keyboard navigation between nodes and an equivalent path through the table.
-30. Does an automated accessibility checker run in CI, and which one?
+27. Where does a jump from a validation issue go when the issue is at the root of the document? Does the jump also focus the property that the issue names? **Decided on 2026-12-14:** the jump goes to the Document tab, and when the issue names a property, the jump focuses that property.
+28. What does accessibility cover beyond keyboard operation? Candidates are screen reader support and a named standard with a conformance level. **Decided on 2026-12-14:** keyboard operation, visible focus, and basic labels and roles that a screen reader can read. The project claims no conformance to a standard.
+29. How does a person reach the tasks of the graph by keyboard? Candidates are keyboard navigation between nodes and an equivalent path through the table. **Decided on 2026-12-14:** no keyboard navigation between nodes. The path is the table together with a search for a node.
+30. Does an automated accessibility checker run in CI, and which one? **Decided on 2026-12-14:** axe-core runs in the browser smoke, and CI fails on a finding of the impact serious or critical.
 
 0.9.0:
 

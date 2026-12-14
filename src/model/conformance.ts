@@ -17,6 +17,8 @@ export interface ModelIssue {
   id: string | undefined;
   cls: string;
   key: string;
+  // The property of the object in @graph: key itself, or the one that holds the inline element.
+  field: string;
   count: number;
   minCount: number;
   maxCount?: number;
@@ -91,7 +93,7 @@ function countOf(value: Json | undefined): number {
   return Array.isArray(value) ? value.length : 1;
 }
 
-export function objectModelIssues(obj: JsonObject, graphIndex: number): ModelIssue[] {
+export function objectModelIssues(obj: JsonObject, graphIndex: number, holder?: string): ModelIssue[] {
   const cls = primaryType(obj);
   const issues: ModelIssue[] = [];
   for (const bound of modelBounds(cls)) {
@@ -104,6 +106,7 @@ export function objectModelIssues(obj: JsonObject, graphIndex: number): ModelIss
       id: elementId(obj),
       cls,
       key: bound.key,
+      field: holder ?? bound.key,
       count,
       minCount: bound.minCount,
       ...(bound.maxCount === undefined ? {} : { maxCount: bound.maxCount }),
@@ -112,31 +115,25 @@ export function objectModelIssues(obj: JsonObject, graphIndex: number): ModelIss
   // A collection that lists elements names at least one of them as a root.
   // The model states this in words and gives rootElement no minimum.
   if (isKindOf(cls, 'ElementCollection') && parents.has(cls) && countOf(obj['element']) > 0 && countOf(obj['rootElement']) === 0) {
-    issues.push({ graphIndex, id: elementId(obj), cls, key: 'rootElement', count: 0, minCount: 1 });
+    issues.push({ graphIndex, id: elementId(obj), cls, key: 'rootElement', field: holder ?? 'rootElement', count: 0, minCount: 1 });
   }
   return issues;
 }
 
 const issuesByRoot = new WeakMap<JsonObject, ModelIssue[]>();
 
-function inlineElements(top: JsonObject): JsonObject[] {
-  const found: JsonObject[] = [];
-  const walk = (value: Json): void => {
+function inlineElements(top: JsonObject): { holder: string; element: JsonObject }[] {
+  const found: { holder: string; element: JsonObject }[] = [];
+  const walk = (value: Json, holder: string): void => {
     if (Array.isArray(value)) {
-      for (const item of value) walk(item);
+      for (const item of value) walk(item, holder);
       return;
     }
     if (!isJsonObject(value)) return;
-    if (typeof value['spdxId'] === 'string') found.push(value);
-    walkChildren(value);
+    if (typeof value['spdxId'] === 'string') found.push({ holder, element: value });
+    for (const child of Object.values(value)) walk(child, holder);
   };
-  const walkChildren = (obj: JsonObject): void => {
-    for (const key of Object.keys(obj)) {
-      const child = obj[key];
-      if (child !== undefined) walk(child);
-    }
-  };
-  walkChildren(top);
+  for (const [key, child] of Object.entries(top)) walk(child, key);
   return found;
 }
 
@@ -145,7 +142,7 @@ export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
   if (known) return known;
   const issues = graphOf(doc).flatMap((obj, index) => [
     ...objectModelIssues(obj, index),
-    ...inlineElements(obj).flatMap((inline) => objectModelIssues(inline, index)),
+    ...inlineElements(obj).flatMap(({ holder, element }) => objectModelIssues(element, index, holder)),
   ]);
   issuesByRoot.set(doc.root, issues);
   return issues;

@@ -891,7 +891,7 @@ export function columnFacets(rows: readonly Row[], column: ColumnId): readonly F
     .sort((left, right) => (left.value === '' ? 1 : 0) - (right.value === '' ? 1 : 0) || CELL_ORDER.compare(left.value, right.value));
 }
 
-export type PanelSectionId = 'document' | 'creation' | 'profiles';
+export type PanelSectionId = 'document' | 'creation' | 'profiles' | 'root';
 
 export interface PanelSection {
   id: PanelSectionId;
@@ -946,7 +946,17 @@ export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
       return value === undefined ? [] : [{ key: title, cell }];
     }),
   });
+  const outside = Object.keys(doc.root).filter((key) => key !== '@graph' && key !== '@context');
+  sections.push({
+    id: 'root',
+    rows: ['@context', ...outside].map((key) => ({ key, cell: text(rootText(doc.root[key])) })),
+  });
   return sections;
+}
+
+function rootText(value: Json | undefined): string {
+  if (value === undefined) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 function listOf(value: Json | undefined): JsonObject[] {

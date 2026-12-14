@@ -377,7 +377,7 @@ describe('package scope', () => {
 describe('document panel', () => {
   it('shows the first document, its creation information, and the objects by profile', () => {
     const panel = documentPanel(documentOf(NESTED));
-    assert.deepEqual(panel.map((section) => section.id), ['document', 'creation', 'profiles']);
+    assert.deepEqual(panel.map((section) => section.id), ['document', 'creation', 'profiles', 'root']);
     const value = (section: number, key: string): string => cellText(panel[section]?.rows.find((row) => row.key === key)?.cell);
     assert.equal(value(0, 'name'), 'doc');
     assert.equal(value(0, 'dataLicense'), 'CC0-1.0');
@@ -393,7 +393,7 @@ describe('document panel', () => {
 
   it('counts the profiles of a document that has no SpdxDocument', () => {
     const panel = documentPanel(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
-    assert.deepEqual(panel.map((section) => section.id), ['profiles']);
+    assert.deepEqual(panel.map((section) => section.id), ['profiles', 'root']);
   });
 });
 

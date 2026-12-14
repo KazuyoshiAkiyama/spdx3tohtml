@@ -11,11 +11,15 @@ try {
 
 const target = process.argv[2];
 if (!target) {
-  console.error('usage: node smoke.mjs <generated.html> [screenshot-prefix] [interact]');
+  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump]');
   process.exit(2);
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
-const interact = process.argv[4] === 'interact';
+const mode = process.argv[4] ?? '';
+if (!['', 'interact', 'jump'].includes(mode)) {
+  console.error(`unknown mode: ${mode}`);
+  process.exit(2);
+}
 
 const DEADLINE = 60_000;
 
@@ -1034,6 +1038,88 @@ async function propertyCard(page, name, shotPrefix) {
   await page.click('[data-role="mode-view"]');
 }
 
+// Both lists, on each view that the page has. The page must be made of
+// fixtures/incomplete-sample.spdx.json, which fails both checks.
+async function jump(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const openList = async () => {
+    await page.click('[data-role="menu"]');
+    await page.click('[data-role="menu-validation"]');
+    await settle(page);
+  };
+  const targets = await page.evaluate(() => {
+    const graph = JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'];
+    const nameless = (type) => graph.findIndex((item) => item.type === type && item.name === undefined);
+    return [
+      { list: 'schema-issues', starts: `/@graph/${nameless('software_Package')} `, index: nameless('software_Package') },
+      { list: 'model-issues', starts: `software_File ${graph[nameless('software_File')].spdxId}:`, index: nameless('software_File') },
+    ];
+  });
+  const follow = async ({ list, starts }) => {
+    const at = await page.locator(`[data-role="${list}"] button`).evaluateAll((all, text) => all.findIndex((item) => item.textContent.startsWith(text)), starts);
+    if (at < 0) throw new Error(`no row of ${list} starts with ${starts}`);
+    await page.locator(`[data-role="${list}"] button`).nth(at).click();
+    await settle(page);
+  };
+  const hasTable = (await page.locator('#table-wrap').count()) > 0;
+  const hasGraph = (await page.locator('#graph-pane').count()) > 0;
+  if (hasTable) {
+    for (const target of targets) {
+      await openList();
+      await follow(target);
+      const facts = await page.evaluate((index) => {
+        const id = JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'][index].spdxId;
+        const row = document.querySelector('.tabulator-row[aria-selected="true"]');
+        if (!row) return { row: false };
+        const box = row.getBoundingClientRect();
+        return {
+          row: true,
+          right: row.querySelector('[tabulator-field="c-id"] .tail-first')?.title === id,
+          seen: row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2)),
+        };
+      }, target.index);
+      console.log(name, `jump on the table (${target.list}):`, JSON.stringify(facts));
+      if (!facts.row || !facts.right) fail(`a row of ${target.list} did not select the row of its element`);
+      else if (!facts.seen) fail(`a row of ${target.list} left the row of its element outside the viewport`);
+    }
+    await page.screenshot({ path: `${shotPrefix}-${name}-jump-table.png` });
+  }
+  if (hasGraph) {
+    if (hasTable) await page.click('[data-role="page-graph"]');
+    await page.waitForSelector('canvas');
+    await settle(page);
+    for (const target of targets) {
+      const place = () => page.evaluate((index) => {
+        const graph = document.querySelector('#graph');
+        const at = graph.nodeAt(index);
+        if (!at) return null;
+        const stage = graph.getBoundingClientRect();
+        const x = stage.left + at.x;
+        const y = stage.top + at.y;
+        return { offX: Math.round(at.x - stage.width / 2), offY: Math.round(at.y - stage.height / 2), seen: graph.contains(document.elementFromPoint(x, y)) };
+      }, target.index);
+      // The legend covers the left of the stage and takes the wheel there.
+      const box = await page.locator('#graph').boundingBox();
+      const { offY } = await place();
+      await page.mouse.move(box.x + box.width * 0.95, box.y + box.height * (offY > 0 ? 0.2 : 0.8));
+      for (let step = 0; step < 10; step += 1) await wheel(page, -240);
+      const before = await place();
+      await openList();
+      await follow(target);
+      const after = await place();
+      console.log(name, `jump on the graph (${target.list}):`, JSON.stringify({ before, after }));
+      if (before?.seen) fail('the zoom left the node in the viewport, so the jump proves less');
+      if (!after?.seen || Math.abs(after.offX) > 2 || Math.abs(after.offY) > 2) fail(`a row of ${target.list} did not bring its node to the center of the graph`);
+    }
+    await openList();
+    await follow({ list: 'schema-issues', starts: '/@graph/20 ' });
+    const status = await page.textContent('[data-role="bulk-status"]');
+    console.log(name, 'jump to an object that the graph does not draw:', JSON.stringify(status));
+    if (!status) fail('a jump to an object that the graph does not draw said nothing');
+    await page.screenshot({ path: `${shotPrefix}-${name}-jump-graph.png` });
+  }
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -1059,6 +1145,11 @@ for (const view of [
   }));
   console.log(view.name, 'validation:', JSON.stringify(validation));
   if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation pane does not hold one schema list and one model conformance list`);
+  if (mode === 'jump') {
+    await jump(page, view.name, shotPrefix);
+    await page.close();
+    continue;
+  }
   await tablePage(page, view.name, shotPrefix);
   await settle(page);
   const hosts = await page.evaluate(() => {
@@ -1075,7 +1166,7 @@ for (const view of [
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
   await propertyCard(page, view.name, shotPrefix);
-  if (interact && view.name === 'desktop') {
+  if (mode === 'interact' && view.name === 'desktop') {
     await page.reload();
     await settle(page);
     await interactions(page, view.name);

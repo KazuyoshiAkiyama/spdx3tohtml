@@ -191,6 +191,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   };
   const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
+  Object.defineProperty(container, 'nodeAt', { value: locate, configurable: true });
   Object.defineProperty(container, 'edgeLabels', {
     value: () => ({
       rendered: sigma.getSetting('renderEdgeLabels'),
@@ -258,6 +259,15 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       wanted = [...indexes];
       mark();
       sigma.refresh({ skipIndexation: true });
+    },
+    center(index) {
+      const node = graph.findNode((_node, attributes) => attributes.index === index);
+      const edge = node === undefined ? graph.findEdge((_edge, attributes) => attributes.index === index) : undefined;
+      const ends = node !== undefined ? [node] : edge !== undefined ? graph.extremities(edge) : [];
+      const shown = ends.flatMap((id) => sigma.getNodeDisplayData(id) ?? []);
+      if (shown.length === 0) return;
+      const middle = (axis: 'x' | 'y'): number => shown.reduce((sum, at) => sum + at[axis], 0) / shown.length;
+      sigma.getCamera().setState({ x: middle('x'), y: middle('y') });
     },
     setBoxSelect(enabled) {
       box.enable(enabled);

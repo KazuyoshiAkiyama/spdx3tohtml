@@ -82,6 +82,7 @@ function columnHint(lang: Lang, column: Column): string {
 const SECTION_LABEL = {
   document: 'tabDocument',
   creation: 'sectionCreation',
+  root: 'sectionRoot',
   profiles: 'sectionProfiles',
 } as const satisfies Record<PanelSectionId, CopyKey>;
 
@@ -131,6 +132,7 @@ export interface TablePageHandlers {
 export interface TablePage {
   update(model: TablePageModel): void;
   reveal(index: number): void;
+  focusRoot(field: string): void;
   redraw(): void;
   dismiss(): boolean;
 }
@@ -626,6 +628,10 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       const list = node(owner, 'dl');
       for (const row of section.rows) {
         const pair = node(owner, 'div');
+        if (section.id === 'root') {
+          pair.dataset['rootField'] = row.key;
+          pair.tabIndex = -1;
+        }
         const key = node(owner, 'dt');
         key.textContent = row.key;
         const value = node(owner, 'dd');
@@ -751,6 +757,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     reveal(index) {
       const row = model?.rows.find((entry) => entry.index === index);
       if (row) grid?.grid.reveal(row.key);
+    },
+    focusRoot(field) {
+      [...body.querySelectorAll<HTMLElement>('[data-root-field]')].find((pair) => pair.dataset['rootField'] === field)?.focus();
     },
     redraw() {
       grid?.grid.redraw();
