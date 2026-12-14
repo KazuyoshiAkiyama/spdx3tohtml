@@ -1,0 +1,81 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:info",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:corpus:ann"
+      ]
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:corpus:ann",
+      "creationInfo": "_:info",
+      "name": "Ann"
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:corpus:doc",
+      "creationInfo": "_:info",
+      "name": "doc",
+      "rootElement": [
+        "urn:corpus:a"
+      ],
+      "element": "urn:corpus:a",
+      "profileConformance": {
+        "core": true
+      },
+      "import": [
+        null,
+        7
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:corpus:a",
+      "creationInfo": "_:info",
+      "name": "a",
+      "verifiedUsing": "sha256",
+      "software_packageVersion": [
+        1
+      ]
+    },
+    {
+      "type": [
+        "software_Package",
+        null
+      ],
+      "spdxId": 5,
+      "creationInfo": "_:info",
+      "name": "b"
+    },
+    {
+      "type": "constructor",
+      "spdxId": "urn:corpus:c",
+      "creationInfo": "_:info",
+      "name": "c"
+    },
+    {
+      "type": null,
+      "spdxId": null,
+      "@id": {}
+    },
+    {
+      "type": "Relationship",
+      "spdxId": "urn:corpus:r",
+      "creationInfo": "_:info",
+      "from": null,
+      "to": [
+        null,
+        {
+          "spdxId": 7
+        }
+      ],
+      "relationshipType": 5
+    },
+    {}
+  ]
+}

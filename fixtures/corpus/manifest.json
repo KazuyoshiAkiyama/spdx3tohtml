@@ -1,0 +1,200 @@
+{
+  "sources": [
+    {
+      "id": "spdx-examples",
+      "origin": "SPDX project, https://github.com/spdx/spdx-examples. The repository has no tag, so the pin is the newest commit of 2026-12-14, whose documents all declare SPDX 3.0.1",
+      "revision": "08a3552c7a5348f79ae996196a5c4f99e068607e",
+      "license": "CC0-1.0",
+      "licenseBasis": "README.md of the repository at this revision: \"SPDX documents in this repository are provided under CC0 1.0 Universal\"",
+      "samples": [
+        {"file":"fixtures/corpus/spdx-examples/ai/example01/spdx3.0/simplehtr-example.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/ai/example01/spdx3.0/simplehtr-example.spdx3.json","sha256":"2b3765b58ace83fc9bcd53e6f12438839618d18e99e2f7546f6b334aa94f232b","expect":{"exit":0,"schema":0,"model":2}},
+        {"file":"fixtures/corpus/spdx-examples/ai/example02/spdx3.0/sbom.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/ai/example02/spdx3.0/sbom.spdx3.json","sha256":"8d6075a8ea4284ae074e0ee815579729228bdbe173763b7ecced752cfd3988b4","expect":{"exit":0,"schema":0,"model":7}},
+        {"file":"fixtures/corpus/spdx-examples/dataset/example01/spdx3.0/example01.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/dataset/example01/spdx3.0/example01.spdx3.json","sha256":"88f6224ca01ea8025e86534640c8e3a08df8599e5eeed4729445cbc4ce00dd0d","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example1/spdx3.0/example1.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example1/spdx3.0/example1.spdx3.json","sha256":"566e49a5f71d4b28a7c6f2227e053d61f1f3b6c9dcbecf3d8f05d1f1cce0fd13","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example10/spdx3.0/hello-source.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example10/spdx3.0/hello-source.spdx3.json","sha256":"7cc0dcbfe11f178bbd1c9f98955da42431336740b3f40403155296a7d63b2138","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example11/spdx3.0/sbom.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example11/spdx3.0/sbom.spdx3.json","sha256":"8199657766912cb2e34ef2b3ae77b42ea1260840022e7c3e8fd52d400e0c497b","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example12/spdx3.0/hello-dist.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example12/spdx3.0/hello-dist.spdx3.json","sha256":"a40d3a505f625a2b24aeb6b6c5b30a2b2f057a5de5ac8428614a13e1e5cc87db","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example12/spdx3.0/hello-src.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example12/spdx3.0/hello-src.spdx3.json","sha256":"c802965b624a17ac866f7cb81808fe478ac981fe8ed027c6147c115d1cc00044","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example14/content/examplemaven-0.0.1.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example14/content/examplemaven-0.0.1.spdx3.json","sha256":"ab6531085ddc52c362fa29e7b03a4d62b9861a70b6951e0c69faa06c47070378","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example14/spdx3.0/examplemaven-0.0.1-enriched.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example14/spdx3.0/examplemaven-0.0.1-enriched.spdx3.json","sha256":"6023d2edd5814bc6ea9f47dd6502447595a5469457ea275d5ae23fbc120730b3","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example3/spdx3.0/example3-bin.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example3/spdx3.0/example3-bin.spdx3.json","sha256":"47ef0abd80f6e7ab746176cb5caf2274a238d0efb1efe60b43097788d36d8803","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example3/spdx3.0/example3-src.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example3/spdx3.0/example3-src.spdx3.json","sha256":"29cfea41b164163a76cbffdfd96ba0b94b16d7c569d0657f06bc4480eb12b005","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example4/spdx3.0/example4-bin.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example4/spdx3.0/example4-bin.spdx3.json","sha256":"a37509998e60ac931aab56741081fecf78a7e24fe6dbc9b4fd54983b00513e43","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example4/spdx3.0/example4-src.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example4/spdx3.0/example4-src.spdx3.json","sha256":"4f1a16699bb6a2f556fc10d02ecb487cbefa5d5f0a50b27c68e4e5a627ef6477","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example5/spdx3.0/example5-bin.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example5/spdx3.0/example5-bin.spdx3.json","sha256":"852d2296fed7476a97227f23e181a9ffd5e891891398a4638dad439a88c2052a","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example5/spdx3.0/example5-src.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example5/spdx3.0/example5-src.spdx3.json","sha256":"df649ac2e51c1a1b1e6d14ae64d4181746068e63e711b4dcf6c4c37e7ba06281","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example6/spdx3.0/example6-bin.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example6/spdx3.0/example6-bin.spdx3.json","sha256":"ca6f6e0c2ea0e2a25fee4b190a3b16c85f31fb5f6a381b23393b4b8c520e217b","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example6/spdx3.0/example6-lib.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example6/spdx3.0/example6-lib.spdx3.json","sha256":"f3b09540f79bc52a247d234e731d4d21e9acebcb72e29bc18165aab8f07d781a","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example6/spdx3.0/example6-src.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example6/spdx3.0/example6-src.spdx3.json","sha256":"6761d681082755547c021dfb4e3ed14db1dd31e5ef5b91fb6c52c2b9b5412f55","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example7/spdx3.0/example7-bin.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example7/spdx3.0/example7-bin.spdx3.json","sha256":"6697a208f7814c1dbc0ec5685af19cc7d02211aca871098b523f4a320e9bf469","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example7/spdx3.0/example7-go-module.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example7/spdx3.0/example7-go-module.spdx3.json","sha256":"644d15987a48a4079f206e08a006cbf83b91f184b0a471f57815e22d8badb7a9","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example7/spdx3.0/example7-golang.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example7/spdx3.0/example7-golang.spdx3.json","sha256":"d3a3d88065879e1d6c2c2fd4559841df8a4b9c59d2b2f28d36002bf9aaa468b9","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example7/spdx3.0/example7-third-party-modules.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example7/spdx3.0/example7-third-party-modules.spdx3.json","sha256":"96f39eb47f4831b46306c78654bb6b52fa6541b3088183f962a1751e38e3b90b","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example8/spdx3.0/examplemaven-0.0.1.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example8/spdx3.0/examplemaven-0.0.1.spdx3.json","sha256":"ab6531085ddc52c362fa29e7b03a4d62b9861a70b6951e0c69faa06c47070378","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/spdx-examples/software/example9/spdx3.0/appbomination.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example9/spdx3.0/appbomination.spdx3.json","sha256":"90e4661c0fd2faeeed13319414c57d7b2e0852ec3486a98b30f38217b378cb1a","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/example13.spdx3.json","url":"https://raw.githubusercontent.com/spdx/spdx-examples/08a3552c7a5348f79ae996196a5c4f99e068607e/software/example13/spdx3.0/example13.spdx3.json","sha256":"968511c66702bf824545a67fa9e61bad3b9bd7257b699375eca9f26b5ee3319f","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "spdx-spec",
+      "origin": "SPDX project, https://github.com/spdx/spdx-spec, tag 3.0.1",
+      "revision": "61a649da8ca27924ac1ca8d2a061cb228839b24c",
+      "license": "Community-Spec-1.0",
+      "licenseBasis": "LICENSE of the repository at this revision",
+      "samples": [
+        {"file":"fixtures/corpus/spdx-spec/package_sbom.json","url":"https://raw.githubusercontent.com/spdx/spdx-spec/61a649da8ca27924ac1ca8d2a061cb228839b24c/examples/jsonld/package_sbom.json","sha256":"97f4455b30e1e69918b8ef0a696b40c6826e5c5381ab2ae871ca7424c1933b33","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "spdx-3-model",
+      "origin": "SPDX project, https://github.com/spdx/spdx-3-model, tag 3.0.1. No example of this tag is valid SPDX 3.0.1 JSON-LD",
+      "revision": "a745f63e8643d5ae0f0851fcfa6836085308f80b",
+      "license": "Community-Spec-1.0",
+      "licenseBasis": "License.md of the repository at this revision",
+      "samples": [
+        {"file":"fixtures/corpus/spdx-3-model/converted_from_spdx_2.json","url":"https://raw.githubusercontent.com/spdx/spdx-3-model/a745f63e8643d5ae0f0851fcfa6836085308f80b/serialization/jsonld/examples/converted_from_spdx_2.json","sha256":"33c4a215cebcd2ac262777dd6e15d06ae9e4136482bce9014385c498e91c59b2","about":"Declares 3.0.1 and breaks its schema","expect":{"exit":0,"schema":17,"model":0}},
+        {"file":"fixtures/corpus/spdx-3-model/agent1.json","url":"https://raw.githubusercontent.com/spdx/spdx-3-model/a745f63e8643d5ae0f0851fcfa6836085308f80b/serialization/jsonld/examples/agent1.json","sha256":"acc33a27f7978d44b4672cd8a9180d3a960bc984061b3f927716748017b16448","about":"SPDX 3.0.0, one element without @graph","expect":{"exit":2}}
+      ]
+    },
+    {
+      "id": "zephyr",
+      "origin": "West SPDX generator of the Zephyr Project, build of Zephyr c0c6a148d4a0, published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "CC0-1.0",
+      "licenseBasis": "The document states it: dataLicense of its SpdxDocument is a LicenseExpression CC0-1.0",
+      "samples": [
+        {"file":"fixtures/corpus/zephyr/app.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/app.jsonld","sha256":"ef8e451732bb3000d0edb1cd50a63564f5a4b3bf98d643af977dfeec04396a7d","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/zephyr/modules-deps.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/modules-deps.jsonld","sha256":"de36df771334c9f3766612465f1b50c8b48ff89362e47d24bd639e1692fcdb96","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/external/zephyr/build.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/build.jsonld","sha256":"73b67bca0c8ef4cee15eb2ec80838e4838b7b7d494968363f66fbed27714596d","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/external/zephyr/zephyr.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/zephyr/zephyr.jsonld","sha256":"c339fd0a802ee1efa73ab3c29d2094c9bca849ff6eac8f584a35d24e671aa000","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "syft",
+      "origin": "Syft 1.46.0, container image ubuntu:24.04, published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "CC0-1.0",
+      "licenseBasis": "The document states it: dataLicense of its SpdxDocument is http://spdx.org/licenses/CC0-1.0",
+      "samples": [
+        {"file":"fixtures/external/syft/ubuntu-24.04-linux-amd64.spdx3.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/docker/ubuntu-24.04-linux-amd64.spdx3.jsonld","sha256":"84d28fbc09c90efe53aafe8452a3b0af3ce58d2b3269fe676243afc751f3cd95","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "windows",
+      "origin": "Microsoft sbom-tool 0.3.3, Windows 11 install media, converted from SPDX 2.2 and published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "CC0-1.0",
+      "licenseBasis": "The document states it: dataLicense of its SpdxDocument is http://spdx.org/licenses/CC0-1.0",
+      "samples": [
+        {"file":"fixtures/external/windows/windows-11.spdx3.json","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/windows/windows-11.spdx3.json","sha256":"2b2ce09782443d9b765a0756a677b2d0c0c0e5d76faa00d3e6011640026bbeba","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "sentimentdemo",
+      "origin": "Pitloom, the Sentiment Demo application of https://github.com/bact/sentimentdemo",
+      "revision": "4a06af6e5359048392b8a59f1919b4486a313e15",
+      "license": "CC0-1.0",
+      "licenseBasis": "LICENSE of the repository at this revision",
+      "samples": [
+        {"file":"fixtures/external/sentimentdemo/bom-generated.spdx3.json","url":"https://raw.githubusercontent.com/bact/sentimentdemo/4a06af6e5359048392b8a59f1919b4486a313e15/bom-generated.spdx3.json","sha256":"972e78bc574de7170972d6296396501943e889bf727a02b93fffdbb30444cd35","expect":{"exit":0,"schema":0,"model":80}}
+      ]
+    },
+    {
+      "id": "sbom-tool",
+      "origin": "Sample of Microsoft sbom-tool, https://github.com/microsoft/sbom-tool",
+      "revision": "b4b88061abbb03dbf751b70bce29d60aa14c56ad",
+      "license": "MIT",
+      "licenseBasis": "LICENSE of the repository at this revision",
+      "samples": [
+        {"file":"fixtures/external/sbom-tool/manifest.spdx.json","url":"https://raw.githubusercontent.com/microsoft/sbom-tool/b4b88061abbb03dbf751b70bce29d60aa14c56ad/samples/spdx_3.0/manifest.spdx.json","sha256":"7c8fe955c7b343ce66e6ed87d0c0c0eda8a13e8919dc81cf1f24bbf3d9a6fe52","about":"Written by a preview of the tool, with identifiers that are no IRI","expect":{"exit":0,"schema":25503,"model":0}}
+      ]
+    },
+    {
+      "id": "yocto",
+      "origin": "Yocto Project releases 5.2 and 6.1.1, core-image-minimal, https://downloads.yoctoproject.org/releases/yocto/",
+      "license": "NOASSERTION",
+      "licenseBasis": "The SHA-256 is the one that the project publishes beside the file. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/external/yocto/core-image-minimal-qemuarm64.rootfs-20250423121649.spdx.json","url":"https://downloads.yoctoproject.org/releases/yocto/yocto-5.2/machines/qemu/qemuarm64/core-image-minimal-qemuarm64.rootfs-20250423121649.spdx.json","sha256":"e21a648b0aeb1eb79568e11f24865e2c1f920db0a97cda62e8d44cd049dccc8d","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/external/yocto/core-image-minimal-qemux86-64.rootfs-20261115011236.spdx.json","url":"https://downloads.yoctoproject.org/releases/yocto/yocto-6.1.1/machines/qemu/qemux86-64/core-image-minimal-qemux86-64.rootfs-20261115011236.spdx.json","sha256":"d5bc6ecae218cc7be595719f92e4a087405e1560cd53145b23fb8cde9466506a","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "trivy",
+      "origin": "Trivy, container image ubuntu:26.04, converted from CycloneDX and published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "NOASSERTION",
+      "licenseBasis": "The repository is Apache-2.0 and does not say that this covers the sample. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/external/trivy/trivy-ubuntu-26-bom.spdx3.json","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/trivy/trivy-ubuntu-26-bom.spdx3.json","sha256":"271fb6af84c9448425f684a3d47df97132a4bd10f0143dfaff93332225e0fd7a","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "cdxgen",
+      "origin": "cdxgen, a Vue.js demo application, published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "NOASSERTION",
+      "licenseBasis": "The repository is Apache-2.0 and does not say that this covers the sample. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/external/cdxgen/vuej-demo-sbom.spdx3.jsonld","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/vuejs/vuej-demo-sbom.spdx3.jsonld","sha256":"d0ef762a413ecadc4486e16426166de73102eb496d20758f9e8f3717ca615e6e","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "jenkins",
+      "origin": "spdx-maven-plugin, Jenkins 2.572-SNAPSHOT, published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "NOASSERTION",
+      "licenseBasis": "The repository is Apache-2.0 and does not say that this covers the sample. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/external/jenkins/jenkins-parent-2.572-SNAPSHOT.spdx3.json","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/jenkins/org.jenkins-ci.main_jenkins-parent-2.572-SNAPSHOT.spdx3.json-ld.json","sha256":"4470ce045e180f2bdce29e237646f23be7fa6f7d05ab5880395cd7c7f38e184d","about":"A CreationInfo without its required properties","expect":{"exit":0,"schema":38,"model":0}}
+      ]
+    },
+    {
+      "id": "linux",
+      "origin": "KernelSbom of the Linux kernel, build output of a bzImage, published in https://github.com/kartben/spdx3_viz",
+      "revision": "a651dc51b2046584c9be6e3228e89c02897a21b3",
+      "license": "NOASSERTION",
+      "licenseBasis": "The repository is Apache-2.0 and does not say that this covers the sample. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/external/linux/sbom-output.spdx.json","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/linux/sbom-output.spdx.json","sha256":"48dabe1b60e4add2e3a7e8dea4a6fb78a59136e3c1a5feba0c689a2b73e65d63","about":"@context is a list with a prefix map, which the schema of SPDX 3.0.1 does not allow","expect":{"exit":0,"schema":1,"model":0}}
+      ]
+    },
+    {
+      "id": "agl",
+      "origin": "Automotive Grade Linux, master snapshot 2026-12-08-b3947, qemux86-64. The server keeps a snapshot for about a week, so the URL is a record and not a way to fetch the file again",
+      "license": "NOASSERTION",
+      "licenseBasis": "Committed before the rule that only confirmed samples are committed. Neither the document nor the publisher states a license for the SBOM data",
+      "samples": [
+        {"file":"fixtures/agl-base-files.spdx.json","url":"https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json","sha256":"db936038f891b8ad40f98083d98501e6d75a8055824ce4d48fdb3914d365a185","expect":{"exit":0,"schema":0,"model":0}}
+      ]
+    },
+    {
+      "id": "spdx3tohtml",
+      "origin": "Synthetic, written for this project",
+      "license": "MIT",
+      "licenseBasis": "LICENSE of this repository",
+      "samples": [
+        {"file":"fixtures/rich-sample.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/minimum-elements.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/zephyr-shape.spdx.json","expect":{"exit":0,"schema":1,"model":0}},
+        {"file":"fixtures/incomplete-sample.spdx.json","expect":{"exit":0,"schema":15,"model":7}},
+        {"file":"fixtures/corpus/synthetic/cycles.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/synthetic/deep-nesting.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/duplicate-identifiers.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/synthetic/empty-graph.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/synthetic/empty.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/graph-object.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/graph-with-a-string.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/hostile-strings.json","expect":{"exit":0,"schema":0,"model":0}},
+        {"file":"fixtures/corpus/synthetic/missing-context.json","expect":{"exit":0,"schema":1,"model":0}},
+        {"file":"fixtures/corpus/synthetic/missing-required.json","expect":{"exit":0,"schema":5,"model":0}},
+        {"file":"fixtures/corpus/synthetic/root-array.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/single-element.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/spdx-2.3.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/truncated.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/utf-16.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/wrong-types.json","expect":{"exit":0,"schema":279,"model":0}}
+      ]
+    }
+  ]
+}

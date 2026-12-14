@@ -1,0 +1,9 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": {
+    "type": "Person",
+    "spdxId": "urn:corpus:ann",
+    "creationInfo": "_:info",
+    "name": "Ann"
+  }
+}
