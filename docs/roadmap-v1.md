@@ -153,7 +153,7 @@ VEX is part of the page and not a separate command. The value of a VEX statement
 
 In scope:
 
-- Display and editing of the SPDX 3 Security profile: `security_Vulnerability` and the vulnerability assessment relationships, with the four VEX relationship classes first.
+- Display of the SPDX 3 Security profile: `security_Vulnerability` and the vulnerability assessment relationships, with the four VEX relationship classes first. Question 13 leaves editing out.
 - OpenVEX ingestion. `--vex <file>` can be given more than once beside the SPDX 3 input. The command matches each OpenVEX product to SPDX packages by package URL.
 - A **Vulnerabilities** tab in the table, with a filter on the four statuses `affected`, `not_affected`, `fixed`, and `under_investigation`.
 - A jump from a row of the Vulnerabilities tab to the package that it names. The jump reuses the link on a package name.
@@ -178,8 +178,8 @@ Exit criteria:
 
 Risks:
 
-- The matching rule decides whether the feature can be trusted. A rule that is too loose shows a status on the wrong package. A rule that is too strict shows nothing. The rule is an open question and must be decided before the code.
-- How ingested statements are stored decides what Save JSON-LD writes, and that is part of the compatibility promise. This point is an open question too.
+- The matching rule decides whether the feature can be trusted. A rule that is too loose shows a status on the wrong package. A rule that is too strict shows nothing. Question 6 holds the rule.
+- How ingested statements are stored decides what Save JSON-LD writes, and that is part of the compatibility promise. Question 7 holds the decision.
 - The table has six tabs modeled on the SPDX 2.3 spreadsheet of spdx/tools-java, by an earlier decision. A seventh tab extends that model. The README and the verify skill name the number of tabs.
 
 ### CONTRIBUTING.md
@@ -470,18 +470,18 @@ Compatibility promise:
 
 VEX:
 
-6. Which rule matches an OpenVEX product to a package? The points to decide are exact or normalized comparison of the package URL, a product without a version, qualifiers and subpaths, and which properties of a package supply its package URL.
-7. How are ingested OpenVEX statements stored? They can become Security profile elements of the document, or they can stay beside the document as data of the page only. The first choice changes what Save JSON-LD writes.
-8. If the statements become elements, does the document count as edited and get a new identity, and does `profileConformance` gain `security`?
-9. What happens to an OpenVEX product that matches no package? Candidates are a row marked as unmatched, a warning on standard error, and a failure.
-10. Are OpenVEX product identifiers other than package URLs used, such as CPE names and hashes? Are subcomponents used?
-11. Which statement wins when two statements give one vulnerability and one package different statuses? The statements can come from two `--vex` files, or from OpenVEX and from the SPDX document.
-12. Which versions of the OpenVEX specification does the command read?
-13. Which Security profile classes and properties can be edited, and which are shown only? The CVSS, EPSS, SSVC, and exploit catalog relationships need an answer.
-14. Which badge does a package show when its statements have different statuses?
-15. Where does the Vulnerabilities tab stand among the tabs? Is it shown when the document has no vulnerability? Do Security profile elements leave the Other tab?
-16. What does `--vex` do with `--view graph`, whose page has no table?
-17. Which exit code does an unreadable or invalid `--vex` file give? Code 2, for wrong input, fits the present table of exit codes.
+6. Which rule matches an OpenVEX product to a package? The points to decide are exact or normalized comparison of the package URL, a product without a version, qualifiers and subpaths, and which properties of a package supply its package URL. **Decided on 2026-12-14:** an exact match of the normalized package URL. The type, the namespace, and the name are compared in lower case, and the version must be the same. Qualifiers and the subpath are ignored. A product without a version does not match. The package URL of a package comes only from its `externalIdentifier` of the type `packageUrl`.
+7. How are ingested OpenVEX statements stored? They can become Security profile elements of the document, or they can stay beside the document as data of the page only. The first choice changes what Save JSON-LD writes. **Decided on 2026-12-14:** beside the document, as data of the page only. Save JSON-LD does not write them, and ingestion never changes the SBOM.
+8. If the statements become elements, does the document count as edited and get a new identity, and does `profileConformance` gain `security`? **Decided on 2026-12-14:** no to both, because the statements do not become elements.
+9. What happens to an OpenVEX product that matches no package? Candidates are a row marked as unmatched, a warning on standard error, and a failure. **Decided on 2026-12-14:** a row marked as unmatched and a warning on standard error. It is never a failure.
+10. Are OpenVEX product identifiers other than package URLs used, such as CPE names and hashes? Are subcomponents used? **Decided on 2026-12-14:** no. Only package URLs are used.
+11. Which statement wins when two statements give one vulnerability and one package different statuses? The statements can come from two `--vex` files, or from OpenVEX and from the SPDX document. **Decided on 2026-12-14:** the last one. A later `--vex` file wins over an earlier one, and OpenVEX wins over a statement of the SPDX document. The row shows a conflict mark.
+12. Which versions of the OpenVEX specification does the command read? **Decided on 2026-12-14:** 0.2.x only.
+13. Which Security profile classes and properties can be edited, and which are shown only? The CVSS, EPSS, SSVC, and exploit catalog relationships need an answer. **Decided on 2026-12-14:** every Security profile element is shown only in 0.7.0, these relationships included.
+14. Which badge does a package show when its statements have different statuses? **Decided on 2026-12-14:** the most severe status that is present, with the counts. The order is `affected`, `under_investigation`, `fixed`, `not_affected`.
+15. Where does the Vulnerabilities tab stand among the tabs? Is it shown when the document has no vulnerability? Do Security profile elements leave the Other tab? **Decided on 2026-12-14:** right after Packages, and it is shown when it is empty. Security profile elements leave the Other tab.
+16. What does `--vex` do with `--view graph`, whose page has no table? **Decided on 2026-12-14:** the two together are an error with exit code 2.
+17. Which exit code does an unreadable or invalid `--vex` file give? Code 2, for wrong input, fits the present table of exit codes. **Decided on 2026-12-14:** code 2.
 
 Checks:
 
