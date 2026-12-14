@@ -19,6 +19,28 @@ jobs:
       - name: npm test, with the CLI contract table, the help snapshots, the reproducibility test and the size budget
         run: npm test
 
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/cache@v4
+        with:
+          path: fixtures/external
+          key: corpus-${{ hashFiles('fixtures/corpus/manifest.json') }}
+      - name: Fetch the pinned SBOMs (a failure here is the network or a changed source, not a test)
+        run: node scripts/fetch-samples.mjs
+      - name: Corpus test, with every fetched sample required
+        run: node --import ./test/register-vue.mjs --test test/corpus.test.ts
+        env:
+          CORPUS: all
+
   browser-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 30
