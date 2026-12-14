@@ -252,8 +252,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let menuHead: HTMLElement | null = null;
   let lit: string[] = [];
   const wired = new WeakSet<HTMLElement>();
-  // The row whose controls the Tab key reaches.
-  let stop: HTMLElement | null = null;
+  let tabRow: HTMLElement | null = null;
   const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
   const rowOf = (row: TabulatorRow): R | undefined => {
     const key = row.getData().key;
@@ -279,7 +278,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       element.classList.toggle('row-marked', source?.marked === true);
       if (source && isMarked(pending, source)) element.setAttribute('aria-selected', 'true');
       else element.removeAttribute('aria-selected');
-      setStops(element, element === stop ? 0 : -1);
+      setStops(element, element === tabRow ? 0 : -1);
       if (wired.has(element)) return;
       wired.add(element);
       element.dataset['key'] = String(row.getData().key);
@@ -460,7 +459,14 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const cellRow = table.getRow(cellKey);
       const cell = cellRow && cellRow.getCell(field);
       if (cell) table.getRanges()[0]?.setBounds(cell, cell);
-      (row ? row.getElement() : holder).focus({ preventScroll: true });
+      holder.focus({ preventScroll: true });
+      const target = row ? key : cellRow ? cellKey : undefined;
+      if (target === undefined) return;
+      // The new data can have another order, and then the row is out of view.
+      void Promise.resolve(table.scrollToRow(target, 'center', false)).catch(() => undefined).then(() => {
+        nameActiveCell();
+        if (row && owner.activeElement === holder) row.getElement().focus({ preventScroll: true });
+      });
     };
   }
 
@@ -506,10 +512,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!(target instanceof HTMLElement)) return;
     const row = target.closest<HTMLElement>('.tabulator-tableholder .tabulator-row');
     if (row) {
-      if (row === stop) return;
-      setStops(stop, -1);
+      if (row === tabRow) return;
+      setStops(tabRow, -1);
       setStops(row, 0);
-      stop = row;
+      tabRow = row;
       return;
     }
     // The browser scrolls the headings alone to show a focused one. A press of the
@@ -579,7 +585,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const back = keepPlace();
     byKey.clear();
     for (const row of model.rows) byKey.set(row.key, row);
-    stop = null;
+    tabRow = null;
     loading = true;
     void Promise.resolve(table.setData(model.rows.map((row) => ({ key: row.key })))).then(() => {
       loading = false;

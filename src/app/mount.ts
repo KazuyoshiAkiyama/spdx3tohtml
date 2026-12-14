@@ -63,6 +63,8 @@ type LayoutValue = (typeof LAYOUTS)[number]['value'];
 interface PageState {
   doc: SpdxDocument;
   selected: number | null;
+  // The row of the Vulnerabilities tab that was chosen. It counts only while its element stays selected.
+  entry: { key: string; selected: number | null } | null;
   query: string;
   type: string;
   sorts: Partial<Record<TabId, TableSort>>;
@@ -88,7 +90,7 @@ interface PageState {
 
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'> & { card: Card };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId'> & { card: Card };
 
 export interface PageParts {
   title: string;
@@ -136,6 +138,7 @@ export function mount(options: MountOptions): Mounted {
   const state: PageState = {
     doc: options.document,
     selected: null,
+    entry: null,
     query: '',
     type: '',
     sorts: {},
@@ -179,7 +182,6 @@ export function mount(options: MountOptions): Mounted {
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
-  let entry: string | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
   let elementDialog: ReturnType<typeof buildElementDialog> | null = null;
@@ -225,8 +227,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId, card: cardWanted(screen) };
+    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId } = state;
+    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, card: cardWanted(screen) };
   }
 
   function record(): void {
@@ -241,7 +243,6 @@ export function mount(options: MountOptions): Mounted {
     setCard(card);
     depthValue = null;
     state.report = null;
-    entry = null;
     savedView = null;
     pendingView = null;
     const search = options.root.querySelector('input[data-role="search"]');
@@ -373,26 +374,34 @@ export function mount(options: MountOptions): Mounted {
     return tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
   }
 
-  // Takes away each scope, search and filter that hides every row of the kind asked for.
   function uncover(tab: GridTab, asked: (row: Row) => boolean): void {
     if (scopeAt() !== null && !rowsOf(tab, scopeAt()).some(asked)) setScope(null);
     const rows = rowsOf(tab, scopeAt()).filter(asked);
     if (rows.length === 0) return;
+    const hidden = (): boolean => shownRows(state.doc, filterRows(searchRows(rows, state.tableSearch[tab] ?? ''), state.filters[tab] ?? NO_FILTERS), { query: state.query, type: state.type }, null).length === 0;
     if (searchRows(rows, state.tableSearch[tab] ?? '').length === 0) state.tableSearch = { ...state.tableSearch, [tab]: '' };
     if (filterRows(rows, state.filters[tab] ?? NO_FILTERS).length === 0) state.filters = { ...state.filters, [tab]: NO_FILTERS };
     if (shownRows(state.doc, rows, { query: state.query, type: state.type }, null).length === 0) clearFilter();
+    // Each of them alone can leave another row of the same relationship.
+    if (hidden()) state.tableSearch = { ...state.tableSearch, [tab]: '' };
+    if (hidden()) state.filters = { ...state.filters, [tab]: NO_FILTERS };
   }
 
   function selectEntry(row: Row): void {
     select(row.index);
-    entry = row.key;
+    state.entry = { key: row.key, selected: state.selected };
     render();
   }
 
   function openFinding(key: string, within: number | null): void {
     const row = rowsOf('vulnerabilities', null).find((held) => held.key === key);
     if (!row) return;
-    if (within !== null) setScope(within);
+    if (within !== null) {
+      setScope(within);
+      state.tableSearch = { ...state.tableSearch, vulnerabilities: '' };
+      state.filters = { ...state.filters, vulnerabilities: NO_FILTERS };
+      if (state.query !== '' || state.type !== '') clearFilter();
+    }
     send({ type: 'tab', tab: 'vulnerabilities' });
     uncover('vulnerabilities', (held) => held.key === key);
     selectEntry(row);
@@ -643,7 +652,7 @@ export function mount(options: MountOptions): Mounted {
       editor: (source: CellSource) => cellEditor(held, source),
       counts: tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
-      entry: screen.tab === 'vulnerabilities' ? entry : null,
+      entry: screen.tab === 'vulnerabilities' && state.entry?.selected === state.selected ? state.entry.key : null,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
     };
@@ -732,7 +741,7 @@ export function mount(options: MountOptions): Mounted {
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
     state.report = null;
-    entry = null;
+    state.entry = null;
     if (index !== state.selected) send({ type: 'offerClosed' });
     if (externalId) {
       state.externalId = externalId;
@@ -1157,6 +1166,7 @@ export function mount(options: MountOptions): Mounted {
   function edited(next: SpdxDocument): void {
     if (next !== state.doc) record();
     state.doc = next;
+    state.entry = null;
     state.report = null;
     state.stamped = null;
     noteDirty();
@@ -1259,8 +1269,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function render(): void {
-    const active = doc.activeElement;
-    const find = active instanceof HTMLElement && active !== doc.body ? trackStop(active) : null;
+    const find = heldStop();
     draw();
     if (!focusIsLost(doc)) return;
     const next = leaving?.() ?? null;

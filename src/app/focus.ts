@@ -4,7 +4,6 @@ const REGIONS = '#toolbar, #inspector, #validation, .table-status, .graph-toolba
 
 let returning = false;
 
-// True while the focus goes back to a control that had it before a redraw.
 export function isReturning(): boolean {
   return returning;
 }

@@ -222,11 +222,15 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     return true;
   }
 
-  // Closes the popup and gives the focus back to the control that opened it.
   function close(): void {
     const back = opener;
     dismiss();
-    back?.()?.focus();
+    back?.()?.focus({ preventScroll: true });
+  }
+
+  // A long press opens a menu and leaves the focus where it was, such as in the search field.
+  function focusedInGrid(): Element | null {
+    return body.contains(owner.activeElement) ? owner.activeElement : null;
   }
 
   function float(box: HTMLElement, from: Element | null): void {
@@ -240,9 +244,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       if (event.target instanceof Node && box.contains(event.target)) return;
       dismiss();
       // The press moves the focus after this event, unless it hits nothing that takes the focus.
+      const done = new AbortController();
+      const { signal } = done;
       owner.addEventListener('pointerup', () => {
-        if (focusIsLost(owner)) find()?.focus();
-      }, { capture: true, once: true });
+        done.abort();
+        if (focusIsLost(owner)) find()?.focus({ preventScroll: true });
+      }, { capture: true, signal });
+      // A swipe ends so, and it opens or closes nothing else.
+      owner.addEventListener('pointercancel', () => done.abort(), { capture: true, signal });
     };
     if (box.getAttribute('role') === 'menu') arrowStops(box, '[role="menuitem"]', 'column');
     box.addEventListener('keydown', (event) => {
@@ -299,8 +308,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     item('menu-details', 'details', handlers.select);
     const { showInGraph } = handlers;
     if (model.tab !== 'packages' && showInGraph) item('menu-show-graph', 'showInGraph', showInGraph);
-    const focused = owner.activeElement;
-    float(menu, focused);
+    float(menu, focusedInGrid());
     menu.querySelector('button')?.focus();
   }
 
@@ -331,7 +339,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       dismiss();
       handlers.inspect(source);
     });
-    float(popup, owner.activeElement);
+    float(popup, focusedInGrid());
     done.focus();
   }
 

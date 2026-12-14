@@ -250,6 +250,34 @@ describe('the Vulnerabilities column of the Packages tab', () => {
     assert.deepEqual(marked(page).map((row) => page.cell(row, 'vulnerability').textContent), ['CVE-2026-1002']);
   });
 
+  it('marks the chosen row again after undo and redo, and no row that was not chosen after the selection moves on', () => {
+    const page = open({ mode: 'edit' });
+    page.fire(page.rowWhere('name', 'delta'), 'click');
+    const name = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
+    name.value = 'delta2';
+    page.fire(name, 'change');
+    const second = entries(page, 'beta').find((entry) => entry.textContent?.startsWith('CVE-2026-1002'));
+    page.fire(second as Element, 'click');
+    const chosen = marked(page).map((row) => page.cell(row, 'product').textContent);
+    assert.deepEqual(chosen, ['beta']);
+    page.fire(page.find('button[data-role="undo"]'), 'click');
+    page.fire(page.find('button[data-role="redo"]'), 'click');
+    assert.deepEqual(marked(page).map((row) => page.cell(row, 'product').textContent), chosen);
+    page.fire(page.find('button[data-role="palette-type"][data-type="Agent"]'), 'click');
+    assert.deepEqual(marked(page), []);
+  });
+
+  it('shows every vulnerability of the package from a badge, whatever the tab was narrowed to', () => {
+    const page = open();
+    page.tab('vulnerabilities');
+    const input = page.find<HTMLInputElement>('input[data-role="table-search"]');
+    input.value = 'fixed';
+    page.fire(input, 'input');
+    page.tab('packages');
+    pressBadge(page, 'alpha', 'fixed');
+    assert.equal(page.rows().length, 3);
+  });
+
   it('finds the packages of a vulnerability with the search and the filter of the column', () => {
     const page = open();
     const input = page.find<HTMLInputElement>('input[data-role="table-search"]');

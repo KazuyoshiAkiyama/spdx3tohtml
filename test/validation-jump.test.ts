@@ -75,6 +75,19 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
 }
 
 describe('jump from a validation issue to its row', () => {
+  it('clears a search and a filter that each leave another row of one relationship', () => {
+    const packages = ['q1', 'q2', 'q3'].map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name, creationInfo: '_:info' }));
+    const page = open(source([...packages, { type: 'Relationship', spdxId: 'urn:rel', creationInfo: '_:info', from: 'urn:q1', to: ['urn:q2', 'urn:q3'], relationshipType: 'nonsense' }]));
+    page.fire(page.find('[data-role="tab"][data-tab="relationships"]'), 'click');
+    page.fire(page.find('[data-role="column-filter"][data-filter-column="to"]'), 'click');
+    page.type('[data-role="filter-contains"]', 'q3');
+    page.fire(page.find('[data-role="filter-popup"]'), 'submit');
+    page.type('[data-role="table-search"]', 'q2');
+    assert.equal(page.all('tbody tr').length, 0);
+    page.issue('/@graph/5');
+    assert.ok(page.selectedRow());
+  });
+
   for (const view of [undefined, 'table'] as const) {
     for (const list of ['schema-issues', 'model-issues'] as const) {
       it(`shows the tab and the row of the element for every row of ${list}${view ? ' on a page with only the table' : ''}`, () => {

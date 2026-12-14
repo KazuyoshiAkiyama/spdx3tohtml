@@ -382,6 +382,26 @@ async function inspectorLayout(page, name, shotPrefix, where) {
   }
 }
 
+// A popup that closes must not scroll the table back to the control that opened it.
+async function menuAfterScroll(page, name) {
+  const top = () => page.evaluate(() => Math.round(document.querySelector('.tabulator-tableholder').scrollTop));
+  if (await page.evaluate(() => { const grid = document.querySelector('.tabulator-tableholder'); return grid.scrollHeight - grid.clientHeight < 250; })) {
+    console.log(name, 'the table is too short to scroll under a row menu');
+    return;
+  }
+  await page.locator('[data-role="row-menu-open"]').first().click();
+  await settle(page);
+  const box = await page.locator('.tabulator-tableholder').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await wheel(page, 250);
+  const before = await top();
+  await page.locator('[data-role="table-shown"]').click();
+  await settle(page);
+  const after = await top();
+  console.log(name, 'table scroll around a closed row menu:', JSON.stringify({ before, after }));
+  if (before === 0 || after !== before) problems.push(`[${name}] closing the row menu moved the table from ${before} to ${after}`);
+}
+
 async function columnFilter(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const shownCount = async () => Number(((await page.textContent('[data-role="table-shown"]')) ?? '').replace(/[,.](?=\d{3})/g, '').match(/\d+/g)?.map(Number).sort((a, b) => a - b)[0] ?? -1);
@@ -439,6 +459,31 @@ async function columnFilter(page, name, shotPrefix) {
   await settle(page);
   if ((await shownCount()) !== before) fail('clearing the filters did not bring every row back');
   if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
+}
+
+// A link in a cell must not turn a drag over the cells into a drag of the link.
+async function dragOverLinks(page, name) {
+  const cells = page.locator('.tabulator-cell[tabulator-field="c-download"]');
+  if ((await cells.count()) < 3 || (await cells.first().locator('a').count()) === 0) {
+    console.log(name, 'no three rows with links to drag over');
+    return;
+  }
+  await cells.first().scrollIntoViewIfNeeded();
+  await settle(page);
+  const from = await cells.first().locator('a').boundingBox();
+  const to = await cells.nth(2).boundingBox();
+  if (!from || !to) {
+    problems.push(`[${name}] the download column has no link to drag over`);
+    return;
+  }
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 30, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await settle(page);
+  const selected = await page.locator('.tabulator-cell.tabulator-range-selected[tabulator-field="c-download"]').count();
+  console.log(name, 'cells selected by a drag over links:', selected);
+  if (selected !== 3) problems.push(`[${name}] a drag over three links selected ${selected} cells`);
 }
 
 async function packageFindings(page, name, shotPrefix) {
@@ -889,6 +934,8 @@ async function tablePage(page, name, shotPrefix) {
 
   if (name === 'desktop') {
     await rangeCopy(page, name, shotPrefix);
+    await dragOverLinks(page, name);
+    await menuAfterScroll(page, name);
     await copyOfCutCopyright(page, name);
   }
   await columnFilter(page, name, shotPrefix);
@@ -1254,7 +1301,7 @@ async function keyboard(page, name, shotPrefix) {
     await goTo(selector);
     await press('Enter');
   };
-  const reload = () => page.evaluate(() => document.querySelector('.tabulator-tableholder').scrollTop);
+  const scrollTop = () => page.evaluate(() => document.querySelector('.tabulator-tableholder').scrollTop);
   const hasTable = (await page.locator('#table-wrap').count()) > 0;
   const hasGraph = (await page.locator('#graph-pane').count()) > 0;
   const steps = [];
@@ -1263,6 +1310,13 @@ async function keyboard(page, name, shotPrefix) {
   await press('Enter');
   await audit(page, name, 'menu');
   if (!(await on('#menu-panel button'))) fail('the menu opens without taking the focus');
+  for (let step = 0; step < 60 && !(await on('[data-role="menu"]')); step += 1) {
+    await press('Tab');
+    if (!(await on('[data-role="menu"], #menu-panel *'))) {
+      fail(`Tab leaves the open menu for ${(await focus()).what}`);
+      break;
+    }
+  }
   await press('Escape');
   await expectOn('[data-role="menu"]', 'after Escape closes the menu');
   await menuEntry('[data-role="menu-licenses"]');
@@ -1313,7 +1367,7 @@ async function keyboard(page, name, shotPrefix) {
     await expectOn('[data-filter-column="name"]', 'after the column filter is applied');
     const kept = await count();
     steps.push(['rows before and after the filter', [all, kept]]);
-    if (kept >= all || kept < 1) fail(`the column filter left ${kept} of ${all} rows`);
+    if (kept < 1 || (all > 1 && kept >= all)) fail(`the column filter left ${kept} of ${all} rows`);
     await goTo('[data-role="filters-clear"]', 'Shift+Tab');
     await press('Enter');
     if ((await focus()).lost) fail('clearing the filters loses the focus');
@@ -1344,28 +1398,35 @@ async function keyboard(page, name, shotPrefix) {
 
     await goTo(grid, 'Shift+Tab');
     while ((await activeField()) !== 'c-version') await press('ArrowRight');
-    await press('F2');
-    if (!(await page.isVisible('[data-role="view-notice"]'))) fail('F2 in View does not offer Edit');
-    await press('Escape');
-    await expectOn(grid, 'after Escape closes the notice');
-    await press('F2');
-    await expectOn('[data-role="notice-edit"]', 'after F2 in View');
-    await press('Enter');
-    await expectOn(grid, 'after the notice switches to Edit');
-    await press('F2');
-    await expectOn('[data-role="cell-editor"]', 'after F2');
-    await audit(page, name, 'cell editor');
-    await page.keyboard.press('Control+a');
-    await page.keyboard.type('9.8.7');
-    const scrolled = await reload();
-    await press('Enter');
-    await expectOn(grid, 'after the cell editor closes');
-    const edited = await page.evaluate(() => ({
-      field: document.getElementById('grid-active-cell')?.getAttribute('tabulator-field'),
-      text: document.getElementById('grid-active-cell')?.textContent,
-    }));
-    if (edited.field !== 'c-version' || edited.text !== '9.8.7') fail(`the edited cell is not the active cell: ${JSON.stringify(edited)}`);
-    if ((await reload()) !== scrolled) fail('the edit of a cell scrolls the table');
+    if ((await page.locator('[data-role="mode-edit"]').count()) > 0) {
+      await press('F2');
+      if (!(await page.isVisible('[data-role="view-notice"]'))) fail('F2 in View does not offer Edit');
+      await press('Escape');
+      await expectOn(grid, 'after Escape closes the notice');
+      await press('F2');
+      await expectOn('[data-role="notice-edit"]', 'after F2 in View');
+      await press('Enter');
+      await expectOn(grid, 'after the notice switches to Edit');
+      await press('F2');
+      await expectOn('[data-role="cell-editor"]', 'after F2');
+      await audit(page, name, 'cell editor');
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('9.8.7');
+      const scrolled = await scrollTop();
+      await press('Enter');
+      await expectOn(grid, 'after the cell editor closes');
+      const edited = await page.evaluate(() => ({
+        field: document.getElementById('grid-active-cell')?.getAttribute('tabulator-field'),
+        text: document.getElementById('grid-active-cell')?.textContent,
+      }));
+      if (edited.field !== 'c-version' || edited.text !== '9.8.7') fail(`the edited cell is not the active cell: ${JSON.stringify(edited)}`);
+      if ((await scrollTop()) !== scrolled) fail('the edit of a cell scrolls the table');
+      await press('F2');
+      await page.keyboard.type('zzz');
+      await page.evaluate(() => (window.showSaveFilePicker = () => Promise.reject(new DOMException('', 'AbortError'))));
+      await press('Control+s');
+      await expectOn(grid, 'after Ctrl+S in the cell editor');
+    }
 
     const finding = page.locator('[data-role="package-finding"]');
     if ((await finding.count()) > 0) {

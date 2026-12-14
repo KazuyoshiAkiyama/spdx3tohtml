@@ -85,8 +85,9 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         }
         node.append(open);
       }
-      for (const { key } of cell.findings.slice(FINDINGS_SHOWN, FINDINGS_SHOWN + 1)) {
-        const more = control(owner, 'package-findings-more', `+${cell.findings.length - FINDINGS_SHOWN}`, () => actions.finding(key, true));
+      const left = cell.findings[FINDINGS_SHOWN];
+      if (left) {
+        const more = control(owner, 'package-findings-more', `+${cell.findings.length - FINDINGS_SHOWN}`, () => actions.finding(left.key, true));
         more.className = 'chip finding';
         more.title = text(actions.lang, 'openAllFindings', { count: cell.findings.length });
         node.append(more);
@@ -130,6 +131,8 @@ export function webLink(owner: Document, href: string, label: string): HTMLAncho
   link.rel = 'noopener noreferrer';
   link.referrerPolicy = 'no-referrer';
   link.dataset['role'] = 'web-link';
+  // A drag over the cells selects them, and the browser would drag the link instead.
+  link.draggable = false;
   link.textContent = label;
   return link;
 }

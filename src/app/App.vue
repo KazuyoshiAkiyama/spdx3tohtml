@@ -4,6 +4,7 @@ import { TAB_IDS, type TabId } from '../model/tables.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { nodeShape, typeFamily } from '../model/presentation.ts';
 import { shortcutsText, text, type CopyKey } from './i18n.ts';
+import { stopsOf } from './focus.ts';
 import { ICON } from './icons.ts';
 import Island from './Island.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
@@ -51,6 +52,7 @@ const unsaved = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
 const menuButton = shallowRef<HTMLButtonElement | null>(null);
+const menuPanel = shallowRef<HTMLElement | null>(null);
 const menuNav = shallowRef<HTMLElement | null>(null);
 const searchInput = shallowRef<HTMLInputElement | null>(null);
 
@@ -121,6 +123,16 @@ function runMenu(entry: MenuEntry): void {
 function closeMenu(): void {
   setMenu(false);
   menuButton.value?.focus();
+}
+
+// The open menu covers the page, so the Tab key stays in the menu and its button.
+function onMenuTab(event: KeyboardEvent): void {
+  if (!menuOpen.value || !menuPanel.value || !menuButton.value) return;
+  const stops = [menuButton.value, ...stopsOf(menuPanel.value)];
+  const at = stops.findIndex((stop) => stop === event.target);
+  if (at < 0) return;
+  event.preventDefault();
+  stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
 }
 
 const typeIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -266,7 +278,7 @@ onMounted(() => {
 <template>
   <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerFolded ? 'folded' : 'open'">
     <header id="toolbar">
-      <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
+      <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" @keydown.tab="onMenuTab" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1><img v-if="props.icon" class="app-icon" data-role="app-icon" :src="props.icon" alt=""><span data-role="app-title">{{ props.title || t('product') }}</span></h1>
       <div v-if="views === 'both'" class="view-switch" data-role="pages">
         <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.bus.page('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
@@ -289,7 +301,7 @@ onMounted(() => {
       <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="props.bus.foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>
     <div class="menu-anchor">
-    <div id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu">
+    <div ref="menuPanel" id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu" @keydown.tab="onMenuTab">
       <nav ref="menuNav" class="menu-nav" data-role="menu-nav" :aria-label="t('menu')">
         <section v-for="group in visibleGroups" :key="group.id" class="menu-group" :data-group="group.id">
           <h2 :data-copy="group.copy">{{ t(group.copy) }}</h2>
