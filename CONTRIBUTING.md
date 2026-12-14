@@ -16,7 +16,7 @@ The project works with the skills of [pstack](https://github.com/michael-denyer/
 
 **Verify in the real artifact.** Before you claim a behavior, see it in a page or a command that the build wrote. A passing Node test does not prove the layout or the browser input. The [verify skill](.claude/skills/verify/SKILL.md) gives the setup and one recipe for each feature.
 
-**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question. Give the time in UTC, the area, the decision, the reason, the evidence, and the result, which is `decided`, `open`, or `closed`.
+**Record decisions.** Add a row to the end of [docs/decisions.tsv](docs/decisions.tsv) for a choice that a later reader would question. Give the time in UTC, the area, the decision, the reason, the evidence, and the result. The result is `decided`, `open`, or `closed`.
 
 **Proof.** These commands pass, and the last one ends with `SMOKE OK`. [CI](.github/workflows/ci.yml) runs them too, with a second page. `test/docs.test.ts` checks the form of a decision row.
 
@@ -60,10 +60,14 @@ node scripts/shoot-themes.mjs
 
 The page supports every profile of SPDX 3.0.1 that has classes. The classes of the Extension profile are shown, but they are not in the palette. A new profile therefore needs a newer schema, and the owner decides on a move to another SPDX version first.
 
-1. Replace the SPDX schema in `schema/`. Change its file name in `scripts/generate-validator.mjs`, `scripts/model-cardinality.mjs`, and `test/classify.test.ts`, the version in `MODEL_TAG` of `scripts/model-cardinality.mjs`, and the credit in `DATA_CREDITS` of `src/notice/declared.ts`. Then run `npm run generate-validator` and `node scripts/model-cardinality.mjs`, which fetches the SPDX model.
+1. Replace the SPDX schema in `schema/`, and then do these steps.
+   - Change its file name in `scripts/generate-validator.mjs`, `scripts/model-cardinality.mjs`, and `test/classify.test.ts`.
+   - Change the version in `MODEL_TAG` of `scripts/model-cardinality.mjs`.
+   - Change the credit in `DATA_CREDITS` of `src/notice/declared.ts`.
+   - Run `npm run generate-validator` and `node scripts/model-cardinality.mjs`. The second command fetches the SPDX model.
 2. Add the profile to `PROFILES` in `src/model/classify.ts` and to `MAJOR_PROFILES` in `src/model/catalog.ts`. `npm run build` then fails at each table that needs an entry.
-3. Give its nodes a color: add the family to `FAMILIES` in `src/app/theme.ts`, and add its variable to `src/app/style.css` and to `src/html/themes.ts`.
-4. Give each new relationship type a color in `EDGE_COLOR` of `src/model/presentation.ts` and a rule in `src/model/relationship-rules.ts`. No test finds a missing rule: without one, the page allows the type between any two elements.
+3. Give its nodes a color. Add the family to `FAMILIES` in `src/app/theme.ts`, and add its variable to `src/app/style.css` and to `src/html/themes.ts`.
+4. Give each new relationship type a color in `EDGE_COLOR` of `src/model/presentation.ts` and a rule in `src/model/relationship-rules.ts`. Without a rule, the page allows the type between any two elements, and no test finds that.
 5. Add one element of each class to `scripts/gen-rich-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
 6. Run `npm test`. Some tests pin the version, the classes, or the number of schema issues, so they fail. Check each difference against the new schema before you update the expected value.
 
@@ -74,8 +78,8 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 [fixtures/corpus/manifest.json](fixtures/corpus/manifest.json) lists every document that the tests read, and [docs/sample-sources.md](docs/sample-sources.md) sums up the sources.
 
 1. Find the license that the source states for the document, and quote the statement in `licenseBasis`. If the source states none, the license is `NOASSERTION`, and `licenseBasis` says where you looked.
-2. Commit the file under `fixtures/corpus/` only if it is small and the license permits redistribution. Any other file is fetched: its path in the manifest is `fixtures/external/<file>`, which git ignores.
-3. Add the file to its source in the manifest with its `url`, its `sha256`, and the expected result. A new source also needs an `id`, an `origin`, and the `revision`, if it has one. The `url` names a fixed revision. A document that you wrote for this project belongs to the source `spdx3tohtml` and needs no `url` and no `sha256`.
+2. Commit the file under `fixtures/corpus/` only if it is small and the license permits redistribution. `scripts/fetch-samples.mjs` fetches any other file. Its path in the manifest is `fixtures/external/<file>`, and git ignores that folder.
+3. Add the file to its source in the manifest with its `url`, its `sha256`, and the expected result. Explain a schema or model issue before you record it as expected. A new source also needs an `id`, an `origin`, and the `revision`, if it has one. The `url` names a fixed revision. A document that you wrote for this project belongs to the source `spdx3tohtml` and needs no `url` and no `sha256`.
 4. Update the row of the source in `docs/sample-sources.md`, or add one.
 5. Run these commands.
 
@@ -85,7 +89,7 @@ node scripts/fetch-samples.mjs
 CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 ```
 
-**Proof.** `test/corpus.test.ts` passes. It fails for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one. Explain a schema or model issue before you record it as expected.
+**Proof.** `test/corpus.test.ts` passes. It fails for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
 
 ## Not doing
 
