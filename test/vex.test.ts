@@ -65,7 +65,7 @@ describe('the findings of the VEX fixtures', () => {
       'CVE-2026-1001 | beta | not_affected SPDX',
       'CVE-2026-1001 | alpha | affected vendor.openvex.json, not_affected distributor.openvex.json',
       'CVE-2026-1001 | unmatched pkg:npm/epsilon@5.0.1 | affected vendor.openvex.json',
-      'CVE-2026-1001 | unmatched pkg:npm/eta@7.0.0 | not_affected distributor.openvex.json',
+      'CVE-2026-1001 | eta | not_affected distributor.openvex.json',
       'CVE-2026-1002 | alpha | affected SPDX, fixed vendor.openvex.json',
       'CVE-2026-1002 | beta | under_investigation vendor.openvex.json',
       'CVE-2026-1002 | unmatched pkg:npm/zeta | under_investigation vendor.openvex.json',
@@ -127,6 +127,7 @@ describe('the findings of the VEX fixtures', () => {
       beta: [{ status: 'under_investigation', count: 1 }, { status: 'not_affected', count: 1 }],
       gamma: [{ status: 'not_affected', count: 1 }],
       delta: [{ status: 'affected', count: 1 }],
+      eta: [{ status: 'not_affected', count: 1 }],
     });
   });
 
@@ -164,7 +165,7 @@ describe('the match of a product to a package', () => {
       { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v2', relationshipType: 'affects', to: ['urn:p'] },
     ];
     const product = { label: 'pkg:npm/p@1', purls: ['pkg:npm/p@1'] };
-    assert.deepEqual(read(graph, [{ source: 's', vulnerability: 'CVE-2026-0001', status: 'not_affected', products: [product], justification: '', details: [] }]), ['VULN-2 | p | affected SPDX, not_affected s', 'CVE-2026-0001 | no product | ']);
+    assert.deepEqual(read(graph, [{ source: 's', vulnerability: 'CVE-2026-0001', aliases: [], status: 'not_affected', products: [product], justification: '', details: [] }]), ['VULN-2 | p | affected SPDX, not_affected s', 'CVE-2026-0001 | no product | ']);
   });
 
   it('gives each vulnerability of the document a finding of its own, joined or not', () => {
@@ -188,7 +189,7 @@ describe('the match of a product to a package', () => {
   });
 
   it('joins two spellings of a package URL that matches no package', () => {
-    const statement = { vulnerability: 'V-1', justification: '', details: [] };
+    const statement = { vulnerability: 'V-1', aliases: [], justification: '', details: [] };
     const product = (purl: string) => [{ label: purl, purls: [purl] }];
     assert.deepEqual(read([], [{ ...statement, source: 'a', status: 'affected', products: product('pkg:npm/nu@9') }, { ...statement, source: 'b', status: 'fixed', products: product('pkg:NPM/nu@9?arch=x') }]), ['V-1 | unmatched pkg:npm/nu@9 | affected a, fixed b']);
   });
@@ -202,20 +203,121 @@ describe('the match of a product to a package', () => {
 
   it('gives each product without a label a finding of its own, so that two of them never conflict', () => {
     const unnamed = { label: '', purls: [] };
-    const statement = { source: 's', vulnerability: 'V-1', justification: '', details: [] };
+    const statement = { source: 's', vulnerability: 'V-1', aliases: [], justification: '', details: [] };
     assert.deepEqual(read([], [{ ...statement, status: 'fixed', products: [unnamed] }, { ...statement, status: 'affected', products: [unnamed] }]), ['V-1 | unmatched  | fixed s', 'V-1 | unmatched  | affected s']);
   });
 
   it('matches a package of a dataset, which is a kind of package, and no other kind of element', () => {
     const purl = [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/d@1' }];
-    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', status: 'fixed', products: [{ label: 'pkg:npm/d@1', purls: ['pkg:npm/d@1'] }], justification: '', details: [] }];
+    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: 'pkg:npm/d@1', purls: ['pkg:npm/d@1'] }], justification: '', details: [] }];
     const of = (type: string): string[] => read([{ type, spdxId: 'urn:d', name: 'd', externalIdentifier: purl }], statements);
     assert.deepEqual(of('dataset_DatasetPackage'), ['V-1 | d | fixed s']);
     assert.deepEqual(of('software_File'), ['V-1 | unmatched pkg:npm/d@1 | fixed s']);
   });
 
   it('matches a statement with no product to nothing, and labels it with the empty string', () => {
-    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', status: 'fixed', products: [{ label: '', purls: [] }], justification: '', details: [] }];
+    const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: '', purls: [] }], justification: '', details: [] }];
     assert.deepEqual(vexFacts(doc, statements).findings.filter((finding) => finding.product?.kind === 'unmatched').map((finding) => describeFinding(finding)), ['V-1 | unmatched  | fixed s']);
+  });
+});
+
+const PACKAGE = { type: 'software_Package', spdxId: 'urn:p', name: 'p', software_packageUrl: 'pkg:npm/p@1' };
+
+function findingsOf(graph: object[], statements: readonly VexStatement[] = NO_VEX): string[] {
+  const held = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
+  return vexFacts(held, statements).findings.map((finding) => describeFinding(finding, held));
+}
+
+function claim(source: string, vulnerability: string, aliases: string[], status: VexStatement['status'], purl = 'pkg:npm/p@1'): VexStatement {
+  return { source, vulnerability, aliases, status, products: [{ label: purl, purls: [purl] }], justification: '', details: [] };
+}
+
+describe('the package URL of a package', () => {
+  const identifier = (value: string) => ({ externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: value }] });
+  const statements = [claim('s', 'V-1', [], 'fixed')];
+
+  it('comes from software_packageUrl, normalized like any other', () => {
+    assert.deepEqual(findingsOf([{ ...PACKAGE, software_packageUrl: 'pkg:NPM/P@1?arch=x' }], statements), ['V-1 | p | fixed s']);
+  });
+
+  it('comes from both places, and a package that gives it twice is matched once', () => {
+    const both = { ...PACKAGE, ...identifier('pkg:npm/q@2') };
+    assert.deepEqual(findingsOf([both], statements), ['V-1 | p | fixed s']);
+    assert.deepEqual(findingsOf([both], [claim('s', 'V-1', [], 'fixed', 'pkg:npm/q@2')]), ['V-1 | p | fixed s']);
+    assert.deepEqual(findingsOf([{ ...PACKAGE, ...identifier('pkg:npm/p@1') }], statements), ['V-1 | p | fixed s']);
+  });
+
+  it('does not match when software_packageUrl names another version or no version', () => {
+    for (const url of ['pkg:npm/p@2', 'pkg:npm/p']) {
+      assert.deepEqual(findingsOf([{ ...PACKAGE, software_packageUrl: url }], statements), ['V-1 | unmatched pkg:npm/p@1 | fixed s']);
+    }
+  });
+});
+
+describe('a withdrawn assessment of the document', () => {
+  const vulnerability = { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'V-1' };
+  const assessment = (type: string, relationshipType: string, more: object = {}) => ({ type: `security_${type}VulnAssessmentRelationship`, spdxId: `urn:${type}`, from: 'urn:v', relationshipType, to: ['urn:p'], ...more });
+  const withdrawn = { security_withdrawnTime: '2026-12-01T00:00:00Z' };
+
+  it('gives no claim, no assessment, and no badge, and the vulnerability stays', () => {
+    const graph = [PACKAGE, vulnerability, assessment('VexAffected', 'affects', withdrawn), assessment('CvssV3', 'hasAssessmentFor', { security_score: 9, ...withdrawn })];
+    assert.deepEqual(findingsOf(graph), ['V-1 | no product | ']);
+    assert.equal(vexFacts(parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }))).badges.size, 0);
+  });
+
+  it('does not override a current one, although it comes later', () => {
+    assert.deepEqual(findingsOf([PACKAGE, vulnerability, assessment('VexFixed', 'fixedIn'), assessment('VexAffected', 'affects', withdrawn)]), ['V-1 | p | fixed SPDX']);
+  });
+});
+
+describe('the aliases of an OpenVEX vulnerability', () => {
+  const cve = { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-2026-0001' };
+  const affects = { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v', relationshipType: 'affects', to: ['urn:p'] };
+
+  it('join a statement to the vulnerability of the document that an alias names', () => {
+    const fixed = claim('s', 'GHSA-aaaa', ['CVE-2026-0001'], 'fixed');
+    assert.deepEqual(findingsOf([PACKAGE, cve, affects], [fixed]), ['CVE-2026-0001 | p | affected SPDX, fixed s']);
+    assert.deepEqual(findingsOf([PACKAGE, { ...cve, name: 'GHSA-aaaa' }, affects], [claim('s', 'CVE-2026-0001', ['GHSA-aaaa'], 'fixed')]), ['GHSA-aaaa | p | affected SPDX, fixed s']);
+  });
+
+  it('hold for every statement, whichever file or order names them', () => {
+    const named = claim('a', 'GHSA-aaaa', [], 'affected');
+    const linked = claim('b', 'GHSA-aaaa', ['OSV-1'], 'fixed');
+    const other = claim('c', 'OSV-1', ['CVE-2026-0001'], 'not_affected');
+    assert.deepEqual(findingsOf([PACKAGE, cve], [named, linked, other]), ['CVE-2026-0001 | p | affected a, fixed b, not_affected c']);
+    assert.deepEqual(findingsOf([PACKAGE, cve], [other, linked, named]), ['CVE-2026-0001 | p | not_affected c, fixed b, affected a']);
+    assert.deepEqual(findingsOf([PACKAGE], [named, linked]), ['GHSA-aaaa | p | affected a, fixed b']);
+  });
+
+  it('never join two CVE identifiers: an advisory that covers both claims something about each', () => {
+    const both = claim('a', 'RHSA-1', ['CVE-2026-0001', 'CVE-2026-0002'], 'affected');
+    assert.deepEqual(findingsOf([PACKAGE], [both, claim('b', 'CVE-2026-0002', [], 'fixed')]), ['CVE-2026-0001 | p | affected a', 'CVE-2026-0002 | p | affected a, fixed b']);
+    assert.deepEqual(findingsOf([PACKAGE], [claim('a', 'CVE-2026-0001', ['CVE-2026-0002'], 'affected'), claim('b', 'CVE-2026-0002', [], 'fixed')]), ['CVE-2026-0001 | p | affected a', 'CVE-2026-0002 | p | fixed b']);
+  });
+
+  it('never carry a claim from one CVE identifier to another through an advisory that names the aliases of both', () => {
+    const statements = [
+      claim('a', 'GHSA-aaaa', ['CVE-2026-0001'], 'not_affected'),
+      claim('b', 'GHSA-bbbb', ['CVE-2026-0002'], 'affected'),
+      claim('c', 'USN-1', ['GHSA-aaaa', 'GHSA-bbbb'], 'fixed', 'pkg:npm/other@1'),
+    ];
+    const expected = [
+      'CVE-2026-0001 | p | not_affected a',
+      'CVE-2026-0001 | unmatched pkg:npm/other@1 | fixed c',
+      'CVE-2026-0002 | p | affected b',
+      'CVE-2026-0002 | unmatched pkg:npm/other@1 | fixed c',
+    ];
+    assert.deepEqual(findingsOf([PACKAGE], statements).sort(), expected);
+    assert.deepEqual(findingsOf([PACKAGE], [...statements].reverse()).sort(), expected);
+  });
+
+  it('join two vulnerabilities of the document, so that a package counts the claim once', () => {
+    const vulnerability = (name: string, more: object = {}) => ({ type: 'security_Vulnerability', spdxId: `urn:${name}`, name, ...more });
+    const carriesCve = { externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }] };
+    const statement = [claim('s', 'OSV-1', ['GHSA-aaaa'], 'fixed')];
+    for (const graph of [[vulnerability('GHSA-aaaa'), vulnerability('OSV-1')], [vulnerability('GHSA-aaaa', carriesCve), vulnerability('OSV-1')]]) {
+      assert.deepEqual(findingsOf([PACKAGE, ...graph], statement), ['GHSA-aaaa | p | fixed s', 'OSV-1 | no product | ']);
+      assert.deepEqual(findingsOf([PACKAGE, ...[...graph].reverse()], statement), ['OSV-1 | p | fixed s', 'GHSA-aaaa | no product | ']);
+    }
   });
 });

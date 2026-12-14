@@ -52,7 +52,7 @@ describe('the Vulnerabilities tab', () => {
       'CVE-2026-1001 | beta | not_affected |  | SPDX',
       'CVE-2026-1001 | alpha | not_affected | affected · vendor.openvex.json | distributor.openvex.json',
       'CVE-2026-1001 | pkg:npm/epsilon@5.0.1 | affected |  | vendor.openvex.json',
-      'CVE-2026-1001 | pkg:npm/eta@7.0.0 | not_affected |  | distributor.openvex.json',
+      'CVE-2026-1001 | eta | not_affected |  | distributor.openvex.json',
       'CVE-2026-1002 | alpha | fixed | affected · SPDX | vendor.openvex.json',
       'CVE-2026-1002 | beta | under_investigation |  | vendor.openvex.json',
       'CVE-2026-1002 | pkg:npm/zeta | under_investigation |  | vendor.openvex.json',
@@ -182,10 +182,11 @@ describe('the VEX column of the Packages tab', () => {
     assert.equal(badge('beta'), 'under_investigation 1, not_affected 1');
     assert.equal(badge('gamma'), 'not_affected 1');
     assert.equal(badge('delta'), 'affected 1');
+    assert.equal(badge('eta'), 'not_affected 1');
   });
 
   it('is empty for a package that no claim names, and for every package when there is no statement', () => {
-    for (const name of ['epsilon', 'zeta', 'eta', 'theta']) assert.equal(badge(name), '', name);
+    for (const name of ['epsilon', 'zeta', 'theta']) assert.equal(badge(name), '', name);
     const plain = tabRows(doc, 'packages', null).map((row) => cellText(row.cells.vex));
     assert.deepEqual(plain.filter((text) => text !== ''), ['affected 1', 'not_affected 1']);
   });
@@ -194,7 +195,7 @@ describe('the VEX column of the Packages tab', () => {
     const named = (status: string): string[] => filterRows(packages, { vex: { contains: '', values: [status] } }).map((row) => cellText(row.cells.name));
     assert.deepEqual(named('affected'), ['delta']);
     assert.deepEqual(named('under_investigation'), ['alpha', 'beta']);
-    assert.deepEqual(named('not_affected'), ['alpha', 'beta', 'gamma']);
+    assert.deepEqual(named('not_affected'), ['alpha', 'beta', 'gamma', 'eta']);
   });
 
   it('keeps the whole text of a badge for a copy', () => {

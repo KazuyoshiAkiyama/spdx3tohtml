@@ -1,4 +1,4 @@
-import { classAssignment, isKindOf, type ProfileId } from './classify.ts';
+import { classAssignment, isKindOf, isShownOnlyClass, type ProfileId } from './classify.ts';
 import { modelMinCount } from './conformance.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
@@ -60,9 +60,11 @@ export const IN_SCOPE_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name
   return profile !== undefined && isMajor(profile);
 });
 
-export const RELATIONSHIP_CLASSES: readonly string[] = IN_SCOPE_CLASSES.filter((name) => isKindOf(name, 'Relationship'));
+const CREATABLE_CLASSES = IN_SCOPE_CLASSES.filter((name) => !isShownOnlyClass(name));
 
-export const PALETTE_CLASSES: readonly string[] = IN_SCOPE_CLASSES.filter((name) => !isKindOf(name, 'Relationship'));
+export const RELATIONSHIP_CLASSES: readonly string[] = CREATABLE_CLASSES.filter((name) => isKindOf(name, 'Relationship'));
+
+export const PALETTE_CLASSES: readonly string[] = CREATABLE_CLASSES.filter((name) => !isKindOf(name, 'Relationship'));
 
 export interface PaletteGroup {
   profile: MajorProfile;

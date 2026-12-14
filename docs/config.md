@@ -100,7 +100,7 @@ tables:
 ```
 
 ```text
-Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can carry it. Tables that can: licenses. Known columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, primaryPurpose, files, dependencyCount, dependencies. Any SPDX 3.0.1 property of the elements in this table is also accepted
+Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can carry it. Write it under tables.licenses.columns instead. Known columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, primaryPurpose, files, dependencyCount, dependencies. Any SPDX 3.0.1 property of the elements in this table is also accepted
 ```
 
 A prefixed name where the bare name works:

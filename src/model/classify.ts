@@ -119,6 +119,14 @@ export function classAssignment(name: string): ClassAssignment | undefined {
   };
 }
 
+export function isShownOnlyClass(name: string): boolean {
+  return classAssignment(name)?.profile === 'security';
+}
+
+export function isShownOnly(obj: JsonObject): boolean {
+  return listedTypes(obj).some(isShownOnlyClass);
+}
+
 export function typeFamily(type: string): TypeFamily {
   return classAssignment(type)?.family ?? 'other';
 }

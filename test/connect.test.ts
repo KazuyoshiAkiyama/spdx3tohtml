@@ -68,7 +68,7 @@ describe('palette', () => {
     assert.deepEqual(types, [...PALETTE_CLASSES].sort((left, right) => types.indexOf(left) - types.indexOf(right)));
     assert.equal(types.length, PALETTE_CLASSES.length);
     const groups = [...root.querySelectorAll('[data-role="palette-group"]')];
-    assert.deepEqual(groups.map((group) => group.querySelector('h3')?.textContent), ['Core', 'Software', 'Simple Licensing', 'Expanded Licensing', 'AI', 'Dataset', 'Build', 'Security']);
+    assert.deepEqual(groups.map((group) => group.querySelector('h3')?.textContent), ['Core', 'Software', 'Simple Licensing', 'Expanded Licensing', 'AI', 'Dataset', 'Build']);
     assert.deepEqual(
       [...(groups[1]?.querySelectorAll('[data-role="palette-type"]') ?? [])].map((entry) => entry.getAttribute('data-type')),
       ['software_File', 'software_Package', 'software_Sbom', 'software_Snippet'],
@@ -142,50 +142,6 @@ describe('creating any class', () => {
     const { root, select, nodeOf } = page();
     select(nodeOf('base-files'));
     assert.equal(root.querySelector('[data-role="class-fields"]'), null);
-  });
-
-  it('connects a vulnerability to a package as an assessment relationship of a chosen class', () => {
-    const { click, find, mounted, root, connect, nodeOf, view } = page();
-    click('button[data-role="mode-edit"]');
-    click('[data-role="palette-type"][data-type="security_Vulnerability"]');
-    const vulnerability = graphOf(mounted.getDocument()).length - 1;
-    connect().complete(vulnerability, nodeOf('base-files'), { x: 20, y: 20 });
-    const kind = find<HTMLSelectElement>('[data-role="connect-class"]');
-    assert.equal(kind.hidden, false);
-    assert.equal(kind.options[0]?.value, 'Relationship');
-    assert.ok(root.querySelector('[data-role="connect-type"][data-type="dependsOn"]'));
-    const wanted = [...kind.options].find((option) => option.value === 'security_CvssV3VulnAssessmentRelationship');
-    assert.ok(wanted);
-    wanted.selected = true;
-    kind.dispatchEvent(new view.Event('change'));
-    assert.deepEqual([...root.querySelectorAll('[data-role="connect-type"]')].map((entry) => entry.getAttribute('data-type')), ['hasAssessmentFor']);
-    click('[data-role="connect-type"][data-type="hasAssessmentFor"]');
-    const added = graphOf(mounted.getDocument()).at(-1);
-    assert.equal(added?.['type'], 'security_CvssV3VulnAssessmentRelationship');
-    assert.equal(added?.['relationshipType'], 'hasAssessmentFor');
-    assert.equal(added?.['security_score'], 0);
-    assert.equal(added?.['security_severity'], 'none');
-    assert.deepEqual(validateDocument(mounted.getDocument()), []);
-  });
-});
-
-describe('connecting a vulnerability with an SSVC assessment', () => {
-  it('starts the created assessment with the decision type track', () => {
-    const { click, find, mounted, connect, nodeOf, view } = page();
-    click('button[data-role="mode-edit"]');
-    click('[data-role="palette-type"][data-type="security_Vulnerability"]');
-    const vulnerability = graphOf(mounted.getDocument()).length - 1;
-    connect().complete(vulnerability, nodeOf('base-files'), { x: 20, y: 20 });
-    const kind = find<HTMLSelectElement>('[data-role="connect-class"]');
-    const wanted = [...kind.options].find((option) => option.value === 'security_SsvcVulnAssessmentRelationship');
-    assert.ok(wanted);
-    wanted.selected = true;
-    kind.dispatchEvent(new view.Event('change'));
-    click('[data-role="connect-type"][data-type="hasAssessmentFor"]');
-    const added = graphOf(mounted.getDocument()).at(-1);
-    assert.equal(added?.['type'], 'security_SsvcVulnAssessmentRelationship');
-    assert.equal(added?.['security_decisionType'], 'track');
-    assert.deepEqual(validateDocument(mounted.getDocument()), []);
   });
 });
 

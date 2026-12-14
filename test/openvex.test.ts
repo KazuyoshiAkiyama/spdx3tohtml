@@ -7,7 +7,7 @@ function document(statements: unknown[], context = 'https://openvex.dev/ns/v0.2.
 }
 
 const AFFECTED = {
-  vulnerability: { name: 'CVE-2026-0001' },
+  vulnerability: { name: 'CVE-2026-0001', aliases: ['GHSA-aaaa', ''] },
   status: 'affected',
   action_statement: 'Update to 2.0.',
   status_notes: 'Reachable through the API.',
@@ -31,6 +31,7 @@ describe('the OpenVEX reader', () => {
       {
         source: 'a.openvex.json',
         vulnerability: 'CVE-2026-0001',
+        aliases: ['GHSA-aaaa'],
         status: 'affected',
         products: [
           { label: 'pkg:npm/left-pad@1.3.0', purls: ['pkg:npm/left-pad@1.3.0'] },
@@ -39,7 +40,7 @@ describe('the OpenVEX reader', () => {
         justification: '',
         details: ['Reachable through the API.', 'Update to 2.0.'],
       },
-      { source: 'a.openvex.json', vulnerability: 'CVE-2026-0002', status: 'not_affected', products: [{ label: '', purls: [] }], justification: 'component_not_present', details: [] },
+      { source: 'a.openvex.json', vulnerability: 'CVE-2026-0002', aliases: [], status: 'not_affected', products: [{ label: '', purls: [] }], justification: 'component_not_present', details: [] },
     ]);
   });
 

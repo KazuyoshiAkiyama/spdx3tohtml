@@ -3,7 +3,7 @@ import { statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 
-const PROVISIONAL_BUDGET = { 'app.js': 1782869, 'app.css': 58370 };
+const PROVISIONAL_BUDGET = { 'app.js': 1784969, 'app.css': 58370 };
 
 describe('the size of the embedded files', () => {
   for (const [file, limit] of Object.entries(PROVISIONAL_BUDGET)) {

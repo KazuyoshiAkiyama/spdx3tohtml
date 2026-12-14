@@ -15,6 +15,7 @@ export interface VexProduct {
 export interface VexStatement {
   source: string;
   vulnerability: string;
+  aliases: readonly string[];
   status: VexStatus;
   products: readonly VexProduct[];
   justification: string;
@@ -92,6 +93,41 @@ function identifiers(obj: JsonObject, type: string): string[] {
 
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 
+interface Named {
+  at: number;
+  names: readonly string[];
+  cves: readonly string[];
+}
+
+function nearestCves(statements: readonly VexStatement[], vulnerabilities: readonly Named[]): (name: string) => { cves: string[]; others: string[] } {
+  const linked = new Map<string, Set<string>>();
+  const link = (from: string, to: string): void => {
+    const held = linked.get(from) ?? new Set<string>();
+    linked.set(from, held.add(to));
+  };
+  for (const { vulnerability, aliases } of statements) {
+    for (const alias of aliases) {
+      link(vulnerability, alias);
+      link(alias, vulnerability);
+    }
+  }
+  for (const { names: [name], cves } of vulnerabilities) {
+    if (name !== undefined && linked.has(name)) for (const cve of cves) link(name, cve);
+  }
+  return (name) => {
+    const others: string[] = [];
+    const seen = new Set([name]);
+    for (let near = [name]; near.length > 0;) {
+      const cves = near.filter((found) => CVE.test(found));
+      if (cves.length > 0) return { cves, others: [name] };
+      others.push(...near);
+      near = [...new Set(near.flatMap((found) => [...linked.get(found) ?? []]))].filter((found) => !seen.has(found));
+      for (const found of near) seen.add(found);
+    }
+    return { cves: [], others };
+  };
+}
+
 function productKey(product: Product, unlabelled: number): string {
   if (product.kind === 'element') return `e${product.index}`;
   if (product.kind === 'outside') return `o${product.id}`;
@@ -126,6 +162,7 @@ interface Slot {
 function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): VexFacts {
   const { graph, byId, relationships } = documentIndex(doc);
   const packages = new Map<string, number[]>();
+  const vulnerabilities: Named[] = [];
   const slots: Slot[] = [];
   const slotOfName = new Map<string, Slot>();
   const slotOfCve = new Map<string, Slot>();
@@ -140,7 +177,7 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   graph.forEach((obj, at) => {
     const type = primaryType(obj);
     if (isKindOf(type, 'software_Package')) {
-      for (const key of identifiers(obj, 'packageUrl').map(purlKey)) {
+      for (const key of [str(obj, 'software_packageUrl'), ...identifiers(obj, 'packageUrl')].map(purlKey)) {
         if (key === null) continue;
         const held = packages.get(key) ?? [];
         if (!held.includes(at)) packages.set(key, [...held, at]);
@@ -148,15 +185,22 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
     }
     if (!isKindOf(type, 'security_Vulnerability')) return;
     const names = [str(obj, 'name'), ...identifiers(obj, 'cve')].filter((name) => name !== '');
-    const cves = names.filter((name) => CVE.test(name));
-    const label = names[0] ?? elementId(obj) ?? '';
-    labels.set(at, label);
-    const slot = cves.map((cve) => slotOfCve.get(cve)).find((held) => held !== undefined) ?? addSlot(label);
+    vulnerabilities.push({ at, names, cves: names.filter((name) => CVE.test(name)) });
+    labels.set(at, names[0] ?? elementId(obj) ?? '');
+  });
+
+  const nearest = nearestCves(statements, vulnerabilities);
+  for (const { at, names, cves: own } of vulnerabilities) {
+    const [name] = names;
+    const known = own.length === 0 && name !== undefined ? nearest(name) : { cves: own, others: [] };
+    const cves = own.length > 0 || known.cves.length === 1 ? known.cves : [];
+    const joined = known.cves.length > 0 ? cves.map((cve) => slotOfCve.get(cve)) : known.others.filter((other) => other !== name).map((other) => slotOfName.get(other));
+    const slot = joined.find((held) => held !== undefined) ?? addSlot(labels.get(at) ?? '');
     slot.elements.push(at);
     slotOfElement.set(at, slot);
     for (const cve of cves) if (!slotOfCve.has(cve)) slotOfCve.set(cve, slot);
-    for (const name of names) if (!slotOfName.has(name)) slotOfName.set(name, slot);
-  });
+    for (const held of [...names, ...cves]) if (!slotOfName.has(held)) slotOfName.set(held, slot);
+  }
 
   const pairOf = (slot: Slot, product: Product, element = slot.elements[0] ?? null): Pair => {
     const key = productKey(product, slot.pairs.size);
@@ -184,7 +228,7 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
       continue;
     }
     const type = primaryType(obj);
-    if (!isKindOf(type, 'security_VulnAssessmentRelationship')) continue;
+    if (!isKindOf(type, 'security_VulnAssessmentRelationship') || str(obj, 'security_withdrawnTime') !== '') continue;
     const status = Object.entries(VEX_CLASSES).find(([name]) => isKindOf(type, name))?.[1];
     const assess = Object.entries(ASSESSMENTS).find(([name]) => isKindOf(type, name))?.[1];
     if (status === undefined && assess === undefined) continue;
@@ -203,17 +247,27 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
     }
   }
 
+  const slotNamed = (name: string): Slot => {
+    const slot = slotOfName.get(name) ?? addSlot(name);
+    slotOfName.set(name, slot);
+    return slot;
+  };
+  const slotsOf = (name: string): Set<Slot> => {
+    const { cves, others } = nearest(name);
+    const held = others.flatMap((other) => slotOfName.get(other) ?? []);
+    if (cves.length > 0) return new Set([...cves.map(slotNamed), ...held]);
+    return new Set(held.length > 0 ? held : [slotNamed(name)]);
+  };
+
   for (const statement of statements) {
-    let slot = slotOfName.get(statement.vulnerability);
-    if (!slot) {
-      slot = addSlot(statement.vulnerability);
-      slotOfName.set(statement.vulnerability, slot);
-    }
+    const claimed = slotsOf(statement.vulnerability);
     const made: Claim = { source: statement.source, status: statement.status, justification: statement.justification, details: statement.details };
     for (const product of statement.products) {
       const matched = [...new Set(product.purls.flatMap((purl) => packages.get(purlKey(purl) ?? '') ?? []))];
-      if (matched.length === 0) pairOf(slot, { kind: 'unmatched', label: product.label }).claims.push(made);
-      for (const index of matched) pairOf(slot, { kind: 'element', index }).claims.push(made);
+      for (const slot of claimed) {
+        if (matched.length === 0) pairOf(slot, { kind: 'unmatched', label: product.label }).claims.push(made);
+        for (const index of matched) pairOf(slot, { kind: 'element', index }).claims.push(made);
+      }
     }
   }
 

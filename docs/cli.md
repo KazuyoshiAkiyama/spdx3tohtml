@@ -54,7 +54,13 @@ The page gets a **Vulnerabilities** tab right after Packages, and a VEX column i
 
 The command matches a product to a package by package URL. It compares the type, the namespace, and the name in lower case, and the version as written. It ignores qualifiers and the subpath. A product without a version matches nothing.
 
-The package URL of a package comes only from its `externalIdentifier` of the type `packageUrl`. `software_packageUrl`, CPE names, hashes, and subcomponents are not read. A statement joins a vulnerability of the document by its name or by its CVE identifier. Claims about vulnerabilities of the document that share a CVE identifier count as claims about one vulnerability. Vulnerabilities that share only another name stay apart. The aliases of OpenVEX are not read.
+The package URL of a package comes from its `software_packageUrl` and from each `externalIdentifier` of the type `packageUrl`. A product that matches one of them matches the package. CPE names, hashes, and subcomponents are not read.
+
+A statement joins a vulnerability of the document by its name, by its CVE identifier, or by an alias that an OpenVEX file gives. An alias counts for every statement, in whichever file it stands. For example, if one file says that `GHSA-aaaa` is an alias of `CVE-2026-0001`, a statement about either name goes to the same vulnerability. An alias never joins two CVE identifiers. A statement about an advisory whose aliases hold two CVE identifiers counts as a claim about each of them.
+
+Claims about vulnerabilities of the document that share a CVE identifier count as claims about one vulnerability. Vulnerabilities of the document that share only another name stay apart.
+
+An assessment of the document that has a `security_withdrawnTime` is withdrawn. It gives no status, no badge, and no entry in the Assessments column. The Relationships tab still lists it.
 
 When claims about one pair differ, the last claim wins. The claims of the document come first, then the files in the order given, each in the order of its statements. The Conflict column of the row lists the claims that were overridden.
 
@@ -64,7 +70,9 @@ A product that matches no package gets a row that is marked Unmatched, and one l
 Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package
 ```
 
-The statements stay beside the document. They do not become elements, so Save JSON-LD writes the document as the command read it, and the page does not count as edited. The cells of the Vulnerabilities tab have no editor. Save HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
+The statements stay beside the document. They do not become elements, so Save JSON-LD writes the document as the command read it, and the page does not count as edited. Save HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
+
+The cells of the Vulnerabilities tab have no editor. The page shows the elements of the Security profile and does not create, change, or delete them, in Edit mode too. If you delete a package, the assessments that name it lose it as they lose any other deleted element.
 
 `--vex` needs a table. With `--view graph` the command exits with code 2.
 

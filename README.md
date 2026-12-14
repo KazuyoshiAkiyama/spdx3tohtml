@@ -57,7 +57,7 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Find something | Type in the search field of the header. Click a column heading to sort by it. Click the funnel of a heading to filter by it. |
 | Copy cells | Drag across cells to select a block. Press a cell of the `…` column to select a row. Right-click a heading and choose **Select column** to select a column. Shift+click and Shift+arrow extend the block. Press Ctrl+C to copy the block as tab-separated text, and paste it into a spreadsheet. The copy holds the full value of each cell, without the headings and without the hidden columns. A sort, a filter, or a search moves the block back to the first cell. |
 | Follow relationships | Click a package name to open its graph. The Graph page shows the whole document. |
-| Edit | Switch to **Edit**. Double-click a cell, or use the details panel. Create an element from the palette. Drag from a node to another node to connect them. |
+| Edit | Switch to **Edit**. Double-click a cell, or use the details panel. Create an element from the palette. Drag from a node to another node to connect them. Elements of the Security profile, such as vulnerabilities, are shown only. |
 | Undo | Press Ctrl+Z to undo and Ctrl+Shift+Z to redo. |
 | Validate | Open **Menu** and choose the validation entry. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. |
 | Save | Press Ctrl+S to save the page with its edits as HTML. **Save JSON-LD** writes the document alone. |

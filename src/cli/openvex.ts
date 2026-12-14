@@ -14,6 +14,10 @@ function str(value: Json | undefined): string {
   return typeof value === 'string' ? value : '';
 }
 
+function strings(value: Json | undefined): string[] {
+  return Array.isArray(value) ? value.map(str).filter((item) => item !== '') : [];
+}
+
 function product(item: JsonObject): VexProduct {
   const identifiers = isJsonObject(item['identifiers']) ? item['identifiers'] : {};
   const id = str(item['@id']);
@@ -45,6 +49,7 @@ export function parseOpenVex(text: string, source: string): readonly VexStatemen
     return {
       source,
       vulnerability: str(named['name']),
+      aliases: strings(named['aliases']),
       status: item['status'] as VexStatus,
       products: products.length > 0 ? products : [{ label: '', purls: [] }],
       justification: str(item['justification']),

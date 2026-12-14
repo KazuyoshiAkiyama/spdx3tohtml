@@ -9,6 +9,8 @@ A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in 
 - `vex-tab` shows the Vulnerabilities tab right after Packages, with its row count. The tab is there when the page has no vulnerability. Its Japanese name is 脆弱性. The count is the number of rows, and a row is one pair of a vulnerability and a product.
 - `vex-rows` gives each row the vulnerability, the product, the status of the last claim, the claims that it overrides with a warning mark on the first, the justification, the details, the assessments, the source, and the identifier. The status is always written out, and a badge colors it.
 - `vex-last-claim` makes the last claim win. The claims of the document come first, then the files in the order given, each in the order of its statements.
+- `vex-aliases` joins statements and vulnerabilities through the aliases of every file, in any order. An alias never joins two CVE identifiers.
+- `vex-withdrawn` leaves out an assessment of the document that has a `security_withdrawnTime`. Its vulnerability keeps a row.
 - `vex-status-filter` filters the Status column from its funnel, with the same popup as every other column.
 - `vex-badges` shows, in the VEX column of a Packages row, one badge for each status of the package with its number of vulnerabilities, the most severe first: `affected`, `under_investigation`, `fixed`, `not_affected`. The column filters like any other.
 - `vex-follow` opens the graph of a package from the product of a row, and on a page of `--view table` selects the package in the details panel.
@@ -27,7 +29,7 @@ A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in 
 Preconditions:
 
 - `.claude/skills/verify/doctor.sh` exits 0.
-- `VERIFY_DIR/vex.html` is written with `node "$REPO/dist/cli.js" "$REPO/fixtures/vex/sbom.spdx.json" --vex "$REPO/fixtures/vex/vendor.openvex.json" --vex "$REPO/fixtures/vex/distributor.openvex.json" -o "$VERIFY_DIR/vex.html"`. The command writes four `Warning:` lines on standard error and exits 0.
+- `VERIFY_DIR/vex.html` is written with `node "$REPO/dist/cli.js" "$REPO/fixtures/vex/sbom.spdx.json" --vex "$REPO/fixtures/vex/vendor.openvex.json" --vex "$REPO/fixtures/vex/distributor.openvex.json" -o "$VERIFY_DIR/vex.html"`. The command writes three `Warning:` lines on standard error and exits 0.
 - The page is loaded in Chromium at 1280 by 800.
 
 Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell `.tabulator-cell[tabulator-field="c-<column>"]` with the columns `vulnerability`, `status`, `conflict`, `product`, `justification`, `details`, `assessments`, `source`, and `id`, `.vex-badge[data-status]`, `.mark-unmatched`, `[data-role="column-filter"][data-filter-column=status]`, `[data-role="filter-popup"]`, `[data-role="package-graph"]` in the product cell, and `#vex-statements`.
@@ -45,7 +47,7 @@ Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell
 ## Gotchas
 
 - `scripts/browser-smoke.mjs` cannot run on `vex.html`, because the page has no file and the smoke drives the Files tab. Run it on `rich.html`, which has vulnerability rows of its own.
-- A match needs a package URL with a version. A product without a version matches nothing, and `externalIdentifier` of the type `packageUrl` is the only source of a package URL of a package.
+- A match needs a package URL with a version. A product without a version matches nothing, and the package URL of a package comes from `software_packageUrl` and from `externalIdentifier` of the type `packageUrl`. The package `eta` of the fixture has only the first, and the row of `CVE-2026-1001` and `eta` shows `not_affected`.
 - The Vulnerabilities count is the number of rows, not the number of Security elements.
 - The warning lines follow the order of the table, not the order of the files.
 - A file that cannot be read is named as typed in its error, and a parse error names the base name of the file.

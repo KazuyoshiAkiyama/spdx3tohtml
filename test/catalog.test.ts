@@ -64,24 +64,23 @@ describe('in-scope classes', () => {
     for (const name of abstract) assert.equal(IN_SCOPE_CLASSES.includes(name), false, name);
   });
 
-  it('split into palette classes and relationship classes', () => {
-    assert.deepEqual([...PALETTE_CLASSES, ...RELATIONSHIP_CLASSES].sort(), [...IN_SCOPE_CLASSES].sort());
+  it('split into palette classes and relationship classes, without the Security classes, which are shown only', () => {
+    assert.deepEqual([...PALETTE_CLASSES, ...RELATIONSHIP_CLASSES].sort(), IN_SCOPE_CLASSES.filter((name) => !name.startsWith('security_')).sort());
     assert.deepEqual(PALETTE_GROUPS.flatMap((group) => [...group.classes]).sort(), [...PALETTE_CLASSES].sort());
     assert.equal(RELATIONSHIP_CLASSES.includes('Relationship'), true);
     assert.equal(RELATIONSHIP_CLASSES.includes('LifecycleScopedRelationship'), true);
-    assert.equal(RELATIONSHIP_CLASSES.length, 12);
+    assert.equal(RELATIONSHIP_CLASSES.length, 2);
   });
 
   const rich = graphOf(parseDocument(fixture('rich-sample.spdx.json')));
   const richTypes = new Set(rich.map((obj) => primaryType(obj)));
 
   for (const cls of IN_SCOPE_CLASSES) {
-    it(`${cls} is classified, creatable, schema-valid and model-conformant when created, and in the rich sample`, () => {
+    it(`${cls} is classified, schema-valid and model-conformant when created, and in the rich sample`, () => {
       const assignment = classAssignment(cls);
       assert.ok(assignment);
       assert.notEqual(assignment.family, 'other');
       assert.ok(assignment.tier);
-      assert.equal(PALETTE_CLASSES.includes(cls) || RELATIONSHIP_CLASSES.includes(cls), true);
       const doc = created(cls);
       const made = graphOf(doc).at(-1);
       assert.equal(made?.['type'], cls);
@@ -200,15 +199,12 @@ describe('connect rules', () => {
     }
   });
 
-  it('offer an assessment class only from a vulnerability and only with its own type', () => {
+  it('offer no assessment class between a vulnerability and a package, in either direction', () => {
     const doc = seed();
     const at = (id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id);
-    const forward = legalRelationshipClasses(doc, at('urn:seed:cve'), at('urn:seed:pkg'));
-    assert.deepEqual(forward.map((choice) => choice.cls).sort(), [...RELATIONSHIP_CLASSES].sort());
-    assert.deepEqual(forward.find((choice) => choice.cls === 'security_VexFixedVulnAssessmentRelationship')?.types, ['fixedIn']);
-    assert.deepEqual(forward.find((choice) => choice.cls === 'security_EpssVulnAssessmentRelationship')?.types, ['hasAssessmentFor']);
-    const back = legalRelationshipClasses(doc, at('urn:seed:pkg'), at('urn:seed:cve'));
-    assert.deepEqual(back.map((choice) => choice.cls), ['Relationship', 'LifecycleScopedRelationship']);
+    for (const [source, target] of [['urn:seed:cve', 'urn:seed:pkg'], ['urn:seed:pkg', 'urn:seed:cve']] as const) {
+      assert.deepEqual(legalRelationshipClasses(doc, at(source), at(target)).map((choice) => choice.cls), ['Relationship', 'LifecycleScopedRelationship']);
+    }
   });
 
   it('hold for every relationship in the rich sample', () => {

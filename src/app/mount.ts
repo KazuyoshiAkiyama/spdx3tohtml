@@ -1,8 +1,8 @@
 import { createApp } from 'vue';
-import { assignRelationships, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
+import { assignRelationships, changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, refIds, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
-import { isKindOf } from '../model/classify.ts';
+import { isKindOf, isShownOnly, isShownOnlyClass } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
@@ -982,10 +982,14 @@ export function mount(options: MountOptions): Mounted {
   };
 
   function removeSelected(): void {
-    if (state.selected === null) return;
-    if (!allowEdit()) return;
     const index = state.selected;
+    if (index === null) return;
     const asked = state.doc;
+    if (shownOnlyAt(asked, index)) {
+      refuseShownOnly();
+      return;
+    }
+    if (!allowEdit()) return;
     const graph = graphOf(asked);
     const target = graph[index];
     if (!target) return;
@@ -1074,7 +1078,21 @@ export function mount(options: MountOptions): Mounted {
       render();
       return;
     }
-    edited(setProperty(state.doc, index, key, value));
+    applyProperty(index, setProperty(state.doc, index, key, value));
+  }
+
+  function applyProperty(index: number, next: SpdxDocument): void {
+    if (changesShownOnly(state.doc, next, index)) {
+      refuseShownOnly();
+      return;
+    }
+    edited(next);
+    render();
+  }
+
+  function refuseShownOnly(): void {
+    inspectorKey = null;
+    state.report = { kind: 'shownOnly' };
     render();
   }
 
@@ -1126,7 +1144,7 @@ export function mount(options: MountOptions): Mounted {
         },
       } : {}),
       expand,
-      ...(screen.mode.kind === 'viewOnly' ? {} : {
+      ...(screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
           if (!allowEdit()) {
@@ -1170,8 +1188,7 @@ export function mount(options: MountOptions): Mounted {
       removeKey(key) {
         if (state.selected === null) return;
         if (!allowEdit()) return;
-        edited(removeProperty(state.doc, state.selected, key));
-        render();
+        applyProperty(state.selected, removeProperty(state.doc, state.selected, key));
       },
       removeObject() {
         removeSelected();
@@ -1273,6 +1290,7 @@ export function mount(options: MountOptions): Mounted {
     });
     const viewOnly = screen.mode.kind === 'viewOnly';
     if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
+      if (isShownOnlyClass(type.trim())) throw new EditError('shown-only');
       const next = createElement(state.doc, { type, name });
       edited(next);
       dropTrail();
@@ -1730,7 +1748,13 @@ function renderLegend(
   host.append(part.details);
 }
 
+function shownOnlyAt(doc: SpdxDocument, index: number): boolean {
+  const obj = graphOf(doc)[index];
+  return obj !== undefined && isShownOnly(obj);
+}
+
 type Report =
+  | { kind: 'shownOnly' }
   | { kind: 'bulk'; created: number; skipped: number }
   | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
   | { kind: 'rooted'; name: string; count: number }
@@ -1738,6 +1762,7 @@ type Report =
 
 function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
+  if (report.kind === 'shownOnly') return text(lang, 'shown-only');
   if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
   if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
   if (report.kind === 'rooted') return text(lang, 'rooted', { name: report.name, count: report.count });
@@ -1987,12 +2012,14 @@ function renderInspector(
   handlers: InspectorHandlers,
 ): void {
   clear(section);
-  const editable = mode === 'edit';
+  const obj = index === null ? undefined : graphOf(doc)[index];
+  const shownOnly = obj !== undefined && isShownOnly(obj);
+  const editable = mode === 'edit' && !shownOnly;
+  const offersEdit = mode !== 'viewOnly' && !shownOnly;
   section.dataset['editable'] = editable ? 'true' : 'false';
   const owner = section.ownerDocument;
   const heading = el(owner, 'h2', { text: text(lang, 'details') });
   section.append(heading);
-  const obj = index === null ? undefined : graphOf(doc)[index];
   if (index === null || !obj) {
     section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
     return;
@@ -2020,7 +2047,12 @@ function renderInspector(
     actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => onGraph.expand(index, link)), drill);
     section.append(actions);
   }
-  const warning = referenceWarning(doc, index, lang);
+  if (shownOnly && mode === 'edit') {
+    const note = el(owner, 'p', { text: text(lang, 'shown-only') });
+    note.dataset['role'] = 'shown-only';
+    section.append(note);
+  }
+  const warning = shownOnly ? '' : referenceWarning(doc, index, lang);
   if (warning !== '') {
     const note = el(owner, 'p', { text: warning, className: 'warn' });
     note.dataset['role'] = 'reference-warning';
@@ -2043,9 +2075,9 @@ function renderInspector(
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;
     const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
-    if (!editable) lockEditor(editor, handlers.attempt);
+    if (!editable) lockEditor(editor, offersEdit ? handlers.attempt : () => {});
     row.append(editor);
-    if (mode !== 'viewOnly' && !PROTECTED.has(key)) {
+    if (offersEdit && !PROTECTED.has(key)) {
       const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;
       remove.addEventListener('click', () => handlers.removeKey(key));
@@ -2055,7 +2087,7 @@ function renderInspector(
   }
   const absent = profileFields(typeName).filter((field) => !Object.hasOwn(obj, field.key));
   if (editable && absent.length > 0) section.append(classFieldList(owner, lang, absent, (field) => handlers.set(field.key, emptyValue(field))));
-  if (mode === 'viewOnly') return;
+  if (!offersEdit) return;
   section.append(addPropertyForm(owner, lang, (key) => Object.hasOwn(obj, key), (key, value) => handlers.set(key, value)));
   const removeObject = button(owner, text(lang, 'removeObject'), 'action');
   removeObject.dataset['role'] = 'delete-object';
@@ -2717,7 +2749,7 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
   const types = new Set<string>(PALETTE_CLASSES);
   for (const obj of graphOf(doc)) {
     const type = obj['type'];
-    if (typeof type === 'string') types.add(type);
+    if (typeof type === 'string' && !isShownOnlyClass(type)) types.add(type);
   }
   for (const type of [...types].sort((a, b) => a.localeCompare(b))) {
     const option = el(list.ownerDocument, 'option');

@@ -81,7 +81,6 @@ describe('--vex', () => {
     const result = await convert(['in.json', '--vex', 'vendor.openvex.json', '--vex', 'sub/distributor.openvex.json']);
     assert.equal(result.err, [
       'Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package',
-      'Warning: distributor.openvex.json: pkg:npm/eta@7.0.0 matches no package',
       'Warning: vendor.openvex.json: pkg:npm/zeta matches no package',
       'Warning: vendor.openvex.json: a product without a package URL matches no package',
       '',

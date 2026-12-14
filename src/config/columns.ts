@@ -118,7 +118,7 @@ export function resolveColumnName(tab: GridTab, name: string, path: string, keys
   const accepted = `Known columns: ${[...COLUMN_NAMES[tab].keys()].join(', ')}. Any SPDX 3.0.1 property of the elements in this table is also accepted`;
   const elsewhere = carriedBy(tab, name);
   if (elsewhere.length > 0) {
-    throw new ConfigError(`${path}: unknown column. ${name} is an SPDX property, but no element of the ${tab} table can carry it. Tables that can: ${elsewhere.join(', ')}. ${accepted}`);
+    throw new ConfigError(`${path}: unknown column. ${name} is an SPDX property, but no element of the ${tab} table can carry it. Write it under ${elsewhere.map((other) => `tables.${other}.columns`).join(' or ')} instead. ${accepted}`);
   }
   const close = nearest(bare, [...new Set([...COLUMN_NAMES[tab].keys(), ...spellings(keys)])]);
   const hint = close.length === 0 ? '' : ` Did you mean ${close.join(', ')}?`;

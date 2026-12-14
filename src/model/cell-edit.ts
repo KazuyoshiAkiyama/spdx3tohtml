@@ -1,5 +1,5 @@
 import { classFields } from './catalog.ts';
-import { primaryType } from './classify.ts';
+import { isShownOnly, primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import { propertyCandidates, type Candidate } from './suggest.ts';
 import type { CellSource } from './tables.ts';
@@ -16,7 +16,7 @@ const IN_INSPECTOR: CellEditor = { kind: 'inspector' };
 
 export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const obj = graphOf(doc)[source.index];
-  if (!obj) return IN_INSPECTOR;
+  if (!obj || isShownOnly(obj)) return IN_INSPECTOR;
   const type = primaryType(obj);
   const field = classFields(type).find((entry) => entry.key === source.key);
   if (field?.many) return IN_INSPECTOR;

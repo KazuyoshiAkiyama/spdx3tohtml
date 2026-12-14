@@ -1,13 +1,14 @@
 import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, refIds, withGraph, type SpdxDocument } from './document.ts';
 import { requiredSkeleton } from './catalog.ts';
-import { isKindOf, primaryType } from './classify.ts';
+import { isKindOf, isShownOnly, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
 import { declareProfiles, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
-export type EditFailure = 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
+export type EditFailure = 'shown-only' | 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
 const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
+  'shown-only': 'elements of the Security profile are shown only',
   'empty-type': 'type is empty',
   'empty-from': 'from is empty',
   'empty-to': 'to is empty',
@@ -45,6 +46,18 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   const before = referenceIds(key, current[key]);
   const arisen = referenceIds(key, value).filter((id) => !before.includes(id));
   return mapExternal(withGraph(doc, copied), arisen);
+}
+
+// An element can also stand inline in a property of another one.
+function shownOnlyText(value: Json): string {
+  if (Array.isArray(value)) return value.map(shownOnlyText).join('');
+  if (!isJsonObject(value)) return '';
+  return isShownOnly(value) ? JSON.stringify(value) : shownOnlyText(Object.values(value));
+}
+
+export function changesShownOnly(before: SpdxDocument, after: SpdxDocument, index: number): boolean {
+  const [held, next] = [graphOf(before)[index], graphOf(after)[index]];
+  return held !== undefined && next !== undefined && shownOnlyText(held) !== shownOnlyText(next);
 }
 
 export function removeProperty(doc: SpdxDocument, index: number, key: string): SpdxDocument {
