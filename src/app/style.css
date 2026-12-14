@@ -1764,6 +1764,14 @@ td.cell-wrap, .tabulator-row .tabulator-cell.cell-wrap { white-space: normal; ov
 .column-title {
   flex: 1;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  white-space: inherit;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
 }

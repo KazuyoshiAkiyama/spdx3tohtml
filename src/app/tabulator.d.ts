@@ -1,6 +1,7 @@
 declare module 'tabulator-tables' {
   export interface TabulatorCell {
     getValue(): unknown;
+    getField(): string;
     getElement(): HTMLElement;
     getRow(): TabulatorRow;
   }
@@ -28,6 +29,7 @@ declare module 'tabulator-tables' {
     getRow(id: unknown): TabulatorRow | false;
     getRows(): TabulatorRow[];
     getRanges(): TabulatorRange[];
+    scrollToColumn(field: string, position?: string, ifVisible?: boolean): unknown;
     scrollToRow(id: unknown, position?: string, ifVisible?: boolean): unknown;
     redraw(force?: boolean): void;
     destroy(): void;

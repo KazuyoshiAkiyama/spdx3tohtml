@@ -51,14 +51,11 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     open = false;
     combobox?.close();
     const value = commit ? changed() : null;
+    const back = cell.closest<HTMLElement>('.tabulator-tableholder') ?? cell.closest<HTMLElement>('[tabindex]');
     cell.classList.remove('cell-editing');
     cell.replaceChildren(...shown);
-    if (value !== null) {
-      handlers.commit(value);
-      return;
-    }
-    const row = refocus ? cell.closest('[tabindex]') : null;
-    if (row instanceof HTMLElement) row.focus();
+    if (refocus) back?.focus({ preventScroll: true });
+    if (value !== null) handlers.commit(value);
   };
 
   if (editor.kind === 'text' && editor.candidates.length > 0) {
@@ -77,6 +74,10 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
   input.addEventListener('blur', () => finish(true, false));
   input.addEventListener('mousedown', (event) => event.stopPropagation());
   input.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      finish(true, true);
+    }
     if (!(event.ctrlKey || event.metaKey) || event.key.startsWith('Arrow')) event.stopPropagation();
   });
   for (const type of ['click', 'dblclick'] as const) input.addEventListener(type, (event) => event.stopPropagation());

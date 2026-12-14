@@ -1,3 +1,4 @@
+import { arrowStops } from './focus.ts';
 import { toTsv } from '../model/tsv.ts';
 import { icon } from './icons.ts';
 import { TabulatorFull, type TabulatorCell, type TabulatorRow } from 'tabulator-tables';
@@ -64,12 +65,15 @@ export interface Grid<R extends GridRow> {
   update(model: GridModel<R>): void;
   reveal(key: string, focus?: boolean): void;
   redraw(): void;
+  focusHead(column: string): void;
   selectColumn(column: string): void;
   destroy(): void;
 }
 
 const LONG_PRESS = 550;
 const MENU_WIDTH = 40;
+const ACTIVE_CELL = 'grid-active-cell';
+let gridCount = 0;
 const FIELD_PREFIX = 'c-';
 
 export function canMountTabulator(view: Window | null): boolean {
@@ -146,12 +150,17 @@ function writeHead<R extends GridRow>(head: Head, model: GridModel<R>, column: s
   head.funnel.setAttribute('aria-pressed', active ? 'true' : 'false');
   head.title.title = model.hints[column] ?? '';
   const cell = head.funnel.closest('th, .tabulator-col');
+  const sorted = model.sort?.column === column ? model.sort.direction : null;
+  cell?.setAttribute('aria-sort', sorted === null ? 'none' : sorted === 'asc' ? 'ascending' : 'descending');
   cell?.classList.toggle('column-filtered', active);
   if (head.level !== '') cell?.setAttribute('data-level', head.level);
 }
 
+function opensMenu(event: KeyboardEvent): boolean {
+  return event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+}
+
 function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>): void {
-  element.tabIndex = 0;
   let pressed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const choose = (): void => {
@@ -187,7 +196,7 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
       if (next instanceof HTMLElement) next.focus();
       return;
     }
-    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+    if (opensMenu(event)) {
       event.preventDefault();
       const box = element.getBoundingClientRect();
       openMenu({ x: box.left + MENU_WIDTH, y: box.bottom });
@@ -240,7 +249,11 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let loading = false;
   let wanted: { key: string; focus: boolean } | null = null;
   let menuLabel = '';
+  let menuHead: HTMLElement | null = null;
   let lit: string[] = [];
+  const wired = new WeakSet<HTMLElement>();
+  // The row whose controls the Tab key reaches.
+  let stop: HTMLElement | null = null;
   const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
   const rowOf = (row: TabulatorRow): R | undefined => {
     const key = row.getData().key;
@@ -266,7 +279,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       element.classList.toggle('row-marked', source?.marked === true);
       if (source && isMarked(pending, source)) element.setAttribute('aria-selected', 'true');
       else element.removeAttribute('aria-selected');
-      if (element.tabIndex === 0) return;
+      setStops(element, element === stop ? 0 : -1);
+      if (wired.has(element)) return;
+      wired.add(element);
+      element.dataset['key'] = String(row.getData().key);
       wireRow(element, () => rowOf(row), handlers);
     },
     columns: [
@@ -278,6 +294,13 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
         headerSort: false,
         resizable: false,
         cssClass: 'menu-cell',
+        titleFormatter() {
+          const name = owner.createElement('span');
+          name.className = 'sr-only';
+          name.textContent = menuLabel;
+          menuHead = name;
+          return name;
+        },
         formatter(cell: TabulatorCell) {
           return menuButton(owner, menuLabel, () => rowOf(cell.getRow()), handlers);
         },
@@ -311,7 +334,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
         titleFormatter() {
           const holder = owner.createElement('span');
           holder.className = 'column-head';
-          const title = owner.createElement('span');
+          const title = owner.createElement('button');
+          title.type = 'button';
           title.className = 'column-title';
           title.dataset['column'] = column.id;
           const head = { title, funnel: funnelButton(owner, column.id, handlers), level: column.level };
@@ -396,8 +420,52 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   };
   owner.addEventListener('copy', onCopy);
 
-  async function focusInspected(key: string): Promise<void> {
-    const rendered = host.querySelector<HTMLElement>('.tabulator-row[aria-selected="true"]');
+  function setStops(row: HTMLElement | null, to: 0 | -1): void {
+    if (!row) return;
+    row.tabIndex = to;
+    for (const control of row.querySelectorAll<HTMLElement>('button, a[href]')) control.tabIndex = to;
+  }
+
+  function activeCell(): { row: TabulatorRow; cell: TabulatorCell; column: string } | null {
+    const [range] = table.getRanges();
+    const row = range?.getRows()[0];
+    const field = range?.getColumns()[0]?.getField();
+    const cell = row && field !== undefined ? row.getCell(field) : false;
+    return row && cell && field !== undefined ? { row, cell, column: field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : '' } : null;
+  }
+
+  function nameActiveCell(): void {
+    const holder = host.querySelector('.tabulator-tableholder');
+    const element = activeCell()?.cell.getElement();
+    if (!holder || !element) return;
+    host.querySelector(`#${ACTIVE_CELL}`)?.removeAttribute('id');
+    element.id = ACTIVE_CELL;
+    holder.setAttribute('aria-activedescendant', ACTIVE_CELL);
+  }
+
+  // New data replaces every row, so the focus and the active cell are put back by their keys.
+  function keepPlace(): () => void {
+    const holder = host.querySelector<HTMLElement>('.tabulator-tableholder');
+    const active = owner.activeElement;
+    if (!holder || !active || !holder.contains(active)) return () => {};
+    const key = active.closest<HTMLElement>('.tabulator-row')?.dataset['key'];
+    const at = activeCell();
+    const cellKey = at?.row.getData().key;
+    const field = at?.cell.getField() ?? '';
+    const { scrollLeft, scrollTop } = holder;
+    return () => {
+      holder.scrollTop = scrollTop;
+      holder.scrollLeft = scrollLeft;
+      const row = key === undefined ? false : table.getRow(key);
+      const cellRow = table.getRow(cellKey);
+      const cell = cellRow && cellRow.getCell(field);
+      if (cell) table.getRanges()[0]?.setBounds(cell, cell);
+      (row ? row.getElement() : holder).focus({ preventScroll: true });
+    };
+  }
+
+  async function focusRow(key: string): Promise<void> {
+    const rendered = [...host.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((row) => row.dataset['key'] === key);
     if (rendered) {
       rendered.focus();
       return;
@@ -409,21 +477,81 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
 
   host.addEventListener('keydown', (event) => {
     if (!(event.target instanceof HTMLElement) || !event.target.classList.contains('tabulator-tableholder')) return;
+    const at = activeCell();
+    const source = at ? rowOf(at.row) : undefined;
     if (event.key === 'Tab' && !event.shiftKey) {
-      const [key] = lit;
+      const key = lit[0] ?? source?.key;
       if (key === undefined) return;
       event.preventDefault();
-      void focusInspected(key);
+      void focusRow(key);
       return;
     }
-    if (event.key !== 'Enter') return;
+    const act = source && at ? cellAction(event, source, at) : undefined;
+    if (!act) return;
     event.preventDefault();
     event.stopPropagation();
-    const [range] = table.getRanges();
-    const first = range?.getRows()[0];
-    const source = first ? rowOf(first) : undefined;
-    if (source) handlers.select(source);
+    act();
   }, true);
+
+  function cellAction(event: KeyboardEvent, row: R, { cell, column }: { cell: TabulatorCell; column: string }): (() => void) | undefined {
+    if (event.key === 'Enter') return () => handlers.select(row);
+    if (event.key === 'F2' && shownColumns.has(column)) return () => handlers.edit(row, column, cell.getElement());
+    if (!opensMenu(event)) return undefined;
+    const box = cell.getElement().getBoundingClientRect();
+    return () => handlers.menu(row, { x: box.left, y: box.bottom });
+  }
+
+  host.addEventListener('focusin', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const row = target.closest<HTMLElement>('.tabulator-tableholder .tabulator-row');
+    if (row) {
+      if (row === stop) return;
+      setStops(stop, -1);
+      setStops(row, 0);
+      stop = row;
+      return;
+    }
+    // The browser scrolls the headings alone to show a focused one. A press of the
+    // mouse must not move the heading away before its click.
+    if (!target.matches(':focus-visible')) return;
+    const head = target.closest<HTMLElement>('.tabulator-col');
+    const field = head?.getAttribute('tabulator-field');
+    const holder = host.querySelector('.tabulator-tableholder');
+    const strip = host.querySelector('.tabulator-header-contents');
+    if (!field || !holder || !strip) return;
+    void Promise.resolve(head?.classList.contains('tabulator-frozen') ? undefined : table.scrollToColumn(field, 'middle', false))
+      .catch(() => undefined)
+      .then(() => {
+        strip.scrollLeft = holder.scrollLeft;
+      });
+  });
+
+  function adoptRoles(): void {
+    const holder = host.querySelector<HTMLElement>('.tabulator-tableholder');
+    const header = host.querySelector<HTMLElement>('.tabulator-header');
+    if (!holder || !header) return;
+    // The element that takes the focus is the grid. Tabulator names the box around it.
+    host.removeAttribute('role');
+    host.removeAttribute('aria-owns');
+    gridCount += 1;
+    header.id = `grid-headings-${gridCount}`;
+    holder.setAttribute('role', 'grid');
+    holder.setAttribute('aria-owns', header.id);
+    header.removeAttribute('tabindex');
+    arrowStops(header, '.column-title, .column-filter, .column-strip', 'row');
+    header.addEventListener('keydown', (event) => {
+      if (!opensMenu(event) || !(event.target instanceof Element)) return;
+      const field = event.target.closest('.tabulator-col')?.getAttribute('tabulator-field') ?? '';
+      const column = field.slice(FIELD_PREFIX.length);
+      const funnel = heads.get(column)?.funnel;
+      if (!funnel) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const box = funnel.getBoundingClientRect();
+      handlers.columnMenu(column, { x: box.left, y: box.bottom }, event.target instanceof HTMLElement ? event.target : funnel);
+    });
+  }
 
   function scroll(): void {
     if (wanted === null || loading || !byKey.has(wanted.key)) return;
@@ -439,6 +567,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!pending) return;
     const model = pending;
     menuLabel = model.menuLabel;
+    if (menuHead) menuHead.textContent = menuLabel;
     for (const [id, head] of heads) writeHead(head, model, id);
     for (const [id, strip] of strips) writeStrip(strip, model, id);
     if (model.rows === shown) {
@@ -447,15 +576,21 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       return;
     }
     shown = model.rows;
+    const back = keepPlace();
     byKey.clear();
     for (const row of model.rows) byKey.set(row.key, row);
+    stop = null;
     loading = true;
     void Promise.resolve(table.setData(model.rows.map((row) => ({ key: row.key })))).then(() => {
       loading = false;
       const holder = host.querySelector('.tabulator-tableholder');
       if (restore !== null && holder) holder.scrollLeft = restore;
       restore = null;
+      // Tabulator takes the sort off every heading when it loads rows.
+      for (const [id, head] of heads) writeHead(head, model, id);
       mark();
+      back();
+      nameActiveCell();
       scroll();
     });
   }
@@ -465,9 +600,18 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     host.querySelector<HTMLElement>('.tabulator-table')?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') event.stopPropagation();
     });
+    adoptRoles();
     ready = true;
     write();
+    if (headToFocus !== null) focusHead(headToFocus);
   });
+  for (const event of ['rangeAdded', 'rangeChanged']) table.on(event, nameActiveCell);
+
+  let headToFocus: string | null = null;
+  function focusHead(column: string): void {
+    headToFocus = null;
+    (strips.get(column) ?? heads.get(column)?.title)?.focus();
+  }
 
   return {
     update(model) {
@@ -480,6 +624,10 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     },
     redraw() {
       if (ready) table.redraw(true);
+    },
+    focusHead(column) {
+      if (ready) focusHead(column);
+      else headToFocus = column;
     },
     selectColumn(column) {
       const rows = table.getRows();
@@ -561,6 +709,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
         if (column.align) cell.style.textAlign = column.align;
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
       }
+      element.tabIndex = 0;
       wireRow(element, () => row, handlers);
       body.append(element);
       return { row, element };
@@ -586,6 +735,9 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       if (found && typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'center' });
     },
     redraw() {},
+    focusHead(column) {
+      (strips.get(column) ?? heads.get(column)?.title)?.focus();
+    },
     selectColumn() {},
     destroy() {
       table.remove();

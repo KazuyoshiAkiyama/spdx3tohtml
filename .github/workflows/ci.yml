@@ -70,6 +70,13 @@ jobs:
       - run: node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$RUNNER_TEMP/agl.html"
       - run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-rich"
       - run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/agl.html" "$RUNNER_TEMP/smoke-agl" interact
+      - name: Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation
+        run: |
+          node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-keyboard" keyboard
+          for view in both table graph; do
+            node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/keyboard-$view.html"
+            node scripts/browser-smoke.mjs "$RUNNER_TEMP/keyboard-$view.html" "$RUNNER_TEMP/smoke-keyboard-$view" keyboard
+          done
       - name: The jump from a validation issue, on a page with both views and on a page with one
         run: |
           for view in both table graph; do

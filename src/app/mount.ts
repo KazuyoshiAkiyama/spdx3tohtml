@@ -39,6 +39,7 @@ import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from '
 import { canMountTabulator } from './table.ts';
 import { TOOL_VERSION } from './version.ts';
 import { webLink } from './cells.ts';
+import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { webAddress } from '../model/web-address.ts';
 import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 
@@ -179,6 +180,8 @@ export function mount(options: MountOptions): Mounted {
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
   let entry: string | null = null;
+  let leaving: (() => HTMLElement | null) | null = null;
+  let noticeFrom: (() => HTMLElement | null) | null = null;
   let elementDialog: ReturnType<typeof buildElementDialog> | null = null;
   let relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null = null;
   let bulkDialog: ReturnType<typeof buildBulkDialog> | null = null;
@@ -201,6 +204,7 @@ export function mount(options: MountOptions): Mounted {
   function send(event: ScreenEvent): void {
     const next = nextScreen(screen, event);
     if (next === screen) return;
+    if (offerShown(next) && !offerShown(screen)) noticeFrom = heldStop();
     screen = next;
     shell?.show(screen);
   }
@@ -437,6 +441,28 @@ export function mount(options: MountOptions): Mounted {
     if (!draws(currentElements(), index)) clearFilter();
     else render();
     graph?.center?.(index);
+  }
+
+  function showMatch(step: 1 | -1): void {
+    const filter = { query: state.query, type: state.type };
+    const objects = graphOf(state.doc);
+    const elements = detailOf() === null ? wholeElements(state.canvas) : currentElements();
+    const found = elements.nodes.flatMap(({ data }) => {
+      const obj = data.index === undefined ? undefined : objects[data.index];
+      return obj && data.index !== undefined && objectMatches(obj, filter) ? [data.index] : [];
+    });
+    const at = state.selected === null ? -1 : found.indexOf(state.selected);
+    const place = at < 0 ? (step === 1 ? 0 : found.length - 1) : (at + step + found.length) % found.length;
+    const index = found[place];
+    if (index === undefined) {
+      state.report = { kind: 'noMatch' };
+      paint();
+      return;
+    }
+    select(index);
+    graph?.center?.(index);
+    state.report = { kind: 'found', at: place + 1, count: found.length, name: sideLabel() };
+    paint();
   }
 
   function jumpTo({ graphIndex, field }: IssuePlace): void {
@@ -1233,6 +1259,36 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function render(): void {
+    const active = doc.activeElement;
+    const find = active instanceof HTMLElement && active !== doc.body ? trackStop(active) : null;
+    draw();
+    if (!focusIsLost(doc)) return;
+    const next = leaving?.() ?? null;
+    if (next) next.focus();
+    else if (find) giveBack(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
+  }
+
+  function heldStop(): (() => HTMLElement | null) | null {
+    const active = doc.activeElement;
+    return active instanceof HTMLElement && active !== doc.body ? trackStop(active) : null;
+  }
+
+  // The Tab key commits a field, and the commit redraws the inspector before the focus arrives.
+  function noteLeaving(section: HTMLElement): void {
+    section.addEventListener('keydown', (event) => {
+      leaving = null;
+      if (event.key !== 'Tab') return;
+      const stops = stopsOf(section).filter((stop) => stop.tabIndex >= 0);
+      const at = stops.findIndex((stop) => stop === event.target);
+      const next = at < 0 ? undefined : stops[at + (event.shiftKey ? -1 : 1)];
+      if (next) leaving = trackStop(next);
+    }, true);
+    section.addEventListener('focusin', () => {
+      leaving = null;
+    });
+  }
+
+  function draw(): void {
     const current = state.lang;
     if (!typeFilter || !shell) return;
     closeChooser();
@@ -1289,6 +1345,7 @@ export function mount(options: MountOptions): Mounted {
     typeFilter = el(doc, 'select');
     typeFilter.dataset['role'] = 'type-filter';
     api.typeHost.append(typeFilter);
+    noteLeaving(api.inspector);
     typeFilter.addEventListener('change', () => {
       if (!typeFilter) return;
       record();
@@ -1344,7 +1401,11 @@ export function mount(options: MountOptions): Mounted {
           showInGraph();
         },
       } : {}),
-      canEdit: allowEdit,
+      canEdit() {
+        const allowed = allowEdit();
+        if (!allowed && offerShown(screen)) options.root.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
+        return allowed;
+      },
       edit(source, value) {
         if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return;
         setValue(source.index, source.key, value);
@@ -1397,7 +1458,11 @@ export function mount(options: MountOptions): Mounted {
         event.preventDefault();
         if (busy) return;
         const active = doc.activeElement;
-        if (active instanceof HTMLElement && isTextTarget(active)) active.blur();
+        if (active instanceof HTMLElement && isTextTarget(active)) {
+          const find = trackStop(active);
+          active.blur();
+          giveBack(find());
+        }
         void saveAs();
         return;
       }
@@ -1456,6 +1521,16 @@ export function mount(options: MountOptions): Mounted {
       if (delay <= 0) apply();
       else searchTimer = setTimeout(apply, delay);
     },
+    searchNext(value, step) {
+      if (searchTimer !== null) clearTimeout(searchTimer);
+      searchTimer = null;
+      if (value !== state.query) {
+        record();
+        state.query = value;
+      }
+      render();
+      if (screen.page.kind === 'graph') showMatch(step);
+    },
     layout(value) {
       if (value !== state.layout) record();
       state.layout = value;
@@ -1504,6 +1579,7 @@ export function mount(options: MountOptions): Mounted {
       render();
       const lists = shell?.validation;
       if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
+      lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
     saveJson() {
       const { json, stamp } = written();
@@ -1824,6 +1900,8 @@ type Report =
   | { kind: 'shownOnly' }
   | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
   | { kind: 'rootNotDrawn' }
+  | { kind: 'noMatch' }
+  | { kind: 'found'; at: number; count: number; name: string }
   | { kind: 'bulk'; created: number; skipped: number }
   | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
   | { kind: 'rooted'; name: string; count: number }
@@ -1838,6 +1916,8 @@ function draws(elements: GraphElements, index: number): boolean {
 function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
   if (report.kind === 'shownOnly') return text(lang, 'shown-only');
+  if (report.kind === 'noMatch') return text(lang, 'noMatch');
+  if (report.kind === 'found') return text(lang, 'found', { at: report.at, count: report.count, name: report.name });
   if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
   if (report.kind === 'notDrawn') {
     if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
@@ -2155,7 +2235,11 @@ function renderInspector(
     const taken = key === 'spdxId' || key === '@id'
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;
+    const fieldId = `field-${section.querySelectorAll('.property').length}`;
     const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
+    const field = editor.matches('input') ? editor : editor.querySelector('input, textarea');
+    if (field) field.id = fieldId;
+    label.setAttribute('for', fieldId);
     if (!editable) lockEditor(editor, offersEdit ? handlers.attempt : () => {});
     if (href !== null) {
       const link = webLink(owner, href, typeof value === 'string' ? value : href);
@@ -2166,6 +2250,7 @@ function renderInspector(
     if (offersEdit && !PROTECTED.has(key)) {
       const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;
+      remove.setAttribute('aria-label', `${text(lang, 'removeProperty')}: ${key}`);
       remove.addEventListener('click', () => handlers.removeKey(key));
       row.append(remove);
     }
@@ -2416,7 +2501,9 @@ function renderValidation(
 ): void {
   clear(section);
   const owner = section.ownerDocument;
-  section.append(el(owner, 'h2', { text: text(lang, 'validation') }));
+  const heading = el(owner, 'h2', { text: text(lang, 'validation') });
+  heading.tabIndex = -1;
+  section.append(heading);
   const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; place: IssuePlace }[]): void => {
     const box = el(owner, 'div');
     box.dataset['role'] = role;

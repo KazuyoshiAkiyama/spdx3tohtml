@@ -3,6 +3,7 @@ import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
+import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
 import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon } from './icons.ts';
@@ -200,6 +201,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   });
   status.append(statusLead, search, statusTrail);
   const body = node(owner, 'div', 'table-body');
+  body.id = 'table-panel';
+  body.setAttribute('role', 'tabpanel');
   const floating = node(owner, 'div', 'table-floating');
   page.append(tabs, status, body, floating);
   host.append(page);
@@ -211,6 +214,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   let carried = 0;
   const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let closeFloating: (() => void) | null = null;
+  let opener: (() => HTMLElement | null) | null = null;
 
   function dismiss(): boolean {
     if (!closeFloating) return false;
@@ -218,22 +222,48 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     return true;
   }
 
-  function float(box: HTMLElement, returnTo: Element | null): void {
+  // Closes the popup and gives the focus back to the control that opened it.
+  function close(): void {
+    const back = opener;
     dismiss();
+    back?.()?.focus();
+  }
+
+  function float(box: HTMLElement, from: Element | null): void {
+    dismiss();
+    const role = from instanceof HTMLElement ? from.dataset['role'] : undefined;
+    const find = (): HTMLElement | null => {
+      if (from instanceof HTMLElement && from.isConnected) return from;
+      return role === undefined ? null : status.querySelector<HTMLElement>(`[data-role="${role}"]`);
+    };
     const outside = (event: Event): void => {
       if (event.target instanceof Node && box.contains(event.target)) return;
       dismiss();
+      // The press moves the focus after this event, unless it hits nothing that takes the focus.
+      owner.addEventListener('pointerup', () => {
+        if (focusIsLost(owner)) find()?.focus();
+      }, { capture: true, once: true });
     };
+    if (box.getAttribute('role') === 'menu') arrowStops(box, '[role="menuitem"]', 'column');
     box.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab') {
+        const stops = stopsOf(box).filter((stop) => stop.tabIndex === 0);
+        const edge = event.shiftKey ? stops[0] : stops.at(-1);
+        if (event.target !== edge) return;
+        event.preventDefault();
+        (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+        return;
+      }
       if (event.key !== 'Escape') return;
       event.stopPropagation();
-      dismiss();
-      if (returnTo instanceof HTMLElement) returnTo.focus();
+      close();
     });
+    opener = find;
     floating.append(box);
     owner.addEventListener('pointerdown', outside, true);
     closeFloating = () => {
       closeFloating = null;
+      opener = null;
       owner.removeEventListener('pointerdown', outside, true);
       box.remove();
     };
@@ -255,7 +285,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }
     const item = (role: string, key: CopyKey, act: (index: number) => void): void => {
       const entry = action(owner, role, text(lang, key), () => {
-        dismiss();
+        close();
         act(index);
       }, '');
       entry.setAttribute('role', 'menuitem');
@@ -290,8 +320,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       entry.textContent = value;
       list.append(entry);
     }
-    const close = action(owner, 'cell-popup-close', text(lang, 'close'), () => dismiss());
-    popup.append(title, name, list, close);
+    const done = action(owner, 'cell-popup-close', text(lang, 'close'), close);
+    popup.append(title, name, list, done);
     // The first click of a double click opens the popup, and the popup may
     // then lie under the pointer and take the double click from the cell.
     const opened = Date.now();
@@ -302,7 +332,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       handlers.inspect(source);
     });
     float(popup, owner.activeElement);
-    close.focus();
+    done.focus();
   }
 
   function openFilter(column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
@@ -394,9 +424,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }
 
     const finish = (filter: ColumnFilter | null): void => {
-      dismiss();
+      close();
       handlers.filter(column, filter);
-      if (anchor.isConnected) anchor.focus();
     };
     const apply = node(owner, 'button', 'primary', 'filter-apply');
     apply.type = 'submit';
@@ -443,6 +472,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     if (shut) collapsed[tab].add(column);
     else collapsed[tab].delete(column);
     rebuild(tab);
+    grid?.grid.focusHead(column);
   }
 
   function openColumnMenu(tab: GridTab, column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
@@ -535,13 +565,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       collapsed[tab].clear();
       rebuild(tab);
     });
-    const close = action(owner, 'columns-close', text(lang, 'close'), () => {
-      dismiss();
-      const again = status.querySelector('[data-role="columns-open"]');
-      if (again instanceof HTMLElement) again.focus();
-    });
+    const done = action(owner, 'columns-close', text(lang, 'close'), close);
     const buttons = node(owner, 'div', 'filter-actions');
-    buttons.append(all, close);
+    buttons.append(all, done);
     box.append(title, list, legend, buttons);
     float(box, anchor);
     checks[0]?.focus();
@@ -571,6 +597,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   const tabButtons = TAB_IDS.map((id) => {
     const tab = action(owner, 'tab', '', () => handlers.tab(id), 'tab');
     tab.setAttribute('role', 'tab');
+    tab.id = `tab-${id}`;
+    tab.setAttribute('aria-controls', body.id);
     tab.dataset['tab'] = id;
     const label = node(owner, 'span');
     const count = node(owner, 'span', 'tab-count');
@@ -578,11 +606,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     tabs.append(tab);
     return { id, tab, label, count };
   });
+  arrowStops(tabs, '[role="tab"]', 'row');
 
   function drawTabs(next: TablePageModel): void {
     const number = new Intl.NumberFormat(next.lang);
     for (const { id, tab, label, count } of tabButtons) {
       tab.setAttribute('aria-selected', id === next.tab ? 'true' : 'false');
+      if (!tabs.contains(owner.activeElement)) tab.tabIndex = id === next.tab ? 0 : -1;
+      if (id === next.tab) body.setAttribute('aria-labelledby', tab.id);
       label.textContent = text(next.lang, TAB_LABEL[id]);
       count.textContent = number.format(next.counts[id]);
     }

@@ -1,4 +1,4 @@
-const WEB = /^https?:\/\/[^\s\\\p{Cc}\p{Cf}]+$/iu;
+const WEB = /^https?:\/\/(?!\/)[^\s\\\p{Cc}\p{Cf}]+$/iu;
 
 // The address to open, or null for a text that is not an absolute http or https
 // URL. NOASSERTION, git+https and javascript: are not.

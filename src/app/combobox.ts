@@ -1,5 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import { filterCandidates, type Candidate } from '../model/suggest.ts';
+import { isReturning } from './focus.ts';
 import { text } from './i18n.ts';
 
 export interface ComboboxOptions {
@@ -145,7 +146,7 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
 
   input.addEventListener('focus', () => {
     typed = false;
-    show();
+    if (!isReturning()) show();
   });
   input.addEventListener('input', () => {
     typed = true;

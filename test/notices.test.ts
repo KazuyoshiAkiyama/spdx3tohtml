@@ -294,12 +294,16 @@ describe('THIRD-PARTY.md', () => {
     const { files, dependencies } = JSON.parse(readFileSync(repoPath('package.json'), 'utf8'));
     assert.deepEqual([files, dependencies], [['dist', 'schema', 'README.md', 'LICENSE', 'THIRD-PARTY.md'], undefined]);
     const bundled = [...parseNotices(noticesJson()).packages, ...parsePackageNotices(readFileSync(repoPath('dist', 'command-notices.json'), 'utf8'))];
-    const installed = Object.entries<{ license?: string; dev?: boolean }>(JSON.parse(readFileSync(repoPath('package-lock.json'), 'utf8')).packages);
+    const locked = (file: string): [string, { license?: string; dev?: boolean }][] => Object.entries(JSON.parse(readFileSync(repoPath(file), 'utf8')).packages);
+    const smoke = locked('scripts/browser/package-lock.json').map(([path, entry]): [string, { license?: string; dev?: boolean }] => [path, { ...entry, dev: true }]);
+    const installed = [...locked('package-lock.json'), ...smoke];
     for (const { license, package: name } of BUILD_ONLY_LICENSES) {
       assert.deepEqual(bundled.filter((entry) => entry.license === license || entry.name === name), [], license);
-      const holders = installed.filter(([, entry]) => entry.license === license);
-      assert.ok(holders.length > 0, `no dependency has ${license} any more: delete its row`);
-      assert.deepEqual(holders.filter(([path, entry]) => !entry.dev || !path.startsWith(`node_modules/${name}`)), [], license);
+      const own = installed.filter(([path]) => path.startsWith(`node_modules/${name}`));
+      assert.ok(own.some(([, entry]) => entry.license === license), `${name} does not have ${license} any more: delete its row`);
+      assert.deepEqual(own.filter(([, entry]) => !entry.dev), [], license);
+      const names = BUILD_ONLY_LICENSES.filter((entry) => entry.license === license).map((entry) => `node_modules/${entry.package}`);
+      assert.deepEqual(installed.filter(([path, entry]) => entry.license === license && !names.some((start) => path.startsWith(start))), [], license);
     }
   });
 

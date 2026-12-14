@@ -51,6 +51,7 @@ export interface ShellHandle {
 
 export interface ShellBus {
   search(value: string): void;
+  searchNext(value: string, step: 1 | -1): void;
   layout(value: LayoutName): void;
   boxSelect(value: boolean): void;
   canvas(value: CanvasKind): void;

@@ -6,12 +6,12 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | --- | --- |
 | [0.6.0](#060-customization-of-the-tables) | Complete. The license notices, the column configuration file, hiding a column from its heading, and copying a range of cells. |
 | [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
-| [0.8.0](#080-validation-jump-and-accessibility) | The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
+| [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | The SBOM diff view and support for large SBOMs. |
 | [0.10.0](#0100-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
-Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0 is complete too, and each of its parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
+Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0 and 0.8.0 are complete too, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
 ## The compatibility promise of 1.0
 
@@ -252,6 +252,8 @@ The parts are independent and can run side by side.
 
 ### Jump from a validation issue to its element
 
+**Status.** Complete. `test/validation-jump.test.ts` and the mode `jump` of the browser smoke hold it.
+
 **Goal.** A person who reads a validation issue reaches the element that causes it in one click.
 
 A row of either validation list already selects its object. The selection does not bring the element into view. The table can be on another tab or scrolled elsewhere, and the graph can show another region.
@@ -280,9 +282,11 @@ Risks:
 
 ### Accessibility
 
+**Status.** Complete. `scripts/browser-smoke.mjs` holds it with its mode `keyboard`.
+
 **Goal.** A person who uses only the keyboard can do every task of the page.
 
-The owner decided that 0.8.0 covers accessibility and named keyboard operation. The rest of the scope is an open question.
+The owner decided that 0.8.0 covers accessibility. The scope is keyboard operation, a visible focus, and basic labels and roles that a screen reader can read. No conformance to a standard is claimed.
 
 In scope:
 
@@ -292,21 +296,25 @@ In scope:
 
 Out of scope:
 
-- A claim of conformance to an accessibility standard, until the owner chooses one.
+- A claim of conformance to an accessibility standard.
+- Keyboard movement from node to node on the canvas along the edges. The table holds every object, and Enter in the search field goes through the nodes that match.
 
 Exit criteria:
 
 - The browser smoke completes one run without a pointer event. The run opens the menu, changes the tab, filters a column, selects a row, edits a cell, opens the validation lists, follows a validation row, and saves.
 - After each dialog or popup closes in that run, the focus is on the control that opened it.
 - The open row of `docs/decisions.tsv` about the column filter is closed.
+- axe-core finds no serious and no critical violation in the states that the run opens, and CI fails on one.
 
 Risks:
 
-- Sigma draws the graph on a canvas, so a node is not a DOM element and cannot take the focus. A keyboard path to the tasks of the graph needs a design, and that design is an open question.
+- Sigma draws the graph on a canvas, so a node is not a DOM element and cannot take the focus. The search field and the table are the keyboard path to a node.
 - Tabulator owns the keyboard behavior inside a table. A conflict with it can force a change in how the page builds the table.
 - A keyboard-only run of the smoke is long. It must use the state-based waits of 0.7.0 so that it does not fail at random.
 
 ### From a package to its vulnerabilities
+
+**Status.** Complete. `test/vex-page.test.ts` and the browser smoke hold it.
 
 **Goal.** A person who sees that a package is affected reaches the vulnerability in one click.
 
@@ -325,6 +333,8 @@ Exit criteria:
 - The browser smoke follows an entry and finds its row marked and inside the viewport.
 
 ### Download location as a link
+
+**Status.** Complete. `test/download-link.test.ts` holds it.
 
 The owner added this part on 2026-12-14. A `software_downloadLocation` that is an absolute `http` or `https` URL is a link in the table and in the details panel. Any other value, such as `NOASSERTION` or a `git+https` location, stays plain text. The link opens in a new tab, and the target page gets neither a referrer nor access to this page.
 

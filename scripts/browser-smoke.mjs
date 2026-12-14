@@ -1,22 +1,26 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 let chromium;
+let axeSource;
 try {
-  ({ chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright'));
+  const installed = createRequire(new URL('./browser/package.json', import.meta.url));
+  ({ chromium } = installed('./node_modules/playwright'));
+  axeSource = readFileSync(installed.resolve('./node_modules/axe-core/axe.min.js'), 'utf8');
 } catch {
-  console.error('playwright is not installed: run npm ci --prefix scripts/browser');
+  console.error('playwright or axe-core is not installed: run npm ci --prefix scripts/browser');
   process.exit(2);
 }
 
 const target = process.argv[2];
 if (!target) {
-  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump]');
+  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard]');
   process.exit(2);
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-if (!['', 'interact', 'jump'].includes(mode)) {
+if (!['', 'interact', 'jump', 'keyboard'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
   process.exit(2);
 }
@@ -416,6 +420,12 @@ async function columnFilter(page, name, shotPrefix) {
   if (narrows && !(after >= 1 && after < before)) fail(`one checked value of ${offered} left ${after} of ${before} rows`);
   if (narrows && state.pressed !== 'true') fail('the heading does not show its filter as active');
   if (!state.focused) fail('the focus did not return to the funnel button');
+  await funnel.click();
+  await settle(page);
+  await page.locator('[data-role="table-shown"]').click();
+  await settle(page);
+  if ((await popups()) !== 0) fail('a press outside the filter left it open');
+  if (!(await funnel.evaluate((button) => button === document.activeElement))) fail('a press outside the filter did not give the focus back to the funnel button');
   await page.locator('.tabulator-col [data-column="name"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-filter"]');
   await settle(page);
@@ -1186,6 +1196,268 @@ async function jump(page, name, shotPrefix) {
   }
 }
 
+async function audit(page, name, where) {
+  if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(axeSource);
+  const found = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }).then((result) => result.violations
+    .filter(({ impact }) => impact === 'serious' || impact === 'critical')
+    .map(({ id, impact, nodes }) => `${impact} ${id}: ${nodes.slice(0, 3).map((node) => node.target.join(' ')).join(' | ')}`)));
+  await settle(page);
+  console.log(name, `axe, ${where}:`, found.length);
+  for (const violation of found) problems.push(`[${name}] axe, ${where}: ${violation}`);
+}
+
+// Every task of the page without a pointer. Each stop of the Tab key must show the focus.
+async function keyboard(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.evaluate(() => {
+    window.smoke.pointers = 0;
+    for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.addEventListener(type, () => (window.smoke.pointers += 1), true);
+  });
+  const press = async (key) => {
+    await page.keyboard.press(key);
+    await settle(page);
+  };
+  const focus = () => page.evaluate(() => {
+    const node = document.activeElement;
+    const grid = node?.classList.contains('tabulator-tableholder');
+    const drawn = grid ? document.getElementById(node.getAttribute('aria-activedescendant')) : node;
+    const box = drawn?.getBoundingClientRect();
+    const css = drawn && getComputedStyle(drawn);
+    const lost = !node || node === document.body;
+    return {
+      lost,
+      what: lost ? 'nothing' : [node.tagName.toLowerCase(), node.dataset.role, node.dataset.tab ?? node.dataset.sheet ?? node.dataset.key ?? node.dataset.column ?? node.dataset.filterColumn ?? node.dataset.strip, node.className].filter(Boolean).join(' '),
+      ring: !!css && ((css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) > 0) || (grid && css.boxShadow !== 'none')),
+      seen: !!box && box.width > 0 && box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight,
+    };
+  });
+  const on = (selector) => page.evaluate((wanted) => document.activeElement?.matches(wanted) === true, selector);
+  const expectOn = async (selector, when) => {
+    if (!(await on(selector))) fail(`${when}, the focus is on ${(await focus()).what} and not on ${selector}`);
+  };
+  const blind = new Set();
+  const goTo = async (selector, key = 'Tab') => {
+    const trail = [];
+    for (let step = 0; step < 90; step += 1) {
+      if (await on(selector)) return step;
+      await press(key);
+      const at = await focus();
+      trail.push(at.what);
+      if (!at.lost && !at.ring) blind.add(`${at.what} shows no focus`);
+      if (!at.lost && !at.seen) blind.add(`${at.what} is focused outside the viewport`);
+    }
+    throw new Error(`${key} does not reach ${selector}: ${trail.slice(-12).join(' > ')}`);
+  };
+  const menuEntry = async (selector) => {
+    await goTo('[data-role="menu"]', 'Shift+Tab');
+    await press('Enter');
+    await goTo(selector);
+    await press('Enter');
+  };
+  const reload = () => page.evaluate(() => document.querySelector('.tabulator-tableholder').scrollTop);
+  const hasTable = (await page.locator('#table-wrap').count()) > 0;
+  const hasGraph = (await page.locator('#graph-pane').count()) > 0;
+  const steps = [];
+
+  await goTo('[data-role="menu"]');
+  await press('Enter');
+  await audit(page, name, 'menu');
+  if (!(await on('#menu-panel button'))) fail('the menu opens without taking the focus');
+  await press('Escape');
+  await expectOn('[data-role="menu"]', 'after Escape closes the menu');
+  await menuEntry('[data-role="menu-licenses"]');
+  if (!(await page.evaluate(() => document.activeElement?.closest('dialog[open]') !== null))) fail('the license dialog does not take the focus');
+  await audit(page, name, 'license dialog');
+  await press('Escape');
+  await expectOn('[data-role="menu"]', 'after the license dialog closes');
+
+  if (hasTable) {
+    const grid = '.tabulator-tableholder';
+    const row = '.tabulator-row';
+    const activeField = () => page.evaluate(() => document.getElementById(document.querySelector('.tabulator-tableholder').getAttribute('aria-activedescendant'))?.getAttribute('tabulator-field'));
+    const count = () => page.locator('.tabulator-row').count();
+
+    await menuEntry('[data-role="menu-tab"][data-sheet="files"]');
+    await goTo('[data-role="tab"][data-tab="files"]');
+    while (!(await on('[data-tab="packages"]'))) await press('ArrowLeft');
+    await press('Enter');
+    const tab = await page.getAttribute('[data-role="tab"][aria-selected="true"]', 'data-tab');
+    if (tab !== 'packages') fail(`the arrow keys and Enter opened the tab ${tab} and not packages`);
+    await expectOn('[data-tab="packages"]', 'after the tab changes');
+    await audit(page, name, 'packages');
+
+    await goTo('[data-role="columns-open"]');
+    await press('Enter');
+    await audit(page, name, 'column picker');
+    await press('Space');
+    await press('Space');
+    await press('Escape');
+    await expectOn('[data-role="columns-open"]', 'after the column picker closes');
+
+    steps.push(['Tab stops to the headings', await goTo('.column-title')]);
+    await press('Enter');
+    const sorted = await page.getAttribute('[tabulator-field="c-name"].tabulator-col', 'aria-sort');
+    if (sorted !== 'ascending') fail(`Enter on a heading gives the sort ${sorted}`);
+    await press('ArrowRight');
+    await expectOn('[data-filter-column="name"]', 'after the arrow key moves along the headings');
+    await press('Enter');
+    await audit(page, name, 'column filter');
+    await press('Escape');
+    await expectOn('[data-filter-column="name"]', 'after Escape closes the column filter');
+    const all = await count();
+    const part = await page.evaluate(() => document.querySelector('.tabulator-row [data-role="package-graph"], .tabulator-row .cell-text')?.textContent ?? '');
+    await press('Enter');
+    await page.keyboard.type(part);
+    await goTo('[data-role="filter-apply"]');
+    await press('Enter');
+    await expectOn('[data-filter-column="name"]', 'after the column filter is applied');
+    const kept = await count();
+    steps.push(['rows before and after the filter', [all, kept]]);
+    if (kept >= all || kept < 1) fail(`the column filter left ${kept} of ${all} rows`);
+    await goTo('[data-role="filters-clear"]', 'Shift+Tab');
+    await press('Enter');
+    if ((await focus()).lost) fail('clearing the filters loses the focus');
+
+    await goTo('.tabulator-header button');
+    while (!(await on('.column-title[data-column="spdxId"], .column-title[data-column="id"]'))) await press('ArrowRight');
+    await press('Shift+F10');
+    await audit(page, name, 'column menu');
+    await press('ArrowDown');
+    await press('Enter');
+    await expectOn('[data-role="column-strip"]', 'after a column is hidden');
+    await press('Enter');
+    await expectOn('.column-title[data-column="id"]', 'after a column is shown again');
+
+    await goTo(grid);
+    await press('ArrowDown');
+    await press('ArrowUp');
+    await press('Enter');
+    await press('Tab');
+    if (!(await on(`${row}[aria-selected="true"]`))) fail(`Tab goes from the cells to ${(await focus()).what} and not to the selected row`);
+    await press('Shift+F10');
+    await audit(page, name, 'row menu');
+    await press('ArrowDown');
+    await press('Escape');
+    await expectOn(`${row}[aria-selected="true"]`, 'after the row menu closes');
+    await page.screenshot({ path: `${shotPrefix}-${name}-keyboard-row.png` });
+    steps.push(['Tab stops from the row to the details', await goTo('#side *')]);
+
+    await goTo(grid, 'Shift+Tab');
+    while ((await activeField()) !== 'c-version') await press('ArrowRight');
+    await press('F2');
+    if (!(await page.isVisible('[data-role="view-notice"]'))) fail('F2 in View does not offer Edit');
+    await press('Escape');
+    await expectOn(grid, 'after Escape closes the notice');
+    await press('F2');
+    await expectOn('[data-role="notice-edit"]', 'after F2 in View');
+    await press('Enter');
+    await expectOn(grid, 'after the notice switches to Edit');
+    await press('F2');
+    await expectOn('[data-role="cell-editor"]', 'after F2');
+    await audit(page, name, 'cell editor');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('9.8.7');
+    const scrolled = await reload();
+    await press('Enter');
+    await expectOn(grid, 'after the cell editor closes');
+    const edited = await page.evaluate(() => ({
+      field: document.getElementById('grid-active-cell')?.getAttribute('tabulator-field'),
+      text: document.getElementById('grid-active-cell')?.textContent,
+    }));
+    if (edited.field !== 'c-version' || edited.text !== '9.8.7') fail(`the edited cell is not the active cell: ${JSON.stringify(edited)}`);
+    if ((await reload()) !== scrolled) fail('the edit of a cell scrolls the table');
+
+    const finding = page.locator('[data-role="package-finding"]');
+    if ((await finding.count()) > 0) {
+      const key = await finding.first().evaluate((node) => node.closest('.tabulator-row').dataset.key);
+      const before = () => page.evaluate(() => document.getElementById('grid-active-cell')?.closest('.tabulator-row')?.dataset.key);
+      for (let step = 0; step < 60 && (await before()) !== key; step += 1) await press('ArrowDown');
+      await press('Enter');
+      await goTo('[data-role="package-finding"]');
+      const wanted = await page.evaluate(() => document.activeElement.querySelector('.finding-name').textContent);
+      await press('Enter');
+      await expectOn(`${row}[aria-selected="true"]`, 'after a vulnerability of a package is followed');
+      const landed = await page.evaluate(() => document.activeElement.querySelector('[tabulator-field="c-vulnerability"]')?.textContent);
+      steps.push(['vulnerability followed', landed]);
+      if (landed !== wanted) fail(`the keyboard followed ${wanted} to the row of ${landed}`);
+      await audit(page, name, 'vulnerabilities');
+    }
+
+    await goTo('#inspector [data-key="name"], #inspector [data-key="spdxId"]');
+    await audit(page, name, 'details in Edit');
+    while (!(await on('#inspector textarea[data-key="name"]'))) {
+      if ((await focus()).lost) throw new Error('the details have no name field');
+      await press('Tab');
+      if (!(await on('#side *'))) break;
+    }
+    if (await on('#inspector textarea[data-key="name"]:not([readonly])')) {
+      await page.keyboard.press('End');
+      await page.keyboard.type('-kb');
+      await press('Tab');
+      const next = await focus();
+      if (next.lost || !(await on('#inspector *')) || (await on('[data-key="name"]:is(textarea)'))) fail(`Tab out of a changed field goes to ${next.what}`);
+      const saved = await page.inputValue('#inspector textarea[data-key="name"]');
+      if (!saved.endsWith('-kb')) fail('Tab out of a changed field does not keep the change');
+    }
+  }
+
+  await menuEntry('[data-role="menu-validation"]');
+  await expectOn('#validation h2', 'after the menu opens the validation lists');
+  await audit(page, name, 'validation');
+  if ((await page.locator('#validation li button').count()) > 0) {
+    await goTo('#validation li button');
+    await press('Enter');
+    const after = await focus();
+    const chosen = await page.evaluate(() => document.querySelector('[data-role="side-label"]').textContent);
+    steps.push(['after a validation row', `${after.what}, selected: ${chosen}`]);
+    if (after.lost) fail('following a validation row loses the focus');
+    if (hasTable && !(await page.evaluate(() => {
+      const row = document.querySelector('.tabulator-row[aria-selected="true"]');
+      const box = row?.getBoundingClientRect();
+      return !!row && row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2));
+    }))) fail('following a validation row does not show the row of its element');
+  }
+
+  if (hasGraph) {
+    if (hasTable) {
+      await goTo('[data-role="page-graph"]', 'Shift+Tab');
+      await press('Enter');
+    }
+    await page.waitForSelector('canvas');
+    await settle(page);
+    await goTo('[data-role="search"]', hasTable ? 'Tab' : 'Shift+Tab');
+    const status = () => page.textContent('[data-role="bulk-status"]');
+    await press('Enter');
+    const first = await status();
+    await press('Enter');
+    const second = await status();
+    await press('Shift+Enter');
+    steps.push(['nodes by Enter in the search', [first, second, await status()]]);
+    if (!first || first === second || (await status()) !== first) fail('Enter in the search field does not go from node to node and back');
+    await expectOn('[data-role="search"]', 'after the search goes to a node');
+    await audit(page, name, 'graph');
+    if (await page.locator('[data-role="mode-edit"]').count()) {
+      await goTo('[data-role="mode-edit"]', 'Tab');
+      await press('Enter');
+      await goTo('[data-role="open-relationship"]');
+      await press('Enter');
+      await audit(page, name, 'relationship dialog');
+      await press('Escape');
+      await expectOn('[data-role="open-relationship"]', 'after the relationship dialog closes');
+    }
+    await page.screenshot({ path: `${shotPrefix}-${name}-keyboard-graph.png` });
+  }
+
+  await goTo('[data-role="save-json"]', 'Shift+Tab');
+  const [saved] = await Promise.all([page.waitForEvent('download'), press('Enter')]);
+  steps.push(['saved', saved.suggestedFilename()]);
+  if ((await focus()).lost) fail('the save loses the focus');
+  const pointers = await page.evaluate(() => window.smoke.pointers);
+  if (pointers !== 0) fail(`the run without a pointer had ${pointers} pointer events`);
+  for (const [what, value] of steps) console.log(name, `keyboard, ${what}:`, JSON.stringify(value));
+  for (const message of blind) fail(message);
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -1211,6 +1483,12 @@ for (const view of [
   }));
   console.log(view.name, 'validation:', JSON.stringify(validation));
   if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation pane does not hold one schema list and one model conformance list`);
+  if (mode === 'keyboard') {
+    await audit(page, view.name, 'first page');
+    if (view.name === 'desktop') await keyboard(page, view.name, shotPrefix);
+    await page.close();
+    continue;
+  }
   if (mode === 'jump') {
     await jump(page, view.name, shotPrefix);
     await page.close();

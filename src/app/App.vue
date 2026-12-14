@@ -114,7 +114,7 @@ function setMenu(open: boolean): void {
 }
 
 function runMenu(entry: MenuEntry): void {
-  setMenu(false);
+  closeMenu();
   entry.act();
 }
 
@@ -174,6 +174,11 @@ function onSearch(event: Event): void {
   if (!target || !('value' in target) || typeof target.value !== 'string') return;
   if ('isComposing' in event && event.isComposing === true) return;
   props.bus.search(target.value);
+}
+
+function onSearchEnter(event: KeyboardEvent): void {
+  if (event.isComposing || !(event.target instanceof HTMLInputElement)) return;
+  props.bus.searchNext(event.target.value, event.shiftKey ? -1 : 1);
 }
 
 function onLayout(event: Event): void {
@@ -267,7 +272,7 @@ onMounted(() => {
         <button type="button" class="tool" data-role="page-table" :aria-pressed="page === 'table' ? 'true' : 'false'" @click="props.bus.page('table')" :title="t('pageTable')" :aria-label="t('pageTable')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.table" /></svg><span class="tool-label sr-only" data-label>{{ t('pageTable') }}</span></button>
         <button type="button" class="tool" data-role="page-graph" :aria-pressed="page === 'graph' ? 'true' : 'false'" @click="props.bus.page('graph')" :title="t('pageGraph')" :aria-label="t('pageGraph')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graph" /></svg><span class="tool-label sr-only" data-label>{{ t('pageGraph') }}</span></button>
       </div>
-      <input ref="searchInput" data-role="search" type="search" :placeholder="t('searchDocument')" :aria-label="t('searchDocument')" :title="t('searchDocument')" @input="onSearch" @compositionend="onSearch">
+      <input ref="searchInput" data-role="search" type="search" :placeholder="t('searchDocument')" :aria-label="t('searchDocument')" :title="t('searchDocument')" @input="onSearch" @compositionend="onSearch" @keydown.enter="onSearchEnter">
       <div v-if="!viewOnly" class="view-switch" data-role="modes">
         <button type="button" class="tool" data-role="mode-view" :aria-pressed="mode === 'view' ? 'true' : 'false'" @click="props.bus.mode('view')" :title="t('modeView')" :aria-label="t('modeView')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.view" /></svg><span class="tool-label sr-only" data-label>{{ t('modeView') }}</span></button>
         <button type="button" class="tool" data-role="mode-edit" :aria-pressed="mode === 'edit' ? 'true' : 'false'" @click="props.bus.mode('edit')" :title="t('modeEdit')" :aria-label="t('modeEdit')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.edit" /></svg><span class="tool-label sr-only" data-label>{{ t('modeEdit') }}</span></button>
@@ -311,7 +316,7 @@ onMounted(() => {
       </section>
     </div>
     </div>
-    <div id="workspace">
+    <main id="workspace">
       <section v-if="showsGraph" id="graph-pane" :hidden="page !== 'graph'">
         <div class="graph-toolbar">
           <p data-role="counts">{{ counts }}</p>
@@ -355,7 +360,7 @@ onMounted(() => {
             <Island ref="emptyIsland" class="empty-host" />
             <Island ref="depthIsland" class="depth-host" />
             <Island ref="chooserIsland" class="chooser-host" />
-            <Island ref="graphIsland" id="graph" />
+            <Island ref="graphIsland" id="graph" role="group" tabindex="-1" :aria-label="t('graphLabel')" />
           </div>
         </div>
       </section>
@@ -374,7 +379,7 @@ onMounted(() => {
         <Island ref="inspectorIsland" id="inspector" />
         <Island ref="validationIsland" id="validation" />
       </aside>
-    </div>
+    </main>
     <div v-if="!viewOnly" class="view-notice" data-role="view-notice" :hidden="!offerShown(screen)">
       <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
       <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>

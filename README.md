@@ -59,8 +59,9 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 | Follow relationships | Click a package name to open its graph. The Graph page shows the whole document. |
 | Edit | Switch to **Edit**. Double-click a cell, or use the details panel. Create an element from the palette. Drag from a node to another node to connect them. Elements of the Security profile, such as vulnerabilities, are shown only. |
 | Undo | Press Ctrl+Z to undo and Ctrl+Shift+Z to redo. |
-| Validate | Open **Menu** and choose the validation entry. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. |
+| Validate | Open **Menu** and choose the validation entry. The page checks the SPDX 3.0.1 JSON Schema and the properties that the SPDX 3.0.1 model requires. A failure does not block saving. Click an entry of a list to go to its element. |
 | Save | Press Ctrl+S to save the page with its edits as HTML. **Save JSON-LD** writes the document alone. |
+| Work with the keyboard | The Tab key goes through the header, the tabs, the table, and the details. The arrow keys move between the tabs, between the headings, and between the cells. Enter on a heading sorts, and Shift+F10 opens its menu or the menu of a row. In the cells, Enter selects the row, Tab then goes to its links and buttons, and F2 edits a cell. On the Graph page, Enter in the search field goes from node to node. Escape closes a popup, and the focus goes back to the control that opened it. |
 | Change the language | Open **Menu** and choose English or Japanese. |
 | Read the licenses | Open **Menu** and choose Licenses. The page holds the license text of every library that it bundles. A saved page holds the same text. |
 

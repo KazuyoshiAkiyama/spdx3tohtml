@@ -33,6 +33,7 @@ export interface BuildOnlyLicense {
 
 export const BUILD_ONLY_LICENSES: readonly BuildOnlyLicense[] = [
   { license: 'MPL-2.0', package: 'lightningcss', installedBy: 'vite' },
+  { license: 'MPL-2.0', package: 'axe-core', installedBy: 'scripts/browser/package.json' },
   { license: 'PSF-2.0', package: 'argparse', installedBy: 'js-yaml' },
 ];
 

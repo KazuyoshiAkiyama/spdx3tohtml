@@ -3,12 +3,9 @@ import { readFileSync } from 'node:fs';
 const LOCKFILES = ['package-lock.json', 'scripts/browser/package-lock.json'];
 
 const section = readFileSync('THIRD-PARTY.md', 'utf8').split('\n## Licenses of the dependencies\n')[1]?.split('\n## ')[0] ?? '';
-const accepted = new Map([...section.matchAll(/^- ([\w.+-]+)(?:: `([^`]+)`)?/gm)].map(([, license, only]) => [license, only]));
-const accepts = (license, name) => {
-  const only = accepted.get(license);
-  return accepted.has(license) && (only === undefined || name === only || name.startsWith(`${only}-`));
-};
-if (accepted.size === 0) {
+const accepted = [...section.matchAll(/^- ([\w.+-]+)(?:: `([^`]+)`)?/gm)].map(([, license, only]) => ({ license, only }));
+const accepts = (license, name) => accepted.some((entry) => entry.license === license && (entry.only === undefined || name === entry.only || name.startsWith(`${entry.only}-`)));
+if (accepted.length === 0) {
   console.error('THIRD-PARTY.md lists no license under "Licenses of the dependencies"');
   process.exit(1);
 }
@@ -28,4 +25,4 @@ if (problems.size > 0) {
   console.error(`These dependencies have a license that THIRD-PARTY.md does not list for them:\n${[...problems].join('\n')}\nReplace the dependency, or ask the owner to accept the license in src/notice/declared.ts and run npm run generate-third-party.`);
   process.exit(1);
 }
-console.log(`${checked} dependencies have a license that THIRD-PARTY.md lists: ${[...accepted.keys()].join(', ')}`);
+console.log(`${checked} dependencies have a license that THIRD-PARTY.md lists: ${[...new Set(accepted.map(({ license }) => license))].join(', ')}`);

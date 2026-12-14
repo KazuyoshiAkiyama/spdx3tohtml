@@ -49,6 +49,7 @@ export function buildLicenseDialog(owner: Document, lang: () => Lang, notices: N
   dialog.dataset['role'] = 'license-dialog';
   const body = owner.createElement('div');
   body.className = 'license-body';
+  body.tabIndex = 0;
   const { product } = notices;
   body.append(
     section('tool', 'licensesTool', line('licensesProduct', { name: product.name, version: product.version, license: product.license }), pre(product.text)),

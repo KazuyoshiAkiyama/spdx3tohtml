@@ -79,7 +79,9 @@ Handles: `[data-role="tab"][data-tab=packages|vulnerabilities|files|licenses|rel
 - A reload of the rows resets the range to the first cell: a sort, a filter, a search, an edit commit, a tab switch, and `redraw`. Copy before such an action.
 - The range and the inspector row are separate. A press on a cell does both, but a keyboard move of the range does not change the inspector, and Enter on the grid shows the first row of the range.
 - With the focus in the grid, Ctrl+C copies the range. With the focus outside the grid, it copies a range of two cells or more, unless a text is selected elsewhere or the focus is in a field or a dialog. It never copies the range on the Graph page. Read the clipboard by pasting into a textarea.
-- Tab from the grid puts the focus on the row that the inspector shows, and scrolls to that row first when the grid does not render it.
+- Tab from the cells puts the focus on the row that the inspector shows, and scrolls to that row first when the grid does not render it. Without such a row it goes to the row of the active cell. The next Tab goes to the links and buttons of that row, and then out of the table. The other rows are no Tab stops.
+- The element with `role="grid"` is `.tabulator-tableholder`, and its `aria-activedescendant` names the active cell. Tabulator gives the role to the box around it, and the page moves it.
+- `node scripts/browser-smoke.mjs <page> <prefix> keyboard` does every task without a pointer and runs axe-core in each state.
 - In a browser the grid is Tabulator with virtual rows, so the DOM holds only the rows near the viewport. Count rows from `.tab-count` or `[data-role="table-shown"]`, not from `.tabulator-row`.
 - The Node tests render the same rows as a plain HTML table, because their DOM has no layout. A selector that works there can miss in the browser.
 - A dataset package is in the Other tab, not in Packages.
@@ -97,4 +99,4 @@ Handles: `[data-role="tab"][data-tab=packages|vulnerabilities|files|licenses|rel
 - The first of two quick clicks selects the row, and Tabulator may draw the row again. Use the `dblclick` of Playwright on the cell, not two clicks.
 - The value list of a filter shows the first 300 values. The text narrows it.
 - Filters are kept for each tab and are not part of Undo. A scope is part of Undo.
-- A press outside the filter popup closes it without moving the focus back to the funnel. `docs/decisions.tsv` holds this as an open row.
+- A press outside a popup closes it. The focus goes back to the control that opened it, unless the press lands on another control.
