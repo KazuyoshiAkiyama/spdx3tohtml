@@ -84,6 +84,8 @@ The files of the live demo are under [examples/](examples/).
 
 ## Develop
 
+[CONTRIBUTING.md](CONTRIBUTING.md) holds the working method, the compatibility policy, and the procedures for a theme, an SPDX profile, and a corpus entry.
+
 ```sh
 npm ci
 npm test                         # builds, then runs the tests

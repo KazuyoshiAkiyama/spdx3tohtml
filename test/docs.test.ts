@@ -15,7 +15,9 @@ function filesUnder(dir: string, extension: string): string[] {
     .sort();
 }
 
-const USER_DOCS = ['README.md', 'THIRD-PARTY.md', ...filesUnder('docs', '.md')];
+const CONTRIBUTING = 'CONTRIBUTING.md';
+const ROADMAP = 'docs/roadmap-v1.md';
+const USER_DOCS = ['README.md', CONTRIBUTING, 'THIRD-PARTY.md', ...filesUnder('docs', '.md')];
 const VERIFY_SKILL = '.claude/skills/verify';
 const VERIFY_DOCS = filesUnder(VERIFY_SKILL, '.md');
 const FEATURES = join(VERIFY_SKILL, 'features');
@@ -25,6 +27,17 @@ const FEATURE_SECTIONS = [/^Sub-features$/, /^How to get to it \(user POV\)$/, /
 
 function matches(text: string, pattern: RegExp): string[] {
   return [...text.matchAll(pattern)].map((match) => match[1] ?? '');
+}
+
+function section(doc: string, heading: string): string {
+  const [, text] = read(doc).split(`\n## ${heading}\n`);
+  assert.ok(text, `${doc} has no section ${heading}`);
+  return text.split('\n## ')[0] ?? '';
+}
+
+function anchors(doc: string): string[] {
+  return matches(read(doc).replace(/^```[\s\S]*?^```/gm, ''), /^#+ (.+)$/gm)
+    .map((heading) => heading.replace(/\]\([^)]*\)/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replaceAll(' ', '-'));
 }
 
 function sourceText(): string {
@@ -40,6 +53,14 @@ describe('documents', () => {
       matches(read(doc), /\]\((?!https?:|#|mailto:)([^)#\s]+)[^)]*\)/g)
         .filter((target) => !existsSync(repoPath(join(dirname(doc), target))))
         .map((target) => `${doc} -> ${target}`));
+    assert.deepEqual(broken, [], 'fix or remove each link');
+  });
+
+  it('link only to headings that exist', () => {
+    const broken = [...USER_DOCS, ...VERIFY_DOCS].flatMap((doc) =>
+      [...read(doc).matchAll(/\]\((?!https?:)([^)#\s]*)#([^)\s]+)\)/g)]
+        .filter(([, target, anchor]) => !anchors(target ? join(dirname(doc), target) : doc).includes(anchor ?? ''))
+        .map(([, target, anchor]) => `${doc} -> ${target}#${anchor}`));
     assert.deepEqual(broken, [], 'fix or remove each link');
   });
 
@@ -60,9 +81,49 @@ describe('documents', () => {
   });
 });
 
+describe('CONTRIBUTING.md', () => {
+  it('has a link in the README', () => {
+    assert.match(read('README.md'), /\]\(CONTRIBUTING\.md\)/);
+  });
+
+  it('names only npm scripts that exist', () => {
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    const named = matches(read(CONTRIBUTING), /npm run ([a-z-]+)/g);
+    assert.ok(named.length > 0);
+    assert.deepEqual(named.filter((name) => scripts[name] === undefined), []);
+  });
+
+  it('names a command or a test in the proof of every procedure', () => {
+    for (const heading of matches(read(CONTRIBUTING), /^## (.+)$/gm).filter((name) => name !== 'Not doing')) {
+      assert.match(section(CONTRIBUTING, heading), /^\*\*Proof\.\*\* .*`(npm |node |test\/)/m, heading);
+    }
+  });
+
+  it('repeats the policy and the Not doing list of the roadmap without a difference', () => {
+    const promise = section(ROADMAP, 'The compatibility promise of 1.0');
+    const policy = section(CONTRIBUTING, 'Compatibility');
+    const deprecation = /^\*\*Deprecation\.\*\* .+$/m.exec(promise)?.[0];
+    assert.ok(deprecation && policy.includes(deprecation), `repeat the deprecation paragraph of ${ROADMAP}`);
+    const promised = matches(promise.split('| Not promised |')[0] ?? '', /^\| ([^|]+) \|/gm).filter((item) => !/^(Promised|---)$/.test(item));
+    assert.ok(promised.length > 0);
+    assert.deepEqual(promised.filter((item) => !policy.toLowerCase().includes(item.toLowerCase())), [], 'name each promised item');
+    const table = (doc: string): string[] => section(doc, 'Not doing').split('\n').filter((line) => line.startsWith('|'));
+    assert.deepEqual(table(CONTRIBUTING), table(ROADMAP));
+  });
+});
+
+describe('docs/decisions.tsv', () => {
+  it('has a UTC time, an area, a decision, a reason, evidence, and a result in every row', () => {
+    const [header, ...rows] = read('docs/decisions.tsv').trimEnd().split('\n');
+    assert.equal(header, 'ts\tphase\tdecision\twhy\tevidence\tresult');
+    const wrong = rows.filter((row) => !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ(\t[^\t]+){4}\t(decided|open|closed)$/.test(row));
+    assert.deepEqual(wrong, []);
+  });
+});
+
 describe('verify skill', () => {
-  it('names only paths of the repository that exist', () => {
-    const missing = VERIFY_DOCS.flatMap((doc) =>
+  it('and CONTRIBUTING.md name only paths of the repository that exist', () => {
+    const missing = [CONTRIBUTING, ...VERIFY_DOCS].flatMap((doc) =>
       matches(read(doc), /`((?:src|test|scripts|docs|fixtures|examples|schema)\/[\w./-]+)`/g)
         .filter((path) => !existsSync(repoPath(path)))
         .map((path) => `${doc} names ${path}`));
