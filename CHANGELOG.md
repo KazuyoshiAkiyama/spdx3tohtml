@@ -28,7 +28,7 @@ A package names its vulnerabilities, a validation issue leads to its element, an
 
 ### Checks
 
-- CI does every task of the page without a pointer. It fails on a serious or critical violation that axe-core finds.
+- CI does the tasks of the header, the menu, the tables, the details panel, the dialogs, and the validation lists without a pointer. It fails on a serious or critical violation that axe-core finds.
 
 ## 0.7.0 - 2026-12-14
 
