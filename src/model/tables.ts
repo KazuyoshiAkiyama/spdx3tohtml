@@ -7,8 +7,9 @@ import { individualLabel, nodeLabel } from './presentation.ts';
 import { propertyCell, propertyCellKind } from './property-cells.ts';
 import { objectMatches, type Filter } from './query.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
+import { NO_VEX, vexFacts, type Finding, type VexFacts, type VexStatement, type VexStatus } from './vex.ts';
 
-export const TAB_IDS = ['packages', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
+export const TAB_IDS = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
 
 export type TabId = (typeof TAB_IDS)[number];
 
@@ -32,10 +33,11 @@ export type Cell =
   | { kind: 'number'; value: number; source?: CellSource }
   | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
   | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
-  | { kind: 'jump'; text: string; identifier?: true };
+  | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
+  | { kind: 'jump'; text: string; identifier?: true; target?: number | null };
 
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
-  return cell === undefined || cell.kind === 'jump' ? undefined : cell.source;
+  return cell === undefined || cell.kind === 'jump' || cell.kind === 'statuses' ? undefined : cell.source;
 }
 
 export type CellKind = Cell['kind'];
@@ -47,7 +49,8 @@ export type KnownColumnId =
   | 'text' | 'usedBy'
   | 'from' | 'relationshipType' | 'to' | 'scope' | 'class' | 'comment'
   | 'type' | 'profile' | 'summary'
-  | 'homePage';
+  | 'homePage'
+  | 'vex' | 'vulnerability' | 'status' | 'conflict' | 'product' | 'justification' | 'details' | 'assessments' | 'source';
 
 export type PropertyColumnId = `property:${string}`;
 
@@ -126,10 +129,14 @@ export const COLUMN_PROPERTY: Readonly<Partial<Record<KnownColumnId, string>>> =
 
 export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<KnownColumnId, CellKind>>>>> = {
   packages: {
-    name: 'jump', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
+    name: 'jump', vex: 'statuses', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
     download: 'text', hashes: 'overflow', homePage: 'text', concluded: 'chips', declared: 'chips',
     copyright: 'text', purl: 'text', cpe: 'text', notice: 'overflow', purpose: 'text',
     files: 'number', dependencyCount: 'number', dependencies: 'chips',
+  },
+  vulnerabilities: {
+    vulnerability: 'text', status: 'statuses', conflict: 'overflow', product: 'jump', justification: 'text',
+    details: 'overflow', assessments: 'overflow', source: 'text', id: 'text',
   },
   files: {
     name: 'jump', kind: 'text', purpose: 'text', package: 'chips', fromFile: 'chips', contentType: 'text',
@@ -146,7 +153,7 @@ export function visibleColumns(columns: readonly Column[], hidden: ReadonlySet<C
 
 export interface Row {
   key: string;
-  index: number;
+  index: number | null;
   cells: Readonly<Partial<Record<ColumnId, Cell>>>;
   marked: boolean;
 }
@@ -164,7 +171,7 @@ export interface TableFacts {
 }
 
 const factsByRoot = new WeakMap<JsonObject, TableFacts>();
-const rowsByRoot = new WeakMap<JsonObject, Map<string, readonly Row[]>>();
+const rowsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], Map<string, readonly Row[]>>>();
 
 export function tableFacts(doc: SpdxDocument): TableFacts {
   const known = factsByRoot.get(doc.root);
@@ -178,6 +185,7 @@ export function tabOfClass(type: string): GridTab {
   if (isKindOf(type, 'Relationship')) return 'relationships';
   if (isKindOf(type, 'software_Package')) return isKindOf(type, 'dataset_DatasetPackage') ? 'other' : 'packages';
   if (isKindOf(type, 'software_File') || isKindOf(type, 'software_Snippet')) return 'files';
+  if (isKindOf(type, 'security_Vulnerability')) return 'vulnerabilities';
   const profile = classAssignment(type)?.profile;
   if (profile === 'simplelicensing' || profile === 'expandedlicensing') return 'licenses';
   return 'other';
@@ -232,7 +240,7 @@ function resolved(index: DocumentIndex, ids: readonly string[]): number[] {
 function deriveFacts(index: DocumentIndex): TableFacts {
   const graph = index.graph;
   const tabOf: TabId[] = [];
-  const counts: Record<TabId, number> = { packages: 0, files: 0, licenses: 0, relationships: 0, document: 0, other: 0 };
+  const counts: Record<TabId, number> = { packages: 0, vulnerabilities: 0, files: 0, licenses: 0, relationships: 0, document: 0, other: 0 };
   let documentAt: number | null = null;
   graph.forEach((obj, at) => {
     const tab = tabFor(obj, documentAt === null);
@@ -377,28 +385,30 @@ export function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<num
 
 export type PropertyKeys = Readonly<Record<GridTab, readonly string[]>>;
 
-const NO_KEYS: PropertyKeys = { packages: [], files: [], licenses: [], relationships: [], other: [] };
+const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
 
 export function layoutPropertyKeys(layout: TableLayout): PropertyKeys {
   const keysOf = (tab: GridTab): readonly string[] => propertyKeys(layout[tab].columns);
-  return { packages: keysOf('packages'), files: keysOf('files'), licenses: keysOf('licenses'), relationships: keysOf('relationships'), other: keysOf('other') };
+  return { packages: keysOf('packages'), vulnerabilities: keysOf('vulnerabilities'), files: keysOf('files'), licenses: keysOf('licenses'), relationships: keysOf('relationships'), other: keysOf('other') };
 }
 
-export function tabCounts(doc: SpdxDocument, scope: number | null, keys: PropertyKeys = NO_KEYS): Readonly<Record<TabId, number>> {
-  const counts = tableFacts(doc).counts;
+export function tabCounts(doc: SpdxDocument, scope: number | null, keys: PropertyKeys = NO_KEYS, vex: readonly VexStatement[] = NO_VEX): Readonly<Record<TabId, number>> {
+  const counts = { ...tableFacts(doc).counts, vulnerabilities: tabRows(doc, 'vulnerabilities', scope, keys.vulnerabilities, vex).length };
   if (scope === null) return counts;
   return { ...counts, files: tabRows(doc, 'files', scope, keys.files).length, relationships: tabRows(doc, 'relationships', scope, keys.relationships).length };
 }
 
-export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[] = []): readonly Row[] {
-  const cache = rowsByRoot.get(doc.root) ?? new Map<string, readonly Row[]>();
-  rowsByRoot.set(doc.root, cache);
+export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[] = [], vex: readonly VexStatement[] = NO_VEX): readonly Row[] {
+  const byVex = rowsByRoot.get(doc.root) ?? new WeakMap<readonly VexStatement[], Map<string, readonly Row[]>>();
+  rowsByRoot.set(doc.root, byVex);
+  const cache = byVex.get(vex) ?? new Map<string, readonly Row[]>();
+  byVex.set(vex, cache);
   const scoped = tab === 'other' ? null : scope;
   const wanted = [...new Set(keys)].sort();
   const key = `${tab}\u0000${scoped ?? ''}\u0000${wanted.join('\u0000')}`;
   const known = cache.get(key);
   if (known) return known;
-  const built = buildRows(doc, tab, scoped, wanted);
+  const built = buildRows(doc, tab, scoped, wanted, vex);
   cache.set(key, built);
   return built;
 }
@@ -408,11 +418,12 @@ function propertyCells(index: DocumentIndex, tab: GridTab, obj: JsonObject, at: 
   return Object.fromEntries(keys.map((key) => [propertyColumnId(key), propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(index, ids, source))]));
 }
 
-function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[]): Row[] {
+function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
   const rows: Row[] = [];
+  if (tab === 'vulnerabilities') return vulnerabilityRows(doc, index, facts, within, keys, vex);
   if (tab === 'relationships') {
     for (const at of index.relationships) {
       const obj = index.graph[at];
@@ -420,26 +431,27 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
     }
     return rows;
   }
+  const badges = tab === 'packages' ? vexFacts(doc, vex).badges : NO_BADGES;
   facts.tabOf.forEach((held, at) => {
     const obj = index.graph[at];
     if (held !== tab || !obj) return;
     if (tab === 'files' && within !== null && !within.has(at)) return;
-    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, index, facts, obj, at), ...propertyCells(index, tab, obj, at, keys) }, marked: at === scope });
+    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, index, facts, obj, at, badges), ...propertyCells(index, tab, obj, at, keys) }, marked: at === scope });
   });
   if (tab === 'other') {
     const order = new Intl.Collator('en');
-    const rank = (row: Row): number => profileRank(index.graph[row.index]);
+    const rank = (row: Row): number => profileRank(index.graph[row.index ?? -1]);
     rows.sort((left, right) => rank(left) - rank(right)
       || order.compare(cellText(left.cells.type), cellText(right.cells.type))
-      || left.index - right.index);
+      || (left.index ?? 0) - (right.index ?? 0));
   }
   return rows;
 }
 
-function cellsFor(tab: Exclude<GridTab, 'relationships'>, index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
+function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, badges: VexFacts['badges']): Row['cells'] {
   switch (tab) {
     case 'packages':
-      return packageCells(index, facts, obj, at);
+      return packageCells(index, facts, obj, at, badges);
     case 'files':
       return fileCells(index, facts, obj, at);
     case 'licenses':
@@ -573,7 +585,9 @@ function identifiers(obj: JsonObject, types: readonly string[]): string[] {
   return found;
 }
 
-function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
+const NO_BADGES: VexFacts['badges'] = new Map();
+
+function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, badges: VexFacts['badges']): Row['cells'] {
   const own = facts.contents.get(at) ?? [];
   const notices = new Set<string>();
   for (const holder of [obj, ...own.map((member) => index.graph[member])]) {
@@ -585,6 +599,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
   const purl = new Set([...strings(obj['software_packageUrl']), ...identifiers(obj, ['packageUrl'])]);
   return {
     name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
+    vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },
     id: identifier(obj, at),
     type: text(primaryType(obj)),
     version: property(obj, at, 'software_packageVersion'),
@@ -663,6 +678,58 @@ function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, wit
   return rows;
 }
 
+const SPDX_SOURCE = 'SPDX';
+
+function withoutSource(cell: Cell): Cell {
+  if (cell.kind === 'jump' || cell.kind === 'statuses') return cell;
+  const { source: _source, ...rest } = cell;
+  return rest;
+}
+
+function productCell(index: DocumentIndex, facts: TableFacts, product: Finding['product']): Cell {
+  if (product === null) return text('');
+  if (product.kind === 'unmatched') return { kind: 'jump', text: product.label, target: null };
+  if (product.kind === 'outside') return { kind: 'text', text: product.id, identifier: true };
+  const obj = index.graph[product.index];
+  if (!obj) return text('');
+  const shown = labelOf(obj, displayName(obj));
+  return SCOPE_TABS.has(facts.tabOf[product.index] ?? 'other') ? { kind: 'jump', ...shown, target: product.index } : { kind: 'text', ...shown };
+}
+
+function listCell(values: readonly string[], first = values[0] ?? ''): Cell {
+  return { kind: 'overflow', first, values };
+}
+
+function vulnerabilityRows(doc: SpdxDocument, index: DocumentIndex, facts: TableFacts, within: ReadonlySet<number> | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
+  const rows: Row[] = [];
+  for (const finding of vexFacts(doc, vex).findings) {
+    const { product, element } = finding;
+    if (within !== null && !(product?.kind === 'element' && within.has(product.index))) continue;
+    const obj = element === null ? undefined : index.graph[element];
+    const last = finding.claims.at(-1);
+    const overridden = finding.claims.filter((claim) => claim.status !== last?.status).map((claim) => `${claim.status} · ${claim.source ?? SPDX_SOURCE}`);
+    const own = Object.fromEntries(Object.entries(propertyCells(index, 'vulnerabilities', obj ?? {}, element ?? -1, keys)).map(([id, cell]) => [id, cell && withoutSource(cell)]));
+    rows.push({
+      key: finding.key,
+      index: element,
+      cells: {
+        ...own,
+        vulnerability: text(finding.vulnerability),
+        status: { kind: 'statuses', statuses: last ? [{ status: last.status }] : [] },
+        conflict: listCell(overridden, overridden.length === 0 ? '' : `⚠ ${overridden[0]}`),
+        product: productCell(index, facts, product),
+        justification: text(last?.justification ?? ''),
+        details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
+        assessments: listCell(finding.assessments),
+        source: text(last ? last.source ?? SPDX_SOURCE : ''),
+        id: { kind: 'text', text: (obj && elementId(obj)) ?? '', identifier: true },
+      },
+      marked: false,
+    });
+  }
+  return rows;
+}
+
 const PROFILE_ORDER: readonly string[] = MAJOR_PROFILES;
 
 function profileRank(obj: JsonObject | undefined): number {
@@ -690,6 +757,8 @@ export function cellText(cell: Cell | undefined): string {
       return cell.chips.map((chip) => chip.label).join(', ');
     case 'overflow':
       return cell.values.join('\n');
+    case 'statuses':
+      return cell.statuses.map(({ status, count }) => (count === undefined ? status : `${status} ${count}`)).join(', ');
     default: {
       const exhaustive: never = cell;
       return exhaustive;
@@ -716,9 +785,9 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
   if (needle !== '' || filter.type !== '') {
     const typed = { query: '', type: filter.type };
     kept = rows.filter((row) => {
-      const obj = graph[row.index];
-      if (!obj || !objectMatches(obj, typed)) return false;
-      if (needle === '' || objectMatches(obj, { query: needle, type: '' })) return true;
+      const obj = row.index === null ? undefined : graph[row.index];
+      if (obj ? !objectMatches(obj, typed) : filter.type !== '') return false;
+      if (needle === '' || (obj && objectMatches(obj, { query: needle, type: '' }))) return true;
       return Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle));
     });
   }
@@ -764,6 +833,7 @@ export function filterValues(cell: Cell | undefined): readonly string[] {
     const labels = cell.unowned ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
     return labels.length > 0 ? labels : [''];
   }
+  if (cell?.kind === 'statuses') return cell.statuses.length > 0 ? cell.statuses.map(({ status }) => status) : [''];
   return [cellText(cell)];
 }
 

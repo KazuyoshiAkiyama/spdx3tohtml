@@ -14,6 +14,7 @@ import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
+import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
@@ -95,6 +96,7 @@ export interface PageParts {
   edit?: boolean;
   view?: 'table' | 'graph';
   columns?: string;
+  vex?: string;
 }
 
 export interface MountOptions {
@@ -105,6 +107,7 @@ export interface MountOptions {
   mode?: InteractionMode;
   page?: PageName;
   layout?: TableLayout;
+  vex?: readonly VexStatement[];
   confirm?: (message: string) => boolean;
   host?: Partial<SaveHost>;
   now?: () => Date;
@@ -126,6 +129,7 @@ export function mount(options: MountOptions): Mounted {
   activeApp = null;
   const tableLayout = options.layout ?? DEFAULT_LAYOUT;
   const propertyKeysOf = layoutPropertyKeys(tableLayout);
+  const vex = options.vex ?? NO_VEX;
   const state: PageState = {
     doc: options.document,
     selected: null,
@@ -358,7 +362,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function rowsOf(tab: GridTab, scope: number | null): readonly Row[] {
-    return tabRows(state.doc, tab, scope, propertyKeysOf[tab]);
+    return tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
   }
 
   function showInTable(): void {
@@ -497,6 +501,7 @@ export function mount(options: MountOptions): Mounted {
       ...(options.parts.edit === false ? { edit: false } : {}),
       ...(options.parts.view ? { view: options.parts.view } : {}),
       ...(options.parts.columns === undefined ? {} : { columns: options.parts.columns }),
+      ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
     });
   }
 
@@ -548,7 +553,7 @@ export function mount(options: MountOptions): Mounted {
       lang: state.lang,
       tab: screen.tab,
       editor: (source: CellSource) => cellEditor(held, source),
-      counts: tabCounts(state.doc, scope, propertyKeysOf),
+      counts: tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,

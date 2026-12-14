@@ -1411,7 +1411,7 @@ header > .tool[data-role="header-collapse"] {
   cursor: pointer;
 }
 
-.cell-text, .cell-chips, .cell-overflow, .cell-jump {
+.cell-text, .cell-chips, .cell-overflow, .cell-jump, .cell-statuses {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1506,6 +1506,33 @@ button.chip { cursor: pointer; }
 button.chip:hover { border-color: var(--accent); }
 
 .chip-text { border-style: dashed; }
+
+.cell-statuses { white-space: normal; }
+
+.vex-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.vex-badge[data-status="affected"] { background: var(--level-required); }
+
+.vex-badge[data-status="under_investigation"] { background: var(--level-recommended); }
+
+.vex-badge[data-status="fixed"] { background: var(--level-optional); }
+
+.mark-unmatched {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.9em;
+}
 
 .cell-overflow button, .cell-jump button {
   max-width: 100%;

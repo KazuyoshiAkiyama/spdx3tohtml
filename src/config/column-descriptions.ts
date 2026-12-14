@@ -34,6 +34,15 @@ export const COLUMN_DESCRIPTION = {
   profile: 'The profile that the class belongs to, such as Core or Software, or Extension for a class outside the profiles.',
   summary: 'The first of summary, statement, description, and comment that the element has.',
   homePage: 'The home page of the package.',
+  vex: 'The statuses that the VEX statements give the package, most severe first, each with its number of vulnerabilities. Each vulnerability of the package counts under the status of its last claim.',
+  vulnerability: 'The name of the vulnerability, or its CVE identifier, or its identifier when it has neither. A vulnerability that only an OpenVEX file names has the name of the statement.',
+  status: 'The status of the last claim about the vulnerability and the package: affected, under_investigation, fixed, or not_affected. It is blank when nothing claims a status.',
+  conflict: 'The earlier claims that the last claim overrides, each as a status and its source, the first one marked with a warning sign. It is blank when every claim has the same status.',
+  product: 'The package that the claims are about. The name of a package opens its graph. An OpenVEX product that matches no package is marked as unmatched.',
+  justification: 'The justification of the last claim.',
+  details: 'The notes of the last claim: its status notes, its impact statement, and its action statement.',
+  assessments: 'The CVSS, EPSS, SSVC, and exploit catalog assessments of the vulnerability for the package, one for each relationship.',
+  source: 'The source of the last claim: SPDX for the document, or the name of the OpenVEX file.',
 } as const satisfies Record<KnownColumnId, string>;
 
 const FROM_RELATIONSHIPS: ReadonlySet<KnownColumnId> = new Set<KnownColumnId>(['declared', 'concluded']);
@@ -48,6 +57,7 @@ export function columnDescription(id: KnownColumnId): string {
 
 export const PROPERTY_EXAMPLE: Readonly<Record<GridTab, { name: string; settings: string }>> = {
   packages: { name: 'builtTime', settings: '{level: optional, width: 180}' },
+  vulnerabilities: { name: 'publishedTime', settings: '{width: 180}' },
   files: { name: 'lineRange', settings: '{width: 200}' },
   licenses: { name: 'isOsiApproved', settings: '{width: 140}' },
   relationships: { name: 'completeness', settings: '{width: 150}' },

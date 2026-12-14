@@ -13,13 +13,18 @@ type Frozen = readonly [id: string, kind: string, level: string | undefined, wid
 
 const FROZEN: Readonly<Record<GridTab, readonly Frozen[]>> = {
   packages: [
-    ['name', 'jump', 'required', 200], ['id', 'text', 'required', 260], ['type', 'text', 'optional', 220],
+    ['name', 'jump', 'required', 200], ['vex', 'statuses', undefined, 200], ['id', 'text', 'required', 260], ['type', 'text', 'optional', 220],
     ['version', 'text', 'required', 210], ['supplier', 'chips', 'required', undefined], ['originator', 'chips', 'recommended', undefined],
     ['download', 'text', 'recommended', 260], ['hashes', 'overflow', 'recommended', 190], ['homePage', 'text', 'recommended', 240],
     ['concluded', 'chips', 'required', 200], ['declared', 'chips', 'required', 200], ['copyright', 'text', 'required', 260],
     ['purl', 'text', 'recommended', 240], ['cpe', 'text', undefined, 240], ['notice', 'overflow', undefined, 260],
     ['purpose', 'text', 'optional', 210], ['files', 'number', undefined, 72], ['dependencyCount', 'number', undefined, 110],
     ['dependencies', 'chips', undefined, 260],
+  ],
+  vulnerabilities: [
+    ['vulnerability', 'text', undefined, 180], ['status', 'statuses', undefined, 180], ['conflict', 'overflow', undefined, 200],
+    ['product', 'jump', undefined, 240], ['justification', 'text', undefined, 220], ['details', 'overflow', undefined, 260],
+    ['assessments', 'overflow', undefined, 260], ['source', 'text', undefined, 170], ['id', 'text', undefined, 260],
   ],
   files: [
     ['name', 'jump', 'required', 200], ['kind', 'text', undefined, 90], ['purpose', 'text', 'optional', 210],
@@ -127,7 +132,7 @@ describe('column names of a configuration file', () => {
     assert.equal(COLUMN_NAMES.relationships.get('type'), 'class');
     assert.equal(COLUMN_NAMES.packages.get('type'), 'type');
     for (const internal of ['version', 'id', 'class', 'purl', 'download']) {
-      assert.throws(() => resolveLayout({ version: 1, tables: { packages: { columns: { [internal]: {} } } } }), (error: unknown) => error instanceof ConfigError && /tables\.packages\.columns\.[a-z]+: unknown column\. Known columns: name, spdxId/.test(error.message), internal);
+      assert.throws(() => resolveLayout({ version: 1, tables: { packages: { columns: { [internal]: {} } } } }), (error: unknown) => error instanceof ConfigError && /tables\.packages\.columns\.[a-z]+: unknown column\. Known columns: name, vex, spdxId/.test(error.message), internal);
     }
   });
 });

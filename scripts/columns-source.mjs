@@ -5,7 +5,7 @@ import { COLUMN_CONFIG_SCHEMA, COLUMN_WIDTH_RULES } from '../src/config/schema.t
 
 const LINE_WIDTH = 78;
 const SETTING_KEYS = ['level', 'width', 'minWidth', 'maxWidth', 'align', 'help', 'monospace', 'wrap'];
-const TABLES = ['packages', 'files', 'licenses', 'relationships', 'other'];
+const TABLES = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'other'];
 
 export function renderDefaultConfig(yamlText) {
   const config = load(yamlText, { schema: CORE_SCHEMA });

@@ -9,7 +9,7 @@
 - The order of the columns is the order on the page. A column that the file does not list is not shown.
 - The file never merges with the default inside a table.
 
-This file changes only the packages table. Files, licenses, relationships, and other keep the default.
+This file changes only the packages table. Vulnerabilities, files, licenses, relationships, and other keep the default.
 
 ```yaml
 version: 1
@@ -85,7 +85,7 @@ tables:
 ```
 
 ```text
-Config tables.packages.columns.builtDate: unknown column. Did you mean builtTime? Known columns: name, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, primaryPurpose, files, dependencyCount, dependencies. Any SPDX 3.0.1 property of the elements in this table is also accepted
+Config tables.packages.columns.builtDate: unknown column. Did you mean builtTime? Known columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, primaryPurpose, files, dependencyCount, dependencies. Any SPDX 3.0.1 property of the elements in this table is also accepted
 ```
 
 A property that no element of the table can carry. The message names the tables that can:
@@ -100,7 +100,7 @@ tables:
 ```
 
 ```text
-Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can carry it. Tables that can: licenses. Known columns: name, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, primaryPurpose, files, dependencyCount, dependencies. Any SPDX 3.0.1 property of the elements in this table is also accepted
+Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can carry it. Tables that can: licenses. Known columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, primaryPurpose, files, dependencyCount, dependencies. Any SPDX 3.0.1 property of the elements in this table is also accepted
 ```
 
 A prefixed name where the bare name works:

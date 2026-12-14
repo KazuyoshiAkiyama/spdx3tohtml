@@ -92,7 +92,7 @@ describe('tabs', () => {
   });
 
   it('counts the rows of each tab, one for each pair of a from and a to', () => {
-    assert.deepEqual(tabCounts(doc, null), { packages: 3, files: 5, licenses: 3, relationships: 9, document: 1, other: 5 });
+    assert.deepEqual(tabCounts(doc, null), { packages: 3, vulnerabilities: 0, files: 5, licenses: 3, relationships: 9, document: 1, other: 5 });
     for (const id of TAB_IDS) {
       if (id !== 'document') assert.equal(tabRows(doc, id, null).length, facts.counts[id], id);
     }
@@ -341,7 +341,7 @@ describe('package scope', () => {
     assert.deepEqual(tabRows(doc, 'files', library).map((row) => cellText(row.cells.name)), ['lib.c', 'snippet']);
     assert.deepEqual(tabRows(doc, 'files', firmware).map((row) => cellText(row.cells.name)), ['boot.bin']);
     assert.deepEqual(tabRows(doc, 'relationships', library).map((row) => cellText(row.cells.id)), ['urn:r1', 'urn:r2', 'urn:r3', 'urn:r4', 'urn:r6']);
-    assert.deepEqual(tabCounts(doc, library), { packages: 3, files: 2, licenses: 3, relationships: 5, document: 1, other: 5 });
+    assert.deepEqual(tabCounts(doc, library), { packages: 3, vulnerabilities: 0, files: 2, licenses: 3, relationships: 5, document: 1, other: 5 });
     assert.deepEqual(tabRows(doc, 'packages', library).filter((row) => row.marked).map((row) => cellText(row.cells.name)), ['library']);
     assert.deepEqual(tabRows(doc, 'licenses', library), tabRows(doc, 'licenses', null));
   });
@@ -480,9 +480,9 @@ describe('columns in the manner of a spreadsheet', () => {
   const ids = (tab: GridTab): string[] => DEFAULT_LAYOUT[tab].columns.map((column) => column.id);
   const level = (tab: GridTab, wanted: string): string[] => DEFAULT_LAYOUT[tab].columns.filter((column) => column.level === wanted).map((column) => column.id);
 
-  it('orders the Packages tab as SPDX 2.3 orders the fields of a package, with the derived columns last', () => {
+  it('orders the Packages tab as SPDX 2.3 orders the fields of a package, with the derived columns last, apart from the VEX column after the name', () => {
     assert.deepEqual(ids('packages'), [
-      'name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
+      'name', 'vex', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
       'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose',
       'files', 'dependencyCount', 'dependencies',
     ]);
@@ -491,7 +491,7 @@ describe('columns in the manner of a spreadsheet', () => {
   it('heads a column with the SPDX name and gives a derived column none', () => {
     const named = (tab: GridTab): (string | undefined)[] => DEFAULT_LAYOUT[tab].columns.map((column) => COLUMN_PROPERTY[column.id as KnownColumnId]);
     assert.deepEqual(named('packages'), [
-      'name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
+      'name', undefined, 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
       'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense',
       'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined,
     ]);
@@ -500,7 +500,7 @@ describe('columns in the manner of a spreadsheet', () => {
     const row = rowOf(tabRows(doc, 'packages', null), 'p');
     for (const column of DEFAULT_LAYOUT.packages.columns) {
       const cell = row.cells[column.id];
-      const key = cell && cell.kind !== 'jump' ? cell.source?.key : undefined;
+      const key = cell && cell.kind !== 'jump' && cell.kind !== 'statuses' ? cell.source?.key : undefined;
       if (key !== undefined) assert.equal(key, COLUMN_PROPERTY[column.id as KnownColumnId], column.id);
     }
   });
@@ -509,7 +509,7 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(level('packages', 'required'), ['name', 'id', 'version', 'supplier', 'concluded', 'declared', 'copyright']);
     assert.deepEqual(level('packages', 'recommended'), ['originator', 'download', 'hashes', 'homePage', 'purl']);
     assert.deepEqual(level('packages', 'optional'), ['type', 'purpose']);
-    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.filter((column) => column.level === undefined).map((column) => column.id), ['cpe', 'notice', 'files', 'dependencyCount', 'dependencies']);
+    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.filter((column) => column.level === undefined).map((column) => column.id), ['vex', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies']);
     assert.deepEqual(level('files', 'required'), ['name', 'id']);
     assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
   });
@@ -576,7 +576,7 @@ describe('the tab of a class and the properties a tab can carry', () => {
     const placed = new Map<string, GridTab>();
     for (const tab of TAB_IDS) {
       if (tab === 'document') continue;
-      for (const row of tabRows(doc, tab, null)) placed.set(String(graphOf(doc)[row.index]?.['type']), tab);
+      for (const row of tabRows(doc, tab, null)) placed.set(String(graphOf(doc)[row.index ?? -1]?.['type']), tab);
     }
     for (const type of types.filter((name) => name !== 'SpdxDocument')) assert.equal(tabOfClass(type), placed.get(type), type);
   });
@@ -689,7 +689,7 @@ describe('property columns', () => {
     const scores = tabRows(doc, 'relationships', null, ['security_score']);
     const byScore = shownRows(doc, scores, { query: '', type: '' }, { column: propertyColumnId('security_score'), direction: 'asc' }).map((row) => cellText(row.cells[propertyColumnId('security_score')]));
     assert.deepEqual(byScore, ['2', '7.5', '']);
-    assert.equal(tabCounts(doc, null, { packages: ['builtTime'], files: [], licenses: [], relationships: [], other: [] }).packages, 5);
+    assert.equal(tabCounts(doc, null, { packages: ['builtTime'], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] }).packages, 5);
   });
 
   it('does not change the cells of the known columns', () => {

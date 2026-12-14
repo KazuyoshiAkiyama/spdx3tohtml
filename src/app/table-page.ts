@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -9,6 +9,7 @@ import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPo
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
+  vulnerabilities: 'tabVulnerabilities',
   files: 'tabFiles',
   licenses: 'tabLicenses',
   relationships: 'tabRelationships',
@@ -50,6 +51,15 @@ const COLUMN_LABEL = {
   profile: 'columnProfile',
   summary: 'columnSummary',
   homePage: 'columnHomePage',
+  vex: 'columnVex',
+  vulnerability: 'columnVulnerability',
+  status: 'columnStatus',
+  conflict: 'columnConflict',
+  product: 'columnProduct',
+  justification: 'columnJustification',
+  details: 'columnDetails',
+  assessments: 'columnAssessments',
+  source: 'columnSource',
 } as const satisfies Record<KnownColumnId, CopyKey>;
 
 const LEVEL_LABEL = {
@@ -187,8 +197,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
-  const hidden: Record<GridTab, Set<ColumnId>> = { packages: new Set(), files: new Set(), licenses: new Set(), relationships: new Set(), other: new Set() };
-  const collapsed: Record<GridTab, Set<ColumnId>> = { packages: new Set(), files: new Set(), licenses: new Set(), relationships: new Set(), other: new Set() };
+  const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
+  const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   let carried = 0;
   const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let closeFloating: (() => void) | null = null;
@@ -221,7 +231,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   }
 
   function openMenu(row: Row, at: GridPoint): void {
-    if (!model) return;
+    const { index } = row;
+    if (!model || index === null) return;
     const lang = model.lang;
     const menu = node(owner, 'div', 'row-menu', 'row-menu');
     menu.setAttribute('role', 'menu');
@@ -236,7 +247,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const item = (role: string, key: CopyKey, act: (index: number) => void): void => {
       const entry = action(owner, role, text(lang, key), () => {
         dismiss();
-        act(row.index);
+        act(index);
       }, '');
       entry.setAttribute('role', 'menuitem');
       menu.append(entry);
@@ -262,7 +273,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const title = node(owner, 'h3');
     title.textContent = columnTitle(lang, column);
     const name = node(owner, 'p', 'cell-popup-row');
-    name.textContent = cellText(row.cells.name ?? row.cells.id);
+    name.textContent = cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id);
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
     const list = node(owner, 'ul');
     for (const value of cell.values) {
@@ -648,7 +659,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       ...(column.maxWidth === undefined ? {} : { maxWidth: column.maxWidth }),
     }));
     const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
-      select: (row) => handlers.select(row.index),
+      select(row) {
+        if (row.index !== null) handlers.select(row.index);
+      },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
       },
@@ -672,10 +685,13 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         if (!isColumn(tab, column)) return owner.createTextNode('');
         const cell = row.cells[column];
         const { packageGraph } = handlers;
+        const aimed = cell?.kind === 'jump' ? cell.target : undefined;
+        const target = aimed === undefined ? row.index : aimed;
+        const open = packageGraph ?? (aimed === undefined ? undefined : handlers.select);
         return drawCell(owner, cell, {
           lang: model?.lang ?? 'en',
           chip: handlers.select,
-          ...(packageGraph ? { jump: () => packageGraph(row.index) } : {}),
+          ...(open && target !== null ? { jump: () => open(target) } : {}),
           overflow() {
             if (cell?.kind === 'overflow') openPopup(row, column, cell);
           },

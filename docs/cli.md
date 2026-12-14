@@ -24,6 +24,7 @@ Without an input file the command reads standard input.
 | `--edit <on\|off>` | `off` writes a page that has no Edit mode. See [Write a page without Edit mode](#write-a-page-without-edit-mode). | `on` |
 | `--view <both\|table\|graph>` | `table` writes a page that has the tables only, and `graph` a page that has the graph only. See [Write a page with one view](#write-a-page-with-one-view). | `both` |
 | `--config <file>` | YAML file that sets the columns of the tables. See [Configure the columns of the tables](#configure-the-columns-of-the-tables). | The layout that `--print-default-config` prints |
+| `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give the option again for more files. See [Add OpenVEX statements](#add-openvex-statements). | No statements |
 | `--print-default-config` | Print the default column configuration to standard output and exit. | |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
@@ -40,6 +41,32 @@ spdx3tohtml input.spdx3.json --config columns.yaml
 `--print-default-config` prints [config-reference.yaml](config-reference.yaml): the default layout, with a comment on every table, setting, and column. Copy it, delete what you do not want, and pass the copy to `--config`. A page written without the option is the same as a page written with the printed file. The command checks the file before it writes anything. On an error it prints one line that names the place in the file, writes no page, and exits with code 2.
 
 [config.md](config.md) holds the rules that the comments cannot: how a file combines with the default, how any SPDX property becomes a column, and what the errors say. [examples/licence-review.yaml](../examples/licence-review.yaml) is a file for one job, and [examples/rich-sample.licence-review.en.html](../examples/rich-sample.licence-review.en.html) is the page that it gives.
+
+## Add OpenVEX statements
+
+```sh
+spdx3tohtml input.spdx3.json --vex vendor.openvex.json --vex distributor.openvex.json
+```
+
+`--vex` reads OpenVEX files and shows their statements in the page, in the same file as the SBOM. The command checks each file against the OpenVEX 0.2.0 JSON Schema, and it reads an `@context` of 0.2.x only. A file of another version, or a file that is not OpenVEX, is an error.
+
+The page gets a **Vulnerabilities** tab right after Packages, and a VEX column in the Packages tab. The tab has one row for each pair of a vulnerability and a product. A row shows the status of the last claim about the pair: `affected`, `under_investigation`, `fixed`, or `not_affected`. The funnel of the Status column filters by status. The VEX column of a package counts its pairs by status, the most severe first, and shows the status as text. The product of a row opens the graph of the package, and on a `--view table` page it opens the details panel.
+
+The command matches a product to a package by package URL. It compares the type, the namespace, and the name in lower case, and the version as written. It ignores qualifiers and the subpath. A product without a version matches nothing.
+
+The package URL of a package comes only from its `externalIdentifier` of the type `packageUrl`. `software_packageUrl`, CPE names, hashes, and subcomponents are not read. A statement joins a vulnerability of the document by its name or by its CVE identifier. Claims about vulnerabilities of the document that share a CVE identifier count as claims about one vulnerability. Vulnerabilities that share only another name stay apart. The aliases of OpenVEX are not read.
+
+When claims about one pair differ, the last claim wins. The claims of the document come first, then the files in the order given, each in the order of its statements. The Conflict column of the row lists the claims that were overridden.
+
+A product that matches no package gets a row that is marked Unmatched, and one line on standard error for each product of each file:
+
+```text
+Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package
+```
+
+The statements stay beside the document. They do not become elements, so Save JSON-LD writes the document as the command read it, and the page does not count as edited. The cells of the Vulnerabilities tab have no editor. Save HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
+
+`--vex` needs a table. With `--view graph` the command exits with code 2.
 
 ## Write a page without Edit mode
 
@@ -61,7 +88,7 @@ spdx3tohtml input.spdx3.json --view table --edit off
 
 Use `--view` to embed only the tables or only the graph in another page, for example in an `iframe`. The HTML file is self-contained with every value of the option.
 
-A page written with `--view table` has the six tables and the details panel. It has no Graph page and no control that opens one. The page leaves out the switch between Table and Graph, the layout choice, and the menu entries of the graph. A package name is text, not a link to the graph of the package.
+A page written with `--view table` has the seven tables and the details panel. It has no Graph page and no control that opens one. The page leaves out the switch between Table and Graph, the layout choice, and the menu entries of the graph. A package name is text, not a link to the graph of the package.
 
 A page written with `--view graph` opens on the graph and has the details panel. It has no Table page, no sheets in the menu, and no **Show in table**.
 
@@ -98,5 +125,5 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
 | 3 | Writing or serving failed. |

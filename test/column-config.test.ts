@@ -84,14 +84,14 @@ describe('--config', () => {
   });
 
   const rejected: [label: string, yaml: string, message: RegExp][] = [
-    ['an unknown table', 'version: 1\ntables:\n  package:\n    columns:\n      name: {}\n', /^Config tables\.package: unknown table\. Known tables: packages, files, licenses, relationships, other$/m],
+    ['an unknown table', 'version: 1\ntables:\n  package:\n    columns:\n      name: {}\n', /^Config tables\.package: unknown table\. Known tables: packages, vulnerabilities, files, licenses, relationships, other$/m],
     ['the document tab, which has no columns', 'version: 1\ntables:\n  document:\n    columns:\n      name: {}\n', /^Config tables\.document: unknown table/m],
-    ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Did you mean name\? Known columns: name, spdxId, type, packageVersion, .*, dependencies\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
-    ['builtDate, which is not an SPDX name, and suggests builtTime', PACKAGES('      builtDate: {}\n'), /^Config tables\.packages\.columns\.builtDate: unknown column\. Did you mean builtTime\? Known columns: name, /m],
+    ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Did you mean name\? Known columns: name, vex, spdxId, type, packageVersion, .*, dependencies\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
+    ['builtDate, which is not an SPDX name, and suggests builtTime', PACKAGES('      builtDate: {}\n'), /^Config tables\.packages\.columns\.builtDate: unknown column\. Did you mean builtTime\? Known columns: name, vex, /m],
     ['releaseDate, which is not an SPDX name, and suggests releaseTime', PACKAGES('      releaseDate: {}\n'), /^Config tables\.packages\.columns\.releaseDate: unknown column\. Did you mean releaseTime\? Known columns: /m],
-    ['a name that is far from every column and property, and suggests nothing', PACKAGES('      zzzzzzzzzz: {}\n'), /^Config tables\.packages\.columns\.zzzzzzzzzz: unknown column\. Known columns: name, /m],
+    ['a name that is far from every column and property, and suggests nothing', PACKAGES('      zzzzzzzzzz: {}\n'), /^Config tables\.packages\.columns\.zzzzzzzzzz: unknown column\. Known columns: name, vex, /m],
     ['a property that no element of the table can carry, and names the table that can', PACKAGES('      isOsiApproved: {}\n'), /^Config tables\.packages\.columns\.isOsiApproved: unknown column\. isOsiApproved is an SPDX property, but no element of the packages table can carry it\. Tables that can: licenses\. Known columns: /m],
-    ['a property of the elements of another table of several', 'version: 1\ntables:\n  licenses:\n    columns:\n      builtTime: {}\n', /^Config tables\.licenses\.columns\.builtTime: unknown column\. builtTime is an SPDX property, but no element of the licenses table can carry it\. Tables that can: packages, files, other\. /m],
+    ['a property of the elements of another table of several', 'version: 1\ntables:\n  licenses:\n    columns:\n      builtTime: {}\n', /^Config tables\.licenses\.columns\.builtTime: unknown column\. builtTime is an SPDX property, but no element of the licenses table can carry it\. Tables that can: packages, vulnerabilities, files, other\. /m],
     ['a property with its profile prefix when the bare name is unambiguous', PACKAGES('      software_attributionText: {}\n'), /^Config tables\.packages\.columns\.software_attributionText: write the bare name attributionText\. The profile prefix is only accepted when two properties of this table share one bare name$/m],
     ['the property of a known column under its prefixed name', PACKAGES('      software_packageVersion: {}\n'), /^Config tables\.packages\.columns\.software_packageVersion: software_packageVersion is the property of the known column packageVersion\. Write packageVersion$/m],
     ['two spellings of one property', PACKAGES('      attributionText: {}\n      software_attributionText: {}\n'), /^Config tables\.packages\.columns\.software_attributionText: write the bare name attributionText\./m],
@@ -281,7 +281,7 @@ describe('--print-default-config', () => {
     const config = embedded(given.out);
     assert.ok(config);
     const EMPTY = { pinned: true, columns: [] };
-    const nothing: TableLayout = { packages: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
+    const nothing: TableLayout = { packages: EMPTY, vulnerabilities: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
     assert.deepEqual(resolveLayout(config, nothing), DEFAULT_LAYOUT);
   });
 });

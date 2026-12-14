@@ -21,6 +21,7 @@ Math.random = () => { seed = (seed * 9301 + 0.49297) % 1; return seed; };
 const ALL_OPTIONS = [
   '-t', 'A title', '--icon', repoPath('examples', 's-bomb-icon.png'), '--theme', 'nord', '--lang', 'ja',
   '--view', 'table', '--edit', 'off', '--config', repoPath('examples', 'licence-review.yaml'),
+  '--vex', repoPath('fixtures', 'vex', 'vendor.openvex.json'), '--vex', repoPath('fixtures', 'vex', 'distributor.openvex.json'),
 ];
 
 const STALE_CODE = '0'.repeat(40);

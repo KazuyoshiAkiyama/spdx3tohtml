@@ -641,7 +641,7 @@ describe('navigation', () => {
     );
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-sheet')),
-      ['packages', 'files', 'licenses', 'relationships', 'document', 'other'],
+      ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'],
     );
     assert.equal(shell.getAttribute('data-page'), 'graph');
     pick('[data-role="menu-tab"][data-sheet="files"]');

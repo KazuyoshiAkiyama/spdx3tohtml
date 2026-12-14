@@ -42,6 +42,7 @@ function namesOf(tab: GridTab): ReadonlyMap<string, KnownColumnId> {
 
 export const COLUMN_NAMES: Readonly<Record<GridTab, ReadonlyMap<string, KnownColumnId>>> = {
   packages: namesOf('packages'),
+  vulnerabilities: namesOf('vulnerabilities'),
   files: namesOf('files'),
   licenses: namesOf('licenses'),
   relationships: namesOf('relationships'),

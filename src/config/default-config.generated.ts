@@ -10,6 +10,9 @@ export const DEFAULT_CONFIG: ColumnConfig = {
           "level": "required",
           "width": 200
         },
+        "vex": {
+          "width": 200
+        },
         "spdxId": {
           "level": "required",
           "width": 260,
@@ -78,6 +81,39 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "dependencies": {
           "width": 260
+        }
+      }
+    },
+    "vulnerabilities": {
+      "pinned": true,
+      "columns": {
+        "vulnerability": {
+          "width": 180
+        },
+        "status": {
+          "width": 180
+        },
+        "conflict": {
+          "width": 200
+        },
+        "product": {
+          "width": 240
+        },
+        "justification": {
+          "width": 220
+        },
+        "details": {
+          "width": 260
+        },
+        "assessments": {
+          "width": 260
+        },
+        "source": {
+          "width": 170
+        },
+        "spdxId": {
+          "width": 260,
+          "monospace": true
         }
       }
     },

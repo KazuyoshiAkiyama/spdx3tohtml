@@ -15,6 +15,7 @@ Options:
       --view <both|table|graph>
                         table writes a page with the tables only, graph a page with the graph only. The default is both
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
+      --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement names. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
       --print-default-config
                         Print the default column configuration, with a comment on every column and setting, and exit
       --serve           Keep serving the HTML on 127.0.0.1 only

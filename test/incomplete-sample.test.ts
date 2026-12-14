@@ -13,7 +13,7 @@ describe('incomplete sample', () => {
 
   it('is read whole and split over the tabs', () => {
     assert.equal(graph.length, 22);
-    assert.deepEqual(tableFacts(doc).counts, { packages: 4, files: 4, licenses: 2, relationships: 13, document: 1, other: 3 });
+    assert.deepEqual(tableFacts(doc).counts, { packages: 4, vulnerabilities: 0, files: 4, licenses: 2, relationships: 13, document: 1, other: 3 });
   });
 
   it('fails the schema where a required property is missing or a value is outside its vocabulary', () => {

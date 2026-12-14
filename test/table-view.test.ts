@@ -108,7 +108,7 @@ describe('table page', () => {
     assert.equal(find('button[data-role="page-table"]').getAttribute('aria-pressed'), 'true');
     assert.equal(find('button[data-tab="packages"]').getAttribute('aria-selected'), 'true');
     assert.deepEqual(names(), ['firmware', 'library', 'tool']);
-    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     assert.equal(find('.shell').getAttribute('data-side'), 'on');
     assert.equal(attached(), 0);
     click('button[data-role="page-graph"]');
@@ -350,7 +350,7 @@ describe('headings and the column picker', () => {
     assert.deepEqual(names(), ['library']);
     assert.equal(find('[data-role="table-shown"]').textContent, 'Showing 1 of 3');
     assert.equal(field(), kept);
-    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     assert.equal(find<HTMLInputElement>('input[data-role="search"]').value, '');
     tab('files');
     assert.equal(field().value, '');
@@ -556,7 +556,7 @@ describe('row menu and package scope', () => {
     fire(find('button[data-role="menu-scope"]'), 'click');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
     assert.equal(row('library').className, 'row-marked');
-    assert.deepEqual(counts(), { packages: '3', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
+    assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
     tab('files');
     assert.deepEqual(names(), ['lib.c']);
     tab('relationships');
@@ -667,7 +667,7 @@ describe('graph of a package', () => {
     assert.equal(row('lib.c').getAttribute('aria-selected'), 'true');
     click('button[data-role="undo"]');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
-    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     assert.equal(row('lib.c').classList.contains('row-marked'), true);
     assert.equal(row('boot.bin').classList.contains('row-marked'), false);
     click('button[data-role="undo"]');
@@ -889,7 +889,7 @@ describe('the scope of a jump from the table', () => {
     assert.equal(page.page(), 'table');
     assert.deepEqual(chips(root), []);
     assert.equal(page.row('MIT').classList.contains('row-marked'), false);
-    assert.deepEqual(counts(), { packages: '3', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
+    assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     click('button[data-role="page-graph"]');
     assert.equal(root.querySelector('button[data-role="graph-return"]'), null);
     assert.equal(page.drawn().length, 9);

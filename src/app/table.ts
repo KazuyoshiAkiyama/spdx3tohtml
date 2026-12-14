@@ -25,7 +25,7 @@ export const STRIP_WIDTH = 6;
 
 export interface GridRow {
   key: string;
-  index: number;
+  index: number | null;
   marked: boolean;
 }
 
@@ -257,7 +257,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const element = row.getElement();
       const source = rowOf(row);
       element.classList.toggle('row-marked', source?.marked === true);
-      if (source && pending?.selected === source.index) element.setAttribute('aria-selected', 'true');
+      if (source && source.index !== null && pending?.selected === source.index) element.setAttribute('aria-selected', 'true');
       else element.removeAttribute('aria-selected');
       if (element.tabIndex === 0) return;
       wireRow(element, () => rowOf(row), handlers);
@@ -566,7 +566,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
         draw(model);
       }
       for (const { row, element } of drawn) {
-        if (row.index === model.selected) element.setAttribute('aria-selected', 'true');
+        if (row.index !== null && row.index === model.selected) element.setAttribute('aria-selected', 'true');
         else element.removeAttribute('aria-selected');
       }
     },

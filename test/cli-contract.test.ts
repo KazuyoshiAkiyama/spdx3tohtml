@@ -9,7 +9,7 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { THEME_NAMES, themeVariables, type ThemeName } from '../src/html/themes.ts';
 import { assertGolden } from './golden.ts';
-import { repoPath } from './fixture.ts';
+import { fixture, repoPath } from './fixture.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 60_000;
@@ -89,6 +89,7 @@ describe('a command that is refused', () => {
     writeFileSync(join(cwd, 'not-spdx.json'), '{"a":1}');
     writeFileSync(join(cwd, 'bad.yaml'), 'tables: 5\n');
     writeFileSync(join(cwd, 'icon.gif'), 'GIF89a');
+    writeFileSync(join(cwd, 'vex.json'), fixture('vex/vendor.openvex.json'));
     listing = readdirSync(cwd).sort();
   });
 
@@ -130,9 +131,17 @@ describe('a command that is refused', () => {
     { argv: ['in.json', '--config', 'missing.yaml'], code: EXIT.input },
     { argv: ['in.json', '--config', 'bad.yaml'], code: EXIT.input },
     { argv: ['in.json', '--icon', 'missing.png'], code: EXIT.input },
+    { argv: ['in.json', '--vex'], code: EXIT.arguments },
+    { argv: ['in.json', '--vex', 'missing.json'], code: EXIT.input },
+    { argv: ['in.json', '--vex', ''], code: EXIT.input },
+    { argv: ['in.json', '--vex', 'bad.json'], code: EXIT.input },
+    { argv: ['in.json', '--vex', 'not-spdx.json'], code: EXIT.input },
+    { argv: ['in.json', '--vex', 'vex.json', '--vex', 'bad.json'], code: EXIT.input },
+    { argv: ['in.json', '--vex', 'vex.json', '--view', 'graph'], code: EXIT.input },
     { argv: ['in.json', '-o', 'no-such-dir/out.html'], code: EXIT.writing },
     { argv: ['rehash', 'in.json', '--nope'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '--edit', 'on'], code: EXIT.arguments },
+    { argv: ['rehash', 'in.json', '--vex', 'vex.json'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', 'in.json'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '-o'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '-o', 'in.json'], code: EXIT.arguments },

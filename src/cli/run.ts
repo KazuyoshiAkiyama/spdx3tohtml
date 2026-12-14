@@ -1,10 +1,13 @@
 import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
+import { vexFacts, type VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
+import { oneLine, parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
@@ -24,6 +27,7 @@ ${themeLines()}
       --view <both|table|graph>
                         table writes a page with the tables only, graph a page with the graph only. The default is both
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
+      --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement names. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
       --print-default-config
                         Print the default column configuration, with a comment on every column and setting, and exit
       --serve           Keep serving the HTML on 127.0.0.1 only
@@ -116,6 +120,23 @@ export async function run(
       throw error;
     }
   }
+  let vex: readonly VexStatement[] = [];
+  if (parsed.vex.length > 0 && parsed.view === 'graph') return fail(io, 2, '--vex needs a table, and --view graph writes none');
+  for (const path of parsed.vex) {
+    let source: string;
+    try {
+      source = await readFile(resolveInput(io.cwd, path), 'utf8');
+    } catch {
+      return fail(io, 2, `Cannot read the OpenVEX file ${path}`);
+    }
+    try {
+      vex = vex.concat(parseOpenVex(source, basename(path)));
+    } catch (error) {
+      if (error instanceof VexError) return fail(io, 2, oneLine(error.message));
+      throw error;
+    }
+  }
+  warnUnmatched(io, document, vex);
   const html = renderPage({
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
@@ -127,6 +148,7 @@ export async function run(
     ...(parsed.edit ? {} : { edit: false }),
     ...(parsed.view === 'both' ? {} : { view: parsed.view }),
     ...(columns === null ? {} : { columns }),
+    ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {
@@ -152,6 +174,15 @@ export async function run(
     const message = error instanceof ServeError ? error.message : 'Serving failed';
     return fail(io, 3, message);
   }
+}
+
+function warnUnmatched(io: CliIo, document: SpdxDocument, vex: readonly VexStatement[]): void {
+  const lines = new Set<string>();
+  for (const { product, claims } of vexFacts(document, vex).findings) {
+    if (product?.kind !== 'unmatched') continue;
+    for (const { source } of claims) lines.add(`Warning: ${source}: ${product.label === '' ? 'a product without a package URL' : oneLine(product.label)} matches no package\n`);
+  }
+  for (const line of lines) io.stderr.write(line);
 }
 
 const ICON_TYPE: Readonly<Record<string, string>> = {

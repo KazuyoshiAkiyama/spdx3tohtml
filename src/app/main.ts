@@ -1,5 +1,6 @@
 import { DocumentError, parseDocument } from '../model/document.ts';
 import { ConfigError, resolveLayout, type ColumnConfig } from '../config/columns.ts';
+import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
@@ -10,6 +11,7 @@ const root = document.getElementById('app');
 const data = document.getElementById('spdx-data')?.textContent ?? '';
 const notices = document.getElementById('license-notices')?.textContent ?? '';
 const columns = document.getElementById('column-config')?.textContent ?? '';
+const vex = document.getElementById('vex-statements')?.textContent ?? '';
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
 const viewAttribute = root?.getAttribute('data-view');
@@ -22,8 +24,9 @@ if (root) {
     mount({
       root,
       document: parseDocument(data),
-      parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}) },
+      parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}) },
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
+      ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       lang,
       attachGraph: attachSigma,
     });

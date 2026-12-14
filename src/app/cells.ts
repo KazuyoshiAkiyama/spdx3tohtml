@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import { showsIdentifier, type Cell } from '../model/tables.ts';
+import { cellText, showsIdentifier, type Cell } from '../model/tables.ts';
 import { text } from './i18n.ts';
 
 export interface CellActions {
@@ -40,6 +40,16 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       node.append(open);
       return node;
     }
+    case 'statuses':
+      node.className = 'cell-statuses';
+      for (const { status, count } of cell.statuses) {
+        const badge = owner.createElement('span');
+        badge.className = 'vex-badge';
+        badge.dataset['status'] = status;
+        badge.textContent = count === undefined ? status : `${status} ${count}`;
+        node.append(badge);
+      }
+      return node;
     case 'jump': {
       const jump = actions.jump;
       if (!jump) {
@@ -47,6 +57,13 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         node.textContent = cell.text;
         if (cell.identifier) showEnd(node);
         node.title = cell.text;
+        if (cell.target === null) {
+          const mark = owner.createElement('span');
+          mark.className = 'mark-unmatched';
+          mark.textContent = text(actions.lang, 'unmatched');
+          mark.title = text(actions.lang, 'unmatchedHint');
+          node.prepend(mark, ' ');
+        }
         return node;
       }
       node.className = 'cell-jump';
@@ -78,7 +95,7 @@ export function drawFullCell(owner: Document, cell: Cell, actions: Pick<CellActi
     }
     return node;
   }
-  node.textContent = cell.kind === 'number' ? String(cell.value) : cell.text;
+  node.textContent = cellText(cell);
   return node;
 }
 
