@@ -81,6 +81,9 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "dependencies": {
           "width": 260
+        },
+        "vulnerabilities": {
+          "width": 340
         }
       }
     },

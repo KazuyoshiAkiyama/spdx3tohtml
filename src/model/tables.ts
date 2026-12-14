@@ -8,6 +8,7 @@ import { propertyCell, propertyCellKind } from './property-cells.ts';
 import { objectMatches, type Filter } from './query.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, vexFacts, type Finding, type VexFacts, type VexStatement, type VexStatus } from './vex.ts';
+import { webAddress } from './web-address.ts';
 
 export const TAB_IDS = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
 
@@ -29,15 +30,16 @@ export interface CellSource {
 }
 
 export type Cell =
-  | { kind: 'text'; text: string; whole?: string; identifier?: true; source?: CellSource }
+  | { kind: 'text'; text: string; whole?: string; identifier?: true; href?: string; source?: CellSource }
   | { kind: 'number'; value: number; source?: CellSource }
   | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
   | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
+  | { kind: 'findings'; findings: readonly { key: string; label: string; status?: VexStatus }[] }
   | { kind: 'jump'; text: string; identifier?: true; target?: number | null };
 
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
-  return cell === undefined || cell.kind === 'jump' || cell.kind === 'statuses' ? undefined : cell.source;
+  return cell !== undefined && 'source' in cell ? cell.source : undefined;
 }
 
 export type CellKind = Cell['kind'];
@@ -50,7 +52,7 @@ export type KnownColumnId =
   | 'from' | 'relationshipType' | 'to' | 'scope' | 'class' | 'comment'
   | 'type' | 'profile' | 'summary'
   | 'homePage'
-  | 'vex' | 'vulnerability' | 'status' | 'conflict' | 'product' | 'justification' | 'details' | 'assessments' | 'source';
+  | 'vex' | 'vulnerabilities' | 'vulnerability' | 'status' | 'conflict' | 'product' | 'justification' | 'details' | 'assessments' | 'source';
 
 export type PropertyColumnId = `property:${string}`;
 
@@ -132,7 +134,7 @@ export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<Kn
     name: 'jump', vex: 'statuses', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
     download: 'text', hashes: 'overflow', homePage: 'text', concluded: 'chips', declared: 'chips',
     copyright: 'text', purl: 'text', cpe: 'text', notice: 'overflow', purpose: 'text',
-    files: 'number', dependencyCount: 'number', dependencies: 'chips',
+    files: 'number', dependencyCount: 'number', dependencies: 'chips', vulnerabilities: 'findings',
   },
   vulnerabilities: {
     vulnerability: 'text', status: 'statuses', conflict: 'overflow', product: 'jump', justification: 'text',
@@ -415,7 +417,10 @@ export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, k
 
 function propertyCells(index: DocumentIndex, tab: GridTab, obj: JsonObject, at: number, keys: readonly string[]): Row['cells'] {
   const facts = tabProperties(tab);
-  return Object.fromEntries(keys.map((key) => [propertyColumnId(key), propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(index, ids, source))]));
+  return Object.fromEntries(keys.map((key) => {
+    const cell = propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(index, ids, source));
+    return [propertyColumnId(key), key === DOWNLOAD ? withAddress(cell) : cell];
+  }));
 }
 
 function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
@@ -431,12 +436,12 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
     }
     return rows;
   }
-  const badges = tab === 'packages' ? vexFacts(doc, vex).badges : NO_BADGES;
+  const security = vexFacts(doc, vex);
   facts.tabOf.forEach((held, at) => {
     const obj = index.graph[at];
     if (held !== tab || !obj) return;
     if (tab === 'files' && within !== null && !within.has(at)) return;
-    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, index, facts, obj, at, badges), ...propertyCells(index, tab, obj, at, keys) }, marked: at === scope });
+    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, index, facts, obj, at, security), ...propertyCells(index, tab, obj, at, keys) }, marked: at === scope });
   });
   if (tab === 'other') {
     const order = new Intl.Collator('en');
@@ -448,10 +453,10 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   return rows;
 }
 
-function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, badges: VexFacts['badges']): Row['cells'] {
+function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, security: VexFacts): Row['cells'] {
   switch (tab) {
     case 'packages':
-      return packageCells(index, facts, obj, at, badges);
+      return packageCells(index, facts, obj, at, security);
     case 'files':
       return fileCells(index, facts, obj, at);
     case 'licenses':
@@ -489,6 +494,13 @@ function property(obj: JsonObject, at: number, key: string, shown: (value: strin
   const cut = shown(whole);
   const source = { index: at, key };
   return cut === whole ? text(whole, source) : { kind: 'text', text: cut, whole, source };
+}
+
+const DOWNLOAD = 'software_downloadLocation';
+
+function withAddress(cell: Cell): Cell {
+  const href = cell.kind === 'text' ? webAddress(wholeText(cell)) : null;
+  return cell.kind === 'text' && href !== null ? { ...cell, href } : cell;
 }
 
 function identifier(obj: JsonObject, at: number): Cell {
@@ -585,9 +597,7 @@ function identifiers(obj: JsonObject, types: readonly string[]): string[] {
   return found;
 }
 
-const NO_BADGES: VexFacts['badges'] = new Map();
-
-function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, badges: VexFacts['badges']): Row['cells'] {
+function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, { badges, byProduct }: VexFacts): Row['cells'] {
   const own = facts.contents.get(at) ?? [];
   const notices = new Set<string>();
   for (const holder of [obj, ...own.map((member) => index.graph[member])]) {
@@ -605,7 +615,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
     version: property(obj, at, 'software_packageVersion'),
     supplier: references(index, obj, at, 'suppliedBy'),
     originator: references(index, obj, at, 'originatedBy'),
-    download: property(obj, at, 'software_downloadLocation'),
+    download: withAddress(property(obj, at, DOWNLOAD)),
     hashes: hashes(obj, at),
     homePage: property(obj, at, 'software_homePage'),
     concluded: chips(index, facts.concluded.get(at) ?? []),
@@ -618,6 +628,13 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
     files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
     dependencies: { kind: 'chips', chips: chipsAt(index, depends), unowned: false },
+    vulnerabilities: {
+      kind: 'findings',
+      findings: (byProduct.get(at) ?? []).map(({ key, vulnerability, claims }) => {
+        const status = claims.at(-1)?.status;
+        return { key, label: vulnerability, ...(status === undefined ? {} : { status }) };
+      }),
+    },
   };
 }
 
@@ -681,7 +698,7 @@ function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, wit
 const SPDX_SOURCE = 'SPDX';
 
 function withoutSource(cell: Cell): Cell {
-  if (cell.kind === 'jump' || cell.kind === 'statuses') return cell;
+  if (!('source' in cell)) return cell;
   const { source: _source, ...rest } = cell;
   return rest;
 }
@@ -759,6 +776,8 @@ export function cellText(cell: Cell | undefined): string {
       return cell.values.join('\n');
     case 'statuses':
       return cell.statuses.map(({ status, count }) => (count === undefined ? status : `${status} ${count}`)).join(', ');
+    case 'findings':
+      return cell.findings.map(({ label, status }) => (status === undefined ? label : `${label} ${status}`)).join(', ');
     default: {
       const exhaustive: never = cell;
       return exhaustive;
@@ -834,6 +853,7 @@ export function filterValues(cell: Cell | undefined): readonly string[] {
     return labels.length > 0 ? labels : [''];
   }
   if (cell?.kind === 'statuses') return cell.statuses.length > 0 ? cell.statuses.map(({ status }) => status) : [''];
+  if (cell?.kind === 'findings') return cell.findings.length > 0 ? [...new Set(cell.findings.map(({ label }) => label))] : [''];
   return [cellText(cell)];
 }
 

@@ -1,6 +1,7 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -32,6 +33,7 @@ const COLUMN_LABEL = {
   files: 'columnFiles',
   dependencyCount: 'columnDependencyCount',
   dependencies: 'columnDependencies',
+  vulnerabilities: 'tabVulnerabilities',
   purpose: 'columnPurpose',
   id: 'columnId',
   kind: 'columnKind',
@@ -108,6 +110,7 @@ export interface TablePageModel {
   editor(source: CellSource): CellEditor;
   sort: TableSort | null;
   selected: number | null;
+  entry: string | null;
   scope: ScopeName | null;
   panel: readonly PanelSection[];
   document: number | null;
@@ -116,6 +119,9 @@ export interface TablePageModel {
 export interface TablePageHandlers {
   tab(id: TabId): void;
   select(index: number): void;
+  entry(row: Row): void;
+  finding(key: string, within: number | null): void;
+  editing(): boolean;
   sort(column: ColumnId): void;
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
@@ -132,6 +138,7 @@ export interface TablePageHandlers {
 export interface TablePage {
   update(model: TablePageModel): void;
   reveal(index: number): void;
+  revealEntry(key: string): void;
   focusRoot(field: string): void;
   redraw(): void;
   dismiss(): boolean;
@@ -645,6 +652,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     body.append(panel);
   }
 
+  function openStatus(row: Row, status: VexStatus): void {
+    const cell = row.cells.vulnerabilities;
+    const first = cell?.kind === 'findings' ? cell.findings.find((finding) => finding.status === status) : undefined;
+    if (first) handlers.finding(first.key, row.index);
+  }
+
   function gridFor(tab: GridTab): Grid<Row> {
     if (grid?.tab === tab) return grid.grid;
     grid?.grid.destroy();
@@ -666,7 +679,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }));
     const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
       select(row) {
-        if (row.index !== null) handlers.select(row.index);
+        if (tab === 'vulnerabilities') handlers.entry(row);
+        else if (row.index !== null) handlers.select(row.index);
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
@@ -697,6 +711,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         return drawCell(owner, cell, {
           lang: model?.lang ?? 'en',
           chip: handlers.select,
+          finding: (key, narrowed) => handlers.finding(key, narrowed ? row.index : null),
+          editing: handlers.editing,
+          ...(tab === 'packages' ? { status: (status: VexStatus) => openStatus(row, status) } : {}),
           ...(open && target !== null ? { jump: () => open(target) } : {}),
           overflow() {
             if (cell?.kind === 'overflow') openPopup(row, column, cell);
@@ -724,6 +741,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     gridFor(next.tab).update({
       rows: next.rows,
       selected: next.selected,
+      entry: next.entry,
       sort: next.sort,
       titles,
       hints,
@@ -757,6 +775,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     reveal(index) {
       const row = model?.rows.find((entry) => entry.index === index);
       if (row) grid?.grid.reveal(row.key);
+    },
+    revealEntry(key) {
+      grid?.grid.reveal(key, true);
     },
     focusRoot(field) {
       [...body.querySelectorAll<HTMLElement>('[data-root-field]')].find((pair) => pair.dataset['rootField'] === field)?.focus();

@@ -431,6 +431,69 @@ async function columnFilter(page, name, shotPrefix) {
   if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
 }
 
+async function packageFindings(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const landed = (key) => page.evaluate((wanted) => {
+    const rows = [...document.querySelectorAll('.tabulator-row[aria-selected="true"]')];
+    const row = rows[0];
+    const box = row?.getBoundingClientRect();
+    const text = (field) => row?.querySelector(`[tabulator-field="c-${field}"]`)?.textContent ?? null;
+    return {
+      tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.dataset.tab,
+      marked: rows.length,
+      vulnerability: text('vulnerability'),
+      product: text('product'),
+      seen: !!row && row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2)),
+      focused: !!row && row === document.activeElement,
+      wanted,
+    };
+  }, key);
+  const back = async () => {
+    const clear = page.locator('#table-wrap [data-role="scope-clear"]');
+    if ((await clear.count()) > 0) await clear.click();
+    await page.click('[data-role="tab"][data-tab="packages"]');
+    await settle(page);
+    await page.waitForSelector('.tabulator-row');
+  };
+  await back();
+  const heading = page.locator('.tabulator-col[tabulator-field="c-vulnerabilities"] .column-title');
+  await heading.click();
+  await settle(page);
+  for (const role of ['package-finding', 'package-findings']) {
+    const entry = page.locator(`[data-role="${role}"]`).first();
+    if ((await entry.count()) === 0) {
+      fail(`the Packages table has no ${role} while the Vulnerabilities tab has rows`);
+      continue;
+    }
+    await entry.scrollIntoViewIfNeeded();
+    await settle(page);
+    if (role === 'package-finding') await page.screenshot({ path: `${shotPrefix}-${name}-package-findings.png` });
+    if (role === 'package-finding') {
+      const hidden = await page.evaluate(() => [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-vulnerabilities"]')].flatMap((cell) => {
+        const box = cell.getBoundingClientRect();
+        return [...cell.querySelectorAll('button, .vex-badge')].filter((part) => {
+          const own = part.getBoundingClientRect();
+          return own.width === 0 || own.right > box.right + 1 || own.bottom > box.bottom + 1 || part.scrollWidth > part.clientWidth + 1;
+        }).map((part) => part.textContent);
+      }));
+      if (hidden.length > 0) fail(`the Vulnerabilities column cuts off ${hidden.join(', ')}`);
+    }
+    const from = await entry.evaluate((button) => ({ label: button.firstChild.textContent, product: button.closest('.tabulator-row').querySelector('[tabulator-field="c-name"]').textContent }));
+    await entry.click();
+    await settle(page);
+    const facts = await landed(from);
+    console.log(name, `${role}:`, JSON.stringify(facts));
+    if (facts.tab !== 'vulnerabilities' || facts.marked !== 1 || facts.product !== from.product) fail(`${role} did not lead to one row of its package`);
+    else if (role === 'package-finding' && facts.vulnerability !== from.label) fail('an entry led to the row of another vulnerability');
+    else if (!facts.seen || !facts.focused) fail(`${role} left its row outside the viewport or without the focus`);
+    if (role === 'package-finding') await page.screenshot({ path: `${shotPrefix}-${name}-finding-row.png` });
+    await back();
+  }
+  await heading.click();
+  await heading.click();
+  await settle(page);
+}
+
 async function vulnerabilityTab(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="vulnerabilities"]');
@@ -809,7 +872,10 @@ async function tablePage(page, name, shotPrefix) {
     cutIdentifiers += tails.cut;
   }
   if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
-  if (start.counts.vulnerabilities > 0) await vulnerabilityTab(page, name, shotPrefix);
+  if (start.counts.vulnerabilities > 0) {
+    await vulnerabilityTab(page, name, shotPrefix);
+    await packageFindings(page, name, shotPrefix);
+  }
 
   if (name === 'desktop') {
     await rangeCopy(page, name, shotPrefix);

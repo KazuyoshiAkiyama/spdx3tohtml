@@ -12,7 +12,8 @@ A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in 
 - `vex-aliases` joins statements and vulnerabilities through the aliases of every file, in any order. An alias never joins two CVE identifiers.
 - `vex-withdrawn` leaves out an assessment of the document that has a `security_withdrawnTime`. Its vulnerability keeps a row.
 - `vex-status-filter` filters the Status column from its funnel, with the same popup as every other column.
-- `vex-badges` shows, in the VEX column of a Packages row, one badge for each status of the package with its number of vulnerabilities, the most severe first: `affected`, `under_investigation`, `fixed`, `not_affected`. The column filters like any other.
+- `vex-badges` shows, in the VEX column of a Packages row, one badge for each status of the package with its number of vulnerabilities, the most severe first: `affected`, `under_investigation`, `fixed`, `not_affected`. The column filters like any other. A badge is a link: it narrows the tables to the package and marks the first row with that status.
+- `vex-package-findings` names, in the Vulnerabilities column of a Packages row, the vulnerabilities of the package with their statuses, the most severe first. Each entry is a link to its row of the Vulnerabilities tab, which is marked, in view, and focused. The cell holds three entries, and `+N` opens the tab narrowed to the package. An entry that only OpenVEX names marks its row and clears the details panel.
 - `vex-follow` opens the graph of a package from the product of a row, and on a page of `--view table` selects the package in the details panel.
 - `vex-unmatched` writes a product that matches no package as text with an Unmatched mark, and writes one warning line for each product of each file on standard error: `Warning: <file>: <product> matches no package`. A product that has no package URL and no `@id` has no name, and its line reads `a product without a package URL matches no package`.
 - `vex-no-element` keeps a row that only OpenVEX names out of selection: a click selects nothing, and the row menu does not open. The search finds the row, and a type filter hides it.
@@ -32,17 +33,18 @@ Preconditions:
 - `VERIFY_DIR/vex.html` is written with `node "$REPO/dist/cli.js" "$REPO/fixtures/vex/sbom.spdx.json" --vex "$REPO/fixtures/vex/vendor.openvex.json" --vex "$REPO/fixtures/vex/distributor.openvex.json" -o "$VERIFY_DIR/vex.html"`. The command writes three `Warning:` lines on standard error and exits 0.
 - The page is loaded in Chromium at 1280 by 800.
 
-Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell `.tabulator-cell[tabulator-field="c-<column>"]` with the columns `vulnerability`, `status`, `conflict`, `product`, `justification`, `details`, `assessments`, `source`, and `id`, `.vex-badge[data-status]`, `.mark-unmatched`, `[data-role="column-filter"][data-filter-column=status]`, `[data-role="filter-popup"]`, `[data-role="package-graph"]` in the product cell, and `#vex-statements`.
+Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell `.tabulator-cell[tabulator-field="c-<column>"]` with the columns `vulnerability`, `status`, `conflict`, `product`, `justification`, `details`, `assessments`, `source`, and `id`, `.vex-badge[data-status]`, `.mark-unmatched`, `[data-role="column-filter"][data-filter-column=status]`, `[data-role="filter-popup"]`, `[data-role="package-graph"]` in the product cell, `[data-role="package-finding"]`, `[data-role="package-findings-more"]` and `[data-role="package-findings"]` (a badge) in a Packages row, and `#vex-statements`.
 
 - **Tab.** The tab list is `packages`, `vulnerabilities`, `files`, `licenses`, `relationships`, `document`, `other`. `.tab-count` of the tab reads 13, and the grid has 13 rows.
 - **Last claim.** The row of `CVE-2026-1001` and `alpha` shows `not_affected`, and its Conflict cell starts with the warning mark and `affected · vendor.openvex.json`. Give the files in the other order and the row shows `affected`.
 - **Filter.** Click the funnel of Status, uncheck All, check `affected`, and click Apply. Every remaining row has a `.vex-badge` with `data-status="affected"`, and two rows remain.
 - **Badge.** In Packages the row of `alpha` has three badges: `under_investigation 1`, `fixed 1`, and `not_affected 1`, in that order.
+- **From a package.** In Packages scroll to the Vulnerabilities column. The row of `alpha` has three entries, `CVE-2026-2001 under_investigation`, `CVE-2026-1002 fixed`, and `CVE-2026-1001 not_affected`, and none is cut off. Click the first. The Vulnerabilities tab opens, one row has `aria-selected="true"`, its product is `alpha`, and it lies inside the grid.
 - **Unmatched.** The row of `CVE-2026-1002` and `pkg:npm/zeta` has `.mark-unmatched` and no `[data-role="package-graph"]`.
 - **Follow.** Click `[data-role="package-graph"]` in the product cell of a matched row. `.shell` has `data-page="graph"`. The Table switch of the header returns to the grid.
 - **Saved data.** Click Save JSON-LD and read the file: it holds no `CVE-2026-2001`, which only OpenVEX names. Click Save HTML and read `#vex-statements` of the file: it holds the statements.
 
-`test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/vex-cli.test.ts` cover the same behavior in Node. `scripts/browser-smoke.mjs` filters the Status column of any page that has vulnerability rows and follows a product to its package.
+`test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/vex-cli.test.ts` cover the same behavior in Node. `scripts/browser-smoke.mjs` filters the Status column of any page that has vulnerability rows, follows a product to its package, and follows an entry and a badge of a package to a row.
 
 ## Gotchas
 

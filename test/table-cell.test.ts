@@ -11,6 +11,7 @@ function actions(log: string[]): CellActions {
     chip: (index) => log.push(`chip ${index}`),
     jump: () => log.push('jump'),
     overflow: () => log.push('overflow'),
+    finding: (key, narrowed) => log.push(`finding ${key} ${narrowed}`),
   };
 }
 
@@ -41,6 +42,19 @@ describe('table cell', () => {
     assert.equal(node.querySelector('span.chip-text')?.textContent, 'NOASSERTION');
     click(node.querySelector('button[data-role="chip"]'));
     assert.deepEqual(log, ['chip 4']);
+  });
+
+  it('shows three vulnerabilities of a package and leads to the others', () => {
+    const log: string[] = [];
+    const findings = ['a', 'b', 'c', 'd', 'e'].map((key) => ({ key, label: EVIL, status: 'affected' as const }));
+    const node = drawCell(document, { kind: 'findings', findings }, actions(log));
+    assert.equal(node.querySelector('img'), null);
+    const buttons = [...node.querySelectorAll('button')];
+    assert.deepEqual([buttons.length, buttons[2]?.textContent, buttons[3]?.textContent], [4, `${EVIL} affected`, '+2']);
+    click(buttons[0] ?? null);
+    click(buttons[3] ?? null);
+    assert.deepEqual(log, ['finding a false', 'finding d true']);
+    assert.equal(drawCell(document, { kind: 'findings', findings: findings.slice(0, 3) }, actions([])).querySelectorAll('button').length, 3);
   });
 
   it('marks an identifier to show its end, and keeps the whole of it as the text and the tooltip', () => {

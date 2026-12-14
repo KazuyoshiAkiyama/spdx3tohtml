@@ -1,5 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import { cellText, showsIdentifier, type Cell } from '../model/tables.ts';
+import type { VexStatus } from '../model/vex.ts';
 import { text } from './i18n.ts';
 
 export interface CellActions {
@@ -7,6 +8,9 @@ export interface CellActions {
   chip(index: number): void;
   jump?(): void;
   overflow(): void;
+  finding(key: string, narrowed: boolean): void;
+  status?(status: VexStatus): void;
+  editing?(): boolean;
 }
 
 export function drawCell(owner: Document, cell: Cell | undefined, actions: CellActions): HTMLElement {
@@ -15,7 +19,15 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
   switch (cell.kind) {
     case 'text':
       node.className = 'cell-text';
-      node.textContent = cell.text;
+      if (cell.href !== undefined) {
+        const link = webLink(owner, cell.href, cell.text);
+        link.addEventListener('click', (event) => {
+          // In Edit a plain click selects the cell, and a second one opens its editor.
+          const pointer = event.detail > 0;
+          if (pointer && (event.detail > 1 || (actions.editing?.() === true && !event.ctrlKey && !event.metaKey))) event.preventDefault();
+        });
+        node.append(link);
+      } else node.textContent = cell.text;
       if (cell.identifier) showEnd(node);
       node.title = cell.text;
       return node;
@@ -43,11 +55,41 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
     case 'statuses':
       node.className = 'cell-statuses';
       for (const { status, count } of cell.statuses) {
-        const badge = owner.createElement('span');
+        const label = count === undefined ? status : `${status} ${count}`;
+        const open = actions.status;
+        const badge = open ? control(owner, 'package-findings', label, () => open(status)) : owner.createElement('span');
         badge.className = 'vex-badge';
         badge.dataset['status'] = status;
-        badge.textContent = count === undefined ? status : `${status} ${count}`;
+        if (open) badge.title = text(actions.lang, 'openFindings', { status });
+        else badge.textContent = label;
         node.append(badge);
+      }
+      return node;
+    case 'findings':
+      node.className = 'cell-findings';
+      for (const { key, label, status } of cell.findings.slice(0, FINDINGS_SHOWN)) {
+        const open = control(owner, 'package-finding', '', () => actions.finding(key, false));
+        const name = owner.createElement('span');
+        name.className = 'finding-name';
+        name.textContent = label;
+        open.append(name);
+        open.className = 'chip finding';
+        open.dataset['finding'] = key;
+        open.title = `${status === undefined ? label : `${label} · ${status}`}\n${text(actions.lang, 'openFinding')}`;
+        if (status !== undefined) {
+          const badge = owner.createElement('span');
+          badge.className = 'vex-badge';
+          badge.dataset['status'] = status;
+          badge.textContent = status;
+          open.append(' ', badge);
+        }
+        node.append(open);
+      }
+      for (const { key } of cell.findings.slice(FINDINGS_SHOWN, FINDINGS_SHOWN + 1)) {
+        const more = control(owner, 'package-findings-more', `+${cell.findings.length - FINDINGS_SHOWN}`, () => actions.finding(key, true));
+        more.className = 'chip finding';
+        more.title = text(actions.lang, 'openAllFindings', { count: cell.findings.length });
+        node.append(more);
       }
       return node;
     case 'jump': {
@@ -78,6 +120,18 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       return exhaustive;
     }
   }
+}
+
+export function webLink(owner: Document, href: string, label: string): HTMLAnchorElement {
+  const link = owner.createElement('a');
+  link.className = 'web-link';
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.referrerPolicy = 'no-referrer';
+  link.dataset['role'] = 'web-link';
+  link.textContent = label;
+  return link;
 }
 
 export function drawFullCell(owner: Document, cell: Cell, actions: Pick<CellActions, 'lang' | 'chip'>): HTMLElement {
@@ -133,6 +187,8 @@ export function showEnd(node: HTMLElement): void {
   node.classList.add('tail-first');
   node.replaceChildren(run);
 }
+
+const FINDINGS_SHOWN = 3;
 
 export const JUMP_EDGE = 3;
 

@@ -6,7 +6,7 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | --- | --- |
 | [0.6.0](#060-customization-of-the-tables) | Complete. The license notices, the column configuration file, hiding a column from its heading, and copying a range of cells. |
 | [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
-| [0.8.0](#080-validation-jump-and-accessibility) | The jump from a validation issue to its element, and accessibility. |
+| [0.8.0](#080-validation-jump-and-accessibility) | The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | The SBOM diff view and support for large SBOMs. |
 | [0.10.0](#0100-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
@@ -248,7 +248,7 @@ Risks:
 
 ## 0.8.0: validation jump and accessibility
 
-The two parts are independent and can run side by side.
+The parts are independent and can run side by side.
 
 ### Jump from a validation issue to its element
 
@@ -305,6 +305,28 @@ Risks:
 - Sigma draws the graph on a canvas, so a node is not a DOM element and cannot take the focus. A keyboard path to the tasks of the graph needs a design, and that design is an open question.
 - Tabulator owns the keyboard behavior inside a table. A conflict with it can force a change in how the page builds the table.
 - A keyboard-only run of the smoke is long. It must use the state-based waits of 0.7.0 so that it does not fail at random.
+
+### From a package to its vulnerabilities
+
+**Goal.** A person who sees that a package is affected reaches the vulnerability in one click.
+
+The owner added this part on 2026-12-14. The reason is the path of a reader: the Packages table says that a package is affected, and the next question is which vulnerability it is. Until 0.7.0 the table answered with a count for each status, and the reader had to open the Vulnerabilities tab and search for the package.
+
+In scope:
+
+- A Vulnerabilities column in the Packages table, next to the columns of the dependencies. It names each vulnerability of the package with the status of its last claim, the most severe status first. A column configuration can move, resize, or leave out the column like any other.
+- Each entry is a link to its row of the Vulnerabilities tab. The jump takes away a scope, a search, or a filter that hides the row. The details panel shows the vulnerability when the document has an element for it.
+- The badges of the VEX column are links too. They stand beside the name of the package, where the reader sees the status first. A badge narrows the tables to the package and goes to its first vulnerability with that status.
+- A cell shows three vulnerabilities, so that a package with hundreds of them keeps a low row. A `+N` link narrows the tables to the package and goes to the first one that the cell leaves out.
+
+Exit criteria:
+
+- A Node test proves that each entry leads to the row of its own vulnerability and package, also for a vulnerability that only an OpenVEX file names.
+- The browser smoke follows an entry and finds its row marked and inside the viewport.
+
+### Download location as a link
+
+The owner added this part on 2026-12-14. A `software_downloadLocation` that is an absolute `http` or `https` URL is a link in the table and in the details panel. Any other value, such as `NOASSERTION` or a `git+https` location, stays plain text. The link opens in a new tab, and the target page gets neither a referrer nor access to this page.
 
 ## 0.9.0: diff view and large SBOMs
 

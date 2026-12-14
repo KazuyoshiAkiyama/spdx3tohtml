@@ -8,7 +8,7 @@ import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { activeColumns, cellText, wholeText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, showsIdentifier, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellSource, cellText, wholeText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, showsIdentifier, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -484,7 +484,7 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(ids('packages'), [
       'name', 'vex', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
       'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose',
-      'files', 'dependencyCount', 'dependencies',
+      'files', 'dependencyCount', 'dependencies', 'vulnerabilities',
     ]);
   });
 
@@ -493,14 +493,14 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(named('packages'), [
       'name', undefined, 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
       'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense',
-      'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined,
+      'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined, undefined,
     ]);
     assert.deepEqual(named('relationships'), ['from', 'relationshipType', 'to', 'scope', 'type', 'comment', 'spdxId']);
     const doc = documentOf([{ type: 'software_Package', spdxId: 'urn:p', name: 'p', software_packageVersion: '1', software_homePage: 'https://p.example', software_copyrightText: 'c', software_downloadLocation: 'https://d.example', software_primaryPurpose: 'library' }]);
     const row = rowOf(tabRows(doc, 'packages', null), 'p');
     for (const column of DEFAULT_LAYOUT.packages.columns) {
       const cell = row.cells[column.id];
-      const key = cell && cell.kind !== 'jump' && cell.kind !== 'statuses' ? cell.source?.key : undefined;
+      const key = cellSource(cell)?.key;
       if (key !== undefined) assert.equal(key, COLUMN_PROPERTY[column.id as KnownColumnId], column.id);
     }
   });
@@ -509,7 +509,7 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(level('packages', 'required'), ['name', 'id', 'version', 'supplier', 'concluded', 'declared', 'copyright']);
     assert.deepEqual(level('packages', 'recommended'), ['originator', 'download', 'hashes', 'homePage', 'purl']);
     assert.deepEqual(level('packages', 'optional'), ['type', 'purpose']);
-    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.filter((column) => column.level === undefined).map((column) => column.id), ['vex', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies']);
+    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.filter((column) => column.level === undefined).map((column) => column.id), ['vex', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities']);
     assert.deepEqual(level('files', 'required'), ['name', 'id']);
     assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
   });

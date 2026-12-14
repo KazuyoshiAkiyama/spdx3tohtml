@@ -59,6 +59,8 @@ export interface Finding {
 export interface VexFacts {
   findings: readonly Finding[];
   badges: ReadonlyMap<number, readonly { status: VexStatus; count: number }[]>;
+  // The findings of each package or other product, the most severe status first.
+  byProduct: ReadonlyMap<number, readonly Finding[]>;
 }
 
 const VEX_CLASSES: Readonly<Record<string, VexStatus>> = {
@@ -287,5 +289,17 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
     }
   }
   const badges = new Map([...tally].map(([index, held]) => [index, VEX_STATUSES.flatMap((status) => (held.has(status) ? [{ status, count: held.get(status) ?? 0 }] : []))]));
-  return { findings, badges };
+  const byProduct = new Map<number, Finding[]>();
+  for (const finding of findings) {
+    if (finding.product?.kind !== 'element') continue;
+    const held = byProduct.get(finding.product.index) ?? [];
+    held.push(finding);
+    byProduct.set(finding.product.index, held);
+  }
+  const severity = ({ claims }: Finding): number => {
+    const last = claims.at(-1);
+    return last ? VEX_STATUSES.indexOf(last.status) : VEX_STATUSES.length;
+  };
+  for (const held of byProduct.values()) held.sort((left, right) => severity(left) - severity(right));
+  return { findings, badges, byProduct };
 }

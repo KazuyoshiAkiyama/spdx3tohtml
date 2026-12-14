@@ -51,8 +51,8 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 
 | Task | How |
 | --- | --- |
-| Read the packages | The page opens on the Packages table. Each row shows the supplier, licenses, package URL, CPE, notice, hashes, file count, and dependencies of one package. |
-| Read the vulnerabilities | The Vulnerabilities tab follows Packages. It lists each vulnerability with the package that it concerns and the status of the last claim, from the Security elements of the document and from the files of `--vex`. A badge in the Packages tab counts the statuses of each package. |
+| Read the packages | The page opens on the Packages table. Each row shows the supplier, licenses, package URL, CPE, notice, hashes, file count, dependencies, and vulnerabilities of one package. A download location that is a web address is a link, which opens in a new tab. In Edit, hold Ctrl to follow it from the table. |
+| Read the vulnerabilities | The Vulnerabilities tab follows Packages. It lists each vulnerability with the package that it concerns and the status of the last claim, from the Security elements of the document and from the files of `--vex`. The Vulnerabilities column of the Packages tab names the vulnerabilities of each package with their statuses. Click one to go to its row. A badge counts them by status. Click it to see all the vulnerabilities of that package. |
 | Read the rest | Five more tabs hold the rest: Files, Licenses, Relationships, Document, and Other. |
 | Find something | Type in the search field of the header. Click a column heading to sort by it. Click the funnel of a heading to filter by it. |
 | Copy cells | Drag across cells to select a block. Press a cell of the `…` column to select a row. Right-click a heading and choose **Select column** to select a column. Shift+click and Shift+arrow extend the block. Press Ctrl+C to copy the block as tab-separated text, and paste it into a spreadsheet. The copy holds the full value of each cell, without the headings and without the hidden columns. A sort, a filter, or a search moves the block back to the first cell. |

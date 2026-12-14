@@ -86,7 +86,7 @@ describe('--config', () => {
   const rejected: [label: string, yaml: string, message: RegExp][] = [
     ['an unknown table', 'version: 1\ntables:\n  package:\n    columns:\n      name: {}\n', /^Config tables\.package: unknown table\. Known tables: packages, vulnerabilities, files, licenses, relationships, other$/m],
     ['the document tab, which has no columns', 'version: 1\ntables:\n  document:\n    columns:\n      name: {}\n', /^Config tables\.document: unknown table/m],
-    ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Did you mean name\? Known columns: name, vex, spdxId, type, packageVersion, .*, dependencies\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
+    ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Did you mean name\? Known columns: name, vex, spdxId, type, packageVersion, .*, dependencies, vulnerabilities\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
     ['builtDate, which is not an SPDX name, and suggests builtTime', PACKAGES('      builtDate: {}\n'), /^Config tables\.packages\.columns\.builtDate: unknown column\. Did you mean builtTime\? Known columns: name, vex, /m],
     ['releaseDate, which is not an SPDX name, and suggests releaseTime', PACKAGES('      releaseDate: {}\n'), /^Config tables\.packages\.columns\.releaseDate: unknown column\. Did you mean releaseTime\? Known columns: /m],
     ['a name that is far from every column and property, and suggests nothing', PACKAGES('      zzzzzzzzzz: {}\n'), /^Config tables\.packages\.columns\.zzzzzzzzzz: unknown column\. Known columns: name, vex, /m],

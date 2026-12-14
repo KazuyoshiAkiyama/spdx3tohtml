@@ -19,7 +19,7 @@ const FROZEN: Readonly<Record<GridTab, readonly Frozen[]>> = {
     ['concluded', 'chips', 'required', 200], ['declared', 'chips', 'required', 200], ['copyright', 'text', 'required', 260],
     ['purl', 'text', 'recommended', 240], ['cpe', 'text', undefined, 240], ['notice', 'overflow', undefined, 260],
     ['purpose', 'text', 'optional', 210], ['files', 'number', undefined, 72], ['dependencyCount', 'number', undefined, 110],
-    ['dependencies', 'chips', undefined, 260],
+    ['dependencies', 'chips', undefined, 260], ['vulnerabilities', 'findings', undefined, 340],
   ],
   vulnerabilities: [
     ['vulnerability', 'text', undefined, 180], ['status', 'statuses', undefined, 180], ['conflict', 'overflow', undefined, 200],

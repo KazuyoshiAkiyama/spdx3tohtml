@@ -1524,6 +1524,20 @@ button.chip:hover { border-color: var(--accent); }
 
 .vex-badge[data-status="fixed"] { background: var(--level-optional); }
 
+button.vex-badge { cursor: pointer; text-decoration: underline; }
+
+button.vex-badge:hover { border-color: var(--accent); }
+
+.finding { display: flex; width: fit-content; margin-bottom: 2px; padding: 0; color: var(--accent); }
+
+.finding-name { overflow: hidden; text-overflow: ellipsis; }
+
+.finding-name, [data-role="package-findings-more"] { padding: 0 8px; }
+
+.finding .vex-badge { flex: none; margin: 0; border-width: 0 0 0 1px; border-radius: 0; line-height: inherit; }
+
+.web-link { color: var(--accent); overflow-wrap: anywhere; }
+
 .mark-unmatched {
   padding: 0 6px;
   border-radius: 4px;

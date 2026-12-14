@@ -49,6 +49,8 @@ export interface GridHandlers<R extends GridRow> {
 export interface GridModel<R extends GridRow> {
   rows: readonly R[];
   selected: number | null;
+  // The key of the one row to mark, where several rows share an element or a row has none.
+  entry: string | null;
   sort: { column: string; direction: 'asc' | 'desc' } | null;
   titles: Readonly<Record<string, string>>;
   hints: Readonly<Record<string, string>>;
@@ -60,7 +62,7 @@ export interface GridModel<R extends GridRow> {
 
 export interface Grid<R extends GridRow> {
   update(model: GridModel<R>): void;
-  reveal(key: string): void;
+  reveal(key: string, focus?: boolean): void;
   redraw(): void;
   selectColumn(column: string): void;
   destroy(): void;
@@ -72,6 +74,11 @@ const FIELD_PREFIX = 'c-';
 
 export function canMountTabulator(view: Window | null): boolean {
   return typeof view?.getComputedStyle === 'function';
+}
+
+function isMarked<R extends GridRow>(model: GridModel<R> | null, row: R): boolean {
+  if (!model) return false;
+  return model.entry === null ? row.index !== null && row.index === model.selected : row.key === model.entry;
 }
 
 function headTitle<R extends GridRow>(model: GridModel<R>, column: string): string {
@@ -231,7 +238,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let pending: GridModel<R> | null = null;
   let shown: readonly R[] | null = null;
   let loading = false;
-  let wanted: string | null = null;
+  let wanted: { key: string; focus: boolean } | null = null;
   let menuLabel = '';
   let lit: string[] = [];
   const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
@@ -257,7 +264,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const element = row.getElement();
       const source = rowOf(row);
       element.classList.toggle('row-marked', source?.marked === true);
-      if (source && source.index !== null && pending?.selected === source.index) element.setAttribute('aria-selected', 'true');
+      if (source && isMarked(pending, source)) element.setAttribute('aria-selected', 'true');
       else element.removeAttribute('aria-selected');
       if (element.tabIndex === 0) return;
       wireRow(element, () => rowOf(row), handlers);
@@ -336,8 +343,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
 
   function mark(): void {
     if (!pending) return;
-    const { selected } = pending;
-    const keys = selected === null ? [] : pending.rows.filter((row) => row.index === selected).map((row) => row.key);
+    const model = pending;
+    const keys = model.rows.filter((row) => isMarked(model, row)).map((row) => row.key);
     for (const key of lit) flag(key, false);
     for (const key of keys) flag(key, true);
     lit = keys;
@@ -419,10 +426,13 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   }, true);
 
   function scroll(): void {
-    if (wanted === null || loading || !byKey.has(wanted)) return;
-    const key = wanted;
+    if (wanted === null || loading || !byKey.has(wanted.key)) return;
+    const { key, focus } = wanted;
     wanted = null;
-    void Promise.resolve(table.scrollToRow(key, 'center', false)).catch(() => undefined);
+    void Promise.resolve(table.scrollToRow(key, 'center', false)).then(() => {
+      const row = focus ? table.getRow(key) : false;
+      if (row) row.getElement().focus();
+    }).catch(() => undefined);
   }
 
   function write(): void {
@@ -464,8 +474,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       pending = model;
       if (ready) write();
     },
-    reveal(key) {
-      wanted = key;
+    reveal(key, focus = false) {
+      wanted = { key, focus };
       if (ready) scroll();
     },
     redraw() {
@@ -566,12 +576,13 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
         draw(model);
       }
       for (const { row, element } of drawn) {
-        if (row.index !== null && row.index === model.selected) element.setAttribute('aria-selected', 'true');
+        if (isMarked(model, row)) element.setAttribute('aria-selected', 'true');
         else element.removeAttribute('aria-selected');
       }
     },
-    reveal(key) {
+    reveal(key, focus = false) {
       const found = drawn.find((entry) => entry.row.key === key)?.element;
+      if (focus) found?.focus();
       if (found && typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'center' });
     },
     redraw() {},

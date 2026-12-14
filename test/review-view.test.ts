@@ -390,11 +390,11 @@ describe('interface language', () => {
     const page = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
     const headings = (): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
     assert.deepEqual(headings().slice(0, 5), ['name', 'VEX', 'spdxId', 'type', 'software_packageVersion']);
-    assert.deepEqual(headings().slice(-3), ['Files', 'Dependencies #', 'Depends on']);
+    assert.deepEqual(headings().slice(-4), ['Files', 'Dependencies #', 'Depends on', 'Vulnerabilities']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
     click(page, 'button[data-lang="ja"]');
     assert.deepEqual(headings().slice(0, 5), ['name', 'VEX', 'spdxId', 'type', 'software_packageVersion']);
-    assert.deepEqual(headings().slice(-3), ['ファイル数', '依存数', '依存先']);
+    assert.deepEqual(headings().slice(-4), ['ファイル数', '依存数', '依存先', '脆弱性']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'ファイル0');
     assert.equal(find(page.root, 'select[data-role="relationship-from"]').getAttribute('aria-label'), '起点');
     assert.equal(find(page.root, 'select[data-role="relationship-to"]').getAttribute('aria-label'), '終点');

@@ -44,7 +44,7 @@ describe('cell source', () => {
   });
 
   it('gives no source to a derived cell, an aggregated cell, or a name that is the link to a graph', () => {
-    for (const column of ['name', 'declared', 'concluded', 'purl', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies']) {
+    for (const column of ['name', 'declared', 'concluded', 'purl', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities']) {
       assert.equal(sourceOf('packages', 0, column), undefined, column);
     }
     for (const column of ['name', 'kind', 'package', 'declared']) assert.equal(sourceOf('files', 0, column), undefined, column);

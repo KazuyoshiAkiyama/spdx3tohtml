@@ -23,6 +23,7 @@ tables:
       files: {width: 72}
       dependencyCount: {width: 110}
       dependencies: {width: 260}
+      vulnerabilities: {width: 340}
   vulnerabilities:
     pinned: true
     columns:

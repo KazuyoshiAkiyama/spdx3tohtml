@@ -38,6 +38,8 @@ import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandi
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { TOOL_VERSION } from './version.ts';
+import { webLink } from './cells.ts';
+import { webAddress } from '../model/web-address.ts';
 import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
@@ -176,6 +178,7 @@ export function mount(options: MountOptions): Mounted {
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
+  let entry: string | null = null;
   let elementDialog: ReturnType<typeof buildElementDialog> | null = null;
   let relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null = null;
   let bulkDialog: ReturnType<typeof buildBulkDialog> | null = null;
@@ -234,6 +237,7 @@ export function mount(options: MountOptions): Mounted {
     setCard(card);
     depthValue = null;
     state.report = null;
+    entry = null;
     savedView = null;
     pendingView = null;
     const search = options.root.querySelector('input[data-role="search"]');
@@ -365,23 +369,39 @@ export function mount(options: MountOptions): Mounted {
     return tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
   }
 
+  // Takes away each scope, search and filter that hides every row of the kind asked for.
+  function uncover(tab: GridTab, asked: (row: Row) => boolean): void {
+    if (scopeAt() !== null && !rowsOf(tab, scopeAt()).some(asked)) setScope(null);
+    const rows = rowsOf(tab, scopeAt()).filter(asked);
+    if (rows.length === 0) return;
+    if (searchRows(rows, state.tableSearch[tab] ?? '').length === 0) state.tableSearch = { ...state.tableSearch, [tab]: '' };
+    if (filterRows(rows, state.filters[tab] ?? NO_FILTERS).length === 0) state.filters = { ...state.filters, [tab]: NO_FILTERS };
+    if (shownRows(state.doc, rows, { query: state.query, type: state.type }, null).length === 0) clearFilter();
+  }
+
+  function selectEntry(row: Row): void {
+    select(row.index);
+    entry = row.key;
+    render();
+  }
+
+  function openFinding(key: string, within: number | null): void {
+    const row = rowsOf('vulnerabilities', null).find((held) => held.key === key);
+    if (!row) return;
+    if (within !== null) setScope(within);
+    send({ type: 'tab', tab: 'vulnerabilities' });
+    uncover('vulnerabilities', (held) => held.key === key);
+    selectEntry(row);
+    tablePage?.revealEntry(key);
+  }
+
   function showInTable(): void {
     endJump(true);
     const selected = state.selected;
     const tab = selected === null ? undefined : tableFacts(state.doc).tabOf[selected];
     if (selected !== null && tab !== undefined) {
       send({ type: 'tab', tab });
-      const scope = scopeAt();
-      if (scope !== null && tab !== 'document' && !rowsOf(tab, scope).some((row) => row.index === selected)) setScope(null);
-      const within = state.tableSearch[tab] ?? '';
-      if (tab !== 'document' && within !== '' && !searchRows(rowsOf(tab, scopeAt()), within).some((row) => row.index === selected)) {
-        state.tableSearch = { ...state.tableSearch, [tab]: '' };
-      }
-      const filters = state.filters[tab];
-      if (tab !== 'document' && filters && !filterRows(rowsOf(tab, scopeAt()), filters).some((row) => row.index === selected)) {
-        state.filters = { ...state.filters, [tab]: NO_FILTERS };
-      }
-      if (tab !== 'document' && !shownRows(state.doc, rowsOf(tab, scopeAt()), { query: state.query, type: state.type }, null).some((row) => row.index === selected)) clearFilter();
+      if (tab !== 'document') uncover(tab, (row) => row.index === selected);
     }
     goPage('table');
     if (selected !== null) tablePage?.reveal(selected);
@@ -597,6 +617,7 @@ export function mount(options: MountOptions): Mounted {
       editor: (source: CellSource) => cellEditor(held, source),
       counts: tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
+      entry: screen.tab === 'vulnerabilities' ? entry : null,
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
     };
@@ -685,6 +706,7 @@ export function mount(options: MountOptions): Mounted {
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
     state.report = null;
+    entry = null;
     if (index !== state.selected) send({ type: 'offerClosed' });
     if (externalId) {
       state.externalId = externalId;
@@ -1143,7 +1165,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function focusField(key: string): void {
-    const fields = shell?.inspector.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], [data-role="class-field"]') ?? [];
+    const fields = shell?.inspector.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], a[data-key], [data-role="class-field"]') ?? [];
     const field = [...fields].find((entry) => entry.dataset['key'] === key);
     if (!field) return;
     field.focus();
@@ -1292,6 +1314,9 @@ export function mount(options: MountOptions): Mounted {
         render();
       },
       select: (index) => select(index),
+      entry: selectEntry,
+      finding: openFinding,
+      editing: () => screen.mode.kind === 'edit',
       sort: toggleSort,
       filter(column, filter) {
         const next = withFilter(state.filters[screen.tab] ?? NO_FILTERS, column, filter);
@@ -2126,12 +2151,18 @@ function renderInspector(
       label.append(note);
     }
     row.append(label);
+    const href = key === 'software_downloadLocation' && typeof value === 'string' ? webAddress(value) : null;
     const taken = key === 'spdxId' || key === '@id'
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;
     const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
     if (!editable) lockEditor(editor, offersEdit ? handlers.attempt : () => {});
-    row.append(editor);
+    if (href !== null) {
+      const link = webLink(owner, href, typeof value === 'string' ? value : href);
+      link.dataset['key'] = key;
+      if (editable) editor.append(link);
+      row.append(editable ? editor : link);
+    } else row.append(editor);
     if (offersEdit && !PROTECTED.has(key)) {
       const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/cli/openvex.ts';
+import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
@@ -15,14 +16,17 @@ interface Options {
   view?: 'table';
   mode?: MountOptions['mode'];
   lang?: 'en' | 'ja';
+  layout?: MountOptions['layout'];
 }
 
-function open({ source = SBOM, statements = true, view, mode, lang = 'en' }: Options = {}) {
+function open({ source = SBOM, statements = true, view, mode, lang = 'en', layout }: Options = {}) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = lang;
   document.body.replaceChildren();
   const root = document.createElement('div');
+  let focused: HTMLElement | null = null;
+  owner.HTMLElement.prototype.focus = function focus(this: HTMLElement): void { focused = this; };
   document.body.append(root);
   const mounted = mount({
     root,
@@ -30,6 +34,7 @@ function open({ source = SBOM, statements = true, view, mode, lang = 'en' }: Opt
     parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(view ? { view } : {}), ...(statements ? { vex: JSON.stringify(vex) } : {}) },
     ...(statements ? { vex } : {}),
     ...(mode ? { mode } : {}),
+    ...(layout ? { layout } : {}),
     lang,
     searchDelay: 0,
     confirm: () => false,
@@ -76,7 +81,7 @@ function open({ source = SBOM, statements = true, view, mode, lang = 'en' }: Opt
     }
     return Promise.all(blobs.map((blob) => blob.text()));
   };
-  return { root, mounted, find, fire, tab, rows, rowWhere, cell, tabs, inspected, saves, shell: () => find('.shell').getAttribute('data-page') };
+  return { root, mounted, find, fire, tab, rows, rowWhere, cell, tabs, inspected, saves, focused: () => focused, shell: () => find('.shell').getAttribute('data-page') };
 }
 
 describe('the Vulnerabilities tab of a page', () => {
@@ -164,6 +169,105 @@ describe('the VEX column of the Packages tab', () => {
     assert.equal(page.cell(page.rowWhere('name', 'epsilon'), 'vex').textContent, '');
   });
 });
+
+describe('the Vulnerabilities column of the Packages tab', () => {
+  const entries = (page: ReturnType<typeof open>, name: string): HTMLElement[] => [...page.cell(page.rowWhere('name', name), 'vulnerabilities').querySelectorAll<HTMLElement>('button[data-role="package-finding"]')];
+  const marked = (page: ReturnType<typeof open>): HTMLElement[] => page.rows().filter((row) => row.getAttribute('aria-selected') === 'true');
+  const current = (page: ReturnType<typeof open>): string | null => page.find('button[data-role="tab"][aria-selected="true"]').getAttribute('data-tab');
+
+  it('names each vulnerability of a package with its status, the most severe first, and one that has no status', () => {
+    const page = open();
+    const seen = (name: string): (string | null)[] => entries(page, name).map((entry) => entry.textContent);
+    assert.deepEqual(seen('alpha'), ['CVE-2026-2001 under_investigation', 'CVE-2026-1002 fixed', 'CVE-2026-1001 not_affected']);
+    assert.deepEqual(seen('delta'), ['VULN-1003 affected']);
+    assert.deepEqual(seen('epsilon'), ['CVE-2026-1005']);
+  });
+
+  it('stands after the dependencies, and a configuration can leave it out or move it', () => {
+    const columns = (page: ReturnType<typeof open>): (string | null)[] => [...(page.rows()[0]?.querySelectorAll('td[data-column]') ?? [])].map((cell) => cell.getAttribute('data-column'));
+    assert.deepEqual(columns(open()).slice(-2), ['dependencies', 'vulnerabilities']);
+    const layoutOf = (names: object): MountOptions['layout'] => resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, ...names } } } });
+    assert.deepEqual(columns(open({ layout: layoutOf({ vulnerabilities: { width: 400 }, vex: {} }) })), ['name', 'vulnerabilities', 'vex']);
+    const without = open({ layout: layoutOf({ vex: {} }) });
+    assert.deepEqual(columns(without), ['name', 'vex']);
+    pressBadge(without, 'delta', 'affected');
+    assert.equal(current(without), 'vulnerabilities');
+  });
+
+  for (const view of [undefined, 'table'] as const) {
+    it(`leads from every entry of every package to its own row${view ? ' on a page with only the table' : ''}`, () => {
+      const names = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'eta'];
+      let followed = 0;
+      for (const name of names) {
+        for (let at = 0; ; at += 1) {
+          const page = open(view ? { view } : {});
+          const entry = entries(page, name)[at];
+          if (!entry) break;
+          const label = entry.firstChild?.textContent ?? '';
+          page.fire(entry, 'click');
+          assert.equal(current(page), 'vulnerabilities');
+          const [row, ...more] = marked(page);
+          assert.ok(row, `${name} ${label}`);
+          assert.equal(more.length, 0, `${name} ${label}`);
+          assert.equal(page.cell(row, 'vulnerability').textContent, label);
+          assert.ok(page.cell(row, 'product').textContent?.endsWith(name));
+          assert.equal(page.inspected(), page.cell(row, 'id').textContent === '' ? '' : label);
+          assert.equal(page.focused(), row);
+          followed += 1;
+        }
+      }
+      assert.equal(followed, 9);
+    });
+  }
+
+  it('takes away the scope, the search and the filter that hide the row', () => {
+    const page = open();
+    const type = (selector: string, value: string): void => {
+      const input = page.find<HTMLInputElement>(selector);
+      input.value = value;
+      page.fire(input, 'input');
+    };
+    pressBadge(page, 'alpha', 'fixed');
+    type('input[data-role="table-search"]', 'CVE-2026-1001');
+    assert.equal(page.rows().length, 1);
+    page.tab('packages');
+    page.fire(entries(page, 'delta')[0] as Element, 'click');
+    assert.equal(page.cell(marked(page)[0] as HTMLElement, 'product').textContent, 'delta');
+    assert.equal(page.root.querySelector('[data-role="scope-chip"]'), null);
+    page.tab('packages');
+    type('input[data-role="search"]', 'urn:nothing');
+    type('input[data-role="search"]', 'package/alpha');
+    page.fire(entries(page, 'alpha')[0] as Element, 'click');
+    assert.equal(page.cell(marked(page)[0] as HTMLElement, 'vulnerability').textContent, 'CVE-2026-2001');
+  });
+
+  it('narrows the tab to the package from a badge, and goes to the first row with that status', () => {
+    const page = open();
+    pressBadge(page, 'alpha', 'fixed');
+    assert.equal(current(page), 'vulnerabilities');
+    assert.equal(page.rows().length, 3);
+    assert.match(page.find('[data-role="scope-chip"]').textContent ?? '', /alpha/);
+    assert.deepEqual(marked(page).map((row) => page.cell(row, 'vulnerability').textContent), ['CVE-2026-1002']);
+  });
+
+  it('finds the packages of a vulnerability with the search and the filter of the column', () => {
+    const page = open();
+    const input = page.find<HTMLInputElement>('input[data-role="table-search"]');
+    input.value = 'VULN-1003 affected';
+    page.fire(input, 'input');
+    assert.deepEqual(page.rows().map((row) => page.cell(row, 'name').textContent), ['delta']);
+  });
+
+  it('keeps its links in Japanese and in Edit', () => {
+    const page = open({ lang: 'ja', mode: 'edit' });
+    page.fire(entries(page, 'delta')[0] as Element, 'click');
+    assert.equal(page.cell(marked(page)[0] as HTMLElement, 'product').textContent, 'delta');
+  });
+});
+
+function pressBadge(page: ReturnType<typeof open>, name: string, status: string): void {
+  page.fire(page.cell(page.rowWhere('name', name), 'vex').querySelector(`button[data-status="${status}"]`) as Element, 'click');
+}
 
 describe('saving a page that has statements', () => {
   const plain = `${JSON.stringify(JSON.parse(SBOM), null, 2)}\n`;
