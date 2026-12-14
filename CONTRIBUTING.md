@@ -103,7 +103,7 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 
 ## Release
 
-The owner publishes to npm by hand. The [release workflow](.github/workflows/release.yml) is ready but on hold: a pushed tag starts no workflow, and a run by hand is a dry run that never publishes.
+The owner publishes to npm by hand. The [release workflow](.github/workflows/release.yml) is ready but on hold: a pushed tag starts no workflow, and a run by hand never publishes. A run by hand on a version tag is a dry run. On any other ref, it stops at the comparison of the versions.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`.

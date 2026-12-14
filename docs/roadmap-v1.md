@@ -5,15 +5,13 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | Release | Content |
 | --- | --- |
 | [0.6.0](#060-customization-of-the-tables) | Complete. The license notices, the column configuration file, hiding a column from its heading, and copying a range of cells. |
-| [0.7.0](#070-vex-and-the-checks) | VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
+| [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
 | [0.8.0](#080-validation-jump-and-accessibility) | The jump from a validation issue to its element, and accessibility. |
 | [0.9.0](#090-diff-view-and-large-sboms) | The SBOM diff view and support for large SBOMs. |
 | [0.10.0](#0100-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
-Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
-
-0.6.x releases can still carry fixes while 0.7.0 is in progress.
+Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0 is complete too, and each of its parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
 ## The compatibility promise of 1.0
 
@@ -89,9 +87,11 @@ The parts run in this order.
 2. **Corpus and round trip** follows. The round-trip tests and the edit property tests must exist before VEX changes what the page saves.
 3. **VEX** is the largest part.
 4. **CONTRIBUTING.md** is written when the first three parts have fixed the procedures that it describes.
-5. **Release automation** goes last and ends with a dry run. The 0.7.0 release is the first real run.
+5. **Release automation** goes last and ends with a dry run.
 
 ### Check foundation
+
+**Status.** Complete. The size budget is final: the size at 0.7.0 with a margin of 5%.
 
 **Goal.** A green CI run means the same thing on every run.
 
@@ -101,7 +101,7 @@ In scope:
 - Run the browser smoke in CI. `.github/workflows/ci.yml` runs only the build and `npm test` today.
 - CLI contract tests. A table drives every combination of `--edit`, `--view`, and `--lang` with each theme. Each invalid value exits with a code other than 0. A snapshot pins the text of `--help` and of `rehash --help`.
 - Reproducibility test. The same input with the same options gives a byte-identical HTML file.
-- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is set at the end of 0.7.0 from the measured size, because VEX adds code. Until then `test/size-budget.test.ts` holds a provisional limit, which is the size measured when the test was written.
+- A size budget for the files that the command embeds, `dist/app.js` and `dist/app.css`. At 0.6.0, `app.js` is about 1.8 MB. The budget is the size at 0.7.0 with a margin of 5%, because VEX adds code. `test/size-budget.test.ts` holds it.
 
 Out of scope:
 
@@ -120,6 +120,8 @@ Risks:
 - The contract table has 3 × 2 × 2 × 18 = 216 combinations before `--vex`. Keep it in Node without a browser so that it stays fast.
 
 ### Corpus and round trip
+
+**Status.** Complete. `test/corpus.test.ts` and `test/edit-property.test.ts` hold it.
 
 **Goal.** The command and the page handle documents that this project did not write, and an edit never damages a document.
 
@@ -147,6 +149,8 @@ Risks:
 - Random edits can produce documents that are invalid by design, for example an element with a mandatory property removed. The generator must apply only edits that the page allows and that keep the document valid, or the test must state which issues it accepts.
 
 ### VEX
+
+**Status.** Complete. [cli.md](cli.md#add-openvex-statements) describes the result, and `test/vex.test.ts`, `test/vex-cli.test.ts`, and `test/shown-only.test.ts` hold it.
 
 **Goal.** A reader sees, for each package, which vulnerabilities affect it and which do not, in the same HTML file as the SBOM.
 
@@ -185,6 +189,8 @@ Risks:
 
 ### CONTRIBUTING.md
 
+**Status.** Complete. `test/docs.test.ts` holds it.
+
 **Goal.** A contributor, human or agent, learns the rules of the project from one file.
 
 `CONTRIBUTING.md` holds these parts.
@@ -212,6 +218,8 @@ Risks:
 - The compatibility policy would then live in two places, in this roadmap and in `CONTRIBUTING.md`. After 1.0 the policy lives in one document, and the other links to it.
 
 ### Release automation
+
+**Status.** Complete as far as the owner wants it in 0.7.0. The workflow is built and on hold, and the owner publishes 0.7.0 by hand. The first and the last exit criterion wait until the owner enables the workflow: no dry run has run on GitHub, and the workflow does not publish 0.7.0. The check of the versions and the license check are in use.
 
 **Goal.** A release is one action, and the git tag, the npm package, and the GitHub release never disagree.
 
@@ -467,7 +475,7 @@ Compatibility promise:
 2. Does the promise cover `rehash`, `--serve`, and the default port in the same way as the conversion options? **Decided on 2026-12-14:** yes, all three.
 3. Which equality defines "means the same" for saved JSON-LD? Candidates are equality of the parsed JSON, and equality that ignores the order of keys and of `@graph`. **Decided on 2026-12-14:** the second one. Every other array keeps its order. `test/meaning.ts` implements it.
 4. How does a deprecation warning reach the user? Candidates are a line on standard error and an entry in the changelog. **Decided on 2026-12-14:** both. The warning is one line on standard error, and the changelog has an entry.
-5. `docs/decisions.tsv` has five open rows: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five.
+5. `docs/decisions.tsv` had five open rows when this question was written: the SHACL engine, the inline allowance of the Content Security Policy, the commit of an inspector field on blur, the move to SPDX 3.1, and the focus after the column filter closes. Does any of them block 1.0? **Decided on 2026-12-14:** no, none of the five. The decision does not cover the open rows that were added later.
 
 VEX:
 
@@ -491,7 +499,7 @@ Checks:
 20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
 21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
 22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.10.0 outgrows it.
-23. What is the number of the size budget, and what margin over the measured size does it keep? The limit in `test/size-budget.test.ts` is the measured size and is provisional. The final number is set at the end of 0.7.0.
+23. What is the number of the size budget, and what margin over the measured size does it keep? **Decided on 2026-12-14:** the size at 0.7.0 with a margin of 5%. The limits are 1,874,307 bytes for `app.js` and 61,288 bytes for `app.css`.
 
 Release automation:
 

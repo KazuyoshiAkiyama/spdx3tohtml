@@ -78,6 +78,11 @@ describe('scripts/check-licenses.mjs', () => {
     });
   }
 
+  it('accepts MPL-2.0 for lightningcss and its platform packages, and for no other package', () => {
+    const held = (name: string) => script('check-licenses.mjs', project({ [`node_modules/${name}`]: { version: '1.0.0', license: 'MPL-2.0' } })).status;
+    assert.deepEqual(['lightningcss-new-platform', 'other', 'lightningcssx'].map(held), [0, 1, 1]);
+  });
+
   it('fails when THIRD-PARTY.md lists no license', () => {
     assert.equal(script('check-licenses.mjs', project({}, '# Third-party notices\n')).status, 1);
   });

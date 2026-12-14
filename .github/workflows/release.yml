@@ -1,6 +1,6 @@
 name: Release
 
-# On hold: a run by hand is a dry run, and a pushed tag starts nothing. CONTRIBUTING.md says how to enable the publish.
+# On hold: a run by hand never publishes, and a pushed tag starts nothing. CONTRIBUTING.md says how to enable the publish.
 on:
   workflow_dispatch:
 
