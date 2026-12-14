@@ -34,12 +34,17 @@ export function sourceOf(doc: SpdxDocument): Source {
   return { doc, graph, byId, root: roots.length === 1 && root !== undefined && isKindOf(primaryType(graph[root] ?? {}), 'ElementCollection') ? root : null };
 }
 
-// A blank node has no identity outside its document.
 function compared(obj: JsonObject): boolean {
   const type = primaryType(obj);
   const id = elementId(obj);
   const identified = id === undefined ? nameOf(obj) !== '' : !id.startsWith('_:');
-  return identified && !isRelationship(obj) && !isKindOf(type, 'SpdxDocument') && !isKindOf(type, 'CreationInfo');
+  return identified && !isRelationship(obj) && isKindOf(type, 'Element') && !isKindOf(type, 'SpdxDocument');
+}
+
+// A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
+export function valueNode(source: Source, id: string): JsonObject | undefined {
+  const node = source.graph[source.byId.get(id)?.[0] ?? -1];
+  return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
 }
 
 function identifiersOf(obj: JsonObject): JsonObject[] {
@@ -67,7 +72,7 @@ function canonOf(source: Source, sameAs: (id: string) => string): Canon {
       const node = source.graph[source.byId.get(value)?.[0] ?? -1];
       if (node && isKindOf(primaryType(node), 'SpdxDocument')) return '"document"';
       const link = node !== undefined && isRelationship(node);
-      if (node === undefined || (!link && !value.startsWith('_:'))) return JSON.stringify(sameAs(value));
+      if (node === undefined || (!link && !valueNode(source, value))) return JSON.stringify(sameAs(value));
       if (open.has(value) || open.size >= MAX_NESTING) return '"_:"';
       open.add(value);
       const { from, relationshipType } = node;
@@ -78,7 +83,8 @@ function canonOf(source: Source, sameAs: (id: string) => string): Canon {
     // JSON-LD arrays have no order.
     if (Array.isArray(value)) return value.length === 1 && value[0] !== undefined ? canon(value[0]) : `[${value.map(canon).sort().join(',')}]`;
     if (!isObject(value)) return JSON.stringify(value);
-    const keys = Object.keys(value).filter((key) => key !== 'creationInfo' && !(key === '@id' && str(value, key).startsWith('_:'))).sort();
+    const identity = isKindOf(primaryType(value), 'Element') ? (key: string): boolean => key === 'creationInfo' || (key === '@id' && str(value, key).startsWith('_:')) : (key: string): boolean => NOT_COMPARED.has(key);
+    const keys = Object.keys(value).filter((key) => !identity(key)).sort();
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canon(value[key] ?? null)}`).join(',')}}`;
   };
   return canon;

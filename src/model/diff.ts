@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
-import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type Basis, type Edge, type Source } from './diff-match.ts';
+import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, valueNode, type Basis, type Edge, type Source } from './diff-match.ts';
 import type { Json, JsonObject } from './json.ts';
 import { vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
@@ -88,11 +88,11 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   };
   const shown = (source: Source, value: Json, nesting = 0): string => {
     if (typeof value === 'string') {
-      const node = value.startsWith('_:') && nesting < MAX_NESTING ? source.graph[source.byId.get(value)?.[0] ?? -1] : undefined;
+      const node = nesting < MAX_NESTING ? valueNode(source, value) : undefined;
       return node ? shown(source, node, nesting + 1) : label(source, value);
     }
     if (!isObject(value)) return JSON.stringify(value);
-    return Object.keys(value).filter((key) => key !== 'type' && key !== '@id' && key !== 'creationInfo').map((key) => items(value[key]).map((item) => shown(source, item, nesting)).join(', ')).join(' ');
+    return Object.keys(value).filter((key) => key !== 'type' && !NOT_COMPARED.has(key)).map((key) => items(value[key]).map((item) => shown(source, item, nesting)).join(', ')).join(' ');
   };
   const raw = (value: Json): string => (typeof value === 'string' ? value : JSON.stringify(value));
   const propertyDetails = (old: JsonObject, obj: JsonObject, skip: ReadonlySet<string>): Detail[] =>

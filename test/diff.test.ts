@@ -63,6 +63,23 @@ describe('the diff of the fixture pair', () => {
     assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'b'), ['software_packageVersion: 1 → 2', 'name: a → b', 'comment: x → y']);
   });
 
+  it('reads a value that stands beside its element as a part of the element', () => {
+    const build = (id: string, identifier: string): SpdxDocument => docOf(
+      pkg('urn:p', 'a', { externalIdentifier: [id] }),
+      { type: 'ExternalIdentifier', spdxId: id, externalIdentifierType: 'packageUrl', identifier },
+    );
+    const old = build('urn:old', 'pkg:npm/a@1');
+    assert.equal(marked(diffDocuments(old, build('urn:new', 'pkg:npm/a@1'), NO_VEX)), 0);
+    const doc = build('urn:new', 'pkg:npm/a@2');
+    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['externalIdentifier: packageUrl pkg:npm/a@1 → packageUrl pkg:npm/a@2']);
+  });
+
+  it('keeps the target of a reference that is written as an object', () => {
+    const doc = (id: string): SpdxDocument => docOf(pkg('urn:p', 'a', { suppliedBy: { '@id': id } }));
+    assert.equal(marked(diffDocuments(doc('urn:x'), doc('urn:x'), NO_VEX)), 0);
+    assert.equal(marked(diffDocuments(doc('urn:x'), doc('urn:y'), NO_VEX)), 1);
+  });
+
   it('swaps added and removed when the two documents change places', () => {
     const { added, removed } = outcome(after, before);
     assert.deepEqual({ added, removed }, { added: ['gone.c', 'old-lib'], removed: ['Apache-2.0', 'new-lib', 'new.c'] });

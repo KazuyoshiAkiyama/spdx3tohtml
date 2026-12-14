@@ -118,6 +118,7 @@ These differences do not count as a change:
 
 - the creation information, and the document element itself
 - the `spdxId` of a matched element, and the list of the elements of an SBOM
+- the `spdxId` of a value that stands beside its element, such as an `ExternalIdentifier` in the output of sbom-tool
 - the order of elements and of values
 - one relationship with several targets, written as several relationships
 
