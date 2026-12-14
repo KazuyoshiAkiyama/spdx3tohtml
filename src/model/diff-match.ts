@@ -63,7 +63,7 @@ function identifiersOf(source: Source, obj: JsonObject): JsonObject[] {
 }
 
 export function nameOf(source: Source, obj: JsonObject): string {
-  const name = str(obj, 'name') || str(obj, 'simplelicensing_licenseExpression');
+  const name = str(obj, 'simplelicensing_licenseExpression') || str(obj, 'name');
   if (name !== '') return name;
   return identifiersOf(source, obj).map((item) => str(item, 'identifier')).find((id) => id !== '') ?? '';
 }
@@ -310,11 +310,20 @@ export function matchElements(before: Source, after: Source): Match {
     while (groups.length > 0 && (TRAITS_STRICTEST_FIRST.some(pairUnique) || pairInterchangeable() || pairLast()));
   };
 
-  for (const was of [...old.unpaired]) {
-    const is = after.byId.get(elementId(before.graph[was] ?? {}) ?? '')?.find((position) => now.unpaired.has(position));
-    if (is !== undefined) pair(was, is, 'spdxId');
-  }
-  if (before.root !== null && after.root !== null && old.unpaired.has(before.root) && now.unpaired.has(after.root)) pair(before.root, after.root, 'root');
+  const pairById = (agree: (was: number, is: number) => boolean): void => {
+    for (const was of [...old.unpaired]) {
+      const is = after.byId.get(elementId(before.graph[was] ?? {}) ?? '')?.find((position) => now.unpaired.has(position));
+      if (is !== undefined && agree(was, is)) pair(was, is, 'spdxId');
+    }
+  };
+  const typeAndName = (source: Source, obj: JsonObject): string => {
+    const name = nameOf(source, obj);
+    return name === '' ? '' : `${primaryType(obj)}\n${name}`;
+  };
+  const oldName = (at: number): string => typeAndName(before, before.graph[at] ?? {});
+  const newName = (at: number): string => typeAndName(after, after.graph[at] ?? {});
+  if (before.root !== null && after.root !== null) pair(before.root, after.root, elementId(before.graph[before.root] ?? {}) === elementId(after.graph[after.root] ?? {}) ? 'spdxId' : 'root');
+  pairById((was, is) => oldName(was) !== '' && oldName(was) === newName(is));
   const purlKeys = (keyOf: (parts: PurlParts) => string): KeysOf => (source, obj) => {
     if (!isKindOf(primaryType(obj), 'software_Package')) return [];
     return purls(source, obj).flatMap((purl) => {
@@ -322,7 +331,7 @@ export function matchElements(before: Source, after: Source): Match {
       return parts ? [keyOf(parts)] : [];
     });
   };
-  const nameKeys = (more: (obj: JsonObject) => string): KeysOf => (source, obj) => (nameOf(source, obj) === '' ? [] : [`${primaryType(obj)}\n${nameOf(source, obj)}\n${more(obj)}`]);
+  const nameKeys = (more: (obj: JsonObject) => string): KeysOf => (source, obj) => (typeAndName(source, obj) === '' ? [] : [`${typeAndName(source, obj)}\n${more(obj)}`]);
   const withoutPackageUrl: KeysOf = (source, obj) => (purls(source, obj).length > 0 ? [] : nameKeys(() => '')(source, obj));
   pairBy('name', withoutPackageUrl, 'identical');
   pairBy('packageUrl', purlKeys(({ path, version, qualifiersAndSubpath }) => `${path}@${version}${qualifiersAndSubpath}`));
@@ -331,7 +340,13 @@ export function matchElements(before: Source, after: Source): Match {
   pairBy('name', nameKeys((obj) => `${str(obj, 'software_primaryPurpose')}\n${str(obj, 'software_packageVersion')}`));
   pairBy('name', nameKeys((obj) => str(obj, 'software_primaryPurpose')));
   pairBy('name', nameKeys(() => ''));
+  const isExpression = (obj: JsonObject | undefined): boolean => isKindOf(primaryType(obj ?? {}), 'simplelicensing_LicenseExpression');
+  const idSuffices = (was: number, is: number): boolean => !isExpression(before.graph[was]) && !isExpression(after.graph[is]);
+  pairById((was, is) => oldName(was) !== '' && newName(is) !== '' && idSuffices(was, is));
   pairBy('content', (source, obj) => (nameOf(source, obj) === '' ? [primaryType(obj)] : []), 'identical');
+  pairById(idSuffices);
 
-  return { match, basis, removed: old.unpaired, added: now.unpaired, oldEdges: old.edges, newEdges: now.edges, canonBefore: canonOf(before, renamed), canonAfter: canonOf(after, (id) => id) };
+  // The new document can give the id of a removed element to another element.
+  const reused = (id: string): boolean => after.byId.has(id) && old.unpaired.has(before.byId.get(id)?.[0] ?? -1);
+  return { match, basis, removed: old.unpaired, added: now.unpaired, oldEdges: old.edges, newEdges: now.edges, canonBefore: canonOf(before, (id) => (reused(id) ? `removed ${id}` : renamed(id))), canonAfter: canonOf(after, (id) => id) };
 }

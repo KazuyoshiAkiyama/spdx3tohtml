@@ -211,10 +211,62 @@ describe('the diff of a document with itself', () => {
 });
 
 describe('matching', () => {
-  it('prefers the spdxId to the package URL, and the package URL to the name', () => {
-    const old = docOf(pkg('urn:a', 'one', { software_packageUrl: 'pkg:npm/x@1' }), pkg('urn:b', 'two', { software_packageUrl: 'pkg:npm/y@1' }));
-    const doc = docOf(pkg('urn:a', 'two', { software_packageUrl: 'pkg:npm/y@1' }), pkg('urn:c', 'one', { software_packageUrl: 'pkg:npm/y@2' }));
-    assert.deepEqual(outcome(old, doc).changed, ['one (packageUrl)', 'two (spdxId)']);
+  it('prefers the spdxId with the same name, then the package URL, then the name, and takes the spdxId alone last', () => {
+    const purl = (path: string): JsonObject => ({ software_packageUrl: `pkg:npm/${path}` });
+    const old = docOf(pkg('urn:a', 'one', purl('x@1')), pkg('urn:b', 'two', purl('y@1')), pkg('urn:c', 'three'), pkg('urn:d', 'four'));
+    const doc = docOf(pkg('urn:a', 'one', purl('y@1')), pkg('urn:c', 'two', purl('y@2')), pkg('urn:e', 'three', { comment: 'x' }), pkg('urn:d', 'five'));
+    assert.deepEqual(outcome(old, doc).changed, ['five (spdxId)', 'one (spdxId)', 'three (name)', 'two (packageUrl)']);
+  });
+
+  it('does not follow numbers that shift when an element is added', () => {
+    const numbered = (...names: string[]): SpdxDocument => docOf(...names.map((name, at) => pkg(`urn:doc#Package-${at + 1}`, name)));
+    const { added, removed, changed } = outcome(numbered('alpha', 'beta', 'gamma'), numbered('new', 'alpha', 'beta', 'gamma'));
+    assert.deepEqual({ added, removed, changed }, { added: ['new'], removed: [], changed: [] });
+  });
+
+  it('does not follow numbers of elements without a name either, and takes the spdxId when their content changed', () => {
+    const notes = (...statements: string[]): SpdxDocument => docOf(pkg('urn:p', 'p'), ...statements.map((statement, at): JsonObject => ({ type: 'Annotation', spdxId: `urn:doc#Annotation-${at + 1}`, annotationType: 'other', subject: 'urn:p', statement })));
+    const shifted = diffDocuments(notes('a', 'b', 'c'), notes('b', 'c'), NO_VEX);
+    assert.deepEqual([marked(shifted), shifted.before.elements.size], [1, 1]);
+    const edited = [...diffDocuments(notes('a', 'b'), notes('a', 'x'), NO_VEX).after.elements.values()].at(-1);
+    assert.deepEqual(edited, { kind: 'changed', basis: 'spdxId', details: [{ kind: 'property', key: 'statement', before: ['b'], after: ['x'] }] });
+  });
+
+  it('marks the package when its license changed under the same spdxId', () => {
+    const licensed = (expression: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:license', simplelicensing_licenseExpression: expression }, link('urn:link', 'urn:p', 'hasDeclaredLicense', 'urn:license'));
+    const doc = licensed('GPL-3.0-only');
+    const diff = diffDocuments(licensed('MIT'), doc, NO_VEX);
+    assert.deepEqual(details(diff, doc, 'p'), ['− hasDeclaredLicense MIT', '+ hasDeclaredLicense GPL-3.0-only']);
+    const { added, removed } = outcome(licensed('MIT'), doc);
+    assert.deepEqual({ added, removed }, { added: ['GPL-3.0-only'], removed: ['MIT'] });
+  });
+
+  it('marks the package of a license that has a name by the expression and not by that name', () => {
+    const licensed = (name: string, expression: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:license', name, simplelicensing_licenseExpression: expression }, link('urn:link', 'urn:p', 'hasDeclaredLicense', 'urn:license'));
+    const changed = licensed('Combined', 'GPL-3.0-only');
+    assert.deepEqual(details(diffDocuments(licensed('Combined', 'MIT'), changed, NO_VEX), changed, 'p'), ['− hasDeclaredLicense MIT', '+ hasDeclaredLicense GPL-3.0-only']);
+    assert.equal(marked(diffDocuments(licensed('MIT', 'MIT'), licensed('MIT License', 'MIT'), NO_VEX)), 1);
+  });
+
+  it('gives the spdxId of a removed package to no annotation and to no license expression', () => {
+    const note = (spdxId: string): JsonObject => ({ type: 'Annotation', spdxId, annotationType: 'other', subject: 'urn:p', statement: 'a' });
+    const shifted = diffDocuments(docOf(pkg('urn:p', 'p'), pkg('urn:1', 'gone'), note('urn:2')), docOf(pkg('urn:p', 'p'), note('urn:1')), NO_VEX);
+    assert.deepEqual([marked(shifted), [...shifted.before.elements.values()].map(({ kind }) => kind)], [1, ['removed']]);
+    const { added, removed } = outcome(docOf(pkg('urn:1', 'gone')), docOf({ type: 'simplelicensing_LicenseExpression', spdxId: 'urn:1', simplelicensing_licenseExpression: 'MIT' }));
+    assert.deepEqual({ added, removed }, { added: ['MIT'], removed: ['gone'] });
+  });
+
+  it('matches the root SBOMs also when another SBOM has the spdxId and the name of the old root', () => {
+    const rooted = (root: string, ...boms: JsonObject[]): SpdxDocument => docOf({ type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: [root] }, ...boms);
+    const bom = (spdxId: string, name: string): JsonObject => ({ type: 'software_Sbom', spdxId, name });
+    const { added, removed } = outcome(rooted('urn:a', bom('urn:a', 'a')), rooted('urn:b', bom('urn:a', 'a'), bom('urn:b', 'b')));
+    assert.deepEqual({ added, removed }, { added: ['a'], removed: [] });
+  });
+
+  it('marks a new name of the root SBOM when its spdxId is the same', () => {
+    const named = (name: string): SpdxDocument => docOf({ type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: ['urn:bom'] }, { type: 'software_Sbom', spdxId: 'urn:bom', name });
+    const doc = named('b');
+    assert.deepEqual(details(diffDocuments(named('a'), doc, NO_VEX), doc, 'b'), ['name: a → b']);
   });
 
   it('keeps apart the packages whose package URLs differ in more than the version', () => {

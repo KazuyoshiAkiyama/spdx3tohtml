@@ -100,16 +100,18 @@ A removed element is a row at the end of the table, with its name struck through
 
 The command matches an element of the older document to one of the newer document in this order:
 
-1. The same `spdxId`.
+1. The same `spdxId`, if the type and the name are the same too.
 2. For a package, the same package URL without its version. If several packages share it, the version and the qualifiers decide.
 3. The same type and the same name. A license expression counts as a name, and an element without a name uses its first external identifier.
-4. For an element that has neither, the same type, the same content, and the same relationships.
+4. The same `spdxId` alone, for example for an element that has a new name. A license expression is an exception, because another expression is another license.
+
+An element that has no name and no external identifier, such as an `Annotation`, matches by the same type, the same content, and the same relationships before rule 4 applies.
 
 The Change column names the rule that matched, for example `matched by package URL`. The root SBOM of one document always matches the root SBOM of the other. If several elements share a name, the version of a package, the other properties, and the relationships tell them apart, for example the `LICENSE` files of several packages. An element that stays ambiguous has no match, because a guess would show a false change.
 
-The first rule trusts the `spdxId`. Some tools number the elements of each document, for example `#Package-1`. If such a tool adds a package, the numbers of the later packages shift, and the page compares two different packages that have the same `spdxId`.
+The name comes before the `spdxId` because some tools number the elements of each document, for example `#Package-1`. If such a tool adds a package, the numbers of the later packages shift. The rules also have limits. If an element gets a new name and a new element takes its old name, the page matches the old element with the new one that has this name. If several elements have the same type and name, for example two versions of one package, rule 1 still follows shifted numbers.
 
-An element without a match is added or removed. An element that has no name and no external identifier, such as an `Annotation`, shows as removed and added if its content changed and the tool that wrote the documents gave it a new `spdxId`.
+An element without a match is added or removed. An element without a name shows as removed and added if its content changed and the tool that wrote the documents gave it a new `spdxId`.
 
 An element counts as changed in these cases:
 
