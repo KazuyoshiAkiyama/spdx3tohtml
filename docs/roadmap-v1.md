@@ -534,7 +534,7 @@ Checks:
 20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
 21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
 22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.10.0 outgrows it.
-23. What is the number of the size budget, and what margin over the measured size does it keep? **Decided on 2026-12-14:** the size at 0.7.0 with a margin of 5%. The limits are 1,874,307 bytes for `app.js` and 61,288 bytes for `app.css`.
+23. What is the number of the size budget, and what margin over the measured size does it keep? **Decided on 2026-12-14:** the size at 0.7.0 with a margin of 5%. The limits are 1,874,307 bytes for `app.js` and 61,288 bytes for `app.css`. At 0.8.0 the files have 1,801,159 and 59,062 bytes, and the limits stay.
 
 Release automation:
 

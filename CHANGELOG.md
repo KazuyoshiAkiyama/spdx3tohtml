@@ -2,6 +2,34 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## 0.8.0 - 2026-12-14
+
+A package names its vulnerabilities, a validation issue leads to its element, and every task of the page works with the keyboard.
+
+### Added
+
+- The Packages table has a **Vulnerabilities** column. It names the vulnerabilities of each package with their statuses, the most severe first. Click one to go to its row in the **Vulnerabilities** tab. A column configuration can place it as `vulnerabilities`.
+- A badge of the VEX column is a link. It shows the vulnerabilities of that package.
+- A click on an entry of a validation list goes to the element, in the table and in the graph. If the entry names a property that the details panel shows, the focus goes to that property.
+- The Document tab lists the properties of the JSON-LD root, such as `@context`.
+- A `software_downloadLocation` that is an `http` or `https` URL is a link, which opens in a new tab.
+- The arrow keys move between the tabs, the headings, and the cells. F2 edits a cell, and Shift+F10 opens the menu of a heading or of a row. On the Graph page, Enter in the search field goes from node to node. The [README](README.md#the-page) lists the keys.
+
+### Changed
+
+- In Edit, a click on the link of a download location selects the cell. Hold Ctrl, or Command on a Mac, to follow the link.
+- The Tab key stops once at the headings, once at the cells, and once at the selected row. Before, it stopped at each row and each funnel button.
+- A click in the **Vulnerabilities** tab marks one row. Before, it marked every row of the same vulnerability.
+
+### Fixed
+
+- The focus goes back to the control that opened a popup, a menu, or a dialog, and a change in the details panel no longer loses it.
+- The fields of the details panel have names that a screen reader can read.
+
+### Checks
+
+- CI does every task of the page without a pointer. It fails on a serious or critical violation that axe-core finds.
+
 ## 0.7.0 - 2026-12-14
 
 The page shows which vulnerabilities affect each package, from the SBOM itself and from OpenVEX files.
