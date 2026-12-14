@@ -145,6 +145,8 @@ curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/actions/runs/<
 curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/check-runs/<id>/annotations
 ```
 
+The job `measure` fails when the median of a measurement passes its ceiling in [scripts/measure-ceilings.json](scripts/measure-ceilings.json). Each ceiling is twice a baseline that `docs/measurements.tsv` records. Make the code faster, or ask the owner to raise the ceiling (open question 36 of [docs/roadmap-v1.md](docs/roadmap-v1.md)).
+
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 
 **Proof.** `test/measurements.test.ts` checks the form of the rows, and `test/large-fixture.test.ts` checks the generated document.
