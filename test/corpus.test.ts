@@ -65,6 +65,12 @@ describe('the records of the corpus', () => {
     assert.deepEqual(recordProblems(SOURCES), []);
   });
 
+  it('add up to the number of documents that docs/sample-sources.md gives', () => {
+    const corpus = readFileSync(repoPath('docs', 'sample-sources.md'), 'utf8').split('\n## Corpus of test documents\n')[1] ?? '';
+    const counts = [...corpus.matchAll(/^\|[^|]+\| (\d+) \|/gm)].map((match) => Number(match[1]));
+    assert.equal(counts.reduce((sum, count) => sum + count, 0), SAMPLES.length, 'update the Documents column of docs/sample-sources.md');
+  });
+
   it('report a source with an empty license and a source with no origin', () => {
     assert.deepEqual(recordProblems(sources({ license: '' })), ['source x has no license']);
     assert.deepEqual(recordProblems(sources({ origin: ' ' })), ['source x has no origin']);

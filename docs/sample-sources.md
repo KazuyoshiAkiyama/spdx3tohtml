@@ -27,7 +27,7 @@ The tests run the command and the page on a corpus of SPDX documents. [fixtures/
 | [Yocto Project](https://downloads.yoctoproject.org/releases/yocto/), core-image-minimal | 2 | releases 5.2 and 6.1.1 | None stated | Fetched |
 | Trivy, cdxgen, spdx-maven-plugin, and Linux kernel documents | 4 | spdx3_viz commit `a651dc51b204` | None stated | Fetched |
 | AGL package document | 1 | See the table above | None stated | In this repository |
-| Synthetic, written for this project | 22 | | MIT | In this repository |
+| Synthetic, written for this project | 25 | | MIT | In this repository |
 
 Only a small document whose license permits redistribution is committed. The AGL package document is the one exception. It was committed before this rule.
 
