@@ -480,9 +480,9 @@ describe('columns in the manner of a spreadsheet', () => {
   const ids = (tab: GridTab): string[] => DEFAULT_LAYOUT[tab].columns.map((column) => column.id);
   const level = (tab: GridTab, wanted: string): string[] => DEFAULT_LAYOUT[tab].columns.filter((column) => column.level === wanted).map((column) => column.id);
 
-  it('orders the Packages tab as SPDX 2.3 orders the fields of a package, with the derived columns last, apart from the VEX column after the name', () => {
+  it('orders the Packages tab as SPDX 2.3 orders the fields of a package, with the derived columns last', () => {
     assert.deepEqual(ids('packages'), [
-      'name', 'vex', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
+      'name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage',
       'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose',
       'files', 'dependencyCount', 'dependencies', 'vulnerabilities',
     ]);
@@ -491,7 +491,7 @@ describe('columns in the manner of a spreadsheet', () => {
   it('heads a column with the SPDX name and gives a derived column none', () => {
     const named = (tab: GridTab): (string | undefined)[] => DEFAULT_LAYOUT[tab].columns.map((column) => COLUMN_PROPERTY[column.id as KnownColumnId]);
     assert.deepEqual(named('packages'), [
-      'name', undefined, 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
+      'name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy', 'originatedBy', 'software_downloadLocation', 'verifiedUsing',
       'software_homePage', 'hasConcludedLicense', 'hasDeclaredLicense',
       'software_copyrightText', 'software_packageUrl', undefined, undefined, 'software_primaryPurpose', undefined, undefined, undefined, undefined,
     ]);
@@ -509,7 +509,7 @@ describe('columns in the manner of a spreadsheet', () => {
     assert.deepEqual(level('packages', 'required'), ['name', 'id', 'version', 'supplier', 'concluded', 'declared', 'copyright']);
     assert.deepEqual(level('packages', 'recommended'), ['originator', 'download', 'hashes', 'homePage', 'purl']);
     assert.deepEqual(level('packages', 'optional'), ['type', 'purpose']);
-    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.filter((column) => column.level === undefined).map((column) => column.id), ['vex', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities']);
+    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.filter((column) => column.level === undefined).map((column) => column.id), ['cpe', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities']);
     assert.deepEqual(level('files', 'required'), ['name', 'id']);
     assert.deepEqual(level('relationships', 'required'), ['from', 'relationshipType', 'id']);
   });

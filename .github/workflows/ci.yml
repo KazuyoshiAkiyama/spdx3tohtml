@@ -85,6 +85,11 @@ jobs:
             node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/incomplete-$view.html"
             node scripts/browser-smoke.mjs "$RUNNER_TEMP/incomplete-$view.html" "$RUNNER_TEMP/smoke-$view" jump
           done
+      - name: The VEX column, which only a configuration shows
+        run: |
+          node dist/cli.js --print-default-config | sed 's/# vex: {}/vex: {}/' > "$RUNNER_TEMP/vex.yaml"
+          node dist/cli.js fixtures/rich-sample.spdx.json --lang en --config "$RUNNER_TEMP/vex.yaml" -o "$RUNNER_TEMP/vex-column.html"
+          node scripts/browser-smoke.mjs "$RUNNER_TEMP/vex-column.html" "$RUNNER_TEMP/smoke-vex"
       - name: The page of a diff, with one element of each change
         run: |
           node dist/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json --lang en -o "$RUNNER_TEMP/diff.html"

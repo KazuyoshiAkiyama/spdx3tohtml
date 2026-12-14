@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/cli/openvex.ts';
-import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
+import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { cellSource, cellText, columnFacets, filterRows, propertyColumnId, scopeIndex, shownRows, tabCounts, tabRows, TAB_IDS, wholeText, type Cell, type Row } from '../src/model/tables.ts';
 import { NO_VEX } from '../src/model/vex.ts';
@@ -202,8 +202,10 @@ describe('the VEX column of the Packages tab', () => {
     assert.equal(wholeText(packages.find((row) => cellText(row.cells.name) === 'delta')?.cells.vex), 'affected 1');
   });
 
-  it('is a column of the default layout, right after the name', () => {
-    assert.deepEqual(DEFAULT_LAYOUT.packages.columns.slice(0, 2).map((column) => column.id), ['name', 'vex']);
+  it('is no column of the default layout, and a configuration can name it', () => {
+    assert.equal(DEFAULT_LAYOUT.packages.columns.some((column) => column.id === 'vex'), false);
+    const configured = resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, vex: {} } } } });
+    assert.deepEqual(configured.packages.columns.map((column) => column.id), ['name', 'vex']);
   });
 });
 

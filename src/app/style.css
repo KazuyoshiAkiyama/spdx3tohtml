@@ -1528,6 +1528,8 @@ button.vex-badge { cursor: pointer; text-decoration: underline; }
 
 button.vex-badge:hover { border-color: var(--accent); }
 
+.findings-total { display: block; margin-bottom: 2px; color: var(--ink); }
+
 .finding { display: flex; width: fit-content; margin-bottom: 2px; padding: 0; color: var(--accent); }
 
 .finding-name { overflow: hidden; text-overflow: ellipsis; }

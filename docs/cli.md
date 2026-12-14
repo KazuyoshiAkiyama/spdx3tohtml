@@ -51,9 +51,11 @@ spdx3tohtml input.spdx3.json --vex vendor.openvex.json --vex distributor.openvex
 
 `--vex` reads OpenVEX files and shows their statements in the page, in the same file as the SBOM. The command checks each file against the OpenVEX 0.2.0 JSON Schema, and it reads an `@context` of 0.2.x only. A file of another version, or a file that is not OpenVEX, is an error.
 
-The page gets a **Vulnerabilities** tab right after Packages, and two columns in the Packages tab, VEX and Vulnerabilities. The tab has one row for each pair of a vulnerability and a product. A row shows the status of the last claim about the pair: `affected`, `under_investigation`, `fixed`, or `not_affected`. The funnel of the Status column filters by status.
+The page gets a **Vulnerabilities** tab right after Packages, and the Packages tab has a **Vulnerabilities** column. The tab has one row for each pair of a vulnerability and a product. A row shows the status of the last claim about the pair: `affected`, `under_investigation`, `fixed`, or `not_affected`. The funnel of the Status column filters by status.
 
-The VEX column of a package counts its pairs by status, the most severe first, and shows the status as text. A click on a badge narrows the tables to that package and goes to its first vulnerability with that status. The Vulnerabilities column names each vulnerability of the package with its status, in the same order. A click on one goes to its row, which stays marked. The cell shows three vulnerabilities, and `+N` stands for the others. A click on it opens all the vulnerabilities of that package.
+The Vulnerabilities column names each vulnerability of the package with its status, the most severe first. A click on one goes to its row, which stays marked. The first line of the cell gives the total and the number of vulnerabilities without a status, for example `Total 5 · No status 2`. Neither the document nor a `--vex` file says whether those affect the package. Below this line the cell shows three vulnerabilities, and `+N` stands for the others. A click on it opens all the vulnerabilities of that package.
+
+A column named `vex` counts the vulnerabilities of a package by status. The default does not show it, because the Vulnerabilities column already names each status. To show it, add `vex: {}` to the `packages` table of a [column configuration](#configure-the-columns-of-the-tables). A click on a badge narrows the tables to that package and goes to its first vulnerability with that status.
 
 The product of a row of the Vulnerabilities tab opens the graph of the package, and on a `--view table` page it opens the details panel.
 

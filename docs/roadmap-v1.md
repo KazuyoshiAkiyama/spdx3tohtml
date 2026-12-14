@@ -346,13 +346,17 @@ Large-SBOM support measures its baseline first. The diff view follows. The ceili
 
 **Goal.** The default Packages table says each fact once.
 
+**Status.** Complete. `test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/table-cell.test.ts` hold it.
+
 In scope:
 
 - The VEX column leaves the default columns, because the Vulnerabilities column shows the identifier and the status of each vulnerability. A column configuration can still place it as `vex`.
+- The Vulnerabilities cell of a package gives the total and the number without a status, so a reader does not count the entries. The owner added this on 2026-12-15.
 
 Exit criteria:
 
 - The VEX column is absent by default, and present when a configuration names it.
+- The cell of a package with more than three vulnerabilities gives the right total and the right number without a status.
 
 ### License texts
 

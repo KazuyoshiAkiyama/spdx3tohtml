@@ -9,11 +9,6 @@
         "width": 200
       },
       {
-        "id": "vex",
-        "kind": "statuses",
-        "width": 200
-      },
-      {
         "id": "id",
         "kind": "text",
         "level": "required",

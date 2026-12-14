@@ -4,7 +4,6 @@ tables:
     pinned: true
     columns:
       name: {level: required, width: 200}
-      vex: {width: 200}
       spdxId: {level: required, width: 260, monospace: true}
       type: {level: optional, width: 220}
       packageVersion: {level: required, width: 210}

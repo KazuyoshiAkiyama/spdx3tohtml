@@ -389,11 +389,11 @@ describe('interface language', () => {
   it('keeps the SPDX headings, and localizes the derived headings and the dialog labels', () => {
     const page = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
     const headings = (): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
-    assert.deepEqual(headings().slice(0, 5), ['name', 'VEX', 'spdxId', 'type', 'software_packageVersion']);
+    assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
     assert.deepEqual(headings().slice(-4), ['Files', 'Dependencies #', 'Depends on', 'Vulnerabilities']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
     click(page, 'button[data-lang="ja"]');
-    assert.deepEqual(headings().slice(0, 5), ['name', 'VEX', 'spdxId', 'type', 'software_packageVersion']);
+    assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
     assert.deepEqual(headings().slice(-4), ['ファイル数', '依存数', '依存先', '脆弱性']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'ファイル0');
     assert.equal(find(page.root, 'select[data-role="relationship-from"]').getAttribute('aria-label'), '起点');

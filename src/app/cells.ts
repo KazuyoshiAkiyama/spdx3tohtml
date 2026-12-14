@@ -72,6 +72,13 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       return node;
     case 'findings':
       node.className = 'cell-findings';
+      if (cell.findings.length > 0) {
+        const total = owner.createElement('span');
+        total.className = 'findings-total';
+        total.dataset['role'] = 'package-findings-total';
+        total.textContent = text(actions.lang, 'findingsTotal', { count: cell.findings.length, open: cell.findings.filter(({ status }) => status === undefined).length });
+        node.append(total);
+      }
       for (const { key, label, status } of cell.findings.slice(0, FINDINGS_SHOWN)) {
         const open = control(owner, 'package-finding', '', () => actions.finding(key, false));
         const name = owner.createElement('span');

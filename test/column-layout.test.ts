@@ -13,7 +13,7 @@ type Frozen = readonly [id: string, kind: string, level: string | undefined, wid
 
 const FROZEN: Readonly<Record<GridTab, readonly Frozen[]>> = {
   packages: [
-    ['name', 'jump', 'required', 200], ['vex', 'statuses', undefined, 200], ['id', 'text', 'required', 260], ['type', 'text', 'optional', 220],
+    ['name', 'jump', 'required', 200], ['id', 'text', 'required', 260], ['type', 'text', 'optional', 220],
     ['version', 'text', 'required', 210], ['supplier', 'chips', 'required', undefined], ['originator', 'chips', 'recommended', undefined],
     ['download', 'text', 'recommended', 260], ['hashes', 'overflow', 'recommended', 190], ['homePage', 'text', 'recommended', 240],
     ['concluded', 'chips', 'required', 200], ['declared', 'chips', 'required', 200], ['copyright', 'text', 'required', 260],

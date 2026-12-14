@@ -66,12 +66,6 @@ tables:
       # The name of the element, or its identifier when it has none. SPDX
       # property: name.
       name: {level: required, width: 200}
-      # The statuses that the VEX statements give the package, most severe
-      # first, each with its number of vulnerabilities. A badge opens the
-      # Vulnerabilities tab for that package. Each vulnerability of the
-      # package counts under the status of its last claim. Derived by the
-      # page; it has no SPDX property.
-      vex: {width: 200}
       # The identifier of the element: its spdxId, or its @id when it has no
       # spdxId. SPDX property: spdxId.
       spdxId: {level: required, width: 260, monospace: true}
@@ -129,9 +123,16 @@ tables:
       dependencies: {width: 260}
       # The vulnerabilities of the package, each with its name and the status
       # of its last claim, the most severe status first. Each one is a link to
-      # its row of the Vulnerabilities tab. Derived by the page; it has no
-      # SPDX property.
+      # its row of the Vulnerabilities tab. The first line gives the total and
+      # the number without a status. Derived by the page; it has no SPDX
+      # property.
       vulnerabilities: {width: 340}
+      # The statuses that the VEX statements give the package, most severe
+      # first, each with its number of vulnerabilities. A badge opens the
+      # Vulnerabilities tab for that package. Each vulnerability of the
+      # package counts under the status of its last claim. Derived by the
+      # page; it has no SPDX property. The default does not show it.
+      # vex: {}
       # Any SPDX 3.0.1 property of the elements of the packages table can be a
       # column too. Write its name without the profile prefix; the prefixed
       # name is only accepted when two properties of the table share the bare

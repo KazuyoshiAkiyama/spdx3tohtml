@@ -15,7 +15,7 @@ export const COLUMN_DESCRIPTION = {
   files: 'The number of files that the package contains, found through contains relationships.',
   dependencyCount: 'The number of packages that the package depends on, found through dependsOn relationships.',
   dependencies: 'The packages that the package depends on, as chips.',
-  vulnerabilities: 'The vulnerabilities of the package, each with its name and the status of its last claim, the most severe status first. Each one is a link to its row of the Vulnerabilities tab.',
+  vulnerabilities: 'The vulnerabilities of the package, each with its name and the status of its last claim, the most severe status first. Each one is a link to its row of the Vulnerabilities tab. The first line gives the total and the number without a status.',
   purpose: 'What the package or file is for, such as library or source.',
   id: 'The identifier of the element: its spdxId, or its @id when it has no spdxId.',
   kind: 'What the row is: file, directory, or snippet in the files table, and the class of the license in the licenses table.',

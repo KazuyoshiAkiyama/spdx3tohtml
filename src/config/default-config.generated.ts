@@ -10,9 +10,6 @@ export const DEFAULT_CONFIG: ColumnConfig = {
           "level": "required",
           "width": 200
         },
-        "vex": {
-          "width": 200
-        },
         "spdxId": {
           "level": "required",
           "width": 260,

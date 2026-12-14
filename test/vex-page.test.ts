@@ -157,9 +157,12 @@ describe('the Vulnerabilities tab of a page', () => {
   });
 });
 
+const WITH_VEX = resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, vex: {}, vulnerabilities: {} } } } });
+
 describe('the VEX column of the Packages tab', () => {
-  it('draws one badge for each status of a package, written out, in order of severity', () => {
-    const page = open();
+  it('is absent by default, and draws one badge for each status of a package when a configuration names it', () => {
+    assert.equal(open().root.querySelector('[data-column="vex"]'), null);
+    const page = open({ layout: WITH_VEX });
     const badges = [...page.cell(page.rowWhere('name', 'alpha'), 'vex').querySelectorAll('.vex-badge')];
     assert.deepEqual(badges.map((badge) => [badge.getAttribute('data-status'), badge.textContent]), [
       ['under_investigation', 'under_investigation 1'],
@@ -181,6 +184,9 @@ describe('the Vulnerabilities column of the Packages tab', () => {
     assert.deepEqual(seen('alpha'), ['CVE-2026-2001 under_investigation', 'CVE-2026-1002 fixed', 'CVE-2026-1001 not_affected']);
     assert.deepEqual(seen('delta'), ['VULN-1003 affected']);
     assert.deepEqual(seen('epsilon'), ['CVE-2026-1005']);
+    const total = (held: ReturnType<typeof open>, name: string): string | undefined => held.cell(held.rowWhere('name', name), 'vulnerabilities').querySelector('[data-role="package-findings-total"]')?.textContent ?? undefined;
+    assert.deepEqual(['alpha', 'epsilon', 'zeta'].map((name) => total(page, name)), ['Total 3 · No status 0', 'Total 1 · No status 1', undefined]);
+    assert.equal(total(open({ lang: 'ja' }), 'epsilon'), '合計 1 · 状態なし 1');
   });
 
   it('stands after the dependencies, and a configuration can leave it out or move it', () => {
@@ -221,7 +227,7 @@ describe('the Vulnerabilities column of the Packages tab', () => {
   }
 
   it('takes away the scope, the search and the filter that hide the row', () => {
-    const page = open();
+    const page = open({ layout: WITH_VEX });
     const type = (selector: string, value: string): void => {
       const input = page.find<HTMLInputElement>(selector);
       input.value = value;
@@ -242,7 +248,7 @@ describe('the Vulnerabilities column of the Packages tab', () => {
   });
 
   it('narrows the tab to the package from a badge, and goes to the first row with that status', () => {
-    const page = open();
+    const page = open({ layout: WITH_VEX });
     pressBadge(page, 'alpha', 'fixed');
     assert.equal(current(page), 'vulnerabilities');
     assert.equal(page.rows().length, 3);
@@ -268,7 +274,7 @@ describe('the Vulnerabilities column of the Packages tab', () => {
   });
 
   it('shows every vulnerability of the package from a badge, whatever the tab was narrowed to', () => {
-    const page = open();
+    const page = open({ layout: WITH_VEX });
     page.tab('vulnerabilities');
     const input = page.find<HTMLInputElement>('input[data-role="table-search"]');
     input.value = 'fixed';

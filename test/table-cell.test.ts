@@ -57,6 +57,15 @@ describe('table cell', () => {
     assert.equal(drawCell(document, { kind: 'findings', findings: findings.slice(0, 3) }, actions([])).querySelectorAll('button').length, 3);
   });
 
+  it('gives the total of the vulnerabilities and the number without a status, also of those that the cell does not show', () => {
+    const none = ['a', 'b', 'c', 'd', 'e'].map((key, at) => ({ key, label: key, ...(at < 3 ? { status: 'fixed' as const } : {}) }));
+    const total = (findings: typeof none): string | null | undefined => drawCell(document, { kind: 'findings', findings }, actions([])).querySelector('[data-role="package-findings-total"]')?.textContent;
+    assert.equal(total(none), '合計 5 · 状態なし 2');
+    assert.equal(total(none.slice(0, 2)), '合計 2 · 状態なし 0');
+    assert.equal(total(none.slice(3, 4)), '合計 1 · 状態なし 1');
+    assert.equal(total([]), undefined);
+  });
+
   it('marks an identifier to show its end, and keeps the whole of it as the text and the tooltip', () => {
     const id = 'https://example.org/spdx/sample/package/_:(a)/';
     const marked = (node: Element | null | undefined): boolean => node?.classList.contains('tail-first') === true;

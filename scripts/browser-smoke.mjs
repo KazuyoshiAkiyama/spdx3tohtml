@@ -514,7 +514,8 @@ async function packageFindings(page, name, shotPrefix) {
   const heading = page.locator('.tabulator-col[tabulator-field="c-vulnerabilities"] .column-title');
   await heading.click();
   await settle(page);
-  for (const role of ['package-finding', 'package-findings']) {
+  const badges = (await page.locator('.tabulator-col[tabulator-field="c-vex"]').count()) > 0;
+  for (const role of badges ? ['package-finding', 'package-findings'] : ['package-finding']) {
     const entry = page.locator(`[data-role="${role}"]`).first();
     if ((await entry.count()) === 0) {
       fail(`the Packages table has no ${role} while the Vulnerabilities tab has rows`);
@@ -532,6 +533,13 @@ async function packageFindings(page, name, shotPrefix) {
         }).map((part) => part.textContent);
       }));
       if (hidden.length > 0) fail(`the Vulnerabilities column cuts off ${hidden.join(', ')}`);
+      const wrong = await page.evaluate(() => [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-vulnerabilities"]')].filter((cell) => {
+        const chips = cell.querySelectorAll('[data-role="package-finding"]').length + Number(cell.querySelector('[data-role="package-findings-more"]')?.textContent ?? 0);
+        const total = cell.querySelector('[data-role="package-findings-total"]');
+        const [all, open] = (total?.textContent.match(/\d+/g) ?? [0, 0]).map(Number);
+        return all !== chips || open > all || (total !== null && total.getBoundingClientRect().bottom > cell.getBoundingClientRect().bottom + 1);
+      }).length);
+      if (wrong > 0) fail(`${wrong} cells of the Vulnerabilities column give no total, or a wrong one`);
     }
     const from = await entry.evaluate((button) => ({ label: button.firstChild.textContent, product: button.closest('.tabulator-row').querySelector('[tabulator-field="c-name"]').textContent }));
     await entry.click();
