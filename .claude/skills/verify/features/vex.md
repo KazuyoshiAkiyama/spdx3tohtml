@@ -1,0 +1,52 @@
+# Vulnerabilities and OpenVEX statements
+
+A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in the same HTML file as the SBOM, which vulnerabilities affect each package and which do not. The Vulnerabilities tab lists one row for each pair of a vulnerability and a product, and the Packages tab shows a status badge for each package. The statements come from the Security elements of the document and from the OpenVEX files. `docs/cli.md` holds the reference for a user.
+
+## Sub-features
+
+- `vex-option` reads each `--vex <file>` as OpenVEX 0.2.x and writes the statements into the page as JSON in `#vex-statements`, with the base name of the file as their source. A page written without the option has no such tag.
+- `vex-errors` exits 2 with one line and writes no page for a file that cannot be read, is not JSON, is not OpenVEX, has the version 0.0.1, or holds a status that OpenVEX does not have. `--view graph` with `--vex` exits 2. `--vex` without a value and `rehash --vex` exit 1.
+- `vex-tab` shows the Vulnerabilities tab right after Packages, with its row count. The tab is there when the page has no vulnerability. Its Japanese name is 脆弱性. The count is the number of rows, and a row is one pair of a vulnerability and a product.
+- `vex-rows` gives each row the vulnerability, the product, the status of the last claim, the claims that it overrides with a warning mark on the first, the justification, the details, the assessments, the source, and the identifier. The status is always written out, and a badge colors it.
+- `vex-last-claim` makes the last claim win. The claims of the document come first, then the files in the order given, each in the order of its statements.
+- `vex-status-filter` filters the Status column from its funnel, with the same popup as every other column.
+- `vex-badges` shows, in the VEX column of a Packages row, one badge for each status of the package with its number of vulnerabilities, the most severe first: `affected`, `under_investigation`, `fixed`, `not_affected`. The column filters like any other.
+- `vex-follow` opens the graph of a package from the product of a row, and on a page of `--view table` selects the package in the details panel.
+- `vex-unmatched` writes a product that matches no package as text with an Unmatched mark, and writes one warning line for each product of each file on standard error: `Warning: <file>: <product> matches no package`. A product that has no package URL and no `@id` has no name, and its line reads `a product without a package URL matches no package`.
+- `vex-no-element` keeps a row that only OpenVEX names out of selection: a click selects nothing, and the row menu does not open. The search finds the row, and a type filter hides it.
+- `vex-no-edit` has no editor in the tab: a double click on a cell opens none, in Edit as in View.
+- `vex-save` keeps the statements out of the document. Save JSON-LD writes the document as the command read it, with no OpenVEX data and no new identity, and the page is not marked as edited. Save HTML keeps `#vex-statements`.
+
+## How to get to it (user POV)
+
+- Run `spdx3tohtml <sbom> --vex <file>`, and open the HTML.
+- Choose the Vulnerabilities tab next to Packages, or the Vulnerabilities entry of Menu.
+
+## Driving it with Playwright
+
+Preconditions:
+
+- `.claude/skills/verify/doctor.sh` exits 0.
+- `VERIFY_DIR/vex.html` is written with `node "$REPO/dist/cli.js" "$REPO/fixtures/vex/sbom.spdx.json" --vex "$REPO/fixtures/vex/vendor.openvex.json" --vex "$REPO/fixtures/vex/distributor.openvex.json" -o "$VERIFY_DIR/vex.html"`. The command writes four `Warning:` lines on standard error and exits 0.
+- The page is loaded in Chromium at 1280 by 800.
+
+Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell `.tabulator-cell[tabulator-field="c-<column>"]` with the columns `vulnerability`, `status`, `conflict`, `product`, `justification`, `details`, `assessments`, `source`, and `id`, `.vex-badge[data-status]`, `.mark-unmatched`, `[data-role="column-filter"][data-filter-column=status]`, `[data-role="filter-popup"]`, `[data-role="package-graph"]` in the product cell, and `#vex-statements`.
+
+- **Tab.** The tab list is `packages`, `vulnerabilities`, `files`, `licenses`, `relationships`, `document`, `other`. `.tab-count` of the tab reads 13, and the grid has 13 rows.
+- **Last claim.** The row of `CVE-2026-1001` and `alpha` shows `not_affected`, and its Conflict cell starts with the warning mark and `affected · vendor.openvex.json`. Give the files in the other order and the row shows `affected`.
+- **Filter.** Click the funnel of Status, uncheck All, check `affected`, and click Apply. Every remaining row has a `.vex-badge` with `data-status="affected"`, and two rows remain.
+- **Badge.** In Packages the row of `alpha` has three badges: `under_investigation 1`, `fixed 1`, and `not_affected 1`, in that order.
+- **Unmatched.** The row of `CVE-2026-1002` and `pkg:npm/zeta` has `.mark-unmatched` and no `[data-role="package-graph"]`.
+- **Follow.** Click `[data-role="package-graph"]` in the product cell of a matched row. `.shell` has `data-page="graph"`. The Table switch of the header returns to the grid.
+- **Saved data.** Click Save JSON-LD and read the file: it holds no `CVE-2026-2001`, which only OpenVEX names. Click Save HTML and read `#vex-statements` of the file: it holds the statements.
+
+`test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/vex-cli.test.ts` cover the same behavior in Node. `scripts/browser-smoke.mjs` filters the Status column of any page that has vulnerability rows and follows a product to its package.
+
+## Gotchas
+
+- `scripts/browser-smoke.mjs` cannot run on `vex.html`, because the page has no file and the smoke drives the Files tab. Run it on `rich.html`, which has vulnerability rows of its own.
+- A match needs a package URL with a version. A product without a version matches nothing, and `externalIdentifier` of the type `packageUrl` is the only source of a package URL of a package.
+- The Vulnerabilities count is the number of rows, not the number of Security elements.
+- The warning lines follow the order of the table, not the order of the files.
+- A file that cannot be read is named as typed in its error, and a parse error names the base name of the file.
+- The statements are data of the page, not of the document. Edit mode never changes them, and Save JSON-LD never writes them.

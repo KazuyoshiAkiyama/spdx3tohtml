@@ -427,6 +427,51 @@ async function columnFilter(page, name, shotPrefix) {
   if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
 }
 
+async function vulnerabilityTab(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="tab"][data-tab="vulnerabilities"]');
+  await settle(page);
+  await page.waitForSelector('.tabulator-row');
+  const statuses = () => page.evaluate(() => [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-status"]')].map((cell) => cell.querySelector('.vex-badge')?.dataset.status ?? ''));
+  const all = await statuses();
+  await page.locator('[data-role="column-filter"][data-filter-column="status"]').click();
+  await page.waitForSelector('[data-role="filter-popup"]');
+  const offered = await page.locator('[data-role="filter-value"]').evaluateAll((boxes) => boxes.map((box) => box.dataset.value).filter((value) => value !== ''));
+  if (offered.length < 1) {
+    fail('the filter of the status column offers no status');
+    return;
+  }
+  await page.locator('[data-role="filter-all"]').uncheck();
+  await page.locator(`[data-role="filter-value"][data-value="${offered[0]}"]`).check();
+  await page.click('[data-role="filter-apply"]');
+  await settle(page);
+  const kept = await statuses();
+  console.log(name, 'vulnerabilities:', JSON.stringify({ before: all.length, after: kept.length, status: offered[0] }));
+  if (kept.length < 1 || kept.some((status) => status !== offered[0])) fail(`filtering the status column by ${offered[0]} left the statuses ${[...new Set(kept)].join(', ')}`);
+  await page.screenshot({ path: `${shotPrefix}-${name}-vulnerabilities.png` });
+
+  await page.click('[data-role="filters-clear"]');
+  await settle(page);
+  const link = page.locator('.tabulator-cell[tabulator-field="c-product"] [data-role="package-graph"]').first();
+  if ((await link.count()) === 0) {
+    fail('no product of the vulnerabilities tab is a link to its package');
+  } else {
+    const label = await link.textContent();
+    await link.click();
+    await settle(page);
+    await page.waitForSelector('canvas');
+    const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-page'), chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null }));
+    if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
+    await page.click('#graph-pane [data-role="scope-clear"]');
+    await page.click('[data-role="page-table"]');
+    await page.waitForSelector('.tabulator-row');
+    await settle(page);
+  }
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await settle(page);
+  await page.waitForSelector('.tabulator-row');
+}
+
 async function cellEdit(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
@@ -730,7 +775,7 @@ async function tablePage(page, name, shotPrefix) {
   if (tableFacts.evilInData && !tableFacts.evilAsText) fail('the evil value was not shown as text');
 
   let cutIdentifiers = 0;
-  for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'packages']) {
+  for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'vulnerabilities', 'packages']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
     await settle(page);
     if (tab === 'document') {
@@ -760,6 +805,7 @@ async function tablePage(page, name, shotPrefix) {
     cutIdentifiers += tails.cut;
   }
   if (cutIdentifiers < 1) fail('no identifier was too long for its cell, so the smoke did not see one cut at its start');
+  if (start.counts.vulnerabilities > 0) await vulnerabilityTab(page, name, shotPrefix);
 
   if (name === 'desktop') {
     await rangeCopy(page, name, shotPrefix);

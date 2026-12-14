@@ -180,7 +180,7 @@ Risks:
 
 - The matching rule decides whether the feature can be trusted. A rule that is too loose shows a status on the wrong package. A rule that is too strict shows nothing. Question 6 holds the rule.
 - How ingested statements are stored decides what Save JSON-LD writes, and that is part of the compatibility promise. Question 7 holds the decision.
-- The table has six tabs modeled on the SPDX 2.3 spreadsheet of spdx/tools-java, by an earlier decision. A seventh tab extends that model. The README and the verify skill name the number of tabs.
+- The table has seven tabs. Six are modeled on the SPDX 2.3 spreadsheet of spdx/tools-java, by an earlier decision, and the Vulnerabilities tab extends that model. The README and the verify skill name the number of tabs.
 
 ### CONTRIBUTING.md
 
