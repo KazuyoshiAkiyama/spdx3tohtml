@@ -1582,6 +1582,19 @@ span.change-mark { padding: 0 8px 0 6px; border-radius: 4px; line-height: 1.5; }
 
 .inspector-changes li { overflow-wrap: anywhere; }
 
+.listed-text { margin-top: 12px; }
+
+.listed-text pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .web-link { color: var(--accent); overflow-wrap: anywhere; }
 
 [aria-selected="true"] .cell-jump button, [aria-selected="true"] .web-link { color: var(--ink); }

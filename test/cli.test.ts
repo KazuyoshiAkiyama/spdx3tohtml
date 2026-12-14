@@ -9,9 +9,9 @@ import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import packageJson from '../package.json' with { type: 'json' };
-import { defaultConfigText, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText() };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
 function streams(): { stdout: PassThrough; stderr: PassThrough; out(): string; err(): string } {
   let outText = '';

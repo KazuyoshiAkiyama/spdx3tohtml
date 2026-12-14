@@ -58,10 +58,21 @@ export const THEME_CREDITS: readonly ThemeCredit[] = [
   { scheme: 'Everforest', notice: 'Copyright (c) 2019 sainnhe', license: 'MIT', project: 'https://github.com/sainnhe/everforest' },
 ];
 
+export const LICENSE_LIST = {
+  version: '3.29.0',
+  repository: 'https://github.com/spdx/license-list-data',
+  commit: '31ba1a50e5397e00a304dbadc76531740e89ee48',
+};
+
 export const DATA_CREDITS: readonly DataCredit[] = [
   {
     name: 'SPDX 3.0.1 JSON Schema, unmodified, embedded in the validator',
     source: 'https://spdx.org/schema/3.0.1/spdx-json-schema.json',
     license: 'Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0.',
+  },
+  {
+    name: `Texts of the SPDX License List ${LICENSE_LIST.version}, unmodified, in the command and in the pages that use them`,
+    source: `${LICENSE_LIST.repository}/tree/${LICENSE_LIST.commit}`,
+    license: 'The SPDX project states no license for the list. Each text is the text of the license that it names, and the rights stay with its author.',
   },
 ];

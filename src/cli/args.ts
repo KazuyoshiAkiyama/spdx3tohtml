@@ -25,6 +25,7 @@ export type ParsedCli =
     icon: string | null;
     theme: ThemeName;
     edit: boolean;
+    licenseTexts: boolean;
     view: Views;
     config: string | null;
     vex: string[];
@@ -43,6 +44,7 @@ export function parseCli(argv: string[]): ParsedCli {
       icon?: string;
       theme: string;
       edit: string;
+      'license-texts': string;
       view: string;
       config?: string;
       vex?: string[];
@@ -67,6 +69,7 @@ export function parseCli(argv: string[]): ParsedCli {
         icon: { type: 'string' },
         theme: { type: 'string', default: 'default' },
         edit: { type: 'string', default: 'on' },
+        'license-texts': { type: 'string', default: 'on' },
         view: { type: 'string', default: 'both' },
         config: { type: 'string' },
         vex: { type: 'string', multiple: true },
@@ -92,6 +95,8 @@ export function parseCli(argv: string[]): ParsedCli {
   if (!isThemeName(theme)) return { kind: 'error', message: `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}` };
   const edit = parsed.values.edit;
   if (edit !== 'on' && edit !== 'off') return { kind: 'error', message: 'Invalid edit mode. Use on or off.' };
+  const licenseTexts = parsed.values['license-texts'];
+  if (licenseTexts !== 'on' && licenseTexts !== 'off') return { kind: 'error', message: 'Invalid value of --license-texts. Use on or off.' };
   const view = parsed.values.view;
   if (view !== 'both' && view !== 'table' && view !== 'graph') return { kind: 'error', message: 'Invalid view. Use both, table or graph.' };
   if (parsed.positionals.length > 1) {
@@ -113,6 +118,7 @@ export function parseCli(argv: string[]): ParsedCli {
     icon: parsed.values.icon ?? null,
     theme,
     edit: edit === 'on',
+    licenseTexts: licenseTexts === 'on',
     view,
     config: parsed.values.config ?? null,
     vex: parsed.values.vex ?? [],

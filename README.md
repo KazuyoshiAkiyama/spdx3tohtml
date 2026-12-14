@@ -39,6 +39,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--view <both\|table\|graph>` | `table` or `graph` writes a page with that view only, for example to embed it. |
 | `--config <file>` | YAML file that sets which columns the tables have and how they look. Any SPDX property of a table's elements can be a column. `--print-default-config` prints the default with a comment on every setting. See [the reference](docs/config-reference.yaml) and [the rules](docs/config.md). |
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give it again for more files. See [Add OpenVEX statements](docs/cli.md#add-openvex-statements). |
+| `--license-texts <on\|off>` | `off` leaves out the texts of the SPDX License List. The page adds them for licenses that the document names without a text. See [Read the texts of listed licenses](docs/cli.md#read-the-texts-of-listed-licenses). |
 | `--diff <file>` | Older SPDX 3 document. The page marks what was added, removed, and changed since then. See [Compare with an older document](docs/cli.md#compare-with-an-older-document). |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 

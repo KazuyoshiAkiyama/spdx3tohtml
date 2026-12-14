@@ -105,6 +105,22 @@ CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
 
 **Proof.** `test/corpus.test.ts` passes. It fails for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
 
+## Update the SPDX License List
+
+1. Set the version and the commit of the release tag in `LICENSE_LIST` of `src/notice/declared.ts`.
+2. Run these commands. The first one needs the network.
+
+```sh
+node scripts/gen-license-texts.mjs
+npm run build
+npm run generate-third-party
+node scripts/gen-examples.mjs
+```
+
+3. Write the new version and the commit in `docs/cli.md` and `docs/sample-sources.md`.
+
+**Proof.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-budget.test.ts` limits its size.
+
 ## Measure large documents
 
 [docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top. Close other programs first, because they change the times.

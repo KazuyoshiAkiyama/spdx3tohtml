@@ -9,13 +9,13 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { THEME_NAMES, themeVariables, type ThemeName } from '../src/html/themes.ts';
 import { assertGolden } from './golden.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { fixture, licenseTexts, repoPath } from './fixture.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 60_000;
 const EXIT = { arguments: 1, input: 2, writing: 3 } as const;
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml') };
+const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const SOURCE = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'p' }] });
 
 const EDITS = ['on', 'off'] as const;
@@ -99,6 +99,8 @@ describe('a command that is refused', () => {
     { argv: ['in.json', '--edit', 'maybe'], code: EXIT.arguments },
     { argv: ['in.json', '--edit', ''], code: EXIT.arguments },
     { argv: ['in.json', '--edit', 'ON'], code: EXIT.arguments },
+    { argv: ['in.json', '--license-texts', 'maybe'], code: EXIT.arguments },
+    { argv: ['in.json', '--license-texts'], code: EXIT.arguments },
     { argv: ['in.json', '--view', 'tables'], code: EXIT.arguments },
     { argv: ['in.json', '--view', ''], code: EXIT.arguments },
     { argv: ['in.json', '--view', 'Table'], code: EXIT.arguments },
@@ -149,6 +151,7 @@ describe('a command that is refused', () => {
     { argv: ['rehash', 'in.json', '--diff', 'in.json'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '--nope'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '--edit', 'on'], code: EXIT.arguments },
+    { argv: ['rehash', 'in.json', '--license-texts', 'on'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '--vex', 'vex.json'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', 'in.json'], code: EXIT.arguments },
     { argv: ['rehash', 'in.json', '-o'], code: EXIT.arguments },

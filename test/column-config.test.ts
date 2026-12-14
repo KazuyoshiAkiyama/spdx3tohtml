@@ -8,9 +8,9 @@ import { DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } f
 import { GRID_TABS, type TableLayout } from '../src/model/tables.ts';
 import { run } from '../src/cli/run.ts';
 import { renderPage } from '../src/html/page.ts';
-import { defaultConfigText, noticesJson } from './fixture.ts';
+import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 
-const assets = { css: 'body{}', js: 'globalThis.X = 1;', notices: noticesJson(), defaultConfig: defaultConfigText() };
+const assets = { css: 'body{}', js: 'globalThis.X = 1;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
 const INPUT = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

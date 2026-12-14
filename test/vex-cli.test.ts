@@ -6,10 +6,10 @@ import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { run } from '../src/cli/run.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { fixture, licenseTexts, repoPath } from './fixture.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml') };
+const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const VENDOR = fixture('vex/vendor.openvex.json');
 const DISTRIBUTOR = fixture('vex/distributor.openvex.json');
 const STATEMENT = { vulnerability: { name: 'CVE-2026-1001' }, products: [{ '@id': 'pkg:npm/alpha@1.0.0' }], status: 'affected' };

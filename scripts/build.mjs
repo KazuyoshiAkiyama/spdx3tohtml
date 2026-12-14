@@ -19,6 +19,7 @@ const { metafile } = await esbuild.build({
 
 chmodSync('dist/cli.js', 0o755);
 copyFileSync('docs/config-reference.yaml', 'dist/default-columns.yaml');
+copyFileSync('src/cli/license-texts.json.br', 'dist/license-texts.json.br');
 
 const root = resolve('.').replaceAll('\\', '/');
 const read = (path) => {

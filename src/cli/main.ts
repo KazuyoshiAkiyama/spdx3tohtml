@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync } from 'node:zlib';
 import { run } from './run.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,7 @@ try {
     js: readFileSync(join(here, 'app.js'), 'utf8'),
     notices: readFileSync(join(here, 'notices.json'), 'utf8'),
     defaultConfig: readFileSync(join(here, 'default-columns.yaml'), 'utf8'),
+    licenseTexts: () => JSON.parse(brotliDecompressSync(readFileSync(join(here, 'license-texts.json.br'))).toString()),
   });
   process.exitCode = code;
 } catch (error) {

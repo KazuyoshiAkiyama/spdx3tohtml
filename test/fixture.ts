@@ -1,3 +1,5 @@
+import { brotliDecompressSync } from 'node:zlib';
+import type { LicenseTexts } from '../src/model/license-texts.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,4 +20,8 @@ export function noticesJson(): string {
 
 export function defaultConfigText(): string {
   return readFileSync(join(root, 'docs', 'config-reference.yaml'), 'utf8');
+}
+
+export function licenseTexts(): LicenseTexts {
+  return JSON.parse(brotliDecompressSync(readFileSync(repoPath('src', 'cli', 'license-texts.json.br'))).toString());
 }

@@ -14,6 +14,7 @@ import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
+import { listedText, type LicenseTexts, type ListedText } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
@@ -103,6 +104,7 @@ export interface PageParts {
   view?: 'table' | 'graph';
   columns?: string;
   vex?: string;
+  licenseTexts?: string;
 }
 
 export interface MountOptions {
@@ -114,6 +116,7 @@ export interface MountOptions {
   page?: PageName;
   layout?: TableLayout;
   vex?: readonly VexStatement[];
+  licenseTexts?: LicenseTexts;
   diff?: DiffBase;
   confirm?: (message: string) => boolean;
   host?: Partial<SaveHost>;
@@ -138,6 +141,7 @@ export function mount(options: MountOptions): Mounted {
   const tableLayout = base ? withChangeColumn(options.layout ?? DEFAULT_LAYOUT) : options.layout ?? DEFAULT_LAYOUT;
   const propertyKeysOf = layoutPropertyKeys(tableLayout);
   const vex = options.vex ?? NO_VEX;
+  const licenseTexts = options.licenseTexts ?? null;
   const state: PageState = {
     doc: options.document,
     selected: null,
@@ -602,6 +606,7 @@ export function mount(options: MountOptions): Mounted {
       ...(options.parts.view ? { view: options.parts.view } : {}),
       ...(options.parts.columns === undefined ? {} : { columns: options.parts.columns }),
       ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
+      ...(options.parts.licenseTexts === undefined ? {} : { licenseTexts: options.parts.licenseTexts }),
     });
   }
 
@@ -1316,7 +1321,7 @@ export function mount(options: MountOptions): Mounted {
     const collapsed = screen.page.kind === 'graph' && shell.graph ? renderGraph(shell.graph, center) : NOTHING_COLLAPSED;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, changes, current, screen.mode.kind, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, changes, licenseTexts, current, screen.mode.kind, {
       set(key, value) {
         if (state.selected !== null) setValue(state.selected, key, value);
       },
@@ -1490,7 +1495,8 @@ export function mount(options: MountOptions): Mounted {
         else undo();
         return;
       }
-      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && screen.mode.kind !== 'viewOnly' && state.selected !== null) {
+      const reading = event.target instanceof Element && event.target.closest('[data-role="listed-text"]') !== null;
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && !reading && screen.mode.kind !== 'viewOnly' && state.selected !== null) {
         event.preventDefault();
         removeSelected();
         return;
@@ -2185,6 +2191,7 @@ function renderInspector(
   index: number | null,
   collapsed: Collapsed,
   changes: readonly string[],
+  licenseTexts: LicenseTexts | null,
   lang: Lang,
   mode: Screen['mode']['kind'],
   handlers: InspectorHandlers,
@@ -2282,6 +2289,8 @@ function renderInspector(
     }
     section.append(row);
   }
+  const listed = listedText(licenseTexts, obj);
+  if (listed) section.append(listedTextPart(owner, listed, lang));
   const absent = profileFields(typeName).filter((field) => !Object.hasOwn(obj, field.key));
   if (editable && absent.length > 0) section.append(classFieldList(owner, lang, absent, (field) => handlers.set(field.key, emptyValue(field))));
   if (!offersEdit) return;
@@ -2290,6 +2299,20 @@ function renderInspector(
   removeObject.dataset['role'] = 'delete-object';
   removeObject.addEventListener('click', () => handlers.removeObject());
   section.append(removeObject);
+}
+
+function listedTextPart(owner: Document, { license, version, text: content }: ListedText, lang: Lang): HTMLElement {
+  const title = text(lang, 'listedText', { license });
+  const part = el(owner, 'div', { className: 'listed-text' });
+  part.dataset['role'] = 'listed-text';
+  const source = el(owner, 'p', { text: text(lang, 'listedTextSource', { version }) });
+  source.dataset['role'] = 'listed-text-source';
+  const body = el(owner, 'pre', { text: content });
+  body.tabIndex = 0;
+  body.setAttribute('role', 'region');
+  body.setAttribute('aria-label', title);
+  part.append(el(owner, 'h3', { text: title }), source, body);
+  return part;
 }
 
 function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {

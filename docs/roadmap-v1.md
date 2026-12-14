@@ -362,6 +362,8 @@ Exit criteria:
 
 **Goal.** A reader sees the text of a listed license that the document only names.
 
+**Status.** Complete. [cli.md](cli.md#read-the-texts-of-listed-licenses) describes the result, and `test/license-texts.test.ts` and `test/size-budget.test.ts` hold it.
+
 In scope:
 
 - When a license is one identifier of the SPDX License List and the document has no text for it, the page shows the text of the list. `--license-texts off` turns it off.

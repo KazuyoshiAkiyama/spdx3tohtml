@@ -25,6 +25,7 @@ Without an input file the command reads standard input.
 | `--view <both\|table\|graph>` | `table` writes a page that has the tables only, and `graph` a page that has the graph only. See [Write a page with one view](#write-a-page-with-one-view). | `both` |
 | `--config <file>` | YAML file that sets the columns of the tables. See [Configure the columns of the tables](#configure-the-columns-of-the-tables). | The layout that `--print-default-config` prints |
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give the option again for more files. See [Add OpenVEX statements](#add-openvex-statements). | No statements |
+| `--license-texts <on\|off>` | `off` leaves out the texts of the SPDX License List. See [Read the texts of listed licenses](#read-the-texts-of-listed-licenses). | `on` |
 | `--diff <file>` | Older SPDX 3 document to compare the input with. See [Compare with an older document](#compare-with-an-older-document). | No comparison |
 | `--print-default-config` | Print the default column configuration to standard output and exit. | |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
@@ -125,6 +126,20 @@ With `--vex`, the statements apply to both documents. A change of the OpenVEX fi
 The page is for reading. It has no Edit mode, whatever `--edit` says, and it does not save.
 
 The HTML file holds both documents. `--diff` needs a table, so with `--view graph` the command exits with code 2. The exit code is also 2 when the file cannot be read or is not an SPDX 3 document.
+
+## Read the texts of listed licenses
+
+A document often names a license by its identifier and does not hold its text. For such a license, the details panel shows the text of the SPDX License List 3.29.0 and names that source above the text.
+
+The page adds a text only if one identifier of the list names the license, such as `MIT`. That is the expression of a `simplelicensing_LicenseExpression`, or the address or the name of an `expandedlicensing_ListedLicense`. The page adds none in these cases:
+
+- The document has its own text for the license.
+- The expression combines licenses with `AND` or `OR`, or adds an exception with `WITH`.
+- The license is a `LicenseRef`.
+
+The text is not a part of the document. **Save JSON-LD** does not write it, and the Text column of the Licenses tab stays blank, because it says what the document holds. **Save HTML** keeps it in the page.
+
+The command holds all texts of the list and puts only those into the page that the document uses. It does not use the network. A license that you add in Edit mode gets a text only if the page already holds it. To write a page without these texts, use `--license-texts off`.
 
 ## Write a page without Edit mode
 

@@ -525,3 +525,4 @@ The full text of each license is in the linked project.
 | Data | Source | License |
 | --- | --- | --- |
 | SPDX 3.0.1 JSON Schema, unmodified, embedded in the validator | <https://spdx.org/schema/3.0.1/spdx-json-schema.json> | Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0. |
+| Texts of the SPDX License List 3.29.0, unmodified, in the command and in the pages that use them | <https://github.com/spdx/license-list-data/tree/31ba1a50e5397e00a304dbadc76531740e89ee48> | The SPDX project states no license for the list. Each text is the text of the license that it names, and the rights stay with its author. |

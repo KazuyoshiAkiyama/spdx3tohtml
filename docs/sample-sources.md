@@ -6,6 +6,7 @@ The MIT License of spdx3tohtml does not cover this data. Each item keeps the ter
 | --- | --- | --- | --- |
 | SPDX 3.0.1 JSON Schema, unmodified | `schema/spdx-json-schema-3.0.1.json` | <https://spdx.org/schema/3.0.1/spdx-json-schema.json> | Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0. |
 | OpenVEX 0.2.0 JSON Schema, unmodified | `schema/openvex_json_schema_0.2.0.json` | <https://github.com/openvex/spec/blob/93139bd2c65390b504e47f82f11c50451289f93a/openvex_json_schema.json> | CC0-1.0 |
+| Texts of the SPDX License List 3.29.0, unmodified | `src/cli/license-texts.json.br` | <https://github.com/spdx/license-list-data/tree/31ba1a50e5397e00a304dbadc76531740e89ee48/json/details> | The SPDX project states no license for the list. Each text is the text of the license that it names, and the rights stay with its author. |
 | AGL package document, unmodified | `fixtures/agl-base-files.spdx.json`, and the pages `agl-base-files.*.html` of the branch `gh-pages` | <https://download.automotivelinux.org/AGL/snapshots/master/2026-12-08-b3947/qemux86-64/deploy/spdx/3.0.1/qemux86_64/packages/package-base-files.spdx.json> | Published by the Automotive Grade Linux project. Rights stay with the original rights holders. |
 
 The example pages embed the AGL document in full. To redistribute them, keep this attribution: SPDX 3 sample data from Automotive Grade Linux, master snapshot `2026-12-08-b3947` (qemux86-64).

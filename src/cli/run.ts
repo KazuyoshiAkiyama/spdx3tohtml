@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
+import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
 import { vexFacts, type VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
@@ -29,6 +30,8 @@ ${themeLines()}
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
       --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement names. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
       --diff <file>     Older SPDX 3 document to compare with. The page shows the input file and marks in the tables what was added, removed, and changed since the older one. It cannot edit or save. It needs a table, so --view graph is an error
+      --license-texts <on|off>
+                        off leaves out the texts of the SPDX License List. By default the page shows the text of a license that the document names by its identifier on the list without its text. The saved document never holds these texts
       --print-default-config
                         Print the default column configuration, with a comment on every column and setting, and exit
       --serve           Keep serving the HTML on 127.0.0.1 only
@@ -70,7 +73,7 @@ export interface CliIo {
 export async function run(
   argv: string[],
   io: CliIo,
-  assets: { css: string; js: string; notices: string; defaultConfig: string },
+  assets: { css: string; js: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts },
 ): Promise<number> {
   const parsed = parseCli(argv);
   if (parsed.kind === 'help') {
@@ -145,6 +148,7 @@ export async function run(
     old = base;
   }
   warnUnmatched(io, document, vex);
+  const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
   const html = renderPage({
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
@@ -157,6 +161,7 @@ export async function run(
     ...(parsed.view === 'both' ? {} : { view: parsed.view }),
     ...(columns === null ? {} : { columns }),
     ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
+    ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
     ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), documentJson: serializeDocument(old) } }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
