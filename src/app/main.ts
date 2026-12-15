@@ -41,7 +41,6 @@ async function start(root: HTMLElement): Promise<void> {
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(old && oldData !== null ? { diff: { name: old.dataset['name'] ?? '', doc: parseDocument(oldData) } } : {}),
       lang,
-      // A timer lets input and painting pass between two slices of the validation.
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
       attachGraph: attachSigma,
     });

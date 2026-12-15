@@ -92,7 +92,6 @@ interface PageState {
   graphFailed: boolean;
 }
 
-// Only 'done' carries issues, so nothing can show a result, or the lack of issues, before the validation ends.
 type Validation =
   | { kind: 'pending'; root: SpdxDocument['root'] }
   | ({ kind: 'done'; root: SpdxDocument['root'] } & Findings)
@@ -102,7 +101,6 @@ type Validation =
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
 
-// Without it, the page validates and draws the graph at once, as a test wants.
 export interface Schedule {
   soon(task: () => void): void;
   afterPaint(task: () => void): void;
@@ -366,7 +364,6 @@ export function mount(options: MountOptions): Mounted {
     else task();
   }
 
-  // The first drawing of a large document takes seconds, so the page shows that it prepares the graph and draws after that is painted.
   function prepareGraph(api: GraphHosts, wait: Schedule): void {
     graphLoad = 'preparing';
     renderPreparing(api.emptyHost, state.lang);
@@ -386,9 +383,9 @@ export function mount(options: MountOptions): Mounted {
     const held = state.doc;
     const run = checking(held, VALIDATION_CHUNK);
     validation = { kind: 'pending', root: held.root };
+    const superseded = (): boolean => validation?.root !== held.root;
     const advance = (first: boolean): void => {
-      // An edit starts a validation of its own.
-      if (validation?.root !== held.root) return;
+      if (superseded()) return;
       const until = performance.now() + VALIDATION_SLICE_MS;
       try {
         for (;;) {

@@ -41,8 +41,7 @@ async function convert(argv: string[]): Promise<string> {
   return out;
 }
 
-// The page as the command writes it without --compress: each packed block back to JSON-LD text.
-function unpacked(html: string): string {
+function asWrittenWithoutCompress(html: string): string {
   return html.replace(BLOCK, (_, attributes: string, data: string) => `<script type="application/ld+json" ${attributes}>${escapeJsonForScript(gunzipSync(Buffer.from(data, 'base64')).toString())}</script>`);
 }
 
@@ -52,14 +51,14 @@ describe('--compress', () => {
     const packed = await convert(['rich.json', '--compress']);
     assert.equal([...packed.matchAll(BLOCK)].length, 1);
     assert.ok(packed.length < plain.length);
-    assert.equal(unpacked(packed), plain);
+    assert.equal(asWrittenWithoutCompress(packed), plain);
   });
 
   it('compresses the older document of --diff too', async () => {
     const plain = await convert(['new.json', '--diff', 'old.json']);
     const packed = await convert(['new.json', '--diff', 'old.json', '--compress']);
     assert.deepEqual([...packed.matchAll(BLOCK)].map((match) => match[1]), ['id="spdx-data"', 'id="diff-base" data-name="old.json"']);
-    assert.equal(unpacked(packed), plain);
+    assert.equal(asWrittenWithoutCompress(packed), plain);
   });
 
   it('is off by default', async () => {

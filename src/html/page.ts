@@ -23,7 +23,6 @@ export function renderPage(input: {
   packed?: boolean;
 }): string {
   const lang = input.lang ?? 'en';
-  // packed: each documentJson is already the output of packText, which holds only base64 characters
   const data = (attributes: string, json: string): string => (input.packed
     ? `<script type="application/octet-stream" ${attributes} data-encoding="${PACKED_ENCODING}">${json}</script>`
     : `<script type="application/ld+json" ${attributes}>${escapeJsonForScript(json)}</script>`);

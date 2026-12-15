@@ -145,7 +145,6 @@ export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
   }
 }
 
-// Checks `chunk` members of @graph at a time and yields the number checked so far.
 export function* conforming(doc: SpdxDocument, chunk: number): Generator<number, ModelIssue[]> {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;

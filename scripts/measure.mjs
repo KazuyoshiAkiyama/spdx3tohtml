@@ -11,7 +11,7 @@
 //   usable     from the navigation to the answer to a click on the first row, sent as soon as the rows are on the screen
 //   validated  from the navigation to the frame after the validation section shows its result (data-state="done")
 //   block      the longest time for which the page ran no waiting task, from usable to validated: the input delay that the validation causes.
-//              A message to the page itself is sent again each time it arrives, and the largest gap between two arrivals counts. 0 when the validation ends before usable.
+//              0 when the validation ends before usable.
 //   heap       JavaScript memory of the page after a garbage collection, with the table open, without the storage of typed arrays
 //   graph      from the click on the Graph button to the first painted frame after the graph has chosen its first labels
 //   renderer   the largest resident memory of the process of the page, with the graph included (Linux only)

@@ -16,7 +16,7 @@ export async function unpackText(encoding: string, data: string): Promise<string
     const binary = atob(data);
     const bytes = new Uint8Array(binary.length);
     for (let at = 0; at < binary.length; at += 1) bytes[at] = binary.charCodeAt(at);
-    // Response.text() of this stream is 2.5 times slower in Chromium 160 (AGL: 350 ms against 130 ms)
+    // Response.text() on the decompressed bytes is slower in Chromium 160 than this reader loop.
     const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(new TextDecoderStream()).getReader();
     let text = '';
     for (let part = await reader.read(); !part.done; part = await reader.read()) text += part.value;

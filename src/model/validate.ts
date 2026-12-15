@@ -26,7 +26,6 @@ export function validateDocument(doc: SpdxDocument): ValidationIssue[] {
 const UNEVALUATED_MEMBER = '#/then/properties/%40graph/items/unevaluatedProperties';
 const IN_GRAPH = /^\/@graph\/(\d+)/;
 
-// Validates `chunk` members of @graph at a time and yields the number checked so far.
 // The schema checks each member by itself, so a part of @graph gives the errors of the whole at shifted indexes.
 // One thing crosses the members: the validator reads the unevaluated properties of a member that matches no class
 // against the last member before it that matched one. Each part therefore starts with that member, and the issues do not depend on `chunk`.
@@ -73,7 +72,6 @@ export interface Findings {
 
 const SCHEMA_SHARE = 0.95;
 
-// Runs both checks, `chunk` members of @graph at a time, and yields the share of the work done so far.
 export function* checking(doc: SpdxDocument, chunk: number): Generator<number, Findings> {
   const size = graphOf(doc).length;
   const schema = validating(doc, chunk);
