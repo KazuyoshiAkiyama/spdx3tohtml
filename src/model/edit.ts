@@ -229,7 +229,7 @@ export interface ElementInput {
 export function createElement(
   doc: SpdxDocument,
   input: ElementInput,
-  newId: () => string = newSpdxId,
+  newId: () => string = () => mintSpdxId(doc),
 ): SpdxDocument {
   const type = input.type.trim();
   if (type === '') throw new EditError('empty-type');
@@ -264,7 +264,7 @@ export interface RelationshipInput {
 export function createRelationship(
   doc: SpdxDocument,
   input: RelationshipInput,
-  newId: () => string = newSpdxId,
+  newId: () => string = () => mintSpdxId(doc),
 ): SpdxDocument {
   const obj = relationshipObject(input, creationInfoValue(doc), newId);
   return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
@@ -316,7 +316,7 @@ export interface AssignmentResult {
 export function assignRelationships(
   doc: SpdxDocument,
   request: AssignmentRequest,
-  newId: () => string = newSpdxId,
+  newId: () => string = () => mintSpdxId(doc),
 ): AssignmentResult {
   const relationshipType = request.relationshipType.trim();
   if (relationshipType === '') throw new EditError('empty-relationship-type');
@@ -385,8 +385,24 @@ function creationInfoValue(doc: SpdxDocument): Json | undefined {
   return inline;
 }
 
-function newSpdxId(): string {
-  return `urn:spdx:spdx3tohtml:${randomUuid()}`;
+export function mintSpdxId(doc: SpdxDocument): string {
+  const namespace = documentNamespace(doc);
+  return namespace === null ? `urn:spdx:spdx3tohtml:${randomUuid()}` : `${namespace}spdx3tohtml-${randomUuid()}`;
+}
+
+// The longest prefix that the SpdxDocument and its roots share, cut after a separator.
+function documentNamespace(doc: SpdxDocument): string | null {
+  const holder = graphOf(doc).find((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
+  const own = holder ? elementId(holder) : undefined;
+  if (!holder || !own) return null;
+  let prefix = own;
+  for (const id of refIds(holder['rootElement'])) {
+    let length = 0;
+    while (length < prefix.length && prefix[length] === id[length]) length += 1;
+    prefix = prefix.slice(0, length);
+  }
+  const namespace = prefix.slice(0, Math.max(prefix.lastIndexOf('/'), prefix.lastIndexOf('#'), prefix.lastIndexOf(':')) + 1);
+  return namespace.includes(':') && !namespace.startsWith('_:') ? namespace : null;
 }
 
 function randomUuid(): string {
