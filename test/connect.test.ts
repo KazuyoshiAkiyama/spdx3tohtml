@@ -104,6 +104,26 @@ describe('palette', () => {
     click('button[data-role="undo"]');
     assert.equal(graphOf(mounted.getDocument()).length, before);
   });
+
+  it('creates the element that is dragged from the palette and dropped on the graph, as one step', () => {
+    const { click, find, mounted, view } = page();
+    click('button[data-role="mode-edit"]');
+    const before = graphOf(mounted.getDocument()).length;
+    const carried = new Map<string, string>();
+    const drag = (target: Element, type: string): void => {
+      const event = new view.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { setData: (kind: string, value: string) => carried.set(kind, value), getData: (kind: string) => carried.get(kind) ?? '' } });
+      target.dispatchEvent(event);
+    };
+    drag(find('[data-role="palette-type"][data-type="software_File"]'), 'dragstart');
+    drag(find('.graph-stage'), 'drop');
+    const created = graphOf(mounted.getDocument()).at(-1);
+    assert.equal(graphOf(mounted.getDocument()).length, before + 1);
+    assert.equal(created?.['type'], 'software_File');
+    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'New software_File');
+    click('button[data-role="undo"]');
+    assert.equal(graphOf(mounted.getDocument()).length, before);
+  });
 });
 
 describe('creating any class', () => {
@@ -205,6 +225,23 @@ describe('connecting', () => {
     assert.equal(relationships().length, before + 1);
     click('button[data-role="undo"]');
     assert.equal(relationships().length, before);
+  });
+
+  it('creates the relationship class chosen in the chooser', () => {
+    const { connect, nodeOf, click, find, mounted, view } = page();
+    click('button[data-role="mode-edit"]');
+    connect().complete(nodeOf('etc/fstab'), nodeOf('base-files'), { x: 1, y: 1 });
+    const kind = find<HTMLSelectElement>('[data-role="connect-class"]');
+    assert.equal(kind.hidden, false);
+    const other = [...kind.options].find((option) => option.value !== 'Relationship');
+    assert.ok(other);
+    other.selected = true;
+    kind.dispatchEvent(new view.Event('change'));
+    const type = find('[data-role="connect-type"]').getAttribute('data-type');
+    click('[data-role="connect-type"]');
+    const added = graphOf(mounted.getDocument()).at(-1);
+    assert.equal(added?.['type'], other.value);
+    assert.equal(added?.['relationshipType'], type);
   });
 
   it('creates nothing in View mode or for an illegal pair', () => {
