@@ -1,12 +1,20 @@
 import type { Lang } from '../html/page.ts';
 import { cellText, showsIdentifier, type Cell } from '../model/tables.ts';
-import type { Basis, ChangeKind } from '../model/diff.ts';
+import { patchText, type Basis, type ChangeKind, type PatchLine } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { text, type CopyKey } from './i18n.ts';
 
 export const CHANGE_LABEL = { added: 'changeAdded', removed: 'changeRemoved', changed: 'changeChanged', same: 'changeSame' } as const satisfies Record<ChangeKind, CopyKey>;
 
 const BASIS_LABEL = { spdxId: 'basisSpdxId', packageUrl: 'basisPackageUrl', name: 'basisName', content: 'basisContent', root: 'basisRoot' } as const satisfies Record<Basis, CopyKey>;
+
+export function patchLine(owner: Document, line: PatchLine, tag: 'span' | 'li', className = ''): HTMLElement {
+  const node = owner.createElement(tag);
+  node.className = `patch-line ${className}`.trimEnd();
+  node.dataset['sign'] = line.sign;
+  node.textContent = patchText(line);
+  return node;
+}
 
 export interface CellActions {
   lang: Lang;
@@ -121,11 +129,8 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       const [first] = cell.details;
       if (first !== undefined) {
         const open = control(owner, 'cell-overflow', '', actions.overflow);
-        const line = owner.createElement('span');
-        line.className = 'cell-text';
-        line.textContent = first;
-        open.append(line);
-        open.title = cell.details.join('\n');
+        for (const line of first) open.append(patchLine(owner, line, 'span', 'cell-text'));
+        open.title = cell.details.flat().map(patchText).join('\n');
         if (cell.details.length > 1) {
           const more = owner.createElement('span');
           more.className = 'cell-more';

@@ -1,6 +1,6 @@
 import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
-import type { Basis, ChangeKind } from './diff.ts';
+import { patchText, type Basis, type ChangeKind, type PatchLine } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
@@ -38,7 +38,7 @@ export type Cell =
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
   | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }
   | { kind: 'jump'; text: string; identifier?: true; target?: number | null }
-  | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly string[] };
+  | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly (readonly PatchLine[])[] };
 
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
   return cell !== undefined && 'source' in cell ? cell.source : undefined;
@@ -783,7 +783,7 @@ export function cellText(cell: Cell | undefined): string {
     case 'findings':
       return cell.findings.map(({ label, status }) => (status === undefined ? label : `${label} ${status}`)).join(', ');
     case 'change':
-      return [cell.change, ...cell.details, ...(cell.basis === null ? [] : [`(${cell.basis})`])].join('\n');
+      return [cell.basis === null ? cell.change : `${cell.change}: ${cell.basis}`, ...cell.details.flat().map(patchText)].join('\n');
     default: {
       const exhaustive: never = cell;
       return exhaustive;

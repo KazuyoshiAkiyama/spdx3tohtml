@@ -6,7 +6,7 @@ import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
-import { CHANGE_LABEL, drawCell, drawFullCell, showEnd } from './cells.ts';
+import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
@@ -360,10 +360,13 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     name.textContent = cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id);
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
     const list = node(owner, 'ul');
-    for (const value of cell.kind === 'change' ? cell.details : cell.values) {
-      const entry = node(owner, 'li');
-      entry.textContent = value;
-      list.append(entry);
+    if (cell.kind === 'change') for (const line of cell.details.flat()) list.append(patchLine(owner, line, 'li'));
+    else {
+      for (const value of cell.values) {
+        const entry = node(owner, 'li');
+        entry.textContent = value;
+        list.append(entry);
+      }
     }
     const done = action(owner, 'cell-popup-close', text(lang, 'close'), close);
     popup.append(title, name, list, done);

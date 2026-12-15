@@ -1,4 +1,4 @@
-import { diffDocuments, type Change, type Detail, type DocumentDiff, type Side } from './diff.ts';
+import { diffDocuments, type Change, type Detail, type DocumentDiff, type PatchLine, type Side } from './diff.ts';
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { cellText, GRID_TABS, tabCounts, tableFacts, tabRows, type Cell, type GridTab, type PropertyKeys, type Row, type TabId, type TableLayout } from './tables.ts';
@@ -20,14 +20,14 @@ export function withChangeColumn(layout: TableLayout): TableLayout {
   })) as unknown as TableLayout;
 }
 
-export function detailText(detail: Detail): string {
+export function detailLines(detail: Detail): readonly PatchLine[] {
   switch (detail.kind) {
     case 'relationship':
-      return `${detail.change === 'added' ? '+' : '−'} ${detail.type} ${detail.target}`;
+      return [{ sign: detail.change === 'added' ? '+' : '-', text: `${detail.type} ${detail.target}` }];
     case 'vex':
-      return stepText(detail.vulnerability, detail.before ?? '', detail.after ?? '');
+      return stepLines(detail.vulnerability, detail.before ?? '', detail.after ?? '');
     case 'property':
-      return stepText(detail.key, detail.before.join(', '), detail.after.join(', '));
+      return stepLines(detail.key, detail.before.join(', '), detail.after.join(', '));
     default: {
       const exhaustive: never = detail;
       return exhaustive;
@@ -35,10 +35,11 @@ export function detailText(detail: Detail): string {
   }
 }
 
-function stepText(name: string, before: string, after: string): string {
-  if (before === '') return `+ ${name}: ${after}`;
-  if (after === '') return `− ${name}: ${before}`;
-  return `${name}: ${before} → ${after}`;
+function stepLines(name: string, before: string, after: string): readonly PatchLine[] {
+  return [
+    ...(before === '' ? [] : [{ sign: '-', text: `${name}: ${before}` } as const]),
+    ...(after === '' ? [] : [{ sign: '+', text: `${name}: ${after}` } as const]),
+  ];
 }
 
 function changeOf(side: Side, tab: GridTab, row: Row): Change | undefined {
@@ -55,7 +56,7 @@ function changeCell(change: Change): Cell {
     kind: 'change',
     change: change.kind,
     basis: 'basis' in change ? change.basis : null,
-    details: change.kind === 'changed' ? change.details.map(detailText) : [],
+    details: change.kind === 'changed' ? change.details.map(detailLines) : [],
   };
 }
 
@@ -127,7 +128,7 @@ export function changeCounts(rows: readonly Row[]): Readonly<Record<'added' | 'r
   return counts;
 }
 
-export function elementChange(base: DiffBase, doc: SpdxDocument, vex: readonly VexStatement[], index: number): readonly string[] {
+export function elementChange(base: DiffBase, doc: SpdxDocument, vex: readonly VexStatement[], index: number): readonly PatchLine[] {
   const change = diffDocuments(base.doc, doc, vex).after.elements.get(index);
-  return change?.kind === 'changed' ? change.details.map(detailText) : [];
+  return change?.kind === 'changed' ? change.details.flatMap(detailLines) : [];
 }

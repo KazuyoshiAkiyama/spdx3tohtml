@@ -17,6 +17,7 @@ import { spdx2Field } from '../model/spdx2-fields.ts';
 import { listedText, type LicenseTexts, type ListedText } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
+import type { PatchLine } from '../model/diff.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
@@ -41,7 +42,7 @@ import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandi
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { TOOL_VERSION } from './version.ts';
-import { webLink } from './cells.ts';
+import { patchLine, webLink } from './cells.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { webAddress } from '../model/web-address.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
@@ -2396,7 +2397,7 @@ function renderInspector(
   doc: SpdxDocument,
   index: number | null,
   collapsed: Collapsed,
-  changes: readonly string[],
+  changes: readonly PatchLine[],
   licenseTexts: LicenseTexts | null,
   lang: Lang,
   mode: Screen['mode']['kind'],
@@ -2438,7 +2439,7 @@ function renderInspector(
   }
   if (changes.length > 0) {
     const list = el(owner, 'ul');
-    for (const change of changes) list.append(el(owner, 'li', { text: change }));
+    for (const line of changes) list.append(patchLine(owner, line, 'li'));
     const part = el(owner, 'div', { className: 'inspector-changes' });
     part.dataset['role'] = 'inspector-changes';
     part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);

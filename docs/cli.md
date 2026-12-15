@@ -96,6 +96,17 @@ spdx3tohtml new.spdx3.json --diff old.spdx3.json -o changes.html
 
 Each table has a **Change** column after its first column. A row is `Added`, `Removed`, `Changed`, or `Same`. For a changed row, the column shows the first change and the number of the others. Click it to read all of them. The details panel lists the changes of the selected element too.
 
+Each change is written in the form of a patch. A line that starts with `+` is in the newer document only, and a line that starts with `-` is in the older document only. A changed value is a `-` line with the old value and a `+` line with the new one:
+
+```text
+- software_packageVersion: 1.2.3
++ software_packageVersion: 1.2.4
++ software_supplier: Organization: Acme
+- software_downloadLocation: https://example.org/old.tar.gz
+```
+
+A relationship and a VEX status are written in the same form, for example `- contains gone.c` or `+ CVE-2026-3001: fixed`. The background of an added line is green, and the background of a removed line is red, in every theme. The signs stay, so a reader who does not see the colors reads the same change.
+
 The buttons **Added**, **Removed**, and **Changed** above the table count these rows. Click one to keep only its rows, and click another to add its rows.
 
 A removed element is a row at the end of the table, with its name struck through. The page shows the cells of the older document for it. A click on it clears the details panel, because the newer document does not contain the element. The graph and the Document tab show the newer document only.

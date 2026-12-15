@@ -11,6 +11,15 @@ export type Detail =
   | { kind: 'relationship'; change: 'added' | 'removed'; type: string; target: string }
   | { kind: 'vex'; vulnerability: string; before: VexStatus | null; after: VexStatus | null };
 
+export interface PatchLine {
+  sign: '+' | '-';
+  text: string;
+}
+
+export function patchText(line: PatchLine): string {
+  return `${line.sign} ${line.text}`;
+}
+
 export type Change =
   | { kind: 'added' }
   | { kind: 'removed' }

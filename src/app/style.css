@@ -15,6 +15,8 @@
   --level-optional: #d9d9d9;
   --ok: #2e7d4f;
   --danger: #c0392b;
+  --diff-added: #cee9d7;
+  --diff-removed: #f6d7d7;
   --band: rgba(31, 75, 153, 0.12);
   --node-software: #2f6f4e;
   --node-security: #8f2d2d;
@@ -51,6 +53,8 @@
     --level-required: #5e3527;
     --level-recommended: #57491a;
     --level-optional: #3a404a;
+    --diff-added: #1f3e33;
+    --diff-removed: #472c32;
   }
 }
 
@@ -1567,7 +1571,7 @@ span.change-mark { padding: 0 8px 0 6px; border-radius: 4px; line-height: 1.5; }
 
 .cell-change > * { flex: none; }
 
-.cell-change > button { display: flex; flex: 0 1 auto; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; }
+.cell-change > button { display: flex; flex: 0 1 auto; gap: 4px; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; }
 
 .cell-change > button .cell-text { min-width: 0; text-decoration: underline; }
 
@@ -1580,6 +1584,14 @@ span.change-mark { padding: 0 8px 0 6px; border-radius: 4px; line-height: 1.5; }
 .inspector-changes ul { margin: 0 0 12px; padding-left: 18px; }
 
 .inspector-changes li { overflow-wrap: anywhere; }
+
+.patch-line { padding: 0 4px; border-radius: 3px; list-style: none; }
+
+ul:has(> li.patch-line) { padding-left: 0; }
+
+.patch-line[data-sign="+"] { background: var(--diff-added); }
+
+.patch-line[data-sign="-"] { background: var(--diff-removed); }
 
 .listed-text { margin-top: 12px; }
 

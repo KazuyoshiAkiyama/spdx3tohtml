@@ -115,6 +115,21 @@ describe('--theme', () => {
     }
   });
 
+  it('tints the added and the removed lines of a diff apart, behind readable text, in every theme and in both defaults', async () => {
+    const css = await readFile(repoPath('src/app/style.css'), 'utf8');
+    const defaults = [...css.matchAll(/:root \{([^}]*)\}/g)].map(([, body]) => Object.fromEntries([...(body ?? '').matchAll(/(--[a-z-]+): (#[0-9a-f]{6});/g)].map(([, key, value]) => [key, value])));
+    assert.equal(defaults.length, 2);
+    const palettes = [...defaults.map((v, at) => [at === 0 ? 'default light' : 'default dark', v] as const), ...THEME_NAMES.filter((theme) => theme !== 'default').map((name) => [name, themeVariables(name)] as const)];
+    for (const [name, v] of palettes) {
+      const [added, removed, panel, ink] = [v['--diff-added'] ?? '', v['--diff-removed'] ?? '', v['--panel'] ?? '', v['--ink'] ?? ''];
+      for (const tint of [added, removed]) {
+        assert.ok(contrast(ink, tint) >= 4.5, `${name}: the text on ${tint} has a contrast of ${contrast(ink, tint).toFixed(2)}`);
+        assert.ok(distance(tint, panel) >= 25, `${name}: ${tint} is too near the panel`);
+      }
+      assert.ok(distance(added, removed) >= 18, `${name}: ${added} and ${removed} are too near`);
+    }
+  });
+
   it('gives each family of node its own color, apart from the stage, in every theme', () => {
     for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
       const v = themeVariables(name);

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/cli/openvex.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { changeCounts, detailText, diffCounts, diffRows, type DiffBase } from '../src/model/diff-rows.ts';
-import { diffDocuments, type DocumentDiff } from '../src/model/diff.ts';
+import { changeCounts, detailLines, diffCounts, diffRows, type DiffBase } from '../src/model/diff-rows.ts';
+import { diffDocuments, patchText, type DocumentDiff } from '../src/model/diff.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { cellText, GRID_TABS, layoutPropertyKeys, scopeIndex, type GridTab } from '../src/model/tables.ts';
@@ -33,7 +33,7 @@ function outcome(old: SpdxDocument, doc: SpdxDocument) {
 function details(diff: DocumentDiff, doc: SpdxDocument, name: string): string[] {
   const at = graphOf(doc).findIndex((obj) => obj['name'] === name);
   const change = diff.after.elements.get(at);
-  return change?.kind === 'changed' ? change.details.map(detailText) : [];
+  return change?.kind === 'changed' ? change.details.flatMap(detailLines).map(patchText) : [];
 }
 
 const marked = (diff: DocumentDiff): number => [diff.before, diff.after].flatMap((side) => [side.elements, side.edges, side.findings]).flatMap((held) => [...held.values()]).filter(({ kind }) => kind !== 'same').length;
@@ -50,17 +50,17 @@ describe('the diff of the fixture pair', () => {
 
   it('names what changed in each element', () => {
     const diff = diffDocuments(before, after, NO_VEX);
-    assert.deepEqual(details(diff, after, 'alpha'), ['software_packageVersion: 1.0.0 → 1.1.0']);
-    assert.deepEqual(details(diff, after, 'beta'), ['software_packageVersion: 1.0.0 → 2.0.0', 'externalIdentifier: packageUrl pkg:npm/beta@1.0.0 → packageUrl pkg:npm/beta@2.0.0']);
-    assert.deepEqual(details(diff, after, 'delta'), ['− contains gone.c', '+ contains new.c', '+ CVE-2026-3001: affected']);
-    assert.deepEqual(details(diff, after, 'eta'), ['− software_homePage: https://example.org/eta']);
-    assert.deepEqual(details(diff, after, 'zeta'), ['CVE-2026-3001: affected → fixed']);
+    assert.deepEqual(details(diff, after, 'alpha'), ['- software_packageVersion: 1.0.0', '+ software_packageVersion: 1.1.0']);
+    assert.deepEqual(details(diff, after, 'beta'), ['- software_packageVersion: 1.0.0', '+ software_packageVersion: 2.0.0', '- externalIdentifier: packageUrl pkg:npm/beta@1.0.0', '+ externalIdentifier: packageUrl pkg:npm/beta@2.0.0']);
+    assert.deepEqual(details(diff, after, 'delta'), ['- contains gone.c', '+ contains new.c', '+ CVE-2026-3001: affected']);
+    assert.deepEqual(details(diff, after, 'eta'), ['- software_homePage: https://example.org/eta']);
+    assert.deepEqual(details(diff, after, 'zeta'), ['- CVE-2026-3001: affected', '+ CVE-2026-3001: fixed']);
   });
 
   it('puts the version first and the name second', () => {
     const old = docOf(pkg('urn:p', 'a', { software_packageVersion: '1', comment: 'x' }));
     const doc = docOf(pkg('urn:p', 'b', { software_packageVersion: '2', comment: 'y' }));
-    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'b'), ['software_packageVersion: 1 → 2', 'name: a → b', 'comment: x → y']);
+    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'b'), ['- software_packageVersion: 1', '+ software_packageVersion: 2', '- name: a', '+ name: b', '- comment: x', '+ comment: y']);
   });
 
   it('reads a value that stands beside its element as a part of the element', () => {
@@ -71,7 +71,7 @@ describe('the diff of the fixture pair', () => {
     const old = build('urn:old', 'pkg:npm/a@1');
     assert.equal(marked(diffDocuments(old, build('urn:new', 'pkg:npm/a@1'), NO_VEX)), 0);
     const doc = build('urn:new', 'pkg:npm/a@2');
-    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['externalIdentifier: packageUrl pkg:npm/a@1 → packageUrl pkg:npm/a@2']);
+    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['- externalIdentifier: packageUrl pkg:npm/a@1', '+ externalIdentifier: packageUrl pkg:npm/a@2']);
   });
 
   it('reads a reference that is written as an object like one that is a string', () => {
@@ -83,7 +83,7 @@ describe('the diff of the fixture pair', () => {
       const old = build({ '@id': id }, id, '1');
       assert.equal(marked(diffDocuments(old, build(id, id, '1'), NO_VEX)), 0);
       const doc = build({ '@id': id }, id, '2');
-      assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['externalIdentifier: other 1 → other 2']);
+      assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'a'), ['- externalIdentifier: other 1', '+ externalIdentifier: other 2']);
     }
   });
 
@@ -103,7 +103,7 @@ describe('the diff of the fixture pair', () => {
     const doc = build('new', 'b');
     const diff = diffDocuments(build('old', 'a'), doc, NO_VEX);
     assert.equal(marked(diff), 2);
-    assert.deepEqual(details(diff, doc, 'openssl'), ['comment: a → b']);
+    assert.deepEqual(details(diff, doc, 'openssl'), ['- comment: a', '+ comment: b']);
   });
 
   it('matches by a package URL that stands beside its package', () => {
@@ -112,7 +112,7 @@ describe('the diff of the fixture pair', () => {
       { type: 'ExternalIdentifier', spdxId: `urn:${run}:id`, externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/a@1' },
     );
     const doc = build('new', 'b');
-    assert.deepEqual(details(diffDocuments(build('old', 'a'), doc, NO_VEX), doc, 'b'), ['name: a → b']);
+    assert.deepEqual(details(diffDocuments(build('old', 'a'), doc, NO_VEX), doc, 'b'), ['- name: a', '+ name: b']);
   });
 
   it('marks a vulnerability when a new assessment is overridden by the one that was there', () => {
@@ -146,7 +146,7 @@ describe('the diff of the fixture pair', () => {
   it('marks an element when one of two relationships with different scopes goes', () => {
     const build = (...scopes: string[]): SpdxDocument => docOf(pkg('urn:p', 'p'), pkg('urn:q', 'q'), ...scopes.map((scope) => ({ ...link(`urn:${scope}`, 'urn:p', 'dependsOn', 'urn:q'), type: 'LifecycleScopedRelationship', scope })));
     const doc = build('build');
-    assert.deepEqual(details(diffDocuments(build('build', 'runtime'), doc, NO_VEX), doc, 'p'), ['− dependsOn q']);
+    assert.deepEqual(details(diffDocuments(build('build', 'runtime'), doc, NO_VEX), doc, 'p'), ['- dependsOn q']);
   });
 
   it('does not mark an element when one of two equal relationships goes', () => {
@@ -236,7 +236,7 @@ describe('matching', () => {
     const licensed = (expression: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:license', simplelicensing_licenseExpression: expression }, link('urn:link', 'urn:p', 'hasDeclaredLicense', 'urn:license'));
     const doc = licensed('GPL-3.0-only');
     const diff = diffDocuments(licensed('MIT'), doc, NO_VEX);
-    assert.deepEqual(details(diff, doc, 'p'), ['− hasDeclaredLicense MIT', '+ hasDeclaredLicense GPL-3.0-only']);
+    assert.deepEqual(details(diff, doc, 'p'), ['- hasDeclaredLicense MIT', '+ hasDeclaredLicense GPL-3.0-only']);
     const { added, removed } = outcome(licensed('MIT'), doc);
     assert.deepEqual({ added, removed }, { added: ['GPL-3.0-only'], removed: ['MIT'] });
   });
@@ -244,7 +244,7 @@ describe('matching', () => {
   it('marks the package of a license that has a name by the expression and not by that name', () => {
     const licensed = (name: string, expression: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:license', name, simplelicensing_licenseExpression: expression }, link('urn:link', 'urn:p', 'hasDeclaredLicense', 'urn:license'));
     const changed = licensed('Combined', 'GPL-3.0-only');
-    assert.deepEqual(details(diffDocuments(licensed('Combined', 'MIT'), changed, NO_VEX), changed, 'p'), ['− hasDeclaredLicense MIT', '+ hasDeclaredLicense GPL-3.0-only']);
+    assert.deepEqual(details(diffDocuments(licensed('Combined', 'MIT'), changed, NO_VEX), changed, 'p'), ['- hasDeclaredLicense MIT', '+ hasDeclaredLicense GPL-3.0-only']);
     assert.equal(marked(diffDocuments(licensed('MIT', 'MIT'), licensed('MIT License', 'MIT'), NO_VEX)), 1);
   });
 
@@ -266,7 +266,7 @@ describe('matching', () => {
   it('marks a new name of the root SBOM when its spdxId is the same', () => {
     const named = (name: string): SpdxDocument => docOf({ type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: ['urn:bom'] }, { type: 'software_Sbom', spdxId: 'urn:bom', name });
     const doc = named('b');
-    assert.deepEqual(details(diffDocuments(named('a'), doc, NO_VEX), doc, 'b'), ['name: a → b']);
+    assert.deepEqual(details(diffDocuments(named('a'), doc, NO_VEX), doc, 'b'), ['- name: a', '+ name: b']);
   });
 
   it('keeps apart the packages whose package URLs differ in more than the version', () => {
@@ -366,7 +366,7 @@ describe('what does not count as a change', () => {
 describe('a change that is easy to miss', () => {
   it('is a text that starts like the name of a blank node', () => {
     const doc = docOf(pkg('urn:p', 'p', { comment: '_: second' }));
-    assert.deepEqual(details(diffDocuments(docOf(pkg('urn:p', 'p', { comment: '_: first' })), doc, NO_VEX), doc, 'p'), ['comment: _: first → _: second']);
+    assert.deepEqual(details(diffDocuments(docOf(pkg('urn:p', 'p', { comment: '_: first' })), doc, NO_VEX), doc, 'p'), ['- comment: _: first', '+ comment: _: second']);
   });
 
   it('is the score of an assessment', () => {

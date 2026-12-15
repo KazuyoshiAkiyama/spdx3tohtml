@@ -64,6 +64,17 @@ describe('the page of a diff', () => {
     assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map((name) => mark(japanese, name)), ['変更あり: spdxId一致', '変更あり: package URL一致', '変更なし: 名前一致', '追加']);
   });
 
+  it('shows the first change of a row as signed lines, a value change as a removed and an added line', () => {
+    const page = open();
+    const summary = (name: string): string[] => [...page.row(name).querySelectorAll<HTMLElement>('[data-column="change"] button .patch-line')].map((line) => `${line.dataset['sign']}|${line.textContent}`);
+    assert.deepEqual(summary('alpha'), ['-|- software_packageVersion: 1.0.0', '+|+ software_packageVersion: 1.1.0']);
+    assert.equal(page.row('alpha').querySelector('.cell-more'), null);
+    assert.deepEqual(summary('delta'), ['-|- contains gone.c']);
+    assert.deepEqual(summary('eta'), ['-|- software_homePage: https://example.org/eta']);
+    assert.equal(page.row('beta').querySelector('.cell-more')?.textContent, '+1');
+    assert.equal((page.row('beta').querySelector('[data-column="change"] button') as HTMLElement).title, ['- software_packageVersion: 1.0.0', '+ software_packageVersion: 2.0.0', '- externalIdentifier: packageUrl pkg:npm/beta@1.0.0', '+ externalIdentifier: packageUrl pkg:npm/beta@2.0.0'].join('\n'));
+  });
+
   it('keeps the rows of the chosen changes, and all rows again when none is chosen', () => {
     const page = open();
     assert.deepEqual(page.all('[data-role="change-switch"] button').map((button) => button.textContent), ['Added 1', 'Removed 1', 'Changed 5']);
@@ -81,11 +92,14 @@ describe('the page of a diff', () => {
     const page = open();
     assert.equal(page.row('delta').querySelector('.cell-more')?.textContent, '+2');
     page.click(page.row('delta').querySelector('[data-column="change"] button') as Element);
-    const expected = ['− contains gone.c', '+ contains new.c', '+ CVE-2026-3001: affected'];
-    assert.deepEqual(page.all('[data-role="cell-popup"] li').map((item) => item.textContent), expected);
+    const expected = ['-|- contains gone.c', '+|+ contains new.c', '+|+ CVE-2026-3001: affected'];
+    const lines = (selector: string): string[] => page.all(selector).map((item) => `${item.dataset['sign']}|${item.textContent}`);
+    assert.deepEqual(lines('[data-role="cell-popup"] li.patch-line'), expected);
     page.click('[data-role="cell-popup-close"]');
     page.click(page.row('delta').querySelector('[data-column="version"]') as Element);
-    assert.deepEqual(page.all('[data-role="inspector-changes"] li').map((item) => item.textContent), expected);
+    assert.deepEqual(lines('[data-role="inspector-changes"] li.patch-line'), expected);
+    page.click(page.row('zeta').querySelector('[data-column="version"]') as Element);
+    assert.deepEqual(lines('[data-role="inspector-changes"] li'), ['-|- CVE-2026-3001: affected', '+|+ CVE-2026-3001: fixed']);
     page.click(page.row('gamma').querySelector('[data-column="version"]') as Element);
     assert.equal(page.root.querySelector('[data-role="inspector-changes"]'), null);
   });
@@ -167,7 +181,9 @@ describe('the page of a diff', () => {
 describe('a page without a second document', () => {
   it('has no mark, no switch, and no change column, and keeps its controls', () => {
     const page = open({ diff: false });
-    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [data-change]'), []);
+    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [data-change], .patch-line, [data-role="inspector-changes"]'), []);
+    page.click(page.row('alpha').querySelector('[data-column="version"]') as Element);
+    assert.deepEqual(page.all('.patch-line, [data-role="inspector-changes"]'), []);
     assert.equal(page.all('[data-role="save-json"]').length, 1);
     assert.equal(page.all('[data-role="mode-edit"]').length, 1);
   });

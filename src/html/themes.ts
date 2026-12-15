@@ -147,6 +147,8 @@ export function themeVariables(name: ThemeName): Record<string, string> {
     '--warn-bg': mix(p.red, p.panel, 0.16),
     '--ok': p.green,
     '--danger': p.red,
+    '--diff-added': mix(p.green, p.panel, 0.22),
+    '--diff-removed': mix(p.red, p.panel, 0.22),
     '--band': mix(p.accent, p.panel, 0.16),
     '--level-required': mix(p.red, p.panel, dark ? 0.4 : 0.36),
     '--level-recommended': mix(p.yellow, p.panel, dark ? 0.26 : 0.38),
