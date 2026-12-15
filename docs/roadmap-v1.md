@@ -8,11 +8,11 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
-| [0.10.0](#0100-exploration-of-large-documents) | The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, and validation after the table is shown. |
+| [0.10.0](#0100-exploration-of-large-documents) | Complete. The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, validation after the table is shown, and copy and paste. |
 | [0.11.0](#0110-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
-Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, and 0.9.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
+Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
 ## The compatibility promise of 1.0
 
@@ -454,6 +454,10 @@ Risks:
 **Goal.** The cost of a large document is measured on a real one, the ways to cut it are compared on the same measurements, and only a way that clearly pays ships.
 
 The measurements, the candidates, and the recommendation for 0.11.0 are in [the exploration report of 0.10.0](exploration-0100.md).
+
+**Status.** Complete. Every ceiling of 0.9.0 passed on the development machine for the source of the release commit, and CI judges them again. The pages of rich-sample, incomplete-sample, agl-base-files, and a diff page of 10,000 elements are identical to those of 0.9.0 outside the program, the stylesheet, the encoding of the documents, and the version in the notices. The report gives the command of each number that `scripts/measure.mjs` measured. The comparisons of the compression formats, of the sorts, and of WebAssembly ran scripts that are not in the repository, so the report names the measurements but not a command that repeats them.
+
+0.10.0 also ships work that came in during the round, ahead of its plan: the fixes of two defects that users reported, copy and paste of cells, properties, and parts of the graph, and more tests of the edit screen. [CHANGELOG.md](../CHANGELOG.md) lists them.
 
 In scope:
 

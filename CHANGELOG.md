@@ -2,6 +2,41 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## 0.10.0 - 2026-12-15
+
+A large document opens sooner in a much smaller page, and the page copies and pastes cells, elements, and parts of the graph.
+
+### Breaking changes
+
+- Every page stores its documents compressed with gzip, and the page decompresses them when it opens. A page needs a browser with `DecompressionStream`: Chrome or Edge 80, Firefox 113, or Safari 16.4 or later. An older browser shows a message in place of the document. The page of the AGL image SBOM, 107,566 elements, is 10.9 MiB instead of 93.8 MiB. **Save HTML** and **Save as** write compressed pages too. A script that reads `#spdx-data` from a page gets gzip in base64 now, not JSON, and has to decode it.
+
+### Added
+
+- The table shows before validation ends. Until it ends, the validation panel says **Validating** with moving dots, and it lists no issue and no count. The dots stand still when the system asks for reduced motion. A save before the end writes the document and says that the result was not known.
+- The first opening of the graph says that the graph is being prepared.
+- The details panel has a copy button on each property and one for the whole element. The whole element is copied as SPDX 3 JSON-LD. When the browser refuses the clipboard, the page selects the text for the system copy.
+- The menu of a cell has **Copy cell** and, in edit mode, **Paste into cell**. A long press on a cell opens the menu on a touch screen. The menu of a column heading still has no touch gesture. A paste goes through the same checks as an edit of the cell and is one step of undo.
+- The graph copies the selected elements and the relationships between them, and pastes them into another document. A paste gives each element a new identifier in the namespace of the target document and the CreationInfo of the target. It drops each reference to an element that the target does not have and says how many it dropped. An element that loses a required reference that way is left out, and so are the elements of the Security profile and the SpdxDocument. A paste is one step of undo.
+
+### Fixed
+
+- An element created in edit mode gets an identifier in the namespace of the document, like the other elements. Before, it got `urn:spdx:spdx3tohtml:<uuid>`, which is still used when the document has no namespace.
+- On iOS, a tap on a field of the details panel zoomed the page, and the panel moved away from the finger. Fields are 16 px on a touch screen now, so the focus does not zoom.
+- The graph of a document with many separate parts took a long time to open, because the depth of each node was computed again for each part. The AGL image SBOM opens its graph after 1.8 seconds instead of 8.0.
+- A commit into a cell at the edge of the table scrolled the table back to its start. The table keeps its scroll now.
+- Closing the chooser of a relationship type left the focus nowhere. The focus goes back to the graph.
+
+### Changed
+
+- The Packages table of the AGL image SBOM is usable after 4.2 seconds instead of 6.4, because the browser parses a smaller page and validation runs after the table. Validation ends after 6.8 seconds. 0.9.0 finished it before it showed the rows at 6.3 seconds. The command takes the same 2.3 seconds, because compression costs about what the smaller write saves.
+- On a touch screen, the text of a table row cannot be selected, so that a long press opens the menu of the cell.
+- The unpacked package is 22 kB larger than 0.9.0.
+
+### Checks
+
+- Tests of the edit screen cover the JSON of the details panel with undo and redo, a page saved and opened again, the long press, and the drop from the palette. The browser smoke checks where the focus goes after each dialog, a long press and paste on a phone, and the scroll after a commit into a cell.
+- [docs/exploration-0100.md](docs/exploration-0100.md) records the measurements of the AGL image SBOM, the comparison of gzip, zstd, and brotli, the sorts before compression, and a prototype in WebAssembly.
+
 ## 0.9.0 - 2026-12-15
 
 A page can show what changed since an older document, names the text of each listed license, and has time limits for large documents.
