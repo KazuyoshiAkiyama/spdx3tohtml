@@ -1112,6 +1112,7 @@ button.primary {
 #validation h3 { margin: 12px 0 6px; font-size: 13px; }
 
 #validation li { margin: 0 0 6px; }
+#validation progress { width: 100%; }
 
 #validation button { text-align: left; }
 

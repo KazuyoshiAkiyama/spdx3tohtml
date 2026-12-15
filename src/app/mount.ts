@@ -19,8 +19,8 @@ import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
-import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
-import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
+import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
+import type { ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
 import { packText } from '../html/packed.ts';
 import { familyColor, nodeColor } from './theme.ts';
@@ -88,7 +88,28 @@ interface PageState {
   report: Report | null;
   stamped: { id: string; verified: boolean } | null;
   unsaved: boolean;
+  savedUnvalidated: boolean;
   graphFailed: boolean;
+}
+
+// Only 'done' carries issues, so nothing can show a result, or the lack of issues, before the validation ends.
+type Validation =
+  | { kind: 'pending'; root: SpdxDocument['root'] }
+  | ({ kind: 'done'; root: SpdxDocument['root'] } & Findings)
+  | { kind: 'failed'; root: SpdxDocument['root'] };
+
+// What a save does while the validation has no result:
+// 'note' saves and says that the result was not known, 'silent' saves and says nothing, 'refuse' does not save and says why.
+type SavePolicy = 'note' | 'silent' | 'refuse';
+const SAVE_BEFORE_VALIDATED = 'note' as SavePolicy;
+
+const VALIDATION_CHUNK = 64;
+const VALIDATION_SLICE_MS = 12;
+
+// Without it, the page validates and draws the graph at once, as a test wants.
+export interface Schedule {
+  soon(task: () => void): void;
+  afterPaint(task: () => void): void;
 }
 
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
@@ -124,6 +145,7 @@ export interface MountOptions {
   host?: Partial<SaveHost>;
   now?: () => Date;
   searchDelay?: number;
+  schedule?: Schedule;
   attachGraph: GraphAttach;
 }
 
@@ -168,6 +190,7 @@ export function mount(options: MountOptions): Mounted {
     report: null,
     stamped: null,
     unsaved: false,
+    savedUnvalidated: false,
     graphFailed: false,
   };
   let screen = startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
@@ -200,6 +223,11 @@ export function mount(options: MountOptions): Mounted {
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
   let validationKey: PaneKey | null = null;
+  let validation: Validation | null = null;
+  let validationShown: Validation | null = null;
+  let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
+  let graphReady: (() => void)[] = [];
+  const schedule = options.schedule ?? null;
   const host: SaveHost = { ...browserHost(window), ...options.host };
   let savedDialog: SavedDialog | null = null;
   let licenseDialog: LicenseDialog | null = null;
@@ -333,8 +361,75 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'page', page: 'table' });
     } else send({ type: 'page', page: 'graph', card });
     render();
-    if (next === 'graph') graph?.resize?.();
+    if (next === 'graph') onGraph(() => graph?.resize?.());
     else tablePage?.redraw();
+  }
+
+  function onGraph(task: () => void): void {
+    if (graphLoad === 'preparing') graphReady.push(task);
+    else task();
+  }
+
+  // The first drawing of a large document takes seconds, so the page shows that it prepares the graph and draws after that is painted.
+  function prepareGraph(api: GraphHosts, wait: Schedule): void {
+    graphLoad = 'preparing';
+    renderPreparing(api.emptyHost, state.lang);
+    api.graphHost.setAttribute('aria-busy', 'true');
+    wait.afterPaint(() => {
+      graphLoad = 'prepared';
+      api.graphHost.removeAttribute('aria-busy');
+      render();
+      graphLoad = 'idle';
+      const tasks = graphReady;
+      graphReady = [];
+      for (const task of tasks) task();
+    });
+  }
+
+  function validate(): void {
+    const held = state.doc;
+    const run = checking(held, VALIDATION_CHUNK);
+    validation = { kind: 'pending', root: held.root };
+    const advance = (first: boolean): void => {
+      // An edit starts a validation of its own.
+      if (validation?.root !== held.root) return;
+      const until = performance.now() + VALIDATION_SLICE_MS;
+      try {
+        for (;;) {
+          const step = run.next();
+          if (step.done) {
+            validation = { kind: 'done', root: held.root, ...step.value };
+            break;
+          }
+          if (schedule && performance.now() >= until) {
+            const bar = shell?.validation.querySelector('progress');
+            if (bar) bar.value = step.value;
+            schedule.soon(() => advance(false));
+            return;
+          }
+        }
+      } catch {
+        validation = { kind: 'failed', root: held.root };
+      }
+      if (!first) showValidation();
+    };
+    advance(true);
+  }
+
+  function showValidation(): void {
+    if (!shell || !validation) return;
+    const held = shell.validation.contains(doc.activeElement);
+    renderValidation(shell.validation, validation, state.lang, jumpTo);
+    validationShown = validation;
+    if (held && !shell.validation.contains(doc.activeElement)) shell.validation.querySelector('h2')?.focus({ preventScroll: true });
+    paint();
+  }
+
+  function saveRefused(): boolean {
+    if (SAVE_BEFORE_VALIDATED !== 'refuse' || validation?.kind === 'done') return false;
+    state.report = { kind: 'saveRefused' };
+    paint();
+    return true;
   }
 
   function openPackageGraph(index: number): void {
@@ -458,7 +553,7 @@ export function mount(options: MountOptions): Mounted {
     reveal(index);
     if (!draws(currentElements(), index)) clearFilter();
     else render();
-    graph?.center?.(index);
+    onGraph(() => graph?.center?.(index));
   }
 
   function showMatch(step: 1 | -1): void {
@@ -478,7 +573,7 @@ export function mount(options: MountOptions): Mounted {
       return;
     }
     select(index);
-    graph?.center?.(index);
+    onGraph(() => graph?.center?.(index));
     state.report = { kind: 'found', at: place + 1, count: found.length, name: sideLabel() };
     paint();
   }
@@ -615,11 +710,13 @@ export function mount(options: MountOptions): Mounted {
 
   function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
     rememberSave(saved);
+    state.savedUnvalidated = SAVE_BEFORE_VALIDATED === 'note' && validation?.kind !== 'done';
     state.stamped = stamp ? { id: stamp.documentId, verified: stamp.verified } : null;
     render();
   }
 
   async function saveAs(): Promise<void> {
+    if (saveRefused()) return;
     const owner = options.root.ownerDocument;
     const held = state.doc;
     const { json, stamp } = written();
@@ -1032,8 +1129,10 @@ export function mount(options: MountOptions): Mounted {
 
   function stampedText(): string {
     const stamped = state.stamped;
-    if (!stamped) return '';
-    return `${text(state.lang, 'savedStamped', { tool: TOOL_NAME, id: stamped.id })}${stamped.verified ? ` ${text(state.lang, 'savedVerification')}` : ''}`;
+    const parts: string[] = [];
+    if (stamped) parts.push(`${text(state.lang, 'savedStamped', { tool: TOOL_NAME, id: stamped.id })}${stamped.verified ? ` ${text(state.lang, 'savedVerification')}` : ''}`);
+    if (state.savedUnvalidated && validation?.kind !== 'done') parts.push(text(state.lang, 'savedUnvalidated'));
+    return parts.join(' ');
   }
 
   function relatableId(index: number): string | undefined {
@@ -1182,6 +1281,7 @@ export function mount(options: MountOptions): Mounted {
     state.entry = null;
     state.report = null;
     state.stamped = null;
+    state.savedUnvalidated = false;
     noteDirty();
   }
 
@@ -1321,7 +1421,9 @@ export function mount(options: MountOptions): Mounted {
     if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
-    const collapsed = screen.page.kind === 'graph' && shell.graph ? renderGraph(shell.graph, center) : NOTHING_COLLAPSED;
+    const drawn = screen.page.kind === 'graph' ? shell.graph : null;
+    if (drawn && schedule && !graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
+    const collapsed = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center) : NOTHING_COLLAPSED;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, changes, licenseTexts, current, screen.mode.kind, {
@@ -1356,8 +1458,10 @@ export function mount(options: MountOptions): Mounted {
     });
     inspectorKey = inspectorPane;
     const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
-    if (!samePane(validationKey, validationPane)) {
-      renderValidation(shell.validation, validateDocument(state.doc), checkModelConformance(state.doc), current, jumpTo);
+    if (validation?.root !== state.doc.root) validate();
+    if (validation && (!samePane(validationKey, validationPane) || validationShown !== validation)) {
+      renderValidation(shell.validation, validation, current, jumpTo);
+      validationShown = validation;
     }
     validationKey = validationPane;
     paint();
@@ -1607,11 +1711,13 @@ export function mount(options: MountOptions): Mounted {
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
     saveJson() {
+      if (saveRefused()) return;
       const { json, stamp } = written();
       download(doc, `${fileStem(options.parts.title)}.json`, json, 'application/ld+json');
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
+      if (saveRefused()) return;
       const held = state.doc;
       const { json, stamp } = written();
       const name = `${fileStem(options.parts.title)}.html`;
@@ -1684,6 +1790,7 @@ export function mount(options: MountOptions): Mounted {
     },
     dismissSaveNotice() {
       state.stamped = null;
+      state.savedUnvalidated = false;
       render();
     },
   };
@@ -1829,6 +1936,16 @@ function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang: Lang, 
   host.append(box);
 }
 
+function renderPreparing(host: HTMLElement, lang: Lang): void {
+  clear(host);
+  host.hidden = false;
+  const box = el(host.ownerDocument, 'div', { className: 'empty-state' });
+  box.dataset['role'] = 'graph-preparing';
+  box.setAttribute('role', 'status');
+  box.append(el(host.ownerDocument, 'p', { text: text(lang, 'graphPreparing') }));
+  host.append(box);
+}
+
 function renderTrail(host: HTMLElement, doc: SpdxDocument, trail: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
   clear(host);
   host.hidden = trail.length === 0;
@@ -1935,6 +2052,7 @@ type Report =
   | { kind: 'shownOnly' }
   | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
   | { kind: 'rootNotDrawn' }
+  | { kind: 'saveRefused' }
   | { kind: 'noMatch' }
   | { kind: 'found'; at: number; count: number; name: string }
   | { kind: 'bulk'; created: number; skipped: number }
@@ -1954,6 +2072,7 @@ function reportText(report: Report | null, lang: Lang): string {
   if (report.kind === 'noMatch') return text(lang, 'noMatch');
   if (report.kind === 'found') return text(lang, 'found', { at: report.at, count: report.count, name: report.name });
   if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
+  if (report.kind === 'saveRefused') return text(lang, 'saveRefused');
   if (report.kind === 'notDrawn') {
     if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
     return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, CANVAS_LABEL[report.here]), other: text(lang, CANVAS_LABEL[report.other]) });
@@ -2555,16 +2674,36 @@ type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
 
 function renderValidation(
   section: HTMLElement,
-  issues: readonly ValidationIssue[],
-  modelIssues: readonly ModelIssue[],
+  validation: Validation,
   lang: Lang,
   onJump: (place: IssuePlace) => void,
 ): void {
-  clear(section);
   const owner = section.ownerDocument;
+  // The status line stays in the page from state to state, so that a screen reader announces each change of it.
+  const status = section.querySelector<HTMLElement>('[data-role="validation-status"]') ?? el(owner, 'p');
+  status.dataset['role'] = 'validation-status';
+  status.setAttribute('role', 'status');
+  for (const child of [...section.children]) if (child !== status) child.remove();
+  if (!status.isConnected) section.append(status);
   const heading = el(owner, 'h2', { text: text(lang, 'validation') });
   heading.tabIndex = -1;
-  section.append(heading);
+  status.before(heading);
+  section.dataset['state'] = validation.kind;
+  section.setAttribute('aria-busy', String(validation.kind === 'pending'));
+  status.className = validation.kind === 'done' ? 'sr-only' : '';
+  const said = validation.kind === 'done'
+    ? text(lang, 'validationDone', { schema: validation.issues.length, model: validation.modelIssues.length })
+    : text(lang, validation.kind === 'pending' ? 'validating' : 'validationFailed');
+  if (status.textContent !== said) status.textContent = said;
+  if (validation.kind === 'failed') return;
+  if (validation.kind === 'pending') {
+    const bar = el(owner, 'progress');
+    bar.max = 1;
+    bar.value = 0;
+    bar.setAttribute('aria-label', text(lang, 'validation'));
+    section.append(bar);
+    return;
+  }
   const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; place: IssuePlace }[]): void => {
     const box = el(owner, 'div');
     box.dataset['role'] = role;
@@ -2585,17 +2724,16 @@ function renderValidation(
     }
     section.append(box);
   };
-  issueList('schema-issues', text(lang, 'schemaIssues'), text(lang, 'schemaOk'), issues.map((issue) => ({
+  issueList('schema-issues', text(lang, 'schemaIssues'), text(lang, 'schemaOk'), validation.issues.map((issue) => ({
     label: `${issue.instancePath} ${issue.message}`,
     role: 'issue',
     place: issue,
   })));
-  issueList('model-issues', text(lang, 'modelIssues'), text(lang, 'modelOk'), modelIssues.map((issue) => ({
+  issueList('model-issues', text(lang, 'modelIssues'), text(lang, 'modelOk'), validation.modelIssues.map((issue) => ({
     label: modelIssueText(lang, issue),
     role: 'model-issue',
     place: issue,
   })));
-  section.dataset['state'] = 'done';
 }
 
 function modelIssueText(lang: Lang, issue: ModelIssue): string {

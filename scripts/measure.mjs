@@ -10,6 +10,8 @@
 //   rows       from the navigation to the frame after the first rows of the Packages table are in the page
 //   usable     from the navigation to the answer to a click on the first row, sent as soon as the rows are on the screen
 //   validated  from the navigation to the frame after the validation section shows its result (data-state="done")
+//   block      the longest time for which the page ran no waiting task, from usable to validated: the input delay that the validation causes.
+//              A message to the page itself is sent again each time it arrives, and the largest gap between two arrivals counts. 0 when the validation ends before usable.
 //   heap       JavaScript memory of the page after a garbage collection, with the table open, without the storage of typed arrays
 //   graph      from the click on the Graph button to the first painted frame after the graph has chosen its first labels
 //   renderer   the largest resident memory of the process of the page, with the graph included (Linux only)
@@ -84,7 +86,19 @@ function watchPage() {
       painted('rows');
     } else if (marks.seen && !marks.answered && label() !== marks.label) {
       marks.answered = true;
-      painted('usable');
+      afterPaint(() => {
+        marks.usable = performance.now();
+        if (marks.validated !== undefined) return;
+        const { port1, port2 } = new MessageChannel();
+        let last = marks.usable;
+        port1.onmessage = () => {
+          const now = performance.now();
+          marks.block = Math.max(marks.block ?? 0, now - last);
+          last = now;
+          if (marks.validated === undefined) port2.postMessage(null);
+        };
+        port2.postMessage(null);
+      });
     }
   }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-state'] });
   addEventListener('click', (event) => {
@@ -132,7 +146,7 @@ async function open(html, packages) {
     await page.locator('[data-role="page-graph"]').click();
     await Promise.race([reached('graph'), page.getByText('The graph cannot be drawn').first().waitFor().then(() => { throw new Error('the graph cannot be drawn'); })]);
     const marks = await page.evaluate(() => ({ ...window.marks, load: performance.getEntriesByType('navigation')[0].loadEventEnd }));
-    const result = { load: marks.load, rows: marks.rows, usable: marks.usable, validated: marks.validated, heap, graph: marks.graph };
+    const result = { load: marks.load, rows: marks.rows, usable: marks.usable, validated: marks.validated, block: marks.block ?? 0, heap, graph: marks.graph };
     if (platform() === 'linux') {
       const processes = (await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo')).processInfo;
       result.renderer = Math.max(...processes.filter(({ type }) => type === 'renderer').map(({ id }) => kibOf(`/proc/${id}/status`, 'VmHWM') / 1024));
@@ -144,7 +158,7 @@ async function open(html, packages) {
   }
 }
 
-const UNIT = { command: 'ms', rss: 'MiB', html: 'MiB', load: 'ms', rows: 'ms', usable: 'ms', validated: 'ms', heap: 'MiB', graph: 'ms', renderer: 'MiB' };
+const UNIT = { command: 'ms', rss: 'MiB', html: 'MiB', load: 'ms', rows: 'ms', usable: 'ms', validated: 'ms', block: 'ms', heap: 'MiB', graph: 'ms', renderer: 'MiB' };
 const HEADER = ['measured', 'version', 'commit', 'machine', 'node', 'chromium', 'document', 'elements', 'metric', 'unit', 'median', 'min', 'max', 'runs'];
 const machine = `${process.env.GITHUB_ACTIONS ? `GitHub runner ${process.env.ImageOS} ${process.env.ImageVersion}, ` : ''}${cpus()[0]?.model.trim()}, ${cpus().length} threads, ${Math.round(totalmem() / MIB / 1024)} GiB, ${platform()} ${release()} ${arch()}`;
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();

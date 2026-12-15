@@ -138,12 +138,26 @@ function inlineElements(top: JsonObject): { holder: string; element: JsonObject 
 }
 
 export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
+  const run = conforming(doc, Infinity);
+  for (;;) {
+    const step = run.next();
+    if (step.done) return step.value;
+  }
+}
+
+// Checks `chunk` members of @graph at a time and yields the number checked so far.
+export function* conforming(doc: SpdxDocument, chunk: number): Generator<number, ModelIssue[]> {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
-  const issues = graphOf(doc).flatMap((obj, index) => [
-    ...objectModelIssues(obj, index),
-    ...inlineElements(obj).flatMap(({ holder, element }) => objectModelIssues(element, index, holder)),
-  ]);
+  const graph = graphOf(doc);
+  const issues: ModelIssue[] = [];
+  for (let from = 0; from < graph.length; from += chunk) {
+    if (from > 0) yield from;
+    graph.slice(from, from + chunk).forEach((obj, at) => {
+      issues.push(...objectModelIssues(obj, from + at));
+      for (const { holder, element } of inlineElements(obj)) issues.push(...objectModelIssues(element, from + at, holder));
+    });
+  }
   issuesByRoot.set(doc.root, issues);
   return issues;
 }
