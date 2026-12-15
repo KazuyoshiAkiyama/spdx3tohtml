@@ -151,7 +151,7 @@ export async function run(
     if (typeof base === 'number') return base;
     old = base;
   }
-  warnUnmatched(io, document, vex);
+  if (vex.length > 0) warnUnmatched(io, document, vex);
   const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
   const html = renderPage({
     title: parsed.title ?? defaultTitle(parsed.input),
