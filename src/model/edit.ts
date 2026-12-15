@@ -357,7 +357,7 @@ export function assignRelationships(
   return { document: created(withGraph(doc, [...graph, ...added]), added), created: added.length, skipped };
 }
 
-function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
+export function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
   const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
   const referred = objects.flatMap((obj) => Object.keys(obj).flatMap((key) => referenceIds(key, obj[key])));
   return mapExternal(declareProfiles(listInDocument(doc, ids), objects), referred);
@@ -367,7 +367,7 @@ function pairKey(from: string, to: string): string {
   return `${from}\0${to}`;
 }
 
-function creationInfoValue(doc: SpdxDocument): Json | undefined {
+export function creationInfoValue(doc: SpdxDocument): Json | undefined {
   const graph = graphOf(doc);
   for (const obj of graph) {
     if (obj['type'] === 'CreationInfo' && typeof obj['@id'] === 'string') return obj['@id'];
@@ -408,7 +408,7 @@ function documentNamespace(doc: SpdxDocument): string | null {
   return NAMESPACE.test(namespace) ? namespace : null;
 }
 
-function randomUuid(): string {
+export function randomUuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;

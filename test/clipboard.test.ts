@@ -1,0 +1,359 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
+import { mount, type MountOptions } from '../src/app/mount.ts';
+import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
+import type { GraphElements } from '../src/model/presentation.ts';
+import type { GraphSelect } from '../src/app/graph-binding.ts';
+import { noticesJson } from './fixture.ts';
+
+const SAMPLE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'CreationInfo', '@id': '_:ci', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] },
+    { type: 'SpdxDocument', spdxId: 'urn:doc', creationInfo: '_:ci', name: 'sample', rootElement: ['urn:fw'], element: ['urn:fw', 'urn:lib', 'urn:vuln'] },
+    { type: 'Person', spdxId: 'urn:ann', creationInfo: '_:ci', name: 'Ann' },
+    { type: 'software_Package', spdxId: 'urn:fw', creationInfo: '_:ci', name: 'firmware', suppliedBy: 'urn:ann', software_packageVersion: '1.0', verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'a'.repeat(64) }] },
+    { type: 'software_Package', spdxId: 'urn:lib', creationInfo: '_:ci', name: 'library' },
+    { type: 'security_Vulnerability', spdxId: 'urn:vuln', creationInfo: '_:ci', name: 'CVE-1' },
+    { type: 'Relationship', spdxId: 'urn:r1', creationInfo: '_:ci', from: 'urn:fw', relationshipType: 'dependsOn', to: ['urn:lib'] },
+  ],
+});
+
+interface Board {
+  written: string[];
+  read: string | Error;
+  copies: string[];
+}
+
+function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboard?: 'allowed' | 'denied' | 'absent'; source?: string; read?: string } = {}) {
+  const document = globalThis.document;
+  const view = document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  const board: Board = { written: [], read: options.read ?? '', copies: [] };
+  const mode2 = options.clipboard ?? 'allowed';
+  const proto = Object.getPrototypeOf(document.createElement('textarea'));
+  proto.select = function select(this: HTMLTextAreaElement) {
+    this.selectionStart = 0;
+    this.selectionEnd = this.value.length;
+  };
+  proto.setSelectionRange = function setSelectionRange(this: HTMLTextAreaElement, from: number, to: number) {
+    this.selectionStart = from;
+    this.selectionEnd = to;
+  };
+  const clipboard = mode2 === 'absent' ? null : {
+    writeText: async (value: string) => {
+      if (mode2 === 'denied') throw new Error('denied');
+      board.written.push(value);
+    },
+    readText: async () => {
+      if (mode2 === 'denied' || board.read instanceof Error) throw new Error('denied');
+      return board.read;
+    },
+  };
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: (command: string) => {
+      const field = document.querySelector('textarea[aria-hidden="true"]');
+      board.copies.push(field?.tagName === 'TEXTAREA' ? `${command}:${(field as HTMLTextAreaElement).value.slice((field as HTMLTextAreaElement).selectionStart ?? 0, (field as HTMLTextAreaElement).selectionEnd ?? 0)}` : command);
+      return true;
+    },
+  });
+  let apply: (indexes: number[]) => void = () => {};
+  let choose: GraphSelect = () => {};
+  const seen: GraphElements[] = [];
+  const mounted = mount({
+    root,
+    document: parseDocument(options.source ?? SAMPLE),
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    page,
+    mode,
+    searchDelay: 0,
+    clipboard,
+    confirm: () => true,
+    attachGraph: (_container, elements, _layout, select, box) => {
+      seen.push(elements);
+      apply = box;
+      choose = select;
+      return { update: (next) => void seen.push(next), show() {}, setBoxSelect() {}, destroy() {} };
+    },
+  } satisfies MountOptions);
+  for (const dialog of root.querySelectorAll('dialog')) {
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new view.Event('close'));
+    };
+    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
+  }
+  const find = <T extends Element = HTMLElement>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const fire = (target: Element | Document, type: string, extra: Record<string, unknown> = {}): Event => {
+    const event = new view.Event(type, { bubbles: true, cancelable: true });
+    for (const key of Object.keys(extra)) Object.defineProperty(event, key, { value: extra[key] });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+  const click = async (selector: string): Promise<void> => {
+    fire(find(selector), 'click');
+    await settle();
+  };
+  const at = (id: string): number => graphOf(mounted.getDocument()).findIndex((obj) => elementId(obj) === id);
+  const names = (): unknown[] => graphOf(mounted.getDocument()).map((obj) => obj['name']);
+  const rowOf = (name: string): HTMLElement => {
+    const found = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    assert.ok(found, name);
+    return found;
+  };
+  const items = (): string[] => [...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role'] ?? '');
+  const status = (): string => find('[data-role="clip-status"]').textContent ?? '';
+  return { document, view, root, mounted, board, find, fire, click, settle, at, names, rowOf, items, status, pick: (...ids: string[]) => apply(ids.map(at)), choose: (id: string) => choose(at(id), 'node') };
+}
+
+const fragmentOf = (text: string): { '@graph': Record<string, unknown>[] } => JSON.parse(text);
+
+describe('copy buttons of the inspector', () => {
+  for (const mode of ['view', 'edit'] as const) {
+    it(`copy a string as it is, other values as JSON, and the whole element as a fragment in ${mode}`, async () => {
+      const page = open(mode, 'table');
+      page.fire(page.rowOf('firmware'), 'click');
+      await page.click('[data-role="copy-property"][data-property="name"]');
+      await page.click('[data-role="copy-property"][data-property="verifiedUsing"]');
+      await page.click('[data-role="copy-element"]');
+      const [name, hashes, whole] = page.board.written;
+      assert.equal(name, 'firmware');
+      assert.deepEqual(JSON.parse(hashes ?? ''), [{ type: 'Hash', algorithm: 'sha256', hashValue: 'a'.repeat(64) }]);
+      const parsed = fragmentOf(whole ?? '');
+      assert.deepEqual(JSON.parse(whole ?? '')[CLIPBOARD_KEY], { version: 1 });
+      assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw']);
+      assert.match(page.status(), /Copied firmware/);
+      assert.equal(page.find('[data-role="copy-property"][data-property="name"]').getAttribute('aria-label'), 'Copy: name');
+    });
+  }
+
+  it('falls back to a selected field when the clipboard API refuses, and says so when nothing works', async () => {
+    const page = open('view', 'table', { clipboard: 'denied' });
+    page.fire(page.rowOf('firmware'), 'click');
+    await page.click('[data-role="copy-property"][data-property="software_packageVersion"]');
+    assert.deepEqual(page.board.copies, ['copy:1.0']);
+    assert.equal(page.document.querySelectorAll('textarea[aria-hidden="true"]').length, 0);
+    Object.defineProperty(page.document, 'execCommand', { configurable: true, value: () => false });
+    await page.click('[data-role="copy-element"]');
+    assert.match(page.status(), /did not allow/);
+  });
+
+  it('names its buttons in Japanese', async () => {
+    const page = open('view', 'table');
+    page.fire(page.rowOf('firmware'), 'click');
+    page.fire(page.find('button[data-lang="ja"]'), 'click');
+    assert.equal(page.find('[data-role="copy-property"][data-property="name"]').getAttribute('aria-label'), 'コピー: name');
+    assert.equal(page.find('[data-role="copy-element"]').textContent, '要素をコピー');
+  });
+});
+
+describe('cell menu', () => {
+  const cellOf = (page: ReturnType<typeof open>, name: string, column: string): Element => page.rowOf(name).querySelector(`td[data-column="${column}"]`) as Element;
+  const version = (page: ReturnType<typeof open>): unknown => graphOf(page.mounted.getDocument())[page.at('urn:fw')]?.['software_packageVersion'];
+
+  it('offers Copy cell on a right click, and Paste only in Edit and on an editable cell', async () => {
+    const view = open('view', 'table');
+    view.fire(cellOf(view, 'firmware', 'version'), 'contextmenu');
+    assert.deepEqual(view.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell']);
+    await view.click('[data-role="menu-copy-cell"]');
+    assert.deepEqual(view.board.written, ['1.0']);
+    assert.equal(view.status(), 'Cell copied.');
+    const edit = open('edit', 'table');
+    edit.fire(cellOf(edit, 'firmware', 'version'), 'contextmenu');
+    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', 'menu-paste-cell']);
+    edit.fire(cellOf(edit, 'firmware', 'name'), 'contextmenu');
+    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell']);
+  });
+
+  it('keeps the row menu as it was on the row and the button', () => {
+    const page = open('edit', 'table');
+    page.fire(page.rowOf('library'), 'contextmenu');
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
+    page.fire(page.find('tbody tr button[data-role="row-menu-open"]'), 'click');
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
+  });
+
+  it('pastes into a cell through the path of the cell editor, as one step of undo', async () => {
+    const page = open('edit', 'table', { read: '2.5\n' });
+    page.fire(cellOf(page, 'firmware', 'version'), 'contextmenu');
+    await page.click('[data-role="menu-paste-cell"]');
+    assert.equal(version(page), '2.5');
+    assert.equal(page.status(), 'Pasted into the cell.');
+    await page.click('[data-role="undo"]');
+    assert.equal(version(page), '1.0');
+    assert.equal(page.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
+  });
+
+  it('joins the lines of a paste as the cell editor does, and refuses a paste that changes nothing, with a message', async () => {
+    const lines = open('edit', 'table', { read: '2.\n5\n' });
+    lines.fire(cellOf(lines, 'firmware', 'version'), 'contextmenu');
+    await lines.click('[data-role="menu-paste-cell"]');
+    assert.equal(version(lines), '2.5');
+    const same = open('edit', 'table', { read: '1.0' });
+    same.fire(cellOf(same, 'firmware', 'version'), 'contextmenu');
+    await same.click('[data-role="menu-paste-cell"]');
+    assert.match(same.status(), /holds this value/);
+    assert.equal(same.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
+  });
+
+  it('offers no Paste on a cell that the details panel edits, and no Copy on an empty cell', () => {
+    const page = open('edit', 'table', { source: SAMPLE.replace('"name":"library"', '"name":"library","software_copyrightText":"(c) one\\n(c) two"') });
+    page.fire(cellOf(page, 'library', 'copyright'), 'contextmenu');
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell']);
+    page.fire(cellOf(page, 'library', 'version'), 'contextmenu');
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-paste-cell']);
+  });
+
+  it('asks for the text in a dialog when the clipboard cannot be read', async () => {
+    const page = open('edit', 'table', { clipboard: 'denied' });
+    page.fire(cellOf(page, 'firmware', 'version'), 'contextmenu');
+    await page.click('[data-role="menu-paste-cell"]');
+    const dialog = page.find<HTMLDialogElement>('dialog[data-role="paste-dialog"]');
+    assert.equal(dialog.hasAttribute('open'), true);
+    page.fire(page.find('[data-role="paste-field"]'), 'paste', { clipboardData: { getData: () => '9.9' } });
+    await page.settle();
+    assert.equal(version(page), '9.9');
+    assert.equal(dialog.hasAttribute('open'), false);
+  });
+
+  it('opens the same menu on a touch hold of 500 ms and not when the finger moves', async () => {
+    const page = open('edit', 'table');
+    const cell = cellOf(page, 'firmware', 'version');
+    const touch = { touches: [{ clientX: 10, clientY: 20 }] };
+    page.fire(cell, 'touchstart', touch);
+    page.fire(cell, 'touchmove');
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.deepEqual(page.items(), []);
+    page.fire(cell, 'touchstart', touch);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.ok(page.items().includes('menu-copy-cell') && page.items().includes('menu-paste-cell'));
+  });
+});
+
+describe('graph copy and paste', () => {
+  it('copies the picked elements, the relationships among them, and says what it left out', async () => {
+    const page = open('view', 'graph');
+    page.pick('urn:fw', 'urn:lib', 'urn:vuln');
+    await page.click('[data-role="graph-copy"]');
+    const parsed = fragmentOf(page.board.written[0] ?? '');
+    assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1']);
+    assert.match(page.status(), /Copied 2 elements and 1 relationships\. 1 read-only elements were left out\./);
+  });
+
+  it('copies the one selected node when nothing is picked, and asks for a selection when nothing is chosen', async () => {
+    const page = open('view', 'graph');
+    await page.click('[data-role="graph-copy"]');
+    assert.match(page.status(), /Select elements to copy first/);
+    assert.deepEqual(page.board.written, []);
+    page.choose('urn:lib');
+    await page.click('[data-role="graph-copy"]');
+    assert.deepEqual(fragmentOf(page.board.written[0] ?? '')['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:lib']);
+    assert.match(page.status(), /Copied 1 elements and 0 relationships\./);
+  });
+
+  it('pastes into another page with new identifiers as one step of undo and redo', async () => {
+    const from = open('edit', 'graph');
+    from.pick('urn:fw', 'urn:lib');
+    await from.click('[data-role="graph-copy"]');
+    const text = from.board.written[0] ?? '';
+    const other = parseDocumentSource();
+    const page = open('edit', 'graph', { source: other, read: text });
+    const before = graphOf(page.mounted.getDocument()).length;
+    await page.click('[data-role="graph-paste"]');
+    const doc = graphOf(page.mounted.getDocument());
+    assert.equal(doc.length, before + 3);
+    const added = doc.slice(before);
+    assert.ok(added.every((obj) => !['urn:fw', 'urn:lib', 'urn:r1'].includes(String(obj['spdxId']))));
+    assert.ok(added.every((obj) => obj['creationInfo'] === '_:target'));
+    assert.match(page.status(), /Pasted 2 elements and 1 relationships with new identifiers\./);
+    assert.equal(page.find('[data-role="unsaved"]').hasAttribute('hidden'), false);
+    await page.click('[data-role="undo"]');
+    assert.equal(graphOf(page.mounted.getDocument()).length, before);
+    await page.click('[data-role="redo"]');
+    assert.equal(graphOf(page.mounted.getDocument()).length, before + 3);
+    await page.click('[data-role="undo"]');
+    assert.equal(find0(page).disabled, true);
+  });
+
+  it('refuses text that is not a copy of this tool, with a message and no change', async () => {
+    const page = open('edit', 'graph', { read: 'just some text' });
+    const before = page.mounted.getDocument();
+    await page.click('[data-role="graph-paste"]');
+    assert.match(page.status(), /not a copy from spdx3tohtml/);
+    assert.equal(page.mounted.getDocument(), before);
+    assert.equal(find0(page).disabled, true);
+  });
+
+  it('never pastes a Security element', async () => {
+    const from = open('view', 'graph');
+    const secure = fromSecurity(from.mounted.getDocument());
+    const page = open('edit', 'graph', { read: secure });
+    const before = page.mounted.getDocument();
+    await page.click('[data-role="graph-paste"]');
+    assert.match(page.status(), /only elements of the Security profile/);
+    assert.equal(page.mounted.getDocument(), before);
+  });
+
+  it('takes a paste event in Edit, and in View shows the notice and changes nothing', async () => {
+    const from = open('edit', 'graph');
+    from.pick('urn:lib');
+    await from.click('[data-role="graph-copy"]');
+    const text = from.board.written[0] ?? '';
+    const view = open('view', 'graph');
+    const before = view.mounted.getDocument();
+    view.fire(view.document, 'paste', { clipboardData: { getData: () => text } });
+    assert.equal(view.mounted.getDocument(), before);
+    const page = open('edit', 'graph');
+    const count = graphOf(page.mounted.getDocument()).length;
+    page.fire(page.document, 'paste', { clipboardData: { getData: () => text } });
+    assert.equal(graphOf(page.mounted.getDocument()).length, count + 1);
+  });
+
+  it('keeps a reference that the target defines and drops one that it lacks, counting the drop', async () => {
+    const from = open('edit', 'graph');
+    from.pick('urn:fw');
+    await from.click('[data-role="graph-copy"]');
+    const text = from.board.written[0] ?? '';
+    const withAnn = open('edit', 'graph', { read: text });
+    await withAnn.click('[data-role="graph-paste"]');
+    assert.equal(graphOf(withAnn.mounted.getDocument()).find((obj) => obj['name'] === 'firmware' && obj['spdxId'] !== 'urn:fw')?.['suppliedBy'], 'urn:ann');
+    const without = open('edit', 'graph', { read: text, source: parseDocumentSource() });
+    await without.click('[data-role="graph-paste"]');
+    assert.match(without.status(), /1 references to elements that the target lacks were removed/);
+  });
+});
+
+function find0(page: ReturnType<typeof open>): HTMLButtonElement {
+  return page.find<HTMLButtonElement>('[data-role="undo"]');
+}
+
+function parseDocumentSource(): string {
+  return JSON.stringify({
+    '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+    '@graph': [
+      { type: 'CreationInfo', '@id': '_:target', specVersion: '3.0.1', created: '2026-06-01T00:00:00Z', createdBy: ['urn:bob'] },
+      { type: 'SpdxDocument', spdxId: 'urn:tdoc', creationInfo: '_:target', name: 'target', rootElement: ['urn:tpkg'], element: ['urn:tpkg'] },
+      { type: 'software_Package', spdxId: 'urn:tpkg', creationInfo: '_:target', name: 'target package' },
+    ],
+  });
+}
+
+function fromSecurity(doc: ReturnType<typeof parseDocument>): string {
+  return JSON.stringify({
+    '@context': doc.root['@context'],
+    '@graph': graphOf(doc).filter((obj) => obj['type'] === 'security_Vulnerability'),
+    [CLIPBOARD_KEY]: { version: 1 },
+  });
+}

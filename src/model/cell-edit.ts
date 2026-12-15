@@ -46,3 +46,21 @@ export function parseNumber(text: string, integer: boolean): number | null {
   if (!Number.isFinite(value) || (integer && !Number.isInteger(value))) return null;
   return value;
 }
+
+// The text a cell editor would hold after the same paste: an input drops line breaks.
+export function pastedValue(editor: Exclude<CellEditor, { kind: 'inspector' }>, text: string): CellValue | null {
+  switch (editor.kind) {
+    case 'text':
+      return text.replace(/[\r\n]/g, '');
+    case 'number':
+      return parseNumber(text, editor.integer);
+    case 'boolean': {
+      const word = text.trim().toLowerCase();
+      return word === 'true' ? true : word === 'false' ? false : null;
+    }
+    default: {
+      const exhaustive: never = editor;
+      return exhaustive;
+    }
+  }
+}

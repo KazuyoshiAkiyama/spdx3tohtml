@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { openCellEditor, type InPlaceEditor } from '../src/app/cell-editor.ts';
-import { cellEditor, parseNumber, type CellValue } from '../src/model/cell-edit.ts';
+import { cellEditor, parseNumber, pastedValue, type CellValue } from '../src/model/cell-edit.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
 import { cellSource, tabRows } from '../src/model/tables.ts';
@@ -235,5 +235,16 @@ describe('cell editor with candidates', () => {
     fire('input');
     fire('blur');
     assert.deepEqual(committed, ['homemade']);
+  });
+});
+
+describe('pasted value of a cell', () => {
+  it('reads the text as the cell editor would hold it, and refuses what the editor would refuse', () => {
+    assert.equal(pastedValue({ kind: 'text', value: '', candidates: [] }, 'a\r\nb\n'), 'ab');
+    assert.equal(pastedValue({ kind: 'number', value: 1, integer: true }, ' 42 '), 42);
+    assert.equal(pastedValue({ kind: 'number', value: 1, integer: true }, '4.2'), null);
+    assert.equal(pastedValue({ kind: 'number', value: 1, integer: false }, 'abc'), null);
+    assert.equal(pastedValue({ kind: 'boolean', value: false }, ' TRUE '), true);
+    assert.equal(pastedValue({ kind: 'boolean', value: false }, 'yes'), null);
   });
 });

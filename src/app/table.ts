@@ -39,7 +39,7 @@ export interface GridPoint {
 export interface GridHandlers<R extends GridRow> {
   select(row: R): void;
   sort(column: string): void;
-  menu(row: R, at: GridPoint): void;
+  menu(row: R, at: GridPoint, column?: string): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
   columnMenu(column: string, at: GridPoint, anchor: HTMLElement): void;
   expand(column: string): void;
@@ -71,7 +71,7 @@ export interface Grid<R extends GridRow> {
   destroy(): void;
 }
 
-const LONG_PRESS = 550;
+const LONG_PRESS = 500;
 const MENU_WIDTH = 40;
 const ACTIVE_CELL = 'grid-active-cell';
 let gridCount = 0;
@@ -161,6 +161,14 @@ function opensMenu(event: KeyboardEvent): boolean {
   return event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
 }
 
+// The column of the cell that holds the target, in a Tabulator row or a plain row.
+function columnOf(target: EventTarget | null): string | undefined {
+  const cell = target instanceof Element ? target.closest('[tabulator-field], td[data-column]') : null;
+  const field = cell?.getAttribute('tabulator-field');
+  if (field === null || field === undefined) return cell?.getAttribute('data-column') ?? undefined;
+  return field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : undefined;
+}
+
 function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>): void {
   let pressed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -168,9 +176,9 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
     const row = current();
     if (row) handlers.select(row);
   };
-  const openMenu = (at: GridPoint): void => {
+  const openMenu = (at: GridPoint, column?: string): void => {
     const row = current();
-    if (row) handlers.menu(row, at);
+    if (row) handlers.menu(row, at, column);
   };
   const release = (): void => {
     if (timer !== null) clearTimeout(timer);
@@ -205,17 +213,18 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
   });
   element.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    openMenu({ x: event.clientX, y: event.clientY });
+    openMenu({ x: event.clientX, y: event.clientY }, columnOf(event.target));
   });
   element.addEventListener('touchstart', (event) => {
     release();
     const touch = event.touches[0];
     if (!touch) return;
     const at = { x: touch.clientX, y: touch.clientY };
+    const column = columnOf(event.target);
     timer = setTimeout(() => {
       timer = null;
       pressed = true;
-      openMenu(at);
+      openMenu(at, column);
     }, LONG_PRESS);
   }, { passive: true });
   for (const type of ['touchend', 'touchmove', 'touchcancel'] as const) element.addEventListener(type, release, { passive: true });
@@ -506,7 +515,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (event.key === 'F2' && shownColumns.has(column)) return () => handlers.edit(row, column, cell.getElement());
     if (!opensMenu(event)) return undefined;
     const box = cell.getElement().getBoundingClientRect();
-    return () => handlers.menu(row, { x: box.left, y: box.bottom });
+    return () => handlers.menu(row, { x: box.left, y: box.bottom }, column);
   }
 
   host.addEventListener('focusin', (event) => {

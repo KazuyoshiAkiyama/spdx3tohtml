@@ -1,0 +1,141 @@
+import type { Lang } from '../html/page.ts';
+import { text } from './i18n.ts';
+
+export type ClipboardApi = Pick<Clipboard, 'writeText' | 'readText'>;
+
+// iOS copies only from a selection range of a readonly field, and only inside a user gesture.
+function copyByField(owner: Document, value: string): boolean {
+  const field = owner.createElement('textarea');
+  field.value = value;
+  field.readOnly = true;
+  field.setAttribute('aria-hidden', 'true');
+  field.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;font-size:16px';
+  owner.body.append(field);
+  const held = owner.activeElement instanceof HTMLElement ? owner.activeElement : null;
+  field.focus({ preventScroll: true });
+  field.select();
+  field.setSelectionRange(0, value.length);
+  let done = false;
+  try {
+    done = owner.execCommand('copy');
+  } catch {
+    done = false;
+  }
+  field.remove();
+  held?.focus({ preventScroll: true });
+  return done;
+}
+
+export async function copyText(owner: Document, value: string, board: ClipboardApi | undefined): Promise<boolean> {
+  if (board && typeof board.writeText === 'function') {
+    try {
+      await board.writeText(value);
+      return true;
+    } catch {
+      // A denied permission or a page without a user gesture: the field below can still copy.
+    }
+  }
+  return copyByField(owner, value);
+}
+
+export interface PasteDialog {
+  dialog: HTMLDialogElement;
+  apply(): void;
+  // The text from the clipboard, or null when the person closes the dialog.
+  read(): Promise<string | null>;
+}
+
+export function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () => ClipboardApi | undefined): PasteDialog {
+  const dialog = owner.createElement('dialog');
+  dialog.dataset['role'] = 'paste-dialog';
+  const heading = owner.createElement('h2');
+  const hint = owner.createElement('p');
+  const field = owner.createElement('textarea');
+  field.dataset['role'] = 'paste-field';
+  field.rows = 5;
+  field.spellcheck = false;
+  const menu = owner.createElement('menu');
+  const cancel = owner.createElement('button');
+  cancel.type = 'button';
+  cancel.dataset['role'] = 'paste-cancel';
+  cancel.className = 'action';
+  const ok = owner.createElement('button');
+  ok.type = 'button';
+  ok.dataset['role'] = 'paste-ok';
+  ok.className = 'primary';
+  menu.append(cancel, ok);
+  dialog.append(heading, hint, field, menu);
+  let settle: ((value: string | null) => void) | null = null;
+  const finish = (value: string | null): void => {
+    const done = settle;
+    settle = null;
+    if (dialog.open) dialog.close();
+    done?.(value);
+  };
+  const apply = (): void => {
+    const current = lang();
+    heading.textContent = text(current, 'pasteTitle');
+    hint.textContent = text(current, 'pasteHint');
+    field.setAttribute('aria-label', text(current, 'pasteField'));
+    cancel.textContent = text(current, 'cancel');
+    ok.textContent = text(current, 'pasteOk');
+  };
+  // The paste into the field ends the dialog at once; typed text waits for the button.
+  field.addEventListener('paste', (event) => {
+    const pasted = event.clipboardData?.getData('text/plain');
+    if (!pasted) return;
+    event.preventDefault();
+    finish(pasted);
+  });
+  ok.addEventListener('click', () => finish(field.value === '' ? null : field.value));
+  cancel.addEventListener('click', () => finish(null));
+  dialog.addEventListener('close', () => finish(null));
+  apply();
+  return {
+    dialog,
+    apply,
+    async read() {
+      const board = boardOf();
+      if (board && typeof board.readText === 'function') {
+        try {
+          const got = await board.readText();
+          if (got !== '') return got;
+        } catch {
+          // Denied, or the page has no gesture: ask the person to paste.
+        }
+      }
+      settle?.(null);
+      field.value = '';
+      return new Promise<string | null>((resolve) => {
+        settle = resolve;
+        if (!dialog.open) dialog.showModal();
+        field.focus();
+      });
+    },
+  };
+}
+
+const STATUS_DELAY = 6000;
+
+export interface ClipStatus {
+  element: HTMLElement;
+  notify(message: string): void;
+}
+
+export function buildClipStatus(owner: Document): ClipStatus {
+  const element = owner.createElement('p');
+  element.className = 'clip-status';
+  element.dataset['role'] = 'clip-status';
+  element.setAttribute('role', 'status');
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return {
+    element,
+    notify(message) {
+      element.textContent = message;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        element.textContent = '';
+      }, STATUS_DELAY);
+    },
+  };
+}

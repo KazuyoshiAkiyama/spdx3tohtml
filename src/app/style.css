@@ -2021,3 +2021,27 @@ header > .tool[data-role="menu"] {
 @media (pointer: coarse) {
   input, textarea, select { font-size: 16px !important; }
 }
+
+.clip-status {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.clip-status:empty { display: none; }
+
+dialog[data-role="paste-dialog"] textarea { width: 100%; }
+
+/* A long press opens the cell menu; the page must not start a text selection or a callout instead. */
+@media (pointer: coarse) {
+  .tabulator-row, .grid-host tbody tr { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}

@@ -43,6 +43,8 @@ import { TOOL_VERSION } from './version.ts';
 import { webLink } from './cells.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { webAddress } from '../model/web-address.ts';
+import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
+import { buildClipStatus, buildPasteDialog, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
 import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
@@ -119,6 +121,7 @@ export interface MountOptions {
   licenseTexts?: LicenseTexts;
   diff?: DiffBase;
   confirm?: (message: string) => boolean;
+  clipboard?: ClipboardApi | null;
   host?: Partial<SaveHost>;
   now?: () => Date;
   searchDelay?: number;
@@ -203,10 +206,13 @@ export function mount(options: MountOptions): Mounted {
   let licenseDialog: LicenseDialog | null = null;
   let cascadeDialog: CascadeDialog | null = null;
   let rootDialog: RootDialog | null = null;
+  let pasteDialog: PasteDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const attach = options.attachGraph;
   const lang = (): Lang => state.lang;
+  const clip = buildClipStatus(doc);
+  const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
 
@@ -911,6 +917,8 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-role="open-relationship"]', text(current, 'openRelationship'));
     writeText('[data-role="box-select-label"]', text(current, 'boxSelect'));
     writeText('button[data-role="bulk"]', text(current, 'bulkRelationship'));
+    writeText('button[data-role="graph-copy"]', text(current, 'graphCopy'));
+    writeText('button[data-role="graph-paste"]', text(current, 'graphPaste'));
     nameTool('view-human', text(current, 'viewHuman'));
     nameTool('view-graph', text(current, 'viewGraph'));
     nameTool('zoom-in', text(current, 'zoomIn'));
@@ -959,6 +967,7 @@ export function mount(options: MountOptions): Mounted {
     bulkDialog?.apply();
     cascadeDialog?.apply();
     rootDialog?.apply();
+    pasteDialog?.apply();
   }
 
   function countsLine(elements: GraphElements, replaced: boolean): string {
@@ -1206,6 +1215,60 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
+  function copiedSelection(): Copied {
+    return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
+  }
+
+  function copiedText(copied: Copied): string {
+    return text(state.lang, 'clipCopied', { elements: copied.elements, relationships: copied.relationships })
+      + (copied.skipped > 0 ? text(state.lang, 'clipLeftOut', { count: copied.skipped }) : '');
+  }
+
+  function copy(value: string, done: string): Promise<boolean> {
+    return copyText(doc, value, board()).then((ok) => {
+      clip.notify(ok ? done : text(state.lang, 'copyFailed'));
+      return ok;
+    });
+  }
+
+  async function copySelection(): Promise<void> {
+    const copied = copiedSelection();
+    if (copied.text === '') clip.notify(text(state.lang, 'clipNothing'));
+    else await copy(copied.text, copiedText(copied));
+  }
+
+  async function pasteSelection(): Promise<void> {
+    if (!allowEdit()) {
+      render();
+      return;
+    }
+    const pasted = await pasteDialog?.read();
+    if (pasted) applyPaste(pasted);
+  }
+
+  function applyPaste(pasted: string): void {
+    if (!allowEdit()) {
+      render();
+      return;
+    }
+    const result = pasteFragment(state.doc, pasted);
+    if ('refused' in result) {
+      clip.notify(text(state.lang, result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
+      return;
+    }
+    edited(result.document);
+    dropTrail();
+    state.externalId = null;
+    state.picked = result.added;
+    state.selected = result.added[0] ?? null;
+    setCard(state.selected === null ? 'none' : 'element');
+    state.report = null;
+    render();
+    clip.notify(text(state.lang, 'clipPasted', { elements: result.elements, relationships: result.relationships })
+      + (result.dropped > 0 ? text(state.lang, 'clipDropped', { count: result.dropped }) : '')
+      + (result.skipped > 0 ? text(state.lang, 'clipSkipped', { count: result.skipped }) : ''));
+  }
+
   function identifierTaken(index: number, id: string): boolean {
     return (documentIndex(state.doc).byId.get(id) ?? []).some((position) => position !== index);
   }
@@ -1336,6 +1399,7 @@ export function mount(options: MountOptions): Mounted {
       attempt() {
         allowEdit();
       },
+      copy,
       ...(shell.graph ? {
         graph: {
           drill() {
@@ -1427,9 +1491,14 @@ export function mount(options: MountOptions): Mounted {
         return allowed;
       },
       edit(source, value) {
-        if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return;
+        if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return false;
+        const before = state.doc;
         setValue(source.index, source.key, value);
+        return state.doc !== before;
       },
+      copy,
+      notify: clip.notify,
+      paste: async () => (await pasteDialog?.read()) ?? null,
       inspect(source) {
         send({ type: 'panelFolded', folded: false });
         select(source.index);
@@ -1468,16 +1537,18 @@ export function mount(options: MountOptions): Mounted {
     if (!viewOnly) {
       cascadeDialog = buildCascadeDialog(doc, lang);
       rootDialog = buildRootDialog(doc, lang);
+      pasteDialog = buildPasteDialog(doc, lang, board);
     }
-    api.dialogHost.append(...[elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog].flatMap((built) => (built ? [built.dialog] : [])));
+    api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built ? [built.dialog] : [])));
+    const busy = (): boolean => [elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].some((built) => built?.dialog.open === true);
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
-      const busy = elementDialog?.dialog.open || relationshipDialog?.dialog.open || bulkDialog?.dialog.open || savedDialog?.dialog.open || licenseDialog?.dialog.open || cascadeDialog?.dialog.open || rootDialog?.dialog.open;
+      const held = busy();
       if (command && key === 's') {
         if (base) return;
         event.preventDefault();
-        if (busy) return;
+        if (held) return;
         const active = doc.activeElement;
         if (active instanceof HTMLElement && isTextTarget(active)) {
           const find = trackStop(active);
@@ -1487,7 +1558,7 @@ export function mount(options: MountOptions): Mounted {
         void saveAs();
         return;
       }
-      if (busy) return;
+      if (held) return;
       const typing = isTextTarget(event.target);
       if (command && !typing && screen.mode.kind !== 'viewOnly' && (key === 'z' || key === 'y')) {
         event.preventDefault();
@@ -1516,10 +1587,31 @@ export function mount(options: MountOptions): Mounted {
       if ('returnValue' in event) event.returnValue = true;
     };
     const view = doc.defaultView;
+    const onCopyEvent = (event: ClipboardEvent): void => {
+      const selection = doc.getSelection();
+      if (screen.page.kind !== 'graph' || busy() || isTextTarget(event.target) || !event.clipboardData || state.picked.length === 0) return;
+      if (selection && !selection.isCollapsed) return;
+      const copied = copiedSelection();
+      if (copied.text === '') return;
+      event.preventDefault();
+      event.clipboardData.setData('text/plain', copied.text);
+      clip.notify(copiedText(copied));
+    };
+    const onPasteEvent = (event: ClipboardEvent): void => {
+      if (screen.page.kind !== 'graph' || screen.mode.kind === 'viewOnly' || busy() || isTextTarget(event.target)) return;
+      const pasted = event.clipboardData?.getData('text/plain');
+      if (!pasted) return;
+      event.preventDefault();
+      applyPaste(pasted);
+    };
     doc.addEventListener('keydown', onKeyDown);
+    doc.addEventListener('copy', onCopyEvent);
+    doc.addEventListener('paste', onPasteEvent);
     view?.addEventListener('beforeunload', onBeforeUnload);
     releasePage = () => {
       doc.removeEventListener('keydown', onKeyDown);
+      doc.removeEventListener('copy', onCopyEvent);
+      doc.removeEventListener('paste', onPasteEvent);
       view?.removeEventListener('beforeunload', onBeforeUnload);
       if (searchTimer !== null) clearTimeout(searchTimer);
     };
@@ -1630,6 +1722,12 @@ export function mount(options: MountOptions): Mounted {
       bulkDialog?.refresh();
       bulkDialog?.dialog.showModal();
     },
+    copy() {
+      void copySelection();
+    },
+    paste() {
+      void pasteSelection();
+    },
     back() {
       leaveTo(state.trail.length - 1);
     },
@@ -1696,6 +1794,7 @@ interface InspectorHandlers {
   removeKey(key: string): void;
   removeObject(): void;
   attempt(): void;
+  copy(value: string, done: string): Promise<boolean>;
   graph?: {
     drill(): void;
     expand(index: number, link: ExpansionLink | null): void;
@@ -2214,6 +2313,16 @@ function renderInspector(
   badge.dataset['role'] = 'inspector-type';
   badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
   section.append(badge);
+  const bindCopy = (click: HTMLButtonElement, value: () => string, done: string): void => {
+    click.addEventListener('click', () => void handlers.copy(value(), done));
+  };
+  const wholeCopy = button(owner, text(lang, 'copyElement'), 'action');
+  wholeCopy.dataset['role'] = 'copy-element';
+  wholeCopy.title = text(lang, 'copyElementHint');
+  bindCopy(wholeCopy, () => copyFragment(doc, [index], false).text, text(lang, 'copiedElement', { name: nodeLabel(obj) }));
+  const copyRow = el(owner, 'div', { className: 'inspector-actions' });
+  copyRow.append(wholeCopy);
+  section.append(copyRow);
   const relations = popupCard(doc, index)?.relations ?? [];
   if (relations.length > 0) {
     const list = el(owner, 'ul', { className: 'inspector-relations' });
@@ -2280,6 +2389,12 @@ function renderInspector(
       if (editable) editor.append(link);
       row.append(editable ? editor : link);
     } else row.append(editor);
+    const copy = button(owner, text(lang, 'copy'));
+    copy.dataset['role'] = 'copy-property';
+    copy.dataset['property'] = key;
+    copy.setAttribute('aria-label', text(lang, 'copyProperty', { key }));
+    bindCopy(copy, () => (typeof value === 'string' ? value : JSON.stringify(value, null, 2)), text(lang, 'copiedProperty', { key }));
+    row.append(copy);
     if (offersEdit && !PROTECTED.has(key)) {
       const remove = button(owner, text(lang, 'removeProperty'));
       remove.dataset['key'] = key;

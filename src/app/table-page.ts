@@ -4,6 +4,7 @@ import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_P
 import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
+import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
@@ -100,6 +101,8 @@ function clampWidth(width: number, { minWidth = 0, maxWidth = Infinity }: Column
 const FILTER_WIDTH = 288;
 const FACET_LIMIT = 300;
 const DOUBLE_CLICK = 600;
+// A touch that lifts after a long press clicks where the finger was, so the menu starts below that point.
+const TOUCH_CLEARANCE = 12;
 
 export interface TablePageModel {
   lang: Lang;
@@ -141,7 +144,10 @@ export interface TablePageHandlers {
   clearScope(): void;
   showInGraph?(index: number): void;
   canEdit(): boolean;
-  edit(source: CellSource, value: CellValue): void;
+  edit(source: CellSource, value: CellValue): boolean;
+  copy(value: string, done: string): Promise<boolean>;
+  notify(message: string): void;
+  paste(): Promise<string | null>;
   inspect(source: CellSource): void;
 }
 
@@ -287,20 +293,28 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     };
   }
 
-  function openMenu(row: Row, at: GridPoint): void {
+  // The text goes through the checks of the cell editor, and a refusal says why.
+  async function pasteCell(source: CellSource): Promise<void> {
+    if (!model) return;
+    const editor = model.editor(source);
+    if (editor.kind === 'inspector' || !handlers.canEdit()) return;
+    const pasted = await handlers.paste();
+    if (pasted === null || !model) return;
+    const lang = model.lang;
+    const value = pastedValue(editor, pasted);
+    if (value === null) return handlers.notify(text(lang, editor.kind === 'number' ? 'cellPasteNumber' : 'cellPasteBoolean'));
+    if (value === editor.value) return handlers.notify(text(lang, 'cellPasteSame'));
+    if (model.selected !== source.index) handlers.select(source.index);
+    handlers.notify(text(lang, handlers.edit(source, value) ? 'cellPasted' : 'cellPasteIdentifier'));
+  }
+
+  function openMenu(row: Row, at: GridPoint, column?: string): void {
     const { index } = row;
     if (!model || index === null) return;
     const lang = model.lang;
     const menu = node(owner, 'div', 'row-menu', 'row-menu');
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'rowMenu'));
-    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const view = owner.defaultView;
-      const width = view?.innerWidth ?? 0;
-      const height = view?.innerHeight ?? 0;
-      menu.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - 232) : at.x)}px`;
-      menu.style.top = `${Math.max(4, height > 0 ? Math.min(at.y, height - 140) : at.y)}px`;
-    }
     const item = (role: string, key: CopyKey, act: (index: number) => void): void => {
       const entry = action(owner, role, text(lang, key), () => {
         close();
@@ -315,8 +329,22 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       item('menu-scope', 'menuScope', handlers.scope);
     }
     item('menu-details', 'details', handlers.select);
+    const cell = column !== undefined && model.tab !== 'document' && isColumn(model.tab, column) ? column : undefined;
+    if (cell !== undefined) {
+      const copied = wholeText(row.cells[cell]);
+      if (copied !== '') item('menu-copy-cell', 'menuCopyCell', () => void handlers.copy(copied, text(lang, 'cellCopied')));
+      const source = cellSource(row.cells[cell]);
+      if (source && handlers.editing() && model.editor(source).kind !== 'inspector') item('menu-paste-cell', 'menuPasteCell', () => void pasteCell(source));
+    }
     const { showInGraph } = handlers;
     if (model.tab !== 'packages' && showInGraph) item('menu-show-graph', 'showInGraph', showInGraph);
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      const view = owner.defaultView;
+      const width = view?.innerWidth ?? 0;
+      const height = view?.innerHeight ?? 0;
+      menu.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - 232) : at.x)}px`;
+      menu.style.top = `${Math.max(4, height > 0 ? Math.min(at.y + TOUCH_CLEARANCE, height - 24 - 38 * menu.children.length) : at.y + TOUCH_CLEARANCE)}px`;
+    }
     float(menu, focusedInGrid());
     menu.querySelector('button')?.focus();
   }
