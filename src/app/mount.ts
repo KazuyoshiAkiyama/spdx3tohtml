@@ -2583,6 +2583,7 @@ function renderValidation(
     role: 'model-issue',
     place: issue,
   })));
+  section.dataset['state'] = 'done';
 }
 
 function modelIssueText(lang: Lang, issue: ModelIssue): string {

@@ -219,3 +219,11 @@ describe('jump from a validation issue to its node', () => {
     assert.deepEqual(page.centered, [page.at('urn:contains'), nameless]);
   });
 });
+
+describe('the validation section', () => {
+  it('is marked done once its result is in the page', () => {
+    const section = open(source([])).find('#validation');
+    assert.equal(section.dataset['state'], 'done');
+    assert.ok(section.querySelector('[data-role="schema-issues"]'));
+  });
+});

@@ -123,7 +123,9 @@ node scripts/gen-examples.mjs
 
 ## Measure large documents
 
-[docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top. Close other programs first, because they change the times.
+[docs/measurements.tsv](docs/measurements.tsv) records the time and the memory that large documents need, with the machine and the versions. `scripts/measure.mjs` defines each metric at its top, including `validated`, the time until the validation section shows its result (`data-state="done"`). Close other programs first, because they change the times.
+
+To measure a page that the command writes with a flag, add `--option <arg>`, for example `--option --compress`. The option can be repeated, and the `document` column records it. `scripts/compare-pages.mjs <a.html> <b.html>` exits 1 and prints the first difference when two pages differ outside the program and the stylesheet.
 
 1. Run these commands. The second one writes the document of 10,000 elements, the third one writes an older edition of it for `--diff`, and the fourth one fetches the real documents.
 

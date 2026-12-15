@@ -1,6 +1,7 @@
 // Measures the command and the page on documents, and prints one TSV row for each number.
-// Usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] <document.json> [more documents]
+// Usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] [--option <arg>]... <document.json> [more documents]
 // With --diff, the command gets the old document too, and the page is the page of a diff.
+// Each --option passes its argument to the command (--option --compress), and the document column records it.
 // Each run starts a new process and a new browser, so nothing is warm except the disk cache.
 //   command    from the start of the process to its exit, with the read, the write to disk and the start of Node
 //   rss        the largest resident memory of that process
@@ -8,6 +9,7 @@
 //   load       from the navigation to the load event
 //   rows       from the navigation to the frame after the first rows of the Packages table are in the page
 //   usable     from the navigation to the answer to a click on the first row, sent as soon as the rows are on the screen
+//   validated  from the navigation to the frame after the validation section shows its result (data-state="done")
 //   heap       JavaScript memory of the page after a garbage collection, with the table open, without the storage of typed arrays
 //   graph      from the click on the Graph button to the first painted frame after the graph has chosen its first labels
 //   renderer   the largest resident memory of the process of the page, with the graph included (Linux only)
@@ -21,13 +23,16 @@ import { parseArgs } from 'node:util';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright');
+// parseArgs refuses a value that starts with a dash unless it is joined with =.
+const args = process.argv.slice(2).flatMap((arg, i, all) => (all[i - 1] === '--option' ? [] : arg === '--option' && all[i + 1] !== undefined ? [`--option=${all[i + 1]}`] : [arg]));
 const { values, positionals } = parseArgs({
+  args,
   allowPositionals: true,
-  options: { runs: { type: 'string', default: '5' }, record: { type: 'string' }, diff: { type: 'string' } },
+  options: { runs: { type: 'string', default: '5' }, record: { type: 'string' }, diff: { type: 'string' }, option: { type: 'string', multiple: true, default: [] } },
 });
 const runs = Number(values.runs);
 if (positionals.length === 0 || !(Number.isInteger(runs) && runs >= 1)) {
-  console.error('usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] <document.json> [more documents]');
+  console.error('usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] [--option <arg>]... <document.json> [more documents]');
   process.exit(2);
 }
 
@@ -45,7 +50,7 @@ const REPORT_RSS = `data:text/javascript,${encodeURIComponent("import { writeSyn
 function convert(input, output) {
   return new Promise((done, fail) => {
     const start = performance.now();
-    const child = spawn(process.execPath, ['--import', REPORT_RSS, join(root, 'dist', 'cli.js'), input, '-o', output, ...(values.diff ? ['--diff', resolve(values.diff)] : [])], { stdio: ['ignore', 'ignore', 'inherit', 'pipe'] });
+    const child = spawn(process.execPath, ['--import', REPORT_RSS, join(root, 'dist', 'cli.js'), input, '-o', output, ...(values.diff ? ['--diff', resolve(values.diff)] : []), ...values.option], { stdio: ['ignore', 'ignore', 'inherit', 'pipe'] });
     let rss = '';
     child.stdio[3].on('data', (chunk) => { rss += chunk; });
     let command = 0;
@@ -69,6 +74,10 @@ function watchPage() {
   const painted = (name) => afterPaint(() => { marks[name] = performance.now(); });
   const label = () => document.querySelector('[data-role="side-label"]')?.textContent ?? '';
   new MutationObserver(() => {
+    if (!marks.validating && document.querySelector('#validation[data-state="done"]')) {
+      marks.validating = true;
+      painted('validated');
+    }
     if (!marks.seen && document.querySelector('.tabulator-row .tabulator-cell')) {
       marks.seen = true;
       marks.label = label();
@@ -77,7 +86,7 @@ function watchPage() {
       marks.answered = true;
       painted('usable');
     }
-  }).observe(document, { childList: true, subtree: true, characterData: true });
+  }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-state'] });
   addEventListener('click', (event) => {
     if (!event.target.closest('[data-role="page-graph"]')) return;
     const start = event.timeStamp;
@@ -112,6 +121,7 @@ async function open(html, packages) {
     await reached('rows');
     await page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-type"]').click();
     await reached('usable');
+    await reached('validated');
     const shown = await page.locator('[data-role="tab"][data-tab="packages"]').textContent();
     const counted = Number(shown.replace(/\D/g, ''));
     const removed = values.diff ? Number((await page.locator('[data-role="show-removed"]').textContent()).replace(/\D/g, '')) : 0;
@@ -122,7 +132,7 @@ async function open(html, packages) {
     await page.locator('[data-role="page-graph"]').click();
     await Promise.race([reached('graph'), page.getByText('The graph cannot be drawn').first().waitFor().then(() => { throw new Error('the graph cannot be drawn'); })]);
     const marks = await page.evaluate(() => ({ ...window.marks, load: performance.getEntriesByType('navigation')[0].loadEventEnd }));
-    const result = { load: marks.load, rows: marks.rows, usable: marks.usable, heap, graph: marks.graph };
+    const result = { load: marks.load, rows: marks.rows, usable: marks.usable, validated: marks.validated, heap, graph: marks.graph };
     if (platform() === 'linux') {
       const processes = (await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo')).processInfo;
       result.renderer = Math.max(...processes.filter(({ type }) => type === 'renderer').map(({ id }) => kibOf(`/proc/${id}/status`, 'VmHWM') / 1024));
@@ -134,7 +144,7 @@ async function open(html, packages) {
   }
 }
 
-const UNIT = { command: 'ms', rss: 'MiB', html: 'MiB', load: 'ms', rows: 'ms', usable: 'ms', heap: 'MiB', graph: 'ms', renderer: 'MiB' };
+const UNIT = { command: 'ms', rss: 'MiB', html: 'MiB', load: 'ms', rows: 'ms', usable: 'ms', validated: 'ms', heap: 'MiB', graph: 'ms', renderer: 'MiB' };
 const HEADER = ['measured', 'version', 'commit', 'machine', 'node', 'chromium', 'document', 'elements', 'metric', 'unit', 'median', 'min', 'max', 'runs'];
 const machine = `${process.env.GITHUB_ACTIONS ? `GitHub runner ${process.env.ImageOS} ${process.env.ImageVersion}, ` : ''}${cpus()[0]?.model.trim()}, ${cpus().length} threads, ${Math.round(totalmem() / MIB / 1024)} GiB, ${platform()} ${release()} ${arch()}`;
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -164,7 +174,7 @@ try {
       if (samples[0][metric] === undefined) continue;
       const sorted = samples.map((sample) => sample[metric]).sort((a, b) => a - b);
       const median = (sorted[(runs - 1) >> 1] + sorted[runs >> 1]) / 2;
-      rows.push([new Date().toISOString().replace(/\.\d+/, ''), version, commit, machine, process.version, browser, `${basename(path)}${values.diff ? ` --diff ${basename(values.diff)}` : ''}`, graph.length, metric, unit, shown(median), shown(sorted[0]), shown(sorted.at(-1)), runs].join('\t'));
+      rows.push([new Date().toISOString().replace(/\.\d+/, ''), version, commit, machine, process.version, browser, `${basename(path)}${values.diff ? ` --diff ${basename(values.diff)}` : ''}${values.option.map((option) => ` ${option}`).join('')}`, graph.length, metric, unit, shown(median), shown(sorted[0]), shown(sorted.at(-1)), runs].join('\t'));
     }
   }
 } finally {
