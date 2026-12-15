@@ -240,7 +240,13 @@ describe('cell editor with candidates', () => {
 
 describe('pasted value of a cell', () => {
   it('reads the text as the cell editor would hold it, and refuses what the editor would refuse', () => {
-    assert.equal(pastedValue({ kind: 'text', value: '', candidates: [] }, 'a\r\nb\n'), 'ab');
+    const text = { kind: 'text', value: '', candidates: [] } as const;
+    // What Chromium puts in an input for the same clipboard text.
+    assert.equal(pastedValue(text, 'a\r\nb\n'), 'a b');
+    assert.equal(pastedValue(text, 'Acme\nCorp 2'), 'Acme Corp 2');
+    assert.equal(pastedValue(text, '2.\n5\nx'), '2. 5 x');
+    assert.equal(pastedValue(text, '\n\nx\r\r'), '  x');
+    assert.equal(pastedValue(text, 'a\rb'), 'a b');
     assert.equal(pastedValue({ kind: 'number', value: 1, integer: true }, ' 42 '), 42);
     assert.equal(pastedValue({ kind: 'number', value: 1, integer: true }, '4.2'), null);
     assert.equal(pastedValue({ kind: 'number', value: 1, integer: false }, 'abc'), null);
