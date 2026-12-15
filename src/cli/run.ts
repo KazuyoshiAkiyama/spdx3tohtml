@@ -1,9 +1,10 @@
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
-import { packText } from '../html/packed.ts';
+import type { Packed } from '../html/packed.ts';
 import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
 import { vexFacts, type VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
@@ -15,6 +16,9 @@ import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 
 export const VERSION = packageJson.version;
+
+// The bytes of packText in the page, faster in Node than CompressionStream.
+const pack = (json: string): Packed => gzipSync(json, { level: 6 }).toString('base64') as Packed;
 
 export const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -154,7 +158,7 @@ export async function run(
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
-    packedDocument: await packText(serializeDocument(document)),
+    packedDocument: pack(serializeDocument(document)),
     notices: assets.notices,
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),
@@ -163,7 +167,7 @@ export async function run(
     ...(columns === null ? {} : { columns }),
     ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
     ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
-    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), packedDocument: await packText(serializeDocument(old)) } }),
+    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), packedDocument: pack(serializeDocument(old)) } }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {

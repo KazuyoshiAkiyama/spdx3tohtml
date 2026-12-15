@@ -46,6 +46,12 @@ describe('the page', () => {
     assert.equal(embeddedJson(page), serializeDocument(parseDocument(RICH)));
   });
 
+  it('holds the bytes that the page writes for the same document', async () => {
+    const page = await convert(['rich.json']);
+    const block = /id="spdx-data" data-encoding="gzip\+base64">([^<]*)</.exec(page)?.[1];
+    assert.equal(block, await packText(serializeDocument(parseDocument(RICH))));
+  });
+
   it('holds the older document of --diff as gzip in base64 too', async () => {
     const page = await convert(['new.json', '--diff', 'old.json']);
     assert.deepEqual([...page.matchAll(BLOCK)].map((match) => match[1]), ['id="spdx-data"', 'id="diff-base" data-name="old.json"']);
