@@ -72,12 +72,12 @@ export function modelMinCount(cls: string, key: string): number {
   return modelBounds(cls).find((bound) => bound.key === key)?.minCount ?? 0;
 }
 
+const properties = new Map(CLASS_PROPERTIES);
 const schemaRequired = new Map<string, ReadonlySet<string>>();
 
 function requiredBySchema(cls: string): ReadonlySet<string> {
   const known = schemaRequired.get(cls);
   if (known) return known;
-  const properties = new Map(CLASS_PROPERTIES);
   const keys = new Set<string>();
   for (const owner of lineage(cls)) {
     for (const fact of properties.get(owner) ?? []) {
@@ -88,7 +88,13 @@ function requiredBySchema(cls: string): ReadonlySet<string> {
   return keys;
 }
 
-function countOf(value: Json | undefined): number {
+// The fewest values of key that the JSON Schema and the model allow on cls.
+export function leastCount(cls: string, key: string): number {
+  const facts = lineage(cls).flatMap((owner) => properties.get(owner) ?? []).filter((fact) => fact.key === key && fact.required);
+  return Math.max(modelMinCount(cls, key), ...facts.map((fact) => fact.minItems ?? 1));
+}
+
+export function countOf(value: Json | undefined): number {
   if (value === undefined || value === null) return 0;
   return Array.isArray(value) ? value.length : 1;
 }

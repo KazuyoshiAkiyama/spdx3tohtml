@@ -1,5 +1,6 @@
 import { elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
 import { isKindOf, isShownOnly, primaryType } from './classify.ts';
+import { countOf, leastCount } from './conformance.ts';
 import { created, creationInfoValue, mintSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
 import { ELEMENT_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
@@ -134,10 +135,11 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   const defined = documentIndex(doc).byId;
   const info = creationInfoValue(doc);
   let dropped = 0;
+  const leftOut = new Set<string>();
   const reference = (value: string): string | undefined => {
     const known = minted.get(value) ?? renamed.get(value);
-    if (known !== undefined) return known;
-    if (!value.startsWith('_:') && (needsNoMap(value) || defined.has(value))) return value;
+    if (known !== undefined && !leftOut.has(value)) return known;
+    if (known === undefined && !value.startsWith('_:') && (needsNoMap(value) || defined.has(value))) return value;
     dropped += 1;
     return undefined;
   };
@@ -167,16 +169,24 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
     return copy;
   };
 
-  const made: JsonObject[] = [];
-  let lost = 0;
-  for (const obj of elements) {
-    const next = rewrite(obj, '');
-    if (!isJsonObject(next)) continue;
-    if (isRelationship(next) && (next['from'] === undefined || next['to'] === undefined)) {
-      lost += 1;
-      continue;
+  // An element that loses a reference it requires is left out, and so is one that requires a left-out element.
+  const short = (obj: JsonObject, next: JsonObject): boolean =>
+    Object.keys(obj).some((key) => ELEMENT_REFERENCE_KEYS.has(key) && countOf(next[key]) < countOf(obj[key]) && countOf(next[key]) < leastCount(primaryType(next), key));
+  let made: JsonObject[] = [];
+  for (let grew = true; grew;) {
+    grew = false;
+    dropped = 0;
+    made = [];
+    for (const obj of elements) {
+      const id = String(obj['spdxId']);
+      if (leftOut.has(id)) continue;
+      const next = rewrite(obj, '');
+      if (!isJsonObject(next)) continue;
+      if (short(obj, next)) {
+        leftOut.add(id);
+        grew = true;
+      } else made.push(next);
     }
-    made.push(next);
   }
   if (made.length === 0) return { refused: 'empty' };
   const used = new Set<string>();
@@ -203,7 +213,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
     document: next,
     elements: made.filter((obj) => !isEdge(obj)).length,
     relationships: made.filter(isEdge).length,
-    skipped: skipped + lost,
+    skipped: skipped + leftOut.size,
     dropped,
     added: made.flatMap((obj, offset) => (isEdge(obj) ? [] : [start + offset])),
   };
