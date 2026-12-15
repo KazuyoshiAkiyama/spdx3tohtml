@@ -47,11 +47,11 @@ export function parseNumber(text: string, integer: boolean): number | null {
   return value;
 }
 
-// The text a cell editor would hold after the same paste: an input drops line breaks.
+// The text a cell editor holds after the same paste in Chromium: trailing line breaks go, and each other one becomes a space.
 export function pastedValue(editor: Exclude<CellEditor, { kind: 'inspector' }>, text: string): CellValue | null {
   switch (editor.kind) {
     case 'text':
-      return text.replace(/[\r\n]/g, '');
+      return text.replace(/[\r\n]+$/, '').replace(/\r\n|[\r\n]/g, ' ');
     case 'number':
       return parseNumber(text, editor.integer);
     case 'boolean': {
