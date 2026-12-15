@@ -27,7 +27,7 @@ import { familyColor, nodeColor } from './theme.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
-import { icon } from './icons.ts';
+import { icon, type IconName } from './icons.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -970,13 +970,13 @@ export function mount(options: MountOptions): Mounted {
     if (found) found.textContent = value;
   }
 
-  function nameTool(role: string, name: string, shown = name): void {
+  function nameTool(role: string, name: string, shown = name, hint = name): void {
     const found = options.root.querySelector(`button[data-role="${role}"]`);
     if (!found) return;
     const label = found.querySelector('[data-label]');
     if (label) label.textContent = shown;
     else found.textContent = shown;
-    found.setAttribute('title', name);
+    found.setAttribute('title', hint);
     found.setAttribute('aria-label', name);
   }
 
@@ -1000,8 +1000,8 @@ export function mount(options: MountOptions): Mounted {
     writeText('button[data-role="open-relationship"]', text(current, 'openRelationship'));
     writeText('[data-role="box-select-label"]', text(current, 'boxSelect'));
     writeText('button[data-role="bulk"]', text(current, 'bulkRelationship'));
-    writeText('button[data-role="graph-copy"]', text(current, 'graphCopy'));
-    writeText('button[data-role="graph-paste"]', text(current, 'graphPaste'));
+    nameTool('graph-copy', text(current, 'graphCopy'), text(current, 'graphCopy'), text(current, 'graphCopyHint'));
+    nameTool('graph-paste', text(current, 'graphPaste'), text(current, 'graphPaste'), text(current, 'graphPasteHint'));
     nameTool('view-human', text(current, 'viewHuman'));
     nameTool('view-graph', text(current, 'viewGraph'));
     nameTool('zoom-in', text(current, 'zoomIn'));
@@ -2423,9 +2423,8 @@ function renderInspector(
   const bindCopy = (click: HTMLButtonElement, value: () => string, done: string): void => {
     click.addEventListener('click', () => void handlers.copy(value(), done));
   };
-  const wholeCopy = button(owner, text(lang, 'copyElement'), 'action');
+  const wholeCopy = iconButton(owner, 'copy', text(lang, 'copyElement'), text(lang, 'copyElementHint'));
   wholeCopy.dataset['role'] = 'copy-element';
-  wholeCopy.title = text(lang, 'copyElementHint');
   bindCopy(wholeCopy, () => copyFragment(doc, [index], false).text, text(lang, 'copiedElement', { name: nodeLabel(obj) }));
   const copyRow = el(owner, 'div', { className: 'inspector-actions' });
   copyRow.append(wholeCopy);
@@ -2496,16 +2495,14 @@ function renderInspector(
       if (editable) editor.append(link);
       row.append(editable ? editor : link);
     } else row.append(editor);
-    const copy = button(owner, text(lang, 'copy'));
+    const copy = iconButton(owner, 'copy', text(lang, 'copyProperty', { key }));
     copy.dataset['role'] = 'copy-property';
     copy.dataset['property'] = key;
-    copy.setAttribute('aria-label', text(lang, 'copyProperty', { key }));
     bindCopy(copy, () => (typeof value === 'string' ? value : JSON.stringify(value, null, 2)), text(lang, 'copiedProperty', { key }));
     row.append(copy);
     if (offersEdit && !PROTECTED.has(key)) {
-      const remove = button(owner, text(lang, 'removeProperty'));
+      const remove = iconButton(owner, 'trash', `${text(lang, 'removeProperty')}: ${key}`);
       remove.dataset['key'] = key;
-      remove.setAttribute('aria-label', `${text(lang, 'removeProperty')}: ${key}`);
       remove.addEventListener('click', () => handlers.removeKey(key));
       row.append(remove);
     }
@@ -3234,6 +3231,14 @@ function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefine
 function button(owner: Document, label: string, className = ''): HTMLButtonElement {
   const node = el(owner, 'button', { text: label, className });
   node.type = 'button';
+  return node;
+}
+
+function iconButton(owner: Document, name: IconName, label: string, hint = label): HTMLButtonElement {
+  const node = button(owner, '', 'tool');
+  node.append(icon(owner, name));
+  node.setAttribute('aria-label', label);
+  node.title = hint;
   return node;
 }
 

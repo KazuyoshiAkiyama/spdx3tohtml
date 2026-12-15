@@ -155,8 +155,30 @@ describe('copy buttons of the inspector', () => {
     page.fire(page.rowOf('firmware'), 'click');
     page.fire(page.find('button[data-lang="ja"]'), 'click');
     assert.equal(page.find('[data-role="copy-property"][data-property="name"]').getAttribute('aria-label'), 'コピー: name');
-    assert.equal(page.find('[data-role="copy-element"]').textContent, '要素をコピー');
+    assert.equal(page.find('[data-role="copy-element"]').getAttribute('aria-label'), '要素をコピー');
   });
+
+  for (const mode of ['view', 'edit'] as const) {
+    it(`shows each copy, paste, and property delete as an icon with a name and a tooltip in ${mode}`, () => {
+      const page = open(mode, 'table');
+      page.fire(page.rowOf('firmware'), 'click');
+      const buttons = [
+        ...page.root.querySelectorAll<HTMLElement>('#inspector [data-role="copy-property"], #inspector [data-role="copy-element"], #inspector .property button[data-key]'),
+        ...page.root.querySelectorAll<HTMLElement>('[data-role="graph-copy"], [data-role="graph-paste"]'),
+      ];
+      assert.ok(buttons.some((button) => button.dataset['role'] === 'graph-copy'));
+      assert.ok(buttons.some((button) => button.dataset['key'] !== undefined));
+      for (const button of buttons) {
+        const name = button.getAttribute('aria-label') ?? '';
+        assert.notEqual(name, '', button.outerHTML);
+        assert.notEqual(button.title, '', name);
+        assert.ok(button.querySelector('svg.icon[aria-hidden="true"]'), name);
+        assert.equal([...button.childNodes].filter((child) => child.nodeType === 3 && child.textContent?.trim()).length, 0, `${name} shows text`);
+      }
+      assert.equal(page.find('[data-role="copy-element"]').title, 'Copy this element as JSON-LD that Paste takes in the graph of another page');
+      assert.equal(page.find('[data-role="graph-copy"]').title, 'Copy the selected elements, the relationships among them, and their blank nodes');
+    });
+  }
 });
 
 describe('cell menu', () => {

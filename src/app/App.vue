@@ -352,8 +352,8 @@ onMounted(() => {
             <input data-role="box-select" type="checkbox" :checked="boxSelect" @change="onBoxSelect">
             <span data-role="box-select-label">{{ t('boxSelect') }}</span>
           </label>
-          <button type="button" class="action" data-role="graph-copy" :title="t('graphCopyHint')" @click="props.bus.copy()">{{ t('graphCopy') }}</button>
-          <button v-if="!viewOnly" type="button" class="action edit-only" data-role="graph-paste" :title="t('graphPasteHint')" @click="props.bus.paste()">{{ t('graphPaste') }}</button>
+          <button type="button" class="action tool" data-role="graph-copy" :title="t('graphCopyHint')" :aria-label="t('graphCopy')" @click="props.bus.copy()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.copy" /></svg><span class="tool-label sr-only" data-label>{{ t('graphCopy') }}</span></button>
+          <button v-if="!viewOnly" type="button" class="action tool edit-only" data-role="graph-paste" :title="t('graphPasteHint')" :aria-label="t('graphPaste')" @click="props.bus.paste()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.paste" /></svg><span class="tool-label sr-only" data-label>{{ t('graphPaste') }}</span></button>
           <button v-if="!viewOnly" type="button" class="action edit-only" data-role="bulk" :disabled="bulkDisabled" @click="props.bus.bulk()">{{ t('bulkRelationship') }}</button>
           <p class="bulk-status" data-role="bulk-status" role="status">{{ bulkStatus }}</p>
         </div>

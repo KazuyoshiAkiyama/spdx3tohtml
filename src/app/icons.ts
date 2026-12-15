@@ -20,6 +20,9 @@ export const ICON = {
   funnel: 'M4 5h16l-6.2 7.5V19l-3.6-2v-4.5z',
   columns: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
   fold: 'M6 9l6 6 6-6',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  paste: 'M9 3h6v3H9zM8 4.5H5V21h14V4.5h-3',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
 } as const;
 
 export type IconName = keyof typeof ICON;
