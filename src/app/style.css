@@ -724,7 +724,7 @@ header input[type="search"] {
 
 .connect-handle[data-pending="true"] { outline: 3px solid var(--selected); }
 
-.connect-layer {
+.connect-layer, .box-layer {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -732,7 +732,7 @@ header input[type="search"] {
   touch-action: none;
 }
 
-.connect-layer[hidden] { display: none; }
+.connect-layer[hidden], .box-layer[hidden] { display: none; }
 
 .connect-line {
   position: absolute;
@@ -1056,6 +1056,9 @@ tbody tr { cursor: pointer; }
 
 #inspector, #validation { min-width: 0; overflow-wrap: anywhere; }
 
+/* Holds the .sr-only status line inside the scrolling panel, so it does not make the page taller. */
+#validation { position: relative; }
+
 #inspector .warn { margin: 8px 0; }
 
 .property .warn { margin: 4px 0 0; }
@@ -1183,16 +1186,6 @@ dialog menu {
   height: 100%;
   pointer-events: none;
 }
-
-.box-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.box-layer[hidden] { display: none; }
 
 .box-band {
   position: absolute;
