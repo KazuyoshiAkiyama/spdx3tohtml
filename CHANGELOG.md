@@ -2,6 +2,27 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## 0.9.0 - 2026-12-15
+
+A page can show what changed since an older document, names the text of each listed license, and has time limits for large documents.
+
+### Added
+
+- `--diff <older document>` writes a page that marks what changed since the older document. A **Change** column marks each row as `Added`, `Removed`, `Changed`, or `Same`, and names the first change and the rule that matched the element. The buttons **Added**, **Removed**, and **Changed** filter the rows. A removed element is a struck-through row at the end of its table. The page is for reading only. [docs/cli.md](docs/cli.md#compare-with-an-older-document) gives the rules that match two elements and the changes that count.
+- When a document names a license of the SPDX License List and holds no text for it, the details panel shows the text of the list, version 3.29.0, and names that source. **Save JSON-LD** does not write the text. `--license-texts off` leaves the texts out of the page. The command does not use the network for them.
+- The Vulnerabilities cell of a package starts with the total and the number of vulnerabilities without a status.
+- The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) has a page written with `--diff`, in English and in Japanese.
+
+### Changed
+
+- The default Packages table has no VEX column, because the Vulnerabilities column names each status. To show the VEX column again, add `vex: {}` to the columns of a column configuration.
+- The unpacked package is 414 kB larger than 0.8.0. The texts of the SPDX License List take 387 kB of it.
+
+### Checks
+
+- CI measures a document of 10,000 elements, plain and as a diff page. It fails when the median time to write the page, or the median time until the Packages table is usable, passes its limit. Each limit is twice the time measured on the CI runner. [docs/measurements.tsv](docs/measurements.tsv) records the measurements, with the machine and the versions.
+- Tests compare each sample with a copy that has new identifiers and another order, and the diff of a document with itself is empty.
+
 ## 0.8.0 - 2026-12-14
 
 A package names its vulnerabilities, a validation issue leads to its element, and every task of the page works with the keyboard.

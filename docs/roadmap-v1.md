@@ -7,11 +7,11 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | [0.6.0](#060-customization-of-the-tables) | Complete. The license notices, the column configuration file, hiding a column from its heading, and copying a range of cells. |
 | [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
-| [0.9.0](#090-diff-view-and-large-sboms) | The SBOM diff view and support for large SBOMs. |
+| [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
 | [0.10.0](#0100-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
-Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0 and 0.8.0 are complete too, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
+Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, and 0.9.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
 ## The compatibility promise of 1.0
 
@@ -383,7 +383,7 @@ Exit criteria:
 
 **Goal.** A reader sees what changed between two versions of an SBOM in one HTML file.
 
-**Status.** Complete. [cli.md](cli.md#compare-with-an-older-document) describes the result, and `test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` hold it. The owner decided the open questions 31 to 35 on 2026-12-14.
+**Status.** Complete. [cli.md](cli.md#compare-with-an-older-document) describes the result, and `test/diff.test.ts`, `test/diff-page.test.ts`, and `test/diff-cli.test.ts` hold it. The owner decided the open questions 31 to 35 on 2026-12-14. The exit criterion of a byte-identical page is not met as written. A page without a second document differs from the page before this part in the embedded program and stylesheet, which hold the code of the diff view. The rest of the page is identical, and no test holds this. See open question 42.
 
 In scope:
 
@@ -428,7 +428,7 @@ Out of scope:
 - Documents far above 10,000 elements. `docs/decisions.tsv` records that a page of 53,755 elements did not load in 30 seconds, measured before the fallback to depth columns. That size stays outside the scope of 0.9.0.
 - A ceiling on the layout time of the whole graph. Above 2,000 drawn nodes the page already falls back to depth columns.
 
-**Status.** The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner comes from the job `measure` of the CI run 49421184093 on 2026-12-14, and measurements.tsv records it too. The four time ceilings are in [scripts/measure-ceilings.json](../scripts/measure-ceilings.json), and the job `measure` fails when a median passes one of them. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
+**Status.** Complete. The baseline is measured on the development machine, and [measurements.tsv](measurements.tsv) records it. The baseline on the CI runner comes from the job `measure` of the CI run 49421184093 on 2026-12-14, and measurements.tsv records it too. The four time ceilings are in [scripts/measure-ceilings.json](../scripts/measure-ceilings.json), and the job `measure` fails when a median passes one of them. The first CI run with this check, 49438046795 at 891a7a6, passed on a runner with another processor, and measurements.tsv records it too. [CONTRIBUTING.md](../CONTRIBUTING.md#measure-large-documents) gives the steps.
 
 **What the baseline shows.** A document of 10,000 elements converts in 0.2 seconds, and its Packages table is usable after 0.6 seconds. The AGL image has 107,566 elements, which is more than this part covers. It converts in 2.3 seconds and is usable after 6.7 seconds. The same code differs by 8 to 22% between two sessions on one machine, so compare two versions in one session. A CPU profile puts most of the load time into the validation against the JSON Schema, and for the AGL image also into the index of the tables.
 
@@ -602,6 +602,8 @@ Release automation:
 36. What are the numbers of the two time ceilings, and what margin over the baseline do they keep? **Decided on 2026-12-14:** the baseline on the CI runner comes first, and each ceiling is about twice its baseline, because the runner varies. **Set on 2026-12-14:** twice the median of 9 runs on the runner of the CI run 49421184093. A 10,000-element document converts within 740 ms and is usable within 1,940 ms. As a diff page, it converts within 1,020 ms and is usable within 2,802 ms.
 37. Does a diff page of two 10,000-element documents have its own ceiling? **Decided on 2026-12-14:** yes, a looser one that is based on its own measurement.
 38. Which work runs on the home PC? The exit criteria take the baseline and the ceilings from the CI runner, and the owner did not say whether a measurement on the home PC counts. **Decided on 2026-12-14:** the reference measurements, such as the AGL image. The ceilings are judged on the CI runner. Both are recorded with the machine and the versions.
+
+42. The page embeds the program of the viewer, so any change of the program changes every page. Does the exit criterion of a byte-identical page mean the parts of the page outside the program and the stylesheet? A comparison of the commits before and after ee1c685 found those parts identical for the three samples of the repository.
 
 0.10.0:
 
