@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
+This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. On 2026-12-15 the owner made 0.10.0 a round that measures and compares ways to load large documents, so optimization, fuzzing, and the audit moved to 0.11.0. A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
 
 | Release | Content |
 | --- | --- |
@@ -8,7 +8,8 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
-| [0.10.0](#0100-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
+| [0.10.0](#0100-exploration-of-large-documents) | The measurement of a real large SBOM, a comparison of ways to load it, `--compress`, and validation after the table is shown. |
+| [0.11.0](#0110-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, and 0.9.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
@@ -408,7 +409,7 @@ Risks:
 
 - Two builds of one product often give the same package different identifiers, and an edited document is saved with a new identity. A rule that matches only by `spdxId` would then show every element as removed and added.
 - A page with two documents embeds about twice the data. This part and large-SBOM support share the release, and the ceilings must be measured with a diff page too.
-- The new command-line input becomes a promised item at 1.0. After 0.9.0, only 0.10.0 can still change it.
+- The new command-line input becomes a promised item at 1.0. After 0.9.0, only 0.10.0 and 0.11.0 can still change it.
 
 ### Large-SBOM support
 
@@ -448,7 +449,30 @@ Risks:
 - A shared CI runner varies in speed. A ceiling that is close to the baseline fails at random, and such a check would undo the check foundation of 0.7.0. The margin over the baseline is an open question.
 - "Virtualization as needed" has no fixed size. Measure first, and change only what the measurement names as the cost.
 
-## 0.10.0: optimization, fixes, and the audit
+## 0.10.0: exploration of large documents
+
+**Goal.** The cost of a large document is measured on a real one, the ways to cut it are compared on the same measurements, and only a way that clearly pays ships.
+
+The measurements, the candidates, and the recommendation for 0.11.0 are in [the exploration report of 0.10.0](exploration-0100.md).
+
+In scope:
+
+- The shape of the AGL image document: the share of relationships, the size of package subtrees, and the shares by profile, tab, and class.
+- Candidates that compress the embedded document, that validate after the table is shown, and that load the document in chunks.
+- `--compress`, an explicit option that is off by default, with no automatic threshold.
+- Validation and the graph after the first view, always on, with a state that never reads as "no problems" while validation runs.
+
+Out of scope:
+
+- Chunked loading, unless its comparison is decisive. It was not, so it does not ship.
+
+Exit criteria:
+
+- Every ceiling of 0.9.0 passes.
+- A page without `--compress` is byte-identical to the page of 0.9.0 outside the program and the stylesheet, by `scripts/compare-pages.mjs`.
+- The report records each number with the command that measured it.
+
+## 0.11.0: optimization, fixes, and the audit
 
 Optimization and the fuzz-and-fix period come first, in either order. The compatibility audit goes last, because a fix can change what the audit checks.
 
@@ -508,7 +532,7 @@ In scope:
 - A comparison of every option, default, and exit code of [docs/cli.md](cli.md) with the contract tests.
 - A check that the round-trip tests cover every class that the page can edit, including the Security profile classes.
 - A check that CI runs on Node.js 22.
-- A fix, with a test, for each gap that the audit finds. A change to the command line that the audit requires is made in 0.10.0, because the promise starts at 1.0.0.
+- A fix, with a test, for each gap that the audit finds. A change to the command line that the audit requires is made in 0.11.0, because the promise starts at 1.0.0.
 
 Out of scope:
 
@@ -518,7 +542,7 @@ Exit criteria:
 
 - A table in the repository maps each promised item to the test that pins it, and a check fails when an option of `--help` has no row.
 - Every gap that the audit found is closed.
-- The command line does not change after the audit. A later change means a 0.10.x release and a new audit of the changed item.
+- The command line does not change after the audit. A later change means a 0.11.x release and a new audit of the changed item.
 
 Risks:
 
@@ -526,11 +550,11 @@ Risks:
 
 ## 1.0.0: the compatibility declaration
 
-1.0.0 declares compatibility and adds nothing else. It contains no feature and no fix. A defect that is found after 0.10.0 is fixed in a 0.10.x release first.
+1.0.0 declares compatibility and adds nothing else. It contains no feature and no fix. A defect that is found after 0.11.0 is fixed in a 0.11.x release first.
 
 1.0.0 requires these steps.
 
-1. 0.10.0 is released, and every exit criterion of every release still passes on `main`.
+1. 0.11.0 is released, and every exit criterion of every release still passes on `main`.
 2. The compatibility policy and the deprecation procedure are published in the user documentation.
 3. 1.0.0 is released by the release workflow of 0.7.0.
 
@@ -576,7 +600,7 @@ Checks:
 19. Does the reproducibility promise hold across operating systems and Node.js versions, or only on one machine? **Decided on 2026-12-14:** across operating systems, and across Node.js 22 and 24. `test/examples.test.ts` compares the pages with committed checksums on both Node.js versions. CI runs on Linux only, and the owner decided on 2026-12-14 that no job for macOS or Windows is added.
 20. Which real-world SBOMs enter the corpus? Are they committed or fetched, and which licenses are accepted? **Decided on 2026-12-14:** a small document whose license permits redistribution is committed, and any other one is fetched by URL and SHA-256. [sample-sources.md](sample-sources.md) lists them.
 21. Which revision of the official SPDX examples is pinned? **Decided on 2026-12-14:** commit `08a3552c7a53` of spdx-examples, which has no tag, and tag `3.0.1` of spdx-spec and spdx-3-model. A revision changes only by a decision.
-22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.10.0 outgrows it.
+22. Is the generator of random edits written by hand or taken from a library? A library would be a new development dependency. **Decided on 2026-12-14:** by hand, in `test/random-edits.ts`. The question opens again only if the fuzzing of 0.11.0 outgrows it.
 23. What is the number of the size budget, and what margin over the measured size does it keep? **Decided on 2026-12-14:** the size at 0.7.0 with a margin of 5%. The limits are 1,874,307 bytes for `app.js` and 61,288 bytes for `app.css`. At 0.8.0 the files have 1,801,159 and 59,062 bytes, and at 0.9.0, before the ceilings, 1,821,627 and 60,688 bytes. The limits stay. The license texts of 0.9.0 are a third file with a limit of their own, 406,050 bytes.
 
 Release automation:
@@ -607,6 +631,12 @@ Release automation:
 
 0.10.0:
 
+43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one: the save writes the document and the page says that the result of validation was not known.
+44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left.
+45. Is chunked loading dropped, or kept as a question for later? No candidate was decisive. The recommendation is to drop it for 0.11.0.
+
+0.11.0:
+
 39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.9.0?
 40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
-41. Does 1.0.0 wait for a period of use after 0.10.0, and how long?
+41. Does 1.0.0 wait for a period of use after 0.11.0, and how long?
