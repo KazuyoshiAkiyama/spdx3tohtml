@@ -1055,7 +1055,9 @@ export function mount(options: MountOptions): Mounted {
   function closeChooser(): void {
     if (!chooserOpen || !shell?.graph) return;
     chooserOpen = false;
+    const held = shell.graph.chooserHost.contains(doc.activeElement);
     clear(shell.graph.chooserHost);
+    if (held) giveBack(options.root.querySelector<HTMLElement>('#graph'));
   }
 
   function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {
