@@ -84,6 +84,7 @@ The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) holds 
 | `agl-base-files` | A real build document of one package from Automotive Grade Linux. |
 | `incomplete-sample` | A synthetic document that fails validation. |
 | `large-sample` | A synthetic document of 10,000 objects, which `scripts/gen-large-fixture.mjs` writes. |
+| `diff-sample` | The rich sample written with `--diff`, against an older edition that `scripts/gen-rich-sample-old.mjs` derives from it. |
 
 [docs/sample-sources.md](docs/sample-sources.md) gives the source and the license of the sample data and of the bundled schema.
 

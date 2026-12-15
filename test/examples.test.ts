@@ -4,8 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
+import { olderEdition } from '../scripts/gen-rich-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
-import { repoPath } from './fixture.ts';
+import { diffDocuments } from '../src/model/diff.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
+import { NO_VEX } from '../src/model/vex.ts';
+import { fixture, repoPath } from './fixture.ts';
 
 describe('examples', () => {
   it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {
@@ -23,6 +27,34 @@ describe('examples', () => {
     assert.deepEqual(custom.map((sample) => sample.file), ['s-bomb-sample.en.html', 'rich-sample.licence-review.en.html']);
     assert.deepEqual(custom[0]?.options.slice(2), ['--title', 'S-BOMB', '--icon', join('examples', 's-bomb-icon.png')]);
     assert.deepEqual(custom[1]?.options.slice(2), ['--config', join('examples', LICENCE_REVIEW)]);
+  });
+
+  it('holds a comparison of the rich sample with an older edition, in both languages', () => {
+    const diff = SAMPLES.filter((sample) => sample.group === 'diff');
+    assert.deepEqual(diff.map((sample) => sample.file), ['diff-sample.en.html', 'diff-sample.ja.html']);
+    assert.deepEqual(diff.map((sample) => sample.options), [['--lang', 'en'], ['--lang', 'ja']]);
+    assert.ok(diff.every((sample) => sample.fixture === 'rich-sample' && sample.older));
+  });
+
+  it('differs from the older edition of the rich sample by four packages, and by the contains of the firmware', () => {
+    const text = fixture('rich-sample.spdx.json');
+    const now = parseDocument(text);
+    const old = parseDocument(JSON.stringify(olderEdition(JSON.parse(text))));
+    const { before, after } = diffDocuments(old, now, NO_VEX);
+    const packages = (doc: typeof now, side: typeof after) => [...side.elements]
+      .flatMap(([at, change]) => (graphOf(doc)[at]?.['type'] === 'software_Package' && change.kind !== 'same' ? [`${graphOf(doc)[at]?.['name']}: ${change.kind}`] : []))
+      .sort();
+    assert.deepEqual(packages(now, after), [
+      'Aurora Edge Gateway Firmware: changed',
+      'aurora-telemetry: added',
+      'libaurora-mqtt: changed',
+      'libaurora-tls: changed',
+    ]);
+    assert.deepEqual(packages(old, before), ['libaurora-xml: removed']);
+    const details = (name: string) => [...after.elements].flatMap(([at, change]) => (graphOf(now)[at]?.['name'] === name && change.kind === 'changed' ? change.details.map((detail) => JSON.stringify(detail)) : [])).join('\n');
+    assert.match(details('libaurora-tls'), /software_packageVersion/);
+    assert.match(details('libaurora-mqtt'), /MPL-2\.0/);
+    assert.match(details('Aurora Edge Gateway Firmware'), /contains/);
   });
 
   it('holds the configuration file of the licence review page and links it from the front page', async () => {
@@ -46,7 +78,7 @@ describe('examples', () => {
 
   it('links every sample from the front page, by group, with one line for each', () => {
     const page = frontPage();
-    assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization']);
+    assert.deepEqual(GROUPS.map((group) => group.title), ['Samples', 'Themes', 'Customization', 'Comparison']);
     assert.deepEqual([...page.matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1]), GROUPS.map((group) => group.title));
     const links = [...page.matchAll(/<li><a href="([^"]+)">[^<]+<\/a><span>([^<]+)<\/span><\/li>/g)];
     assert.deepEqual(links.map((match) => match[1]), SAMPLES.map((sample) => sample.file));

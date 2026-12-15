@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { escapeHtmlText } from '../src/html/escape.ts';
 import { THEME_NAMES, themeSummary } from '../src/html/themes.ts';
+import { olderEdition } from './gen-rich-sample-old.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs';
@@ -20,6 +21,7 @@ export const GROUPS = [
   { id: 'samples', title: 'Samples', note: 'Each document in the default theme, with the interface in English and in Japanese. The language can be switched in the page.' },
   { id: 'themes', title: 'Themes', note: `The rich sample in each theme of --theme. ${DOCS}/themes.md describes the themes and gives their sources and licenses.` },
   { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is that file of the licence review page: open it beside the page. ${DOCS}/cli.md describes the options.` },
+  { id: 'diff', title: 'Comparison', note: `The rich sample written with --diff, against an older edition of it. ${DOCS}/cli.md describes the comparison.` },
 ];
 
 const DOCUMENTS = [
@@ -63,12 +65,30 @@ export const SAMPLES = [
     group: 'custom',
     text: `The rich sample with --config ${LICENCE_REVIEW}: only the columns of a licence review, in the order of the review, with the copyright statement wrapped, and the software_sourceInfo property as a column of its own.`,
   },
+  ...LANGUAGES.map(({ lang, name }) => ({
+    file: `diff-sample.${lang}.html`,
+    fixture: 'rich-sample',
+    options: ['--lang', lang],
+    older: true,
+    group: 'diff',
+    text: `The rich sample compared with an older edition of it, which lacks one package, has one more, has an older version of one, and has another license for one. ${name} interface.`,
+  })),
 ];
 
 export function writeSample(sample, output) {
   const run = (...args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
   const name = `${sample.fixture}.spdx.json`;
-  const write = (input) => run(join('dist', 'cli.js'), input, ...sample.options, '-o', output);
+  const write = (input, ...more) => run(join('dist', 'cli.js'), input, ...sample.options, ...more, '-o', output);
+  if (sample.older) {
+    const dir = mkdtempSync(join(tmpdir(), 'spdx3-older-'));
+    try {
+      const older = join(dir, 'older.spdx.json');
+      writeFileSync(older, JSON.stringify(olderEdition(JSON.parse(readFileSync(join(ROOT, 'fixtures', name), 'utf8')))));
+      return write(join('fixtures', name), '--diff', older);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
   if (sample.fixture !== GENERATED) return write(join('fixtures', name));
   const dir = mkdtempSync(join(tmpdir(), 'spdx3-large-'));
   try {

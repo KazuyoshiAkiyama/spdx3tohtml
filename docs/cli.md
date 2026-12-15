@@ -92,6 +92,8 @@ spdx3tohtml new.spdx3.json --diff old.spdx3.json -o changes.html
 
 `--diff` takes the older document, and the input is the newer one. The page shows the newer document, and its tables mark what changed since the older one.
 
+[One page of the demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/diff-sample.en.html) is the rich sample compared with an older edition of it.
+
 Each table has a **Change** column after its first column. A row is `Added`, `Removed`, `Changed`, or `Same`. For a changed row, the column shows the first change and the number of the others. Click it to read all of them. The details panel lists the changes of the selected element too.
 
 The buttons **Added**, **Removed**, and **Changed** above the table count these rows. Click one to keep only its rows, and click another to add its rows.

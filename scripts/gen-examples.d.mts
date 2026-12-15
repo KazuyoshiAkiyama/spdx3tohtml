@@ -4,6 +4,7 @@ export interface Sample {
   file: string;
   fixture: string;
   options: string[];
+  older?: boolean;
   group: string;
   text: string;
 }
