@@ -107,6 +107,11 @@ describe('Save HTML on a compressed page', () => {
     return { root, picks, click: (role) => void root.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new view.Event('click', { bubbles: true, cancelable: true })) };
   }
 
+  async function until(done: () => boolean): Promise<void> {
+    const end = Date.now() + 20_000;
+    while (!done() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+
   async function downloads(act: () => void, count: number): Promise<string[]> {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
@@ -116,7 +121,7 @@ describe('Save HTML on a compressed page', () => {
     proto.click = () => undefined;
     try {
       act();
-      for (let turn = 0; turn < 1000 && blobs.length < count; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+      await until(() => blobs.length >= count);
     } finally {
       URL.createObjectURL = create;
       proto.click = original;
@@ -144,7 +149,7 @@ describe('Save HTML on a compressed page', () => {
   it('writes a compressed page from Save as', async () => {
     const page = open();
     page.click('save-as');
-    for (let turn = 0; turn < 1000 && page.picks.length === 0; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    await until(() => page.picks.length > 0);
     assert.equal(await documentOf(page.picks[0] ?? ''), serializeDocument(parseDocument(RICH)));
   });
 });
