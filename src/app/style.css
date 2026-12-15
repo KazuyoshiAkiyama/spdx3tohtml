@@ -60,7 +60,6 @@
 
 * { box-sizing: border-box; }
 
-/* Wins over each rule that gives a hidden element a display of its own. */
 [hidden] { display: none !important; }
 
 body {
@@ -111,7 +110,6 @@ header input[type="search"] {
   color: var(--warn);
   font-weight: 650;
 }
-
 
 .lang {
   display: inline-flex;
@@ -181,7 +179,6 @@ header input[type="search"] {
   background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-
 
 .menu-panel h2 {
   margin: 0 0 4px;
@@ -265,7 +262,6 @@ header input[type="search"] {
   padding: 6px 12px;
 }
 
-
 .trail {
   display: flex;
   flex-wrap: wrap;
@@ -346,7 +342,6 @@ header input[type="search"] {
   left: 8px;
   z-index: 2;
 }
-
 
 .depth-control {
   position: relative;
@@ -471,7 +466,6 @@ header input[type="search"] {
   justify-content: center;
   pointer-events: none;
 }
-
 
 .empty-state {
   pointer-events: auto;
@@ -722,7 +716,6 @@ header input[type="search"] {
   border-right: 2px solid var(--accent-ink);
 }
 
-
 .connect-handle[data-pending="true"] { outline: 3px solid var(--selected); }
 
 .connect-layer, .box-layer {
@@ -732,7 +725,6 @@ header input[type="search"] {
   cursor: crosshair;
   touch-action: none;
 }
-
 
 .connect-line {
   position: absolute;
@@ -757,7 +749,6 @@ header input[type="search"] {
 
 .connect-ring[data-state="illegal"] { border-color: var(--danger); }
 
-
 .connect-note {
   position: absolute;
   padding: 2px 6px;
@@ -768,7 +759,6 @@ header input[type="search"] {
   white-space: nowrap;
   pointer-events: none;
 }
-
 
 .chooser-host {
   position: absolute;
@@ -882,7 +872,6 @@ header input[type="search"] {
   background: var(--panel);
 }
 
-
 .table-host {
   flex: 1;
   min-height: 0;
@@ -897,7 +886,6 @@ header input[type="search"] {
   background: var(--warn-bg);
   color: var(--warn);
 }
-
 
 .view-notice p { margin: 0; }
 
@@ -1189,7 +1177,6 @@ dialog menu {
   pointer-events: none;
 }
 
-
 .shell[data-page="table"] #workspace {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) minmax(9rem, 36dvh);
@@ -1376,7 +1363,6 @@ header > .tool[data-role="header-collapse"] {
 }
 
 .grid-host { flex: 1; min-height: 0; }
-
 
 .scope-host .graph-return { margin-right: 8px; padding: 2px 10px; }
 
@@ -1953,7 +1939,6 @@ td.column-collapsed, .tabulator-row .tabulator-cell.column-collapsed {
 }
 
 .filter-values li { padding: 3px 6px; }
-
 
 .filter-values .check { display: flex; }
 
