@@ -8,7 +8,7 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | [0.7.0](#070-vex-and-the-checks) | Complete. VEX, the deterministic checks and CI, `CONTRIBUTING.md`, and the release automation. |
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
-| [0.10.0](#0100-exploration-of-large-documents) | The measurement of a real large SBOM, a comparison of ways to load it, `--compress`, and validation after the table is shown. |
+| [0.10.0](#0100-exploration-of-large-documents) | The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, and validation after the table is shown. |
 | [0.11.0](#0110-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
@@ -459,7 +459,7 @@ In scope:
 
 - The shape of the AGL image document: the share of relationships, the size of package subtrees, and the shares by profile, tab, and class.
 - Candidates that compress the embedded document, that validate after the table is shown, and that load the document in chunks.
-- `--compress`, an explicit option that is off by default, with no automatic threshold.
+- Every page stores its documents compressed with gzip. **Decided on 2026-12-15:** compression has no option and one format, because the measurements found it faster than a plain page on large documents and no slower on small ones. This replaces the earlier decision of an explicit option that is off by default.
 - Validation and the graph after the first view, always on, with a state that never reads as "no problems" while validation runs.
 
 Out of scope:
@@ -469,7 +469,7 @@ Out of scope:
 Exit criteria:
 
 - Every ceiling of 0.9.0 passes.
-- A page without `--compress` is byte-identical to the page of 0.9.0 outside the program and the stylesheet, by `scripts/compare-pages.mjs`.
+- A page is byte-identical to the page of 0.9.0 outside the program, the stylesheet, and the encoding of its documents, by `scripts/compare-pages.mjs`, which compares the decoded documents.
 - The report records each number with the command that measured it.
 
 ## 0.11.0: optimization, fixes, and the audit
@@ -631,9 +631,9 @@ Release automation:
 
 0.10.0:
 
-43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one: the save writes the document and the page says that the result of validation was not known.
-44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left.
-45. Is chunked loading dropped, or kept as a question for later? No candidate was decisive. The recommendation is to drop it for 0.11.0.
+43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one: the save writes the document and the page says that the result of validation was not known. **Decided on 2026-12-15:** as recommended.
+44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left. **Decided on 2026-12-15:** as recommended. A fix of `depthOf` in 0.10.0 already cut the graph opening on the AGL image from about 8 to about 2 seconds.
+45. Is chunked loading dropped, or kept as a question for later? No candidate was decisive. The recommendation is to drop it for 0.11.0. **Decided on 2026-12-15:** as recommended.
 
 0.11.0:
 

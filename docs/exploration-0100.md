@@ -32,7 +32,7 @@ Each candidate started from the same commit and was built by its own agent. One 
 
 | Candidate | What it did | Result |
 | --- | --- | --- |
-| a1 | `--compress`: gzip in base64, decoded with `DecompressionStream` | Picked. Save HTML of a compressed page writes a compressed page, with a test. |
+| a1 | `--compress`: gzip in base64, decoded with `DecompressionStream` | Picked. Save HTML of a compressed page writes a compressed page, with a test. The owner later made it the only format; see [Compression in every page](#compression-in-every-page). |
 | a2 | The same format, a second implementation | Not picked. It had no test of Save HTML. |
 | b1 | Validation in slices of 64 members of `@graph`, 12 ms at a time, after the first view | Picked. The page answers a click while validation runs. |
 | b2 | Validation in one task after the first view | Not picked. It blocked the AGL page for about 2.4 seconds after the rows appeared. |
@@ -94,9 +94,30 @@ A save while validation runs has four possible behaviors. The owner did not deci
 The measurements name the targets of 0.11.0, in the order of their expected gain on the AGL document.
 
 1. Replace the array in `resolved()` with a `Set`. The prototype cut the table facts in Node from 5.0 to 2.8 seconds.
-2. Split the preparation of the graph into slices, as validation now is. It is the longest task that is left, at about 7 seconds.
-3. Find why the graph opens 1.1 seconds later on a compressed page, and fix it or document it in `docs/cli.md`.
-4. Measure the JSON Schema validation alone. It took 2.1 seconds in one task before 0.10.0, and it now ends 0.8 seconds later in slices.
+2. Split the preparation of the graph into slices, as validation now is. Before the fix of `depthOf` it was the longest task that was left, at about 7 seconds.
+3. Measure the JSON Schema validation alone. It took 2.1 seconds in one task before 0.10.0, and it now ends 0.8 seconds later in slices.
+
+The 1.1 seconds by which the graph opened later on a compressed page came from `depthOf` in `src/model/depth.ts`. For each node that the first passes did not reach, it walked every level again, so its time grew with the square of the number of small components. On the AGL document that walk took 6 to 10 seconds of the graph opening. Commit `b38cb2e` walks each node once per pass. Three interleaved runs under a CPU profile opened the graph as follows.
+
+| AGL document | Before the fix | After the fix |
+|---|---|---|
+| Plain page | 7.7 to 8.7 s | 1.9 to 3.2 s |
+| Compressed page | 9.0 to 12.4 s | 1.7 to 2.1 s |
+
+Why the old walk was slower on a compressed page was not proven. A test that timed `Map` lookups of the identifiers after each way of decoding found no difference.
+
+Prototypes of the first and third items exist on the branch `wasm-js`, together with a dispatch of the validator by the `type` of each member. With all of them, the AGL page was usable after 2.2 seconds instead of 4.4, and validation ended after 2.9 seconds instead of 7.1, in five interleaved runs of `scripts/measure.mjs` each. An adversarial review compared the branch with the main line on 80,000 damaged documents, 576,420 cases of class and property, 30,000 random graphs, and 55 samples, and found no difference.
+
+### WebAssembly
+
+The owner asked whether WebAssembly would be faster, and asked for the known optimizations of JavaScript first. After them, validation was the largest cost of JavaScript that was left, so one prototype compiled it to WebAssembly: the Rust crate `jsonschema` 0.66.1 with `serde_json`. It lost on every document.
+
+| Time of validation, Chromium | AGL document | 10,000 elements | rich-sample | Average |
+|---|---|---|---|---|
+| Ajv after the optimizations | 771 ms | 80 ms | 34 ms | 295 ms |
+| WebAssembly, built for speed | 2,676 ms | 264 ms | 96 ms | 1,012 ms |
+
+The WebAssembly time includes the compilation, the transfer of the text, and the parse of the JSON again inside WebAssembly. The module is 2.1 MB, which is over the size limit of the program. Its list of issues differs from that of Ajv on damaged documents, it runs as one call that would freeze the page, and it needs `'wasm-unsafe-eval'` in the policy of the page. JavaScript stays, and WebAssembly is not a candidate for 0.11.0.
 
 Chunked loading is not on the list. The shape of the document is the reason: the first view needs the relationships, and the relationships tie 99.7% of the elements into one component.
 
@@ -111,7 +132,7 @@ An adversarial review of the change found two defects. Both were reproduced befo
 
 The round ran every browser check in Chromium. Safari and WebKit were not available, so nothing in this report was measured on them.
 
-`scripts/browser-smoke.mjs` reads `#spdx-data` as JSON, so it cannot drive a page written with `--compress`. A script outside the repository drove the compressed AGL page instead, and `test/compress.test.ts` checks the saves in Node. The smoke needs to read a compressed page before 0.11.0 relies on it.
+`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed.
 
 ## Open questions
 
@@ -121,4 +142,23 @@ The open questions of this round are numbered with the other questions of [the r
 - Question 44 asks whether 0.11.0 splits the preparation of the graph. The recommendation is yes.
 - Question 45 asks whether chunked loading is dropped. The recommendation is to drop it. A future document that the measurements of this round do not describe, such as one with a million elements and no giant component, would reopen it.
 
-The name of the option is `--compress`. The owner left the name to this round, and the name says what the option does to the page.
+## Compression in every page
+
+On 2026-12-15 the owner decided that every page stores its documents compressed, in one format, with no option. The decision replaced the explicit option `--compress`, which was off by default. The command, Save HTML, Save as, and the `--diff` page all write gzip in base64, and the page decodes it with `DecompressionStream`. The command compresses with `gzipSync` of Node at level 6, which gives the same bytes as the `CompressionStream` of the page and is faster.
+
+The owner set the rule for the format: the format that is fastest on average over the AGL document, the 10,000-element document, and the small samples wins, and a small margin goes to the simpler format. Three candidates were measured end to end, as the time of the command plus the usable time of `scripts/measure.mjs`, five interleaved runs each, with Save HTML. The scripts and the rows are kept outside the repository in the scratch folder `codecs` of the round.
+
+| Document | Plain | gzip, `gzipSync` | zstd 3 | zstd 3 without checksums |
+|---|---|---|---|---|
+| incomplete-sample | 304 ms | 298 ms | 361 ms | 306 ms |
+| rich-sample | 435 ms | 446 ms | 487 ms | 445 ms |
+| 10,000 elements | 711 ms | 664 ms | 727 ms | 676 ms |
+| AGL document | 7,345 ms | 6,572 ms | 6,552 ms | 6,397 ms |
+
+gzip is 2,536 ms on average. zstd without checksums is 53 ms faster on average, but all of that comes from the AGL document, it skips the integrity check that gzip makes, and with Save HTML its interval of confidence crosses zero. brotli at quality 5 was 2,789 ms on average in the first round, and its decoder adds 1.41 MB to a program whose limit is 1.87 MB. Both zstd and brotli also need `'wasm-unsafe-eval'` in the policy of the page for their fast paths. gzip therefore stays. On the small samples, a compressed page is as fast as a plain one within the spread of the runs.
+
+The repetition in SPDX is real, but a window of 32 KiB already captures most of it. On the AGL document, references by spdxId are 67% of the bytes. gzip makes the document 14.2 times smaller, and zstd with a window of 1 MiB makes it 16.7 times smaller.
+
+Sorting `@graph` before compression was also measured, after an analysis of the data. The order of `@graph` decides the order of the rows, ties in the graph layout, and the first of two equal identifiers, so a sort needs a stored permutation. With that permutation, every sort made the average page larger, by 1.4% to 1.5%. Sorting was left out.
+
+A page needs `DecompressionStream`: Chrome and Edge 80, Firefox 113, or Safari 16.4, by the browser compatibility data of MDN. A browser without it shows a message in the page that says it cannot decompress the embedded data. The page carries no decoder of its own, because those versions are from 2023 or earlier and a decoder in JavaScript would add to every page.
