@@ -836,15 +836,16 @@ async function cellEdit(page, name, shotPrefix) {
 }
 
 // A row flush with the bottom edge of the table once counted as hidden, and the commit scrolled the table to its start.
+// A touch hold leaves the focus outside the table, and the paste then lost the scroll.
 async function cellCommitKeepsScroll(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
   await settle(page);
   const scroll = () => page.evaluate(() => { const holder = document.querySelector('.tabulator-tableholder'); return [holder.scrollLeft, holder.scrollTop]; });
-  for (const way of ['editor', 'menu']) {
-    const value = `https://smoke.example/${way}`;
-    const cell = page.locator('.tabulator-row').nth(6).locator('.tabulator-cell[tabulator-field="c-homePage"]');
+  for (const way of name === 'desktop' ? ['editor', 'menu'] : ['touch']) {
+    const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
+    const cell = page.locator('.tabulator-row').nth(6).locator(`.tabulator-cell[tabulator-field="${field}"]`);
     await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
     await settle(page);
     const before = await scroll();
@@ -853,7 +854,29 @@ async function cellCommitKeepsScroll(page, name) {
       await page.locator('input[data-role="cell-editor"]').fill(value);
       await page.keyboard.press('Enter');
     } else {
-      await cell.click({ button: 'right' });
+      if (way === 'menu') await cell.click({ button: 'right' });
+      else {
+        const at = await cell.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const y = Math.round(box.top + box.height / 2);
+          const plain = (x) => { const hit = document.elementFromPoint(x, y); return !!hit && element.contains(hit) && !hit.closest('button, a, .tabulator-col-resize-handle'); };
+          for (let x = Math.round(box.left + 24); x < box.right - 24; x += 4) if (plain(x) && plain(x - 14) && plain(x + 14)) return { x, y };
+          return null;
+        });
+        if (!at) {
+          fail('no point of the version cell is on top for a touch hold');
+          break;
+        }
+        const touch = await page.context().newCDPSession(page);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+        await page.waitForTimeout(700);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await settle(page);
+      }
+      if ((await page.locator('[data-role="menu-paste-cell"]').count()) !== 1) {
+        fail(`the ${way} menu of a version cell has no Paste into cell`);
+        break;
+      }
       await page.click('[data-role="menu-paste-cell"]');
       await page.locator('[data-role="paste-field"]').fill(value);
       await page.click('[data-role="paste-ok"]');
@@ -1167,8 +1190,8 @@ async function tablePage(page, name, shotPrefix) {
     await dragOverLinks(page, name);
     await menuAfterScroll(page, name);
     await copyOfCutCopyright(page, name);
-    await cellCommitKeepsScroll(page, name);
   }
+  await cellCommitKeepsScroll(page, name);
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
 
