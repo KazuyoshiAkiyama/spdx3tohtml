@@ -164,9 +164,32 @@ async function interactions(page, name) {
     fail('no legal target got a ring while a connection was pending');
     return;
   }
-  await page.mouse.down();
-  await page.mouse.up();
-  await settle(page);
+  const focusNow = () => page.evaluate(() => {
+    const node = document.activeElement;
+    return !node || node === document.body ? null : [node.tagName.toLowerCase(), node.id, node.dataset.role].filter(Boolean).join(' ');
+  });
+  const drop = async () => {
+    await page.mouse.down();
+    await page.mouse.up();
+    await settle(page);
+  };
+  const before = await focusNow();
+  await drop();
+  const closed = [];
+  for (const close of ['Escape', 'connect-cancel']) {
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await page.locator('[data-role="connect-cancel"]').press('Enter');
+    await settle(page);
+    const after = await focusNow();
+    closed.push(after);
+    if ((await page.locator('[data-role="connect-chooser"]').count()) !== 0) fail(`${close} leaves the connect chooser open`);
+    if (after === null) fail(`the connect chooser closes by ${close} and loses the focus`);
+    await page.click('[data-role="connect-handle"]');
+    await page.mouse.move(target.x, target.y);
+    await settle(page);
+    await drop();
+  }
+  console.log(name, 'connect chooser focus:', JSON.stringify({ before, closed }));
   const offeredTypes = await page.locator('[data-role="connect-type"]').count();
   if (offeredTypes < 2) fail(`the chooser offered ${offeredTypes} relationship types`);
   await page.locator('[data-role="connect-type"]').first().click();
@@ -203,6 +226,137 @@ async function interactions(page, name) {
   await page.keyboard.press('Enter');
   await settle(page);
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
+}
+
+async function focusReturn(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const accept = (dialog) => void dialog.accept();
+  page.on('dialog', accept);
+  const press = async (selector, key) => {
+    await page.locator(selector).press(key);
+    await settle(page);
+  };
+  const what = () => page.evaluate(() => {
+    const node = document.activeElement;
+    return !node || node === document.body ? 'nothing' : [node.tagName.toLowerCase(), node.dataset.role, node.dataset.key ?? node.dataset.type, node.className].filter(Boolean).join(' ');
+  });
+  const back = async (selector, when) => {
+    if (!(await page.evaluate((wanted) => document.activeElement?.matches(wanted) === true, selector))) fail(`after ${when}, the focus is on ${await what()} and not on ${selector}`);
+  };
+  const open = async (selector) => (await page.locator(`${selector}[open]`).count()) === 1;
+  const facts = [];
+
+  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const opener = '[data-role="open-element"]';
+  for (const close of ['Escape', 'button']) {
+    await press(opener, 'Enter');
+    if ((await page.locator('dialog[open] [data-role="create-element"]').count()) !== 1) fail('Enter on Other type opens no element dialog');
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await page.locator('dialog[open] button').first().press('Enter');
+    await settle(page);
+    await back(opener, `the element dialog closes by ${close}`);
+  }
+
+  await page.click('[data-role="page-table"]');
+  await settle(page);
+  const grid = '.tabulator-tableholder';
+  await page.click('[data-role="mode-view"]');
+  await page.focus(grid);
+  await page.keyboard.press('ArrowDown');
+  for (const close of ['Escape', 'notice-close']) {
+    await press(grid, 'F2');
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await press('[data-role="notice-close"]', 'Enter');
+    await settle(page);
+    await back(grid, `the view notice closes by ${close}`);
+  }
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+
+  const field = () => page.evaluate(() => document.getElementById(document.querySelector('.tabulator-tableholder').getAttribute('aria-activedescendant'))?.getAttribute('tabulator-field'));
+  for (let step = 0; step < 12 && (await field()) !== 'c-version'; step += 1) await press(grid, 'ArrowRight');
+  for (const close of ['Escape', 'paste-cancel']) {
+    await page.focus(grid);
+    await press(grid, 'Shift+F10');
+    if ((await page.locator('[data-role="menu-paste-cell"]').count()) === 0) {
+      fail('the menu of a cell in Edit offers no Paste');
+      break;
+    }
+    await press('[data-role="menu-paste-cell"]', 'Enter');
+    if (!(await open('dialog[data-role="paste-dialog"]'))) {
+      facts.push(['paste', 'the clipboard was read, so no dialog']);
+      break;
+    }
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await press('[data-role="paste-cancel"]', 'Enter');
+    await settle(page);
+    await back(grid, `the paste dialog closes by ${close}`);
+  }
+
+  const graph = await page.evaluate(() => JSON.parse(document.querySelector('#spdx-data').textContent)['@graph']);
+  const creator = graph.find((obj) => obj.type === 'CreationInfo')?.createdBy?.[0];
+  const creatorName = graph.find((obj) => obj.spdxId === creator)?.name;
+  const rowNamed = async (wanted) => {
+    await page.fill('input[data-role="search"]', wanted);
+    await settle(page);
+    for (const tab of await page.locator('[data-role="tab"][data-tab]').evaluateAll((tabs) => tabs.map((tab) => tab.dataset.tab))) {
+      await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+      await settle(page);
+      const row = page.locator('.tabulator-row').filter({ has: page.locator('[tabulator-field="c-name"]', { hasText: new RegExp(`^${wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
+      if ((await row.count()) > 0) return row.first();
+    }
+    return null;
+  };
+  const row = creatorName ? await rowNamed(creatorName) : null;
+  if (!row) fail(`no row shows the creator ${creatorName ?? creator}`);
+  else {
+    const selected = '.tabulator-row[aria-selected="true"]';
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    for (const close of ['Escape', 'cascade-cancel']) {
+      await press(selected, 'Delete');
+      if (!(await open('dialog[data-role="cascade-dialog"]'))) {
+        fail(`Delete on ${creatorName}, whom a CreationInfo names, opens no cascade dialog`);
+        break;
+      }
+      if (close === 'Escape') await page.keyboard.press('Escape');
+      else await press('[data-role="cascade-cancel"]', 'Enter');
+      await settle(page);
+      await back(selected, `the cascade dialog closes by ${close}`);
+    }
+    await press(selected, 'Delete');
+    await press('[data-role="cascade-keep"]', 'Enter');
+    facts.push(['deleted by keyboard', creatorName, await what()]);
+    if ((await row.count()) !== 0) fail(`Delete, then Delete only this, left ${creatorName} in the table`);
+    if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('the delete by keyboard loses the focus');
+    await page.keyboard.press('Control+z');
+    await settle(page);
+  }
+
+  const collection = graph.find((obj) => obj.element?.length > 1 && obj.rootElement?.length === 1);
+  const rootName = graph.find((obj) => obj.spdxId === collection?.rootElement[0])?.name;
+  const root = rootName ? await rowNamed(rootName) : null;
+  if (root) {
+    await root.focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    await page.keyboard.press('Delete');
+    await settle(page);
+    if (await open('dialog[data-role="cascade-dialog"]')) await press('[data-role="cascade-all"]', 'Enter');
+    if (!(await open('dialog[data-role="root-dialog"]'))) fail(`the delete of the root ${rootName} opens no root dialog`);
+    else {
+      await page.keyboard.press('Escape');
+      await settle(page);
+      facts.push(['root dialog closed', await what()]);
+      if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('the root dialog closes without giving the focus back');
+    }
+  } else if (rootName) fail(`no row shows the root ${rootName}`);
+  else facts.push(['root dialog', 'no collection lists elements to choose from']);
+  page.off('dialog', accept);
+  console.log(name, 'focus return:', JSON.stringify(facts));
 }
 
 const MIN_STAGE_SHARE = 40;
@@ -1648,6 +1802,11 @@ for (const view of [
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
   await propertyCard(page, view.name, shotPrefix);
+  if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
+    await page.reload();
+    await settle(page);
+    await focusReturn(page, view.name);
+  }
   if (mode === 'interact' && view.name === 'desktop') {
     await page.reload();
     await settle(page);
