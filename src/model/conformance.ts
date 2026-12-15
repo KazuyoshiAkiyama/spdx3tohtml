@@ -137,12 +137,15 @@ function inlineElements(top: JsonObject): { holder: string; element: JsonObject 
   return found;
 }
 
-export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
-  const run = conforming(doc, Infinity);
+export function drain<R>(run: Generator<unknown, R>): R {
   for (;;) {
     const step = run.next();
     if (step.done) return step.value;
   }
+}
+
+export function checkModelConformance(doc: SpdxDocument): ModelIssue[] {
+  return drain(conforming(doc, Infinity));
 }
 
 export function* conforming(doc: SpdxDocument, chunk: number): Generator<number, ModelIssue[]> {

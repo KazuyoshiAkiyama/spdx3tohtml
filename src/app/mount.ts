@@ -97,7 +97,6 @@ type Validation =
   | ({ kind: 'done'; root: SpdxDocument['root'] } & Findings)
   | { kind: 'failed'; root: SpdxDocument['root'] };
 
-
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
 
