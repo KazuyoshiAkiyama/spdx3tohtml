@@ -45,6 +45,61 @@ describe('depth level of detail', () => {
     });
   });
 
+  it('gives every node of a graph with many separate parts the depth and parent of a level-by-level walk', () => {
+    const walk = (elements: GraphElements): { depth: Map<string, number>; parent: Map<string, string> } => {
+      const ids = elements.nodes.map((entry) => entry.data.id);
+      const links = (directed: boolean): Map<string, string[]> => {
+        const map = new Map(ids.map((id) => [id, [] as string[]]));
+        for (const { data } of elements.edges) {
+          if (data.source === data.target) continue;
+          map.get(data.source)?.push(data.target);
+          if (!directed) map.get(data.target)?.push(data.source);
+        }
+        return map;
+      };
+      const depth = new Map<string, number>();
+      const parent = new Map<string, string>();
+      const levels: string[][] = [];
+      const reach = (id: string, level: number, from?: string): void => {
+        depth.set(id, level);
+        if (from !== undefined) parent.set(id, from);
+        (levels[level] ??= []).push(id);
+      };
+      const all = (map: Map<string, string[]>, start: number): void => {
+        for (let level = start; level < levels.length; level += 1) {
+          for (const id of levels[level] ?? []) for (const next of map.get(id) ?? []) if (!depth.has(next)) reach(next, level + 1, id);
+        }
+      };
+      const targets = new Set(elements.edges.filter(({ data }) => data.source !== data.target).map(({ data }) => data.target));
+      const documents = elements.nodes.filter((entry) => entry.data.order === 0);
+      for (const root of documents.length > 0 ? documents : elements.nodes.filter((entry) => !targets.has(entry.data.id))) reach(root.data.id, 0);
+      all(links(true), 0);
+      all(links(false), 0);
+      for (const id of ids) {
+        if (depth.has(id)) continue;
+        reach(id, 1);
+        all(links(false), 1);
+      }
+      return { depth, parent };
+    };
+    let seed = 7;
+    const random = (below: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % below;
+    };
+    for (let round = 0; round < 40; round += 1) {
+      const count = 5 + random(60);
+      const nodes = Array.from({ length: count }, (_, index) => node(`n${index}`, index, round % 3 === 0 && index === 0 ? { order: 0 } : {}));
+      const edges = Array.from({ length: random(count) }, () => edge(`n${random(count)}`, `n${random(count)}`));
+      const unique = [...new Map(edges.map((entry) => [entry.data.id, entry])).values()];
+      const graph = { nodes, edges: unique };
+      const info = depthOf(graph);
+      const expected = walk(graph);
+      assert.deepEqual(new Map([...info.depth].sort()), new Map([...expected.depth].sort()), `round ${round}`);
+      assert.deepEqual(new Map([...info.parent].sort()), new Map([...expected.parent].sort()), `round ${round}`);
+    }
+  });
+
   it('makes one more depth eligible for a label at each halving of the camera ratio', () => {
     assert.equal(labelDepth(2, 1), 2);
     assert.equal(labelDepth(2, 2), 2);

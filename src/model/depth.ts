@@ -31,25 +31,29 @@ export function depthOf(elements: GraphElements): DepthInfo {
     if (from !== undefined) parent.set(id, from);
     (levels[level] ??= []).push(id);
   };
-  const spread = (links: ReadonlyMap<string, string[]>, start: number): void => {
-    for (let level = start; level < levels.length; level += 1) {
-      for (const id of levels[level] ?? []) {
+  const spread = (links: ReadonlyMap<string, string[]>, done: number[]): void => {
+    for (let level = 0; level < levels.length; level += 1) {
+      const ids = levels[level] ?? [];
+      for (let at = done[level] ?? 0; at < ids.length; at += 1) {
+        const id = ids[at] ?? '';
         for (const next of links.get(id) ?? []) {
           if (!depth.has(next)) reach(next, level + 1, id);
         }
       }
+      done[level] = ids.length;
     }
   };
 
   const documents = elements.nodes.filter((node) => node.data.order === 0);
   const roots = documents.length > 0 ? documents : elements.nodes.filter((node) => !hasIncoming.has(node.data.id));
   for (const root of roots) reach(root.data.id, 0);
-  spread(out, 0);
-  spread(both, 0);
+  spread(out, []);
+  const spreadBoth: number[] = [];
+  spread(both, spreadBoth);
   for (const node of elements.nodes) {
     if (depth.has(node.data.id)) continue;
     reach(node.data.id, 1);
-    spread(both, 1);
+    spread(both, spreadBoth);
   }
 
   let max = 0;
