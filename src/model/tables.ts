@@ -236,13 +236,21 @@ function first(index: DocumentIndex, id: string): number | undefined {
   return index.byId.get(id)?.[0];
 }
 
+function addTo<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
+  const set = map.get(key);
+  if (set) set.add(value);
+  else map.set(key, new Set([value]));
+}
+
+const listed = <K, V>(map: ReadonlyMap<K, ReadonlySet<V>>): Map<K, V[]> => new Map([...map].map(([key, set]) => [key, [...set]]));
+
 function resolved(index: DocumentIndex, ids: readonly string[]): number[] {
-  const found: number[] = [];
+  const found = new Set<number>();
   for (const id of ids) {
     const at = first(index, id);
-    if (at !== undefined && !found.includes(at)) found.push(at);
+    if (at !== undefined) found.add(at);
   }
-  return found;
+  return [...found];
 }
 
 function deriveFacts(index: DocumentIndex): TableFacts {
@@ -257,10 +265,11 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     if (tab !== 'relationships') counts[tab] += 1;
   });
 
-  const containsOut = new Map<number, number[]>();
-  const dependencies = new Map<number, number[]>();
-  const declared = new Map<number, string[]>();
-  const concluded = new Map<number, string[]>();
+  // Sets, not arrays: one relationship on a large document has tens of thousands of targets.
+  const containsOut = new Map<number, Set<number>>();
+  const dependencies = new Map<number, Set<number>>();
+  const declared = new Map<number, Set<string>>();
+  const concluded = new Map<number, Set<string>>();
   const users = new Map<number, Set<string>>();
   for (const at of index.relationships) {
     const obj = graph[at];
@@ -277,10 +286,10 @@ function deriveFacts(index: DocumentIndex): TableFacts {
       users.set(target, set);
     }
     for (const source of sources) {
-      if (type === 'contains') for (const target of targets) pushTo(containsOut, source, target);
-      if (type === 'dependsOn') for (const target of targets) pushTo(dependencies, source, target);
-      if (type === 'hasDeclaredLicense') for (const id of ends.to) pushTo(declared, source, id);
-      if (type === 'hasConcludedLicense') for (const id of ends.to) pushTo(concluded, source, id);
+      if (type === 'contains') for (const target of targets) addTo(containsOut, source, target);
+      if (type === 'dependsOn') for (const target of targets) addTo(dependencies, source, target);
+      if (type === 'hasDeclaredLicense') for (const id of ends.to) addTo(declared, source, id);
+      if (type === 'hasConcludedLicense') for (const id of ends.to) addTo(concluded, source, id);
     }
   }
 
@@ -305,8 +314,8 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     const seen = new Set<number>([start]);
     const queue = [...(containsOut.get(start) ?? [])];
     const found: number[] = [];
-    while (queue.length > 0) {
-      const at = queue.shift();
+    for (let next = 0; next < queue.length; next += 1) {
+      const at = queue[next];
       if (at === undefined || seen.has(at)) continue;
       seen.add(at);
       found.push(at);
@@ -346,7 +355,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
   });
   for (const own of contents.values()) own.sort((left, right) => left - right);
 
-  return { tabOf, counts, document: documentAt, contents, owners, dependencies, declared, concluded, licenseUsers };
+  return { tabOf, counts, document: documentAt, contents, owners, dependencies: listed(dependencies), declared: listed(declared), concluded: listed(concluded), licenseUsers };
 }
 
 const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'licenses']);

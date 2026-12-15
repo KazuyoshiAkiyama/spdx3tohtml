@@ -125,6 +125,19 @@ describe('package rollups', () => {
     assert.equal(cellText(rowOf(packages, 'library').cells.files), '2');
   });
 
+  it('lists a repeated target once, in the order it was first named', () => {
+    const repeated = documentOf([
+      ...NESTED,
+      rel('urn:r9', 'urn:fw', 'contains', ['urn:lib', 'urn:fw-file', 'urn:lib']),
+      rel('urn:r10', 'urn:fw', 'dependsOn', ['urn:model', 'urn:lib', 'urn:model']),
+      rel('urn:r11', 'urn:fw', 'hasDeclaredLicense', ['urn:custom', 'urn:mit']),
+    ]);
+    const again = tableFacts(repeated);
+    assert.deepEqual(names(repeated, again.contents.get(at(repeated, 'urn:fw')) ?? []), ['library', 'boot.bin']);
+    assert.deepEqual(names(repeated, again.dependencies.get(at(repeated, 'urn:fw')) ?? []), ['library', 'model']);
+    assert.deepEqual(again.declared.get(at(repeated, 'urn:fw')), ['urn:mit', 'urn:custom']);
+  });
+
   it('rolls the notice up from the package and its own contents and leaves out NONE and NOASSERTION', () => {
     const notice = rowOf(packages, 'firmware').cells.notice;
     assert.deepEqual(notice, { kind: 'overflow', first: 'Copyright firmware', values: ['Copyright firmware', 'Thanks to the library authors', 'Copyright boot'] });
