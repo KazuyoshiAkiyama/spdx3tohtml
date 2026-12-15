@@ -382,8 +382,9 @@ export function mount(options: MountOptions): Mounted {
   function validate(): void {
     const held = state.doc;
     const run = checking(held, VALIDATION_CHUNK);
-    validation = { kind: 'pending', root: held.root };
-    const superseded = (): boolean => validation?.root !== held.root;
+    const pending: Validation = { kind: 'pending', root: held.root };
+    validation = pending;
+    const superseded = (): boolean => validation !== pending;
     const advance = (first: boolean): void => {
       if (superseded()) return;
       const until = performance.now() + VALIDATION_SLICE_MS;
