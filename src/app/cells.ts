@@ -115,7 +115,8 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       const mark = owner.createElement('span');
       mark.className = 'change-mark';
       mark.dataset['change'] = cell.change;
-      mark.textContent = text(actions.lang, CHANGE_LABEL[cell.change]);
+      const label = text(actions.lang, CHANGE_LABEL[cell.change]);
+      mark.textContent = cell.basis === null ? label : `${label}: ${text(actions.lang, BASIS_LABEL[cell.basis])}`;
       node.append(mark);
       const [first] = cell.details;
       if (first !== undefined) {
@@ -132,12 +133,6 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
           open.append(more);
         }
         node.append(open);
-      }
-      if (cell.basis !== null) {
-        const basis = owner.createElement('span');
-        basis.className = 'cell-muted change-basis';
-        basis.textContent = text(actions.lang, BASIS_LABEL[cell.basis]);
-        node.append(basis);
       }
       return node;
     }

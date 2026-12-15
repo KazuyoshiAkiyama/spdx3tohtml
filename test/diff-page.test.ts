@@ -32,7 +32,7 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
     return found;
   };
   const click = (target: string | Element): void => void (typeof target === 'string' ? find(target) : target).dispatchEvent(new owner.Event('click', { bubbles: true, cancelable: true }));
-  const names = (): string[] => all('tbody tr').map((row) => `${row.querySelector('td[data-column="name"]')?.textContent} ${row.querySelector('.change-mark')?.textContent ?? ''}`);
+  const names = (): string[] => all('tbody tr').map((row) => `${row.querySelector('td[data-column="name"]')?.textContent} ${row.querySelector('.change-mark')?.textContent?.split(':')[0] ?? ''}`);
   const row = (name: string): HTMLElement => {
     const found = all('tbody tr').find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
     assert.ok(found, name);
@@ -56,10 +56,12 @@ describe('the page of a diff', () => {
     assert.equal(page.find('[data-role="diff-base"]').textContent, 'Compared with before.spdx.json');
   });
 
-  it('names the basis that matched a row', () => {
-    const page = open();
-    const basis = (name: string): string | undefined => page.row(name).querySelector('.change-basis')?.textContent;
-    assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map(basis), ['matched by spdxId', 'matched by package URL', 'matched by name', undefined]);
+  it('names the basis that matched a row after its state and a colon', () => {
+    const mark = (page: ReturnType<typeof open>, name: string): string | undefined => page.row(name).querySelector('.change-mark')?.textContent ?? undefined;
+    const english = open();
+    assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map((name) => mark(english, name)), ['Changed: spdxId match', 'Changed: package URL match', 'Same: name match', 'Added']);
+    const japanese = open({ lang: 'ja' });
+    assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map((name) => mark(japanese, name)), ['変更あり: spdxId一致', '変更あり: package URL一致', '変更なし: 名前一致', '追加']);
   });
 
   it('keeps the rows of the chosen changes, and all rows again when none is chosen', () => {

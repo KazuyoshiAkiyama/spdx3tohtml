@@ -109,7 +109,7 @@ The command matches an element of the older document to one of the newer documen
 
 An element that has no name and no external identifier, such as an `Annotation`, matches by the same type, the same content, and the same relationships before rule 4 applies.
 
-The Change column names the rule that matched, for example `matched by package URL`. The root SBOM of one document always matches the root SBOM of the other. If several elements share a name, the version of a package, the other properties, and the relationships tell them apart, for example the `LICENSE` files of several packages. An element that stays ambiguous has no match, because a guess would show a false change.
+The Change column names the rule that matched after the state of the row, for example `Changed: package URL match`. The rules are named `spdxId match`, `package URL match`, `name match`, `content match`, and `root SBOM`. The root SBOM of one document always matches the root SBOM of the other. If several elements share a name, the version of a package, the other properties, and the relationships tell them apart, for example the `LICENSE` files of several packages. An element that stays ambiguous has no match, because a guess would show a false change.
 
 The name comes before the `spdxId` because some tools number the elements of each document, for example `#Package-1`. If such a tool adds a package, the numbers of the later packages shift. The rules also have limits. If an element gets a new name and a new element takes its old name, the page matches the old element with the new one that has this name. If several elements have the same type and name, for example two versions of one package, rule 1 still follows shifted numbers.
 
