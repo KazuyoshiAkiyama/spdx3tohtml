@@ -38,6 +38,23 @@ describe('the spdxId of a created object', () => {
     assert.match(last(createElement(doc, { type: 'software_File' })), new RegExp(`^urn:spdx:spdx3tohtml:${UUID}$`));
   });
 
+  for (const [label, document, root, expected] of [
+    ['uuid urns', 'urn:uuid:5f0c7f8e-1b1e-4f4e-9c55-6a0c6a8e1d11', 'urn:uuid:0b6c1c55-8f0a-4c1b-9b8e-2f9f6f2e7a10', `^urn:spdx:spdx3tohtml:${UUID}$`],
+    ['ids on two hosts', 'https://one.example/doc', 'https://two.example/pkg', `^urn:spdx:spdx3tohtml:${UUID}$`],
+    ['a urn with a fragment', 'urn:cdxgen:spdx:d867#SPDXRef-DOCUMENT', 'urn:cdxgen:spdx:d867#SPDXRef-pkg', `^urn:cdxgen:spdx:d867#spdx3tohtml-${UUID}$`],
+  ]) {
+    it(`gives a valid id for ${label}`, () => {
+      const doc = parseDocument(JSON.stringify({
+        '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+        '@graph': [
+          { type: 'SpdxDocument', spdxId: document, rootElement: [root] },
+          { type: 'software_Package', spdxId: root, name: 'root' },
+        ],
+      }));
+      assert.match(last(createElement(doc, { type: 'software_File' })), new RegExp(expected ?? ''));
+    });
+  }
+
   it('lies in the namespace of the document for a created relationship too', () => {
     const doc = rich();
     const id = last(createRelationship(doc, { from: rootOf(doc), to: [rootOf(doc)], relationshipType: 'other' }));
