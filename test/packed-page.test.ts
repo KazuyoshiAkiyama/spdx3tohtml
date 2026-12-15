@@ -3,15 +3,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
-import { escapeJsonForScript } from '../src/html/escape.ts';
 import { packText, unpackText } from '../src/html/packed.ts';
 import { DocumentError, parseDocument, serializeDocument } from '../src/model/document.ts';
-import { fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
@@ -22,7 +20,7 @@ const BLOCK = /<script type="application\/octet-stream" (id="(?:spdx-data|diff-b
 
 let cwd = '';
 before(() => {
-  cwd = mkdtempSync(join(tmpdir(), 'spdx3-compress-'));
+  cwd = mkdtempSync(join(tmpdir(), 'spdx3-packed-'));
   writeFileSync(join(cwd, 'rich.json'), RICH);
   writeFileSync(join(cwd, 'new.json'), AFTER);
   writeFileSync(join(cwd, 'old.json'), BEFORE);
@@ -41,33 +39,40 @@ async function convert(argv: string[]): Promise<string> {
   return out;
 }
 
-function asWrittenWithoutCompress(html: string): string {
-  return html.replace(BLOCK, (_, attributes: string, data: string) => `<script type="application/ld+json" ${attributes}>${escapeJsonForScript(gunzipSync(Buffer.from(data, 'base64')).toString())}</script>`);
-}
-
-describe('--compress', () => {
-  it('writes the document as gzip in base64, and the page is otherwise the one without the option', async () => {
-    const plain = await convert(['rich.json']);
-    const packed = await convert(['rich.json', '--compress']);
-    assert.equal([...packed.matchAll(BLOCK)].length, 1);
-    assert.ok(packed.length < plain.length);
-    assert.equal(asWrittenWithoutCompress(packed), plain);
+describe('the page', () => {
+  it('holds the document as gzip in base64', async () => {
+    const page = await convert(['rich.json']);
+    assert.deepEqual([...page.matchAll(BLOCK)].map((match) => match[1]), ['id="spdx-data"']);
+    assert.equal(embeddedJson(page), serializeDocument(parseDocument(RICH)));
   });
 
-  it('compresses the older document of --diff too', async () => {
-    const plain = await convert(['new.json', '--diff', 'old.json']);
-    const packed = await convert(['new.json', '--diff', 'old.json', '--compress']);
-    assert.deepEqual([...packed.matchAll(BLOCK)].map((match) => match[1]), ['id="spdx-data"', 'id="diff-base" data-name="old.json"']);
-    assert.equal(asWrittenWithoutCompress(packed), plain);
+  it('holds the older document of --diff as gzip in base64 too', async () => {
+    const page = await convert(['new.json', '--diff', 'old.json']);
+    assert.deepEqual([...page.matchAll(BLOCK)].map((match) => match[1]), ['id="spdx-data"', 'id="diff-base" data-name="old.json"']);
+    assert.deepEqual([embeddedJson(page), embeddedJson(page, 'diff-base')], [serializeDocument(parseDocument(AFTER)), serializeDocument(parseDocument(BEFORE))]);
   });
 
-  it('is off by default', async () => {
-    const data = parseHTML(await convert(['rich.json'])).document.querySelector('#spdx-data');
-    assert.deepEqual([data?.getAttribute('type'), data?.getAttribute('data-encoding')], ['application/ld+json', null]);
+  it('says on the page that a browser without DecompressionStream cannot open it', async () => {
+    const page = parseHTML(await convert(['rich.json'])).document;
+    const removed = Object.getOwnPropertyDescriptor(globalThis, 'DecompressionStream');
+    delete (globalThis as { DecompressionStream?: unknown }).DecompressionStream;
+    document.title = page.title;
+    document.body.innerHTML = page.body.innerHTML.replace(/<script id="app-script">[\s\S]*?<\/script>/, '');
+    // main.ts imports the graph, whose library reads WebGL constants when it loads.
+    Object.assign(globalThis, { WebGL2RenderingContext: {} });
+    try {
+      await import('../src/app/main.ts');
+      const app = document.getElementById('app');
+      const end = Date.now() + 5_000;
+      while (app?.textContent === '' && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.equal(app?.textContent, 'Cannot read the input: This browser cannot decompress the embedded data. Open the page in a newer browser');
+    } finally {
+      if (removed) Object.defineProperty(globalThis, 'DecompressionStream', removed);
+    }
   });
 });
 
-describe('the data of a compressed page', () => {
+describe('the data of a page', () => {
   it('reads back as the text that was packed', async () => {
     assert.equal(await unpackText('gzip+base64', await packText(RICH)), RICH);
   });
@@ -79,7 +84,7 @@ describe('the data of a compressed page', () => {
   });
 });
 
-describe('Save HTML on a compressed page', () => {
+describe('Save HTML', () => {
   function open(): { click(role: string): void; root: HTMLElement; picks: string[] } {
     const document = globalThis.document;
     document.body.replaceChildren();
@@ -89,7 +94,7 @@ describe('Save HTML on a compressed page', () => {
     mount({
       root,
       document: parseDocument(RICH),
-      parts: { title: 'rich', css: '', js: '', notices: noticesJson(), packed: true },
+      parts: { title: 'rich', css: '', js: '', notices: noticesJson() },
       searchDelay: 0,
       host: {
         location: { protocol: 'file:', pathname: '/work/rich.html', reload() {} },
@@ -136,7 +141,7 @@ describe('Save HTML on a compressed page', () => {
     return unpackText('gzip+base64', script?.textContent ?? '');
   }
 
-  it('writes a compressed page that holds the document that Save JSON-LD writes', async () => {
+  it('writes a page that holds the document that Save JSON-LD writes', async () => {
     const page = open();
     const [json, html] = await downloads(() => {
       page.click('save-json');
@@ -146,7 +151,7 @@ describe('Save HTML on a compressed page', () => {
     assert.equal(await documentOf(html ?? ''), json);
   });
 
-  it('writes a compressed page from Save as', async () => {
+  it('writes the page of Save as', async () => {
     const page = open();
     page.click('save-as');
     await until(() => page.picks.length > 0);

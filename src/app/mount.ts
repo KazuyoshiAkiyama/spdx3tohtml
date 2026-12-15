@@ -22,7 +22,7 @@ import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
-import { packText } from '../html/packed.ts';
+import { packText, type Packed } from '../html/packed.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
@@ -120,7 +120,6 @@ export interface PageParts {
   columns?: string;
   vex?: string;
   licenseTexts?: string;
-  packed?: boolean;
 }
 
 export interface MountOptions {
@@ -676,12 +675,12 @@ export function mount(options: MountOptions): Mounted {
     return { json: serializeDocument(stamp?.document ?? state.doc), stamp };
   }
 
-  function pageHtml(documentJson: string): string {
+  function pageHtml(packedDocument: Packed): string {
     return renderPage({
       title: options.parts.title,
       css: options.parts.css,
       js: options.parts.js,
-      documentJson,
+      packedDocument,
       notices: options.parts.notices,
       lang: state.lang,
       ...(options.parts.icon ? { icon: options.parts.icon } : {}),
@@ -690,7 +689,6 @@ export function mount(options: MountOptions): Mounted {
       ...(options.parts.columns === undefined ? {} : { columns: options.parts.columns }),
       ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
       ...(options.parts.licenseTexts === undefined ? {} : { licenseTexts: options.parts.licenseTexts }),
-      ...(options.parts.packed ? { packed: true } : {}),
     });
   }
 
@@ -705,7 +703,8 @@ export function mount(options: MountOptions): Mounted {
     const owner = options.root.ownerDocument;
     const held = state.doc;
     const { json, stamp } = written();
-    const html = pageHtml(options.parts.packed ? await packText(json) : json);
+    // The picker opens before the compression ends, while the click still counts as a user activation.
+    const page = packText(json).then(pageHtml);
     const current = locationFileName(host.location.pathname);
     const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), !sameDocument(options.document, held))}.html`;
     let saved = name;
@@ -714,13 +713,14 @@ export function mount(options: MountOptions): Mounted {
       try {
         const target = await host.pick(name);
         if (!target) return;
-        await target.write(html);
+        await target.write(await page);
         saved = target.name;
         picked = true;
       } catch {
-        download(owner, name, html, 'text/html');
+        download(owner, name, await page, 'text/html');
       }
-    } else download(owner, name, html, 'text/html');
+    } else download(owner, name, await page, 'text/html');
+    const html = await page;
     noteSaved(held, stamp);
     const same = picked && saved === current;
     savedDialog?.ask(same ? 'same' : 'other', saved, () => {
@@ -1704,11 +1704,6 @@ export function mount(options: MountOptions): Mounted {
       const held = state.doc;
       const { json, stamp } = written();
       const name = `${fileStem(options.parts.title)}.html`;
-      if (!options.parts.packed) {
-        download(doc, name, pageHtml(json), 'text/html');
-        noteSaved(held, stamp);
-        return;
-      }
       void packText(json).then((data) => {
         download(doc, name, pageHtml(data), 'text/html');
         noteSaved(held, stamp);

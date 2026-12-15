@@ -8,7 +8,7 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { listedText, usedTexts } from '../src/model/license-texts.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
-import { licenseTexts, noticesJson } from './fixture.ts';
+import { embeddedJson, licenseTexts, noticesJson, packed } from './fixture.ts';
 
 const LIST = licenseTexts();
 const MIT = LIST.texts['MIT'] ?? '';
@@ -140,6 +140,7 @@ describe('the details of a license', () => {
       proto.click = () => undefined;
       try {
         click(root.querySelector(`header button[data-role="${button}"]`));
+        await packed();
       } finally {
         URL.createObjectURL = create;
         proto.click = original;
@@ -188,7 +189,7 @@ describe('the details of a license', () => {
     assert.equal(await save('save-json'), `${JSON.stringify(JSON.parse(doc), null, 2)}\n`);
     const html = await save('save-html');
     assert.match(html, /<script type="application\/json" id="license-texts">/);
-    const data = /<script type="application\/ld\+json" id="spdx-data">(.*?)<\/script>/s.exec(html)?.[1] ?? '';
+    const data = embeddedJson(html);
     assert.equal(data.includes('Permission is hereby granted'), false);
   });
 });

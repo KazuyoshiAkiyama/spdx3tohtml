@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument, serializeDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { noticesJson } from './fixture.ts';
+import { embeddedJson, noticesJson, packed } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -120,7 +120,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
       return found;
     },
     settle: async () => {
-      for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+      await packed();
     },
   };
 }
@@ -130,9 +130,7 @@ function choose(page: Opened, name: string): void {
 }
 
 function embedded(html: string | undefined): string {
-  const found = /<script [^>]*id="spdx-data"[^>]*>([\s\S]*?)<\/script>/.exec(html ?? '');
-  assert.ok(found?.[1]);
-  return found[1];
+  return embeddedJson(html ?? '');
 }
 
 describe('a view-only page', () => {
@@ -276,6 +274,7 @@ describe('a view-only page', () => {
     try {
       page.click('header button[data-role="save-json"]');
       page.click('header button[data-role="save-html"]');
+      await packed();
     } finally {
       URL.createObjectURL = create;
       proto.click = click;

@@ -80,6 +80,12 @@ function trackPending() {
   window.addEventListener('wheel', () => { window.smoke.wheels += 1; }, { capture: true, passive: true });
 }
 
+// The document of #spdx-data, which the page holds as gzip in base64.
+const embeddedDocument = (page) => page.evaluate(async () => {
+  const bytes = Uint8Array.from(atob(document.querySelector('#spdx-data').textContent), (char) => char.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+});
+
 async function settle(page) {
   await page.evaluate((limit) => window.smoke.settled(limit), DEADLINE);
 }
@@ -116,7 +122,7 @@ async function interactions(page, name) {
   await page.click('[data-role="bulk"]');
   await settle(page);
   const offered = await page.locator('[data-role="bulk-target"] option').count();
-  const total = await page.evaluate(() => JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'].length);
+  const total = (await embeddedDocument(page))['@graph'].length;
   if (offered >= total) fail(`the box selected nothing: ${offered} targets offered for ${total} objects`);
   await page.click('[data-role="bulk-apply"]');
   await settle(page);
@@ -889,16 +895,16 @@ async function tablePage(page, name, shotPrefix) {
   await toolbar(page, name, ['menu', 'page-table', 'page-graph', 'mode-view', 'mode-edit', 'undo', 'redo', 'save-json', 'save-html']);
   await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
 
-  const tableFacts = await page.evaluate(() => {
+  const payload = JSON.stringify(await embeddedDocument(page));
+  const tableFacts = await page.evaluate((payload) => {
     const text = document.querySelector('.tabulator')?.textContent ?? '';
-    const payload = document.querySelector('#spdx-data')?.textContent ?? '';
     return {
       rows: document.querySelectorAll('.tabulator-row').length,
       images: document.querySelectorAll('img:not(header h1 > img[data-role="app-icon"][src^="data:"])').length,
       evilInData: payload.includes('evil.example'),
       evilAsText: text.includes('<img src="https://evil.example/x">'),
     };
-  });
+  }, payload);
   console.log(name, 'table:', JSON.stringify(tableFacts));
   if (tableFacts.rows < 1) fail('the Packages tab has no rows');
   if (tableFacts.images !== 0) fail('the page built an img');
@@ -1005,8 +1011,8 @@ async function tablePage(page, name, shotPrefix) {
     page: document.querySelector('.shell')?.getAttribute('data-page'),
     chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
     counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
-    total: JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'].length,
   }));
+  jump.total = (await embeddedDocument(page))['@graph'].length;
   console.log(name, 'graph jump:', JSON.stringify(jump));
   if (jump.page !== 'graph') fail('the package name did not open the graph page');
   if (!jump.chip || !jump.chip.includes(picked ?? '\u0000')) fail(`the graph is not scoped to ${picked}: ${jump.chip}`);
@@ -1178,14 +1184,12 @@ async function jump(page, name, shotPrefix) {
     await page.click('[data-role="menu-validation"]');
     await settle(page);
   };
-  const targets = await page.evaluate(() => {
-    const graph = JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'];
-    const nameless = (type) => graph.findIndex((item) => item.type === type && item.name === undefined);
-    return [
-      { list: 'schema-issues', starts: `/@graph/${nameless('software_Package')} `, index: nameless('software_Package') },
-      { list: 'model-issues', starts: `software_File ${graph[nameless('software_File')].spdxId}:`, index: nameless('software_File') },
-    ];
-  });
+  const graph = (await embeddedDocument(page))['@graph'];
+  const nameless = (type) => graph.findIndex((item) => item.type === type && item.name === undefined);
+  const targets = [
+    { list: 'schema-issues', starts: `/@graph/${nameless('software_Package')} `, index: nameless('software_Package') },
+    { list: 'model-issues', starts: `software_File ${graph[nameless('software_File')].spdxId}:`, index: nameless('software_File') },
+  ].map((target) => ({ ...target, id: graph[target.index].spdxId }));
   const follow = async ({ list, starts }) => {
     const at = await page.locator(`[data-role="${list}"] button`).evaluateAll((all, text) => all.findIndex((item) => item.textContent.startsWith(text)), starts);
     if (at < 0) throw new Error(`no row of ${list} starts with ${starts}`);
@@ -1198,8 +1202,7 @@ async function jump(page, name, shotPrefix) {
     for (const target of targets) {
       await openList();
       await follow(target);
-      const facts = await page.evaluate((index) => {
-        const id = JSON.parse(document.querySelector('#spdx-data').textContent)['@graph'][index].spdxId;
+      const facts = await page.evaluate((id) => {
         const row = document.querySelector('.tabulator-row[aria-selected="true"]');
         if (!row) return { row: false };
         const box = row.getBoundingClientRect();
@@ -1208,7 +1211,7 @@ async function jump(page, name, shotPrefix) {
           right: row.querySelector('[tabulator-field="c-id"] .tail-first')?.title === id,
           seen: row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2)),
         };
-      }, target.index);
+      }, target.id);
       console.log(name, `jump on the table (${target.list}):`, JSON.stringify(facts));
       if (!facts.row || !facts.right) fail(`a row of ${target.list} did not select the row of its element`);
       else if (!facts.seen) fail(`a row of ${target.list} left the row of its element outside the viewport`);

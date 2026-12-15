@@ -5,7 +5,7 @@ import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { VexStatement } from '../src/model/vex.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture, noticesJson, packed } from './fixture.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -77,6 +77,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     proto.click = () => undefined;
     try {
       for (const button of buttons) fire(find(`header button[data-role="${button}"]`), 'click');
+      await packed();
     } finally {
       URL.createObjectURL = create;
       proto.click = original;

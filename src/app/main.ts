@@ -21,21 +21,16 @@ const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
-async function embedded(script: HTMLElement | null): Promise<string> {
-  const content = script?.textContent ?? '';
-  const encoding = script?.dataset['encoding'];
-  return encoding === undefined ? content : unpackText(encoding, content);
-}
+const embedded = (script: HTMLElement | null): Promise<string> => unpackText(script?.dataset['encoding'] ?? 'none', script?.textContent ?? '');
 
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
   try {
-    const packed = dataScript?.dataset['encoding'] !== undefined;
     const [data, oldData] = await Promise.all([embedded(dataScript), old ? embedded(old) : null]);
     mount({
       root,
       document: parseDocument(data),
-      parts: { title: document.title, css, js, notices, ...(packed ? { packed } : {}), ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
+      parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),

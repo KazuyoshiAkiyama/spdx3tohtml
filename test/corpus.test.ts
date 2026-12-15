@@ -9,7 +9,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
-import { noticesJson, repoPath } from './fixture.ts';
+import { embeddedJson, noticesJson, repoPath } from './fixture.ts';
 import { SAMPLES, SOURCES, isFetched, isValid, presentOrSkip, sampleText, type Sample, type Source } from './corpus.ts';
 import { assertSameMeaning } from './meaning.ts';
 
@@ -110,9 +110,7 @@ describe('the documents of the corpus', () => {
       const run = generate(sample, index);
       assert.equal(run.code, 0, run.stderr);
       assert.doesNotMatch(run.stderr, /cannot be carried exactly|invalid UTF-8/);
-      const found = /<script [^>]*id="spdx-data"[^>]*>([\s\S]*?)<\/script>/.exec(readFileSync(run.out, 'utf8'));
-      assert.ok(found?.[1]);
-      text = found[1];
+      text = embeddedJson(readFileSync(run.out, 'utf8'));
       generated.set(sample.file, text);
     }
     return text;

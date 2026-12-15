@@ -1,7 +1,7 @@
 // Measures the command and the page on documents, and prints one TSV row for each number.
 // Usage: node scripts/measure.mjs [--runs <n>] [--record <file.tsv>] [--diff <old.json>] [--option <arg>]... <document.json> [more documents]
 // With --diff, the command gets the old document too, and the page is the page of a diff.
-// Each --option passes its argument to the command (--option --compress), and the document column records it.
+// Each --option passes its argument to the command (--option --lang --option ja), and the document column records it.
 // Each run starts a new process and a new browser, so nothing is warm except the disk cache.
 //   command    from the start of the process to its exit, with the read, the write to disk and the start of Node
 //   rss        the largest resident memory of that process

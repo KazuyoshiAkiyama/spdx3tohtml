@@ -30,7 +30,6 @@ export type ParsedCli =
     config: string | null;
     vex: string[];
     diff: string | null;
-    compress: boolean;
     serve: boolean;
     port: number;
   };
@@ -50,7 +49,6 @@ export function parseCli(argv: string[]): ParsedCli {
       config?: string;
       vex?: string[];
       diff?: string;
-      compress: boolean;
       'print-default-config': boolean;
       serve: boolean;
       port: string;
@@ -76,7 +74,6 @@ export function parseCli(argv: string[]): ParsedCli {
         config: { type: 'string' },
         vex: { type: 'string', multiple: true },
         diff: { type: 'string' },
-        compress: { type: 'boolean', default: false },
         'print-default-config': { type: 'boolean', default: false },
         serve: { type: 'boolean', default: false },
         port: { type: 'string', short: 'p', default: '4173' },
@@ -126,7 +123,6 @@ export function parseCli(argv: string[]): ParsedCli {
     config: parsed.values.config ?? null,
     vex: parsed.values.vex ?? [],
     diff: parsed.values.diff ?? null,
-    compress: parsed.values.compress,
     serve: parsed.values.serve,
     port,
   };

@@ -8,6 +8,7 @@ import { DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } f
 import { GRID_TABS, type TableLayout } from '../src/model/tables.ts';
 import { run } from '../src/cli/run.ts';
 import { renderPage } from '../src/html/page.ts';
+import type { Packed } from '../src/html/packed.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 
 const assets = { css: 'body{}', js: 'globalThis.X = 1;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
@@ -289,7 +290,7 @@ describe('--print-default-config', () => {
 
 describe('the page template', () => {
   it('is the same as before for a page without a column configuration', () => {
-    const html = renderPage({ title: 'T', css: 'c{}', js: 'j();', documentJson: '{"a":1}', notices: '{"n":1}' });
+    const html = renderPage({ title: 'T', css: 'c{}', js: 'j();', packedDocument: 'PACKED' as Packed, notices: '{"n":1}' });
     assert.equal(html, `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -301,7 +302,7 @@ describe('the page template', () => {
 </head>
 <body>
 <div id="app"></div>
-<script type="application/ld+json" id="spdx-data">{"a":1}</script>
+<script type="application/octet-stream" id="spdx-data" data-encoding="gzip+base64">PACKED</script>
 <script type="application/json" id="license-notices">{"n":1}</script>
 <script id="app-script">j();</script>
 </body>
@@ -310,7 +311,7 @@ describe('the page template', () => {
   });
 
   it('adds the column configuration between the notices and the script, escaped for a script', () => {
-    const html = renderPage({ title: 'T', css: '', js: 'j();', documentJson: '{}', notices: '{}', columns: '{"help":"</script>"}' });
+    const html = renderPage({ title: 'T', css: '', js: 'j();', packedDocument: '' as Packed, notices: '{}', columns: '{"help":"</script>"}' });
     assert.ok(html.includes('<script type="application/json" id="license-notices">{}</script>\n<script type="application/json" id="column-config">{"help":"\\u003c/script\\u003e"}</script>\n<script id="app-script">'));
   });
 });

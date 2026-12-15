@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { compileScript, parse } from '@vue/compiler-sfc';
 
 export async function load(url, context, nextLoad) {
+  if (url.startsWith('file:') && url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
   if (!url.startsWith('file:') || !url.split('?')[0].endsWith('.vue')) return nextLoad(url, context);
   const filename = fileURLToPath(url);
   const source = readFileSync(filename, 'utf8');

@@ -2,11 +2,13 @@ import { DocumentError } from '../model/document.ts';
 
 export const PACKED_ENCODING = 'gzip+base64';
 
-export async function packText(text: string): Promise<string> {
+export type Packed = string & { readonly encoding: typeof PACKED_ENCODING };
+
+export async function packText(text: string): Promise<Packed> {
   const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
   let binary = '';
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(binary);
+  return btoa(binary) as Packed;
 }
 
 export async function unpackText(encoding: string, data: string): Promise<string> {

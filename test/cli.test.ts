@@ -9,7 +9,7 @@ import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import packageJson from '../package.json' with { type: 'json' };
-import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
@@ -110,10 +110,7 @@ describe('run', () => {
     }, assets), 0);
     const html = await readFile(join(cwd, 'pkg.html'), 'utf8');
     assert.equal(html.includes('"</script>"'), false);
-    assert.match(html, /\\u003c\/script\\u003e/);
-    const data = html.match(/id="spdx-data">([\s\S]*?)<\/script>/);
-    assert.ok(data?.[1]);
-    const embedded = JSON.parse(data[1]) as { '@graph': { name: string }[] };
+    const embedded = JSON.parse(embeddedJson(html)) as { '@graph': { name: string }[] };
     assert.equal(embedded['@graph'][0]?.name, '</script>');
     assert.match(html, /<html lang="en">/);
     assert.match(html, /<title>Pkg &lt;1&gt;<\/title>/);
@@ -152,14 +149,17 @@ describe('run', () => {
       stdinIsTTY: false,
       signal: controller.signal,
     }, assets);
-    const url = await waitForUrl(io.out);
-    const ok = await fetch(url);
-    assert.equal(ok.status, 200);
-    assert.equal(ok.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY);
-    assert.match(await ok.text(), /urn:p/);
-    const missing = await fetch(new URL('/missing', url));
-    assert.equal(missing.status, 404);
-    controller.abort();
+    try {
+      const url = await waitForUrl(io.out);
+      const ok = await fetch(url);
+      assert.equal(ok.status, 200);
+      assert.equal(ok.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY);
+      assert.match(embeddedJson(await ok.text()), /urn:p/);
+      const missing = await fetch(new URL('/missing', url));
+      assert.equal(missing.status, 404);
+    } finally {
+      controller.abort();
+    }
     assert.equal(await pending, 0);
   });
 });
@@ -191,8 +191,7 @@ describe('language', () => {
       cwd,
       stdinIsTTY: false,
     }, assets), 0);
-    const data = (page: string) => page.match(/id="spdx-data">([\s\S]*?)<\/script>/)?.[1];
-    assert.equal(data(html), data(english.out()));
+    assert.equal(embeddedJson(html), embeddedJson(english.out()));
 
     const invalid = streams();
     assert.equal(await run(['--lang', 'fr'], {
@@ -276,7 +275,7 @@ describe('run exit codes', () => {
     await writeFile(join(cwd, 'doc.jsonld'), graphText);
     const result = await invoke(['doc.jsonld'], cwd);
     assert.equal(result.code, 0);
-    assert.match(await readFile(join(cwd, 'doc.html'), 'utf8'), /urn:p/);
+    assert.match(embeddedJson(await readFile(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
     await assert.rejects(stat(join(cwd, 'doc.jsonld.html')));
   });
 
@@ -472,7 +471,7 @@ describe('run warnings', () => {
     const bytes = Buffer.concat([Buffer.from('{"@graph":[{"name":"'), Buffer.from([0xc3, 0x28]), Buffer.from('"}]}')]);
     const result = await convert(bytes);
     assert.equal(result.code, 0);
-    assert.match(result.out, /\uFFFD\(/);
+    assert.match(embeddedJson(result.out), /\uFFFD\(/);
     assert.match(result.err, /^Warning: the input held invalid UTF-8/);
     assert.equal(result.err.trimEnd().split('\n').length, 1);
   });
@@ -484,7 +483,7 @@ describe('run warnings', () => {
     const code = await run(['bad.json'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: true }, assets);
     assert.equal(code, 0);
     assert.match(io.err(), /invalid UTF-8/);
-    assert.match(await readFile(join(cwd, 'bad.json'.replace('.json', '.html')), 'utf8'), /\uFFFD/);
+    assert.match(embeddedJson(await readFile(join(cwd, 'bad.json'.replace('.json', '.html')), 'utf8')), /\uFFFD/);
 
     const clean = await convert(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"@graph":[]}')]));
     assert.equal(clean.code, 0);
@@ -524,9 +523,7 @@ describe('built cli', () => {
     assert.equal(result.status, 0, result.stderr);
     const html = await readFile(output, 'utf8');
     assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
-    const data = html.match(/id="spdx-data">([\s\S]*?)<\/script>/);
-    assert.ok(data?.[1]);
-    const embedded = JSON.parse(data[1]) as { '@graph': unknown[]; '@context': string };
+    const embedded = JSON.parse(embeddedJson(html)) as { '@graph': unknown[]; '@context': string };
     const original = JSON.parse(await readFile(repoPath('fixtures', 'agl-base-files.spdx.json'), 'utf8')) as {
       '@graph': unknown[];
       '@context': string;

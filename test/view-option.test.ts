@@ -5,7 +5,7 @@ import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { shortcutsText } from '../src/app/i18n.ts';
 import { nextScreen, startScreen } from '../src/app/screen.ts';
-import { noticesJson } from './fixture.ts';
+import { noticesJson, packed } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -150,7 +150,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
       return found;
     },
     settle: async () => {
-      for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+      await packed();
     },
   };
 }

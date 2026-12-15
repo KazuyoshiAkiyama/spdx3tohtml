@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
-import { noticesJson } from './fixture.ts';
+import { embeddedJson, noticesJson, packed } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -90,15 +90,13 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     return event;
   };
   const settle = async (): Promise<void> => {
-    for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    await packed();
   };
   return { root, view, mounted, find, click, key, edit, unload, settle, dialog, picks, opened, reloads: () => reloads };
 }
 
 function embedded(html: string | null | undefined): { '@graph': Record<string, unknown>[] } {
-  const found = /<script [^>]*id="spdx-data"[^>]*>([\s\S]*?)<\/script>/.exec(html ?? '');
-  assert.ok(found);
-  return JSON.parse(found[1] ?? '');
+  return JSON.parse(embeddedJson(html ?? ''));
 }
 
 function downloads(owner: Document): { names: string[]; restore(): void } {
@@ -176,7 +174,7 @@ describe('saving an edited document', () => {
     assert.ok(embedded(picks.at(-1)?.written)['@graph'].some((obj) => obj['spdxId'] === 'urn:doc.edited'));
   });
 
-  it('restates an edited document in Save JSON-LD and Save HTML too, and leaves an unedited one as it was read', () => {
+  it('restates an edited document in Save JSON-LD and Save HTML too, and leaves an unedited one as it was read', async () => {
     const page = open('/work/report.html', 'file:');
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
@@ -190,6 +188,7 @@ describe('saving an edited document', () => {
       page.edit('2.0');
       page.click('header button[data-role="save-json"]');
       page.click('header button[data-role="save-html"]');
+      await packed();
       assert.equal(page.find('[data-role="save-notice"]').hidden, false);
     } finally {
       URL.createObjectURL = create;
@@ -239,7 +238,7 @@ describe('saving an edited document', () => {
 });
 
 describe('the name of a download', () => {
-  function namesFor(title: string): string[] {
+  async function namesFor(title: string): Promise<string[]> {
     const page = open('/work/report.html', 'file:', undefined, title);
     const create = URL.createObjectURL;
     URL.createObjectURL = (): string => 'blob:test';
@@ -247,6 +246,7 @@ describe('the name of a download', () => {
     try {
       page.click('header button[data-role="save-json"]');
       page.click('header button[data-role="save-html"]');
+      await packed();
       return seen.names.map((name) => decodeURIComponent(name));
     } finally {
       URL.createObjectURL = create;
@@ -254,29 +254,29 @@ describe('the name of a download', () => {
     }
   }
 
-  it('turns each run of disallowed characters in the title into one hyphen', () => {
-    assert.deepEqual(namesFor('My  Report: v1/2'), ['My-Report-v1-2.json', 'My-Report-v1-2.html']);
-    assert.deepEqual(namesFor('a.b_c-d'), ['a.b_c-d.json', 'a.b_c-d.html']);
-    assert.deepEqual(namesFor('レポート 2026'), ['レポート-2026.json', 'レポート-2026.html']);
+  it('turns each run of disallowed characters in the title into one hyphen', async () => {
+    assert.deepEqual(await namesFor('My  Report: v1/2'), ['My-Report-v1-2.json', 'My-Report-v1-2.html']);
+    assert.deepEqual(await namesFor('a.b_c-d'), ['a.b_c-d.json', 'a.b_c-d.html']);
+    assert.deepEqual(await namesFor('レポート 2026'), ['レポート-2026.json', 'レポート-2026.html']);
   });
 
-  it('strips a leading or trailing hyphen or dot', () => {
-    assert.deepEqual(namesFor('..-name-..'), ['name.json', 'name.html']);
-    assert.deepEqual(namesFor('  name  '), ['name.json', 'name.html']);
-    assert.deepEqual(namesFor('a. b'), ['a.-b.json', 'a.-b.html']);
+  it('strips a leading or trailing hyphen or dot', async () => {
+    assert.deepEqual(await namesFor('..-name-..'), ['name.json', 'name.html']);
+    assert.deepEqual(await namesFor('  name  '), ['name.json', 'name.html']);
+    assert.deepEqual(await namesFor('a. b'), ['a.-b.json', 'a.-b.html']);
   });
 
-  it('cuts the name to 80 characters', () => {
+  it('cuts the name to 80 characters', async () => {
     const stem = 'a'.repeat(80);
-    assert.deepEqual(namesFor('a'.repeat(100)), [`${stem}.json`, `${stem}.html`]);
+    assert.deepEqual(await namesFor('a'.repeat(100)), [`${stem}.json`, `${stem}.html`]);
     const exact = 'b'.repeat(80);
-    assert.deepEqual(namesFor(exact), [`${exact}.json`, `${exact}.html`]);
+    assert.deepEqual(await namesFor(exact), [`${exact}.json`, `${exact}.html`]);
   });
 
-  it('falls back to spdx3tohtml when nothing is left', () => {
-    assert.deepEqual(namesFor('***'), ['spdx3tohtml.json', 'spdx3tohtml.html']);
-    assert.deepEqual(namesFor(''), ['spdx3tohtml.json', 'spdx3tohtml.html']);
-    assert.deepEqual(namesFor('-.-'), ['spdx3tohtml.json', 'spdx3tohtml.html']);
+  it('falls back to spdx3tohtml when nothing is left', async () => {
+    assert.deepEqual(await namesFor('***'), ['spdx3tohtml.json', 'spdx3tohtml.html']);
+    assert.deepEqual(await namesFor(''), ['spdx3tohtml.json', 'spdx3tohtml.html']);
+    assert.deepEqual(await namesFor('-.-'), ['spdx3tohtml.json', 'spdx3tohtml.html']);
   });
 });
 
@@ -303,7 +303,7 @@ describe('Save as', () => {
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html']);
     assert.match(picks[0]?.written ?? '', /^<!doctype html>/i);
-    assert.match(picks[0]?.written ?? '', /"software_packageVersion": ?"1\.0"/);
+    assert.match(embeddedJson(picks[0]?.written ?? ''), /"software_packageVersion": ?"1\.0"/);
     dialog.close();
     edit('2.0');
     click('header button[data-role="save-as"]');
@@ -312,7 +312,7 @@ describe('Save as', () => {
     click('header button[data-role="save-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html', 'My report.edited.html', 'My report.edited.html']);
-    assert.match(picks[2]?.written ?? '', /"software_packageVersion": ?"2\.0"/);
+    assert.match(embeddedJson(picks[2]?.written ?? ''), /"software_packageVersion": ?"2\.0"/);
   });
 
   it('takes the next number from a file that is already an edited one, and the title where the location names no HTML file', async () => {
