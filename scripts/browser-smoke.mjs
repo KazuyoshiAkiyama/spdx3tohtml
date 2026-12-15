@@ -1166,7 +1166,21 @@ async function propertyCard(page, name, shotPrefix) {
     console.log(name, 'connect handle over the legend:', reached);
     if (!reached) fail('the legend covers the connect handle');
   }
+  if (name === 'iphone') await fieldSize(page, name, 'in the inspector in Edit');
   await page.click('[data-role="mode-view"]');
+}
+
+// iOS Safari zooms the page on focus of a field under 16px and keeps the zoom.
+async function fieldSize(page, name, where) {
+  const facts = await page.evaluate(() => {
+    const visible = [...document.querySelectorAll('input, textarea, select')].filter((field) => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
+    const small = visible.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16);
+    return { coarse: matchMedia('(pointer: coarse)').matches, visible: visible.length, small: small.map((field) => `${field.tagName.toLowerCase()}[${field.dataset.role ?? field.dataset.key ?? field.type}] ${getComputedStyle(field).fontSize}`) };
+  });
+  console.log(name, `field size, ${where}:`, JSON.stringify({ ...facts, small: facts.small.length }));
+  if (!facts.coarse) problems.push(`[${name}] the pointer is not coarse`);
+  if (facts.visible === 0) problems.push(`[${name}] no field is visible ${where}`);
+  for (const field of facts.small.slice(0, 5)) problems.push(`[${name}] ${where}, ${field} is under 16px, so iOS zooms on focus`);
 }
 
 // Both lists, on each view that the page has. The page must be made of
@@ -1580,7 +1594,7 @@ for (const view of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'iphone', width: 390, height: 844, isMobile: true },
 ]) {
-  const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true });
+  const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true, hasTouch: view.isMobile === true });
   page.setDefaultTimeout(DEADLINE);
   await page.addInitScript(trackPending);
   page.on('console', (msg) => {
@@ -1615,6 +1629,7 @@ for (const view of [
     await page.close();
     continue;
   }
+  if (view.name === 'iphone') await fieldSize(page, view.name, 'on the first page');
   await tablePage(page, view.name, shotPrefix);
   await settle(page);
   const hosts = await page.evaluate(() => {
