@@ -835,6 +835,42 @@ async function cellEdit(page, name, shotPrefix) {
   await page.click('[data-role="mode-view"]');
 }
 
+// A row flush with the bottom edge of the table once counted as hidden, and the commit scrolled the table to its start.
+async function cellCommitKeepsScroll(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const scroll = () => page.evaluate(() => { const holder = document.querySelector('.tabulator-tableholder'); return [holder.scrollLeft, holder.scrollTop]; });
+  for (const way of ['editor', 'menu']) {
+    const value = `https://smoke.example/${way}`;
+    const cell = page.locator('.tabulator-row').nth(6).locator('.tabulator-cell[tabulator-field="c-homePage"]');
+    await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
+    await settle(page);
+    const before = await scroll();
+    if (way === 'editor') {
+      await cell.dblclick();
+      await page.locator('input[data-role="cell-editor"]').fill(value);
+      await page.keyboard.press('Enter');
+    } else {
+      await cell.click({ button: 'right' });
+      await page.click('[data-role="menu-paste-cell"]');
+      await page.locator('[data-role="paste-field"]').fill(value);
+      await page.click('[data-role="paste-ok"]');
+    }
+    await settle(page);
+    const after = await scroll();
+    const shown = await cell.innerText();
+    console.log(name, `${way} commit into a cell at the bottom edge:`, JSON.stringify({ before, after, shown }));
+    if (before[0] === 0 || before[1] === 0) fail(`the table did not scroll before the ${way} commit`);
+    if (after[0] !== before[0] || after[1] !== before[1]) fail(`the ${way} commit into a cell moved the table from ${before} to ${after}`);
+    if (shown !== value) fail(`the ${way} commit left "${shown}" in the cell`);
+    await page.click('[data-role="undo"]');
+    await settle(page);
+  }
+  await page.click('[data-role="mode-view"]');
+}
+
 function parseTsv(text) {
   const lines = [];
   let line = [];
@@ -1131,6 +1167,7 @@ async function tablePage(page, name, shotPrefix) {
     await dragOverLinks(page, name);
     await menuAfterScroll(page, name);
     await copyOfCutCopyright(page, name);
+    await cellCommitKeepsScroll(page, name);
   }
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
