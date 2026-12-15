@@ -332,7 +332,7 @@ async function focusReturn(page, name) {
     await back(grid, `the paste dialog closes by ${close}`);
   }
 
-  const graph = await page.evaluate(() => JSON.parse(document.querySelector('#spdx-data').textContent)['@graph']);
+  const graph = (await embeddedDocument(page))['@graph'];
   const creator = graph.find((obj) => obj.type === 'CreationInfo')?.createdBy?.[0];
   const creatorName = graph.find((obj) => obj.spdxId === creator)?.name;
   const rowNamed = async (wanted) => {
