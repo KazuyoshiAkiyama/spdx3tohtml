@@ -8,7 +8,9 @@ import { renderSchemaFacts } from './schema-facts.mjs';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false, code: { source: true, esm: true } });
 const validate = ajv.compile(schemaJson);
-const code = standaloneCode(ajv, validate);
+// Ajv copies the errors so far with concat after each failed branch, and AnyClass tries 78 branches for each member: append in place instead.
+const CONCAT = /vErrors = vErrors === null \? (validate\d+)\.errors : vErrors\.concat\(\1\.errors\);/g;
+const code = standaloneCode(ajv, validate).replace(CONCAT, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}');
 writeFileSync(new URL('../src/model/validate-spdx.generated.js', import.meta.url), code);
 console.log('wrote src/model/validate-spdx.generated.js');
 writeFileSync(new URL('../src/model/schema-facts.generated.ts', import.meta.url), renderSchemaFacts(schemaJson));
