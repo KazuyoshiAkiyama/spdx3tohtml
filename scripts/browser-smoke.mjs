@@ -228,6 +228,38 @@ async function interactions(page, name) {
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
+async function phonePaste(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const wanted = '9.9.9-phone';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((value) => navigator.clipboard.writeText(value), wanted);
+  await page.click('[data-role="page-table"]');
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-version"]');
+  const before = await cell.innerText();
+  const box = await cell.boundingBox();
+  await cell.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: box.x + 4, clientY: box.y + 4 }] });
+  await settle(page);
+  await cell.dispatchEvent('touchend');
+  await settle(page);
+  const paste = page.locator('[data-role="menu-paste-cell"]');
+  if ((await paste.count()) !== 1) {
+    fail('a long press on a version cell in Edit offers no Paste');
+    await page.click('[data-role="mode-view"]');
+    return;
+  }
+  await paste.tap();
+  await settle(page);
+  const after = await cell.innerText();
+  console.log(name, 'long press and paste:', JSON.stringify({ before, after }));
+  if (after !== wanted) fail(`a paste from the menu of a long press left the cell at "${after}"`);
+  await page.click('[data-role="undo"]');
+  await page.click('[data-role="mode-view"]');
+  await settle(page);
+}
+
 async function focusReturn(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const accept = (dialog) => void dialog.accept();
@@ -1802,6 +1834,7 @@ for (const view of [
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
   await propertyCard(page, view.name, shotPrefix);
+  if (view.name === 'iphone' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await phonePaste(page, view.name);
   if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
     await page.reload();
     await settle(page);
