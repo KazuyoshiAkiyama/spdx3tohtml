@@ -203,6 +203,26 @@ describe('saving an edited document', () => {
     });
   });
 
+  it('opens the saved page with the edit, the language and no unsaved mark, and saves it again as the next edited identity', async () => {
+    const first = open('/work/report.html', 'file:', (name) => name);
+    first.click('button[data-lang="ja"]');
+    first.edit('2.0');
+    first.click('header button[data-role="save-as"]');
+    await first.settle();
+    const page = first.picks.at(-1)?.written ?? '';
+    assert.match(page, /<html lang="ja">/);
+    const second = open('/work/report.edited.html', 'file:', (name) => name, undefined, JSON.stringify(embedded(page)));
+    assert.equal(second.find('[data-role="unsaved"]').hidden, true);
+    assert.equal(byId(second.mounted.getDocument().root['@graph'] as Record<string, unknown>[], 'urn:p')?.['software_packageVersion'], '2.0');
+    second.edit('3.0');
+    second.click('header button[data-role="save-as"]');
+    await second.settle();
+    const graph = embedded(second.picks.at(-1)?.written)['@graph'];
+    assert.ok(byId(graph, 'urn:doc.edited-2'));
+    assert.equal(byId(graph, 'urn:doc.edited'), undefined);
+    assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '3.0');
+  });
+
   it('keeps the edit of a document that has no SpdxDocument', async () => {
     const source = JSON.parse(SOURCE) as { '@graph': Record<string, unknown>[] };
     source['@graph'] = source['@graph'].filter((obj) => obj['type'] !== 'SpdxDocument');

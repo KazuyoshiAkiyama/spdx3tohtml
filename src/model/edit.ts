@@ -229,7 +229,7 @@ export interface ElementInput {
 export function createElement(
   doc: SpdxDocument,
   input: ElementInput,
-  newId: () => string = newSpdxId,
+  newId: () => string = () => mintSpdxId(doc),
 ): SpdxDocument {
   const type = input.type.trim();
   if (type === '') throw new EditError('empty-type');
@@ -264,7 +264,7 @@ export interface RelationshipInput {
 export function createRelationship(
   doc: SpdxDocument,
   input: RelationshipInput,
-  newId: () => string = newSpdxId,
+  newId: () => string = () => mintSpdxId(doc),
 ): SpdxDocument {
   const obj = relationshipObject(input, creationInfoValue(doc), newId);
   return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
@@ -316,7 +316,7 @@ export interface AssignmentResult {
 export function assignRelationships(
   doc: SpdxDocument,
   request: AssignmentRequest,
-  newId: () => string = newSpdxId,
+  newId: () => string = () => mintSpdxId(doc),
 ): AssignmentResult {
   const relationshipType = request.relationshipType.trim();
   if (relationshipType === '') throw new EditError('empty-relationship-type');
@@ -357,7 +357,7 @@ export function assignRelationships(
   return { document: created(withGraph(doc, [...graph, ...added]), added), created: added.length, skipped };
 }
 
-function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
+export function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
   const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
   const referred = objects.flatMap((obj) => Object.keys(obj).flatMap((key) => referenceIds(key, obj[key])));
   return mapExternal(declareProfiles(listInDocument(doc, ids), objects), referred);
@@ -367,7 +367,7 @@ function pairKey(from: string, to: string): string {
   return `${from}\0${to}`;
 }
 
-function creationInfoValue(doc: SpdxDocument): Json | undefined {
+export function creationInfoValue(doc: SpdxDocument): Json | undefined {
   const graph = graphOf(doc);
   for (const obj of graph) {
     if (obj['type'] === 'CreationInfo' && typeof obj['@id'] === 'string') return obj['@id'];
@@ -385,11 +385,29 @@ function creationInfoValue(doc: SpdxDocument): Json | undefined {
   return inline;
 }
 
-function newSpdxId(): string {
-  return `urn:spdx:spdx3tohtml:${randomUuid()}`;
+export function mintSpdxId(doc: SpdxDocument): string {
+  const namespace = documentNamespace(doc);
+  return namespace === null ? `urn:spdx:spdx3tohtml:${randomUuid()}` : `${namespace}spdx3tohtml-${randomUuid()}`;
 }
 
-function randomUuid(): string {
+const SCHEME_HOST_PATH = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]+\//;
+const SCHEME_BODY_END = /^[A-Za-z][A-Za-z0-9+.-]*:(?!\/)[^#]+[/#]/;
+
+function documentNamespace(doc: SpdxDocument): string | null {
+  const holder = graphOf(doc).find((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
+  const own = holder ? elementId(holder) : undefined;
+  if (!holder || !own) return null;
+  let prefix = own;
+  for (const id of refIds(holder['rootElement'])) {
+    let length = 0;
+    while (length < prefix.length && prefix[length] === id[length]) length += 1;
+    prefix = prefix.slice(0, length);
+  }
+  const namespace = prefix.slice(0, Math.max(prefix.lastIndexOf('/'), prefix.lastIndexOf('#')) + 1);
+  return SCHEME_HOST_PATH.test(namespace) || SCHEME_BODY_END.test(namespace) ? namespace : null;
+}
+
+export function randomUuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;

@@ -169,9 +169,32 @@ async function interactions(page, name) {
     fail('no legal target got a ring while a connection was pending');
     return;
   }
-  await page.mouse.down();
-  await page.mouse.up();
-  await settle(page);
+  const focusNow = () => page.evaluate(() => {
+    const node = document.activeElement;
+    return !node || node === document.body ? null : [node.tagName.toLowerCase(), node.id, node.dataset.role].filter(Boolean).join(' ');
+  });
+  const drop = async () => {
+    await page.mouse.down();
+    await page.mouse.up();
+    await settle(page);
+  };
+  const before = await focusNow();
+  await drop();
+  const closed = [];
+  for (const close of ['Escape', 'connect-cancel']) {
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await page.locator('[data-role="connect-cancel"]').press('Enter');
+    await settle(page);
+    const after = await focusNow();
+    closed.push(after);
+    if ((await page.locator('[data-role="connect-chooser"]').count()) !== 0) fail(`${close} leaves the connect chooser open`);
+    if (after === null) fail(`the connect chooser closes by ${close} and loses the focus`);
+    await page.click('[data-role="connect-handle"]');
+    await page.mouse.move(target.x, target.y);
+    await settle(page);
+    await drop();
+  }
+  console.log(name, 'connect chooser focus:', JSON.stringify({ before, closed }));
   const offeredTypes = await page.locator('[data-role="connect-type"]').count();
   if (offeredTypes < 2) fail(`the chooser offered ${offeredTypes} relationship types`);
   await page.locator('[data-role="connect-type"]').first().click();
@@ -208,6 +231,169 @@ async function interactions(page, name) {
   await page.keyboard.press('Enter');
   await settle(page);
   if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
+}
+
+async function phonePaste(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const wanted = '9.9.9-phone';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((value) => navigator.clipboard.writeText(value), wanted);
+  await page.click('[data-role="page-table"]');
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-version"]');
+  const before = await cell.innerText();
+  const box = await cell.boundingBox();
+  await cell.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: box.x + 4, clientY: box.y + 4 }] });
+  await settle(page);
+  await cell.dispatchEvent('touchend');
+  await settle(page);
+  const paste = page.locator('[data-role="menu-paste-cell"]');
+  if ((await paste.count()) !== 1) {
+    fail('a long press on a version cell in Edit offers no Paste');
+    await page.click('[data-role="mode-view"]');
+    return;
+  }
+  await paste.tap();
+  await settle(page);
+  const after = await cell.innerText();
+  console.log(name, 'long press and paste:', JSON.stringify({ before, after }));
+  if (after !== wanted) fail(`a paste from the menu of a long press left the cell at "${after}"`);
+  await page.click('[data-role="undo"]');
+  await page.click('[data-role="mode-view"]');
+  await settle(page);
+}
+
+async function focusReturn(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const accept = (dialog) => void dialog.accept();
+  page.on('dialog', accept);
+  const press = async (selector, key) => {
+    await page.locator(selector).press(key);
+    await settle(page);
+  };
+  const what = () => page.evaluate(() => {
+    const node = document.activeElement;
+    return !node || node === document.body ? 'nothing' : [node.tagName.toLowerCase(), node.dataset.role, node.dataset.key ?? node.dataset.type, node.className].filter(Boolean).join(' ');
+  });
+  const back = async (selector, when) => {
+    if (!(await page.evaluate((wanted) => document.activeElement?.matches(wanted) === true, selector))) fail(`after ${when}, the focus is on ${await what()} and not on ${selector}`);
+  };
+  const open = async (selector) => (await page.locator(`${selector}[open]`).count()) === 1;
+  const facts = [];
+
+  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const opener = '[data-role="open-element"]';
+  for (const close of ['Escape', 'button']) {
+    await press(opener, 'Enter');
+    if ((await page.locator('dialog[open] [data-role="create-element"]').count()) !== 1) fail('Enter on Other type opens no element dialog');
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await page.locator('dialog[open] button').first().press('Enter');
+    await settle(page);
+    await back(opener, `the element dialog closes by ${close}`);
+  }
+
+  await page.click('[data-role="page-table"]');
+  await settle(page);
+  const grid = '.tabulator-tableholder';
+  await page.click('[data-role="mode-view"]');
+  await page.focus(grid);
+  await page.keyboard.press('ArrowDown');
+  for (const close of ['Escape', 'notice-close']) {
+    await press(grid, 'F2');
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await press('[data-role="notice-close"]', 'Enter');
+    await settle(page);
+    await back(grid, `the view notice closes by ${close}`);
+  }
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+
+  const field = () => page.evaluate(() => document.getElementById(document.querySelector('.tabulator-tableholder').getAttribute('aria-activedescendant'))?.getAttribute('tabulator-field'));
+  for (let step = 0; step < 12 && (await field()) !== 'c-version'; step += 1) await press(grid, 'ArrowRight');
+  for (const close of ['Escape', 'paste-cancel']) {
+    await page.focus(grid);
+    await press(grid, 'Shift+F10');
+    if ((await page.locator('[data-role="menu-paste-cell"]').count()) === 0) {
+      fail('the menu of a cell in Edit offers no Paste');
+      break;
+    }
+    await press('[data-role="menu-paste-cell"]', 'Enter');
+    if (!(await open('dialog[data-role="paste-dialog"]'))) {
+      facts.push(['paste', 'the clipboard was read, so no dialog']);
+      break;
+    }
+    if (close === 'Escape') await page.keyboard.press('Escape');
+    else await press('[data-role="paste-cancel"]', 'Enter');
+    await settle(page);
+    await back(grid, `the paste dialog closes by ${close}`);
+  }
+
+  const graph = await page.evaluate(() => JSON.parse(document.querySelector('#spdx-data').textContent)['@graph']);
+  const creator = graph.find((obj) => obj.type === 'CreationInfo')?.createdBy?.[0];
+  const creatorName = graph.find((obj) => obj.spdxId === creator)?.name;
+  const rowNamed = async (wanted) => {
+    await page.fill('input[data-role="search"]', wanted);
+    await settle(page);
+    for (const tab of await page.locator('[data-role="tab"][data-tab]').evaluateAll((tabs) => tabs.map((tab) => tab.dataset.tab))) {
+      await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+      await settle(page);
+      const row = page.locator('.tabulator-row').filter({ has: page.locator('[tabulator-field="c-name"]', { hasText: new RegExp(`^${wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
+      if ((await row.count()) > 0) return row.first();
+    }
+    return null;
+  };
+  const row = creatorName ? await rowNamed(creatorName) : null;
+  if (!row) fail(`no row shows the creator ${creatorName ?? creator}`);
+  else {
+    const selected = '.tabulator-row[aria-selected="true"]';
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    for (const close of ['Escape', 'cascade-cancel']) {
+      await press(selected, 'Delete');
+      if (!(await open('dialog[data-role="cascade-dialog"]'))) {
+        fail(`Delete on ${creatorName}, whom a CreationInfo names, opens no cascade dialog`);
+        break;
+      }
+      if (close === 'Escape') await page.keyboard.press('Escape');
+      else await press('[data-role="cascade-cancel"]', 'Enter');
+      await settle(page);
+      await back(selected, `the cascade dialog closes by ${close}`);
+    }
+    await press(selected, 'Delete');
+    await press('[data-role="cascade-keep"]', 'Enter');
+    facts.push(['deleted by keyboard', creatorName, await what()]);
+    if ((await row.count()) !== 0) fail(`Delete, then Delete only this, left ${creatorName} in the table`);
+    if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('the delete by keyboard loses the focus');
+    await page.keyboard.press('Control+z');
+    await settle(page);
+  }
+
+  const collection = graph.find((obj) => obj.element?.length > 1 && obj.rootElement?.length === 1);
+  const rootName = graph.find((obj) => obj.spdxId === collection?.rootElement[0])?.name;
+  const root = rootName ? await rowNamed(rootName) : null;
+  if (root) {
+    await root.focus();
+    await page.keyboard.press('Enter');
+    await settle(page);
+    await page.keyboard.press('Delete');
+    await settle(page);
+    if (await open('dialog[data-role="cascade-dialog"]')) await press('[data-role="cascade-all"]', 'Enter');
+    if (!(await open('dialog[data-role="root-dialog"]'))) fail(`the delete of the root ${rootName} opens no root dialog`);
+    else {
+      await page.keyboard.press('Escape');
+      await settle(page);
+      facts.push(['root dialog closed', await what()]);
+      if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('the root dialog closes without giving the focus back');
+    }
+  } else if (rootName) fail(`no row shows the root ${rootName}`);
+  else facts.push(['root dialog', 'no collection lists elements to choose from']);
+  page.off('dialog', accept);
+  console.log(name, 'focus return:', JSON.stringify(facts));
 }
 
 const MIN_STAGE_SHARE = 40;
@@ -654,6 +840,67 @@ async function cellEdit(page, name, shotPrefix) {
   await page.click('[data-role="mode-view"]');
 }
 
+async function cellCommitKeepsScroll(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const scroll = () => page.evaluate(() => { const holder = document.querySelector('.tabulator-tableholder'); return [holder.scrollLeft, holder.scrollTop]; });
+  for (const way of name === 'desktop' ? ['editor', 'menu'] : ['touch']) {
+    const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
+    const cell = page.locator('.tabulator-row').nth(6).locator(`.tabulator-cell[tabulator-field="${field}"]`);
+    if ((await cell.count()) === 0) {
+      console.log(name, `commit by ${way} keeps the scroll: not driven, the table has no seventh row with ${field}`);
+      continue;
+    }
+    await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
+    await settle(page);
+    const before = await scroll();
+    if (way === 'editor') {
+      await cell.dblclick();
+      await page.locator('input[data-role="cell-editor"]').fill(value);
+      await page.keyboard.press('Enter');
+    } else {
+      if (way === 'menu') await cell.click({ button: 'right' });
+      else {
+        const at = await cell.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const y = Math.round(box.top + box.height / 2);
+          const plain = (x) => { const hit = document.elementFromPoint(x, y); return !!hit && element.contains(hit) && !hit.closest('button, a, .tabulator-col-resize-handle'); };
+          for (let x = Math.round(box.left + 24); x < box.right - 24; x += 4) if (plain(x) && plain(x - 14) && plain(x + 14)) return { x, y };
+          return null;
+        });
+        if (!at) {
+          fail('no point of the version cell is on top for a touch hold');
+          break;
+        }
+        const touch = await page.context().newCDPSession(page);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+        await page.waitForSelector('[data-role="row-menu"]');
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await settle(page);
+      }
+      if ((await page.locator('[data-role="menu-paste-cell"]').count()) !== 1) {
+        fail(`the ${way} menu of a version cell has no Paste into cell`);
+        break;
+      }
+      await page.click('[data-role="menu-paste-cell"]');
+      await page.locator('[data-role="paste-field"]').fill(value);
+      await page.click('[data-role="paste-ok"]');
+    }
+    await settle(page);
+    const after = await scroll();
+    const shown = await cell.innerText();
+    console.log(name, `${way} commit into a cell at the bottom edge:`, JSON.stringify({ before, after, shown }));
+    if (before[0] === 0 || before[1] === 0) fail(`the table did not scroll before the ${way} commit`);
+    if (after[0] !== before[0] || after[1] !== before[1]) fail(`the ${way} commit into a cell moved the table from ${before} to ${after}`);
+    if (shown !== value) fail(`the ${way} commit left "${shown}" in the cell`);
+    await page.click('[data-role="undo"]');
+    await settle(page);
+  }
+  await page.click('[data-role="mode-view"]');
+}
+
 function parseTsv(text) {
   const lines = [];
   let line = [];
@@ -951,6 +1198,7 @@ async function tablePage(page, name, shotPrefix) {
     await menuAfterScroll(page, name);
     await copyOfCutCopyright(page, name);
   }
+  await cellCommitKeepsScroll(page, name);
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
 
@@ -1171,7 +1419,23 @@ async function propertyCard(page, name, shotPrefix) {
     console.log(name, 'connect handle over the legend:', reached);
     if (!reached) fail('the legend covers the connect handle');
   }
+  if (name === 'iphone') await fieldSize(page, name, 'in the inspector in Edit');
   await page.click('[data-role="mode-view"]');
+}
+
+async function fieldSize(page, name, where) {
+  const facts = await page.evaluate(() => {
+    const onDemandFields = [['input', 'cell-editor'], ['select', 'popup-expand-type']].map(([tag, className]) => Object.assign(document.body.appendChild(document.createElement(tag)), { className }));
+    const visible = [...document.querySelectorAll('input, textarea, select')].filter((field) => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
+    const small = visible.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16);
+    const facts = { coarse: matchMedia('(pointer: coarse)').matches, visible: visible.length, small: small.map((field) => `${field.tagName.toLowerCase()}[${field.dataset.role ?? field.dataset.key ?? (field.className || field.type)}] ${getComputedStyle(field).fontSize}`) };
+    for (const field of onDemandFields) field.remove();
+    return facts;
+  });
+  console.log(name, `field size, ${where}:`, JSON.stringify({ ...facts, small: facts.small.length }));
+  if (!facts.coarse) problems.push(`[${name}] the pointer is not coarse`);
+  if (facts.visible === 0) problems.push(`[${name}] no field is visible ${where}`);
+  for (const field of facts.small.slice(0, 5)) problems.push(`[${name}] ${where}, ${field} is under 16px, so iOS zooms on focus`);
 }
 
 // Both lists, on each view that the page has. The page must be made of
@@ -1582,7 +1846,7 @@ for (const view of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'iphone', width: 390, height: 844, isMobile: true },
 ]) {
-  const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true });
+  const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true, hasTouch: view.isMobile === true });
   page.setDefaultTimeout(DEADLINE);
   await page.addInitScript(trackPending);
   page.on('console', (msg) => {
@@ -1617,6 +1881,7 @@ for (const view of [
     await page.close();
     continue;
   }
+  if (view.name === 'iphone') await fieldSize(page, view.name, 'on the first page');
   await tablePage(page, view.name, shotPrefix);
   await settle(page);
   const hosts = await page.evaluate(() => {
@@ -1633,6 +1898,12 @@ for (const view of [
   await labels(page, view.name, shotPrefix);
   await palette(page, view.name);
   await propertyCard(page, view.name, shotPrefix);
+  if (view.name === 'iphone' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await phonePaste(page, view.name);
+  if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
+    await page.reload();
+    await settle(page);
+    await focusReturn(page, view.name);
+  }
   if (mode === 'interact' && view.name === 'desktop') {
     await page.reload();
     await settle(page);

@@ -74,7 +74,7 @@ export function declareProfiles(doc: SpdxDocument, objects: readonly JsonObject[
   return withGraph(doc, next);
 }
 
-const ELEMENT_REFERENCE_KEYS: ReadonlySet<string> = new Set(
+export const ELEMENT_REFERENCE_KEYS: ReadonlySet<string> = new Set(
   CLASS_PROPERTIES.flatMap(([, facts]) => facts.filter((fact) => fact.kind === 'ref').map((fact) => fact.key)),
 );
 
@@ -93,7 +93,7 @@ const INDIVIDUAL_NAMES: ReadonlySet<string> = new Set([
 ]);
 const SPECIFICATION_TERM = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\//;
 
-function needsNoMap(id: string): boolean {
+export function needsNoMap(id: string): boolean {
   if (id.trim() === '' || id.startsWith('_:')) return true;
   if (id === TODO_IRI || id.startsWith(`${TODO_IRI}:`)) return true;
   return INDIVIDUAL_NAMES.has(id) || SPECIFICATION_TERM.test(id);

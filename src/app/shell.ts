@@ -70,6 +70,8 @@ export interface ShellBus {
   openElement(): void;
   openRelationship(): void;
   bulk(): void;
+  copy(): void;
+  paste(): void;
   back(): void;
   zoom(kind: 'in' | 'out' | 'fit'): void;
   palette(type: string): void;

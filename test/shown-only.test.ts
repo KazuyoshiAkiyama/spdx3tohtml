@@ -55,7 +55,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
   };
 }
 
-const CONTROLS = ['.add-property', '[data-role="delete-object"]', '[data-role="class-fields"]', '.property button'];
+const CONTROLS = ['.add-property', '[data-role="delete-object"]', '[data-role="class-fields"]', '.property button:not([data-role="copy-property"])'];
 
 describe('an element of the Security profile in Edit mode', () => {
   const before = JSON.stringify(held.root);
