@@ -56,6 +56,9 @@
 
 * { box-sizing: border-box; }
 
+/* Wins over each rule that gives a hidden element a display of its own. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   color: var(--ink);
@@ -105,7 +108,6 @@ header input[type="search"] {
   font-weight: 650;
 }
 
-.unsaved[hidden] { display: none; }
 
 .lang {
   display: inline-flex;
@@ -176,7 +178,6 @@ header input[type="search"] {
   border-bottom: 1px solid var(--line);
 }
 
-.menu-panel[hidden] { display: none; }
 
 .menu-panel h2 {
   margin: 0 0 4px;
@@ -260,7 +261,6 @@ header input[type="search"] {
   padding: 6px 12px;
 }
 
-.trail-host[hidden] { display: none; }
 
 .trail {
   display: flex;
@@ -343,7 +343,6 @@ header input[type="search"] {
   z-index: 2;
 }
 
-.depth-host[hidden] { display: none; }
 
 .depth-control {
   position: relative;
@@ -469,7 +468,6 @@ header input[type="search"] {
   pointer-events: none;
 }
 
-.empty-host[hidden] { display: none; }
 
 .empty-state {
   pointer-events: auto;
@@ -720,7 +718,6 @@ header input[type="search"] {
   border-right: 2px solid var(--accent-ink);
 }
 
-.connect-handle[hidden] { display: none; }
 
 .connect-handle[data-pending="true"] { outline: 3px solid var(--selected); }
 
@@ -732,7 +729,6 @@ header input[type="search"] {
   touch-action: none;
 }
 
-.connect-layer[hidden], .box-layer[hidden] { display: none; }
 
 .connect-line {
   position: absolute;
@@ -757,7 +753,6 @@ header input[type="search"] {
 
 .connect-ring[data-state="illegal"] { border-color: var(--danger); }
 
-.connect-ring[hidden] { display: none; }
 
 .connect-note {
   position: absolute;
@@ -770,7 +765,6 @@ header input[type="search"] {
   pointer-events: none;
 }
 
-.connect-note[hidden] { display: none; }
 
 .chooser-host {
   position: absolute;
@@ -884,8 +878,6 @@ header input[type="search"] {
   background: var(--panel);
 }
 
-#graph-pane[hidden],
-#table-wrap[hidden] { display: none; }
 
 .table-host {
   flex: 1;
@@ -902,7 +894,6 @@ header input[type="search"] {
   color: var(--warn);
 }
 
-.view-notice[hidden] { display: none; }
 
 .view-notice p { margin: 0; }
 
@@ -1194,7 +1185,6 @@ dialog menu {
   pointer-events: none;
 }
 
-.box-band[hidden] { display: none; }
 
 .shell[data-page="table"] #workspace {
   grid-template-columns: minmax(0, 1fr);
@@ -1383,7 +1373,6 @@ header > .tool[data-role="header-collapse"] {
 
 .grid-host { flex: 1; min-height: 0; }
 
-.scope-host[hidden] { display: none; }
 
 .scope-host .graph-return { margin-right: 8px; padding: 2px 10px; }
 
@@ -1953,7 +1942,6 @@ td.column-collapsed, .tabulator-row .tabulator-cell.column-collapsed {
 
 .filter-values li { padding: 3px 6px; }
 
-.filter-values li[hidden] { display: none; }
 
 .filter-values .check { display: flex; }
 
