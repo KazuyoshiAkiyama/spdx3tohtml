@@ -196,11 +196,11 @@ describe('cell menu', () => {
     assert.equal(page.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
   });
 
-  it('joins the lines of a paste as the cell editor does, and refuses a paste that changes nothing, with a message', async () => {
-    const lines = open('edit', 'table', { read: '2.\n5\n' });
+  it('puts a space for each line break of a paste as the cell editor does, and refuses a paste that changes nothing, with a message', async () => {
+    const lines = open('edit', 'table', { read: '2.\n5\nx\n' });
     lines.fire(cellOf(lines, 'firmware', 'version'), 'contextmenu');
     await lines.click('[data-role="menu-paste-cell"]');
-    assert.equal(version(lines), '2.5');
+    assert.equal(version(lines), '2. 5 x');
     const same = open('edit', 'table', { read: '1.0' });
     same.fire(cellOf(same, 'firmware', 'version'), 'contextmenu');
     await same.click('[data-role="menu-paste-cell"]');
