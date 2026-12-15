@@ -199,7 +199,7 @@ export function tabOfClass(type: string): GridTab {
   return 'other';
 }
 
-function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
+export function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
   if (isRelationship(obj)) return 'relationships';
   const type = primaryType(obj);
   if (firstDocument && isKindOf(type, 'SpdxDocument')) return 'document';
