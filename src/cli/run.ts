@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
+import { packText } from '../html/packed.ts';
 import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
 import { vexFacts, type VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
@@ -30,6 +31,7 @@ ${themeLines()}
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
       --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement names. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
       --diff <file>     Older SPDX 3 document to compare with. The page shows the input file and marks in the tables what was added, removed, and changed since the older one. It cannot edit or save. It needs a table, so --view graph is an error
+      --compress        Compress the document inside the page, and the older one of --diff, with gzip. The page is smaller and decompresses them when it opens. Save HTML writes a compressed page again. It needs a browser that has DecompressionStream. The default is off
       --license-texts <on|off>
                         off leaves out the texts of the SPDX License List. By default the page shows the text of a license that the document names by its identifier on the list without its text. The saved document never holds these texts
       --print-default-config
@@ -149,11 +151,12 @@ export async function run(
   }
   warnUnmatched(io, document, vex);
   const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
+  const embed = async (json: string): Promise<string> => (parsed.compress ? packText(json) : json);
   const html = renderPage({
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
-    documentJson: serializeDocument(document),
+    documentJson: await embed(serializeDocument(document)),
     notices: assets.notices,
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),
@@ -162,7 +165,8 @@ export async function run(
     ...(columns === null ? {} : { columns }),
     ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
     ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
-    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), documentJson: serializeDocument(old) } }),
+    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), documentJson: await embed(serializeDocument(old)) } }),
+    ...(parsed.compress ? { packed: true } : {}),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {

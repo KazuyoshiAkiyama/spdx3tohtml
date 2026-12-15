@@ -4,11 +4,12 @@ import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
+import { unpackText } from '../html/packed.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
 const root = document.getElementById('app');
-const data = document.getElementById('spdx-data')?.textContent ?? '';
+const dataScript = document.getElementById('spdx-data');
 const notices = document.getElementById('license-notices')?.textContent ?? '';
 const columns = document.getElementById('column-config')?.textContent ?? '';
 const vex = document.getElementById('vex-statements')?.textContent ?? '';
@@ -20,17 +21,25 @@ const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
-if (root) {
+async function embedded(script: HTMLElement | null): Promise<string> {
+  const content = script?.textContent ?? '';
+  const encoding = script?.dataset['encoding'];
+  return encoding === undefined ? content : unpackText(encoding, content);
+}
+
+async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
   try {
+    const packed = dataScript?.dataset['encoding'] !== undefined;
+    const [data, oldData] = await Promise.all([embedded(dataScript), old ? embedded(old) : null]);
     mount({
       root,
       document: parseDocument(data),
-      parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
+      parts: { title: document.title, css, js, notices, ...(packed ? { packed } : {}), ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
-      ...(old ? { diff: { name: old.dataset['name'] ?? '', doc: parseDocument(old.textContent) } } : {}),
+      ...(old && oldData !== null ? { diff: { name: old.dataset['name'] ?? '', doc: parseDocument(oldData) } } : {}),
       lang,
       attachGraph: attachSigma,
     });
@@ -39,3 +48,5 @@ if (root) {
     root.textContent = `${text(lang, 'unreadable')}${detail}`;
   }
 }
+
+if (root) void start(root);

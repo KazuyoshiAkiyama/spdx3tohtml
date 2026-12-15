@@ -22,6 +22,7 @@ import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { relationshipTypeValues, validateDocument, type ValidationIssue } from '../model/validate.ts';
 import { checkModelConformance, type ModelIssue } from '../model/conformance.ts';
 import { renderPage, type Lang } from '../html/page.ts';
+import { packText } from '../html/packed.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
@@ -105,6 +106,7 @@ export interface PageParts {
   columns?: string;
   vex?: string;
   licenseTexts?: string;
+  packed?: boolean;
 }
 
 export interface MountOptions {
@@ -607,6 +609,7 @@ export function mount(options: MountOptions): Mounted {
       ...(options.parts.columns === undefined ? {} : { columns: options.parts.columns }),
       ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
       ...(options.parts.licenseTexts === undefined ? {} : { licenseTexts: options.parts.licenseTexts }),
+      ...(options.parts.packed ? { packed: true } : {}),
     });
   }
 
@@ -620,7 +623,7 @@ export function mount(options: MountOptions): Mounted {
     const owner = options.root.ownerDocument;
     const held = state.doc;
     const { json, stamp } = written();
-    const html = pageHtml(json);
+    const html = pageHtml(options.parts.packed ? await packText(json) : json);
     const current = locationFileName(host.location.pathname);
     const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), !sameDocument(options.document, held))}.html`;
     let saved = name;
@@ -1609,9 +1612,18 @@ export function mount(options: MountOptions): Mounted {
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
+      const held = state.doc;
       const { json, stamp } = written();
-      download(doc, `${fileStem(options.parts.title)}.html`, pageHtml(json), 'text/html');
-      noteSaved(state.doc, stamp);
+      const name = `${fileStem(options.parts.title)}.html`;
+      if (!options.parts.packed) {
+        download(doc, name, pageHtml(json), 'text/html');
+        noteSaved(held, stamp);
+        return;
+      }
+      void packText(json).then((data) => {
+        download(doc, name, pageHtml(data), 'text/html');
+        noteSaved(held, stamp);
+      });
     },
     saveAs() {
       void saveAs();

@@ -1,4 +1,5 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
+import { PACKED_ENCODING } from './packed.ts';
 
 export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
@@ -19,8 +20,13 @@ export function renderPage(input: {
   vex?: string;
   licenseTexts?: string;
   diff?: { name: string; documentJson: string };
+  packed?: boolean;
 }): string {
   const lang = input.lang ?? 'en';
+  // packed: each documentJson is already the output of packText, which holds only base64 characters
+  const data = (attributes: string, json: string): string => (input.packed
+    ? `<script type="application/octet-stream" ${attributes} data-encoding="${PACKED_ENCODING}">${json}</script>`
+    : `<script type="application/ld+json" ${attributes}>${escapeJsonForScript(json)}</script>`);
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -32,8 +38,8 @@ export function renderPage(input: {
 </head>
 <body>
 <div id="app"${input.edit === false ? ' data-edit="off"' : ''}${input.view === 'table' || input.view === 'graph' ? ` data-view="${input.view}"` : ''}></div>
-<script type="application/ld+json" id="spdx-data">${escapeJsonForScript(input.documentJson)}</script>
-<script type="application/json" id="license-notices">${escapeJsonForScript(input.notices)}</script>${input.columns === undefined ? '' : `\n<script type="application/json" id="column-config">${escapeJsonForScript(input.columns)}</script>`}${input.vex === undefined ? '' : `\n<script type="application/json" id="vex-statements">${escapeJsonForScript(input.vex)}</script>`}${input.licenseTexts === undefined ? '' : `\n<script type="application/json" id="license-texts">${escapeJsonForScript(input.licenseTexts)}</script>`}${input.diff === undefined ? '' : `\n<script type="application/ld+json" id="diff-base" data-name="${escapeHtmlText(input.diff.name)}">${escapeJsonForScript(input.diff.documentJson)}</script>`}
+${data('id="spdx-data"', input.documentJson)}
+<script type="application/json" id="license-notices">${escapeJsonForScript(input.notices)}</script>${input.columns === undefined ? '' : `\n<script type="application/json" id="column-config">${escapeJsonForScript(input.columns)}</script>`}${input.vex === undefined ? '' : `\n<script type="application/json" id="vex-statements">${escapeJsonForScript(input.vex)}</script>`}${input.licenseTexts === undefined ? '' : `\n<script type="application/json" id="license-texts">${escapeJsonForScript(input.licenseTexts)}</script>`}${input.diff === undefined ? '' : `\n${data(`id="diff-base" data-name="${escapeHtmlText(input.diff.name)}"`, input.diff.documentJson)}`}
 <script id="app-script">${escapeEmbeddedSource(input.js)}</script>
 </body>
 </html>

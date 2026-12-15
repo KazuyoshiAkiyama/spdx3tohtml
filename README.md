@@ -41,6 +41,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give it again for more files. See [Add OpenVEX statements](docs/cli.md#add-openvex-statements). |
 | `--license-texts <on\|off>` | `off` leaves out the texts of the SPDX License List. The page adds them for licenses that the document names without a text. See [Read the texts of listed licenses](docs/cli.md#read-the-texts-of-listed-licenses). |
 | `--diff <file>` | Older SPDX 3 document. The page marks what was added, removed, and changed since then. See [Compare with an older document](docs/cli.md#compare-with-an-older-document). |
+| `--compress` | Compress the document inside the page with gzip. A large page gets about 9 times smaller. See [Write a smaller page](docs/cli.md#write-a-smaller-page). |
 | `--serve` | Serve the HTML on `127.0.0.1`. |
 
 [docs/cli.md](docs/cli.md) lists every option, the `rehash` subcommand, and the exit codes.

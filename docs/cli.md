@@ -27,6 +27,7 @@ Without an input file the command reads standard input.
 | `--vex <file>` | OpenVEX 0.2.x file whose statements the page shows. Give the option again for more files. See [Add OpenVEX statements](#add-openvex-statements). | No statements |
 | `--license-texts <on\|off>` | `off` leaves out the texts of the SPDX License List. See [Read the texts of listed licenses](#read-the-texts-of-listed-licenses). | `on` |
 | `--diff <file>` | Older SPDX 3 document to compare the input with. See [Compare with an older document](#compare-with-an-older-document). | No comparison |
+| `--compress` | Compress the document inside the page, and the older document of `--diff`, with gzip. See [Write a smaller page](#write-a-smaller-page). | Off |
 | `--print-default-config` | Print the default column configuration to standard output and exit. | |
 | `--serve` | Serve the HTML on `127.0.0.1` and print the URL. Cannot be combined with `-o -`. | Off |
 | `-p, --port <number>` | Port for `--serve`. `0` picks a free port. | `4173` |
@@ -179,6 +180,18 @@ A page written with `--view graph` opens on the graph and has the details panel.
 **Save HTML** and **Save as** write a page with the same view.
 
 The option removes the other view from the page. It does not remove data. The page still carries the whole document and the code of both views.
+
+## Write a smaller page
+
+```sh
+spdx3tohtml image.spdx.json --compress
+```
+
+`--compress` stores the document in the page as gzip, in base64. The page decompresses it when it opens. The tables, the graph, Save JSON-LD, and `--diff` work as on a page without the option. Save HTML and Save as write a compressed page again.
+
+A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB. The command takes about 1.5 s more for that document, and the page about 0.2 s more to decompress it.
+
+The page needs a browser that has `DecompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. An older browser shows `Cannot read the input` with the reason.
 
 ## Recompute the package verification codes
 
