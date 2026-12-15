@@ -10,8 +10,30 @@ const ajv = new Ajv2020({ allErrors: true, strict: false, code: { source: true, 
 const validate = ajv.compile(schemaJson);
 // Ajv copies the errors so far with concat after each failed branch, and AnyClass tries 78 branches for each member: append in place instead.
 const CONCAT = /vErrors = vErrors === null \? (validate\d+)\.errors : vErrors\.concat\(\1\.errors\);/g;
-const code = standaloneCode(ajv, validate).replace(CONCAT, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}');
+const code = dispatchAnyClass(standaloneCode(ajv, validate).replace(CONCAT, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}'));
 writeFileSync(new URL('../src/model/validate-spdx.generated.js', import.meta.url), code);
+
+// AnyClass tries all 78 classes on each member of @graph, but each class is `if type is X then ... else fail`, so a member
+// can pass only the class its type names. Try that class first; when it fails, the full anyOf runs and gives the same errors.
+function dispatchAnyClass(source) {
+  const classes = schemaJson.$defs.AnyClass.anyOf.map(({ $ref }) => {
+    const def = schemaJson.$defs[$ref.split('/').pop()];
+    const type = def.if?.properties?.type?.const;
+    if (typeof type !== 'string' || def.if.required?.[0] !== 'type' || def.else?.const !== `Not a ${type}`) throw new Error(`AnyClass member ${$ref} is not a class picked by its type`);
+    return type;
+  });
+  const name = /validate(\d+)\(data1, \{instancePath:instancePath\+"\/@graph\/"/.exec(source)?.[0].split('(')[0];
+  const header = `function ${name}(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){`;
+  const start = source.indexOf(header);
+  const body = source.slice(start, source.indexOf(`${name}.evaluated = `, start));
+  const branches = [...body.matchAll(/if\(!\((validate\d+)\(data, \{instancePath,parentData,parentDataProperty,rootData,dynamicAnchors\}\)\)\)/g)].map((match) => match[1]);
+  if (start < 0 || branches.length !== classes.length) throw new Error(`found ${branches.length} AnyClass branches for ${classes.length} classes`);
+  const fast = `const branch = data && typeof data == "object" && !Array.isArray(data) ? anyClass.get(data.type) : undefined;`
+    + 'if(branch !== undefined && branch(data, {instancePath,parentData,parentDataProperty,rootData,dynamicAnchors})){'
+    + `${name}.errors = null;const props = branch.evaluated.props;${name}.evaluated.props = props === undefined || props === true ? props : {...props};${name}.evaluated.items = branch.evaluated.items;return true;}`;
+  const table = `const anyClass = new Map([${classes.map((type, at) => `[${JSON.stringify(type)},${branches[at]}]`).join(',')}]);`;
+  return `${source.replace(header, header + fast)}${table}`;
+}
 console.log('wrote src/model/validate-spdx.generated.js');
 writeFileSync(new URL('../src/model/schema-facts.generated.ts', import.meta.url), renderSchemaFacts(schemaJson));
 console.log('wrote src/model/schema-facts.generated.ts');
