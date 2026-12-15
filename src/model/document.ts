@@ -22,7 +22,7 @@ export function parseDocument(text: string, options: ParseOptions = {}): SpdxDoc
   try {
     const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
     const report = options.onInexactNumber;
-    value = report && CHANGING_NUMBER.test(source) ? JSON.parse(source, inexactNumberReviver(report)) : JSON.parse(source);
+    value = report && MAY_BE_INEXACT.test(source) ? JSON.parse(source, inexactNumberReviver(report)) : JSON.parse(source);
   } catch {
     throw new DocumentError('The input is not JSON');
   }
@@ -113,9 +113,8 @@ function inexactNumberReviver(report: (source: string) => void): Reviver {
   };
 }
 
-// Only a number of 16 or more integer digits or one with an exponent can parse to another value. The reviver makes JSON.parse about five
-// times slower, so it runs only when such a token stands where JSON puts a number: after the start, ':', ',' or '[', and before ',', '}', ']' or the end.
-const CHANGING_NUMBER = /(?:^|[:,[])[ \t\n\r]*-?(?:\d{16,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d+(?:\.\d+)?[eE][+-]?\d+)[ \t\n\r]*(?:[,}\]]|$)/;
+// Any reviver slows JSON.parse down, so it runs only when a number token could fail carriesExactly: an integer of 16 or more digits or a number with an exponent.
+const MAY_BE_INEXACT = /(?:^|[:,[])[ \t\n\r]*-?(?:\d{16,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d+(?:\.\d+)?[eE][+-]?\d+)[ \t\n\r]*(?:[,}\]]|$)/;
 
 function carriesExactly(value: number, source: string): boolean {
   if (!Number.isFinite(value)) return false;

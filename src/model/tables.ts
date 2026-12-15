@@ -265,7 +265,6 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     if (tab !== 'relationships') counts[tab] += 1;
   });
 
-  // Sets, not arrays: one relationship on a large document has tens of thousands of targets.
   const containsOut = new Map<number, Set<number>>();
   const dependencies = new Map<number, Set<number>>();
   const declared = new Map<number, Set<string>>();
