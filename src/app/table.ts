@@ -161,7 +161,6 @@ function opensMenu(event: KeyboardEvent): boolean {
   return event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
 }
 
-// The column of the cell that holds the target, in a Tabulator row or a plain row.
 function columnOf(target: EventTarget | null): string | undefined {
   const cell = target instanceof Element ? target.closest('[tabulator-field], td[data-column]') : null;
   const field = cell?.getAttribute('tabulator-field');

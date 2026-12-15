@@ -293,7 +293,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     };
   }
 
-  // The text goes through the checks of the cell editor, and a refusal says why.
   async function pasteCell(source: CellSource): Promise<void> {
     if (!model) return;
     const editor = model.editor(source);

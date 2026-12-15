@@ -1170,15 +1170,13 @@ async function propertyCard(page, name, shotPrefix) {
   await page.click('[data-role="mode-view"]');
 }
 
-// iOS Safari zooms the page on focus of a field under 16px and keeps the zoom.
 async function fieldSize(page, name, where) {
   const facts = await page.evaluate(() => {
-    // The cell editor and the select of the graph popup are made on demand; probe their classes.
-    const probes = [['input', 'cell-editor'], ['select', 'popup-expand-type']].map(([tag, className]) => Object.assign(document.body.appendChild(document.createElement(tag)), { className }));
+    const onDemandFields = [['input', 'cell-editor'], ['select', 'popup-expand-type']].map(([tag, className]) => Object.assign(document.body.appendChild(document.createElement(tag)), { className }));
     const visible = [...document.querySelectorAll('input, textarea, select')].filter((field) => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
     const small = visible.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16);
     const facts = { coarse: matchMedia('(pointer: coarse)').matches, visible: visible.length, small: small.map((field) => `${field.tagName.toLowerCase()}[${field.dataset.role ?? field.dataset.key ?? (field.className || field.type)}] ${getComputedStyle(field).fontSize}`) };
-    for (const probe of probes) probe.remove();
+    for (const field of onDemandFields) field.remove();
     return facts;
   });
   console.log(name, `field size, ${where}:`, JSON.stringify({ ...facts, small: facts.small.length }));

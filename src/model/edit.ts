@@ -390,9 +390,8 @@ export function mintSpdxId(doc: SpdxDocument): string {
   return namespace === null ? `urn:spdx:spdx3tohtml:${randomUuid()}` : `${namespace}spdx3tohtml-${randomUuid()}`;
 }
 
-// The longest prefix that the SpdxDocument and its roots share, cut after a separator.
-// A scheme with a host and a path, or a non-hierarchical IRI with a body; never a blank node or a bare scheme.
-const NAMESPACE = /^[A-Za-z][A-Za-z0-9+.-]*:(\/\/[^/?#]+\/|(?!\/)[^#]+[/#])/;
+const SCHEME_HOST_PATH = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]+\//;
+const SCHEME_BODY_END = /^[A-Za-z][A-Za-z0-9+.-]*:(?!\/)[^#]+[/#]/;
 
 function documentNamespace(doc: SpdxDocument): string | null {
   const holder = graphOf(doc).find((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
@@ -405,7 +404,7 @@ function documentNamespace(doc: SpdxDocument): string | null {
     prefix = prefix.slice(0, length);
   }
   const namespace = prefix.slice(0, Math.max(prefix.lastIndexOf('/'), prefix.lastIndexOf('#')) + 1);
-  return NAMESPACE.test(namespace) ? namespace : null;
+  return SCHEME_HOST_PATH.test(namespace) || SCHEME_BODY_END.test(namespace) ? namespace : null;
 }
 
 export function randomUuid(): string {

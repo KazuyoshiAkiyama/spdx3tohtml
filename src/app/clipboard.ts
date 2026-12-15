@@ -32,7 +32,6 @@ export async function copyText(owner: Document, value: string, board: ClipboardA
       await board.writeText(value);
       return true;
     } catch {
-      // A denied permission or a page without a user gesture: the field below can still copy.
     }
   }
   return copyByField(owner, value);
@@ -41,7 +40,6 @@ export async function copyText(owner: Document, value: string, board: ClipboardA
 export interface PasteDialog {
   dialog: HTMLDialogElement;
   apply(): void;
-  // The text from the clipboard, or null when the person closes the dialog.
   read(): Promise<string | null>;
 }
 
@@ -80,7 +78,6 @@ export function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () 
     cancel.textContent = text(current, 'cancel');
     ok.textContent = text(current, 'pasteOk');
   };
-  // The paste into the field ends the dialog at once; typed text waits for the button.
   field.addEventListener('paste', (event) => {
     const pasted = event.clipboardData?.getData('text/plain');
     if (!pasted) return;
@@ -101,7 +98,6 @@ export function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () 
           const got = await board.readText();
           if (got !== '') return got;
         } catch {
-          // Denied, or the page has no gesture: ask the person to paste.
         }
       }
       settle?.(null);

@@ -19,8 +19,7 @@ export interface Copied {
   skipped: number;
 }
 
-// A Security element is shown only, and a second SpdxDocument would make the document ambiguous.
-function movable(obj: JsonObject): boolean {
+function pastable(obj: JsonObject): boolean {
   return !isShownOnly(obj) && !isKindOf(primaryType(obj), 'SpdxDocument');
 }
 
@@ -37,21 +36,20 @@ function blankIds(value: Json, found: Set<string>): void {
   }
 }
 
-// The chosen elements, the relationships whose ends are among them (a list of targets is cut to the chosen ones), and the blank nodes they use.
-export function copyFragment(doc: SpdxDocument, indexes: readonly number[], onlyMovable = true): Copied {
+export function copyFragment(doc: SpdxDocument, indexes: readonly number[], onlyPastable = true): Copied {
   const graph = graphOf(doc);
   const chosen = new Map<number, JsonObject>();
   let skipped = 0;
   for (const index of new Set(indexes)) {
     const obj = graph[index];
     if (!obj || !isRelatable(obj)) continue;
-    if (onlyMovable && !movable(obj)) skipped += 1;
+    if (onlyPastable && !pastable(obj)) skipped += 1;
     else chosen.set(index, obj);
   }
   const ids = new Set([...chosen.values()].map((obj) => elementId(obj)));
   const parts = new Map(chosen);
   graph.forEach((obj, index) => {
-    if (chosen.has(index) || !isRelationship(obj) || !isRelatable(obj) || (onlyMovable && !movable(obj))) return;
+    if (chosen.has(index) || !isRelationship(obj) || !isRelatable(obj) || (onlyPastable && !pastable(obj))) return;
     const { from, to } = endpoints(obj);
     if (from.length === 0 || !from.every((id) => ids.has(id)) || !to.some((id) => ids.has(id))) return;
     parts.set(index, withKey(obj, 'to', to.filter((id) => ids.has(id))));
@@ -95,7 +93,6 @@ export interface Pasted {
   relationships: number;
   skipped: number;
   dropped: number;
-  // Positions of the new elements that are not relationships.
   added: number[];
 }
 
@@ -116,7 +113,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   for (const obj of items) {
     if (!isJsonObject(obj)) continue;
     if (isRelatable(obj)) {
-      if (movable(obj)) elements.push(obj);
+      if (pastable(obj)) elements.push(obj);
       else skipped += 1;
     } else if (typeof obj['@id'] === 'string' && obj['@id'].startsWith('_:') && !isKindOf(primaryType(obj), 'CreationInfo')) blanks.push(obj);
   }

@@ -2041,7 +2041,6 @@ header > .tool[data-role="menu"] {
 
 dialog[data-role="paste-dialog"] textarea { width: 100%; }
 
-/* A long press opens the cell menu; the page must not start a text selection or a callout instead. */
 @media (pointer: coarse) {
   .tabulator-row, .grid-host tbody tr { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 }
