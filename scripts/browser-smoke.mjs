@@ -869,7 +869,7 @@ async function cellCommitKeepsScroll(page, name) {
         }
         const touch = await page.context().newCDPSession(page);
         await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
-        await page.waitForTimeout(700);
+        await page.waitForSelector('[data-role="row-menu"]');
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await settle(page);
       }
