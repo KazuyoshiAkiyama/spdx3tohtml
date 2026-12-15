@@ -159,6 +159,20 @@ gzip is 2,536 ms on average. zstd without checksums is 53 ms faster on average, 
 
 The repetition in SPDX is real, but a window of 32 KiB already captures most of it. On the AGL document, references by spdxId are 67% of the bytes. gzip makes the document 14.2 times smaller, and zstd with a window of 1 MiB makes it 16.7 times smaller.
 
-Sorting `@graph` before compression was also measured, after an analysis of the data. The order of `@graph` decides the order of the rows, ties in the graph layout, and the first of two equal identifiers, so a sort needs a stored permutation. With that permutation, the compressed AGL document became 1.75% smaller and the 10,000-element one 3.82% smaller by type, but the small samples became 2.9% and 8.7% larger, so the mean of the four changes was +1.4% to +1.5%. A gain under 2% of the compressed AGL document is under 2% of its decompression, about 0.3 seconds. The study did not run the browser for this reason. Sorting was left out.
+Sorting `@graph` before compression was also measured, after an analysis of the data. The order of `@graph` decides the order of the rows, ties in the graph layout, and the first of two equal identifiers, so a sort needs a stored permutation. With that permutation, a sort by type made the two large documents smaller after compression and the small samples larger, and the mean of the four changes was +1.4% to +1.5%. A gain under 2% of the compressed AGL document is under 2% of its decompression, about 0.3 seconds. The study did not run the browser for this reason. Sorting was left out.
+
+A second study measured sorting together with zstd, and a sort with no permutation that makes the canonical order the display order. Each arm ran five times, interleaved, against unsorted gzip, and the total is the command plus the usable time.
+
+| Arm, mean ratio to unsorted gzip | Bytes | Total | Command and first rows |
+|---|---|---|---|
+| gzip, sorted, no permutation | 0.974 | 0.990 | 1.007 |
+| zstd 3 with long range, unsorted | 0.935 | 1.032 | 1.002 |
+| zstd 3 with long range, sorted, no permutation | 0.927 | 1.031 | 1.017 |
+
+The total of a sorted page looks 1% better only because the sort puts another element in the first row, whose inspector the usable time measures. The time to the first rows is slightly worse with a sort. zstd decodes the AGL document in 265 ms against 150 ms for gzip. No arm wins clearly, so unsorted gzip stays.
+
+A sort with no permutation would also change what the page shows. The rows follow the order of `@graph` and the user cannot sort them again, and the graph layout changes. When two elements share an identifier, the first one wins. A sort can flip the winner, and the page's own `--diff` then reports no change.
+
+JSON-LD 1.1 says arrays are unordered by default, so the reordered file is the same document. However, `git diff` shows 8,561 of the 11,334 lines of rich-sample as changed. A total canonical order exists: type, name, identifier, and then the canonical JSON of the element.
 
 A page needs `DecompressionStream`: Chrome and Edge 80, Firefox 113, or Safari 16.4, by the browser compatibility data of MDN. A browser without it shows a message in the page that says it cannot decompress the embedded data. The page carries no decoder of its own, because those versions are from 2023 or earlier and a decoder in JavaScript would add to every page.
