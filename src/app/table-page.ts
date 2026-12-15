@@ -304,7 +304,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     if (value === null) return handlers.notify(text(lang, editor.kind === 'number' ? 'cellPasteNumber' : 'cellPasteBoolean'));
     if (value === editor.value) return handlers.notify(text(lang, 'cellPasteSame'));
     if (model.selected !== source.index) handlers.select(source.index);
-    // As the cell editor does: the table keeps its scroll through the redraw only while it holds the focus.
     body.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
     handlers.notify(text(lang, handlers.edit(source, value) ? 'cellPasted' : 'cellPasteIdentifier'));
   }

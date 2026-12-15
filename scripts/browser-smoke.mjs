@@ -835,8 +835,6 @@ async function cellEdit(page, name, shotPrefix) {
   await page.click('[data-role="mode-view"]');
 }
 
-// A row flush with the bottom edge of the table once counted as hidden, and the commit scrolled the table to its start.
-// A touch hold leaves the focus outside the table, and the paste then lost the scroll.
 async function cellCommitKeepsScroll(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');

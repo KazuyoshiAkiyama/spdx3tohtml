@@ -88,8 +88,7 @@ function requiredBySchema(cls: string): ReadonlySet<string> {
   return keys;
 }
 
-// The fewest values of key that the JSON Schema and the model allow on cls.
-export function leastCount(cls: string, key: string): number {
+export function requiredCount(cls: string, key: string): number {
   const facts = lineage(cls).flatMap((owner) => properties.get(owner) ?? []).filter((fact) => fact.key === key && fact.required);
   return Math.max(modelMinCount(cls, key), ...facts.map((fact) => fact.minItems ?? 1));
 }

@@ -1,6 +1,6 @@
 import { elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
 import { isKindOf, isShownOnly, primaryType } from './classify.ts';
-import { countOf, leastCount } from './conformance.ts';
+import { countOf, requiredCount } from './conformance.ts';
 import { created, creationInfoValue, mintSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
 import { ELEMENT_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
@@ -112,7 +112,6 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   const elements: JsonObject[] = [];
   let skipped = 0;
   for (const obj of items) {
-    if (!isJsonObject(obj)) continue;
     if (isRelatable(obj)) {
       if (pastable(obj)) elements.push(obj);
       else skipped += 1;
@@ -170,8 +169,8 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   };
 
   // An element that loses a reference it requires is left out, and so is one that requires a left-out element.
-  const short = (obj: JsonObject, next: JsonObject): boolean =>
-    Object.keys(obj).some((key) => ELEMENT_REFERENCE_KEYS.has(key) && countOf(next[key]) < countOf(obj[key]) && countOf(next[key]) < leastCount(primaryType(next), key));
+  const losesRequired = (obj: JsonObject, next: JsonObject): boolean =>
+    Object.keys(obj).some((key) => ELEMENT_REFERENCE_KEYS.has(key) && countOf(next[key]) < countOf(obj[key]) && countOf(next[key]) < requiredCount(primaryType(next), key));
   let made: JsonObject[] = [];
   for (let grew = true; grew;) {
     grew = false;
@@ -182,7 +181,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
       if (leftOut.has(id)) continue;
       const next = rewrite(obj, '');
       if (!isJsonObject(next)) continue;
-      if (short(obj, next)) {
+      if (losesRequired(obj, next)) {
         leftOut.add(id);
         grew = true;
       } else made.push(next);
@@ -208,13 +207,12 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   const graph = graphOf(doc);
   const next = created(withGraph(doc, [...graph, ...added, ...made]), made);
   const start = graph.length + added.length;
-  const isEdge = (obj: JsonObject): boolean => isRelationship(obj);
   return {
     document: next,
-    elements: made.filter((obj) => !isEdge(obj)).length,
-    relationships: made.filter(isEdge).length,
+    elements: made.filter((obj) => !isRelationship(obj)).length,
+    relationships: made.filter(isRelationship).length,
     skipped: skipped + leftOut.size,
     dropped,
-    added: made.flatMap((obj, offset) => (isEdge(obj) ? [] : [start + offset])),
+    added: made.flatMap((obj, offset) => (isRelationship(obj) ? [] : [start + offset])),
   };
 }
