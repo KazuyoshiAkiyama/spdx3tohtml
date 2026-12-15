@@ -632,7 +632,7 @@ Release automation:
 0.10.0:
 
 43. What does a save do while validation still runs? [The exploration report](exploration-0100.md#a-save-before-validation-ends) compares four behaviors. 0.10.0 ships the recommended one: the save writes the document and the page says that the result of validation was not known. **Decided on 2026-12-15:** as recommended.
-44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left. **Decided on 2026-12-15:** as recommended. A fix of `depthOf` in 0.10.0 already cut the graph opening on the AGL image from about 8 to about 2 seconds.
+44. Is the preparation of the graph split into slices in 0.11.0? On the AGL image it blocks the page for about 7 seconds behind its notice. The recommendation is yes, because it is the largest block that is left. **Decided on 2026-12-15:** as recommended. The owner decided before a fix of `depthOf` in 0.10.0 cut the graph opening on the AGL image from about 8 to about 2 seconds, so the gain of the split is smaller than the question assumed.
 45. Is chunked loading dropped, or kept as a question for later? No candidate was decisive. The recommendation is to drop it for 0.11.0. **Decided on 2026-12-15:** as recommended.
 
 0.11.0:

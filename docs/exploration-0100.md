@@ -76,7 +76,7 @@ The ceilings of 0.9.0 still pass: `node scripts/check-ceilings.mjs` exits 0 on t
 
 The validation pane says "Validating", with three dots that move, and shows no progress bar. The dots hold still when the system asks for reduced motion. The pane carries `aria-busy="true"` and `data-state="pending"`, and it lists no issue and no "0 issues" line until the result is known. A status line with `role="status"` announces the counts when validation ends. An edit starts validation again.
 
-The first opening of the graph paints a notice that the graph is being prepared and then draws it. On the AGL document the preparation is one task of about 7 seconds, so the notice stays on a page that does not answer. Question 44 of the roadmap asks whether 0.11.0 splits that task.
+The first opening of the graph paints a notice that the graph is being prepared and then draws it. On the AGL document the preparation was one task of about 7 seconds before the fix of `depthOf`, and it takes about 1.7 seconds after it, so the notice stays on a page that does not answer for that time. Question 44 of the roadmap asks whether 0.11.0 splits that task.
 
 ## A save before validation ends
 
@@ -117,7 +117,7 @@ The owner asked whether WebAssembly would be faster, and asked for the known opt
 | Ajv after the optimizations | 771 ms | 80 ms | 34 ms | 295 ms |
 | WebAssembly, built for speed | 2,676 ms | 264 ms | 96 ms | 1,012 ms |
 
-The WebAssembly time includes the compilation, the transfer of the text, and the parse of the JSON again inside WebAssembly. The module is 2.1 MB, which is over the size limit of the program. Its list of issues differs from that of Ajv on damaged documents, it runs as one call that would freeze the page, and it needs `'wasm-unsafe-eval'` in the policy of the page. JavaScript stays, and WebAssembly is not a candidate for 0.11.0.
+The WebAssembly time includes the compilation, the transfer of the text, and the parse of the JSON again inside WebAssembly. The build for speed is 3.5 MB, and the smallest build is 2.1 MB and took 4,081 ms on the AGL document. Either is over the size limit of the program. Its list of issues differs from that of Ajv on damaged documents, it runs as one call that would freeze the page, and it needs `'wasm-unsafe-eval'` in the policy of the page. JavaScript stays, and WebAssembly is not a candidate for 0.11.0.
 
 Chunked loading is not on the list. The shape of the document is the reason: the first view needs the relationships, and the relationships tie 99.7% of the elements into one component.
 
@@ -159,6 +159,6 @@ gzip is 2,536 ms on average. zstd without checksums is 53 ms faster on average, 
 
 The repetition in SPDX is real, but a window of 32 KiB already captures most of it. On the AGL document, references by spdxId are 67% of the bytes. gzip makes the document 14.2 times smaller, and zstd with a window of 1 MiB makes it 16.7 times smaller.
 
-Sorting `@graph` before compression was also measured, after an analysis of the data. The order of `@graph` decides the order of the rows, ties in the graph layout, and the first of two equal identifiers, so a sort needs a stored permutation. With that permutation, every sort made the average page larger, by 1.4% to 1.5%. Sorting was left out.
+Sorting `@graph` before compression was also measured, after an analysis of the data. The order of `@graph` decides the order of the rows, ties in the graph layout, and the first of two equal identifiers, so a sort needs a stored permutation. With that permutation, the compressed AGL document became 1.75% smaller and the 10,000-element one 3.82% smaller by type, but the small samples became 2.9% and 8.7% larger, so the mean of the four changes was +1.4% to +1.5%. A gain under 2% of the compressed AGL document is under 2% of its decompression, about 0.3 seconds. The study did not run the browser for this reason. Sorting was left out.
 
 A page needs `DecompressionStream`: Chrome and Edge 80, Firefox 113, or Safari 16.4, by the browser compatibility data of MDN. A browser without it shows a message in the page that says it cannot decompress the embedded data. The page carries no decoder of its own, because those versions are from 2023 or earlier and a decoder in JavaScript would add to every page.

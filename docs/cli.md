@@ -184,7 +184,7 @@ The option removes the other view from the page. It does not remove data. The pa
 
 The page stores the document, and the older document of `--diff`, as gzip in base64. It decompresses them when it opens. Save HTML and Save as write a compressed page again. Save JSON-LD writes the document as JSON.
 
-A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB. Compression takes the command about 0.6 s for that document, and decompression takes the page about 0.15 s.
+A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB. Compression takes the command about 0.33 s for that document, and decompression takes the page about 0.15 s.
 
 The page needs a browser that has `DecompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. An older browser shows `Cannot read the input: This browser cannot decompress the embedded data. Open the page in a newer browser` in place of the page.
 
