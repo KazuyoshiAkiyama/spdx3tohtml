@@ -394,8 +394,6 @@ export function mount(options: MountOptions): Mounted {
             break;
           }
           if (schedule && performance.now() >= until) {
-            const bar = shell?.validation.querySelector('progress');
-            if (bar) bar.value = step.value;
             schedule.soon(() => advance(false));
             return;
           }
@@ -2671,15 +2669,7 @@ function renderValidation(
     ? text(lang, 'validationDone', { schema: validation.issues.length, model: validation.modelIssues.length })
     : text(lang, validation.kind === 'pending' ? 'validating' : 'validationFailed');
   if (status.textContent !== said) status.textContent = said;
-  if (validation.kind === 'failed') return;
-  if (validation.kind === 'pending') {
-    const bar = el(owner, 'progress');
-    bar.max = 1;
-    bar.value = 0;
-    bar.setAttribute('aria-label', text(lang, 'validation'));
-    section.append(bar);
-    return;
-  }
+  if (validation.kind !== 'done') return;
   const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; place: IssuePlace }[]): void => {
     const box = el(owner, 'div');
     box.dataset['role'] = role;

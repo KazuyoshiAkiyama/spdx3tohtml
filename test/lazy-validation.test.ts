@@ -89,8 +89,8 @@ describe('a page that validates after it is shown', () => {
     assert.equal(section.dataset['state'], 'pending');
     assert.equal(section.getAttribute('aria-busy'), 'true');
     assert.ok(page.root.querySelectorAll('tbody tr').length > 0, 'the rows are in the page');
-    assert.match(page.find('#validation [role="status"]').textContent ?? '', /no result yet/);
-    assert.ok(page.find('#validation progress'));
+    assert.equal(page.find('#validation [role="status"]').textContent, 'Validating');
+    assert.equal(section.querySelector('progress'), null);
     assert.equal(section.querySelector('[data-role="schema-issues"], [data-role="model-issues"], ul, button'), null);
     assert.doesNotMatch(section.textContent ?? '', /matches the JSON Schema|Every element carries/);
 

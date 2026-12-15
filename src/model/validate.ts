@@ -66,23 +66,10 @@ export interface Findings {
   modelIssues: readonly ModelIssue[];
 }
 
-const SCHEMA_SHARE = 0.95;
-
 export function* checking(doc: SpdxDocument, chunk: number): Generator<number, Findings> {
-  const size = graphOf(doc).length;
-  const schema = validating(doc, chunk);
-  const model = conforming(doc, chunk);
-  for (;;) {
-    const step = schema.next();
-    if (step.done) {
-      for (;;) {
-        const last = model.next();
-        if (last.done) return { issues: step.value, modelIssues: last.value };
-        yield SCHEMA_SHARE + ((1 - SCHEMA_SHARE) * last.value) / size;
-      }
-    }
-    yield (SCHEMA_SHARE * step.value) / size;
-  }
+  const issues = yield* validating(doc, chunk);
+  const modelIssues = yield* conforming(doc, chunk);
+  return { issues, modelIssues };
 }
 
 export function relationshipTypeValues(): string[] {

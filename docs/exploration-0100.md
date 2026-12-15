@@ -74,7 +74,7 @@ The ceilings of 0.9.0 still pass: `node scripts/check-ceilings.mjs` exits 0 on t
 
 ## What the user sees while the page loads
 
-The validation pane says "Validating the document. There is no result yet." and shows a progress bar. The pane carries `aria-busy="true"` and `data-state="pending"`, and it lists no issue and no "0 issues" line until the result is known. A status line with `role="status"` announces the counts when validation ends. An edit starts validation again.
+The validation pane says "Validating", with three dots that move, and shows no progress bar. The dots hold still when the system asks for reduced motion. The pane carries `aria-busy="true"` and `data-state="pending"`, and it lists no issue and no "0 issues" line until the result is known. A status line with `role="status"` announces the counts when validation ends. An edit starts validation again.
 
 The first opening of the graph paints a notice that the graph is being prepared and then draws it. On the AGL document the preparation is one task of about 7 seconds, so the notice stays on a page that does not answer. Question 44 of the roadmap asks whether 0.11.0 splits that task.
 

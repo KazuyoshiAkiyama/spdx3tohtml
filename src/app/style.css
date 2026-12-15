@@ -1112,7 +1112,19 @@ button.primary {
 #validation h3 { margin: 12px 0 6px; font-size: 13px; }
 
 #validation li { margin: 0 0 6px; }
-#validation progress { width: 100%; }
+#validation[data-state="pending"] [data-role="validation-status"]::after {
+  content: '...';
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  font-family: monospace;
+  width: 0;
+  animation: validation-dots 1.2s steps(4, jump-none) infinite;
+}
+@keyframes validation-dots { to { width: 3ch; } }
+@media (prefers-reduced-motion: reduce) {
+  #validation[data-state="pending"] [data-role="validation-status"]::after { animation: none; width: 3ch; }
+}
 
 #validation button { text-align: left; }
 
