@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument, serializeDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { embeddedJson, noticesJson, packed } from './fixture.ts';
+import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -120,7 +120,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
       return found;
     },
     settle: async () => {
-      await packed();
+      await compressionsSettled();
     },
   };
 }
@@ -274,7 +274,7 @@ describe('a view-only page', () => {
     try {
       page.click('header button[data-role="save-json"]');
       page.click('header button[data-role="save-html"]');
-      await packed();
+      await compressionsSettled();
     } finally {
       URL.createObjectURL = create;
       proto.click = click;

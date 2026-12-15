@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
-import { embeddedJson, noticesJson, packed } from './fixture.ts';
+import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -90,7 +90,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     return event;
   };
   const settle = async (): Promise<void> => {
-    await packed();
+    await compressionsSettled();
   };
   return { root, view, mounted, find, click, key, edit, unload, settle, dialog, picks, opened, reloads: () => reloads };
 }
@@ -188,7 +188,7 @@ describe('saving an edited document', () => {
       page.edit('2.0');
       page.click('header button[data-role="save-json"]');
       page.click('header button[data-role="save-html"]');
-      await packed();
+      await compressionsSettled();
       assert.equal(page.find('[data-role="save-notice"]').hidden, false);
     } finally {
       URL.createObjectURL = create;
@@ -246,7 +246,7 @@ describe('the name of a download', () => {
     try {
       page.click('header button[data-role="save-json"]');
       page.click('header button[data-role="save-html"]');
-      await packed();
+      await compressionsSettled();
       return seen.names.map((name) => decodeURIComponent(name));
     } finally {
       URL.createObjectURL = create;

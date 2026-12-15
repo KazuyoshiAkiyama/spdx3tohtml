@@ -80,7 +80,6 @@ function trackPending() {
   window.addEventListener('wheel', () => { window.smoke.wheels += 1; }, { capture: true, passive: true });
 }
 
-// The document of #spdx-data, which the page holds as gzip in base64.
 const embeddedDocument = (page) => page.evaluate(async () => {
   const bytes = Uint8Array.from(atob(document.querySelector('#spdx-data').textContent), (char) => char.charCodeAt(0));
   return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());

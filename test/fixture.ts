@@ -31,30 +31,27 @@ export function packedSync(json: string): Packed {
   return gzipSync(json).toString('base64') as Packed;
 }
 
-// The document that a page embeds in #spdx-data, or in #diff-base, as gzip in base64.
 export function embeddedJson(html: string, id = 'spdx-data'): string {
   const found = new RegExp(`<script type="application/octet-stream" id="${id}"[^>]* data-encoding="gzip\\+base64">([^<]*)</script>`).exec(html);
   if (!found) throw new Error(`the page has no packed #${id}`);
   return gunzipSync(Buffer.from(found[1] ?? '', 'base64')).toString();
 }
 
-// Counts the gzip streams in flight, so that a test can wait for a save of the page, which compresses the document.
-let packing = 0;
+let compressing = 0;
 const Compression = globalThis.CompressionStream;
 globalThis.CompressionStream = class {
   readonly writable: WritableStream<BufferSource>;
   readonly readable: ReadableStream<Uint8Array>;
   constructor(format: CompressionFormat) {
     const inner = new Compression(format);
-    packing += 1;
+    compressing += 1;
     this.writable = inner.writable;
-    this.readable = inner.readable.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ flush: () => { packing -= 1; } }));
+    this.readable = inner.readable.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ flush: () => { compressing -= 1; } }));
   }
 } as typeof CompressionStream;
 
-// Resolves once every compression that the page started has ended and what followed it has run.
-export async function packed(): Promise<void> {
+export async function compressionsSettled(): Promise<void> {
   const end = Date.now() + 20_000;
-  do await new Promise((resolve) => setTimeout(resolve, 1)); while (packing > 0 && Date.now() < end);
+  do await new Promise((resolve) => setTimeout(resolve, 1)); while (compressing > 0 && Date.now() < end);
   await new Promise((resolve) => setTimeout(resolve, 0));
 }

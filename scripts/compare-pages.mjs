@@ -4,11 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { escapeJsonForScript } from '../src/html/escape.ts';
 
 const DATA = /<script type="application\/(?:ld\+json|octet-stream)" (id="(?:spdx-data|diff-base)"[^>]*?)( data-encoding="gzip\+base64")?>([^<]*)<\/script>/g;
-// The escape of src/html/escape.ts, so a packed document reads as a JSON block of the same document.
-const escapeJson = (text) => text.replace(/[<>&\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
-const decoded = (html) => html.replace(DATA, (_, attributes, packed, data) => `<script ${attributes}>${packed ? escapeJson(gunzipSync(Buffer.from(data, 'base64')).toString()) : data}</script>`);
+const decoded = (html) => html.replace(DATA, (_, attributes, packed, data) => `<script ${attributes}>${packed ? escapeJsonForScript(gunzipSync(Buffer.from(data, 'base64')).toString()) : data}</script>`);
 const strip = (html) => decoded(html).replace(/(<script id="app-script">)[\s\S]*?(<\/script>)/, '$1$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
 
 // Returns null when the pages are identical outside the program and the style, else a description of the first difference.

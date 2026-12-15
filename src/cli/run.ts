@@ -17,7 +17,6 @@ import { ServeError, startServer } from './serve.ts';
 
 export const VERSION = packageJson.version;
 
-// The bytes of packText in the page, faster in Node than CompressionStream.
 const pack = (json: string): Packed => gzipSync(json, { level: 6 }).toString('base64') as Packed;
 
 export const HELP = `Usage: spdx3tohtml [input file] [options]
