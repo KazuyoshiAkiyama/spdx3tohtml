@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { elementId, graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { checkModelConformance } from '../src/model/conformance.ts';
+import { elementId, graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
 import { CLIPBOARD_KEY, copyFragment, pasteFragment } from '../src/model/fragment.ts';
 import { isJsonObject, type JsonObject } from '../src/model/json.ts';
+import { validateDocument } from '../src/model/validate.ts';
+import { fixture } from './fixture.ts';
 
 const CONTEXT = 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld';
 
@@ -200,6 +203,66 @@ describe('paste of a fragment', () => {
     const ids = graphOf(second.document).map((obj) => obj['spdxId'] ?? obj['@id']).filter((id) => typeof id === 'string');
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(graphOf(second.document).every(isJsonObject));
+  });
+});
+
+describe('paste of a fragment that loses a required reference', () => {
+  const rich = parseDocument(fixture('rich-sample.spdx.json'));
+  const agl = (): SpdxDocument => parseDocument(fixture('agl-base-files.spdx.json'));
+  const first = (type: string, has = ''): number => graphOf(rich).findIndex((obj) => obj['type'] === type && (has === '' || obj[has] !== undefined));
+  const issues = (doc: SpdxDocument): unknown[] => {
+    const saved = parseDocument(serializeDocument(doc));
+    return [...validateDocument(saved), ...checkModelConformance(saved)];
+  };
+  const person = first('Person');
+
+  for (const [type, key] of [
+    ['Annotation', 'subject'],
+    ['software_Snippet', 'software_snippetFromFile'],
+    ['expandedlicensing_OrLaterOperator', 'expandedlicensing_subjectLicense'],
+    ['expandedlicensing_WithAdditionOperator', 'expandedlicensing_subjectAddition'],
+    ['expandedlicensing_ConjunctiveLicenseSet', 'expandedlicensing_member'],
+    ['expandedlicensing_DisjunctiveLicenseSet', 'expandedlicensing_member'],
+    ['ai_AIPackage', 'suppliedBy'],
+    ['dataset_DatasetPackage', 'originatedBy'],
+  ] as const) {
+    it(`leaves out the ${type} whose ${key} points to an element the target lacks, counts it, and saves a valid document`, () => {
+      const result = pasteFragment(agl(), copyFragment(rich, [first(type, key), person]).text);
+      if ('refused' in result) return assert.fail('refused');
+      assert.deepEqual([result.elements, result.skipped], [1, 1]);
+      assert.deepEqual(issues(result.document), []);
+    });
+  }
+
+  it('pastes every element whose dropped references are all optional', () => {
+    const result = pasteFragment(agl(), copyFragment(rich, [first('software_Package', 'suppliedBy'), person]).text);
+    if ('refused' in result) return assert.fail('refused');
+    assert.deepEqual([result.elements, result.skipped], [2, 0]);
+    assert.ok(result.dropped > 0);
+    assert.deepEqual(issues(result.document), []);
+  });
+
+  it('leaves out an element that requires a left-out element', () => {
+    const doc = parseDocument(JSON.stringify({
+      '@context': CONTEXT,
+      '@graph': [
+        { type: 'CreationInfo', '@id': '_:ci', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:src:ann'] },
+        { type: 'Person', spdxId: 'urn:src:ann', creationInfo: '_:ci', name: 'Ann' },
+        { type: 'expandedlicensing_ListedLicense', spdxId: 'urn:src:gpl', creationInfo: '_:ci', simplelicensing_licenseText: 'GPL' },
+        { type: 'expandedlicensing_OrLaterOperator', spdxId: 'urn:src:later', creationInfo: '_:ci', expandedlicensing_subjectLicense: 'urn:src:gpl' },
+        { type: 'Annotation', spdxId: 'urn:src:note', creationInfo: '_:ci', annotationType: 'review', subject: 'urn:src:later' },
+      ],
+    }));
+    const result = pasteFragment(bare(), copyFragment(doc, [1, 3, 4]).text);
+    if ('refused' in result) return assert.fail('refused');
+    assert.deepEqual([result.elements, result.skipped], [1, 2]);
+    assert.deepEqual(graphOf(result.document).map((obj) => obj['type']), ['SpdxDocument', 'Person']);
+  });
+
+  it('leaves out an element whose required reference pointed to a Security element of the source', () => {
+    const result = pasteFragment(agl(), copyFragment(rich, graphOf(rich).map((_, at) => at)).text);
+    if ('refused' in result) return assert.fail('refused');
+    assert.deepEqual(issues(result.document), []);
   });
 });
 
