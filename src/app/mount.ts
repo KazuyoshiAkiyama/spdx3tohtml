@@ -98,10 +98,6 @@ type Validation =
   | ({ kind: 'done'; root: SpdxDocument['root'] } & Findings)
   | { kind: 'failed'; root: SpdxDocument['root'] };
 
-// What a save does while the validation has no result:
-// 'note' saves and says that the result was not known, 'silent' saves and says nothing, 'refuse' does not save and says why.
-type SavePolicy = 'note' | 'silent' | 'refuse';
-const SAVE_BEFORE_VALIDATED = 'note' as SavePolicy;
 
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
@@ -425,13 +421,6 @@ export function mount(options: MountOptions): Mounted {
     paint();
   }
 
-  function saveRefused(): boolean {
-    if (SAVE_BEFORE_VALIDATED !== 'refuse' || validation?.kind === 'done') return false;
-    state.report = { kind: 'saveRefused' };
-    paint();
-    return true;
-  }
-
   function openPackageGraph(index: number): void {
     const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
     const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId };
@@ -710,13 +699,12 @@ export function mount(options: MountOptions): Mounted {
 
   function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
     rememberSave(saved);
-    state.savedUnvalidated = SAVE_BEFORE_VALIDATED === 'note' && validation?.kind !== 'done';
+    state.savedUnvalidated = validation?.kind !== 'done';
     state.stamped = stamp ? { id: stamp.documentId, verified: stamp.verified } : null;
     render();
   }
 
   async function saveAs(): Promise<void> {
-    if (saveRefused()) return;
     const owner = options.root.ownerDocument;
     const held = state.doc;
     const { json, stamp } = written();
@@ -1711,13 +1699,11 @@ export function mount(options: MountOptions): Mounted {
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
     saveJson() {
-      if (saveRefused()) return;
       const { json, stamp } = written();
       download(doc, `${fileStem(options.parts.title)}.json`, json, 'application/ld+json');
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
-      if (saveRefused()) return;
       const held = state.doc;
       const { json, stamp } = written();
       const name = `${fileStem(options.parts.title)}.html`;
@@ -2052,7 +2038,6 @@ type Report =
   | { kind: 'shownOnly' }
   | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
   | { kind: 'rootNotDrawn' }
-  | { kind: 'saveRefused' }
   | { kind: 'noMatch' }
   | { kind: 'found'; at: number; count: number; name: string }
   | { kind: 'bulk'; created: number; skipped: number }
@@ -2072,7 +2057,6 @@ function reportText(report: Report | null, lang: Lang): string {
   if (report.kind === 'noMatch') return text(lang, 'noMatch');
   if (report.kind === 'found') return text(lang, 'found', { at: report.at, count: report.count, name: report.name });
   if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
-  if (report.kind === 'saveRefused') return text(lang, 'saveRefused');
   if (report.kind === 'notDrawn') {
     if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
     return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, CANVAS_LABEL[report.here]), other: text(lang, CANVAS_LABEL[report.other]) });

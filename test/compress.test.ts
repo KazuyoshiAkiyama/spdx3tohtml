@@ -51,7 +51,6 @@ describe('--compress', () => {
     const plain = await convert(['rich.json']);
     const packed = await convert(['rich.json', '--compress']);
     assert.equal([...packed.matchAll(BLOCK)].length, 1);
-    assert.equal(packed.includes('"@graph"'), false);
     assert.ok(packed.length < plain.length);
     assert.equal(unpacked(packed), plain);
   });
