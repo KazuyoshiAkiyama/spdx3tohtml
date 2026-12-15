@@ -22,13 +22,13 @@ The package subtrees do not split the document. A subtree is a package with ever
 
 ## Where the time went before 0.10.0
 
-A Chromium profile of the 0.9.0 page on the AGL document put the first rows of the table at 6.1 seconds. The facts behind the table took 2.6 seconds of that time on the main thread, and the JSON Schema validation took 2.1 seconds. The validation ran before the first view, so the page could not answer a click until it ended. The compilation of the program took another 0.8 seconds.
+One Chromium profile of the 0.9.0 page on the AGL document put the first rows of the table at 6.1 seconds. The facts behind the table took 2.6 seconds of that time on the main thread, and the JSON Schema validation took 2.1 seconds. The validation ran before the first view, so the page could not answer a click until it ended. The compilation of the program took another 0.8 seconds.
 
 One cost inside the table facts is quadratic. `resolved()` in `src/model/tables.ts` checks each reached id against an array with `includes`, and the relationship with 75,570 targets makes that array long. A prototype that used a `Set` cut the table facts in Node from 5.0 to 2.8 seconds over three runs. It did not ship, because 0.10.0 does not optimize. It heads the list for 0.11.0.
 
 ## The candidates
 
-Each candidate started from the same commit, was built by its own agent, and was judged by a model of another family than the one that built it. The controls were the same for all: the ceilings of 0.9.0, and a byte-identical page outside the program and the stylesheet by `scripts/compare-pages.mjs`. Every candidate passed both controls.
+Each candidate started from the same commit and was built by its own agent. One Fable model judged all of them, so the judge came from another family than the builder for every candidate except b1, which Fable also built. The controls were the same for all: the ceilings of 0.9.0, and a byte-identical page outside the program and the stylesheet by `scripts/compare-pages.mjs`. The judge ran `compare-pages.mjs` on every candidate, and every candidate passed. The ceilings were checked on the build that ships, not on each candidate.
 
 | Candidate | What it did | Result |
 | --- | --- | --- |
@@ -104,8 +104,14 @@ Chunked loading is not on the list. The shape of the document is the reason: the
 
 An adversarial review of the change found two defects. Both were reproduced before anything was changed.
 
-- Undo and redo during validation started one more run each time they brought back a document whose validation was still running. Six returns made the validation of a damaged AGL document take 14.8 seconds instead of 2.5. Commit `11c3f40` ends a run when another one starts, with a test, and the same six returns then take 3.1 seconds.
+- Undo and redo during validation started one more run each time they brought back a document whose validation was still running. In the run of the review, six returns made the validation of a damaged AGL document take 14.8 seconds instead of 2.5. A second run took 10.4 seconds after three returns. Commit `11c3f40` ends a run when another one starts, with a test, and the same six returns then take 3.1 seconds. The page still blocks for up to 0.43 seconds during these returns. The cause was not measured. The likely cause is the redraw of the table after each undo and redo.
 - `validateDocument` depends on the documents that it validated before, and this was already true in 0.9.0. For example, one damaged document gave 739 issues on its first validation and 736 on the next ones in the same process. The cause is not known. The document is a random mutation of `fixtures/rich-sample.spdx.json`, and `test/validate-history.json` keeps it for a test that is marked to do. 0.11.0 has to find the cause, because a list of issues must not depend on what the page validated before.
+
+## What this round did not verify
+
+The round ran every browser check in Chromium. Safari and WebKit were not available, so nothing in this report was measured on them.
+
+`scripts/browser-smoke.mjs` reads `#spdx-data` as JSON, so it cannot drive a page written with `--compress`. A script outside the repository drove the compressed AGL page instead, and `test/compress.test.ts` checks the saves in Node. The smoke needs to read a compressed page before 0.11.0 relies on it.
 
 ## Open questions
 
