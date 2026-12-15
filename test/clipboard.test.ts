@@ -242,6 +242,34 @@ describe('cell menu', () => {
   });
 });
 
+describe('long press', () => {
+  const hold = async (page: ReturnType<typeof open>, target: Element): Promise<void> => {
+    page.fire(target, 'touchstart', { touches: [{ clientX: 10, clientY: 20 }] });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    page.fire(target, 'touchend');
+  };
+
+  it('swallows the click that ends the press, and takes the next one', async () => {
+    const page = open('edit', 'table');
+    page.fire(page.rowOf('library'), 'click');
+    const label = (): string => page.find('[data-role="side-label"]').textContent ?? '';
+    const before = label();
+    await hold(page, page.rowOf('firmware').querySelector('td[data-column="version"]') as Element);
+    assert.ok(page.items().length > 0);
+    page.fire(page.rowOf('firmware'), 'click');
+    assert.equal(label(), before);
+    assert.ok(page.items().length > 0);
+    page.fire(page.rowOf('firmware'), 'click');
+    assert.notEqual(label(), before);
+  });
+
+  it('opens the column menu on a heading', { todo: 'only contextmenu opens the column menu, and iOS Safari fires none on a long press, so Hide column and Select column cannot be reached by touch' }, async () => {
+    const page = open('edit', 'table');
+    await hold(page, page.find('thead button[data-column="name"]').closest('th') as Element);
+    assert.ok(page.root.querySelector('[data-role="column-menu"]'), 'no column menu after a long press on a heading');
+  });
+});
+
 describe('graph copy and paste', () => {
   it('copies the picked elements, the relationships among them, and says what it left out', async () => {
     const page = open('view', 'graph');
