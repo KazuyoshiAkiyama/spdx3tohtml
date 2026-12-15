@@ -2016,3 +2016,8 @@ header > .tool[data-role="menu"] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* iOS Safari zooms the page on focus of a field under 16px. */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px; }
+}
