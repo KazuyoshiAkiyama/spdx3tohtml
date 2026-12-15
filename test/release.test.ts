@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
+import { smokeSteps } from '../scripts/ci-smoke.mjs';
 
 const folders: string[] = [];
 after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
@@ -107,5 +108,16 @@ describe('scripts/draft-changelog.mjs', () => {
       '## <version> - <yyyy-mm-dd>\n\n### Breaking changes\n\n- an option is gone\n\n### Added\n\n- a column\n\n### Fixed\n\n- a defect\n\n### Not sorted\n\n- Tidy up\n',
     );
     assert.match(stderr, /leaves out: 1 docs/);
+  });
+});
+
+describe('scripts/ci-smoke.mjs', () => {
+  it('runs every browser smoke of CI, the jump from a validation issue included', () => {
+    const workflow = readFileSync(repoPath('.github/workflows/ci.yml'), 'utf8');
+    const runs = smokeSteps(workflow).map((step) => step.run).join('\n');
+    const inCi = workflow.match(/node scripts\/browser-smoke\.mjs [^\n]*/g) ?? [];
+    assert.ok(inCi.some((line) => line.endsWith(' jump')));
+    for (const line of inCi) assert.ok(runs.includes(line), line);
+    assert.ok(!runs.includes('npm ci'));
   });
 });
