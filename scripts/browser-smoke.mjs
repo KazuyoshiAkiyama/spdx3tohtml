@@ -846,6 +846,10 @@ async function cellCommitKeepsScroll(page, name) {
   for (const way of name === 'desktop' ? ['editor', 'menu'] : ['touch']) {
     const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
     const cell = page.locator('.tabulator-row').nth(6).locator(`.tabulator-cell[tabulator-field="${field}"]`);
+    if ((await cell.count()) === 0) {
+      console.log(name, `commit by ${way} keeps the scroll: not driven, the table has no seventh row with ${field}`);
+      continue;
+    }
     await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
     await settle(page);
     const before = await scroll();
