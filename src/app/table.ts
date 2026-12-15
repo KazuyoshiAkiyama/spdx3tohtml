@@ -470,10 +470,14 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const cell = cellRow && cellRow.getCell(field);
       if (cell) table.getRanges()[0]?.setBounds(cell, cell);
       holder.focus({ preventScroll: true });
-      const target = row ? key : cellRow ? cellKey : undefined;
-      if (target === undefined) return;
+      const target = row || cellRow;
+      if (!target) return;
       // The new data can have another order, and then the row is out of view.
-      void Promise.resolve(table.scrollToRow(target, 'center', false)).catch(() => undefined).then(() => {
+      // Tabulator counts a row at an edge as out of view too, and its scroll moves the table to the left end.
+      const box = target.getElement().getBoundingClientRect();
+      const top = holder.getBoundingClientRect().top;
+      const seen = target.getElement().isConnected && box.bottom > top && box.top < top + holder.clientHeight;
+      void Promise.resolve(seen ? undefined : table.scrollToRow(target, 'center', false)).catch(() => undefined).then(() => {
         nameActiveCell();
         if (row && owner.activeElement === holder) row.getElement().focus({ preventScroll: true });
       });
