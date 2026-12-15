@@ -14,6 +14,44 @@ import { isJsonObject } from '../src/model/json.ts';
 import { fixture } from './fixture.ts';
 
 describe('parseDocument', () => {
+  it('reports the same numbers as a reviver that sees every number, wherever the number stands', () => {
+    let seed = 11;
+    const random = (below: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % below;
+    };
+    const pick = <T>(items: readonly T[]): T => items[random(items.length)] as T;
+    const space = (): string => pick(['', ' ', '\n  ', '\t', '\r\n']);
+    const digits = (count: number): string => Array.from({ length: count }, (_, at) => String(at === 0 ? 1 + random(9) : random(10))).join('');
+    const number = (): string => `${pick(['', '-'])}${digits(1 + random(22))}${pick(['', `.${digits(1 + random(3))}`])}${pick(['', '', `${pick(['e', 'E'])}${pick(['', '+', '-'])}${digits(1 + random(3))}`])}`;
+    const value = (depth: number): string => {
+      const kind = depth > 2 ? random(3) : random(5);
+      if (kind === 0) return number();
+      if (kind === 1) return JSON.stringify(`x: ${number()}, ${pick(['', 'Version: 29.9ef079ed'])}`);
+      if (kind === 2) return pick(['true', 'null', '"a"']);
+      if (kind === 3) return `[${space()}${Array.from({ length: random(4) }, () => value(depth + 1)).join(`${space()},${space()}`)}${space()}]`;
+      return `{${space()}${Array.from({ length: random(4) }, (_, at) => `"k${at}"${space()}:${space()}${value(depth + 1)}`).join(`${space()},${space()}`)}${space()}}`;
+    };
+    const changes = (text: string): number => {
+      let count = 0;
+      JSON.parse(text, (_key, parsed: unknown, context?: { source?: string }) => {
+        const source = context?.source;
+        if (typeof parsed === 'number' && typeof source === 'string' && (!Number.isFinite(parsed) || (/^-?\d+$/.test(source) && BigInt(source) !== BigInt(parsed)))) count += 1;
+        return parsed;
+      });
+      return count;
+    };
+    let reported = 0;
+    for (let round = 0; round < 400; round += 1) {
+      const text = `{${space()}"@graph"${space()}:${space()}[${space()}{"n":${space()}${value(0)}${space()}}${space()}],${space()}"x":${space()}${value(0)}${space()}}`;
+      let count = 0;
+      parseDocument(text, { onInexactNumber: () => { count += 1; } });
+      assert.equal(count, changes(text), text);
+      reported += count;
+    }
+    assert.ok(reported > 20, `only ${reported} changed numbers were generated`);
+  });
+
   it('keeps every AGL object, the context, and relationship shapes', () => {
     const original = JSON.parse(fixture('agl-base-files.spdx.json')) as {
       '@context': string;
