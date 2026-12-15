@@ -189,7 +189,7 @@ spdx3tohtml image.spdx.json --compress
 
 `--compress` stores the document in the page as gzip, in base64. The page decompresses it when it opens. The tables, the graph, Save JSON-LD, and `--diff` work as on a page without the option. Save HTML and Save as write a compressed page again.
 
-A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB. The command takes about 1.5 s more for that document, and the page about 0.2 s more to decompress it.
+A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB. Compression takes the command about 0.6 s for that document, and decompression takes the page about 0.15 s.
 
 The page needs a browser that has `DecompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. An older browser shows `Cannot read the input` with the reason.
 
