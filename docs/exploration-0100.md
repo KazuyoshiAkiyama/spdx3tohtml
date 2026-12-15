@@ -40,7 +40,7 @@ Each candidate started from the same commit, was built by its own agent, and was
 | c2 | The Files tab deferred, with a stub per file | Not picked. The first view still needs 59% of the bytes, and the page grows by 16%. |
 | c3 | Chunks by package subtree, with a shared chunk and an index | Not picked. The shared chunk holds 77% of the bytes, and usable rose from 7.5 to 16.2 seconds in one run. |
 
-The chunk candidates failed for the reason that the shape predicts. The Packages table shows dependencies, license chips, and file counts, and each of them reads relationships. As a result, the first view needs the relationships, which are half of the bytes, and a chunk that leaves them out shows wrong counts until the rest arrives. Most of the early rows that c1 and c3 gained came from deferring validation, which b1 also does without chunks. c1 measured this: with every profile in its first chunk, its rows came 0.25 seconds later than with its real split.
+The chunk candidates failed for the reason that the shape predicts. For example, the Packages table shows dependencies, license chips, and file counts, and each of them reads relationships. As a result, the first view needs the relationships, which are half of the bytes, and a chunk that leaves them out shows wrong counts until the rest arrives. Most of the early rows that c1 and c3 gained came from deferring validation, which b1 also does without chunks. c1 measured this: with every profile in its first chunk, its rows came 0.25 seconds later than with its real split.
 
 ## The measurements of what ships
 
@@ -99,6 +99,13 @@ The measurements name the targets of 0.11.0, in the order of their expected gain
 4. Measure the JSON Schema validation alone. It took 2.1 seconds in one task before 0.10.0, and it now ends 0.8 seconds later in slices.
 
 Chunked loading is not on the list. The shape of the document is the reason: the first view needs the relationships, and the relationships tie 99.7% of the elements into one component.
+
+## Defects found during the round
+
+An adversarial review of the change found two defects. Both were reproduced before anything was changed.
+
+- Undo and redo during validation started one more run each time they brought back a document whose validation was still running. Six returns made the validation of a damaged AGL document take 14.8 seconds instead of 2.5. Commit `11c3f40` ends a run when another one starts, with a test, and the same six returns then take 3.1 seconds.
+- `validateDocument` depends on the documents that it validated before, and this was already true in 0.9.0. For example, one damaged document gave 739 issues on its first validation and 736 on the next ones in the same process. The cause is not known. The document is a random mutation of `fixtures/rich-sample.spdx.json`, and `test/validate-history.json` keeps it for a test that is marked to do. 0.11.0 has to find the cause, because a list of issues must not depend on what the page validated before.
 
 ## Open questions
 
