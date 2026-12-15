@@ -42,6 +42,15 @@ describe('validateDocument', () => {
     const WRONG = `[/@context] must be equal to constant: ${CONTEXT}`;
     const UNKNOWN = '[] must NOT have unevaluated properties: foo';
 
+    it('reports a property that the class of a member does not have, and the properties of a member of no class', () => {
+      assert.deepEqual(lines({ '@context': CONTEXT, '@graph': [info, { ...good, bogus: 1 }, agent] }), ['[/@graph/1] must NOT have unevaluated properties: bogus']);
+      assert.deepEqual(lines({ '@context': CONTEXT, '@graph': [info, { ...good, type: 'NotAType' }, agent] }), [
+        '[/@graph/1] must NOT have unevaluated properties: spdxId',
+        '[/@graph/1] must NOT have unevaluated properties: name',
+        '[/@graph/1] must NOT have unevaluated properties: creationInfo',
+      ]);
+    });
+
     it('reports a graph error without the echo of it at the root', () => {
       assert.deepEqual(lines({ '@context': CONTEXT, '@graph': [info, bad, agent] }), GRAPH_LINES);
     });
