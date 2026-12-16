@@ -1,3 +1,5 @@
+import { escapeHtmlText } from '../html/escape.ts';
+
 const NEEDS_QUOTES = /[\t\n\r"]/;
 
 function field(value: string): string {
@@ -6,4 +8,24 @@ function field(value: string): string {
 
 export function toTsv(lines: readonly (readonly string[])[]): string {
   return lines.map((line) => line.map(field).join('\t')).join('\n');
+}
+
+// Excel starts a new row at a plain <br> of a pasted cell and keeps only this one inside the cell.
+const SAME_CELL_BREAK = '<br style="mso-data-placement:same-cell">';
+
+export function toHtmlTable(lines: readonly (readonly string[])[]): string {
+  const cell = (value: string): string => `<td>${escapeHtmlText(value).replace(/\r\n?|\n/g, SAME_CELL_BREAK)}</td>`;
+  return `<table>${lines.map((line) => `<tr>${line.map(cell).join('')}</tr>`).join('')}</table>`;
+}
+
+export interface Clip {
+  text: string;
+  html?: string;
+  count: number;
+}
+
+export function clipOf(lines: readonly (readonly string[])[]): Clip {
+  const text = toTsv(lines);
+  const count = lines.reduce((sum, line) => sum + line.length, 0);
+  return count > 1 ? { text, html: toHtmlTable(lines), count } : { text, count };
 }
