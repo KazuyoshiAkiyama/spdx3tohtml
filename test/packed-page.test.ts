@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
-import { packText, unpackText } from '../src/html/packed.ts';
+import { packText, tooLarge, unpackText } from '../src/html/packed.ts';
 import { DocumentError, parseDocument, serializeDocument } from '../src/model/document.ts';
 import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
@@ -87,6 +87,11 @@ describe('the data of a page', () => {
     await assert.rejects(unpackText('gzip+base64', 'not gzip'), new DocumentError('The embedded data is not valid gzip+base64'));
     await assert.rejects(unpackText('gzip+base64', (await packText(RICH)).slice(0, 200)), new DocumentError('The embedded data is not valid gzip+base64'));
     await assert.rejects(unpackText('br', ''), new DocumentError('The embedded data has an unknown encoding: br'));
+  });
+
+  it('counts the rest of a document that one string cannot hold, and names where the browser stopped', async () => {
+    const reader = new ReadableStream<string>({ start(controller) { controller.enqueue('abc'); controller.enqueue('de'); controller.close(); } }).getReader();
+    assert.deepEqual(await tooLarge(reader, 7, 10), new DocumentError('The document is too large to open. It has 15 characters, and this browser stopped after 7 characters'));
   });
 });
 
