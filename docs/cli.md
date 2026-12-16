@@ -205,16 +205,41 @@ An input of 256 MiB (268,435,456 bytes) or more is written as a stream. The comm
 
 The stream path reads the input in parts and packs the document while it goes, so no step holds the document or the page as one string. It writes the same page, byte for byte, as the usual path does. An input of 2.5 GB with 3.3 million elements (the AGL SBOM 31 times) took 27 s and about 300 MiB of memory from a file. From standard input the command holds the first 256 MiB before it starts to write, so the peak is about 700 MiB. The page was 284 MB.
 
-The browser still reads the document of the page as one string, with the same limit of 536,870,888 characters. In Chromium 160, the page of 424 MB of input (the AGL SBOM 5 times) opens and is usable in about 6 s. The page of the 2.5 GB input does not open. It shows `Cannot read the input: The embedded data is not valid gzip+base64`, although the data is valid, because its document is 3,062,087,933 characters.
+The browser still reads the document of the page as one string, with the same limit of 536,870,888 characters. In Chromium 160, the page of 461 MB of AGL input opens and shows the table in about 6 s. The page of 466 MB of AGL input has a document of 537,327,747 characters, so it does not open. In place of the page it shows this message, with the size of the document and the length at which the browser stopped:
 
-The limit of 256 MiB comes from these limits of the usual path.
+```text
+Cannot read the input: The document is too large to open. It has 537327747 characters, and this browser stopped after 536841050 characters
+```
 
-- The usual path holds the decoded input and its indented form as strings, and a string holds at most 536,870,888 characters. At 256 MiB the indented form may be 2.0 times the input. The 62 documents of `fixtures/` that have a `@graph` reach 1.43 times, and the AGL SBOM 1.16 times.
-- The usual path needs about 2.5 GiB of memory at this size, and about 4 GiB for 424 MB of AGL. `readFile` refuses a file of 2 GiB or more.
+The threshold of 256 MiB comes from these measurements. They were made on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0.
+
+- The usual path holds the indented form of the document as one string, and a string holds at most 536,870,888 characters. So the usual path converts an input while its size times the ratio of the indented form to the input stays under that limit. The ratio is at most 1.43 over 56 of the 57 documents of `fixtures/` that have a `@graph`, and at most 1.61 when they are minified. For the AGL SBOM it is 1.16. Deep nesting and short items raise the ratio, and it has no upper bound.
+- For AGL input, the usual path converted 461,396,801 bytes in 8.8 s with 4,414 MiB of memory. At 465,586,257 bytes the indented form passed the limit.
+- At 256 MiB the usual path holds a ratio of 2.0, which is 1.24 times the largest ratio seen. A margin of 1.2 over that ratio would allow 265 MiB, only 3.5% more.
+- The stream path writes the same page and is faster and needs less memory at each size measured. For 271 MB it took 3.1 s and 301 MiB, and the usual path took 5.0 s and 2,942 MiB. For 452 MB it took 5.2 s and 302 MiB, and the usual path took 8.4 s and 4,325 MiB.
+
+`rehash`, `--diff`, and `--serve` have no stream path, so they always take the usual path. They read an input of up to 536,870,888 bytes, which is the most that decodes to one string. The limit is the same for standard input, in place of 256 MiB, and for the older document of `--diff`.
+
+A larger input ends with exit code 2 and no output. The error names the command or option, the size, and the limit.
+
+These are the measurements for 452 MB of AGL input:
+
+| Command | Time | Memory |
+| --- | --- | --- |
+| `rehash` | 9.2 s | 4,667 MiB |
+| `--diff` of the file with itself | 19.4 s | 5,644 MiB |
+| `--serve`, until it is ready | 8.1 s | 4,325 MiB |
+
+So these three commands need memory of about 10 times the input. When the heap limit of Node.js is lower than that, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. Version 0.10.0 and earlier, which have no stream path, behave the same way. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
+
+```sh
+NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
+```
+
+On the usual path, a document whose indented form passes 536,870,888 characters ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB, and the ratio of 1.16 predicts 463 MB. For `--diff`, the error starts with the name of the older document when that document is the one that is too large.
 
 The stream path has these limits:
 
-- It refuses `--diff`, `--serve`, and `rehash`, with exit code 2 and no output. Each needs the whole document in memory. The error names the size and the limit.
 - It accepts `--vex`, and the page applies the statements. It does not check which products match no package, because that needs the whole document. One warning line says so.
 - It needs one `@graph`. A root key after `@graph` must not be a whole number or repeat an earlier key, because JavaScript lists such a key before `@graph`. Otherwise the command exits with code 2.
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
@@ -237,7 +262,7 @@ A named pipe or a process substitution as the input file, such as `<(zcat big.js
 spdx3tohtml rehash input.spdx3.json -o output.spdx3.json
 ```
 
-Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file.
+Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file. It reads the whole input as one string, so it has the size limit and needs the memory that [Convert a large input](#convert-a-large-input) gives.
 
 | Option | What it does | Default |
 | --- | --- | --- |
@@ -258,5 +283,6 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
 | 3 | Writing or serving failed. |
+| 134 | Node.js ran out of memory and aborted. `rehash`, `--diff`, and `--serve` need memory of about 10 times the input: see [Convert a large input](#convert-a-large-input). |

@@ -12,12 +12,13 @@ import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 
-// From this many bytes of input the page is written as a stream. The one-string path needs the decoded input and its
-// indented serialization below the V8 string limit of 536,870,888 UTF-16 units. A UTF-8 input of N bytes decodes to at
-// most N units, and the serialization was at most 1.43 times the input over the 62 documents of fixtures/ that have a @graph (AGL: 1.16).
-// At 256 MiB that path holds an expansion of 2.0, which is 1.4 times the worst document seen. Its peak memory there is
-// near 2.5 GiB, scaled from 4,093 MiB for 424 MB of AGL. The largest input that converted that way is 424 MB, and
-// readFile refuses a file of 2 GiB.
+// From this many bytes of input the page is written as a stream. The one-string path holds the indented document as one
+// string of at most 536,870,888 UTF-16 units, so it converts N bytes while N times the ratio of indented units to input
+// bytes stays under that. The ratio was at most 1.43 over 56 of the 57 documents of fixtures/ that have a @graph, 1.61
+// when they are minified, and 1.16 for AGL, and it has no upper bound. AGL input converted that way at 461,396,801 bytes
+// and failed at 465,586,257. At 256 MiB the one-string path holds a ratio of 2.0, 1.24 times the largest seen; a margin
+// of 1.2 over it allows only 265 MiB. The stream path writes the same page and was faster and smaller at every size
+// measured: for 452 MB, 5.2 s and 302 MiB against 8.4 s and 4,325 MiB. docs/cli.md, "Convert a large input", has the numbers.
 export const STREAM_FROM = 256 * 1024 * 1024;
 
 // rehash, --diff and --serve have no stream path. They read an input whole up to this many bytes, because the decoded
