@@ -2071,6 +2071,107 @@ async function diff(page, name, shotPrefix) {
   }
 }
 
+async function backForward(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] backForward: ${message}`);
+  const look = () => page.evaluate(() => ({
+    tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
+    page: document.querySelector('.shell')?.getAttribute('data-page') ?? null,
+    inspected: document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null,
+  }));
+  const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+  // Only the keys of `want` are compared: the tab strip is drawn with the table page, so the graph page has no tab to read.
+  const expect = async (label, want) => {
+    await settle(page);
+    const got = await look();
+    const shown = Object.fromEntries(Object.keys(want).map((key) => [key, got[key]]));
+    if (!same(shown, want)) fail(`${label}: the screen is ${JSON.stringify(shown)}, not ${JSON.stringify(want)}`);
+    return got;
+  };
+  await freshStart(page);
+  const start = await look();
+  if (start.tab !== 'packages' || start.page !== 'table' || start.inspected !== null) fail(`the page did not open on the start screen: ${JSON.stringify(start)}`);
+  await page.click('[data-role="tab"][data-tab="files"]');
+  await settle(page);
+  const files = await look();
+  await page.locator('.tabulator-row').nth(1).click();
+  await settle(page);
+  const chosen = await look();
+  if (chosen.tab !== 'files' || chosen.inspected === null || chosen.inspected === '') fail(`a click on a row of Files selected nothing: ${JSON.stringify(chosen)}`);
+  await page.click('[data-role="page-graph"]');
+  await settle(page);
+  const graph = await look();
+  if (graph.page !== 'graph' || graph.inspected !== chosen.inspected) fail(`the Graph switch gave ${JSON.stringify(graph)}`);
+  const hash = await page.evaluate(() => location.hash);
+  console.log(name, 'backForward, hash after the three actions:', hash);
+  if (!hash.includes('tab=files') || !hash.includes('el=') || !hash.includes('page=graph')) fail(`the hash ${hash} does not hold the tab, the element, and the page`);
+  await page.screenshot({ path: `${shotPrefix}-${name}-backforward-graph.png` });
+
+  await page.goBack();
+  await expect('Back from the graph', chosen);
+  await page.goBack();
+  await expect('Back from the selected row', files);
+  await page.goBack();
+  await expect('Back from the Files tab', start);
+  await page.goForward();
+  await expect('Forward to the Files tab', files);
+  await page.goForward();
+  await expect('Forward to the selected row', chosen);
+  await page.goForward();
+  await expect('Forward to the graph', graph);
+
+  await page.reload();
+  await expect('the reload with the hash', { page: graph.page, inspected: graph.inspected });
+  const reloaded = await page.evaluate(() => location.hash);
+  if (reloaded !== hash) fail(`the reload changed the hash from ${hash} to ${reloaded}`);
+  await page.click('[data-role="page-table"]');
+  await expect('the Table switch after the reload, which shows the tab that the hash held', chosen);
+  await page.goBack();
+  await expect('Back from the table after the reload', { page: graph.page, inspected: graph.inspected });
+  await page.goBack();
+  await expect('Back after the reload', chosen);
+  const loaded = await page.evaluate(() => ({ url: location.href, entries: history.length }));
+  console.log(name, 'backForward:', JSON.stringify({ start, files, chosen: chosen.inspected, graph: graph.page, ...loaded }));
+  if (!loaded.url.startsWith('file:')) fail(`the page is not on file://: ${loaded.url}`);
+
+  if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
+  // A draft that is typed in a field and not left: Back must commit it to the element that it was typed for.
+  const errors = problems.length;
+  await freshStart(page);
+  await page.click('[data-role="mode-edit"]');
+  // Two rows that show two elements: the rows of Files in a document of packages show one package.
+  let first = null;
+  let second = null;
+  const tried = [];
+  for (const tab of ['packages', 'files']) {
+    await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    await settle(page);
+    if ((await page.locator('.tabulator-row').count()) < 2) continue;
+    await page.locator('.tabulator-row').nth(0).click();
+    const one = await expect(`the first row of ${tab}`, { page: 'table' });
+    await page.locator('.tabulator-row').nth(1).click();
+    const two = await expect(`the second row of ${tab}`, { page: 'table' });
+    tried.push([tab, one.inspected, two.inspected]);
+    if (one.inspected !== null && two.inspected !== null && one.inspected !== two.inspected) {
+      first = one;
+      second = two;
+      break;
+    }
+  }
+  if (first === null || second === null) return fail(`no tab has two rows that show two elements: ${JSON.stringify(tried)}`);
+  const draft = `${second.inspected} draft`;
+  await page.locator('#inspector textarea[data-key="name"]').fill(draft);
+  await page.goBack();
+  await expect('Back with a draft in the field, on the first element, which is unchanged', { page: 'table', inspected: first.inspected });
+  await page.goForward();
+  await expect('Forward to the element of the draft, which holds it', { page: 'table', inspected: draft });
+  const undo = page.locator('[data-role="undo"]');
+  if (await undo.isEnabled()) {
+    await undo.click();
+    await expect('Undo of the draft', { page: 'table', inspected: second.inspected });
+  } else fail('Undo cannot take back the draft');
+  if (problems.length !== errors) fail('the page threw an error or logged one while it went back with a draft in a field');
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -2138,6 +2239,7 @@ for (const view of [
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }
+  if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   await page.close();
 }
 await browser.close();
