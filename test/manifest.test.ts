@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { matchesGlob, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
-import { isHeavy, localImports, readManifest, READS_BUILD, select, sourceCategories, testFiles } from '../scripts/tests.mjs';
+import { categoriesOf, isHeavy, literalReads, localImports, MANIFEST_TEST, overlaps, readManifest, READS_BUILD, select, testFiles, testSources, WALKS } from '../scripts/tests.mjs';
 import { repoPath } from './fixture.ts';
 
 const manifest = readManifest();
-const categoriesOf = (file: string) => manifest.tests[file]?.categories ?? sourceCategories(manifest, file);
-const shares = (file: string, categories: string[]) => (categoriesOf(file) ?? []).some((category) => category === 'all' || categories.includes(category));
+const shares = (file: string, categories: string[]) => overlaps(categoriesOf(manifest, file) ?? [], categories);
 const lines = (list: string[]) => list.map((line) => `\n  ${line}`).join('');
+// The manifest test runs on every change, so what it reads selects nothing more.
+const readers = Object.entries(manifest.tests).filter(([test]) => test !== MANIFEST_TEST);
 
 describe('test/manifest.json', () => {
   it('lists every test file once, and no file that is gone', () => {
@@ -19,10 +21,12 @@ describe('test/manifest.json', () => {
     assert.deepEqual(listed.filter((file) => !files.includes(file)), [], 'remove these entries of "tests", whose files are gone');
   });
 
-  it('maps every file that git tracks to a category', () => {
+  it('maps every file that git tracks to a category', (t) => {
+    const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: repoPath(), encoding: 'utf8' });
+    if (top.status !== 0 || resolve(top.stdout.trim()) !== resolve(repoPath())) return t.skip(`${repoPath()} is not the root of a git work tree, so git cannot list the files that it tracks`);
     const tracked = spawnSync('git', ['ls-files'], { cwd: repoPath(), encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
     assert.ok(tracked.includes('package.json'), 'git ls-files listed no files');
-    const unmapped = tracked.filter((file) => categoriesOf(file) === undefined);
+    const unmapped = tracked.filter((file) => categoriesOf(manifest, file) === undefined);
     assert.deepEqual(unmapped, [], `no rule of "sources" matches these files, so a change to one selects no test. Add a rule:${lines(unmapped)}`);
   });
 
@@ -41,15 +45,22 @@ describe('test/manifest.json', () => {
   it('gives each test a category of each local file that it imports, so a change to the file selects the test', () => {
     const missing = Object.entries(manifest.tests).flatMap(([test, entry]) => [...localImports(test)]
       .filter((file) => !shares(file, entry.categories))
-      .map((file) => `${test} (${entry.categories.join(', ')}) imports ${file} (${(categoriesOf(file) ?? ['no rule']).join(', ')})`));
+      .map((file) => `${test} (${entry.categories.join(', ')}) imports ${file} (${(categoriesOf(manifest, file) ?? ['no rule']).join(', ')})`));
     assert.deepEqual(missing, [], `give each test a category of the file, or the file a category of the test:${lines(missing)}`);
   });
 
-  it('gives a test that reads the build the category page or cli, and each bundled file the category of its bundle', () => {
-    const readers = Object.entries(manifest.tests)
-      .filter(([test, entry]) => READS_BUILD.test(readFileSync(repoPath(test), 'utf8')) && !entry.categories.some((category) => category === 'page' || category === 'cli'))
-      .map(([test]) => test);
-    assert.deepEqual(readers, [], 'these tests read the build, so give each the category page or cli');
+  it('gives each test a category of each file that it reads, so a change to the file selects the test', () => {
+    const missing = readers.flatMap(([test, entry]) => {
+      const text = testSources(manifest, test).map((file) => readFileSync(repoPath(file), 'utf8')).join('\n');
+      const built = Object.entries(READS_BUILD).flatMap(([name, { pattern, from }]) => (pattern.test(text) ? from.map((file) => ({ file, how: `reads the build (${name}) made from` })) : []));
+      return [...[...literalReads(manifest, test)].map((file) => ({ file, how: 'reads' })), ...built]
+        .filter(({ file }) => !shares(file, entry.categories) && !entry.reads?.some((glob) => matchesGlob(file, glob)))
+        .map(({ file, how }) => `${test} (${entry.categories.join(', ')}) ${how} ${file} (${(categoriesOf(manifest, file) ?? ['no rule']).join(', ')})`);
+    });
+    assert.deepEqual(missing, [], `give each test a category of the file, or a glob of "reads" that matches it:${lines(missing)}`);
+  });
+
+  it('gives each bundled file the category of its bundle', () => {
     const bundles = [
       { entry: 'src/app/main.ts', builder: 'vite.config.ts', category: 'page' },
       { entry: 'src/cli/main.ts', builder: 'scripts/build.mjs', category: 'cli' },
@@ -61,13 +72,30 @@ describe('test/manifest.json', () => {
     }
   });
 
-  it('selects the tests of a category, every test for the category all, and a changed test itself, and names an unmapped file', () => {
+  it('gives "reads" to each test that lists a folder, so a change in the folder selects the test', () => {
+    const walkers = readers
+      .filter(([test, entry]) => entry.reads === undefined && testSources(manifest, test).some((file) => WALKS.test(readFileSync(repoPath(file), 'utf8'))))
+      .map(([test]) => test);
+    assert.deepEqual(walkers, [], `these tests list a folder, so give each "reads": the globs of the files that it can see, or [] for a temporary folder:${lines(walkers)}`);
+  });
+
+  it('selects the tests of a category, every test for the category all, a changed test itself, the readers of a file, the tests of docs for a gone file, and always the manifest test', () => {
     const light = Object.keys(manifest.tests).filter((test) => !isHeavy(test)).sort();
-    assert.deepEqual(select(manifest, ['docs/cli.md'], false).tests, light.filter((test) => manifest.tests[test]?.categories.includes('docs')));
-    assert.deepEqual(select(manifest, ['package.json'], false).tests, light);
-    assert.deepEqual(select(manifest, ['package.json'], true).tests, Object.keys(manifest.tests).sort());
-    assert.deepEqual(select(manifest, ['test/tsv.test.ts'], false), { reasons: [{ file: 'test/tsv.test.ts', category: 'itself', test: 'test/tsv.test.ts' }], unmapped: [], tests: ['test/tsv.test.ts'] });
-    assert.deepEqual(select(manifest, ['notes.txt'], false).unmapped, ['notes.txt']);
+    const docs = light.filter((test) => manifest.tests[test]?.categories.includes('docs'));
+    const exists = () => true;
+    assert.deepEqual(select(manifest, ['docs/cli.md'], false, exists).tests, [...new Set([...docs, MANIFEST_TEST])].sort());
+    assert.deepEqual(select(manifest, ['package.json'], false, exists).tests, light);
+    assert.deepEqual(select(manifest, ['package.json'], true, exists).tests, Object.keys(manifest.tests).sort());
+    assert.deepEqual(select(manifest, ['test/tsv.test.ts'], false, exists), {
+      reasons: [{ file: 'test/tsv.test.ts', category: 'itself', test: 'test/tsv.test.ts' }, { file: 'any change', category: 'drift', test: MANIFEST_TEST }],
+      unmapped: [],
+      tests: [MANIFEST_TEST, 'test/tsv.test.ts'],
+    });
+    assert.ok(select(manifest, ['src/cli/stream.ts'], false, exists).tests.includes('test/view.test.ts'), 'view.test.ts reads every file of src');
+    assert.ok(select(manifest, ['src/cli/args.ts'], false, exists).tests.includes('test/examples.test.ts'), 'examples.test.ts runs the command');
+    assert.deepEqual(select(manifest, ['scripts/gone.mjs'], false, () => false).reasons.filter(({ category }) => category === 'gone').map(({ test }) => test).sort(), Object.keys(manifest.tests).filter((test) => manifest.tests[test]?.categories.includes('docs')).sort());
+    assert.deepEqual(select(manifest, ['notes.txt'], false, exists).unmapped, ['notes.txt']);
+    assert.deepEqual(select(manifest, ['notes.txt'], false, () => false).unmapped, []);
   });
 
   it('gives each step of the CI browser smoke its categories', () => {
