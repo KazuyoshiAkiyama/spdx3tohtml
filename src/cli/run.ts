@@ -7,13 +7,14 @@ import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
 import { vexFacts, type VexStatement } from '../model/vex.ts';
-import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput } from './args.ts';
+import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
 import { oneLine, parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
+import { openChunks, openFile, openOutput, STREAM_FROM, streamPage, StreamError, streamRefusal, type InputFacts, type Opened, type PageInput } from './stream.ts';
 
 export const VERSION = packageJson.version;
 
@@ -74,10 +75,17 @@ export interface CliIo {
   signal?: AbortSignal;
 }
 
+type Assets = { css: string; js: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts };
+type Convert = Extract<ParsedCli, { kind: 'convert' }>;
+type Streamed = Extract<Opened, { kind: 'stream' }>;
+
+const DIFF_NEEDS_MEMORY = '--diff needs both documents in memory';
+
 export async function run(
   argv: string[],
   io: CliIo,
-  assets: { css: string; js: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts },
+  assets: Assets,
+  streamFrom = STREAM_FROM,
 ): Promise<number> {
   const parsed = parseCli(argv);
   if (parsed.kind === 'help') {
@@ -98,11 +106,74 @@ export async function run(
   }
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
 
-  const read = await readDocument(io, parsed.input, parsed.kind === 'recompute' ? RECOMPUTE_HELP : HELP, parsed.kind === 'recompute' ? 'the output' : 'the page');
-  if (typeof read === 'number') return read;
-  const document = read;
+  const recomputing = parsed.kind === 'recompute';
+  const opened = await openInput(io, parsed.input, recomputing ? RECOMPUTE_HELP : HELP, '', streamFrom);
+  if (typeof opened === 'number') return opened;
+  if (opened.kind === 'stream') {
+    return parsed.kind === 'recompute' ? fail(io, 2, streamRefusal(opened.atLeast, streamFrom, 'the rehash command needs the whole document in memory')) : runStreamed(io, parsed, opened, assets, streamFrom);
+  }
+  const document = parseInput(io, opened.bytes, recomputing ? 'the output' : 'the page', '');
+  if (typeof document === 'number') return document;
   if (parsed.kind === 'recompute') return recompute(io, parsed.input, parsed.output, document);
 
+  const extras = await loadExtras(io, parsed);
+  if (typeof extras === 'number') return extras;
+  const { vex } = extras;
+  let old: SpdxDocument | null = null;
+  if (parsed.diff !== null) {
+    if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
+    const prefix = `${oneLine(basename(parsed.diff))}: `;
+    const opened = await openInput(io, parsed.diff, HELP, prefix, streamFrom);
+    if (typeof opened === 'number') return opened;
+    if (opened.kind === 'stream') return fail(io, 2, `${prefix}${streamRefusal(opened.atLeast, streamFrom, DIFF_NEEDS_MEMORY)}`);
+    const base = parseInput(io, opened.bytes, 'the page', prefix);
+    if (typeof base === 'number') return base;
+    old = base;
+  }
+  if (vex.length > 0) warnUnmatched(io, document, vex);
+  const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
+  const html = renderPage({
+    ...pageInput(parsed, assets, extras),
+    packedDocument: pack(serializeDocument(document)),
+    ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
+    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), packedDocument: pack(serializeDocument(old)) } }),
+  });
+  const destination = outputPath(io.cwd, parsed.input, parsed.output);
+  if (destination === null) {
+    io.stdout.write(html);
+  } else {
+    if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
+      return fail(io, 1, 'The output path is the input file');
+    }
+    if (parsed.diff !== null && await samePath(resolveInput(io.cwd, parsed.diff), destination)) {
+      return fail(io, 1, 'The output path is the file that --diff names');
+    }
+    try {
+      await writeFile(destination, html);
+    } catch {
+      return fail(io, 3, 'Cannot write the output');
+    }
+  }
+
+  if (!parsed.serve) return 0;
+  try {
+    const server = await startServer(html, parsed.port);
+    io.stdout.write(`${server.url}\n`);
+    await serveUntilStop(io.signal, server.close);
+    return 0;
+  } catch (error) {
+    const message = error instanceof ServeError ? error.message : 'Serving failed';
+    return fail(io, 3, message);
+  }
+}
+
+interface Extras {
+  icon: string | null;
+  columns: string | null;
+  vex: readonly VexStatement[];
+}
+
+async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> {
   let icon: string | null = null;
   if (parsed.icon !== null) {
     const type = iconType(parsed.icon);
@@ -144,20 +215,14 @@ export async function run(
       throw error;
     }
   }
-  let old: SpdxDocument | null = null;
-  if (parsed.diff !== null) {
-    if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
-    const base = await readDocument(io, parsed.diff, HELP, 'the page', `${oneLine(basename(parsed.diff))}: `);
-    if (typeof base === 'number') return base;
-    old = base;
-  }
-  if (vex.length > 0) warnUnmatched(io, document, vex);
-  const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
-  const html = renderPage({
+  return { icon, columns, vex };
+}
+
+function pageInput(parsed: Convert, assets: Assets, { icon, columns, vex }: Extras): PageInput {
+  return {
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
-    packedDocument: pack(serializeDocument(document)),
     notices: assets.notices,
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),
@@ -165,36 +230,7 @@ export async function run(
     ...(parsed.view === 'both' ? {} : { view: parsed.view }),
     ...(columns === null ? {} : { columns }),
     ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
-    ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
-    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), packedDocument: pack(serializeDocument(old)) } }),
-  });
-  const destination = outputPath(io.cwd, parsed.input, parsed.output);
-  if (destination === null) {
-    io.stdout.write(html);
-  } else {
-    if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
-      return fail(io, 1, 'The output path is the input file');
-    }
-    if (parsed.diff !== null && await samePath(resolveInput(io.cwd, parsed.diff), destination)) {
-      return fail(io, 1, 'The output path is the file that --diff names');
-    }
-    try {
-      await writeFile(destination, html);
-    } catch {
-      return fail(io, 3, 'Cannot write the output');
-    }
-  }
-
-  if (!parsed.serve) return 0;
-  try {
-    const server = await startServer(html, parsed.port);
-    io.stdout.write(`${server.url}\n`);
-    await serveUntilStop(io.signal, server.close);
-    return 0;
-  } catch (error) {
-    const message = error instanceof ServeError ? error.message : 'Serving failed';
-    return fail(io, 3, message);
-  }
+  };
 }
 
 function warnUnmatched(io: CliIo, document: SpdxDocument, vex: readonly VexStatement[]): void {
@@ -219,18 +255,16 @@ function iconType(path: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-async function readDocument(io: CliIo, input: string | null, help: string, holder: string, prefix = ''): Promise<SpdxDocument | number> {
-  let bytes: Uint8Array;
-  if (input === null) {
-    if (io.stdinIsTTY) return fail(io, 1, help);
-    bytes = await readStdin(io.stdin);
-  } else {
-    try {
-      bytes = await readFile(resolveInput(io.cwd, input));
-    } catch {
-      return fail(io, 2, `${prefix}Cannot read the input`);
-    }
+async function openInput(io: CliIo, input: string | null, help: string, prefix: string, streamFrom: number): Promise<Opened | number> {
+  if (input === null) return io.stdinIsTTY ? fail(io, 1, help) : openChunks(io.stdin, streamFrom);
+  try {
+    return await openFile(resolveInput(io.cwd, input), streamFrom);
+  } catch {
+    return fail(io, 2, `${prefix}Cannot read the input`);
   }
+}
+
+function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string): SpdxDocument | number {
   const decoded = decodeInput(bytes);
 
   let document;
@@ -241,13 +275,47 @@ async function readDocument(io: CliIo, input: string | null, help: string, holde
     const message = error instanceof DocumentError ? error.message : 'The input is not JSON';
     return fail(io, 2, `${prefix}${message}`);
   }
-  if (decoded.replaced) {
+  warnInput(io, { replaced: decoded.replaced, inexactNumbers }, holder, prefix);
+  return document;
+}
+
+function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): void {
+  if (replaced) {
     io.stderr.write(`Warning: ${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n`);
   }
   if (inexactNumbers > 0) {
     io.stderr.write(`Warning: ${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value\n`);
   }
-  return document;
+}
+
+async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: Assets, streamFrom: number): Promise<number> {
+  const refuse = (reason: string): number => fail(io, 2, streamRefusal(input.atLeast, streamFrom, reason));
+  if (parsed.serve) return refuse('--serve needs the whole page in memory');
+  if (parsed.diff !== null) return refuse(DIFF_NEEDS_MEMORY);
+  const extras = await loadExtras(io, parsed);
+  if (typeof extras === 'number') return extras;
+  const { vex } = extras;
+  const destination = outputPath(io.cwd, parsed.input, parsed.output);
+  if (destination !== null && parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
+    return fail(io, 1, 'The output path is the input file');
+  }
+  let output;
+  try {
+    output = await openOutput(destination, io.stdout);
+  } catch {
+    return fail(io, 3, 'Cannot write the output');
+  }
+  let facts;
+  try {
+    facts = await streamPage({ source: input.source, page: pageInput(parsed, assets, extras), list: parsed.licenseTexts ? assets.licenseTexts() : null, sink: output.sink });
+    await output.commit();
+  } catch (error) {
+    await output.abort();
+    return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
+  }
+  warnInput(io, facts, 'the page', '');
+  if (vex.length > 0) io.stderr.write('Warning: the products of --vex are not checked against the packages, because the input is read as a stream\n');
+  return 0;
 }
 
 async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
@@ -290,12 +358,6 @@ async function samePath(left: string, right: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function readStdin(stdin: AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>): Promise<Uint8Array> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stdin) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks);
 }
 
 function decodeInput(bytes: Uint8Array): { text: string; replaced: boolean } {

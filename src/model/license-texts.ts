@@ -43,8 +43,20 @@ export function namesLicense(doc: SpdxDocument): boolean {
   return graphOf(doc).some((obj) => candidateIds(obj).length > 0);
 }
 
-export function usedTexts(list: LicenseTexts, doc: SpdxDocument): LicenseTexts | null {
+export function textCollector(list: LicenseTexts): { add(obj: JsonObject): void; texts(): LicenseTexts | null } {
   const find = finderOf(list);
-  const used = new Set(graphOf(doc).flatMap((obj) => find(obj) ?? []));
-  return used.size === 0 ? null : { version: list.version, texts: Object.fromEntries([...used].sort().map((license) => [license, list.texts[license] ?? ''])) };
+  const used = new Set<string>();
+  return {
+    add(obj) {
+      const license = find(obj);
+      if (license !== undefined) used.add(license);
+    },
+    texts: () => used.size === 0 ? null : { version: list.version, texts: Object.fromEntries([...used].sort().map((license) => [license, list.texts[license] ?? ''])) },
+  };
+}
+
+export function usedTexts(list: LicenseTexts, doc: SpdxDocument): LicenseTexts | null {
+  const collector = textCollector(list);
+  for (const obj of graphOf(doc)) collector.add(obj);
+  return collector.texts();
 }
