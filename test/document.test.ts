@@ -8,9 +8,10 @@ import {
   isRelationship,
   parseDocument,
   serializeDocument,
+  serializeWhole,
 } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
-import { isJsonObject } from '../src/model/json.ts';
+import { isJsonObject, type Json } from '../src/model/json.ts';
 import { fixture } from './fixture.ts';
 
 describe('parseDocument', () => {
@@ -151,5 +152,24 @@ describe('parseDocument', () => {
     assert.equal(elementId({ spdxId: 'urn:s', '@id': 'urn:other' }), 'urn:s');
     assert.equal(elementId({ '@id': '_:creationinfo' }), '_:creationinfo');
     assert.equal(elementId({ name: 'none' }), undefined);
+  });
+});
+
+describe('serializeWhole', () => {
+  const doc = parseDocument('{"@graph":[]}');
+
+  it('writes the indented JSON of a document that one string holds', () => {
+    assert.equal(serializeWhole(doc, 99), serializeDocument(doc));
+  });
+
+  it('says that the indented JSON is too large when JSON.stringify passes the string limit', (t) => {
+    t.mock.method(JSON, 'stringify', () => { throw new RangeError('Invalid string length'); });
+    assert.throws(() => serializeWhole(doc, 99), new DocumentError('The indented JSON of the document is too large for one string. A string holds at most 99 characters'));
+  });
+
+  it('leaves a stack overflow to the caller', () => {
+    let deep: Json = [];
+    for (let depth = 0; depth < 1_000_000; depth += 1) deep = [deep];
+    assert.throws(() => serializeWhole({ root: { '@graph': deep } }, 99), { name: 'RangeError', message: /call stack/ });
   });
 });

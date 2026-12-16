@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { constants } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { after, before, describe, it } from 'node:test';
+import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
@@ -311,6 +312,40 @@ describe('the threshold', () => {
     const result = await convert([write(Buffer.from('{"@graph":[]}')), '--diff', old, '-o', output], { wholeUpTo: OLD.length - 1 });
     assert.deepEqual([result.code, result.err], [2, `older.json: ${refusal('--diff', OLD.length, OLD.length - 1)}`]);
     assert.throws(() => statSync(output), { code: 'ENOENT' });
+  });
+});
+
+describe('a document whose indented JSON one string cannot hold', () => {
+  const NEW = Buffer.from(fixture('diff/after.spdx.json'));
+  const OLD = Buffer.from(fixture('diff/before.spdx.json'));
+  const TOO_LARGE = `The indented JSON of the document is too large for one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`;
+  const output = join(tmpdir(), `spdx3-too-large-${process.pid}.html`);
+
+  function overflowIndentedJsonWith(t: TestContext, marker: string): void {
+    const stringify = JSON.stringify;
+    t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {
+      const text = stringify(value, replacer, space);
+      if (space === 2 && text.includes(marker)) throw new RangeError('Invalid string length');
+      return text;
+    });
+  }
+
+  it('exits with code 2 and writes nothing, for a conversion, rehash, and --serve', async (t) => {
+    overflowIndentedJsonWith(t, '/diff/after/');
+    const path = write(NEW);
+    for (const argv of [[path, '-o', output], ['rehash', path], [path, '--serve', '-p', '0', '-o', output]]) {
+      const result = await convert(argv);
+      assert.deepEqual([result.code, result.out, result.err], [2, '', TOO_LARGE], argv.join(' '));
+      assert.throws(() => statSync(output), { code: 'ENOENT' });
+    }
+  });
+
+  it('names the older document of --diff', async (t) => {
+    overflowIndentedJsonWith(t, '/diff/before/');
+    const old = join(cwd, 'older-large.json');
+    writeFileSync(old, OLD);
+    const result = await convert([write(NEW), '--diff', old, '-o', '-']);
+    assert.deepEqual([result.code, result.out, result.err], [2, '', `older-large.json: ${TOO_LARGE}`]);
   });
 });
 

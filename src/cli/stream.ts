@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { parseJsonText } from '../model/document.ts';
+import { isStackOverflow, parseJsonText, stringLimit } from '../model/document.ts';
 import { bareObject, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { renderPage } from '../html/page.ts';
@@ -76,9 +76,7 @@ const BATCH = 1 << 16;
 
 export type InputFacts = { replaced: boolean; inexactNumbers: number };
 
-const isStackOverflow = (error: RangeError): boolean => error.message.includes('call stack');
-
-const rangeFault = (error: RangeError): StreamError => isStackOverflow(error) ? new StreamError(NOT_JSON) : new StreamError(`An element of @graph is too large to read as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters`);
+const rangeFault = (error: RangeError): StreamError => isStackOverflow(error) ? new StreamError(NOT_JSON) : new StreamError(`An element of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
 
 function fromInput<T>(work: () => T): T {
   try {

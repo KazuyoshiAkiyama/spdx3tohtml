@@ -1,8 +1,9 @@
+import { constants } from 'node:buffer';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
-import { DocumentError, parseDocument, serializeDocument, type SpdxDocument } from '../model/document.ts';
+import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
@@ -120,7 +121,7 @@ export async function run(
   const extras = await loadExtras(io, parsed);
   if (typeof extras === 'number') return extras;
   const { vex } = extras;
-  let old: SpdxDocument | null = null;
+  let diff: { name: string; packedDocument: Packed } | null = null;
   if (parsed.diff !== null) {
     if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
     const prefix = `${oneLine(basename(parsed.diff))}: `;
@@ -129,15 +130,19 @@ export async function run(
     if (opened.kind === 'stream') return fail(io, 2, `${prefix}${wholeRefusal(opened.atLeast, limits.wholeUpTo, '--diff')}`);
     const base = parseInput(io, opened.bytes, 'the page', prefix);
     if (typeof base === 'number') return base;
-    old = base;
+    const oldJson = serialize(io, base, prefix);
+    if (typeof oldJson === 'number') return oldJson;
+    diff = { name: basename(parsed.diff), packedDocument: pack(oldJson) };
   }
   if (vex.length > 0) warnUnmatched(io, document, vex);
+  const json = serialize(io, document, '');
+  if (typeof json === 'number') return json;
   const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
   const html = renderPage({
     ...pageInput(parsed, assets, extras),
-    packedDocument: pack(serializeDocument(document)),
+    packedDocument: pack(json),
     ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
-    ...(old === null || parsed.diff === null ? {} : { diff: { name: basename(parsed.diff), packedDocument: pack(serializeDocument(old)) } }),
+    ...(diff === null ? {} : { diff }),
   });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination === null) {
@@ -318,7 +323,8 @@ async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: 
 
 async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
   const result = recomputeVerificationCodes(document);
-  const json = serializeDocument(result.document);
+  const json = serialize(io, result.document, '');
+  if (typeof json === 'number') return json;
   if (output === null) {
     io.stdout.write(json);
   } else {
@@ -335,6 +341,15 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
   io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
   return 0;
+}
+
+function serialize(io: CliIo, document: SpdxDocument, prefix: string): string | number {
+  try {
+    return serializeWhole(document, constants.MAX_STRING_LENGTH);
+  } catch (error) {
+    if (error instanceof DocumentError) return fail(io, 2, `${prefix}${error.message}`);
+    throw error;
+  }
 }
 
 async function serveUntilStop(signal: AbortSignal | undefined, close: () => Promise<void>): Promise<void> {
