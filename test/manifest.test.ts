@@ -35,7 +35,7 @@ describe('test/manifest.json', () => {
   });
 
   it('gives each test a category', () => {
-    assert.deepEqual(Object.entries(manifest.tests).filter(([, entry]) => entry.categories.length === 0).map(([file]) => file), []);
+    assert.deepEqual(Object.entries(manifest.tests).filter(([, entry]) => entry.categories.length === 0).map(([file]) => file), [], 'give each of these tests one or more categories');
   });
 
   it('gives each test a category of each local file that it imports, so a change to the file selects the test', () => {
