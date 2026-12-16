@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ColumnId, GridTab } from '../src/model/tables.ts';
-import { browserNavHost, decodeNav, encodeNav, navHostOf, navSync, START_NAV, type Nav, type NavHost } from '../src/app/nav-history.ts';
+import { browserNavHost, decodeNav, encodeNav, navHostOf, navSync, START_NAV, stepOver, type Nav } from '../src/app/nav-history.ts';
+import { fakeHistory } from './support/fake-history.ts';
 
 const isColumn = (_tab: GridTab, id: string): id is ColumnId => id === 'name' || id === 'property:x';
 
@@ -82,7 +83,7 @@ describe('a hostile hash', () => {
 describe('the browser host', () => {
   function fakeView(options: { pushState?: boolean } = {}) {
     const calls: string[] = [];
-    const listeners = new Map<string, () => void>();
+    const listeners = new Map<string, (event?: { persisted: boolean }) => void>();
     const view = {
       location: {
         hash: '',
@@ -91,37 +92,64 @@ describe('the browser host', () => {
         },
       },
       history: {
+        state: null as unknown,
         ...(options.pushState === false ? {} : {
-          pushState(_state: unknown, _title: string, url: string) {
-            calls.push(`push ${url}`);
+          pushState(state: unknown, _title: string, url: string) {
+            calls.push(`push ${url} ${JSON.stringify(state)}`);
           },
         }),
-        replaceState(_state: unknown, _title: string, url: string) {
-          calls.push(`replace ${url}`);
+        replaceState(state: unknown, _title: string, url: string) {
+          calls.push(`replace ${url} ${JSON.stringify(state)}`);
+        },
+        go(delta: number) {
+          calls.push(`go ${delta}`);
         },
       },
-      addEventListener: (type: string, listener: () => void) => void listeners.set(type, listener),
+      addEventListener: (type: string, listener: (event?: { persisted: boolean }) => void) => void listeners.set(type, listener),
       removeEventListener: (type: string) => void listeners.delete(type),
     };
     return { view: view as unknown as Window, raw: view, calls, listeners };
   }
 
-  it('writes only the hash with pushState and replaceState', () => {
-    const { view, calls } = fakeView();
+  it('writes the hash and the position of the entry with pushState and replaceState, and steps with go', () => {
+    const { view, raw, calls } = fakeView();
     const host = browserNavHost(view);
-    host.push('#tab=files');
-    host.replace('#tab=licenses');
-    host.replace('');
-    assert.deepEqual(calls, ['push #tab=files', 'replace #tab=licenses', 'replace #']);
+    raw.location.hash = '#tab=files';
+    host.push('#tab=licenses', 1);
+    host.replace('', 1);
+    host.go?.(-1);
+    assert.deepEqual(calls, ['push #tab=licenses {"nav":1}', 'replace # {"nav":1}', 'go -1']);
+  });
+
+  it('writes only the position for the hash that the address shows, and keeps the address as it is', () => {
+    const { view, raw, calls } = fakeView();
+    const host = browserNavHost(view);
+    host.replace('', 0);
+    raw.history.replaceState = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    host.replace('', 0);
+    assert.deepEqual(calls, ['replace undefined {"nav":0}']);
+  });
+
+  it('reads the position from the state of the entry, and no position from a state that the page did not write', () => {
+    const { view, raw } = fakeView();
+    const host = browserNavHost(view);
+    raw.history.state = { nav: 3 };
+    assert.equal(host.position(), 3);
+    for (const state of [null, 5, 'nav', [], { nav: '3' }, { other: 1 }]) {
+      raw.history.state = state;
+      assert.equal(host.position(), null, JSON.stringify(state));
+    }
   });
 
   it('falls back to the hash of the location when pushState is missing', () => {
     const { view, raw, calls } = fakeView({ pushState: false });
     const host = browserNavHost(view);
-    host.push('#tab=files');
+    host.push('#tab=files', 1);
     assert.equal(raw.location.hash, '#tab=files');
-    host.replace('#tab=licenses');
-    assert.deepEqual(calls, ['replace #tab=licenses']);
+    host.replace('#tab=licenses', 1);
+    assert.deepEqual(calls, ['replace #tab=licenses {"nav":1}']);
   });
 
   it('falls back when pushState and replaceState throw a SecurityError', () => {
@@ -133,27 +161,29 @@ describe('the browser host', () => {
       throw new DOMException('denied', 'SecurityError');
     };
     const host = browserNavHost(view);
-    host.push('#tab=files');
-    host.replace('#tab=licenses');
+    host.push('#tab=files', 1);
+    host.replace('#tab=licenses', 1);
     assert.equal(raw.location.hash, '#tab=files');
     assert.deepEqual(calls, ['location.replace #tab=licenses']);
   });
 
-  it('reports the hash at the time of a popstate or hashchange, and stops on release', () => {
+  it('reports the hash at the time of a popstate or hashchange, a return from the back-forward cache, and stops on release', () => {
     const { view, raw, listeners } = fakeView();
     const seen: string[] = [];
-    const stop = browserNavHost(view).listen((hash) => void seen.push(hash));
+    const stop = browserNavHost(view).listen((hash) => void seen.push(hash), () => void seen.push('restored'));
     raw.location.hash = '#tab=files';
     listeners.get('popstate')?.();
     raw.location.hash = '#tab=other';
     listeners.get('hashchange')?.();
-    assert.deepEqual(seen, ['#tab=files', '#tab=other']);
+    listeners.get('pageshow')?.({ persisted: false });
+    listeners.get('pageshow')?.({ persisted: true });
+    assert.deepEqual(seen, ['#tab=files', '#tab=other', 'restored']);
     stop();
     assert.equal(listeners.size, 0);
   });
 
   it('is the default only for a window that has a history', () => {
-    const given = fakeBrowserHistory().host;
+    const given = fakeHistory().host;
     assert.equal(navHostOf(given, null), given);
     assert.equal(navHostOf(null, fakeView().view), null);
     assert.equal(navHostOf(undefined, null), null);
@@ -162,42 +192,28 @@ describe('the browser host', () => {
   });
 });
 
-function fakeBrowserHistory(initial = '') {
-  const entries = [initial];
-  let at = 0;
-  let listener: ((hash: string) => void) | null = null;
-  const host: NavHost = {
-    hash: () => entries[at] ?? '',
-    push(hash) {
-      entries.splice(at + 1);
-      entries.push(hash);
-      at += 1;
-    },
-    replace(hash) {
-      entries[at] = hash;
-    },
-    listen(onChange) {
-      listener = onChange;
-      return () => {
-        listener = null;
-      };
-    },
-  };
-  return {
-    host,
-    entries,
-    at: () => at,
-    go(to: number): void {
-      at = to;
-      listener?.(entries[at] ?? '');
-    },
-    listening: () => listener !== null,
-  };
-}
+describe('the step over an entry with the screen that is shown', () => {
+  const cases: [from: number, to: number, lastPageIndex: number, step: -1 | 0 | 1, why: string][] = [
+    [3, 2, 4, -1, 'Back goes on back'],
+    [2, 1, 4, -1, 'Back goes on back to the first entry'],
+    [1, 0, 4, 0, 'Back stops on the first entry'],
+    [1, 2, 4, 1, 'Forward goes on forward'],
+    [2, 3, 4, 1, 'Forward goes on forward to the last entry'],
+    [3, 4, 4, 0, 'Forward stops on the last entry'],
+    [2, 2, 4, 0, 'no move'],
+    [0, 3, 4, 1, 'a jump of several entries forward'],
+    [4, 1, 4, -1, 'a jump of several entries back'],
+  ];
+  for (const [from, to, lastPageIndex, step, why] of cases) {
+    it(`is ${step} from ${from} to ${to} with ${lastPageIndex} the last entry: ${why}`, () => {
+      assert.equal(stepOver(from, to, lastPageIndex), step);
+    });
+  }
+});
 
 describe('the entries of the history', () => {
-  function open(initial = '') {
-    const past = fakeBrowserHistory(initial);
+  function open(initial = '', options: { keepsState?: boolean } = {}) {
+    const past = fakeHistory(initial, options);
     let screen = START_NAV;
     const applied: string[] = [];
     const sync = navSync(past.host, () => screen, (hash) => {
@@ -263,11 +279,120 @@ describe('the entries of the history', () => {
     assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=licenses&el=urn%3Aa']);
   });
 
+  it('numbers each entry that it pushes one more than the entry before it, and keeps the number on a replace', () => {
+    const page = open();
+    page.sync.start();
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    page.sync.navigate(() => page.show({ element: 'urn:a' }));
+    page.show({ element: 'urn:b' });
+    assert.deepEqual(page.past.positions, [0, 1, 2]);
+    page.past.back();
+    page.sync.navigate(() => page.show({ tab: 'licenses' }));
+    assert.deepEqual(page.past.positions, [0, 1, 2]);
+    assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=licenses']);
+  });
+
+  it('steps over an entry with the screen that is shown, so that one Back changes the screen', () => {
+    const page = open();
+    page.sync.start();
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    page.sync.navigate(() => page.show({ element: 'urn:a' }));
+    page.show({ element: null });
+    assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=files']);
+    page.past.back();
+    assert.equal(page.past.at(), 0);
+    assert.deepEqual(page.screen(), START_NAV);
+    page.past.forward();
+    assert.equal(page.screen().tab, 'files');
+    page.past.forward();
+    assert.equal(page.past.at(), 2, 'Forward goes on to the last entry');
+    assert.equal(page.past.left(), 0, 'and not past it');
+    assert.equal(page.past.entries.length, 3);
+  });
+
+  it('does not step past the first entry on Back, and steps over the entry on Forward', () => {
+    const page = open();
+    page.sync.start();
+    page.sync.navigate(() => page.show({ element: 'urn:a' }));
+    page.show({ element: null });
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    assert.deepEqual(page.past.entries, ['', '', '#tab=files']);
+    page.past.back();
+    assert.deepEqual(page.screen(), START_NAV);
+    page.past.back();
+    assert.equal(page.past.at(), 0);
+    assert.equal(page.past.left(), 0, 'Back does not leave the page');
+    page.past.forward();
+    assert.equal(page.past.at(), 2);
+    assert.equal(page.screen().tab, 'files');
+  });
+
+  it('steps over a run of entries with the screen that is shown, an entry that is another form of the screen included', () => {
+    const page = open();
+    page.sync.start();
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    page.sync.navigate(() => page.show({ tab: 'licenses' }));
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    page.past.rewrite(2, '#tab=files&tab=licenses');
+    page.past.back();
+    assert.equal(page.past.at(), 0);
+    assert.deepEqual(page.screen(), START_NAV);
+    assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=files', '#tab=files']);
+  });
+
+  it('steps over nothing for a host that keeps no state, as the fallback to the hash of the location', () => {
+    const page = open('', { keepsState: false });
+    page.sync.start();
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    page.sync.navigate(() => page.show({ element: 'urn:a' }));
+    page.show({ element: null });
+    page.past.back();
+    assert.equal(page.past.at(), 1);
+    assert.deepEqual(page.applied, []);
+    page.past.back();
+    assert.deepEqual(page.screen(), START_NAV);
+    assert.equal(page.past.left(), 0);
+    assert.equal(page.past.host.go, undefined);
+    assert.deepEqual(page.past.goes, []);
+  });
+
+  it('numbers an entry that it did not write after the entry shown, so that a step over an entry before it goes back', () => {
+    const page = open();
+    page.sync.start();
+    page.sync.navigate(() => page.show({ tab: 'files' }));
+    page.sync.navigate(() => page.show({ element: 'urn:a' }));
+    page.past.back();
+    page.past.typed('#tab=licenses');
+    assert.deepEqual(page.past.positions, [0, 1, 2]);
+    page.show({ tab: 'files' });
+    page.past.back();
+    assert.equal(page.past.at(), 0, 'one Back steps over the entry with the screen that is shown');
+    assert.deepEqual(page.screen(), START_NAV);
+    page.sync.navigate(() => page.show({ type: 'Person' }));
+    assert.deepEqual(page.past.positions, [0, 1]);
+  });
+
+  it('forgets the entries that a link to another document cut, when the page comes back from the back-forward cache', () => {
+    const page = open();
+    page.sync.start();
+    page.sync.navigate(() => page.show({ element: 'urn:p' }));
+    page.sync.navigate(() => page.show({ element: 'urn:q' }));
+    page.past.back();
+    page.past.leave();
+    page.past.back();
+    page.show({ element: null });
+    page.past.back();
+    page.past.forward();
+    assert.equal(page.past.at(), 1);
+    assert.equal(page.past.left(), 0, 'Forward does not step onto the other document');
+    assert.deepEqual(page.past.goes, []);
+  });
+
   it('turns the entry of a hash that is not the canonical form into the canonical form', () => {
     const page = open();
     page.sync.start();
     page.sync.navigate(() => page.show({ tab: 'files' }));
-    page.past.entries[0] = '#el=urn%3Aa&tab=nope';
+    page.past.rewrite(0, '#el=urn%3Aa&tab=nope');
     page.past.go(0);
     assert.equal(page.screen().element, 'urn:a');
     assert.deepEqual(page.past.entries, ['#el=urn%3Aa', '#tab=files']);

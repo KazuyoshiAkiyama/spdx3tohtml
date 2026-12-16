@@ -4,9 +4,9 @@ import { parseOpenVex } from '../src/cli/openvex.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GraphSelectOrigin } from '../src/app/graph-binding.ts';
-import type { NavHost } from '../src/app/nav-history.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, noticesJson } from './fixture.ts';
+import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -38,47 +38,9 @@ const FILE_NAME_IS_A_NUMBER = JSON.stringify({
   ],
 });
 
-// The list of entries and the place in it, as the Back and Forward buttons of a browser keep them.
-function fakeBrowserHistory(initial = '') {
-  const entries = [initial];
-  let at = 0;
-  let listener: ((hash: string) => void) | null = null;
-  const host: NavHost = {
-    hash: () => entries[at] ?? '',
-    push(hash) {
-      entries.splice(at + 1);
-      entries.push(hash);
-      at += 1;
-    },
-    replace(hash) {
-      entries[at] = hash;
-    },
-    listen(onChange) {
-      listener = onChange;
-      return () => {
-        listener = null;
-      };
-    },
-  };
-  const go = (to: number): void => {
-    if (to < 0 || to >= entries.length) return;
-    at = to;
-    listener?.(entries[at] ?? '');
-  };
-  return {
-    host,
-    entries,
-    at: () => at,
-    back: () => go(at - 1),
-    forward: () => go(at + 1),
-    typed: (hash: string) => listener?.(hash),
-    listening: () => listener !== null,
-  };
-}
-
 // A page given the history of another page opens as its reload: mount() unmounts the page before it, so one listener is live.
-function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions> = {}, reloadOf?: ReturnType<typeof fakeBrowserHistory>) {
-  const past = reloadOf ?? fakeBrowserHistory(initial);
+function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions> = {}, reloadOf?: FakeHistory) {
+  const past = reloadOf ?? fakeHistory(initial);
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -406,8 +368,8 @@ describe('a hash that somebody else typed', () => {
 });
 
 describe('Back and Forward with edits', () => {
-  function edit() {
-    const page = open();
+  function edit(extra: Partial<MountOptions> = {}) {
+    const page = open(SAMPLE, '', extra);
     page.click('button[data-role="mode-edit"]');
     const name = (): HTMLTextAreaElement => page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
     const rename = (value: string): void => {
@@ -469,6 +431,48 @@ describe('Back and Forward with edits', () => {
     page.click('button[data-role="undo"]');
     page.click('button[data-role="redo"]');
     assert.equal(page.past.entries.length, before);
+  });
+
+  it('changes the screen with one Back after a delete that leaves the screen of the entry before it', () => {
+    const page = edit({ confirm: () => true });
+    page.tab('files');
+    page.choose('boot.bin');
+    page.click('button[data-role="delete-object"]');
+    assert.equal(page.stored('urn:fw-file'), undefined);
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: '' });
+    assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=files']);
+
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    assert.equal(page.past.at(), 0);
+    page.past.forward();
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: '' });
+  });
+
+  it('changes the screen with one Back after an undo that selects the element of the entry before it', () => {
+    const page = edit();
+    page.choose('firmware');
+    page.rename('renamed');
+    page.choose('library');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.screen().inspected, 'firmware');
+    assert.deepEqual(page.past.entries, ['', '#el=urn%3Afw', '#el=urn%3Afw']);
+
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    assert.equal(page.past.at(), 0);
+  });
+
+  it('stays on the page when Back finds only the screen that is shown before it', () => {
+    const page = edit({ confirm: () => true });
+    page.choose('tool');
+    page.click('button[data-role="delete-object"]');
+    assert.deepEqual(page.past.entries, ['', '']);
+    page.past.back();
+    assert.equal(page.past.at(), 0);
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    page.past.forward();
+    assert.equal(page.past.at(), 1);
   });
 
   it('leaves the redo of an edit as it was when it goes back over the package graph', () => {

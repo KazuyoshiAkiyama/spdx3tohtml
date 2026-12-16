@@ -17,9 +17,13 @@ export const START_NAV: Nav = { page: 'table', tab: 'packages', element: null, r
 
 export interface NavHost {
   hash(): string;
-  push(hash: string): void;
-  replace(hash: string): void;
-  listen(onChange: (hash: string) => void): () => void;
+  position(): number | null;
+  push(hash: string, position: number): void;
+  replace(hash: string, position: number): void;
+  // Missing where the entries keep no state: there is no position to step by.
+  go?(delta: number): void;
+  // onRestore: the back-forward cache brought the page back, after a link to another document cut the entries after the one shown.
+  listen(onChange: (hash: string) => void, onRestore: () => void): () => void;
 }
 
 export type IsColumn = (tab: GridTab, id: string) => id is ColumnId;
@@ -88,29 +92,42 @@ export function decodeNav(hash: string, isColumn: IsColumn): Nav {
 }
 
 export function browserNavHost(view: Window): NavHost {
-  const write = (hash: string, replace: boolean): void => {
-    const url = hash === '' ? '#' : hash;
+  const write = (hash: string, replace: boolean, position: number): void => {
+    // The position of an entry that the page did not write goes in with no change of the address.
+    const url = hash === view.location.hash ? undefined : hash === '' ? '#' : hash;
     try {
-      if (replace) view.history.replaceState(null, '', url);
-      else view.history.pushState(null, '', url);
+      if (replace) view.history.replaceState({ nav: position }, '', url);
+      else view.history.pushState({ nav: position }, '', url);
       return;
     } catch {
       // pushState or replaceState may throw a SecurityError, or be missing. The hash of the location then carries the screen.
     }
+    if (url === undefined) return;
     if (replace) view.location.replace(url);
     else view.location.hash = hash;
   };
   return {
     hash: () => view.location.hash,
-    push: (hash) => write(hash, false),
-    replace: (hash) => write(hash, true),
-    listen(onChange) {
+    position() {
+      const state: unknown = view.history.state;
+      const position = isJsonObject(state) ? state['nav'] : undefined;
+      return typeof position === 'number' ? position : null;
+    },
+    push: (hash, position) => write(hash, false, position),
+    replace: (hash, position) => write(hash, true, position),
+    go: (delta) => view.history.go(delta),
+    listen(onChange, onRestore) {
       const changed = (): void => onChange(view.location.hash);
+      const shown = (event: PageTransitionEvent): void => {
+        if (event.persisted) onRestore();
+      };
       view.addEventListener('popstate', changed);
       view.addEventListener('hashchange', changed);
+      view.addEventListener('pageshow', shown);
       return () => {
         view.removeEventListener('popstate', changed);
         view.removeEventListener('hashchange', changed);
+        view.removeEventListener('pageshow', shown);
       };
     },
   };
@@ -128,15 +145,27 @@ export interface NavSync {
   drawn(): void;
 }
 
+// The step that Back or Forward from the entry `from` to the entry `to` goes on with, when `to` shows the screen that `from` showed.
+// It never steps back past the first entry of the page, or forward past the last entry known to be of the page.
+export function stepOver(from: number, to: number, lastPageIndex: number): -1 | 0 | 1 {
+  if (to < from && to > 0) return -1;
+  if (to > from && to < lastPageIndex) return 1;
+  return 0;
+}
+
 export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: string) => void): NavSync {
   let last = '';
   let depth = 0;
+  let shownIndex = 0;
+  let lastPageIndex = 0;
   let unlisten: (() => void) | null = null;
   const write = (how: 'push' | 'replace'): void => {
     const hash = encodeNav(current());
     if (host === null || hash === last) return;
     last = hash;
-    host[how](hash);
+    // A push cuts the entries after the one shown.
+    if (how === 'push') shownIndex = lastPageIndex = shownIndex + 1;
+    host[how](hash, shownIndex);
   };
   const within = (action: () => void): void => {
     depth += 1;
@@ -154,9 +183,31 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
   return {
     start() {
       if (host === null) return false;
+      // An entry that the page did not write: the first one, a typed hash, or an in-page link, which the browser adds after the entry shown.
+      const stamp = (hash: string, position: number): void => {
+        shownIndex = lastPageIndex = position;
+        host.replace(hash, position);
+      };
       last = host.hash();
+      const position = host.position();
+      if (position === null) stamp(last, 0);
+      else shownIndex = lastPageIndex = position;
       unlisten = host.listen((hash) => {
+        const from = shownIndex;
+        const shown = last;
+        const to = host.position();
+        if (to === null) stamp(hash, from + 1);
+        else {
+          shownIndex = to;
+          lastPageIndex = Math.max(lastPageIndex, to);
+        }
         if (hash !== last) restore(hash);
+        if (last === shown) {
+          const step = stepOver(from, shownIndex, lastPageIndex);
+          if (step !== 0) host.go?.(step);
+        }
+      }, () => {
+        lastPageIndex = shownIndex;
       });
       if (last === '') return false;
       restore(last);

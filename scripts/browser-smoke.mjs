@@ -2228,6 +2228,9 @@ async function backForward(page, name, shotPrefix) {
     if (!same(shown, want)) fail(`${label}: the screen is ${JSON.stringify(shown)}, not ${JSON.stringify(want)}`);
     return got;
   };
+  const hashNow = () => page.evaluate(() => location.hash);
+  // Back and Forward can step over an entry with the screen already shown, after the navigation that Playwright waits for.
+  const landed = (hash) => page.waitForFunction((want) => location.hash === want, hash, { timeout: DEADLINE });
   await freshStart(page);
   const start = await look();
   if (start.tab !== 'packages' || start.page !== 'table' || start.inspected !== null) fail(`the page did not open on the start screen: ${JSON.stringify(start)}`);
@@ -2311,6 +2314,33 @@ async function backForward(page, name, shotPrefix) {
     await expect('Undo of the draft', { page: 'table', inspected: second.inspected });
   } else fail('Undo cannot take back the draft');
   if (problems.length !== errors) fail('the page threw an error or logged one while it went back with a draft in a field');
+
+  const accept = (dialog) => void dialog.accept();
+  page.on('dialog', accept);
+  try {
+    await freshStart(page);
+    await page.click('[data-role="mode-edit"]');
+    await page.click('[data-role="tab"][data-tab="files"]');
+    const filesTab = await expect('the Files tab in Edit', { tab: 'files', page: 'table', inspected: null });
+    const files = await hashNow();
+    await page.locator('.tabulator-row').nth(0).click();
+    await settle(page);
+    await page.click('#inspector [data-role="delete-object"]');
+    await settle(page);
+    if ((await page.locator('dialog[data-role="cascade-dialog"][open]').count()) > 0) await page.click('[data-role="cascade-all"]');
+    await expect('the delete of a file', filesTab);
+    await page.goBack();
+    await landed('').catch(async () => fail(`one Back after the delete gave the hash ${await hashNow()}`));
+    await expect('one Back after the delete', { tab: 'packages', page: 'table' });
+    await page.goForward();
+    await landed(files);
+    await expect('Forward after the delete', filesTab);
+    await page.click('[data-role="undo"]');
+    await settle(page);
+    if (await page.locator('[data-role="unsaved"]').isVisible()) fail('Undo of the delete left the document unsaved');
+  } finally {
+    page.off('dialog', accept);
+  }
 }
 
 async function graphDrag(page, name, shotPrefix) {
