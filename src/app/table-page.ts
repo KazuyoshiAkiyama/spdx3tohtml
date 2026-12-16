@@ -9,7 +9,7 @@ import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon } from './icons.ts';
-import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint } from './table.ts';
+import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
@@ -131,8 +131,8 @@ const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'sh
 
 export interface TablePageHandlers {
   tab(id: TabId): void;
-  select(index: number): void;
-  entry(row: Row): void;
+  select(index: number, how?: SelectHow): void;
+  entry(row: Row, how?: SelectHow): void;
   finding(key: string, within: number | null): void;
   editing(): boolean;
   sort(column: ColumnId): void;
@@ -192,9 +192,13 @@ export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear
   return chip;
 }
 
+export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => id is ColumnId {
+  return (tab, id): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
+}
+
 export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
   const owner = host.ownerDocument;
-  const isColumn = (tab: GridTab, id: string): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
+  const isColumn = columnCheck(layout);
   const page = node(owner, 'div', 'table-page');
   const tabs = node(owner, 'div', 'tab-bar', 'tabs');
   tabs.setAttribute('role', 'tablist');
@@ -783,9 +787,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       ...(column.maxWidth === undefined ? {} : { maxWidth: column.maxWidth }),
     }));
     const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
-      select(row) {
-        if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row);
-        else handlers.select(row.index);
+      select(row, how) {
+        if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row, how);
+        else handlers.select(row.index, how);
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);

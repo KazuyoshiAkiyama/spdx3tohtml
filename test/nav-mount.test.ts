@@ -1,0 +1,566 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseOpenVex } from '../src/cli/openvex.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
+import { mount, type MountOptions } from '../src/app/mount.ts';
+import type { GraphSelectOrigin } from '../src/app/graph-binding.ts';
+import type { NavHost } from '../src/app/nav-history.ts';
+import type { GraphElements } from '../src/model/presentation.ts';
+import { fixture, noticesJson } from './fixture.ts';
+
+function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
+  return { type: 'Relationship', spdxId: id, from, relationshipType, to };
+}
+
+const SAMPLE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'sample document', rootElement: ['urn:fw'] },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+    { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware', suppliedBy: 'urn:ann' },
+    { type: 'software_Package', spdxId: 'urn:lib', name: 'library' },
+    { type: 'software_Package', spdxId: 'urn:tool', name: 'tool' },
+    { type: 'software_File', spdxId: 'urn:fw-file', name: 'boot.bin' },
+    { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c' },
+    rel('urn:r1', 'urn:fw', 'contains', ['urn:fw-file']),
+    rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+  ],
+});
+
+// A file whose name is a number, which the validation reports on the Files tab.
+const FILE_NAME_IS_A_NUMBER = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'sample document', rootElement: ['urn:fw'] },
+    { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware' },
+    { type: 'software_File', spdxId: 'urn:bad-file', name: 5 },
+    { type: 'software_File', spdxId: 'urn:good-file', name: 'good.c' },
+  ],
+});
+
+// The list of entries and the place in it, as the Back and Forward buttons of a browser keep them.
+function fakeBrowserHistory(initial = '') {
+  const entries = [initial];
+  let at = 0;
+  let listener: ((hash: string) => void) | null = null;
+  const host: NavHost = {
+    hash: () => entries[at] ?? '',
+    push(hash) {
+      entries.splice(at + 1);
+      entries.push(hash);
+      at += 1;
+    },
+    replace(hash) {
+      entries[at] = hash;
+    },
+    listen(onChange) {
+      listener = onChange;
+      return () => {
+        listener = null;
+      };
+    },
+  };
+  const go = (to: number): void => {
+    if (to < 0 || to >= entries.length) return;
+    at = to;
+    listener?.(entries[at] ?? '');
+  };
+  return {
+    host,
+    entries,
+    at: () => at,
+    back: () => go(at - 1),
+    forward: () => go(at + 1),
+    typed: (hash: string) => listener?.(hash),
+    listening: () => listener !== null,
+  };
+}
+
+function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions> = {}) {
+  const document = globalThis.document;
+  const view = document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  const seen: GraphElements[] = [];
+  let pick: (index: number | null, origin: GraphSelectOrigin) => void = () => undefined;
+  const past = fakeBrowserHistory(initial);
+  const mounted = mount({
+    root,
+    document: parseDocument(source),
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    searchDelay: 0,
+    confirm: () => false,
+    nav: past.host,
+    attachGraph: (_container, elements, _layout, select) => {
+      seen.push(elements);
+      pick = select;
+      return {
+        update(next) {
+          seen.push(next);
+        },
+        show() {},
+        setBoxSelect() {},
+        destroy() {},
+      };
+    },
+    ...extra,
+  });
+  const find = <T extends Element = HTMLElement>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const fire = (target: Element, type: string, key?: string): void => {
+    const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
+    if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
+    target.dispatchEvent(event);
+  };
+  const click = (selector: string): void => fire(find(selector), 'click');
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
+  const rowWhere = (column: string, name: string, other?: [string, string]): HTMLElement => {
+    const cellText = (item: HTMLElement, id: string): string | undefined => item.querySelector(`td[data-column="${id}"]`)?.textContent ?? undefined;
+    const found = rows().find((item) => cellText(item, column) === name && (other === undefined || cellText(item, other[0])?.endsWith(other[1]) === true));
+    assert.ok(found, name);
+    return found;
+  };
+  // The DOM of the tests has no modal dialog.
+  for (const dialog of root.querySelectorAll('dialog')) {
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new view.Event('close'));
+    };
+    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
+  }
+  return {
+    root, mounted, past, find, fire, click, rowWhere,
+    row: (name: string): HTMLElement => rowWhere('name', name),
+    tab: (id: string): void => click(`button[data-role="tab"][data-tab="${id}"]`),
+    choose: (name: string): void => fire(rowWhere('name', name), 'click'),
+    pick: (id: string | null, origin: GraphSelectOrigin): void => pick(id === null ? null : graphOf(mounted.getDocument()).findIndex((obj) => obj['spdxId'] === id), origin),
+    drawn: (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort(),
+    names: (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? ''),
+    steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="trail-step"]')].map((step) => step.textContent),
+    scope: (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
+    // What a person sees of the screen, without a look into the page state.
+    screen: () => ({
+      tab: root.querySelector('button[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
+      page: root.querySelector('.shell')?.getAttribute('data-page') ?? null,
+      inspected: root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '',
+    }),
+    search(value: string): void {
+      const input = find<HTMLInputElement>('input[data-role="search"]');
+      input.value = value;
+      fire(input, 'input');
+    },
+  };
+}
+
+type Page = ReturnType<typeof open>;
+
+function filterSupplier(page: Page): void {
+  page.click('button[data-role="column-filter"][data-filter-column="supplier"]');
+  const blank = page.find<HTMLInputElement>('[data-role="filter-popup"] input[data-role="filter-value"][data-value=""]');
+  blank.checked = false;
+  page.fire(blank, 'change');
+  page.fire(page.find('[data-role="filter-popup"]'), 'submit');
+}
+
+function openPackageGraph(page: Page, name: string): void {
+  page.fire(page.row(name), 'contextmenu');
+  page.click('button[data-role="menu-package-graph"]');
+}
+
+describe('Back and Forward between the screens', () => {
+  it('moves back and forward over a tab, a selected row, and the Table and Graph switch', () => {
+    const page = open();
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    page.tab('files');
+    page.choose('lib.c');
+    page.click('button[data-role="page-graph"]');
+    const last = page.screen();
+    assert.deepEqual(last, { tab: 'files', page: 'graph', inspected: 'lib.c' });
+    assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=files&el=urn%3Alib-file', '#page=graph&tab=files&el=urn%3Alib-file']);
+
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: 'lib.c' });
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: '' });
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    assert.equal(page.past.at(), 0);
+
+    page.past.forward();
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: '' });
+    page.past.forward();
+    page.past.forward();
+    assert.deepEqual(page.screen(), last);
+    assert.equal(page.past.entries.length, 4, 'going through the history adds no entry');
+  });
+
+  it('puts the screen in the hash, and nothing in the hash for the start screen', () => {
+    const page = open();
+    assert.equal(page.past.host.hash(), '');
+    page.tab('files');
+    page.choose('boot.bin');
+    assert.equal(page.past.host.hash(), '#tab=files&el=urn%3Afw-file');
+    page.tab('packages');
+    assert.equal(page.past.host.hash(), '#el=urn%3Afw-file');
+  });
+
+  it('goes back over a column filter, and forward again', () => {
+    const page = open();
+    filterSupplier(page);
+    assert.deepEqual(page.names(), ['firmware']);
+    assert.equal(page.past.entries.length, 2);
+    page.past.back();
+    assert.deepEqual(page.names(), ['firmware', 'library', 'tool']);
+    page.past.forward();
+    assert.deepEqual(page.names(), ['firmware']);
+    page.click('[data-role="filters-clear"]');
+    assert.equal(page.past.entries.length, 3);
+    page.past.back();
+    assert.deepEqual(page.names(), ['firmware']);
+  });
+
+  it('goes back over a type filter of the graph', () => {
+    const page = open(SAMPLE, '', { page: 'graph' });
+    const type = page.find<HTMLSelectElement>('select[data-role="type-filter"]');
+    const option = [...type.options].find((item) => item.value === 'software_File');
+    assert.ok(option);
+    option.selected = true;
+    page.fire(type, 'change');
+    assert.equal(page.drawn().includes('tool'), false, 'the filter keeps the files and what touches them');
+    assert.equal(page.past.entries.length, 2);
+    assert.match(page.past.host.hash(), /type=software_File/);
+    page.past.back();
+    assert.equal(page.drawn().includes('tool'), true);
+    page.past.forward();
+    assert.equal(page.drawn().includes('tool'), false);
+  });
+
+  it('makes one entry of a jump to a validation issue, and goes back to the screen before it', () => {
+    const page = open(FILE_NAME_IS_A_NUMBER);
+    const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
+    assert.ok(issue);
+    page.fire(issue, 'click');
+    assert.equal(page.screen().tab, 'files');
+    assert.equal(page.past.entries.length, 2);
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    page.past.forward();
+    assert.equal(page.screen().tab, 'files');
+    assert.ok(page.root.querySelector('tbody tr[aria-selected="true"]'));
+  });
+
+  it('makes an entry of a click on the canvas of the graph that clears the selection, and none of a pick of the box select', () => {
+    const page = open(SAMPLE, '', { page: 'graph' });
+    page.pick('urn:lib', 'node');
+    assert.equal(page.past.entries.length, 2);
+    page.pick(null, 'canvas');
+    assert.equal(page.past.entries.length, 3);
+    assert.equal(page.screen().inspected, '');
+    page.past.back();
+    assert.equal(page.screen().inspected, 'library');
+
+    const box = page.find<HTMLInputElement>('input[data-role="box-select"]');
+    box.checked = true;
+    page.fire(box, 'change');
+    page.pick('urn:tool', 'node');
+    assert.equal(page.past.entries.length, 3);
+  });
+});
+
+describe('Back and Forward over the scope and the trail of the graph', () => {
+  it('goes back over the package graph of a package, and forward again, with the way back to the table dropped each time', () => {
+    const page = open();
+    openPackageGraph(page, 'library');
+    assert.equal(page.scope(), 'Package: library×');
+    assert.ok(page.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+    assert.match(page.past.host.hash(), /page=graph.*scope=urn%3Alib/);
+    const scoped = page.drawn();
+
+    page.past.back();
+    assert.equal(page.screen().page, 'table');
+    assert.equal(page.scope(), null);
+    page.past.forward();
+    assert.equal(page.screen().page, 'graph');
+    assert.equal(page.scope(), 'Package: library×');
+    assert.equal(page.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+    assert.deepEqual(page.drawn(), scoped);
+
+    page.click('button[data-role="page-table"]');
+    assert.equal(page.screen().page, 'table');
+  });
+
+  it('goes back over a drill into an element, and forward again', () => {
+    const page = open();
+    page.choose('firmware');
+    page.click('#inspector button[data-role="drill-down"]');
+    assert.equal(page.screen().page, 'graph');
+    assert.deepEqual(page.steps(), ['firmware']);
+    assert.match(page.past.host.hash(), /trail=urn%3Afw/);
+    const drilled = page.drawn();
+
+    page.past.back();
+    assert.equal(page.screen().page, 'table');
+    assert.deepEqual(page.steps(), []);
+    page.past.forward();
+    assert.equal(page.screen().page, 'graph');
+    assert.deepEqual(page.steps(), ['firmware']);
+    assert.deepEqual(page.drawn(), drilled);
+  });
+
+  it('drops an element of the scope or the trail that the document no longer has', () => {
+    const page = open();
+    page.tab('files');
+    page.past.typed('#page=graph&scope=urn%3Agone&trail=urn%3Anobody&trail=urn%3Afw');
+    assert.equal(page.scope(), null);
+    assert.deepEqual(page.steps(), ['firmware']);
+    assert.equal(page.past.host.hash(), '#page=graph&trail=urn%3Afw');
+  });
+
+  it('tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash', () => {
+    const vex = ['vendor.openvex.json', 'distributor.openvex.json'].flatMap((name) => parseOpenVex(fixture(`vex/${name}`), name));
+    const page = open(fixture('vex/sbom.spdx.json'), '', { vex, parts: { title: 't', css: '', js: '', notices: noticesJson(), vex: JSON.stringify(vex) } });
+    page.tab('vulnerabilities');
+    const first = (): HTMLElement => page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'alpha']);
+    const second = (): HTMLElement => page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'beta']);
+    page.fire(first(), 'click');
+    page.fire(second(), 'click');
+    assert.equal(page.past.entries.length, 4);
+    assert.equal(second().getAttribute('aria-selected'), 'true');
+    assert.equal(first().getAttribute('aria-selected'), null);
+
+    console.log('ENTRIES', page.past.entries);
+    page.past.back();
+    console.log('AFTER', first().getAttribute('aria-selected'), second().getAttribute('aria-selected'), page.past.entries);
+    assert.equal(first().getAttribute('aria-selected'), 'true');
+    assert.equal(second().getAttribute('aria-selected'), null);
+    page.past.forward();
+    assert.equal(second().getAttribute('aria-selected'), 'true');
+  });
+});
+
+describe('a page that opens with a hash', () => {
+  it('shows the screen of the hash, and writes the hash back as the one form of it', () => {
+    const page = open(SAMPLE, '#el=urn%3Alib-file&tab=files&page=graph&type=');
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'graph', inspected: 'lib.c' });
+    assert.deepEqual(page.past.entries, ['#page=graph&tab=files&el=urn%3Alib-file']);
+  });
+
+  it('restores the filters of the hash', () => {
+    const filters = encodeURIComponent(JSON.stringify({ packages: { supplier: { contains: '', values: ['Ann'] } } }));
+    const page = open(SAMPLE, `#f=${filters}`);
+    assert.deepEqual(page.names(), ['firmware']);
+  });
+
+  it('opens at the start for no hash, and writes nothing', () => {
+    const page = open();
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    assert.deepEqual(page.past.entries, ['']);
+  });
+
+  it('keeps one page for the screen of a page that has only the graph', () => {
+    const page = open(SAMPLE, '#tab=files&page=table', { parts: { title: 't', css: '', js: '', notices: noticesJson(), view: 'graph' } });
+    assert.equal(page.screen().page, 'graph');
+  });
+});
+
+describe('a hash that somebody else typed', () => {
+  // The decoding of a hash is tested in nav-history.test.ts. These two are what only the page can tell.
+  const HIDDEN_COLUMN = `#f=${encodeURIComponent(JSON.stringify({ packages: { vex: { contains: 'never', values: null } } }))}`;
+  const NOT_A_SCREEN = '#tab=nope&page=%00&el=urn%3Anobody&f={';
+
+  it('opens at the start for a filter on a column that the layout does not show', () => {
+    const page = open(SAMPLE, HIDDEN_COLUMN);
+    assert.deepEqual(page.names(), ['firmware', 'library', 'tool']);
+    assert.equal(page.past.host.hash(), '');
+  });
+
+  it('shows the start screen for a hash that is not a screen as the target of Back, and keeps the document', () => {
+    const page = open();
+    page.tab('files');
+    page.choose('boot.bin');
+    const held = page.mounted.getDocument();
+    page.past.typed(NOT_A_SCREEN);
+    assert.equal(page.mounted.getDocument(), held);
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
+    assert.deepEqual(page.names(), ['firmware', 'library', 'tool']);
+    page.tab('files');
+    assert.deepEqual(page.names(), ['boot.bin', 'lib.c']);
+  });
+});
+
+describe('Back and Forward with edits', () => {
+  function edit() {
+    const page = open();
+    page.click('button[data-role="mode-edit"]');
+    const name = (): HTMLTextAreaElement => page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
+    const rename = (value: string): void => {
+      name().value = value;
+      page.fire(name(), 'change');
+    };
+    const stored = (id: string): unknown => graphOf(page.mounted.getDocument()).find((obj) => obj['spdxId'] === id)?.['name'];
+    const unsaved = (): boolean => !page.find('[data-role="unsaved"]').hidden;
+    const disabled = (role: 'undo' | 'redo'): boolean => page.find<HTMLButtonElement>(`button[data-role="${role}"]`).disabled;
+    return { ...page, name, rename, stored, unsaved, disabled };
+  }
+
+  // The tests have no focus. A browser keeps the focus in the field that is typed in, and sends the change of the field when the focus leaves it.
+  function typing(page: ReturnType<typeof edit>, value: string): void {
+    const field = page.name();
+    const owner = page.root.ownerDocument;
+    field.value = value;
+    field.blur = () => {
+      Reflect.deleteProperty(owner, 'activeElement');
+      page.fire(field, 'change');
+    };
+    Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => field });
+  }
+
+  it('keeps an edit, the unsaved mark, and the undo of the edit when it goes back', () => {
+    const page = edit();
+    page.choose('firmware');
+    page.rename('renamed');
+    page.tab('files');
+    const document = page.mounted.getDocument();
+    assert.equal(page.unsaved(), true);
+
+    page.past.back();
+    assert.equal(page.screen().tab, 'packages');
+    assert.equal(page.stored('urn:fw'), 'renamed');
+    assert.equal(page.mounted.getDocument(), document);
+    assert.equal(page.unsaved(), true);
+    assert.equal(page.disabled('undo'), false);
+    assert.equal(page.screen().inspected, 'renamed');
+
+    page.past.forward();
+    assert.equal(page.screen().tab, 'files');
+    assert.equal(page.stored('urn:fw'), 'renamed');
+
+    page.past.back();
+    page.click('button[data-role="undo"]');
+    assert.equal(page.stored('urn:fw'), 'firmware');
+    assert.equal(page.unsaved(), false);
+    assert.equal(page.disabled('undo'), true);
+    page.click('button[data-role="redo"]');
+    assert.equal(page.stored('urn:fw'), 'renamed');
+  });
+
+  it('does not make an entry of an edit, of its undo, or of its redo', () => {
+    const page = edit();
+    page.choose('firmware');
+    const before = page.past.entries.length;
+    page.rename('renamed');
+    page.click('button[data-role="undo"]');
+    page.click('button[data-role="redo"]');
+    assert.equal(page.past.entries.length, before);
+  });
+
+  it('leaves the redo of an edit as it was when it goes back over the package graph', () => {
+    const page = edit();
+    openPackageGraph(page, 'library');
+    page.rename('renamed');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.disabled('redo'), false);
+
+    page.past.back();
+    assert.equal(page.scope(), null);
+    assert.equal(page.disabled('redo'), false);
+    page.click('button[data-role="redo"]');
+    assert.equal(page.stored('urn:lib'), 'renamed');
+  });
+
+  it('does not touch the text of the search field when it goes back', () => {
+    const page = edit();
+    page.tab('files');
+    page.search('boot');
+    page.past.back();
+    assert.equal(page.find<HTMLInputElement>('input[data-role="search"]').value, 'boot');
+  });
+
+  it('commits a draft that is typed in a field to the element that it was typed for when it goes back with no blur', () => {
+    const page = edit();
+    page.choose('firmware');
+    page.choose('library');
+    typing(page, 'draft');
+    page.past.back();
+    assert.equal(page.stored('urn:lib'), 'draft');
+    assert.equal(page.stored('urn:fw'), 'firmware');
+    assert.equal(page.screen().inspected, 'firmware');
+    assert.equal(page.disabled('undo'), false);
+    page.click('button[data-role="undo"]');
+    assert.equal(page.stored('urn:lib'), 'library');
+  });
+
+  it('commits a late change of a field of the screen that it left to the element that the field showed', () => {
+    const page = edit();
+    page.choose('firmware');
+    page.choose('library');
+    const field = page.name();
+    field.value = 'late';
+    page.past.back();
+    assert.equal(page.screen().inspected, 'firmware');
+    page.fire(field, 'change');
+    assert.equal(page.stored('urn:lib'), 'late');
+    assert.equal(page.stored('urn:fw'), 'firmware');
+  });
+
+  it('closes a dialog that is open before it goes back', () => {
+    const page = edit();
+    page.tab('files');
+    page.click('button[data-role="open-relationship"]');
+    const dialog = page.find<HTMLDialogElement>('dialog[data-role="relationship-dialog"]');
+    assert.equal(dialog.open, true);
+    page.past.back();
+    assert.equal(dialog.open, false);
+    assert.equal(page.screen().tab, 'packages');
+  });
+});
+
+describe('what makes no entry', () => {
+  it('writes no entry for typing in the search, for a sort, and for the move of the focus from row to row', () => {
+    const page = open();
+    page.choose('firmware');
+    const before = [...page.past.entries];
+    page.search('lib');
+    page.search('');
+    page.click('thead button[data-column="name"]');
+    page.click('thead button[data-column="name"]');
+    assert.deepEqual(page.past.entries, before);
+  });
+
+  it('writes no entry for the arrow keys that move the focus from row to row, and puts the move in the entry of the click', () => {
+    const page = open();
+    page.choose('firmware');
+    page.fire(page.row('firmware'), 'keydown', 'ArrowDown');
+    assert.equal(page.screen().inspected, 'library');
+    assert.deepEqual(page.past.entries, ['', '#el=urn%3Alib']);
+    page.fire(page.row('tool'), 'focus');
+    assert.deepEqual(page.past.entries, ['', '#el=urn%3Alib', '#el=urn%3Atool'], 'a focus that no key moved is a press');
+    page.past.back();
+    assert.equal(page.screen().inspected, 'library');
+  });
+
+  it('stops listening when another page is mounted', () => {
+    const page = open();
+    assert.equal(page.past.listening(), true);
+    open();
+    assert.equal(page.past.listening(), false);
+  });
+});
+
+describe('a page without a history host', () => {
+  it('works as before when the host is off, and when the window has no history', () => {
+    for (const extra of [{ nav: null }, { nav: undefined }] satisfies Partial<MountOptions>[]) {
+      const page = open(SAMPLE, '', extra);
+      page.tab('files');
+      page.choose('boot.bin');
+      assert.equal(page.screen().inspected, 'boot.bin');
+    }
+  });
+});

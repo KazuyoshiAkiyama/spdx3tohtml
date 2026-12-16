@@ -89,6 +89,11 @@ async function settle(page) {
   await page.evaluate((limit) => window.smoke.settled(limit), DEADLINE);
 }
 
+async function freshStart(page) {
+  await page.goto(pathToFileURL(target).href);
+  await settle(page);
+}
+
 async function wheel(page, deltaY) {
   const before = await page.evaluate(() => window.smoke.wheels);
   await page.mouse.wheel(0, deltaY);
@@ -2079,8 +2084,7 @@ for (const view of [
     if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
   });
   page.on('pageerror', (err) => problems.push(`[${view.name}] pageerror: ${err.message}`));
-  await page.goto(pathToFileURL(target).href);
-  await settle(page);
+  await freshStart(page);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
   const validation = await page.evaluate(() => ({
@@ -2126,13 +2130,11 @@ for (const view of [
   await propertyCard(page, view.name, shotPrefix);
   if (view.name === 'iphone' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await phonePaste(page, view.name);
   if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
-    await page.reload();
-    await settle(page);
+    await freshStart(page);
     await focusReturn(page, view.name);
   }
   if (mode === 'interact' && view.name === 'desktop') {
-    await page.reload();
-    await settle(page);
+    await freshStart(page);
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }

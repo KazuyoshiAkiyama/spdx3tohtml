@@ -18,7 +18,7 @@ import { listedText, type LicenseTexts, type ListedText } from '../model/license
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import type { PatchLine } from '../model/diff.ts';
-import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
@@ -47,7 +47,9 @@ import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { webAddress } from '../model/web-address.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
 import { buildClipStatus, buildPasteDialog, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
-import { createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
+import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
+import { columnCheck, createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
+import type { SelectHow } from './table.ts';
 
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
@@ -142,6 +144,7 @@ export interface MountOptions {
   now?: () => Date;
   searchDelay?: number;
   schedule?: Schedule;
+  nav?: NavHost | null | undefined;
   attachGraph: GraphAttach;
 }
 
@@ -198,6 +201,8 @@ export function mount(options: MountOptions): Mounted {
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
+  // Back and Forward move the screen, and they are no step of the undo.
+  let restoring = false;
   let depthValue: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let chooserOpen = false;
@@ -232,6 +237,8 @@ export function mount(options: MountOptions): Mounted {
   let pasteDialog: PasteDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
+  const isColumn = columnCheck(tableLayout);
+  const nav = navSync(navHostOf(options.nav, doc.defaultView), currentNav, applyNav);
   const attach = options.attachGraph;
   const lang = (): Lang => state.lang;
   const clip = buildClipStatus(doc);
@@ -245,6 +252,66 @@ export function mount(options: MountOptions): Mounted {
     if (offerShown(next) && !offerShown(screen)) noticeFrom = heldStop();
     screen = next;
     shell?.show(screen);
+  }
+
+  function user<A extends unknown[]>(action: (...args: A) => void): (...args: A) => void {
+    return (...args) => nav.navigate(() => action(...args));
+  }
+
+  function currentNav(): Nav {
+    return {
+      page: screen.views === 'both' ? screen.page.kind : 'table',
+      tab: screen.tab,
+      element: idAt(state.selected),
+      row: shownEntry(),
+      scope: state.scope,
+      trail: state.trail.flatMap((index) => idAt(index) ?? []),
+      type: state.type,
+      filters: state.filters,
+    };
+  }
+
+  // The hash is the whole screen. The document, the undo stacks, the unsaved mark and the search text stay as they are.
+  function applyNav(hash: string): void {
+    const want = decodeNav(hash, isColumn);
+    const find = (id: string | null): number => (id === null ? -1 : graphOf(state.doc).findIndex((obj) => elementId(obj) === id));
+    leaveInput();
+    restoring = true;
+    try {
+      send({ type: 'offerClosed' });
+      send({ type: 'tab', tab: want.tab });
+      state.type = want.type;
+      state.filters = want.filters;
+      const scope = find(want.scope);
+      setScope(scope < 0 ? null : scope);
+      const trail = want.trail.map((id) => find(id)).filter((index) => index >= 0);
+      if (trail.join() !== state.trail.join()) {
+        dropTrail();
+        for (const index of trail) drillInto(index);
+      }
+      const index = find(want.element);
+      const row = want.row === null || want.tab === 'document' ? undefined : rowsOf(want.tab, scopeAt()).find((held) => held.key === want.row);
+      if (row) selectEntry(row);
+      else select(index < 0 ? null : index);
+      if (screen.views === 'both' && screen.page.kind !== want.page) goPage(want.page);
+      if (screen.page.kind === 'table') {
+        if (row) tablePage?.revealEntry(row.key);
+        else if (index >= 0) tablePage?.reveal(index);
+      }
+    } finally {
+      restoring = false;
+    }
+  }
+
+  // A field that is being typed in commits on blur, and a browser leaves the focus where it is when it goes back.
+  function leaveInput(): void {
+    const active = doc.activeElement;
+    if (active instanceof HTMLElement && options.root.contains(active)) active.blur();
+    for (const dialog of openDialogs()) dialog.close();
+  }
+
+  function openDialogs(): HTMLDialogElement[] {
+    return [elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
   }
 
   function setCard(card: Card): void {
@@ -268,6 +335,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function record(): void {
+    if (restoring) return;
     undoStack.push(snapshot());
     if (undoStack.length > HISTORY_LIMIT) undoStack = undoStack.slice(-HISTORY_LIMIT);
     redoStack = [];
@@ -336,17 +404,17 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function setScope(index: number | null): void {
-    if (scopeIndex(state.doc, scopeId(index)) !== scopeAt()) startScope(index);
+    if (scopeIndex(state.doc, idAt(index)) !== scopeAt()) startScope(index);
   }
 
-  function scopeId(index: number | null): string | null {
+  function idAt(index: number | null): string | null {
     const obj = index === null ? undefined : graphOf(state.doc)[index];
     return (obj ? elementId(obj) : undefined) ?? null;
   }
 
   function startScope(index: number | null): void {
     record();
-    state.scope = scopeId(index);
+    state.scope = idAt(index);
     dropTrail();
     depthValue = null;
     state.depthLimit = null;
@@ -416,7 +484,7 @@ export function mount(options: MountOptions): Mounted {
   function showValidation(): void {
     if (!shell || !validation) return;
     const held = shell.validation.contains(doc.activeElement);
-    renderValidation(shell.validation, validation, state.lang, jumpTo);
+    renderValidation(shell.validation, validation, state.lang, user(jumpTo));
     validationShown = validation;
     if (held && !shell.validation.contains(doc.activeElement)) shell.validation.querySelector('h2')?.focus({ preventScroll: true });
     paint();
@@ -479,6 +547,10 @@ export function mount(options: MountOptions): Mounted {
     // Each of them alone can leave another row of the same relationship.
     if (hidden()) state.tableSearch = { ...state.tableSearch, [tab]: '' };
     if (hidden()) state.filters = { ...state.filters, [tab]: NO_FILTERS };
+  }
+
+  function shownEntry(): string | null {
+    return state.entry?.tab === screen.tab && state.entry.selected === state.selected ? state.entry.key : null;
   }
 
   function selectEntry(row: Row): void {
@@ -750,7 +822,7 @@ export function mount(options: MountOptions): Mounted {
       editor: (source: CellSource) => cellEditor(held, source),
       counts: base ? diffCounts(base, state.doc, scope, propertyKeysOf, vex) : tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
-      entry: state.entry?.tab === screen.tab && state.entry.selected === state.selected ? state.entry.key : null,
+      entry: shownEntry(),
       scope: scopeName(state.doc, scope),
       document: tableFacts(state.doc).document,
       diff: null,
@@ -879,6 +951,12 @@ export function mount(options: MountOptions): Mounted {
       setCard(obj !== undefined && !isRelationship(obj) ? 'element' : 'none');
     }
     render();
+  }
+
+  // A pick of the box select adds to the held set, so it is no new screen. Every other click on the graph is, a click on the canvas that clears the selection too.
+  function pickInGraph(index: number | null, origin: GraphSelectOrigin, externalId?: string): void {
+    if (origin === 'node' && state.boxSelect) select(index, origin, externalId);
+    else user(select)(index, origin, externalId);
   }
 
   function applyBox(indexes: number[]): void {
@@ -1101,7 +1179,7 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = attach(host, elements, layoutName, select, applyBox, stepDepth, connectHooks);
+      if (!graph) graph = attach(host, elements, layoutName, pickInGraph, applyBox, stepDepth, connectHooks);
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
@@ -1383,9 +1461,9 @@ export function mount(options: MountOptions): Mounted {
     const elements = withoutGhosts(scene);
     updateDepthControl();
     const layoutName = center === null ? state.layout : 'detail';
-    renderLegend(api.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, chooseType);
+    renderLegend(api.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, user(chooseType));
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
-    renderEmpty(api.emptyHost, emptyReason(elements), current, clearFilter);
+    renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, scene, layoutName);
     graph?.setDepthFade?.(center === null ? fadeNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
@@ -1401,9 +1479,7 @@ export function mount(options: MountOptions): Mounted {
         drillInto(index);
       },
       ...(shell?.table ? {
-        table() {
-          showInTable();
-        },
+        table: user(showInTable),
       } : {}),
       expand,
       ...(screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
@@ -1433,6 +1509,7 @@ export function mount(options: MountOptions): Mounted {
   function render(): void {
     const find = heldStop();
     draw();
+    nav.drawn();
     if (!focusIsLost(doc)) return;
     const next = leaving?.() ?? null;
     if (next) next.focus();
@@ -1469,20 +1546,21 @@ export function mount(options: MountOptions): Mounted {
     if (state.scope !== null && scopeAt() === null) state.scope = null;
     if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
-    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? returnFromJump : null);
+    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? user(returnFromJump) : null);
     const drawn = screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const collapsed = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center) : NOTHING_COLLAPSED;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
+    const inspected = state.selected;
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, changes, licenseTexts, current, screen.mode.kind, {
       set(key, value) {
-        if (state.selected !== null) setValue(state.selected, key, value);
+        if (inspected !== null) setValue(inspected, key, value);
       },
       removeKey(key) {
-        if (state.selected === null) return;
+        if (inspected === null) return;
         if (!allowEdit()) return;
-        applyProperty(state.selected, removeProperty(state.doc, state.selected, key));
+        applyProperty(inspected, removeProperty(state.doc, inspected, key));
       },
       removeObject() {
         removeSelected();
@@ -1493,24 +1571,21 @@ export function mount(options: MountOptions): Mounted {
       copy,
       ...(shell.graph ? {
         graph: {
-          drill() {
+          drill: user(() => {
             if (state.selected === null) return;
             drillInto(state.selected);
             if (screen.page.kind !== 'graph') goPage('graph');
-          },
+          }),
           expand,
         },
       } : {}),
-      select(index) {
-        select(index);
-        render();
-      },
+      select: user((index: number) => select(index)),
     });
     inspectorKey = inspectorPane;
     const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
     if (validation?.root !== state.doc.root) validate();
     if (validation && (!samePane(validationKey, validationPane) || validationShown !== validation)) {
-      renderValidation(shell.validation, validation, current, jumpTo);
+      renderValidation(shell.validation, validation, current, user(jumpTo));
       validationShown = validation;
     }
     validationKey = validationPane;
@@ -1523,12 +1598,12 @@ export function mount(options: MountOptions): Mounted {
     typeFilter.dataset['role'] = 'type-filter';
     api.typeHost.append(typeFilter);
     noteLeaving(api.inspector);
-    typeFilter.addEventListener('change', () => {
+    typeFilter.addEventListener('change', user(() => {
       if (!typeFilter) return;
       record();
       state.type = typeFilter.value;
       render();
-    });
+    }));
     if (api.graph) depthControl = createDepthControl(api.graph.depthHost, {
       set: setDepth,
       step: stepDepth,
@@ -1543,40 +1618,40 @@ export function mount(options: MountOptions): Mounted {
       },
     });
     if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, tableLayout, {
-      tab(id) {
+      tab: user((id: TabId) => {
         send({ type: 'tab', tab: id });
         render();
-      },
-      select: (index) => select(index),
-      entry: selectEntry,
-      finding: openFinding,
+      }),
+      select: (index: number, how?: SelectHow) => (how === 'walk' ? select : user(select))(index),
+      entry: (row: Row, how?: SelectHow) => (how === 'walk' ? selectEntry : user(selectEntry))(row),
+      finding: user(openFinding),
       editing: () => screen.mode.kind === 'edit',
       sort: toggleSort,
-      filter(column, filter) {
+      filter: user((column: ColumnId, filter: ColumnFilter | null) => {
         const next = withFilter(state.filters[screen.tab] ?? NO_FILTERS, column, filter);
         state.filters = { ...state.filters, [screen.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
         render();
-      },
-      clearFilters() {
+      }),
+      clearFilters: user(() => {
         state.filters = { ...state.filters, [screen.tab]: NO_FILTERS };
         render();
-      },
+      }),
       search(query) {
         if ((state.tableSearch[screen.tab] ?? '') === query) return;
         state.tableSearch = { ...state.tableSearch, [screen.tab]: query };
         render();
       },
-      ...(api.graph ? { packageGraph: openPackageGraph } : {}),
+      ...(api.graph ? { packageGraph: user(openPackageGraph) } : {}),
       scope(index) {
         setScope(index);
         render();
       },
       clearScope,
       ...(api.graph ? {
-        showInGraph(index: number) {
+        showInGraph: user((index: number) => {
           select(index);
           showInGraph();
-        },
+        }),
       } : {}),
       canEdit() {
         const allowed = allowEdit();
@@ -1592,11 +1667,11 @@ export function mount(options: MountOptions): Mounted {
       copy,
       notify: clip.notify,
       paste: async () => (await pasteDialog?.read()) ?? null,
-      inspect(source) {
+      inspect: user((source: CellSource) => {
         send({ type: 'panelFolded', folded: false });
         select(source.index);
         focusField(source.key);
-      },
+      }),
     });
     const viewOnly = screen.mode.kind === 'viewOnly';
     if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
@@ -1633,7 +1708,7 @@ export function mount(options: MountOptions): Mounted {
       pasteDialog = buildPasteDialog(doc, lang, board);
     }
     api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built ? [built.dialog] : [])));
-    const busy = (): boolean => [elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].some((built) => built?.dialog.open === true);
+    const busy = (): boolean => openDialogs().length > 0;
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -1702,6 +1777,7 @@ export function mount(options: MountOptions): Mounted {
     doc.addEventListener('paste', onPasteEvent);
     view?.addEventListener('beforeunload', onBeforeUnload);
     releasePage = () => {
+      nav.stop();
       doc.removeEventListener('keydown', onKeyDown);
       doc.removeEventListener('copy', onCopyEvent);
       doc.removeEventListener('paste', onPasteEvent);
@@ -1709,7 +1785,7 @@ export function mount(options: MountOptions): Mounted {
       if (searchTimer !== null) clearTimeout(searchTimer);
     };
     applyLabels();
-    render();
+    if (!nav.start()) render();
   }
 
   const bus: ShellBus = {
@@ -1757,13 +1833,11 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'mode', mode: next });
       render();
     },
-    page(next) {
-      goPage(next);
-    },
-    tab(id) {
+    page: user((next: PageName) => goPage(next)),
+    tab: user((id: TabId) => {
       send({ type: 'tab', tab: id });
       goPage('table');
-    },
+    }),
     collapse(value) {
       send({ type: 'panelFolded', folded: value });
       render();
@@ -1857,10 +1931,10 @@ export function mount(options: MountOptions): Mounted {
         if ('select' in name && typeof name.select === 'function') name.select();
       }
     },
-    show(next) {
+    show: user((next: PageName) => {
       if (next === 'table') showInTable();
       else showInGraph();
-    },
+    }),
     closeOffer() {
       send({ type: 'offerClosed' });
       render();

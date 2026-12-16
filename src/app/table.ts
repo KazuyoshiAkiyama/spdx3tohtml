@@ -36,8 +36,10 @@ export interface GridPoint {
   y: number;
 }
 
+export type SelectHow = 'press' | 'walk';
+
 export interface GridHandlers<R extends GridRow> {
-  select(row: R): void;
+  select(row: R, how: SelectHow): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint, column?: string): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
@@ -169,12 +171,24 @@ function columnOf(target: EventTarget | null): string | undefined {
   return field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : undefined;
 }
 
+let walking = false;
+
+// The keys move the focus from row to row, and the focus selects the row. That is a walk, not a press.
+function walkTo(row: HTMLElement): void {
+  walking = true;
+  try {
+    row.focus();
+  } finally {
+    walking = false;
+  }
+}
+
 function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>): void {
   let pressed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const choose = (): void => {
     const row = current();
-    if (row) handlers.select(row);
+    if (row) handlers.select(row, walking ? 'walk' : 'press');
   };
   const openMenu = (at: GridPoint, column?: string): void => {
     const row = current();
@@ -202,7 +216,7 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
-      if (next instanceof HTMLElement) next.focus();
+      if (next instanceof HTMLElement) walkTo(next);
       return;
     }
     if (opensMenu(event)) {
@@ -497,12 +511,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   async function focusRow(key: string): Promise<void> {
     const rendered = [...host.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((row) => row.dataset['key'] === key);
     if (rendered) {
-      rendered.focus();
+      walkTo(rendered);
       return;
     }
     await table.scrollToRow(key, 'center', false);
     const row = table.getRow(key);
-    if (row) row.getElement().focus();
+    if (row) walkTo(row.getElement());
   }
 
   host.addEventListener('keydown', (event) => {
@@ -524,7 +538,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   }, true);
 
   function cellAction(event: KeyboardEvent, row: R, { cell, column }: { cell: TabulatorCell; column: string }): (() => void) | undefined {
-    if (event.key === 'Enter') return () => handlers.select(row);
+    if (event.key === 'Enter') return () => handlers.select(row, 'press');
     if (event.key === 'F2' && shownColumns.has(column)) return () => handlers.edit(row, column, cell.getElement());
     if (!opensMenu(event)) return undefined;
     const box = cell.getElement().getBoundingClientRect();
