@@ -2313,6 +2313,268 @@ async function backForward(page, name, shotPrefix) {
   if (problems.length !== errors) fail('the page threw an error or logged one while it went back with a draft in a field');
 }
 
+async function graphDrag(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] graphDrag: ${message}`);
+  await freshStart(page);
+  await page.click('[data-role="page-graph"]');
+  await page.waitForSelector('canvas');
+  await settle(page);
+  await page.addScriptTag({ content: 'window.dragScrolls = 0; window.addEventListener("scroll", () => (window.dragScrolls += 1), true);' });
+  const scrolled = () => page.evaluate(() => {
+    let sum = window.scrollY + window.dragScrolls;
+    for (let node = document.querySelector('#graph'); node; node = node.parentElement) sum += node.scrollTop;
+    return sum;
+  });
+  const places = async () => new Map((await page.evaluate(() => document.querySelector('#graph').nodePlaces())).map((node) => [node.index, node]));
+  const screenOf = (index) => page.evaluate((at) => {
+    const found = document.querySelector('#graph').nodeAt(at);
+    const stage = document.querySelector('#graph').getBoundingClientRect();
+    return found ? { x: stage.left + found.x, y: stage.top + found.y } : null;
+  }, index);
+  const selection = () => page.evaluate(() => /[#&]el=([^&]*)/.exec(location.hash)?.[1] ?? null);
+  const pick = (not) => page.evaluate((skip) => {
+    const graph = document.querySelector('#graph');
+    const stage = graph.getBoundingClientRect();
+    const all = graph.nodePlaces().filter((node) => node.index >= 0).flatMap((node) => {
+      const at = graph.nodeAt(node.index);
+      return at ? [{ index: node.index, x: stage.left + at.x, y: stage.top + at.y }] : [];
+    });
+    const room = (node) => Math.min(...all.filter((other) => other !== node).map((other) => Math.hypot(other.x - node.x, other.y - node.y)));
+    const free = all.filter((node) => !skip.includes(node.index)
+      && node.x > stage.left + 90 && node.x < stage.right - 90 && node.y > stage.top + 60 && node.y < stage.bottom - 60
+      && graph.contains(document.elementFromPoint(node.x, node.y))).map((node) => ({ ...node, room: room(node) }));
+    return free.sort((a, b) => b.room - a.room)[0] ?? null;
+  }, not);
+  const mouseDrag = async (from, by) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + by.x / 2, from.y + by.y / 2, { steps: 6 });
+    await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 6 });
+    await page.mouse.up();
+    await settle(page);
+  };
+  const touch = await page.context().newCDPSession(page);
+  const touchDrag = async (from, by) => {
+    const at = (x, y) => [{ x, y, id: 1 }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from.x, from.y) });
+    for (let step = 1; step <= 10; step += 1) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from.x + (by.x * step) / 10, from.y + (by.y * step) / 10) });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await settle(page);
+  };
+  const near = (a, b, within) => Math.abs(a.x - b.x) <= within && Math.abs(a.y - b.y) <= within;
+  const same = (a, b) => a !== undefined && b !== undefined && a.x === b.x && a.y === b.y;
+  const unmoved = (before, after, except) => [...before].every(([index, was]) => index === except || !after.has(index) || same(was, after.get(index)));
+  const towardCenter = async (at) => {
+    const stage = await page.locator('#graph').boundingBox();
+    return { x: at.x < stage.x + stage.width / 2 ? 70 : -70, y: at.y < stage.y + stage.height / 2 ? 45 : -45 };
+  };
+
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const scrollBefore = await scrolled();
+  const roomToScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  const chosen = [];
+  for (const way of ['mouse', 'touch']) {
+    const node = await pick(chosen);
+    if (!node) return fail(`no node of the graph is free to drag with the ${way}`);
+    chosen.push(node.index);
+    const by = await towardCenter(node);
+    const before = await places();
+    const other = [...before.keys()].find((index) => index !== node.index && index >= 0);
+    const otherAt = await screenOf(other);
+    const selected = await selection();
+    if (way === 'touch' && (await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).touchAction, node)) !== 'none') fail('the stage under a finger lets the page take the gesture');
+    await (way === 'mouse' ? mouseDrag : touchDrag)(node, by);
+    const after = await places();
+    const now = await screenOf(node.index);
+    const moved = { x: now.x - node.x, y: now.y - node.y };
+    console.log(name, `graph drag with the ${way}:`, JSON.stringify({ by, moved, scrolled: await scrolled(), roomToScroll }));
+    if (!near(moved, by, 3)) fail(`the ${way} drag of ${JSON.stringify(by)} moved the node by ${JSON.stringify(moved)} on the screen`);
+    if (same(before.get(node.index), after.get(node.index))) fail(`the ${way} drag left the node at its place in the plane of the nodes`);
+    if (!unmoved(before, after, node.index)) fail(`the ${way} drag moved a node other than the one that was grabbed`);
+    if (!near(await screenOf(other), otherAt, 1)) fail(`the ${way} drag panned the camera`);
+    if ((await selection()) !== selected) fail(`the ${way} drag changed the selection from ${selected} to ${await selection()}`);
+    if ((await scrolled()) !== scrollBefore) fail(`the ${way} drag scrolled the page`);
+  }
+  if (roomToScroll <= 0) console.log(name, 'graph drag: the page has no room to scroll, so the scroll check proves less');
+
+  const flick = await pick(chosen);
+  if (!flick) return fail('no node of the graph is free to flick');
+  chosen.push(flick.index);
+  const flickBy = await towardCenter(flick);
+  const flickSelected = await selection();
+  await page.mouse.move(flick.x, flick.y);
+  await page.mouse.down();
+  await page.mouse.move(flick.x + flickBy.x, flick.y + flickBy.y);
+  await page.mouse.up();
+  await settle(page);
+  const flicked = await screenOf(flick.index);
+  if (!near({ x: flicked.x - flick.x, y: flicked.y - flick.y }, flickBy, 3)) fail(`a drag in one move moved the node by ${JSON.stringify({ x: flicked.x - flick.x, y: flicked.y - flick.y })}, not ${JSON.stringify(flickBy)}`);
+  if ((await selection()) !== flickSelected) fail('the click that ends a drag in one move selected the node');
+
+  await page.check('[data-role="box-select"]');
+  await settle(page);
+  const beside = await page.evaluate((skip) => {
+    const graph = document.querySelector('#graph');
+    const stage = graph.getBoundingClientRect();
+    const nodes = graph.nodePlaces().filter((node) => node.index >= 0).flatMap((node) => {
+      const at = graph.nodeAt(node.index);
+      return at ? [{ ...at, x: stage.left + at.x, y: stage.top + at.y, index: node.index }] : [];
+    });
+    const clear = (x, y) => nodes.every((node) => Math.hypot(node.x - x, node.y - y) > node.radius + 6 + 2);
+    const empty = (a, b) => nodes.every((node) => node.x < Math.min(a.x, b.x) || node.x > Math.max(a.x, b.x) || node.y < Math.min(a.y, b.y) || node.y > Math.max(a.y, b.y));
+    const inside = (at) => at.x > stage.left + 4 && at.x < stage.right - 4 && at.y > stage.top + 4 && at.y < stage.bottom - 4;
+    for (const target of nodes.filter((node) => !skip.includes(node.index) && node.radius < 11)) {
+      const reach = target.radius + 6 + 5;
+      for (let turn = 0; turn < 12; turn += 1) {
+        const angle = (turn * Math.PI) / 6;
+        const from = { x: target.x + reach * Math.cos(angle), y: target.y + reach * Math.sin(angle) };
+        const to = { x: from.x + 60 * Math.cos(angle), y: from.y + 60 * Math.sin(angle) };
+        if (inside(from) && inside(to) && clear(from.x, from.y) && empty(from, to)) return { from, to, reach, radius: target.radius };
+      }
+    }
+    return null;
+  }, chosen);
+  if (!beside) fail('no place beside a small node is free of every node to press at in box select, so the reach of the press is not checked');
+  else {
+    const was = await places();
+    await page.mouse.move(beside.from.x, beside.from.y);
+    await page.mouse.down();
+    await page.mouse.move((beside.from.x + beside.to.x) / 2, (beside.from.y + beside.to.y) / 2, { steps: 4 });
+    await page.mouse.move(beside.to.x, beside.to.y, { steps: 4 });
+    const band = await page.locator('.box-band').evaluate((element) => !element.hidden);
+    await page.mouse.up();
+    await settle(page);
+    console.log(name, 'press beside a node in box select:', JSON.stringify({ ...beside, band }));
+    if (!band) fail(`a press ${beside.reach.toFixed(1)} px from a node of radius ${beside.radius.toFixed(1)}, outside what is drawn of it, drew no box in box select`);
+    if (!unmoved(was, await places())) fail('a press beside a node, outside what is drawn of it, moved a node in box select');
+  }
+  const boxNode = await pick(chosen);
+  if (!boxNode) return fail('no node of the graph is free to drag in box select');
+  chosen.push(boxNode.index);
+  const boxBy = await towardCenter(boxNode);
+  await mouseDrag(boxNode, boxBy);
+  const boxMoved = await screenOf(boxNode.index);
+  console.log(name, 'graph drag in box select:', JSON.stringify({ boxBy, moved: { x: boxMoved.x - boxNode.x, y: boxMoved.y - boxNode.y } }));
+  if (!near({ x: boxMoved.x - boxNode.x, y: boxMoved.y - boxNode.y }, boxBy, 3)) fail('a drag from a node in box select did not move the node');
+  if (!(await page.isDisabled('[data-role="bulk"]'))) fail('a drag from a node in box select picked nodes with a box');
+  await page.uncheck('[data-role="box-select"]');
+  await settle(page);
+
+  const far = await pick(chosen);
+  if (!far) return fail('no node of the graph is free to drop beyond the edge');
+  chosen.push(far.index);
+  const stage = await page.locator('#graph').boundingBox();
+  const room = page.viewportSize();
+  const out = room.width - (stage.x + stage.width) > 100 ? { x: stage.x + stage.width + 80, y: stage.y + stage.height / 2 } : { x: stage.x + stage.width / 2, y: stage.y + stage.height + 80 };
+  if (out.x > room.width || out.y > room.height) fail('the stage has no room beside it to drop a node beyond its edge');
+  await mouseDrag(far, { x: out.x - far.x, y: out.y - far.y });
+  const onScreen = async () => new Map(await Promise.all([...(await places()).keys()].filter((index) => index >= 0).map(async (index) => [index, await screenOf(index)])));
+  const edge = await onScreen();
+  const renderer = await pick(chosen);
+  if (!renderer) return fail('no node of the graph is free to click for a render');
+  await page.mouse.click(renderer.x, renderer.y);
+  await settle(page);
+  const afterRender = await onScreen();
+  const jumped = [...edge].filter(([index, at]) => index !== far.index && afterRender.get(index) && !near(afterRender.get(index), at, 1));
+  if ((await page.locator('#graph').boundingBox()).width !== stage.width) fail('the stage changed its size at a click, so the check of the frame proves less');
+  else if (jumped.length > 0) fail(`a render after a node was dropped beyond the edge moved ${jumped.length} other nodes on the screen, such as ${jumped[0][0]} from ${JSON.stringify(edge.get(jumped[0][0]))} to ${JSON.stringify(afterRender.get(jumped[0][0]))}`);
+  await page.click('[data-role="zoom-fit"]');
+  await settle(page);
+  const fitted = await screenOf(far.index);
+  const stageNow = await page.locator('#graph').boundingBox();
+  if (!fitted || fitted.x < stageNow.x || fitted.x > stageNow.x + stageNow.width || fitted.y < stageNow.y || fitted.y > stageNow.y + stageNow.height) fail(`Fit left the node dropped beyond the edge at ${JSON.stringify(fitted)}, outside the stage`);
+  const again = await pick(chosen);
+  if (again) await page.mouse.click(again.x, again.y);
+  await settle(page);
+  const refit = await screenOf(far.index);
+  if (!refit || refit.x < stageNow.x || refit.x > stageNow.x + stageNow.width || refit.y < stageNow.y || refit.y > stageNow.y + stageNow.height) fail(`a render after Fit put the node dropped beyond the edge at ${JSON.stringify(refit)}, outside the stage again`);
+  const clickNode = await pick(chosen);
+  if (!clickNode) return fail('no node of the graph is free to click');
+  const dropped = await places();
+  await page.mouse.click(clickNode.x, clickNode.y);
+  await settle(page);
+  const picked = await selection();
+  if (picked === null) fail('a click on a node selected nothing in Edit mode');
+  if (!unmoved(dropped, await places())) fail('a click moved a node');
+  await page.screenshot({ path: `${shotPrefix}-${name}-graph-dragged.png` });
+
+  const grabbed = chosen[0];
+  const where = dropped.get(grabbed);
+  const keeps = async (label) => {
+    const now = await places();
+    for (const index of chosen) {
+      if (!now.has(index)) return fail(`${label}: the node ${index} is not drawn`);
+      if (!same(dropped.get(index), now.get(index))) fail(`${label}: the node ${index} is at ${JSON.stringify(now.get(index))}, not at ${JSON.stringify(dropped.get(index))}`);
+    }
+    return now;
+  };
+  const layouts = await page.evaluate(() => [...document.querySelectorAll('select[data-role="layout"] option')].map((option) => option.value));
+  for (const layout of [layouts.find((value) => value !== layouts[0]), layouts[0]]) {
+    if (layout === undefined) break;
+    const before = await places();
+    if (!(await page.locator('select[data-role="layout"]').isVisible())) await page.click('[data-role="menu"]');
+    await page.selectOption('select[data-role="layout"]', layout);
+    await page.click('[data-role="menu"]');
+    await settle(page);
+    const now = await keeps(`layout ${layout}`);
+    if (now && layout !== layouts[0] && unmoved(before, now)) fail(`the layout ${layout} placed no other node anew, so the check proves less`);
+  }
+  const size = page.viewportSize();
+  const tall = await page.evaluate(() => document.querySelector('#graph').clientHeight > document.querySelector('#graph').clientWidth);
+  await page.setViewportSize(tall ? { width: 1280, height: 480 } : { width: 420, height: 1100 });
+  await settle(page);
+  const turned = await places();
+  await keeps('a resize that turns the flow');
+  await page.setViewportSize(size);
+  await settle(page);
+  if (unmoved(dropped, turned, grabbed)) fail('the resize turned no flow, so the check proves less');
+  let hidden = 0;
+  for (const type of (await page.locator('[data-role="legend-type"]').evaluateAll((items) => items.map((item) => item.getAttribute('data-node-type')))).slice(0, 8)) {
+    await page.click(`[data-role="legend-type"][data-node-type="${type}"]`);
+    await settle(page);
+    const filtered = await places();
+    if (!chosen.every((index) => filtered.has(index))) hidden += 1;
+    for (const index of chosen) if (filtered.has(index) && !same(dropped.get(index), filtered.get(index))) fail(`the filter ${type} moved the node ${index}`);
+    await page.click(`[data-role="legend-type"][data-node-type="${type}"]`);
+    await settle(page);
+    await keeps(`after the filter ${type} was cleared`);
+  }
+  console.log(name, 'graph drag, filters that left a dragged node out:', hidden);
+  if (hidden === 0) fail('no filter left a dragged node out, so the return of a node that was not drawn is not checked');
+
+  await page.mouse.click(...Object.values(await screenOf(grabbed)));
+  await settle(page);
+  if ((await page.locator('[data-role="drill-down"]').count()) === 0) fail('a click on the dragged node offers no drill down');
+  else {
+    await page.click('[data-role="drill-down"]');
+    await settle(page);
+    const drilled = await places();
+    if (drilled.has(grabbed) && !same(where, drilled.get(grabbed))) fail(`the drill moved the dragged node to ${JSON.stringify(drilled.get(grabbed))}`);
+    await page.click('[data-role="graph-back"]');
+    await settle(page);
+    await keeps('after the drill and the way back');
+  }
+
+  await page.click('[data-role="mode-view"]');
+  await settle(page);
+  const viewNode = await pick([]);
+  if (!viewNode) return fail('no node of the graph is free to drag in View mode');
+  const viewBefore = await places();
+  const viewSelected = await selection();
+  const viewScroll = await scrolled();
+  await mouseDrag(viewNode, await towardCenter(viewNode));
+  const viewAfter = await places();
+  const panned = await screenOf(viewNode.index);
+  if (!unmoved(viewBefore, viewAfter) || viewBefore.size !== viewAfter.size) fail('a drag on a node in View mode moved a node in the plane of the nodes');
+  if (near(panned, viewNode, 1)) fail('a drag on a node in View mode did not pan the camera as it did');
+  if ((await selection()) !== viewSelected) fail('a drag on a node in View mode changed the selection');
+  if ((await scrolled()) !== viewScroll) fail('a drag in View mode scrolled the page');
+  console.log(name, 'graph drag in View mode:', JSON.stringify({ at: viewNode, panned }));
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -2380,6 +2642,7 @@ for (const view of [
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }
+  if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   await page.close();
 }

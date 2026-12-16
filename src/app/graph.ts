@@ -209,6 +209,10 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
   Object.defineProperty(container, 'nodeAt', { value: locate, configurable: true });
+  Object.defineProperty(container, 'nodePlaces', {
+    value: () => graph.mapNodes((_id, attributes) => ({ index: attributes.index, x: attributes.x, y: attributes.y })),
+    configurable: true,
+  });
   Object.defineProperty(container, 'edgeLabels', {
     value: () => ({
       rendered: sigma.getSetting('renderEdgeLabels'),
