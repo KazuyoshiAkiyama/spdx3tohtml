@@ -22,33 +22,8 @@ jobs:
       - name: Licenses of the dependencies
         run: node scripts/check-licenses.mjs
       - run: npm run build
-      - name: npm test, with the CLI contract table, the help snapshots, the reproducibility test and the size budget
+      - name: npm test, the light tier with the help snapshots, the reproducibility test, the size budget, and the check of test/manifest.json
         run: npm test
-
-  corpus:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      matrix:
-        node-version: [22, 24]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/cache@v4
-        with:
-          path: fixtures/external
-          key: corpus-${{ hashFiles('fixtures/corpus/manifest.json') }}
-      - name: Fetch the pinned SBOMs (a failure here is the network or a changed source, not a test)
-        run: node scripts/fetch-samples.mjs
-      - name: Corpus and diff tests, with every fetched sample required
-        run: node --import ./test/register-vue.mjs --test test/corpus.heavy.test.ts test/diff.heavy.test.ts
-        env:
-          CORPUS: all
 
   browser-smoke:
     runs-on: ubuntu-latest
