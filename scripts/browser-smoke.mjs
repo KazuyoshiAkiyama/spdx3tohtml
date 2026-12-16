@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 let chromium;
 let axeSource;
@@ -2575,6 +2576,263 @@ async function graphDrag(page, name, shotPrefix) {
   console.log(name, 'graph drag in View mode:', JSON.stringify({ at: viewNode, panned }));
 }
 
+const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
+const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'no add button on Vulnerabilities', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
+
+function rowTools(page, fail) {
+  const asked = { accept: true, messages: [] };
+  const onDialog = (dialog) => {
+    asked.messages.push(dialog.message());
+    void (asked.accept ? dialog.accept() : dialog.dismiss());
+  };
+  page.on('dialog', onDialog);
+  const counts = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-role="tab"]')].map((tab) => [tab.dataset.tab, Number((tab.querySelector('.tab-count')?.textContent ?? '').replace(/\D/g, ''))])));
+  const open = async (tab) => {
+    await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    await settle(page);
+  };
+  const menuOf = async (row) => {
+    await row.click({ button: 'right' });
+    await page.waitForSelector('[data-role="row-menu"]');
+  };
+  const rowItems = () => page.locator('[data-role="row-menu"] button').evaluateAll((buttons) => buttons.map((button) => ({ role: button.dataset.role, icon: button.querySelector('svg.icon') !== null, label: button.textContent })));
+  const newRow = () => page.locator('.tabulator-row', { hasText: 'New software_Package' });
+  const inspected = () => page.evaluate(() => document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null);
+  const editVersion = async (version) => {
+    const cell = newRow().locator('.tabulator-cell[tabulator-field="c-version"]');
+    await cell.dblclick();
+    await settle(page);
+    const editor = page.locator('input[data-role="cell-editor"]');
+    if ((await editor.count()) !== 1) return fail('a double click on the version of the new row opened no editor');
+    await editor.fill(version);
+    await page.keyboard.press('Enter');
+    await settle(page);
+    const stored = await page.evaluate(() => document.querySelector('#inspector [data-key="software_packageVersion"]')?.value);
+    if (stored !== version) fail(`the version typed in the new row is "${stored}" in the inspector, not "${version}"`);
+  };
+  const focusedRow = () => page.evaluate(() => document.activeElement?.classList.contains('tabulator-row') === true);
+  return { asked, stop: () => page.off('dialog', onDialog), counts, open, menuOf, rowItems, newRow, inspected, editVersion, focusedRow };
+}
+
+async function tableRows(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] tableRows: ${message}`);
+  if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
+  const errors = problems.length;
+  const ran = [];
+  const { asked, stop, counts, open, menuOf, rowItems, newRow, inspected, editVersion } = rowTools(page, fail);
+
+  await freshStart(page);
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  await open('packages');
+  const start = await counts();
+  const first = page.locator('.tabulator-row').first();
+  await menuOf(first);
+  const items = await rowItems();
+  console.log(name, 'tableRows, the row menu:', JSON.stringify(items));
+  const add = items.find((item) => item.role === 'menu-add-row');
+  const remove = items.find((item) => item.role === 'menu-delete-row');
+  if (!add?.icon || add.label !== 'Add row') fail(`the Add row item is ${JSON.stringify(add)}`);
+  if (!remove?.icon || remove.label !== 'Delete row') fail(`the Delete row item is ${JSON.stringify(remove)}`);
+  await page.screenshot({ path: `${shotPrefix}-${name}-row-menu-edit.png` });
+  ran.push('row menu');
+  await page.click('[data-role="menu-add-row"]');
+  await settle(page);
+  const added = await counts();
+  if (added.packages !== start.packages + 1) fail(`Add row left ${added.packages} packages, not ${start.packages + 1}`);
+  if ((await newRow().count()) !== 1 || (await inspected()) !== 'New software_Package') fail('the new package is not shown as a row and selected');
+  if (!(await newRow().evaluate((row) => row === document.activeElement))) fail('the focus is not on the row that Add row made');
+  await editVersion('9.9');
+  await page.screenshot({ path: `${shotPrefix}-${name}-row-added.png` });
+  await menuOf(newRow());
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  if ((await counts()).packages !== start.packages) fail('Delete row of the new package left it in the table');
+  if (asked.messages.length !== 0) fail(`deleting a package that nothing names asked ${JSON.stringify(asked.messages)}`);
+  await page.click('[data-role="undo"]');
+  await settle(page);
+  if ((await counts()).packages !== start.packages + 1 || (await inspected()) !== 'New software_Package') fail('Undo did not bring the deleted row back');
+  await page.click('[data-role="undo"]');
+  await page.click('[data-role="undo"]');
+  await settle(page);
+  if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail(`Undo left ${JSON.stringify(await counts())}, not ${JSON.stringify(start)}`);
+  ran.push('add and delete');
+
+  await open('other');
+  const others = (await counts()).other;
+  const target = page.locator('.tabulator-row').first();
+  const label = (await target.innerText()).replace(/\s+/g, ' ').slice(0, 40);
+  await menuOf(target);
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  const cascade = page.locator('dialog[data-role="cascade-dialog"][open]');
+  if ((await cascade.count()) !== 1) fail(`Delete row of "${label}" opened no cascade dialog`);
+  else {
+    await page.screenshot({ path: `${shotPrefix}-${name}-row-cascade.png` });
+    await page.click('[data-role="cascade-cancel"]');
+    await settle(page);
+    if ((await counts()).other !== others) fail('the Cancel of the cascade dialog still deleted the row');
+    await menuOf(target);
+    await page.click('[data-role="menu-delete-row"]');
+    await page.click('[data-role="cascade-all"]');
+    await settle(page);
+    const total = await counts();
+    if (total.other >= others && total.packages >= start.packages && total.relationships >= start.relationships) fail('Delete them too deleted nothing');
+    await page.click('[data-role="undo"]');
+    await settle(page);
+    if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail(`one Undo of the cascade delete left ${JSON.stringify(await counts())}, not ${JSON.stringify(start)}`);
+    ran.push('cascade');
+  }
+
+  await page.click('[data-role="mode-view"]');
+  await settle(page);
+  await open('packages');
+  await menuOf(page.locator('.tabulator-row').first());
+  const view = (await rowItems()).map((item) => item.role);
+  if (view.includes('menu-add-row') || view.includes('menu-delete-row')) fail(`the row menu of View mode offers ${JSON.stringify(view)}`);
+  await page.keyboard.press('Escape');
+  ran.push('view mode');
+  stop();
+  if (JSON.stringify(ran) !== JSON.stringify(ROWS_RAN)) fail(`ran ${JSON.stringify(ran)}, not ${JSON.stringify(ROWS_RAN)}`);
+  console.log(name, 'tableRows ran:', JSON.stringify(ran), 'window dialogs:', asked.messages.length);
+  if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-table-rows-failed.png` });
+}
+
+async function tinyRows(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] tinyRows: ${message}`);
+  if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
+  const errors = problems.length;
+  const ran = [];
+  const { asked, stop, counts, open, menuOf, rowItems, newRow, editVersion, focusedRow } = rowTools(page, fail);
+  const pkg = (id) => ({ type: 'software_Package', spdxId: `urn:rows:${id}`, name: id });
+  const start = async (stem, elements) => {
+    const source = `${shotPrefix}-${stem}.json`;
+    const html = `${shotPrefix}-${stem}.html`;
+    const graph = [{ type: 'SpdxDocument', spdxId: 'urn:rows:doc', name: stem }, ...elements];
+    writeFileSync(source, JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
+    execFileSync(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
+    await page.goto(pathToFileURL(html).href);
+    await settle(page);
+    await page.click('[data-role="mode-edit"]');
+    await settle(page);
+  };
+  const button = page.locator('[data-role="table-add"]');
+  const rows = page.locator('.tabulator-row');
+  const dialogs = page.locator('dialog[open]');
+
+  await start('rows-one', [pkg('only')]);
+  const one = await counts();
+  for (const tab of ['licenses', 'other', 'relationships']) if (one[tab] !== 0) fail(`the page of one package has ${one[tab]} in ${tab}`);
+  await open('packages');
+  await menuOf(rows.first());
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  if ((await counts()).packages !== 0) fail('the only package could not be deleted to empty the tab');
+  else if ((await button.count()) !== 1) fail('the empty Packages tab offers no add button');
+  else {
+    await page.screenshot({ path: `${shotPrefix}-${name}-empty-tab.png` });
+    await button.click();
+    await settle(page);
+    if ((await counts()).packages !== 1 || (await newRow().count()) !== 1) fail('the add button of the empty tab made no row');
+    if ((await button.count()) !== 0) fail('the add button stayed after the first row');
+    await editVersion('1.2.3');
+    ran.push('emptied Packages');
+  }
+
+  await open('licenses');
+  await button.click();
+  await settle(page);
+  if ((await dialogs.count()) !== 1 || (await dialogs.locator('input').first().inputValue()) !== 'simplelicensing_LicenseExpression') fail('the add button of the empty Licenses tab did not open the dialog on its license type');
+  await page.screenshot({ path: `${shotPrefix}-${name}-empty-dialog.png` });
+  await page.keyboard.press('Escape');
+  await settle(page);
+  if ((await dialogs.count()) !== 0 || (await button.count()) !== 1) fail('Escape left the dialog open or took the add button of the empty Licenses tab away');
+  await button.click();
+  await dialogs.locator('input').nth(1).fill('Apache-2.0');
+  await page.click('[data-role="create-element"]');
+  await settle(page);
+  if ((await counts()).licenses !== 1 || (await rows.count()) !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]').count()) !== 1) fail('the dialog of the empty Licenses tab did not make one selected row');
+  if (!(await focusedRow())) fail('the focus is not on the license that the dialog made');
+  ran.push('empty Licenses');
+
+  await open('other');
+  await button.click();
+  await settle(page);
+  if ((await dialogs.count()) !== 1 || (await dialogs.locator('input').first().inputValue()) !== '') fail('the add button of the empty Other tab did not open the dialog on no type');
+  await page.keyboard.press('Escape');
+  await settle(page);
+  if ((await counts()).other !== 0) fail('Escape in the dialog of the empty Other tab made an element');
+  ran.push('empty Other');
+
+  await open('vulnerabilities');
+  if ((await button.count()) !== 0) fail('the empty Vulnerabilities tab offers an add button');
+  ran.push('no add button on Vulnerabilities');
+
+  await start('rows-fan', [pkg('a'), pkg('b'), pkg('c'), { type: 'Relationship', spdxId: 'urn:rows:r', from: 'urn:rows:a', relationshipType: 'contains', to: ['urn:rows:b', 'urn:rows:c'] }]);
+  await open('relationships');
+  if ((await counts()).relationships !== 2) fail(`one relationship to two elements is ${(await counts()).relationships} rows, not 2`);
+  await menuOf(rows.first());
+  const several = (await rowItems()).find((item) => item.role === 'menu-delete-row');
+  if (several?.label !== 'Delete all 2 rows') fail(`the Delete item of a relationship in 2 rows reads "${several?.label}"`);
+  asked.accept = false;
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  if (asked.messages.at(-1) !== 'These 2 rows are one element. Deleting it removes all 2 rows.') fail(`Delete row of 2 rows asked ${JSON.stringify(asked.messages)}`);
+  if ((await counts()).relationships !== 2) fail('refusing the question still deleted rows');
+  asked.accept = true;
+  await menuOf(rows.first());
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  if ((await counts()).relationships !== 0) fail('accepting the question left rows of the relationship');
+  await page.click('[data-role="undo"]');
+  await settle(page);
+  if ((await counts()).relationships !== 2) fail('one Undo did not bring back both rows');
+  ran.push('several rows of one relationship');
+
+  await menuOf(rows.first());
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  await button.click();
+  await settle(page);
+  if ((await page.locator('dialog[data-role="relationship-dialog"][open]').count()) !== 1) fail('the add button of the empty Relationships tab did not open the relationship dialog');
+  else {
+    await page.selectOption('select[data-role="relationship-from"]', 'urn:rows:a');
+    await page.selectOption('select[data-role="relationship-to"]', 'urn:rows:b');
+    await page.click('[data-role="create-relationship"]');
+    await settle(page);
+    if ((await counts()).relationships !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]').count()) !== 1 || (await button.count()) !== 0) fail('the dialog of the empty Relationships tab did not make one selected row');
+    ran.push('empty Relationships');
+  }
+
+  const before = asked.messages.length;
+  await menuOf(rows.first());
+  const single = (await rowItems()).find((item) => item.role === 'menu-delete-row');
+  if (single?.label !== 'Delete row') fail(`the Delete item of a relationship in one row reads "${single?.label}"`);
+  await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  if ((await counts()).relationships !== 0 || asked.messages.length !== before) fail('Delete row of a relationship in one row asked, or left the row');
+  await page.click('[data-role="undo"]');
+  await settle(page);
+  if ((await counts()).relationships !== 1) fail('Undo did not bring back the row');
+  ran.push('one row of a relationship');
+
+  const row = rows.first();
+  await row.focus();
+  await page.keyboard.press('Shift+F10');
+  await page.locator('[data-role="menu-add-row"]').focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  if ((await dialogs.count()) !== 1) fail('Add row from the keyboard opened no dialog');
+  await page.keyboard.press('Escape');
+  await settle(page);
+  if (!(await row.evaluate((element) => element === document.activeElement))) fail('the focus did not return to the row after the dialog of Add row was cancelled');
+  ran.push('focus after a cancelled Add row');
+  stop();
+  if (JSON.stringify(ran) !== JSON.stringify(TINY_RAN)) fail(`ran ${JSON.stringify(ran)}, not ${JSON.stringify(TINY_RAN)}`);
+  console.log(name, 'tinyRows ran:', JSON.stringify(ran));
+  if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-tiny-rows-failed.png` });
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -2644,6 +2902,8 @@ for (const view of [
   }
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
+  if (view.name === 'desktop') await tableRows(page, view.name, shotPrefix);
+  if (view.name === 'desktop') await tinyRows(page, view.name, shotPrefix);
   await page.close();
 }
 await browser.close();
