@@ -52,7 +52,9 @@ CORPUS=all npm run test:heavy
 npm run test:all                    # both tiers
 ```
 
-`test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. `npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. A file of the category `all`, such as `package.json`, selects every test. The command fails on a file that no rule maps. These options change it:
+`test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. A test that lists a folder also has `reads`, the globs of the files that it can see.
+
+`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
 
 - `--list` prints the selection and runs nothing.
 - `--heavy` adds the heavy tests.
@@ -61,9 +63,9 @@ npm run test:all                    # both tiers
 
 `node scripts/ci-smoke.mjs --only <category>` runs only the steps of `browser-smoke` that share a category with the one you name.
 
-CI runs the whole light tier on each pull request, so a selection that misses a test still fails there.
+The selection saves the most on a change to the documents, to a configuration, or to tests alone. A change under `src/app` or `src/model` selects about two thirds of the light tier, because most light tests read the built bundle or mount the page. CI runs the whole light tier on each pull request, so a selection that misses a test still fails there.
 
-**Proof.** `npm test` passes. It includes `test/manifest.test.ts`, which fails when a test file or a tracked file has no category, when a category is unknown or unused, when a test imports a file that shares no category with it, when a test reads the build without the category `page` or `cli`, and when a step of `browser-smoke` has no entry. Its message names each file and the fix.
+**Proof.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
 
 ## Compatibility
 
