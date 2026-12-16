@@ -13,7 +13,7 @@ The product has two surfaces. The primary one is the generated HTML page, driven
 
 Two harnesses already exist, and they stay the only ones. Refer to them; do not copy their steps into a new script.
 
-- `npm test` runs the model, the CLI, and the page logic in Node against a DOM without layout and a stand-in for the graph renderer. It proves logic. It does not prove layout, canvas drawing, or real browser input.
+- `npm test` runs the light tier of the tests: the model, the CLI, and the page logic in Node against a DOM without layout and a stand-in for the graph renderer. It proves logic. It does not prove layout, canvas drawing, or real browser input.
 - `scripts/browser-smoke.mjs` opens a generated file in Chromium through Playwright at a desktop and a phone viewport. It proves the page in a real browser.
 
 ## Launch
@@ -52,10 +52,23 @@ On a machine that lacks the system libraries of Chromium, add `--with-deps` to t
 
 ## Drive
 
-The whole suite, which takes about a minute:
+The light tier and the check of `test/manifest.json`, which take about 20 seconds:
 
 ```sh
 npm test
+```
+
+Only the tests that the changed files select, with the reason for each. `--list` prints them without a run, and `--heavy` adds the heavy tier:
+
+```sh
+npm run test:changed
+```
+
+The heavy tier holds each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. Fetch the samples first:
+
+```sh
+node scripts/fetch-samples.mjs
+npm run test:heavy
 ```
 
 One test file, without the rebuild that `npm test` does first:

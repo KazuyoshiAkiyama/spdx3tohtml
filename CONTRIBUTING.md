@@ -41,6 +41,30 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 **Proof.** `test/examples.test.ts` writes every page again and compares its SHA-256 with that file.
 
+## Run the tests
+
+`npm test` builds the command and the page, and then runs the light tier. The heavy tier holds each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. Such a test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tier.
+
+```sh
+npm test
+node scripts/fetch-samples.mjs
+CORPUS=all npm run test:heavy
+npm run test:all                    # both tiers
+```
+
+`test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. `npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. A file of the category `all`, such as `package.json`, selects every test. The command fails on a file that no rule maps. These options change it:
+
+- `--list` prints the selection and runs nothing.
+- `--heavy` adds the heavy tests.
+- `--smoke` also lists the steps of the CI job `browser-smoke` that the files select.
+- A commit as the last argument, such as `HEAD~3`, replaces the merge base with `main`.
+
+`node scripts/ci-smoke.mjs --only <category>` runs only the steps of `browser-smoke` that share a category with the one you name.
+
+CI runs the whole light tier on each pull request, so a selection that misses a test still fails there.
+
+**Proof.** `npm test` passes. It includes `test/manifest.test.ts`, which fails when a test file or a tracked file has no category, when a category is unknown or unused, when a test imports a file that shares no category with it, when a test reads the build without the category `page` or `cli`, and when a step of `browser-smoke` has no entry. Its message names each file and the fix.
+
 ## Compatibility
 
 The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) of the roadmap is the policy. It lists the items that are promised from 1.0 and what is not promised. This file repeats only the deprecation procedure.
@@ -163,11 +187,11 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
 
 ## Release
 
-The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
+The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tier, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`.
-3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result.
+3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result. Then run `node scripts/fetch-samples.mjs` and `CORPUS=all npm run test:heavy`.
 4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package. Then run `node scripts/ci-smoke.mjs`. It runs each step of the CI job `browser-smoke` on your machine, and ends with `CI SMOKE OK`.
 5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.
 6. Open the run of the workflow **Release** on GitHub. Its summary shows the release notes and the package contents.

@@ -32,7 +32,7 @@ The tests run the command and the page on a corpus of SPDX documents. [fixtures/
 
 Only a small document whose license permits redistribution is committed. The AGL package document is the one exception. It was committed before this rule.
 
-`node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Without them, `npm test` skips their tests. With the environment variable `CORPUS=all`, a missing document is a failure.
+`node scripts/fetch-samples.mjs` fetches the other documents into `fixtures/external/`, which git ignores, and checks each one against its SHA-256. Only the heavy tier, `npm run test:heavy`, reads them. Without them, it skips the tests that need them. With the environment variable `CORPUS=all`, a missing document is a failure.
 
 Two documents are for measurements, and [scripts/measure-samples.json](../scripts/measure-samples.json) lists them. One is the Syft document of the table. The other is the SBOM of the AGL image `agl-ivi-demo-flutter`, snapshot `2026-12-13-b3952`, with 107,566 elements and no stated license. It is fetched and never committed.
 

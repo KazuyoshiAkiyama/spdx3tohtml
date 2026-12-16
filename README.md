@@ -101,7 +101,9 @@ The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) holds 
 
 ```sh
 npm ci
-npm test                         # builds, then runs the tests
+npm test                         # builds, then runs the light tests and the check of test/manifest.json
+npm run test:changed             # runs only the tests that the changed files select
+npm run test:heavy               # runs the slow tests, which the release workflow runs
 npm run build                    # builds and typechecks
 npm run dev                      # serves the interface through Vite
 npm run build && node scripts/gen-examples.mjs    # writes the example pages to examples/, which git ignores
