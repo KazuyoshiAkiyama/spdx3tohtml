@@ -10,7 +10,7 @@ import { NODE_SHAPES, shapeName } from '../src/app/shapes.ts';
 import { fixture } from './fixture.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
-  return { data: { id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, ...more } };
+  return { data: { id, key: id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, ...more } };
 }
 
 function edge(id: string, source: string, target: string): GraphElements['edges'][number] {
@@ -181,10 +181,10 @@ describe('depth', () => {
 
 describe('pointer geometry', () => {
   const nodes = [
-    { id: 'n0', index: 0, x: 10, y: 10 },
-    { id: 'n1', index: 1, x: 50, y: 50 },
-    { id: 'n2', index: 2, x: 200, y: 200 },
-    { id: 'x0', index: -1, x: 20, y: 20 },
+    { id: 'n0', index: 0, x: 10, y: 10, radius: 8 },
+    { id: 'n1', index: 1, x: 50, y: 50, radius: 8 },
+    { id: 'n2', index: 2, x: 200, y: 200, radius: 8 },
+    { id: 'x0', index: -1, x: 20, y: 20, radius: 8 },
   ];
 
   it('keeps the indexed nodes inside the rectangle whichever corner starts it', () => {

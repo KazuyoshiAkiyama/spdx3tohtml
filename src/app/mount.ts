@@ -1184,6 +1184,7 @@ export function mount(options: MountOptions): Mounted {
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
+      graph.setNodeDrag?.(screen.mode.kind === 'edit');
       graph.setConnect?.(connectSource());
       if (pendingView) graph.setView?.(pendingView);
       pendingView = null;

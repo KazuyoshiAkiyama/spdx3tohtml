@@ -9,7 +9,7 @@ import { labelDepth } from '../src/app/paint.ts';
 import { noticesJson } from './fixture.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
-  return { data: { id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, type: 'software_File', ...more } };
+  return { data: { id, key: id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, type: 'software_File', ...more } };
 }
 
 function edge(source: string, target: string): GraphElements['edges'][number] {

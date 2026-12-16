@@ -225,6 +225,72 @@ describe('SPDX individuals', () => {
   });
 });
 
+describe('the key of a node', () => {
+  const NONE = 'https://spdx.org/rdf/3.0.1/terms/Core/NoneElement';
+  const doc = documentOf([
+    { type: 'software_Package', spdxId: 'urn:a', name: 'a' },
+    { type: 'software_Package', spdxId: 'urn:b', name: 'b' },
+    { type: 'Relationship', spdxId: 'urn:r1', from: 'urn:a', to: [NO_ASSERTION], relationshipType: 'hasConcludedLicense' },
+    { type: 'Relationship', spdxId: 'urn:r2', from: 'urn:a', to: [NO_ASSERTION], relationshipType: 'hasDeclaredLicense' },
+    { type: 'Relationship', spdxId: 'urn:r3', from: 'urn:b', to: [NO_ASSERTION, NONE], relationshipType: 'hasDeclaredLicense' },
+    { type: 'Relationship', spdxId: 'urn:r4', from: 'urn:a', to: ['urn:outside'], relationshipType: 'dependsOn' },
+  ]);
+
+  it('is the id of the element for an element, and the id of the outside element for an outside one', () => {
+    const named = new Map(graphElements(doc, ALL).nodes.map((node) => [node.data.label, node.data.key]));
+    assert.equal(named.get('a'), 'urn:a');
+    assert.equal(named.get('b'), 'urn:b');
+    const pure = graphElements(doc, ALL, { canvas: 'graph' }).nodes.find((node) => node.data.external === 'urn:outside');
+    assert.equal(pure?.data.key, 'urn:outside');
+  });
+
+  it('differs for every NOASSERTION and NONE of the human view, which draws one node for each relationship and anchor', () => {
+    const individuals = graphElements(doc, ALL).nodes.filter((node) => node.data.external !== undefined);
+    assert.equal(individuals.length, 4);
+    assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NOASSERTION', 'NOASSERTION', 'NONE']);
+    assert.equal(new Set(individuals.map((node) => node.data.key)).size, 4);
+    assert.equal(individuals.every((node) => node.data.key.startsWith('urn:')), true, 'it starts with the id of the anchor, so a delete that shifts the indexes does not move it');
+  });
+
+  it('does not change when an element before it is deleted and the indexes shift', () => {
+    const keys = (source: SpdxDocument): string[] => graphElements(source, ALL).nodes.filter((node) => node.data.external !== undefined).map((node) => node.data.key).sort();
+    const before = keys(doc);
+    const without = documentOf(graphOf(doc).filter((obj) => obj['spdxId'] !== 'urn:r4'));
+    assert.deepEqual(keys(without), before);
+  });
+
+  it('is unique among the nodes of every view', () => {
+    const rich = parseDocument(fixture('rich-sample.spdx.json'));
+    const views = [
+      graphElements(doc, ALL),
+      graphElements(doc, ALL, { canvas: 'graph' }),
+      detailElements(doc, 0),
+      graphElements(rich, ALL),
+      graphElements(rich, ALL, { canvas: 'graph' }),
+      detailElements(rich, 2),
+    ];
+    for (const view of views) {
+      const keys = view.nodes.map((node) => node.data.key);
+      assert.equal(new Set(keys).size, keys.length);
+    }
+  });
+
+  it('puts the center in the key of the +N node of a detail view, so another center does not take its place', () => {
+    const files = Array.from({ length: 300 }, (_, at) => ({ type: 'software_File', spdxId: `urn:f${at}`, name: `f${at}` }));
+    const hub = documentOf([
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      { type: 'software_Package', spdxId: 'urn:q', name: 'q' },
+      ...files,
+      { type: 'Relationship', spdxId: 'urn:rp', from: 'urn:p', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
+      { type: 'Relationship', spdxId: 'urn:rq', from: 'urn:q', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
+    ]);
+    const more = (center: number): string | undefined => detailElements(hub, center).nodes.find((node) => node.data.id === 'more-out')?.data.key;
+    assert.ok(more(0));
+    assert.ok(more(1));
+    assert.notEqual(more(0), more(1));
+  });
+});
+
 describe('edge colors', () => {
   it('treats an inherited property name as an unknown type', () => {
     assert.equal(edgeColor('constructor'), DEFAULT_EDGE_COLOR);

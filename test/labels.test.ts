@@ -110,7 +110,7 @@ describe('label selection', () => {
 
 describe('rank folding', () => {
   const star = (files: number): GraphElements => {
-    const node = (id: string, index: number, order: number): GraphElements['nodes'][number] => ({ data: { id, label: id, color: '#000000', shape: 'rectangle', size: 30, index, degree: 1, order } });
+    const node = (id: string, index: number, order: number): GraphElements['nodes'][number] => ({ data: { id, key: id, label: id, color: '#000000', shape: 'rectangle', size: 30, index, degree: 1, order } });
     const elements: GraphElements = { nodes: [node('doc', 0, 0), node('pkg', 1, 1)], edges: [{ data: { id: 'doc-pkg', source: 'doc', target: 'pkg', label: 'contains', color: '#000000', kind: 'structure' } }] };
     for (let file = 0; file < files; file += 1) {
       elements.nodes.push(node(`f${file}`, 2 + file, 5));

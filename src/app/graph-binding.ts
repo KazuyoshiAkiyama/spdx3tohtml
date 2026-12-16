@@ -21,6 +21,7 @@ export interface GraphBinding {
   show(indexes: readonly number[]): void;
   center?(index: number): void;
   setBoxSelect(enabled: boolean): void;
+  setNodeDrag?(enabled: boolean): void;
   setConnect?(source: number | null): void;
   setDepthFade?(value: number | null): void;
   resize?(): void;

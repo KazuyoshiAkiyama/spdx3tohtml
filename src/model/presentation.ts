@@ -45,6 +45,8 @@ export interface GraphNodeData {
   zone?: 'ghost' | 'revealed';
   side?: DetailSide;
   external?: string;
+  // What a place that the user dropped the node at is kept under. No two nodes of one view share it.
+  key: string;
 }
 
 export interface GraphEdgeData {
@@ -302,6 +304,7 @@ function individualElements(index: DocumentIndex, drawn: ReadonlySet<number>): G
     nodes.push({
       data: {
         id: nodeId,
+        key: [elementKey(index.graph[anchor], anchor), elementKey(index.graph[relIndex], relIndex), outward ? 'to' : 'from', id].join('\0'),
         label,
         color: FAMILY_COLOR.other,
         shape: 'ellipse',
@@ -408,6 +411,10 @@ function withCreationInfo(
   return { indexes: nodeIndexes, edges: nextEdges };
 }
 
+function elementKey(obj: JsonObject | undefined, index: number): string {
+  return (obj && elementId(obj)) ?? `n${index}`;
+}
+
 function nodeOrder(obj: JsonObject, index: number): number {
   return isSpdxDocument(obj) ? 0 : index + 1;
 }
@@ -423,6 +430,7 @@ function nodeRecord(obj: JsonObject, index: number, degree: number, side?: Detai
   const type = primaryType(obj);
   const data: GraphNodeData = {
     id: `n${index}`,
+    key: elementKey(obj, index),
     label: nodeLabel(obj),
     color: FAMILY_COLOR[typeFamily(type)],
     shape: nodeShape(type),
@@ -535,6 +543,7 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
     nodes.push({
       data: {
         id: nodeId,
+        key: id,
         label: individualLabel(id) ?? id,
         color: FAMILY_COLOR.other,
         shape: 'ellipse',
@@ -1132,6 +1141,7 @@ export function detailElements(doc: SpdxDocument, center: number): GraphElements
     nodes.push({
       data: {
         id: `more-${side}`,
+        key: `${elementKey(graph[center], center)}\0more-${side}`,
         label: `+${count}`,
         color: FAMILY_COLOR.other,
         shape: 'round-rectangle',

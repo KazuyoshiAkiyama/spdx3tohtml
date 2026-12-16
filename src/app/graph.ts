@@ -4,7 +4,8 @@ import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop
 import { levelOpacity, LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
-import { indexesInRect, isClick, nearestNode, type PlacedNode, type Point } from './hit.ts';
+import type { MouseCoords } from 'sigma/types';
+import { indexesInRect, isClick, isDragPress, nearestNode, layoutPlace, nodeDrag, nodeUnder, PICK_PADDING, type DragEnd, type PlacedNode, type Point } from './hit.ts';
 import { chooseLabels, LABEL_EDGE, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank, type LabelSide } from './labels.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
 import { DASH, FADED, HALO_COLOR, labelDepth, STAGE_INSET_LEFT } from './paint.ts';
@@ -13,6 +14,21 @@ import { NODE_SHAPES, shapeName } from './shapes.ts';
 
 const STAGE_PADDING = 28;
 const BADGE_MIN_RADIUS = 7;
+const LABEL_ROOM = 16;
+
+interface Extent {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const NO_EXTENT: Extent = { left: Infinity, right: -Infinity, top: -Infinity, bottom: Infinity };
+
+function grown(extent: Extent, at: Point, size: number): Extent {
+  return { left: Math.min(extent.left, at.x - size), right: Math.max(extent.right, at.x + size), top: Math.max(extent.top, at.y + size), bottom: Math.min(extent.bottom, at.y - size - LABEL_ROOM) };
+}
+
 interface NodeAttributes {
   x: number;
   y: number;
@@ -26,6 +42,8 @@ interface NodeAttributes {
   degree: number;
   badge: number;
   revealed: boolean;
+  key: string;
+  home: Point;
 }
 
 interface EdgeAttributes {
@@ -53,6 +71,8 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   const measure = textMeasure(container);
   const shorten = labelShortener(measure);
   let depthValue: number | null = null;
+  const droppedByKey = new Map<string, Point>();
+  let reached: Extent | null = null;
   const clarity = (attributes: NodeAttributes): number => {
     if (attributes.revealed || attributes.depth < 0) return 1;
     return levelOpacity(attributes.depth, depthValue);
@@ -61,7 +81,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
 
   const owner = container.ownerDocument;
   const colors = graphColors(owner);
-  fill(owner, graph, current, layoutName, direction);
+  fill(owner, graph, current, layoutName, direction, droppedByKey);
   labelOrder = priorityOrder(graph);
 
   const sigma = new Sigma(graph, container, {
@@ -118,7 +138,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       enableCameraMouseRotation: false,
       enableEdgeEvents: true,
       renderEdgeLabels: false,
-      nodePickingPadding: 6,
+      nodePickingPadding: PICK_PADDING,
       labelRenderedSizeThreshold: 5,
       minCameraRatio: 0.02,
       maxCameraRatio: 4,
@@ -146,7 +166,10 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   });
   frame();
 
-  sigma.on('clickNode', ({ node }) => choose(node));
+  const dragLayer = nodeDragLayer(sigma, graph, droppedByKey, (id) => clarity(graph.getNodeAttributes(id)) >= 1);
+  sigma.on('clickNode', ({ node }) => {
+    if (dragLayer.ended() !== 'dragged') choose(node);
+  });
   sigma.on('clickEdge', ({ edge }) => {
     const index = graph.getEdgeAttribute(edge, 'index');
     if (index >= 0 && edgeClarity(edge) >= 1) onSelect(index, 'edge');
@@ -156,7 +179,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const next = directionOf(container);
     if (next !== direction) {
       direction = next;
-      fill(owner, graph, current, layoutName, direction);
+      fill(owner, graph, current, layoutName, direction, droppedByKey);
       refill();
     }
     frame();
@@ -176,18 +199,12 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
 
   const badges = badgeLayer(container, () => graph.reduceNodes<Badge[]>((found, _id, attributes) => {
     if (attributes.badge <= 0) return found;
-    const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
-    const edge = sigma.graphToViewport({ x: attributes.x + attributes.size, y: attributes.y });
-    found.push({ x: at.x, y: at.y, radius: Math.abs(edge.x - at.x), count: attributes.badge, opacity: clarity(attributes) });
+    found.push({ ...onScreen(attributes), count: attributes.badge, opacity: clarity(attributes) });
     return found;
   }, []));
   const locate = (index: number): Located | null => {
     const id = graph.findNode((_node, attributes) => attributes.index === index);
-    if (id === undefined) return null;
-    const attributes = graph.getNodeAttributes(id);
-    const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
-    const edge = sigma.graphToViewport({ x: attributes.x + attributes.size, y: attributes.y });
-    return { x: at.x, y: at.y, radius: Math.abs(edge.x - at.x) };
+    return id === undefined ? null : onScreen(graph.getNodeAttributes(id));
   };
   const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
@@ -242,14 +259,14 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   }) : null;
   watcher?.observe(container);
 
-  const box = boxLayer(container, () => placed(), choose, () => onSelect(null, 'canvas'), onBox);
+  const box = boxLayer(container, () => placed(), choose, () => onSelect(null, 'canvas'), onBox, dragLayer);
 
   return {
     update(next, nextLayout) {
       const layoutChanged = nextLayout !== layoutName;
       current = next;
       layoutName = nextLayout;
-      fill(owner, graph, current, layoutName, direction);
+      fill(owner, graph, current, layoutName, direction, droppedByKey);
       refill();
       frame();
       if (layoutChanged) sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
@@ -272,6 +289,9 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     setBoxSelect(enabled) {
       box.enable(enabled);
     },
+    setNodeDrag(enabled) {
+      dragLayer.enable(enabled);
+    },
     setConnect(source) {
       linker?.setSource(source);
     },
@@ -286,8 +306,13 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     },
     zoom(kind) {
       const camera = sigma.getCamera();
-      if (kind === 'fit') void camera.animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 200 });
-      else if (kind === 'in') void camera.zoomIn({ factor: 1.4, duration: 150 });
+      if (kind === 'fit') {
+        // The frame follows the layout, so a node that was dropped far away is in it only when the user asks to fit.
+        reached = graph.reduceNodes((box, _id, attributes) => (droppedByKey.has(attributes.key) ? grown(box, attributes, attributes.size) : box), reached ?? NO_EXTENT);
+        frame();
+        sigma.refresh();
+        void camera.animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 200 });
+      } else if (kind === 'in') void camera.zoomIn({ factor: 1.4, duration: 150 });
       else void camera.zoomOut({ factor: 1.4, duration: 150 });
     },
     view() {
@@ -386,12 +411,14 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     }
   }
 
+  function onScreen(attributes: NodeAttributes): Located {
+    const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
+    const edge = sigma.graphToViewport({ x: attributes.x + attributes.size, y: attributes.y });
+    return { x: at.x, y: at.y, radius: Math.abs(edge.x - at.x) };
+  }
+
   function placed(): PlacedNode[] {
-    return graph.filterNodes((_id, attributes) => clarity(attributes) >= 1).map((id) => {
-      const attributes = graph.getNodeAttributes(id);
-      const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
-      return { id, index: attributes.index, x: at.x, y: at.y };
-    });
+    return graph.filterNodes((_id, attributes) => clarity(attributes) >= 1).map((id) => ({ id, index: graph.getNodeAttribute(id, 'index'), ...onScreen(graph.getNodeAttributes(id)) }));
   }
 
   function frame(): void {
@@ -399,16 +426,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const fullWidth = Math.max(1, width - STAGE_PADDING * 2);
     const innerWidth = Math.max(1, fullWidth - STAGE_INSET_LEFT);
     const innerHeight = Math.max(1, height - STAGE_PADDING * 2);
-    let left = Infinity;
-    let right = -Infinity;
-    let top = -Infinity;
-    let bottom = Infinity;
-    graph.forEachNode((_node, attributes) => {
-      left = Math.min(left, attributes.x - attributes.size);
-      right = Math.max(right, attributes.x + attributes.size);
-      top = Math.max(top, attributes.y + attributes.size);
-      bottom = Math.min(bottom, attributes.y - attributes.size - 16);
-    });
+    const { left, right, top, bottom } = graph.reduceNodes((box, _id, attributes) => grown(box, attributes.home, attributes.size), reached ?? NO_EXTENT);
     if (!Number.isFinite(left) || !Number.isFinite(top)) {
       sigma.setCustomBBox(null);
       return;
@@ -429,16 +447,15 @@ function directionOf(container: HTMLElement): FlowDirection {
   return flowDirection(container.clientWidth, container.clientHeight);
 }
 
-function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, elements: GraphElements, layout: string, direction: FlowDirection): void {
+function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>, elements: GraphElements, layout: string, direction: FlowDirection, droppedByKey: ReadonlyMap<string, Point>): void {
   graph.clear();
   const positions = layoutPositions(elements, layout, direction);
   for (const node of elements.nodes) {
     const data = node.data;
     if (graph.hasNode(data.id)) continue;
-    const at = positions.get(data.id) ?? { x: 0, y: 0 };
+    const home = layoutPlace(positions.get(data.id));
     graph.addNode(data.id, {
-      x: at.x,
-      y: -at.y,
+      ...(droppedByKey.get(data.key) ?? home),
       size: data.size / 2,
       color: nodeColor(owner, data.color),
       label: data.label,
@@ -449,6 +466,8 @@ function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAtt
       degree: data.degree,
       badge: data.badge ?? 0,
       revealed: data.zone === 'revealed',
+      key: data.key,
+      home,
     });
   }
   for (const edge of elements.edges) {
@@ -576,6 +595,61 @@ interface Located extends Point {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+interface NodeDragLayer {
+  enable(on: boolean): void;
+  press(id: string, at: Point): void;
+  carry(to: Point): void;
+  held(): boolean;
+  release(): DragEnd;
+  ended(): DragEnd;
+}
+
+function nodeDragLayer(
+  sigma: Sigma<NodeAttributes, EdgeAttributes>,
+  graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>,
+  droppedByKey: Map<string, Point>,
+  grabbable: (id: string) => boolean,
+): NodeDragLayer {
+  const drag = nodeDrag((at) => sigma.viewportToGraph(at));
+  let on = false;
+  const press = (id: string, at: Point): void => {
+    if (!on || !grabbable(id)) return;
+    const { x, y } = graph.getNodeAttributes(id);
+    drag.press(id, at, { x, y });
+  };
+  const carry = (to: Point): void => {
+    const step = drag.move(to);
+    if (!step) return;
+    droppedByKey.set(graph.getNodeAttribute(step.id, 'key'), step.at);
+    graph.mergeNodeAttributes(step.id, step.at);
+  };
+  const down = (event: MouseCoords, node?: string): void => {
+    drag.release();
+    if (node !== undefined && isDragPress(event.original)) press(node, event);
+  };
+  sigma.on('downNode', ({ node, event }) => down(event, node));
+  sigma.on('downStage', ({ event }) => down(event));
+  sigma.on('moveBody', ({ event }) => {
+    if (!drag.held()) return;
+    event.preventSigmaDefault();
+    carry(event);
+  });
+  sigma.on('upNode', () => drag.release());
+  sigma.on('upEdge', () => drag.release());
+  sigma.on('upStage', () => drag.release());
+  return {
+    enable(next) {
+      on = next;
+      if (!next) drag.release();
+    },
+    press,
+    carry,
+    held: drag.held,
+    release: drag.release,
+    ended: drag.ended,
+  };
+}
 
 function connectLayer(
   container: HTMLElement,
@@ -733,6 +807,7 @@ function boxLayer(
   onNode: (id: string) => void,
   onCanvas: () => void,
   onBox: (indexes: number[]) => void,
+  drag: Pick<NodeDragLayer, 'press' | 'carry' | 'held' | 'release'>,
 ): { enable(on: boolean): void; remove(): void } {
   const owner = container.ownerDocument;
   const layer = owner.createElement('div');
@@ -753,10 +828,16 @@ function boxLayer(
     start = at(event);
     layer.setPointerCapture(event.pointerId);
     event.preventDefault();
+    const node = nodeUnder(placed(), start);
+    if (node) drag.press(node.id, start);
   });
   layer.addEventListener('pointermove', (event) => {
     if (!start) return;
     const now = at(event);
+    if (drag.held()) {
+      drag.carry(now);
+      return;
+    }
     band.hidden = isClick(start, now);
     band.style.left = `${Math.min(start.x, now.x)}px`;
     band.style.top = `${Math.min(start.y, now.y)}px`;
@@ -769,6 +850,7 @@ function boxLayer(
     const to = at(event);
     start = null;
     band.hidden = true;
+    if (drag.release() === 'dragged') return;
     const nodes = placed();
     if (!isClick(from, to)) {
       onBox(indexesInRect(nodes, from, to));
@@ -782,6 +864,7 @@ function boxLayer(
   layer.addEventListener('pointercancel', () => {
     start = null;
     band.hidden = true;
+    drag.release();
   });
 
   return {
