@@ -20,6 +20,10 @@ import type { Packed } from '../html/packed.ts';
 // readFile refuses a file of 2 GiB.
 export const STREAM_FROM = 256 * 1024 * 1024;
 
+// rehash, --diff and --serve have no stream path. They read an input whole up to this many bytes, because the decoded
+// input is one string of at most this many UTF-16 units, and N bytes of UTF-8 decode to at most N units.
+export const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
+
 export class StreamError extends Error {}
 
 export type Opened = { kind: 'whole'; bytes: Uint8Array } | { kind: 'stream'; source: AsyncIterable<Uint8Array>; atLeast: number };
@@ -46,9 +50,8 @@ export async function openChunks(chunkSource: ChunkSource, streamFrom: number): 
   return { kind: 'stream', source: chainChunks(chunks, iterator), atLeast: size };
 }
 
-export function streamRefusal(atLeast: number, streamFrom: number, reason: string): string {
-  const mib = streamFrom / (1024 * 1024);
-  return `The input is at least ${atLeast} bytes. From ${streamFrom} bytes${Number.isInteger(mib) ? ` (${mib} MiB)` : ''} the page is written as a stream, and ${reason}`;
+export function wholeRefusal(atLeast: number, wholeUpTo: number, reader: string): string {
+  return `The input is too large for ${reader}. It has at least ${atLeast} bytes, and ${reader} reads at most ${wholeUpTo} bytes, because it holds the whole document as one string`;
 }
 
 const toBytes = (chunk: Uint8Array | string): Uint8Array => typeof chunk === 'string' ? Buffer.from(chunk) : chunk;

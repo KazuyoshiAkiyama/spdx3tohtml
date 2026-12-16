@@ -7,7 +7,7 @@ import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
-import { STREAM_FROM, streamRefusal } from '../src/cli/stream.ts';
+import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
@@ -20,14 +20,16 @@ after(() => rmSync(cwd, { recursive: true, force: true }));
 
 interface Result { code: number; out: string; err: string }
 
-async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFrom?: number } = {}): Promise<Result> {
+async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFrom?: number; wholeUpTo?: number } = {}): Promise<Result> {
   const stdout = new PassThrough();
   const stderr = new PassThrough();
   let out = '';
   let err = '';
   stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false }, assets, options.streamFrom ?? STREAM_FROM);
+  // An aborted signal makes --serve close its server once it is up, so run() returns.
+  const signal = AbortSignal.abort();
+  const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false, signal }, assets, { streamFrom: options.streamFrom ?? STREAM_FROM, wholeUpTo: options.wholeUpTo ?? WHOLE_UP_TO });
   return { code, out, err };
 }
 
@@ -244,7 +246,7 @@ describe('the stream path refuses what the one-string path refuses', () => {
     let err = '';
     stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
     stdout.resume();
-    const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets, EVERYTHING);
+    const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets, { streamFrom: EVERYTHING, wholeUpTo: WHOLE_UP_TO });
     assert.equal(code, 2);
     assert.match(err, /^An element of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
   });
@@ -253,48 +255,62 @@ describe('the stream path refuses what the one-string path refuses', () => {
 describe('the threshold', () => {
   const NEW = Buffer.from(fixture('diff/after.spdx.json'));
   const OLD = Buffer.from(fixture('diff/before.spdx.json'));
+  // Only the stream path refuses a whole-number key after @graph, so its error tells which path read this input.
+  const ORDER_ONLY = Buffer.from('{"@graph":[],"5":1}');
+  const fromStdin = (bytes: Buffer): Buffer[] => oneByteChunks(bytes.subarray(0, 100)).concat(bytes.subarray(100));
+  const refusal = (reader: string, size: number, limit: number): string => `The input is too large for ${reader}. It has at least ${size} bytes, and ${reader} reads at most ${limit} bytes, because it holds the whole document as one string\n`;
 
   it('takes the stream path from the size of the input, for a file and for standard input', async () => {
-    const path = write(NEW);
-    const size = NEW.length;
-    const old = join(cwd, 'old.json');
-    writeFileSync(old, OLD);
-    for (const [input, stdin] of [[[path], []], [[], [NEW]], [[], oneByteChunks(NEW.subarray(0, 100)).concat(NEW.subarray(100))]] as const) {
-      const below = await convert([...input, '--diff', old, '-o', '-'], { stdin: [...stdin], streamFrom: size + 1 });
+    const size = ORDER_ONLY.length;
+    for (const [input, stdin] of [[[write(ORDER_ONLY)], []], [[], [ORDER_ONLY]], [[], oneByteChunks(ORDER_ONLY)]] as const) {
+      const below = await convert([...input, '-o', '-'], { stdin: [...stdin], streamFrom: size + 1 });
       assert.deepEqual([below.code, below.err], [0, '']);
-      const at = await convert([...input, '--diff', old, '-o', '-'], { stdin: [...stdin], streamFrom: size });
+      const at = await convert([...input, '-o', '-'], { stdin: [...stdin], streamFrom: size });
       assert.equal(at.code, 2);
-      assert.equal(at.err, `The input is at least ${size} bytes. From ${size} bytes the page is written as a stream, and --diff needs both documents in memory\n`);
+      assert.match(at.err, /^The input is read as a stream\. That needs @graph once/);
     }
   });
 
-  it('refuses --diff, rehash, and --serve for an input at the threshold, and writes nothing', async () => {
-    const path = write(NEW);
-    const old = join(cwd, 'old.json');
-    writeFileSync(old, OLD);
-    const reasons = [
-      [[path, '--diff', old, '-o', '-'], '--diff needs both documents in memory'],
-      [['rehash', path], 'the rehash command needs the whole document in memory'],
-      [[path, '--serve'], '--serve needs the whole page in memory'],
-    ] as const;
-    for (const [argv, reason] of reasons) {
-      const result = await convert([...argv], { streamFrom: NEW.length });
-      assert.deepEqual([result.code, result.out], [2, ''], argv.join(' '));
-      assert.match(result.err, new RegExp(`^The input is at least ${NEW.length} bytes\\. From ${NEW.length} bytes the page is written as a stream, and ${reason}\n$`));
+  const SERVED = join(tmpdir(), `spdx3-served-${process.pid}.html`);
+  after(() => rmSync(SERVED, { force: true }));
+  const readers = (input: string[], old: string): [string[], string][] => [
+    [[...input, '--diff', old, '-o', '-'], '--diff'],
+    [['rehash', ...input], 'the rehash command'],
+    [[...input, '--serve', '-p', '0', '-o', SERVED], '--serve'],
+  ];
+  const withoutPort = ({ code, out, err }: Result): Result => ({ code, out: out.replace(/:\d+\//, ':PORT/'), err });
+
+  it('reads the whole input for --diff, rehash, and --serve above the stream threshold, up to the limit', async () => {
+    const old = write(OLD);
+    for (const [input, stdin] of [[[write(NEW)], []], [[], fromStdin(NEW)]] as const) {
+      for (const [argv, reader] of readers([...input], old)) {
+        const usual = withoutPort(await convert(argv, { stdin: [...stdin] }));
+        assert.equal(usual.code, 0, reader);
+        const above = withoutPort(await convert(argv, { stdin: [...stdin], streamFrom: EVERYTHING, wholeUpTo: NEW.length }));
+        assert.deepEqual(above, usual, reader);
+      }
     }
   });
 
-  it('refuses an older document at the threshold with the name of the file', async () => {
+  it('refuses --diff, rehash, and --serve above the limit, and writes nothing', async () => {
+    const old = write(OLD);
+    for (const [input, stdin] of [[[write(NEW)], []], [[], fromStdin(NEW)]] as const) {
+      for (const [argv, reader] of readers([...input], old)) {
+        rmSync(SERVED, { force: true });
+        const result = await convert(argv, { stdin: [...stdin], streamFrom: EVERYTHING, wholeUpTo: NEW.length - 1 });
+        assert.deepEqual([result.code, result.out, result.err], [2, '', refusal(reader, NEW.length, NEW.length - 1)], `${reader} ${input.length === 0 ? 'stdin' : 'file'}`);
+        assert.throws(() => statSync(SERVED), { code: 'ENOENT' });
+      }
+    }
+  });
+
+  it('refuses an older document above the limit with the name of the file, and writes no output file', async () => {
     const old = join(cwd, 'older.json');
     writeFileSync(old, OLD);
-    const result = await convert([write(Buffer.from('{"@graph":[]}')), '--diff', old, '-o', '-'], { streamFrom: OLD.length });
-    assert.equal(result.code, 2);
-    assert.match(result.err, /^older\.json: The input is at least \d+ bytes\. From \d+ bytes the page is written as a stream, and --diff needs both documents in memory\n$/);
-  });
-
-  it('names the default threshold in MiB', () => {
-    assert.equal(STREAM_FROM, 268_435_456);
-    assert.match(streamRefusal(300_000_000, STREAM_FROM, 'x'), /^The input is at least 300000000 bytes\. From 268435456 bytes \(256 MiB\) the page is written as a stream, and x$/);
+    const output = join(cwd, 'never-diff.html');
+    const result = await convert([write(Buffer.from('{"@graph":[]}')), '--diff', old, '-o', output], { wholeUpTo: OLD.length - 1 });
+    assert.deepEqual([result.code, result.err], [2, `older.json: ${refusal('--diff', OLD.length, OLD.length - 1)}`]);
+    assert.throws(() => statSync(output), { code: 'ENOENT' });
   });
 });
 
@@ -376,7 +392,6 @@ describe('the stream path writes the output as the one-string path does', () => 
 
 describe('the stream path reads a named pipe', () => {
   const NEW = Buffer.from(fixture('diff/after.spdx.json'));
-  const OLD = Buffer.from(fixture('diff/before.spdx.json'));
   const directory = mkdtempSync(join(tmpdir(), 'spdx3-stream-fifo-'));
   after(() => rmSync(directory, { recursive: true, force: true }));
   let count = 0;
@@ -403,15 +418,13 @@ describe('the stream path reads a named pipe', () => {
     assert.equal(result.out === current.out, true);
   });
 
-  it('takes the stream path from the bytes that it read, though the size of a pipe is 0', async (t) => {
+  it('counts the bytes of a pipe, whose size is 0, to refuse a whole read and to take the stream path', async (t) => {
     const path = fifo(NEW, t);
     const second = fifo(NEW, t);
-    const old = join(directory, 'old.json');
-    writeFileSync(old, OLD);
     if (path === null || second === null) return;
-    const at = await convert([path, '--diff', old, '-o', '-'], { streamFrom: 100 });
+    const at = await convert(['rehash', path], { wholeUpTo: 100 });
     assert.equal(at.code, 2);
-    assert.match(at.err, /^The input is at least \d+ bytes\. From 100 bytes the page is written as a stream, and --diff needs both documents in memory\n$/);
+    assert.match(at.err, /^The input is too large for the rehash command\. It has at least \d+ bytes, and the rehash command reads at most 100 bytes/);
     const current = await convert([write(NEW), '--title', 'T', '-o', '-']);
     const stream = await convert([second, '--title', 'T', '-o', '-'], { streamFrom: EVERYTHING });
     assert.equal(stream.out === current.out, true);

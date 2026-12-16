@@ -14,7 +14,7 @@ import { oneLine, parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openChunks, openFile, openOutput, STREAM_FROM, streamPage, StreamError, streamRefusal, type InputFacts, type Opened, type PageInput } from './stream.ts';
+import { openChunks, openFile, openOutput, STREAM_FROM, streamPage, StreamError, WHOLE_UP_TO, wholeRefusal, type InputFacts, type Opened, type PageInput } from './stream.ts';
 
 export const VERSION = packageJson.version;
 
@@ -79,13 +79,11 @@ type Assets = { css: string; js: string; notices: string; defaultConfig: string;
 type Convert = Extract<ParsedCli, { kind: 'convert' }>;
 type Streamed = Extract<Opened, { kind: 'stream' }>;
 
-const DIFF_NEEDS_MEMORY = '--diff needs both documents in memory';
-
 export async function run(
   argv: string[],
   io: CliIo,
   assets: Assets,
-  streamFrom = STREAM_FROM,
+  limits = { streamFrom: STREAM_FROM, wholeUpTo: WHOLE_UP_TO },
 ): Promise<number> {
   const parsed = parseCli(argv);
   if (parsed.kind === 'help') {
@@ -107,10 +105,13 @@ export async function run(
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
 
   const recomputing = parsed.kind === 'recompute';
-  const opened = await openInput(io, parsed.input, recomputing ? RECOMPUTE_HELP : HELP, '', streamFrom);
+  const wholeReader = recomputing ? 'the rehash command' : parsed.diff !== null ? '--diff' : parsed.serve ? '--serve' : null;
+  const tooLargeFrom = limits.wholeUpTo + 1;
+  const opened = await openInput(io, parsed.input, recomputing ? RECOMPUTE_HELP : HELP, '', wholeReader === null ? limits.streamFrom : tooLargeFrom);
   if (typeof opened === 'number') return opened;
   if (opened.kind === 'stream') {
-    return parsed.kind === 'recompute' ? fail(io, 2, streamRefusal(opened.atLeast, streamFrom, 'the rehash command needs the whole document in memory')) : runStreamed(io, parsed, opened, assets, streamFrom);
+    if (wholeReader === null && parsed.kind === 'convert') return runStreamed(io, parsed, opened, assets);
+    return fail(io, 2, wholeRefusal(opened.atLeast, limits.wholeUpTo, wholeReader ?? 'the rehash command'));
   }
   const document = parseInput(io, opened.bytes, recomputing ? 'the output' : 'the page', '');
   if (typeof document === 'number') return document;
@@ -123,9 +124,9 @@ export async function run(
   if (parsed.diff !== null) {
     if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
     const prefix = `${oneLine(basename(parsed.diff))}: `;
-    const opened = await openInput(io, parsed.diff, HELP, prefix, streamFrom);
+    const opened = await openInput(io, parsed.diff, HELP, prefix, tooLargeFrom);
     if (typeof opened === 'number') return opened;
-    if (opened.kind === 'stream') return fail(io, 2, `${prefix}${streamRefusal(opened.atLeast, streamFrom, DIFF_NEEDS_MEMORY)}`);
+    if (opened.kind === 'stream') return fail(io, 2, `${prefix}${wholeRefusal(opened.atLeast, limits.wholeUpTo, '--diff')}`);
     const base = parseInput(io, opened.bytes, 'the page', prefix);
     if (typeof base === 'number') return base;
     old = base;
@@ -288,10 +289,7 @@ function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: 
   }
 }
 
-async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: Assets, streamFrom: number): Promise<number> {
-  const refuse = (reason: string): number => fail(io, 2, streamRefusal(input.atLeast, streamFrom, reason));
-  if (parsed.serve) return refuse('--serve needs the whole page in memory');
-  if (parsed.diff !== null) return refuse(DIFF_NEEDS_MEMORY);
+async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: Assets): Promise<number> {
   const extras = await loadExtras(io, parsed);
   if (typeof extras === 'number') return extras;
   const { vex } = extras;
