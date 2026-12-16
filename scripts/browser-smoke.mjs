@@ -1126,6 +1126,226 @@ async function rangeCopy(page, name, shotPrefix) {
   await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title');
 }
 
+const PADDING_CORNER = { position: { x: 4, y: 4 } };
+const atCorner = (s) => s.count === 1 && s.shown && Math.abs(s.dx ?? 99) <= 1 && Math.abs(s.dy ?? 99) <= 1;
+
+async function handleProbe(page, name) {
+  const fail = (message) => problems.push(`[${name}] ${message}`);
+  const rows = page.locator('.tabulator-row');
+  for (const tab of ['packages', 'files', 'relationships', 'licenses']) {
+    await page.click(`[data-role="tab"][data-tab="${tab}"]`);
+    await settle(page);
+    if ((await rows.count()) >= 3) break;
+  }
+  if ((await rows.count()) < 3) return void fail('no tab has 3 rows, so the cell handle check proves nothing');
+  const state = () => page.evaluate(() => {
+    const handles = [...document.querySelectorAll('[data-role="cell-handle"]')];
+    const [one] = handles;
+    const owner = one?.closest('.tabulator-cell');
+    const box = one?.getBoundingClientRect();
+    const own = owner?.getBoundingClientRect();
+    return {
+      count: handles.length,
+      shown: !!one && getComputedStyle(one).display !== 'none',
+      key: owner?.closest('.tabulator-row')?.dataset.key ?? null,
+      field: owner?.getAttribute('tabulator-field') ?? null,
+      dx: box && own ? Math.round(own.left + owner.clientLeft + owner.clientWidth - box.right) : null,
+      dy: box && own ? Math.round(own.top + owner.clientTop + owner.clientHeight - box.bottom) : null,
+      selected: document.querySelectorAll('.tabulator-cell.tabulator-range-selected:not(.tabulator-range-row-header)').length,
+      inspected: document.querySelector('.tabulator-row[aria-selected="true"]')?.dataset.key ?? null,
+    };
+  });
+  return {
+    fail,
+    rows,
+    state,
+    handle: page.locator('[data-role="cell-handle"]'),
+    cell: (row, column) => rows.nth(row).locator('.tabulator-cell').nth(column),
+  };
+}
+
+async function cellHandleMouse(page, name, shotPrefix) {
+  const probe = await handleProbe(page, name);
+  if (!probe) return;
+  const { fail, rows, state, handle, cell } = probe;
+  const copyTsv = async () => {
+    await page.keyboard.press('Control+C');
+    return parseTsv(await pasted(page));
+  };
+  const from = await cell(0, 1).boundingBox();
+  const to = await cell(2, 2).boundingBox();
+  await primeClipboard(page, 'smoke-handle');
+  await page.mouse.move(from.x + 6, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 6, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await settle(page);
+  const block = await copyTsv();
+
+  await primeClipboard(page, 'smoke-handle-drag');
+  await cell(0, 1).click(PADDING_CORNER);
+  await settle(page);
+  const one = await state();
+  console.log(name, 'cell handle after a click:', JSON.stringify(one));
+  if (!atCorner(one)) fail(`a click on a cell leaves ${one.count} cell handles, shown: ${one.shown}, ${one.dx}px from the right and ${one.dy}px from the bottom of its cell`);
+  const inspected = one.inspected;
+
+  const at = await handle.boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await settle(page);
+  const dragged = await state();
+  const table = await copyTsv();
+  console.log(name, 'cell handle drag:', JSON.stringify({ dragged, lines: table.length, fields: table.map((line) => line.length) }));
+  if (dragged.selected !== 6) fail(`a drag of the handle over 3 rows and 2 columns selected ${dragged.selected} cells`);
+  if (table.length !== 3 || table.some((line) => line.length !== 2)) fail(`Ctrl+C after a drag of the handle pasted ${JSON.stringify(table)}`);
+  if (JSON.stringify(table) !== JSON.stringify(block)) fail('a drag of the handle copied another block than a plain drag over the same cells');
+  if (dragged.inspected !== inspected) fail(`a drag of the handle moved the inspector from ${inspected} to ${dragged.inspected}`);
+  if (!atCorner(dragged)) fail('the handle is not at the corner of the dragged range');
+  const rowKey = await rows.nth(2).evaluate((row) => row.dataset.key);
+  if (dragged.key !== rowKey) fail('the handle is not in the last row of the dragged range');
+  await page.screenshot({ path: `${shotPrefix}-${name}-handle.png` });
+
+  const room = await page.evaluate(() => { const h = document.querySelector('.tabulator-tableholder'); return h.scrollHeight - h.clientHeight; });
+  if (room <= 0) console.log(name, 'cell handle scroll: not driven, the table does not overflow');
+  else {
+    const scrollTo = async (end) => {
+      const top = await page.evaluate((end) => { const h = document.querySelector('.tabulator-tableholder'); h.scrollTop = end === 'bottom' ? h.scrollHeight : 0; return h.scrollTop; }, end);
+      await settle(page);
+      return { top, scrolled: await state() };
+    };
+    const bottom = await scrollTo('bottom');
+    const back = await scrollTo('top');
+    console.log(name, 'cell handle scroll:', JSON.stringify({ room, bottom, back }));
+    if (bottom.top <= 0) fail(`the table holder did not scroll though it overflows by ${room}px`);
+    const { scrolled } = back;
+    if (!atCorner(scrolled) || scrolled.key !== dragged.key || scrolled.field !== dragged.field) fail(`the handle left the corner of the range after a scroll down and back: ${JSON.stringify(scrolled)}`);
+  }
+
+  await page.click('[data-role="table-shown"]');
+  const leftMany = await state();
+  if (!leftMany.shown) fail('the handle of a range of several cells is hidden after the focus left the grid');
+  await cell(0, 1).click(PADDING_CORNER);
+  await page.click('[data-role="table-shown"]');
+  const leftOne = await state();
+  console.log(name, 'cell handle after the focus left:', JSON.stringify({ leftMany: leftMany.shown, leftOne: leftOne.shown }));
+  if (leftOne.shown) fail('the handle of a one cell range is shown after the focus left the grid');
+
+  // A press on the handle is a click on its cell until the pointer leaves that cell.
+  await cell(0, 2).click(PADDING_CORNER);
+  await settle(page);
+  const first = await state();
+  await page.keyboard.press('ArrowDown');
+  await settle(page);
+  const moved = await state();
+  const pressed = await rows.nth(1).evaluate((row) => row.dataset.key);
+  if (moved.key !== pressed || moved.inspected !== first.inspected || moved.inspected === pressed) fail(`the keyboard did not move the range off the inspector row: ${JSON.stringify({ first, moved, pressed })}`);
+  await handle.click();
+  await settle(page);
+  const reselected = await state();
+  console.log(name, 'cell handle click:', JSON.stringify({ pressed, before: moved.inspected, inspected: reselected.inspected }));
+  if (reselected.inspected !== pressed) fail(`a click on the handle selected the inspector row ${reselected.inspected}, not ${pressed}`);
+  await handle.click({ button: 'right' });
+  const menus = await page.locator('[data-role="row-menu"]').count();
+  console.log(name, 'cell handle right click:', JSON.stringify({ menus }));
+  if (menus !== 1) fail('a right click on the handle opened no row menu');
+  await page.keyboard.press('Escape');
+
+  // A release outside the host ends the drag even when the pointer left the grid straight from the corner cell.
+  await page.evaluate(() => { const h = document.querySelector('.tabulator-tableholder'); h.scrollTop = h.scrollHeight; });
+  await settle(page);
+  const holderBox = await page.locator('.tabulator-tableholder').boundingBox();
+  const bottomRow = (await rows.count()) - 1;
+  await cell(bottomRow, 1).click(PADDING_CORNER);
+  await settle(page);
+  const before = await state();
+  const corner = await handle.boundingBox();
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.width / 2, holderBox.y + holderBox.height + 40, { steps: 6 });
+  await page.mouse.up();
+  for (const [r, c] of [[0, 1], [1, 2]]) {
+    const box = await cell(r, c).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+  }
+  const after = await state();
+  console.log(name, 'cell handle released outside:', JSON.stringify({ bottomRow, before: before.selected, after: after.selected }));
+  if (after.selected !== before.selected) fail(`hovering after a release outside the grid changed the selection from ${before.selected} to ${after.selected} cells`);
+
+  await page.click('[data-role="tab"][data-tab="packages"]');
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  const editor = page.locator('input[data-role="cell-editor"]');
+  await rows.first().locator('.tabulator-cell[tabulator-field="c-version"]').click(PADDING_CORNER);
+  await settle(page);
+  await handle.dblclick();
+  await settle(page);
+  const opened = await editor.count();
+  console.log(name, 'cell handle double click:', JSON.stringify({ editors: opened }));
+  if (opened !== 1) fail(`a double click on the handle opened ${opened} cell editors, not 1`);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  await page.click('[data-role="mode-view"]');
+  await settle(page);
+
+  const redrawByFoldingSide = async () => {
+    for (let fold = 0; fold < 2; fold += 1) {
+      await page.click('[data-role="side-collapse"]');
+      await settle(page);
+    }
+  };
+  await redrawByFoldingSide();
+  await page.focus('.tabulator-tableholder');
+  const redrawn = await state();
+  const last = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll('.tabulator-cell.tabulator-range-selected:not(.tabulator-range-row-header)')];
+    const corner = cells.at(-1);
+    return { selected: cells.length, key: corner?.closest('.tabulator-row')?.dataset.key ?? null, field: corner?.getAttribute('tabulator-field') ?? null };
+  });
+  console.log(name, 'cell handle after a redraw:', JSON.stringify({ redrawn, last }));
+  if (!atCorner(redrawn) || redrawn.key !== last.key || redrawn.field !== last.field) fail(`the handle is not in the corner cell of the range after a redraw: ${JSON.stringify({ redrawn, last })}`);
+}
+
+async function cellHandleTouch(page, name, shotPrefix) {
+  const probe = await handleProbe(page, name);
+  if (!probe) return;
+  const { fail, state, handle, cell } = probe;
+  await cell(0, 1).click(PADDING_CORNER);
+  await settle(page);
+  const start = await state();
+  console.log(name, 'cell handle after a tap:', JSON.stringify(start));
+  if (!start.shown) return fail(`a tap on a cell shows no cell handle: ${JSON.stringify(start)}`);
+  const at = await handle.boundingBox();
+  const target = await cell(2, 1).boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const point = (x, y) => ({ x: Math.round(x), y: Math.round(y) });
+  const drag = async (start, end) => {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(...start)] });
+    for (let step = 1; step <= 8; step += 1) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(start[0] + ((end[0] - start[0]) * step) / 8, start[1] + ((end[1] - start[1]) * step) / 8)] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await settle(page);
+  };
+  await drag([at.x + at.width / 2, at.y + at.height / 2], [target.x + target.width / 2, target.y + target.height / 2]);
+  const extended = await state();
+  console.log(name, 'cell handle touch drag:', JSON.stringify({ start: start.selected, extended: extended.selected }));
+  if (start.selected !== 1 || extended.selected !== 3) fail(`a touch drag of the handle changed the range from ${start.selected} to ${extended.selected} cells, not 1 to 3`);
+  await page.screenshot({ path: `${shotPrefix}-${name}-handle.png` });
+
+  const holder = () => page.evaluate(() => { const h = document.querySelector('.tabulator-tableholder'); return [h.scrollLeft, h.scrollTop]; });
+  const before = await holder();
+  const plain = await cell(1, 1).boundingBox();
+  await drag([plain.x + plain.width - 8, plain.y + 4], [plain.x + plain.width - 128, plain.y - 26]);
+  const after = await holder();
+  const kept = await state();
+  console.log(name, 'touch drag from a cell:', JSON.stringify({ before, after, selected: kept.selected }));
+  if (after[0] === before[0] && after[1] === before[1]) fail('a touch drag from a cell did not scroll the table');
+  if (kept.selected !== extended.selected) fail(`a touch drag from a cell changed the range from ${extended.selected} to ${kept.selected} cells`);
+}
+
 async function tablePage(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.waitForSelector('.tabulator-row').catch(() => fail('no .tabulator-row appeared on the start page'));
@@ -1194,10 +1414,12 @@ async function tablePage(page, name, shotPrefix) {
 
   if (name === 'desktop') {
     await rangeCopy(page, name, shotPrefix);
+    await cellHandleMouse(page, name, shotPrefix);
     await dragOverLinks(page, name);
     await menuAfterScroll(page, name);
     await copyOfCutCopyright(page, name);
   }
+  if (name === 'iphone') await cellHandleTouch(page, name, shotPrefix);
   await cellCommitKeepsScroll(page, name);
   await columnFilter(page, name, shotPrefix);
   await cellEdit(page, name, shotPrefix);
