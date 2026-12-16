@@ -238,12 +238,12 @@ describe('Back and Forward between the screens', () => {
 });
 
 describe('Back and Forward over the scope and the trail of the graph', () => {
-  it('goes back over the package graph of a package, and forward again, with the way back to the table dropped each time', () => {
+  it('goes back over the package graph of a package, and forward again, with the way back to the table each time', () => {
     const page = open();
     openPackageGraph(page, 'library');
     assert.equal(page.scope(), 'Package: library×');
     assert.ok(page.root.querySelector('#graph-pane button[data-role="graph-return"]'));
-    assert.match(page.past.host.hash(), /page=graph.*scope=urn%3Alib/);
+    assert.match(page.past.host.hash(), /page=graph.*scope=urn%3Alib.*from=table/);
     const scoped = page.drawn();
 
     page.past.back();
@@ -252,11 +252,95 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     page.past.forward();
     assert.equal(page.screen().page, 'graph');
     assert.equal(page.scope(), 'Package: library×');
-    assert.equal(page.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
     assert.deepEqual(page.drawn(), scoped);
 
-    page.click('button[data-role="page-table"]');
+    page.click('#graph-pane button[data-role="graph-return"]');
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
+    assert.equal(page.scope(), null);
+    assert.equal(page.past.entries.length, 3);
+  });
+
+  it('keeps the way back to the table of a package graph over a reload', () => {
+    const page = open();
+    openPackageGraph(page, 'library');
+    const reloaded = open(SAMPLE, '', {}, page.past);
+    assert.equal(reloaded.scope(), 'Package: library×');
+    assert.ok(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+    reloaded.click('#graph-pane button[data-role="graph-return"]');
+    assert.deepEqual(reloaded.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
+    assert.equal(reloaded.scope(), null);
+    reloaded.past.back();
+    assert.equal(reloaded.screen().page, 'graph');
+    assert.ok(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+  });
+
+  it('goes back to the tab of the hash from a package graph that a link opens', () => {
+    const page = open(SAMPLE, '#page=graph&tab=files&scope=urn%3Alib&from=table');
+    assert.equal(page.scope(), 'Package: library×');
+    page.click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page.screen().page, 'table');
+    assert.equal(page.screen().tab, 'files');
+    assert.deepEqual(page.names(), ['boot.bin', 'lib.c']);
+  });
+
+  it('shows no way back to the table for a scope that the scope menu chose, and none for a scope that the document lacks', () => {
+    const page = open();
+    page.fire(page.row('library'), 'contextmenu');
+    page.click('button[data-role="menu-scope"]');
+    page.click('button[data-role="page-graph"]');
+    assert.equal(page.scope(), 'Package: library×');
+    assert.equal(page.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+    assert.doesNotMatch(page.past.host.hash(), /from=/);
+    const reloaded = open(SAMPLE, '', {}, page.past);
+    assert.equal(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+
+    const gone = open(SAMPLE, '#page=graph&scope=urn%3Agone&from=table');
+    assert.equal(gone.scope(), null);
+    assert.equal(gone.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
+    assert.equal(gone.past.host.hash(), '#page=graph');
+  });
+
+  it('keeps the scope of the table over Back, Forward, and Back from a package graph that the scoped table opened', () => {
+    const page = open();
+    page.fire(page.row('firmware'), 'contextmenu');
+    page.click('button[data-role="menu-scope"]');
+    const scoped = page.past.host.hash();
+    assert.equal(scoped, '#scope=urn%3Afw');
+    openPackageGraph(page, 'firmware');
+    page.past.back();
+    page.past.forward();
+    assert.ok(page.root.querySelector('#graph-pane button[data-role="graph-return"]'));
+    page.past.back();
+    assert.equal(page.screen().page, 'table');
+    assert.equal(page.past.host.hash(), scoped);
+    page.tab('files');
+    assert.deepEqual(page.names(), ['boot.bin']);
+  });
+
+  it('goes back to the table with no scope from a package graph that a reload opened, though a scoped table opened it', () => {
+    const page = open();
+    page.fire(page.row('firmware'), 'contextmenu');
+    page.click('button[data-role="menu-scope"]');
+    openPackageGraph(page, 'library');
+    const reloaded = open(SAMPLE, '', {}, page.past);
+    reloaded.click('#graph-pane button[data-role="graph-return"]');
+    assert.deepEqual(reloaded.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
+    assert.equal(reloaded.past.host.hash(), '#el=urn%3Alib');
+  });
+
+  it('keeps the way back to the table of the graph that the name of a file opened over a reload', () => {
+    const page = open();
+    page.tab('files');
+    page.fire(page.row('lib.c').querySelector('button[data-role="package-graph"]') ?? page.root, 'click');
+    assert.equal(page.scope(), 'Scope: lib.c×');
+    const reloaded = open(SAMPLE, '', {}, page.past);
+    reloaded.click('#graph-pane button[data-role="graph-return"]');
+    assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'table', inspected: 'lib.c' });
+  });
+
+  it('writes no way back to the table on a page that has only the table', () => {
+    const page = open(SAMPLE, '#page=graph&scope=urn%3Alib&from=table', { parts: { title: 't', css: '', js: '', notices: noticesJson(), view: 'table' } });
+    assert.equal(page.past.host.hash(), '#scope=urn%3Alib');
   });
 
   it('goes back over a drill into an element, and forward again', () => {

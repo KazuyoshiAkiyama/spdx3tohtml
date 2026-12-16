@@ -15,6 +15,7 @@ const SCREEN: Nav = {
   trail: ['urn:fw', 'urn:fw-file'],
   type: 'software_Package',
   filters: { files: { name: { contains: 'lib', values: ['a b', 'c'] }, 'property:x': { contains: 'x', values: null } }, packages: { name: { contains: 'z', values: null } } },
+  graphReturnsToTable: true,
 };
 
 describe('the hash of a screen', () => {
@@ -47,7 +48,7 @@ describe('the hash of a screen', () => {
 describe('a hostile hash', () => {
   const filter = (value: unknown): string => `#f=${encodeURIComponent(JSON.stringify(value))}`;
   const bad = [
-    '#tab=__proto__', '#tab=nope&page=nope', '#page=GRAPH', '#=&&==&el', '#%E0%A4%A', '#row=&scope=&trail=&trail=', '#f=', '#f={', '#f=null', '#f=[]', '#f=5',
+    '#tab=__proto__', '#tab=nope&page=nope', '#from=TABLE', '#from=1', '#page=GRAPH', '#=&&==&el', '#%E0%A4%A', '#row=&scope=&trail=&trail=', '#f=', '#f={', '#f=null', '#f=[]', '#f=5',
     filter({ files: { name: { contains: 1, values: null } } }),
     filter({ files: { name: { contains: '', values: 'x' } } }),
     filter({ files: { name: { contains: '', values: [1] } } }),

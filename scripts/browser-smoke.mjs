@@ -2277,6 +2277,49 @@ async function backForward(page, name, shotPrefix) {
   console.log(name, 'backForward:', JSON.stringify({ start, files, chosen: chosen.inspected, graph: graph.page, ...loaded }));
   if (!loaded.url.startsWith('file:')) fail(`the page is not on file://: ${loaded.url}`);
 
+  const returnShown = () => page.locator('#graph-pane [data-role="graph-return"]').isVisible();
+  await freshStart(page);
+  await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
+  const table = await hashNow();
+  await page.click('[data-role="menu-package-graph"]');
+  await expect('Package graph', { page: 'graph' });
+  if (!(await returnShown())) fail('Package graph shows no Back to the table');
+  const packageGraph = await hashNow();
+  await page.reload();
+  await expect('the reload of a package graph', { page: 'graph' });
+  if (!(await returnShown())) fail('the reload of a package graph loses Back to the table');
+  await page.goBack();
+  await landed(table);
+  await expect('Back from a package graph', { page: 'table' });
+  await page.goForward();
+  await landed(packageGraph);
+  await expect('Forward to a package graph', { page: 'graph' });
+  if (!(await returnShown())) fail('Back and Forward lose Back to the table of a package graph');
+  else {
+    await page.click('#graph-pane [data-role="graph-return"]');
+    await expect('Back to the table of a package graph', { tab: 'packages', page: 'table' });
+  }
+  await freshStart(page);
+  await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
+  await page.click('[data-role="menu-scope"]');
+  await settle(page);
+  const scoped = await hashNow();
+  if (!scoped.includes('scope=')) fail(`the scope menu gave the hash ${scoped}`);
+  await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
+  await page.click('[data-role="menu-package-graph"]');
+  await expect('Package graph from a scoped table', { page: 'graph' });
+  const scopedGraph = await hashNow();
+  await page.goBack();
+  await landed(scoped);
+  await page.goForward();
+  await landed(scopedGraph);
+  await page.goBack();
+  await landed(scoped).catch(async () => fail(`Back, Forward, and Back to a scoped table gave the hash ${await hashNow()}, not ${scoped}`));
+  await expect('Back, Forward, and Back to a scoped table', { page: 'table' });
+  await page.click('[data-role="page-graph"]');
+  await expect('the graph of a scope from the scope menu', { page: 'graph' });
+  if (await returnShown()) fail('a scope from the scope menu shows Back to the table');
+
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
   // A draft that is typed in a field and not left: Back must commit it to the element that it was typed for.
   const errors = problems.length;

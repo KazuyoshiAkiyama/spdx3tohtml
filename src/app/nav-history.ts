@@ -11,9 +11,10 @@ export interface Nav {
   readonly trail: readonly string[];
   readonly type: string;
   readonly filters: Readonly<Partial<Record<TabId, ColumnFilters>>>;
+  readonly graphReturnsToTable: boolean;
 }
 
-export const START_NAV: Nav = { page: 'table', tab: 'packages', element: null, row: null, scope: null, trail: [], type: '', filters: {} };
+export const START_NAV: Nav = { page: 'table', tab: 'packages', element: null, row: null, scope: null, trail: [], type: '', filters: {}, graphReturnsToTable: false };
 
 export interface NavHost {
   hash(): string;
@@ -46,6 +47,7 @@ export function encodeNav(nav: Nav): string {
     return held !== undefined && activeColumns(held).length > 0 ? [[tab, sortedFilters(held)] as const] : [];
   });
   if (filters.length > 0) params.set('f', JSON.stringify(Object.fromEntries(filters)));
+  if (nav.graphReturnsToTable) params.set('from', 'table');
   const text = params.toString();
   return text === '' ? '' : `#${text}`;
 }
@@ -88,6 +90,7 @@ export function decodeNav(hash: string, isColumn: IsColumn): Nav {
     trail: params.getAll('trail').filter((id) => id !== ''),
     type: params.get('type') ?? '',
     filters: decodedFilters(params.get('f'), isColumn),
+    graphReturnsToTable: params.get('from') === 'table',
   };
 }
 

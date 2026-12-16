@@ -113,6 +113,13 @@ export interface Schedule {
 
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
+// The way back to the table from the graph that a jump of the table opened, with the scope `to` of the jump.
+type JumpReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
+
+function freshShown(scope: string | null, selected: number | null): GraphShown {
+  return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, trail: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
+}
+
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId'> & { card: Card };
 
 export interface PageParts {
@@ -210,7 +217,7 @@ export function mount(options: MountOptions): Mounted {
   let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
-  let jumpReturn: { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown } | null = null;
+  let jumpReturn: JumpReturn | null = null;
   let tablePage: TablePage | null = null;
   let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
@@ -269,6 +276,7 @@ export function mount(options: MountOptions): Mounted {
       trail: state.trail.flatMap((index) => idAt(index) ?? []),
       type: state.type,
       filters: state.filters,
+      graphReturnsToTable: jumpReturn !== null,
     };
   }
 
@@ -285,6 +293,7 @@ export function mount(options: MountOptions): Mounted {
       state.filters = want.filters;
       const scope = find(want.scope);
       setScope(scope < 0 ? null : scope);
+      jumpReturn = want.page === 'graph' && want.graphReturnsToTable ? jumpReturn ?? restoredJump(scopeAt(), want.tab) : null;
       const trail = want.trail.map((id) => find(id)).filter((index) => index >= 0);
       if (trail.join() !== state.trail.join()) {
         dropTrail();
@@ -415,6 +424,7 @@ export function mount(options: MountOptions): Mounted {
 
   function startScope(index: number | null): void {
     record();
+    jumpReturn = null;
     state.scope = idAt(index);
     dropTrail();
     depthValue = null;
@@ -517,13 +527,18 @@ export function mount(options: MountOptions): Mounted {
       savedView = saved.backView;
     } else {
       dropTrail();
-      Object.assign(state, { scope: saved.shown.scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, selected: null, picked: [], externalId: null });
+      Object.assign(state, freshShown(saved.shown.scope, null));
     }
     if (keepSelection) Object.assign(state, { selected, picked, externalId });
     depthValue = null;
     state.report = null;
     pendingView = saved.view;
     return true;
+  }
+
+  // The hash keeps the jump, not the screen before it: the table of the return has no scope, and its row is the scope of the jump.
+  function restoredJump(scope: number | null, tab: TabId): JumpReturn | null {
+    return scope === null || screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, shown: freshShown(null, scope) };
   }
 
   function returnFromJump(): void {
