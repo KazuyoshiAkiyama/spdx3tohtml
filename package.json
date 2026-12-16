@@ -29,7 +29,11 @@
     "generate-third-party": "node scripts/generate-third-party.mjs",
     "prepack": "npm run build",
     "pretest": "vite build && node scripts/build.mjs",
-    "test": "node --import ./test/register-vue.mjs --test test/*.test.ts"
+    "test": "node scripts/tests.mjs",
+    "pretest:heavy": "npm run pretest",
+    "test:heavy": "node --import ./test/register-vue.mjs --test test/*.heavy.test.ts",
+    "pretest:all": "npm run pretest",
+    "test:all": "node --import ./test/register-vue.mjs --test test/*.test.ts"
   },
   "devDependencies": {
     "@dagrejs/dagre": "^3.0.0",

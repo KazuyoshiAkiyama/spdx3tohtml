@@ -122,7 +122,7 @@ Risks:
 
 ### Corpus and round trip
 
-**Status.** Complete. `test/corpus.test.ts` and `test/edit-property.test.ts` hold it.
+**Status.** Complete. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, and `test/edit-property.test.ts` hold it.
 
 **Goal.** The command and the page handle documents that this project did not write, and an edit never damages a document.
 

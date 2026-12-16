@@ -64,11 +64,11 @@ One test file, without the rebuild that `npm test` does first:
 node --import ./test/register-vue.mjs --test test/catalog.test.ts
 ```
 
-`test/corpus.test.ts` runs the command, the page, and a save on every document of `fixtures/corpus/manifest.json`. The large ones are not in the repository, and their tests skip until you fetch them:
+`test/corpus.test.ts` runs the command, the page, and a save on every committed document of `fixtures/corpus/manifest.json`, and `test/corpus.heavy.test.ts` on every fetched one. The fetched ones are not in the repository, and their tests skip until you fetch them:
 
 ```sh
 node scripts/fetch-samples.mjs   # needs the network; exits 1 when a file is missing or has other bytes
-CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
+CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts test/corpus.heavy.test.ts
 ```
 
 `test/edit-property.test.ts` applies seeded random edits. A failure prints its seed and the command that runs that case again. `EDIT_SEEDS=250` runs more seeds than the fixed eight and takes about eight minutes.

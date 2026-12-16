@@ -46,7 +46,7 @@ jobs:
       - name: Fetch the pinned SBOMs (a failure here is the network or a changed source, not a test)
         run: node scripts/fetch-samples.mjs
       - name: Corpus and diff tests, with every fetched sample required
-        run: node --import ./test/register-vue.mjs --test test/corpus.test.ts test/diff.test.ts
+        run: node --import ./test/register-vue.mjs --test test/corpus.heavy.test.ts test/diff.heavy.test.ts
         env:
           CORPUS: all
 

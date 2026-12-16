@@ -8,8 +8,8 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { cellText, GRID_TABS, layoutPropertyKeys, scopeIndex, type GridTab } from '../src/model/tables.ts';
 import { NO_VEX, vexFacts } from '../src/model/vex.ts';
-import { isFetched, isValid, presentOrSkip, SAMPLES, sampleText } from './corpus.ts';
 import { fixture } from './fixture.ts';
+import { marked, withNewIdsReversed } from './support/diff.ts';
 
 const before = parseDocument(fixture('diff/before.spdx.json'));
 const after = parseDocument(fixture('diff/after.spdx.json'));
@@ -35,8 +35,6 @@ function details(diff: DocumentDiff, doc: SpdxDocument, name: string): string[] 
   const change = diff.after.elements.get(at);
   return change?.kind === 'changed' ? change.details.flatMap(detailLines).map(patchText) : [];
 }
-
-const marked = (diff: DocumentDiff): number => [diff.before, diff.after].flatMap((side) => [side.elements, side.edges, side.findings]).flatMap((held) => [...held.values()]).filter(({ kind }) => kind !== 'same').length;
 
 describe('the diff of the fixture pair', () => {
   it('holds exactly the known elements in each set, with the basis that matched them', () => {
@@ -167,32 +165,7 @@ describe('the diff of the fixture pair', () => {
   });
 });
 
-function withNewIdsReversed(text: string): string {
-  const root = JSON.parse(text) as { '@graph': JsonObject[] };
-  const ids = new Map(root['@graph'].flatMap(({ spdxId }, at) => (typeof spdxId === 'string' ? [[spdxId, `urn:fresh:${at}`]] : [])));
-  const renamed = (value: Json): Json => {
-    if (typeof value === 'string') return ids.get(value) ?? value;
-    if (Array.isArray(value)) return value.map(renamed);
-    return typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([key, held]) => [key, renamed(held ?? null)])) : value;
-  };
-  return JSON.stringify({ ...root, '@graph': root['@graph'].map(renamed).reverse() });
-}
-
 describe('the diff of a document with itself', () => {
-  for (const sample of SAMPLES.filter((item) => item.expect.exit === 0 && isFetched(item))) {
-    it(`is empty: ${sample.file}`, (t) => {
-      if (!presentOrSkip(sample, t)) return;
-      const text = sampleText(sample);
-      assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(text), NO_VEX)), 0);
-    });
-
-    it(`is empty after every spdxId and the order changed: ${sample.file}`, (t) => {
-      if (!presentOrSkip(sample, t)) return;
-      const text = sampleText(sample);
-      assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(withNewIdsReversed(text)), NO_VEX)), 0);
-    });
-  }
-
   it('is empty after every spdxId and the order changed, without a fetched sample', () => {
     for (const name of ['rich-sample.spdx.json', 'vex/sbom.spdx.json', 'agl-base-files.spdx.json', 'diff/after.spdx.json']) {
       const text = fixture(name);

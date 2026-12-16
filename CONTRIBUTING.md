@@ -47,7 +47,7 @@ The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) 
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
-**Proof.** `test/cli-contract.test.ts` pins the options and the exit codes. `test/corpus.test.ts` and `test/edit-property.test.ts` compare the meaning of saved documents.
+**Proof.** `test/cli-contract.test.ts` pins the options and the exit codes. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, and `test/edit-property.test.ts` compare the meaning of saved documents.
 
 ## Add a theme
 
@@ -100,10 +100,10 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 ```sh
 npm run build
 node scripts/fetch-samples.mjs
-CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts
+CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts test/corpus.heavy.test.ts
 ```
 
-**Proof.** `test/corpus.test.ts` passes. It fails for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
+**Proof.** `test/corpus.test.ts` and `test/corpus.heavy.test.ts` pass. They fail for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.
 
 ## Update the SPDX License List
 

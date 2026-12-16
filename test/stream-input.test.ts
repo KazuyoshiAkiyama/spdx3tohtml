@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
@@ -53,42 +52,7 @@ async function both(argv: string[], bytes: Buffer, how: 'file' | 'stdin' | 'one-
   };
 }
 
-const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
-  .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
-const DOCUMENTS = jsonFiles(repoPath('fixtures')).filter((path) => statSync(path).size < 8_000_000 && !path.includes('openvex')).sort();
-const OPTION_SETS: Record<string, string[]> = {
-  'the default options': [],
-  '--lang ja --license-texts off': ['--lang', 'ja', '--license-texts', 'off'],
-  '--edit off --view table --theme nord': ['--edit', 'off', '--view', 'table', '--theme', 'nord'],
-  '--config': ['--config', repoPath('docs', 'config-reference.yaml')],
-  '--icon': ['--icon', repoPath('docs', 'images', 'themes', 'nord.png'), '--title', 'T <1>'],
-  '--vex': ['--vex', repoPath('fixtures', 'vex', 'vendor.openvex.json'), '--vex', repoPath('fixtures', 'vex', 'distributor.openvex.json')],
-};
-
 describe('the stream path writes the page of the one-string path', () => {
-  it('covers the documents of fixtures/', () => {
-    assert.ok(DOCUMENTS.length >= 50, `${DOCUMENTS.length} documents`);
-  });
-
-  for (const [name, argv] of Object.entries(OPTION_SETS)) {
-    it(`for each document of fixtures/, with ${name}`, async () => {
-      for (const path of DOCUMENTS) {
-        if (statSync(path).size > 1_000_000 && argv.length > 0) continue;
-        const current = await convert([path, ...argv, '-o', '-']);
-        const stream = await convert([path, ...argv, '-o', '-'], { streamFrom: EVERYTHING });
-        const label = relative(repoPath('fixtures'), path);
-        assert.equal(stream.code, current.code, label);
-        if (current.code === 0) assert.equal(stream.out === current.out, true, `${label}: the page differs`);
-        if (name === '--vex' && current.code === 0) {
-          assert.match(stream.err, /the products of --vex are not checked/, label);
-          assert.equal(stream.err.replace(/^Warning: the products of --vex.*\n/m, ''), current.err.replace(/^Warning: .*matches no package\n/gm, ''), label);
-        } else {
-          assert.equal(stream.err, current.err, label);
-        }
-      }
-    });
-  }
-
   it('also reads standard input, in one chunk and in chunks of 64 KiB', async () => {
     const bytes = readFileSync(repoPath('fixtures', 'rich-sample.spdx.json'));
     const chunks = Array.from({ length: Math.ceil(bytes.length / 65536) }, (_, at) => bytes.subarray(at * 65536, (at + 1) * 65536));
@@ -108,16 +72,6 @@ describe('the stream path writes the page of the one-string path', () => {
     assert.equal((await convert([input, '-o', 'stream.html'], { streamFrom: EVERYTHING })).code, 0);
     assert.deepEqual(readdirSync(cwd).filter((name) => !before.includes(name)).sort(), ['current.html', 'stream.html']);
     assert.equal(readFileSync(join(cwd, 'stream.html')).equals(readFileSync(join(cwd, 'current.html'))), true);
-  });
-
-  it('packs the document into the same gzip bytes as gzipSync does', async () => {
-    const input = repoPath('fixtures', 'external', 'syft', 'ubuntu-24.04-linux-amd64.spdx3.jsonld');
-    const current = await convert([input, '-o', '-']);
-    const stream = await convert([input, '-o', '-'], { streamFrom: EVERYTHING });
-    const packed = (html: string): string => /id="spdx-data"[^>]*>([^<]*)</.exec(html)?.[1] ?? '';
-    assert.ok(packed(current.out).length > 100_000);
-    assert.equal(packed(stream.out), packed(current.out));
-    assert.equal(createHash('sha256').update(stream.out).digest('hex'), createHash('sha256').update(current.out).digest('hex'));
   });
 });
 
@@ -233,23 +187,6 @@ describe('the stream path refuses what the one-string path refuses', () => {
     }
     const same = await convert(['-o', '-'], { stdin: [bytesOf('{"a":1,"@graph":[{"b":1}],"a":1}')], streamFrom: EVERYTHING });
     assert.equal(same.code, 0);
-  });
-
-  it('does not crash on an element that one string cannot hold', async () => {
-    const piece = Buffer.alloc(1 << 20, 'x');
-    function* input(): Generator<Uint8Array> {
-      yield bytesOf('{"@graph":[{"s":"');
-      for (let at = 0; at < 520; at += 1) yield piece;
-      yield bytesOf('"}]}');
-    }
-    const stdout = new PassThrough();
-    const stderr = new PassThrough();
-    let err = '';
-    stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-    stdout.resume();
-    const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets, { streamFrom: EVERYTHING, wholeUpTo: WHOLE_UP_TO });
-    assert.equal(code, 2);
-    assert.match(err, /^An element of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
   });
 });
 
