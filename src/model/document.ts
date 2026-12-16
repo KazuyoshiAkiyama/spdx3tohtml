@@ -42,6 +42,11 @@ export function parseDocument(text: string, options: ParseOptions = {}): SpdxDoc
   return { root };
 }
 
+export function parseJsonText(source: string, options: ParseOptions): Json {
+  const report = options.onInexactNumber;
+  return report && MAY_BE_INEXACT.test(source) ? JSON.parse(source, inexactNumberReviver(report)) : JSON.parse(source);
+}
+
 export function withGraph(doc: SpdxDocument, graph: JsonObject[]): SpdxDocument {
   const root = bareObject();
   for (const key of Object.keys(doc.root)) {
