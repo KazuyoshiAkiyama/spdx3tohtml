@@ -72,6 +72,7 @@ export interface Grid<R extends GridRow> {
 }
 
 const LONG_PRESS = 500;
+const GRID_PRESS_EVENTS = ['mousedown', 'touchstart'];
 const MENU_WIDTH = 40;
 const ACTIVE_CELL = 'grid-active-cell';
 let gridCount = 0;
@@ -263,6 +264,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   const wired = new WeakSet<HTMLElement>();
   let tabRow: HTMLElement | null = null;
   const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
+  const handle = owner.createElement('span');
+  handle.className = 'grip';
+  handle.dataset['role'] = 'cell-handle';
+  handle.setAttribute('aria-hidden', 'true');
+  let corner: { key: string; field: string } | null = null;
+  let drag: { anchor: TabulatorCell; pointer: number; over: Element | null } | null = null;
   const rowOf = (row: TabulatorRow): R | undefined => {
     const key = row.getData().key;
     return typeof key === 'string' ? byKey.get(key) : undefined;
@@ -289,6 +296,9 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (source && isMarked(pending, source)) element.setAttribute('aria-selected', 'true');
       else element.removeAttribute('aria-selected');
       setStops(element, element === tabRow ? 0 : -1);
+      // Row.initialize made new cell elements, so the handle goes back into its corner cell.
+      const cornerCell = corner && row.getData().key === corner.key ? row.getCell(corner.field) : false;
+      if (cornerCell) cornerCell.getElement().append(handle);
       if (wired.has(element)) return;
       wired.add(element);
       element.dataset['key'] = String(row.getData().key);
@@ -625,7 +635,63 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     write();
     if (headToFocus !== null) focusHead(headToFocus);
   });
-  for (const event of ['rangeAdded', 'rangeChanged']) table.on(event, nameActiveCell);
+
+  function placeHandle(): void {
+    const [range] = table.getRanges();
+    const row = range?.getRows().at(-1);
+    const field = range?.getColumns().at(-1)?.getField();
+    const key = row?.getData().key;
+    const cell = row && field !== undefined ? row.getCell(field) : false;
+    corner = cell && typeof key === 'string' && field !== undefined ? { key, field } : null;
+    if (cell) cell.getElement().append(handle);
+    else handle.remove();
+  }
+  for (const event of ['rangeAdded', 'rangeChanged']) {
+    table.on(event, nameActiveCell);
+    table.on(event, placeHandle);
+  }
+
+  function cellAt(x: number, y: number): TabulatorCell | undefined {
+    const element = owner.elementFromPoint(x, y)?.closest<HTMLElement>('.tabulator-cell');
+    const key = element?.closest<HTMLElement>('.tabulator-row')?.dataset['key'];
+    const field = element?.getAttribute('tabulator-field');
+    if (!element || !host.contains(element) || key === undefined || !field) return undefined;
+    const row = table.getRow(key);
+    return row ? row.getCell(field) || undefined : undefined;
+  }
+
+  for (const type of GRID_PRESS_EVENTS) handle.addEventListener(type, (event) => event.stopPropagation());
+  handle.addEventListener('pointerdown', (event) => {
+    const anchor = activeCell()?.cell;
+    if (!anchor || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault();
+    host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
+    drag = { anchor, pointer: event.pointerId, over: handle.parentElement };
+  });
+  host.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    // A release outside the host before the capture began never reaches it.
+    if (event.buttons === 0) { drag = null; return; }
+    const cell = cellAt(event.clientX, event.clientY);
+    const element = cell?.getElement() ?? null;
+    if (!cell || element === drag.over) return;
+    // A press that stays in the corner cell is a plain click, so the capture waits for the first other cell. The host keeps it: the handle changes parent with every move of the corner, and a moved element loses it.
+    if (!host.hasPointerCapture(event.pointerId)) host.setPointerCapture(event.pointerId);
+    drag.over = element;
+    table.getRanges()[0]?.setBounds(drag.anchor, cell);
+  });
+  // Android may fire a contextmenu on a held touch; a drag must not open the row menu.
+  host.addEventListener('contextmenu', (event) => {
+    if (!drag) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    host.addEventListener(type, (event) => {
+      // A finger is captured by the handle at first, and the move of the capture to the host fires lostpointercapture at the handle.
+      if (drag && event.pointerId === drag.pointer && (event.type !== 'lostpointercapture' || event.target === host)) drag = null;
+    });
+  }
 
   let headToFocus: string | null = null;
   function focusHead(column: string): void {
