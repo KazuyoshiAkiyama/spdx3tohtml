@@ -2221,7 +2221,6 @@ async function backForward(page, name, shotPrefix) {
     inspected: document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null,
   }));
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-  // Only the keys of `want` are compared: the tab strip is drawn with the table page, so the graph page has no tab to read.
   const expect = async (label, want) => {
     await settle(page);
     const got = await look();
@@ -2242,7 +2241,7 @@ async function backForward(page, name, shotPrefix) {
   await page.click('[data-role="page-graph"]');
   await settle(page);
   const graph = await look();
-  if (graph.page !== 'graph' || graph.inspected !== chosen.inspected) fail(`the Graph switch gave ${JSON.stringify(graph)}`);
+  if (graph.page !== 'graph' || graph.tab !== 'files' || graph.inspected !== chosen.inspected) fail(`the Graph switch gave ${JSON.stringify(graph)}`);
   const hash = await page.evaluate(() => location.hash);
   console.log(name, 'backForward, hash after the three actions:', hash);
   if (!hash.includes('tab=files') || !hash.includes('el=') || !hash.includes('page=graph')) fail(`the hash ${hash} does not hold the tab, the element, and the page`);
@@ -2262,7 +2261,7 @@ async function backForward(page, name, shotPrefix) {
   await expect('Forward to the graph', graph);
 
   await page.reload();
-  await expect('the reload with the hash', { page: graph.page, inspected: graph.inspected });
+  await expect('the reload with the hash, which keeps the tab of the hash in the tab strip', graph);
   const reloaded = await page.evaluate(() => location.hash);
   if (reloaded !== hash) fail(`the reload changed the hash from ${hash} to ${reloaded}`);
   await page.click('[data-role="page-table"]');

@@ -76,7 +76,9 @@ function fakeBrowserHistory(initial = '') {
   };
 }
 
-function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions> = {}) {
+// A page given the history of another page opens as its reload: mount() unmounts the page before it, so one listener is live.
+function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions> = {}, reloadOf?: ReturnType<typeof fakeBrowserHistory>) {
+  const past = reloadOf ?? fakeBrowserHistory(initial);
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -86,7 +88,6 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
   document.body.append(root);
   const seen: GraphElements[] = [];
   let pick: (index: number | null, origin: GraphSelectOrigin) => void = () => undefined;
-  const past = fakeBrowserHistory(initial);
   const mounted = mount({
     root,
     document: parseDocument(source),
@@ -335,9 +336,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     assert.equal(second().getAttribute('aria-selected'), 'true');
     assert.equal(first().getAttribute('aria-selected'), null);
 
-    console.log('ENTRIES', page.past.entries);
     page.past.back();
-    console.log('AFTER', first().getAttribute('aria-selected'), second().getAttribute('aria-selected'), page.past.entries);
     assert.equal(first().getAttribute('aria-selected'), 'true');
     assert.equal(second().getAttribute('aria-selected'), null);
     page.past.forward();
@@ -350,6 +349,17 @@ describe('a page that opens with a hash', () => {
     const page = open(SAMPLE, '#el=urn%3Alib-file&tab=files&page=graph&type=');
     assert.deepEqual(page.screen(), { tab: 'files', page: 'graph', inspected: 'lib.c' });
     assert.deepEqual(page.past.entries, ['#page=graph&tab=files&el=urn%3Alib-file']);
+  });
+
+  it('selects the tab of the hash in the tab strip on a reload of the Graph page, and Table shows that tab', () => {
+    const page = open();
+    page.tab('files');
+    page.click('button[data-role="page-graph"]');
+    const reloaded = open(SAMPLE, '', {}, page.past);
+    assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'graph', inspected: '' });
+    reloaded.click('button[data-role="page-table"]');
+    assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'table', inspected: '' });
+    assert.deepEqual(reloaded.names(), ['boot.bin', 'lib.c']);
   });
 
   it('restores the filters of the hash', () => {
