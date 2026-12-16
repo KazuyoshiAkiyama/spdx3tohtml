@@ -18,6 +18,7 @@ import { listedText, type LicenseTexts, type ListedText } from '../model/license
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import type { PatchLine } from '../model/diff.ts';
+import type { Clip } from '../model/tsv.ts';
 import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
@@ -46,7 +47,7 @@ import { patchLine, webLink } from './cells.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { webAddress } from '../model/web-address.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
-import { buildClipStatus, buildPasteDialog, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
+import { buildClipStatus, buildPasteDialog, copyClip, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { columnCheck, createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
@@ -1391,11 +1392,13 @@ export function mount(options: MountOptions): Mounted {
       + (copied.skipped > 0 ? text(state.lang, 'clipLeftOut', { count: copied.skipped }) : '');
   }
 
+  function reportCopy(ok: boolean, done: string): boolean {
+    clip.notify(ok ? done : text(state.lang, 'copyFailed'));
+    return ok;
+  }
+
   function copy(value: string, done: string): Promise<boolean> {
-    return copyText(doc, value, board()).then((ok) => {
-      clip.notify(ok ? done : text(state.lang, 'copyFailed'));
-      return ok;
-    });
+    return copyText(doc, value, board()).then((ok) => reportCopy(ok, done));
   }
 
   async function copySelection(): Promise<void> {
@@ -1665,6 +1668,7 @@ export function mount(options: MountOptions): Mounted {
         return state.doc !== before;
       },
       copy,
+      copyClip: (block: Clip, done: string) => copyClip(doc, block, board()).then((ok) => reportCopy(ok, done)),
       notify: clip.notify,
       paste: async () => (await pasteDialog?.read()) ?? null,
       inspect: user((source: CellSource) => {

@@ -10,6 +10,7 @@ import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cell
 import { text, type CopyKey } from './i18n.ts';
 import { icon } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
+import { clipOf, type Clip } from '../model/tsv.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
@@ -146,6 +147,7 @@ export interface TablePageHandlers {
   canEdit(): boolean;
   edit(source: CellSource, value: CellValue): boolean;
   copy(value: string, done: string): Promise<boolean>;
+  copyClip(clip: Clip, done: string): Promise<boolean>;
   notify(message: string): void;
   paste(): Promise<string | null>;
   inspect(source: CellSource): void;
@@ -335,8 +337,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     item('menu-details', 'details', handlers.select);
     const cell = column !== undefined && model.tab !== 'document' && isColumn(model.tab, column) ? column : undefined;
     if (cell !== undefined) {
+      const lines = grid?.grid.rangeLinesAround(row.key, cell);
       const copied = wholeText(row.cells[cell]);
-      if (copied !== '') item('menu-copy-cell', 'menuCopyCell', () => void handlers.copy(copied, text(lang, 'cellCopied')));
+      if (lines) {
+        item('menu-copy-cells', 'menuCopyBlock', () => {
+          const clip = clipOf(lines);
+          void handlers.copyClip(clip, text(lang, 'blockCopied', { count: clip.count }));
+        });
+      } else if (copied !== '') item('menu-copy-cell', 'menuCopyCell', () => void handlers.copy(copied, text(lang, 'cellCopied')));
       const source = cellSource(row.cells[cell]);
       if (source && handlers.editing() && model.editor(source).kind !== 'inspector') item('menu-paste-cell', 'menuPasteCell', () => void pasteCell(source));
     }

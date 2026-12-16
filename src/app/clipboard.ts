@@ -1,7 +1,8 @@
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
+import type { Clip } from '../model/tsv.ts';
 
-export type ClipboardApi = Pick<Clipboard, 'writeText' | 'readText'>;
+export type ClipboardApi = Pick<Clipboard, 'writeText' | 'readText'> & Partial<Pick<Clipboard, 'write'>>;
 
 // iOS copies only from a selection range of a readonly field, and only inside a user gesture.
 function copyByField(owner: Document, value: string): boolean {
@@ -35,6 +36,19 @@ export async function copyText(owner: Document, value: string, board: ClipboardA
     }
   }
   return copyByField(owner, value);
+}
+
+// A refused write falls back to the text alone, and the caller still reports the count of cells.
+export async function copyClip(owner: Document, clip: Clip, board: ClipboardApi | undefined): Promise<boolean> {
+  const Item = owner.defaultView?.ClipboardItem;
+  if (clip.html !== undefined && Item && typeof board?.write === 'function') {
+    try {
+      await board.write([new Item({ 'text/plain': new Blob([clip.text], { type: 'text/plain' }), 'text/html': new Blob([clip.html], { type: 'text/html' }) })]);
+      return true;
+    } catch {
+    }
+  }
+  return copyText(owner, clip.text, board);
 }
 
 export interface PasteDialog {

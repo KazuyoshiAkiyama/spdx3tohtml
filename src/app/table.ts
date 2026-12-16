@@ -1,5 +1,5 @@
 import { arrowStops } from './focus.ts';
-import { toTsv } from '../model/tsv.ts';
+import { clipOf } from '../model/tsv.ts';
 import { icon } from './icons.ts';
 import { TabulatorFull, type TabulatorCell, type TabulatorRow } from 'tabulator-tables';
 
@@ -70,6 +70,7 @@ export interface Grid<R extends GridRow> {
   redraw(): void;
   focusHead(column: string): void;
   selectColumn(column: string): void;
+  rangeLinesAround(key: string, column: string): string[][] | null;
   destroy(): void;
 }
 
@@ -414,7 +415,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     else row.getElement().removeAttribute('aria-selected');
   }
 
-  function copied(): string | null {
+  function copied(): string[][] | null {
     const [range] = table.getRanges();
     if (!range) return null;
     const ids: string[] = [];
@@ -428,7 +429,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const source = rowOf(row);
       if (source) lines.push(ids.map((id) => handlers.text(source, id)));
     }
-    return ids.length === 0 || lines.length === 0 ? null : toTsv(lines);
+    return ids.length === 0 || lines.length === 0 ? null : lines;
   }
 
   function selectsTextElsewhere(): boolean {
@@ -446,10 +447,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!(event.target instanceof Element) || event.target.closest('input, textarea, dialog')) return;
     if (host.getClientRects().length === 0) return;
     if (!host.contains(owner.activeElement) && (selectsTextElsewhere() || !spansCells())) return;
-    const text = copied();
-    if (text === null || !event.clipboardData) return;
+    const lines = copied();
+    if (lines === null || !event.clipboardData) return;
     event.preventDefault();
-    event.clipboardData.setData('text/plain', text);
+    const clip = clipOf(lines);
+    event.clipboardData.setData('text/plain', clip.text);
+    if (clip.html !== undefined) event.clipboardData.setData('text/html', clip.html);
   };
   owner.addEventListener('copy', onCopy);
 
@@ -738,6 +741,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       range.setBounds(first, last);
       host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus();
     },
+    rangeLinesAround(key, column) {
+      const [range] = table.getRanges();
+      const lines = copied();
+      const holds = range?.getRows().some((row) => row.getData().key === key) && range.getColumns().some((entry) => entry.getField() === `${FIELD_PREFIX}${column}`);
+      return lines && (lines.length > 1 || (lines[0]?.length ?? 0) > 1) && holds ? lines : null;
+    },
     destroy() {
       owner.removeEventListener('copy', onCopy);
       table.destroy();
@@ -840,6 +849,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       (strips.get(column) ?? heads.get(column)?.title)?.focus();
     },
     selectColumn() {},
+    rangeLinesAround: () => null,
     destroy() {
       table.remove();
     },

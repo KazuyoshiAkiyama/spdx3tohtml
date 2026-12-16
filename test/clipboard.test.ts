@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
+import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
@@ -407,3 +408,61 @@ function fromSecurity(doc: ReturnType<typeof parseDocument>): string {
     [CLIPBOARD_KEY]: { version: 1 },
   });
 }
+
+describe('copyClip', () => {
+  class Item {
+    parts: Record<string, Blob>;
+    constructor(parts: Record<string, Blob>) {
+      this.parts = parts;
+    }
+  }
+  const owner = { defaultView: { ClipboardItem: Item } } as unknown as Document;
+  const block = { text: 'a\tb', html: '<table></table>', count: 2 };
+
+  function board(write: ClipboardApi['write']) {
+    const texts: string[] = [];
+    const items: ClipboardItems[] = [];
+    const api: ClipboardApi = {
+      write: async (data) => {
+        items.push(data);
+        await write?.(data);
+      },
+      writeText: async (value) => void texts.push(value),
+      readText: async () => '',
+    };
+    return { api, texts, items };
+  }
+
+  it('writes one cell as text alone and never calls write', async () => {
+    const { api, texts, items } = board(async () => {});
+    assert.equal(await copyClip(owner, { text: 'a', count: 1 }, api), true);
+    assert.deepEqual(items, []);
+    assert.deepEqual(texts, ['a']);
+  });
+
+  it('writes a block as one item that holds the text and the HTML', async () => {
+    const { api, texts, items } = board(async () => {});
+    assert.equal(await copyClip(owner, block, api), true);
+    assert.equal(items.length, 1);
+    assert.equal(items[0]?.length, 1);
+    const parts = (items[0]?.[0] as unknown as Item).parts;
+    assert.equal(await parts['text/plain']?.text(), 'a\tb');
+    assert.equal(await parts['text/html']?.text(), '<table></table>');
+    assert.deepEqual(texts, []);
+  });
+
+  it('falls back to the text alone when the browser refuses the item', async () => {
+    const { api, texts } = board(async () => {
+      throw new Error('refused');
+    });
+    assert.equal(await copyClip(owner, block, api), true);
+    assert.deepEqual(texts, ['a\tb']);
+  });
+
+  it('writes the text alone when the browser has no ClipboardItem', async () => {
+    const { api, texts, items } = board(async () => {});
+    assert.equal(await copyClip({ defaultView: {} } as unknown as Document, block, api), true);
+    assert.deepEqual(items, []);
+    assert.deepEqual(texts, ['a\tb']);
+  });
+});

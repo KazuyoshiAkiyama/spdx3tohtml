@@ -943,6 +943,24 @@ async function pasted(page) {
   });
 }
 
+async function pastedTable(page) {
+  await page.evaluate(() => {
+    const box = document.createElement('div');
+    box.contentEditable = 'true';
+    box.dataset.smoke = 'paste-html';
+    document.body.append(box);
+    box.focus();
+  });
+  await page.keyboard.press('Control+V');
+  await settle(page);
+  return page.evaluate(() => {
+    const box = document.querySelector('[data-smoke="paste-html"]');
+    const lines = box.querySelector('table') ? [...box.querySelectorAll('tr')].map((row) => [...row.cells].map((cell) => cell.innerText)) : null;
+    box.remove();
+    return lines;
+  });
+}
+
 async function primeClipboard(page, text) {
   await page.evaluate((value) => {
     const area = document.createElement('textarea');
@@ -953,6 +971,38 @@ async function primeClipboard(page, text) {
   }, text);
   await page.keyboard.press('Control+C');
   await page.evaluate(() => document.querySelector('textarea[data-smoke="prime"]').remove());
+}
+
+async function clipboardParts(page) {
+  return page.evaluate(async () => {
+    const parts = {};
+    for (const item of await navigator.clipboard.read()) for (const type of item.types) parts[type] = await (await item.getType(type)).text();
+    return parts;
+  });
+}
+
+async function dragCells(page, from, to) {
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  await page.mouse.move(start.x + 6, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 6, end.y + end.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await settle(page);
+}
+
+function shownRange(page) {
+  return page.evaluate(() => [...document.querySelectorAll('.tabulator-row')]
+    .map((row) => [...row.querySelectorAll('.tabulator-cell.tabulator-range-selected:not(.tabulator-range-row-header)')].map((cell) => cell.textContent))
+    .filter((line) => line.length > 0));
+}
+
+async function copyByMenu(page, fail, role, said) {
+  await page.evaluate(() => { document.querySelector('[data-role="clip-status"]').textContent = ''; });
+  await page.click(`[data-role="row-menu"] [data-role="${role}"]`);
+  const done = await page.waitForFunction((wanted) => document.querySelector('[data-role="clip-status"]')?.textContent === wanted, said, { timeout: 5000 }).then(() => true, () => false);
+  await settle(page);
+  if (!done) fail(`${role} says "${await page.textContent('[data-role="clip-status"]')}", not "${said}"`);
 }
 
 async function tabToUnrenderedRow(page, name) {
@@ -1005,6 +1055,22 @@ async function copyOfCutCopyright(page, name) {
     console.log(name, 'copy of a cut copyright:', JSON.stringify({ shown, copied }));
     if (shown.includes('second line')) fail('the copyright cell shows more than its first line, so the copy check proves nothing');
     if (JSON.stringify(copied) !== JSON.stringify([[wanted]])) fail(`the copy of a copyright of two lines is ${JSON.stringify(copied)}`);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    try {
+      await cell.click();
+      await settle(page);
+      await page.keyboard.press('Shift+ArrowDown');
+      await settle(page);
+      await page.keyboard.press('Control+C');
+      const parts = await clipboardParts(page);
+      const lines = parseTsv(parts['text/plain'] ?? '');
+      console.log(name, 'block copy of a copyright of two lines:', JSON.stringify({ parts, lines }));
+      if (lines.length !== 2 || lines[0]?.[0] !== wanted) fail(`Shift+ArrowDown and Ctrl+C from a copyright of two lines pasted ${JSON.stringify(lines)}`);
+      if (!(parts['text/plain'] ?? '').startsWith(`"${wanted.replaceAll('"', '""')}"\n`)) fail('the TSV of a block does not keep the line break of the copyright inside one quoted field');
+      if (!/<br style="mso-data-placement: ?same-cell;?">/.test(parts['text/html'] ?? '')) fail(`the HTML of a block joins the lines of the copyright with no same-cell <br>: ${parts['text/html']}`);
+    } finally {
+      await page.context().clearPermissions();
+    }
     await page.click('[data-role="undo"]');
     await settle(page);
     await page.evaluate(() => { document.querySelector('#side').scrollTop = 0; });
@@ -1131,6 +1197,65 @@ async function rangeCopy(page, name, shotPrefix) {
   await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title');
 }
 
+async function rangeMenuCopy(page, name) {
+  const probe = await handleProbe(page, name);
+  if (!probe) return;
+  const { fail, cell, state } = probe;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const rightClick = async (target) => {
+    await target.click({ button: 'right' });
+    await settle(page);
+    const entry = page.locator('[data-role="row-menu"] [data-role^="menu-copy-cell"]');
+    return { kept: (await state()).selected, role: await entry.getAttribute('data-role'), label: ((await entry.textContent()) ?? '').trim() };
+  };
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  try {
+    await dragCells(page, cell(0, 1), cell(1, 3));
+    const shown = await shownRange(page);
+    await primeClipboard(page, 'smoke-keyed-block');
+    await page.keyboard.press('Control+C');
+    const keyed = parseTsv(await pasted(page));
+    const keyedTable = await pastedTable(page);
+    console.log(name, 'Ctrl+C of a block:', JSON.stringify({ shown, keyed, keyedTable }));
+    if (shown.length !== 2 || shown.some((line) => line.length !== 3)) fail(`a drag over 2 rows and 3 columns selected ${JSON.stringify(shown)}`);
+    if (!same(keyed, shown)) fail(`Ctrl+C of a block pasted ${JSON.stringify(keyed)}, not the selected cells ${JSON.stringify(shown)}`);
+    if (!same(keyedTable, shown)) fail(`Ctrl+C of a block pasted ${JSON.stringify(keyedTable)} as HTML, not a table of the selected cells`);
+
+    await primeClipboard(page, 'smoke-menu-block');
+    await dragCells(page, cell(0, 1), cell(1, 3));
+    const inside = await rightClick(cell(1, 2));
+    await copyByMenu(page, fail, 'menu-copy-cells', 'Copied 6 cells.');
+    const menuText = parseTsv(await pasted(page));
+    const menuTable = await pastedTable(page);
+    console.log(name, 'menu copy of a block:', JSON.stringify({ ...inside, menuText, menuTable }));
+    if (inside.kept !== 6) fail(`a right click inside a block of 6 cells left ${inside.kept} cells selected`);
+    if (inside.role !== 'menu-copy-cells' || inside.label !== 'Copy selected cells') fail(`the row menu inside a block offers ${inside.role} "${inside.label}"`);
+    if (!same(menuText, shown)) fail(`the menu copy of a block pasted ${JSON.stringify(menuText)}, not the selected cells ${JSON.stringify(shown)}`);
+    if (!same(menuTable, shown)) fail(`the menu copy of a block pasted ${JSON.stringify(menuTable)} as HTML, not a table of the selected cells`);
+
+    await primeClipboard(page, 'smoke-menu-one');
+    await cell(0, 1).click();
+    await settle(page);
+    const wanted = (await shownRange(page))[0]?.[0];
+    const one = await rightClick(cell(0, 1));
+    await copyByMenu(page, fail, 'menu-copy-cell', 'Cell copied.');
+    const oneParts = await clipboardParts(page);
+    console.log(name, 'menu copy of one cell:', JSON.stringify({ ...one, wanted, oneParts }));
+    if (one.kept !== 1 || one.role !== 'menu-copy-cell' || one.label !== 'Copy cell') fail(`the row menu of one selected cell offers ${one.role} "${one.label}" with ${one.kept} cells selected`);
+    if (!wanted || !same(oneParts, { 'text/plain': wanted })) fail(`the menu copy of one cell wrote ${JSON.stringify(oneParts)}, not the text "${wanted}" alone`);
+
+    // The existing rule of Tabulator: a right click outside the block makes that cell the range.
+    await dragCells(page, cell(0, 1), cell(1, 3));
+    const outside = await rightClick(cell(2, 1));
+    console.log(name, 'right click outside a block:', JSON.stringify(outside));
+    if (outside.kept !== 1 || outside.role !== 'menu-copy-cell') fail(`a right click outside a block left ${outside.kept} cells selected and offers ${outside.role}`);
+    await page.keyboard.press('Escape');
+    await settle(page);
+  } finally {
+    await page.context().clearPermissions();
+  }
+}
+
 const PADDING_CORNER = { position: { x: 4, y: 4 } };
 const atCorner = (s) => s.count === 1 && s.shown && Math.abs(s.dx ?? 99) <= 1 && Math.abs(s.dy ?? 99) <= 1;
 
@@ -1177,14 +1302,9 @@ async function cellHandleMouse(page, name, shotPrefix) {
     await page.keyboard.press('Control+C');
     return parseTsv(await pasted(page));
   };
-  const from = await cell(0, 1).boundingBox();
   const to = await cell(2, 2).boundingBox();
   await primeClipboard(page, 'smoke-handle');
-  await page.mouse.move(from.x + 6, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + 6, to.y + to.height / 2, { steps: 8 });
-  await page.mouse.up();
-  await settle(page);
+  await dragCells(page, cell(0, 1), cell(2, 2));
   const block = await copyTsv();
 
   await primeClipboard(page, 'smoke-handle-drag');
@@ -1209,6 +1329,26 @@ async function cellHandleMouse(page, name, shotPrefix) {
   if (JSON.stringify(table) !== JSON.stringify(block)) fail('a drag of the handle copied another block than a plain drag over the same cells');
   if (dragged.inspected !== inspected) fail(`a drag of the handle moved the inspector from ${inspected} to ${dragged.inspected}`);
   if (!atCorner(dragged)) fail('the handle is not at the corner of the dragged range');
+  const handleShown = await shownRange(page);
+  const handleTable = await pastedTable(page);
+  await primeClipboard(page, 'smoke-handle-menu');
+  let handleMenu;
+  let handleMenuTable;
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  try {
+    await cell(1, 1).click({ button: 'right' });
+    await settle(page);
+    await copyByMenu(page, fail, 'menu-copy-cells', 'Copied 6 cells.');
+    handleMenu = parseTsv(await pasted(page));
+    handleMenuTable = await pastedTable(page);
+  } finally {
+    await page.context().clearPermissions();
+  }
+  console.log(name, 'copy of a handle block:', JSON.stringify({ handleShown, handleTable, handleMenu, handleMenuTable }));
+  if (JSON.stringify(table) !== JSON.stringify(handleShown)) fail(`Ctrl+C after a drag of the handle pasted ${JSON.stringify(table)}, not the selected cells ${JSON.stringify(handleShown)}`);
+  if (JSON.stringify(handleTable) !== JSON.stringify(handleShown)) fail(`Ctrl+C after a drag of the handle pasted ${JSON.stringify(handleTable)} as HTML`);
+  if (JSON.stringify(handleMenu) !== JSON.stringify(handleShown)) fail(`the menu copy after a drag of the handle pasted ${JSON.stringify(handleMenu)}`);
+  if (JSON.stringify(handleMenuTable) !== JSON.stringify(handleShown)) fail(`the menu copy after a drag of the handle pasted ${JSON.stringify(handleMenuTable)} as HTML`);
   const rowKey = await rows.nth(2).evaluate((row) => row.dataset.key);
   if (dragged.key !== rowKey) fail('the handle is not in the last row of the dragged range');
   await page.screenshot({ path: `${shotPrefix}-${name}-handle.png` });
@@ -1420,6 +1560,7 @@ async function tablePage(page, name, shotPrefix) {
   if (name === 'desktop') {
     await rangeCopy(page, name, shotPrefix);
     await cellHandleMouse(page, name, shotPrefix);
+    await rangeMenuCopy(page, name);
     await dragOverLinks(page, name);
     await menuAfterScroll(page, name);
     await copyOfCutCopyright(page, name);
