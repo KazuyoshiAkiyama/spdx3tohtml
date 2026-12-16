@@ -33,7 +33,8 @@
     "pretest:heavy": "npm run pretest",
     "test:heavy": "node --import ./test/register-vue.mjs --test test/*.heavy.test.ts",
     "pretest:all": "npm run pretest",
-    "test:all": "node --import ./test/register-vue.mjs --test test/*.test.ts"
+    "test:all": "node --import ./test/register-vue.mjs --test test/*.test.ts",
+    "test:changed": "node scripts/tests.mjs changed"
   },
   "devDependencies": {
     "@dagrejs/dagre": "^3.0.0",
