@@ -10,7 +10,6 @@ export interface Reason {
   test: string;
 }
 
-export const ROOT: string;
 export const READS_BUILD: RegExp;
 export function readManifest(): Manifest;
 export const isHeavy: (test: string) => boolean;

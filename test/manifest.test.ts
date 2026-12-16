@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
-import { localImports, readManifest, READS_BUILD, sourceCategories, testFiles } from '../scripts/tests.mjs';
+import { isHeavy, localImports, readManifest, READS_BUILD, select, sourceCategories, testFiles } from '../scripts/tests.mjs';
 import { repoPath } from './fixture.ts';
 
 const manifest = readManifest();
@@ -59,6 +59,15 @@ describe('test/manifest.json', () => {
       const outside = [entry, ...localImports(entry)].filter((file) => !shares(file, [category]));
       assert.deepEqual(outside, [], `the bundle of ${entry} holds these files, so give each the category ${category}:${lines(outside)}`);
     }
+  });
+
+  it('selects the tests of a category, every test for the category all, and a changed test itself, and names an unmapped file', () => {
+    const light = Object.keys(manifest.tests).filter((test) => !isHeavy(test)).sort();
+    assert.deepEqual(select(manifest, ['docs/cli.md'], false).tests, light.filter((test) => manifest.tests[test]?.categories.includes('docs')));
+    assert.deepEqual(select(manifest, ['package.json'], false).tests, light);
+    assert.deepEqual(select(manifest, ['package.json'], true).tests, Object.keys(manifest.tests).sort());
+    assert.deepEqual(select(manifest, ['test/tsv.test.ts'], false), { reasons: [{ file: 'test/tsv.test.ts', category: 'itself', test: 'test/tsv.test.ts' }], unmapped: [], tests: ['test/tsv.test.ts'] });
+    assert.deepEqual(select(manifest, ['notes.txt'], false).unmapped, ['notes.txt']);
   });
 
   it('gives each step of the CI browser smoke its categories', () => {
