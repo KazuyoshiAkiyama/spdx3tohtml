@@ -19,6 +19,23 @@ export type GridTab = Exclude<TabId, 'document'>;
 
 export const GRID_TABS: readonly GridTab[] = TAB_IDS.filter((id): id is GridTab => id !== 'document');
 
+export type RowTab = Exclude<GridTab, 'vulnerabilities'>;
+
+export type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
+
+// How a tab gets a row. The security profile is shown only, so Vulnerabilities has no entry.
+export const ADD_ROW: Readonly<Record<RowTab, RowAdd>> = {
+  packages: { kind: 'create', type: 'software_Package' },
+  files: { kind: 'create', type: 'software_File' },
+  licenses: { kind: 'element', type: 'simplelicensing_LicenseExpression' },
+  relationships: { kind: 'relationship' },
+  other: { kind: 'element' },
+};
+
+export function offersRows(tab: TabId): tab is RowTab {
+  return Object.hasOwn(ADD_ROW, tab);
+}
+
 export interface Chip {
   index: number | null;
   id: string;

@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersRows, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type RowTab, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
@@ -8,7 +8,7 @@ import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
-import { icon } from './icons.ts';
+import { icon, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 
@@ -151,6 +151,9 @@ export interface TablePageHandlers {
   notify(message: string): void;
   paste(): Promise<string | null>;
   inspect(source: CellSource): void;
+  add(tab: RowTab): void;
+  rowsBehind(index: number): number;
+  remove(index: number): void;
 }
 
 export interface TablePage {
@@ -225,6 +228,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   body.id = 'table-panel';
   body.setAttribute('role', 'tabpanel');
   const floating = node(owner, 'div', 'table-floating');
+  const empty = node(owner, 'div', 'empty-host', 'table-empty');
   page.append(tabs, status, body, floating);
   host.append(page);
 
@@ -321,11 +325,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const menu = node(owner, 'div', 'row-menu', 'row-menu');
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'rowMenu'));
-    const item = (role: string, key: CopyKey, act: (index: number) => void): void => {
-      const entry = action(owner, role, text(lang, key), () => {
+    const item = (role: string, key: CopyKey, act: (index: number) => void, mark?: IconName, vars?: Readonly<Record<string, number>>): void => {
+      const entry = action(owner, role, text(lang, key, vars), () => {
         close();
         act(index);
       }, '');
+      if (mark) entry.prepend(icon(owner, mark));
       entry.setAttribute('role', 'menuitem');
       menu.append(entry);
     };
@@ -350,6 +355,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }
     const { showInGraph } = handlers;
     if (model.tab !== 'packages' && showInGraph) item('menu-show-graph', 'showInGraph', showInGraph);
+    const { tab } = model;
+    if (offersRows(tab) && handlers.editing()) {
+      const rows = handlers.rowsBehind(index);
+      item('menu-add-row', 'addRow', () => handlers.add(tab), 'plus');
+      item('menu-delete-row', rows > 1 ? 'deleteRows' : 'deleteRow', handlers.remove, 'trash', { count: rows });
+    }
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       const view = owner.defaultView;
       const width = view?.innerWidth ?? 0;
@@ -843,6 +854,20 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     return made;
   }
 
+  function drawEmpty(next: TablePageModel): void {
+    empty.remove();
+    const { tab } = next;
+    if (!offersRows(tab) || next.total > 0 || next.diff !== null || !handlers.editing()) return;
+    const box = node(owner, 'div', 'empty-state', 'table-empty-state');
+    const note = node(owner, 'p');
+    note.textContent = text(next.lang, 'tableEmpty');
+    const add = action(owner, 'table-add', text(next.lang, 'addRow'), () => handlers.add(tab), 'primary');
+    add.prepend(icon(owner, 'plus'));
+    box.append(note, add);
+    empty.replaceChildren(box);
+    page.append(empty);
+  }
+
   function drawGrid(next: TablePageModel): void {
     if (next.tab === 'document') return;
     const titles: Record<string, string> = {};
@@ -877,6 +902,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       model = next;
       drawTabs(next);
       drawStatus(next);
+      drawEmpty(next);
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();
         grid = null;

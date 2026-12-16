@@ -1625,11 +1625,8 @@ ul:has(> li.patch-line) { padding-left: 0; }
 .cell-more { margin-left: 6px; }
 
 .row-menu-open {
-  border: 0;
-  background: none;
   padding: 0 6px;
   font-weight: 700;
-  cursor: pointer;
 }
 
 .row-marked { box-shadow: inset 3px 0 0 var(--accent); }
@@ -1641,13 +1638,18 @@ ul:has(> li.patch-line) { padding-left: 0; }
   padding: 4px;
 }
 
-.row-menu button {
+.row-menu-open, .row-menu button {
   border: 0;
-  border-radius: 4px;
   background: none;
+  cursor: pointer;
+}
+
+.row-menu button {
+  display: flex;
+  gap: 6px;
+  border-radius: 4px;
   padding: 8px 10px;
   text-align: left;
-  cursor: pointer;
 }
 
 .row-menu button:hover, .row-menu button:focus-visible { background: var(--selected); }

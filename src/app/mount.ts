@@ -19,7 +19,7 @@ import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import type { PatchLine } from '../model/diff.ts';
 import type { Clip } from '../model/tsv.ts';
-import { activeColumns, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, ADD_ROW, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, offersRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type RowTab, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
@@ -1267,8 +1267,60 @@ export function mount(options: MountOptions): Mounted {
     label: (key) => text(state.lang, key),
   };
 
-  function removeSelected(): void {
-    const index = state.selected;
+  function createTyped(type: string, name: string | undefined): void {
+    if (isShownOnlyClass(type.trim())) throw new EditError('shown-only');
+    const next = createElement(state.doc, { type, name });
+    edited(next);
+    dropTrail();
+    state.externalId = null;
+    state.selected = graphOf(next).length - 1;
+    state.picked = [state.selected];
+    setCard('element');
+    render();
+    showNewRow();
+  }
+
+  function showNewRow(): void {
+    if (screen.page.kind !== 'table') return;
+    showInTable();
+    const made = state.selected;
+    const key = made === null || screen.tab === 'document' ? undefined : rowsOf(screen.tab, scopeAt()).find((row) => row.index === made)?.key;
+    if (key !== undefined) tablePage?.revealEntry(key);
+  }
+
+  function openElementDialog(type?: string): void {
+    if (!allowEdit()) return;
+    elementDialog?.open(type);
+  }
+
+  function openRelationshipDialog(): void {
+    if (!allowEdit()) return;
+    relationshipDialog?.refresh();
+    relationshipDialog?.dialog.showModal();
+  }
+
+  function addForTab(tab: RowTab): void {
+    const add = ADD_ROW[tab];
+    switch (add.kind) {
+      case 'create':
+        if (!allowEdit()) return;
+        createTyped(add.type, text(state.lang, 'newElementName', { type: add.type }));
+        return;
+      case 'element':
+        openElementDialog(add.type ?? '');
+        return;
+      case 'relationship':
+        openRelationshipDialog();
+    }
+  }
+
+  function rowsBehind(index: number): number {
+    return screen.tab === 'document' ? 0 : rowsOf(screen.tab, scopeAt()).filter((row) => row.index === index).length;
+  }
+
+  const removeSelected = (): void => removeAt(state.selected);
+
+  function removeAt(index: number | null): void {
     if (index === null) return;
     const asked = state.doc;
     if (shownOnlyAt(asked, index)) {
@@ -1677,19 +1729,17 @@ export function mount(options: MountOptions): Mounted {
         select(source.index);
         focusField(source.key);
       }),
+      add: user(addForTab),
+      rowsBehind,
+      remove: user((index: number) => {
+        const rows = rowsBehind(index);
+        if (rows > 1 && !ask(text(state.lang, 'deleteRowsAsk', { count: rows }))) return;
+        select(index);
+        removeAt(index);
+      }),
     });
     const viewOnly = screen.mode.kind === 'viewOnly';
-    if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, (type, name) => {
-      if (isShownOnlyClass(type.trim())) throw new EditError('shown-only');
-      const next = createElement(state.doc, { type, name });
-      edited(next);
-      dropTrail();
-      state.externalId = null;
-      state.selected = graphOf(next).length - 1;
-      state.picked = [state.selected];
-      setCard('element');
-      render();
-    });
+    if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
     if (!viewOnly) relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
       const next = createRelationship(state.doc, { from, to, relationshipType });
       edited(next);
@@ -1699,6 +1749,7 @@ export function mount(options: MountOptions): Mounted {
       state.picked = [state.selected];
       setCard('none');
       render();
+      showNewRow();
     });
     if (!viewOnly) bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
       edited(result.document);
@@ -1885,13 +1936,10 @@ export function mount(options: MountOptions): Mounted {
       void saveAs();
     },
     openElement() {
-      if (!allowEdit()) return;
-      elementDialog?.open();
+      openElementDialog();
     },
     openRelationship() {
-      if (!allowEdit()) return;
-      relationshipDialog?.refresh();
-      relationshipDialog?.dialog.showModal();
+      openRelationshipDialog();
     },
     bulk() {
       if (!allowEdit()) return;

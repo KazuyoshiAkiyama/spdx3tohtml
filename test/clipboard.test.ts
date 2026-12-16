@@ -21,6 +21,8 @@ const SAMPLE = JSON.stringify({
   ],
 });
 
+const ROW_ITEMS = ['menu-add-row', 'menu-delete-row'];
+
 interface Board {
   written: string[];
   read: string | Error;
@@ -195,17 +197,17 @@ describe('cell menu', () => {
     assert.equal(view.status(), 'Cell copied.');
     const edit = open('edit', 'table');
     edit.fire(cellOf(edit, 'firmware', 'version'), 'contextmenu');
-    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', 'menu-paste-cell']);
+    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', 'menu-paste-cell', ...ROW_ITEMS]);
     edit.fire(cellOf(edit, 'firmware', 'name'), 'contextmenu');
-    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell']);
+    assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
   });
 
   it('keeps the row menu as it was on the row and the button', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
     page.fire(page.find('tbody tr button[data-role="row-menu-open"]'), 'click');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
   });
 
   it('pastes into a cell through the path of the cell editor, as one step of undo', async () => {
@@ -234,9 +236,9 @@ describe('cell menu', () => {
   it('offers no Paste on a cell that the details panel edits, and no Copy on an empty cell', () => {
     const page = open('edit', 'table', { source: SAMPLE.replace('"name":"library"', '"name":"library","software_copyrightText":"(c) one\\n(c) two"') });
     page.fire(cellOf(page, 'library', 'copyright'), 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell']);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
     page.fire(cellOf(page, 'library', 'version'), 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-paste-cell']);
+    assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-paste-cell', ...ROW_ITEMS]);
   });
 
   it('asks for the text in a dialog when the clipboard cannot be read', async () => {
