@@ -40,11 +40,16 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix scripts/browser
       - run: npx --prefix scripts/browser playwright install --with-deps --only-shell chromium
-      - run: npm run build
-      - run: node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o "$RUNNER_TEMP/rich.html"
-      - run: node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$RUNNER_TEMP/agl.html"
-      - run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-rich"
-      - run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/agl.html" "$RUNNER_TEMP/smoke-agl" interact
+      - name: Build the command and the page
+        run: npm run build
+      - name: Write the page of the rich sample
+        run: node dist/cli.js fixtures/rich-sample.spdx.json --lang en -o "$RUNNER_TEMP/rich.html"
+      - name: Write the page of the AGL base files
+        run: node dist/cli.js fixtures/agl-base-files.spdx.json --lang en -o "$RUNNER_TEMP/agl.html"
+      - name: The page of the rich sample in a browser
+        run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-rich"
+      - name: The page of the AGL base files in a browser, with each interaction
+        run: node scripts/browser-smoke.mjs "$RUNNER_TEMP/agl.html" "$RUNNER_TEMP/smoke-agl" interact
       - name: Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation
         run: |
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/rich.html" "$RUNNER_TEMP/smoke-keyboard" keyboard

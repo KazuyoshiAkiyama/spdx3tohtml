@@ -10,7 +10,10 @@ export function smokeSteps(workflow) {
   const steps = load(workflow).jobs['browser-smoke'].steps.filter((step) => step.run !== undefined);
   const build = steps.findIndex((step) => step.run.trim() === 'npm run build');
   if (build < 0) throw new Error('the job browser-smoke of .github/workflows/ci.yml has no step "npm run build"');
-  return steps.slice(build).map((step) => ({ name: step.name ?? step.run.trim(), run: step.run }));
+  return steps.slice(build).map((step) => {
+    if (!step.name) throw new Error(`the step "${step.run.trim()}" of the job browser-smoke has no name, which test/manifest.json needs as its key`);
+    return { name: step.name, run: step.run };
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
