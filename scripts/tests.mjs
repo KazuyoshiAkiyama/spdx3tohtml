@@ -42,6 +42,11 @@ export function select(manifest, files, heavy) {
   return { reasons, unmapped, tests };
 }
 
+// The CI smoke steps that share a category with the given ones. A step of the category all always runs, and the category all selects every step.
+export function smokeSelected(manifest, categories) {
+  return Object.keys(manifest.smoke).filter((step) => categories.includes('all') || manifest.smoke[step].some((category) => category === 'all' || categories.includes(category)));
+}
+
 const IMPORT = /(?:import|export)[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 
 // The local files that a file reaches through its imports. A type-only import is left out, because Node erases it.
@@ -86,6 +91,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = changedFiles(args.find((arg) => !arg.startsWith('--')));
   const { reasons, unmapped, tests } = select(manifest, files, heavy);
   for (const { file, category, test } of reasons) console.log(`${file} → ${category} → ${test}${isHeavy(test) && !heavy ? ' (heavy: add --heavy to run it)' : ''}`);
+  if (flags.includes('--smoke')) {
+    const categories = files.flatMap((file) => manifest.tests[file]?.categories ?? sourceCategories(manifest, file) ?? []);
+    for (const step of smokeSelected(manifest, categories)) console.log(`smoke: ${step}`);
+  }
   if (unmapped.length > 0) {
     console.error(`No rule of "sources" in test/manifest.json matches these files, so they select no test. Add a rule:\n${unmapped.map((file) => `  ${file}`).join('\n')}`);
     process.exit(1);

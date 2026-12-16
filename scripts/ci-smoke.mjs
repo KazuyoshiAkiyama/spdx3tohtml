@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load } from 'js-yaml';
+import { readManifest, smokeSelected } from './tests.mjs';
 
 export function smokeSteps(workflow) {
   const steps = load(workflow).jobs['browser-smoke'].steps.filter((step) => step.run !== undefined);
@@ -14,9 +15,23 @@ export function smokeSteps(workflow) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const temp = process.argv[2] ?? mkdtempSync(join(tmpdir(), 'ci-smoke-'));
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--only');
+  const only = at < 0 ? undefined : args.slice(at + 1);
+  const temp = (at < 0 ? args : args.slice(0, at))[0] ?? mkdtempSync(join(tmpdir(), 'ci-smoke-'));
+  const manifest = readManifest();
+  const unknown = (only ?? []).filter((category) => !(category in manifest.categories));
+  if (only?.length === 0 || unknown.length > 0) {
+    console.error(`--only takes one or more categories of test/manifest.json: ${Object.keys(manifest.categories).join(' ')}. Unknown: ${unknown.join(' ') || 'none'}`);
+    process.exit(2);
+  }
+  const chosen = only && smokeSelected(manifest, only);
   console.log(`RUNNER_TEMP=${temp}`);
   for (const step of smokeSteps(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'))) {
+    if (chosen && !chosen.includes(step.name)) {
+      console.log(`== skipped, not in ${only.join(' ')}: ${step.name}`);
+      continue;
+    }
     console.log(`== ${step.name}`);
     const { status } = spawnSync('bash', ['-eo', 'pipefail', '-c', step.run], { cwd: root, stdio: 'inherit', env: { ...process.env, RUNNER_TEMP: temp } });
     if (status !== 0) {

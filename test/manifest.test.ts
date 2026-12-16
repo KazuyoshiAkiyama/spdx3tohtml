@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { smokeSteps } from '../scripts/ci-smoke.mjs';
 import { localImports, readManifest, READS_BUILD, sourceCategories, testFiles } from '../scripts/tests.mjs';
 import { repoPath } from './fixture.ts';
 
@@ -28,7 +29,7 @@ describe('test/manifest.json', () => {
   it('defines each category it uses, and uses each one it defines in a test', () => {
     const defined = Object.keys(manifest.categories);
     const inTests = Object.values(manifest.tests).flatMap((entry) => entry.categories);
-    const used = [...manifest.sources.flatMap((rule) => rule.categories), ...inTests];
+    const used = [...manifest.sources.flatMap((rule) => rule.categories), ...inTests, ...Object.values(manifest.smoke).flat()];
     assert.deepEqual([...new Set(used.filter((category) => !defined.includes(category)))], [], 'define these categories in "categories"');
     assert.deepEqual(defined.filter((category) => category !== 'all' && !inTests.includes(category)), [], 'no test has these categories: give one to a test, or remove it');
   });
@@ -58,5 +59,12 @@ describe('test/manifest.json', () => {
       const outside = [entry, ...localImports(entry)].filter((file) => !shares(file, [category]));
       assert.deepEqual(outside, [], `the bundle of ${entry} holds these files, so give each the category ${category}:${lines(outside)}`);
     }
+  });
+
+  it('gives each step of the CI browser smoke its categories', () => {
+    const steps = smokeSteps(readFileSync(repoPath('.github', 'workflows', 'ci.yml'), 'utf8')).map((step) => step.name);
+    const listed = Object.keys(manifest.smoke);
+    assert.deepEqual(steps.filter((step) => !listed.includes(step)), [], 'add these steps of the job browser-smoke to "smoke"');
+    assert.deepEqual(listed.filter((step) => !steps.includes(step)), [], 'remove these entries of "smoke", whose steps are gone');
   });
 });
