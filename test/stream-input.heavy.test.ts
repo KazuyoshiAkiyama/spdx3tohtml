@@ -33,7 +33,7 @@ async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFr
 }
 
 const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Buffer.from(text) : text;
-const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the order of the warnings depends on vulnerabilities that no statement names\n';
+const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the check needs vulnerabilities that the stream path did not keep\n';
 
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
@@ -76,7 +76,7 @@ describe('the stream path writes the page of the one-string path', () => {
     const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
     const names = ['CVE-2026-1000', 'CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-1003', 'CVE-2026-1004', 'GHSA-a', 'GHSA-b', 'OSV-c', ''];
     const purls = ['pkg:npm/a@1', 'pkg:npm/b@2', 'pkg:npm/C@3', 'pkg:npm/c@3', 'pkg:pypi/d@4', 'pkg:npm/e', 'pkg:NPM/A@1', 'pkg:npm/zz@9', 'urn:no-purl'];
-    const tally = { same: 0, notChecked: 0 };
+    const tally = { same: 0, ordered: 0, notChecked: 0 };
     for (let run = 1; run <= 400; run += 1) {
       seed = run * 7919;
       const graph = Array.from({ length: 2 + Math.floor(random() * 12) }, (_, at) => random() < 0.4
@@ -98,12 +98,35 @@ describe('the stream path writes the page of the one-string path', () => {
       assert.equal(stream.out === current.out, true, `run ${run}: the page differs`);
       if (stream.err === NOT_CHECKED) tally.notChecked += 1;
       else {
-        assert.equal(stream.err, current.err, `run ${run}`);
+        assert.equal(stream.err, current.err, `run ${run}: the warnings or their order differ`);
         tally.same += 1;
+        if (current.err.split('\n').length > 2) tally.ordered += 1;
       }
     }
     t.diagnostic(JSON.stringify(tally));
-    assert.ok(tally.same > 300, JSON.stringify(tally));
+    // 70 of these runs hold a kept vulnerability with a CVE identifier of an earlier one that was not kept, the case where the line is right.
+    assert.ok(tally.notChecked <= 80, `the line that the products were not checked, in more runs than expected: ${JSON.stringify(tally)}`);
+    assert.ok(tally.ordered >= 250, `too few runs compare two or more warnings: ${JSON.stringify(tally)}`);
+  });
+
+  const manyCopies = async (vulnerability: Record<string, unknown>, copies: number): Promise<{ current: Result; stream: Result }> => {
+    const document = join(cwd, 'many-named.json');
+    const vex = join(cwd, 'many-named.openvex.json');
+    writeFileSync(document, JSON.stringify({ '@graph': Array.from({ length: copies }, () => vulnerability) }));
+    writeFileSync(vex, JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-0001' }, products: [{ '@id': 'pkg:npm/missing@1' }], status: 'under_investigation' }] }));
+    const current = await convert([document, '--vex', vex, '-o', '-']);
+    assert.deepEqual([current.code, current.err], [0, 'Warning: many-named.openvex.json: pkg:npm/missing@1 matches no package\n']);
+    return { current, stream: await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING }) };
+  };
+
+  it('says that it did not check the --vex products when the kept vulnerabilities pass 100,000 names and CVE identifiers', async () => {
+    const { current, stream } = await manyCopies({ type: 'security_Vulnerability', name: 'CVE-2026-0001' }, 100_001);
+    assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, NOT_CHECKED, true]);
+  });
+
+  it('does not count an empty name toward the 100,000 names and CVE identifiers', async () => {
+    const { current, stream } = await manyCopies({ type: 'security_Vulnerability', name: '', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }] }, 100_000);
+    assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, current.err, true]);
   });
 
   it('packs the document into the same gzip bytes as gzipSync does', async (t) => {

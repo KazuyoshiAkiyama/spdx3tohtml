@@ -452,7 +452,7 @@ describe('the stream path reads a named pipe', () => {
 });
 
 describe('--vex on the stream path: the warnings of the usual path, or one line that says they were not checked', () => {
-  const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the order of the warnings depends on vulnerabilities that no statement names\n';
+  const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the check needs vulnerabilities that the stream path did not keep\n';
   const vulnerability = (name: string, ...cves: string[]): Record<string, unknown> => ({ type: 'security_Vulnerability', name, externalIdentifier: cves.map((identifier) => ({ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier })) });
   const documentOf = (...graph: Record<string, unknown>[]): Buffer => bytesOf(JSON.stringify({ '@graph': [{ type: 'software_Package', name: 'a', software_packageUrl: 'pkg:npm/a@1' }, ...graph] }));
   const vexOf = (...statements: [string, string][]): string => write(bytesOf(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: statements.map(([name, product]) => ({ vulnerability: { name }, products: [{ '@id': product }], status: 'under_investigation' })) })));
@@ -492,6 +492,14 @@ describe('--vex on the stream path: the warnings of the usual path, or one line 
     const { current, stream } = await both(['--vex', vex], bytes, 'stdin');
     assert.equal(current.err, unmatched(vex, 'pkg:npm/late@1', 'pkg:npm/middle@1'));
     assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, NOT_CHECKED, true]);
+  });
+
+  it('says that it did not check the products when a kept vulnerability that no statement names has a CVE identifier of an earlier one', async () => {
+    const vex = vexOf(['CVE-2026-0001', 'pkg:npm/missing@1']);
+    const bytes = documentOf(vulnerability('CVE-2026-0001'), vulnerability('OSV-0', 'CVE-2026-0003'), vulnerability('OSV-1', 'CVE-2026-0001', 'CVE-2026-0003'));
+    const { current, stream } = await both(['--vex', vex], bytes, 'stdin');
+    assert.equal(current.err, unmatched(vex, 'pkg:npm/missing@1'));
+    assert.deepEqual([stream.code, stream.err], [0, NOT_CHECKED]);
   });
 
   it('matches a product to a package by the purl key, case and qualifiers included, whatever comes between', async () => {

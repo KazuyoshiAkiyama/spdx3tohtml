@@ -320,7 +320,7 @@ async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: 
   }
   warnInput(io, read.facts, 'the page', '');
   if (read.unmatched !== null) warnUnmatched(io, read.unmatched, vex);
-  else if (vex.length > 0) io.stderr.write('Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the order of the warnings depends on vulnerabilities that no statement names\n');
+  else if (vex.length > 0) io.stderr.write('Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the check needs vulnerabilities that the stream path did not keep\n');
   return 0;
 }
 

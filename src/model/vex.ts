@@ -326,7 +326,7 @@ export function unmatchedView(statements: readonly VexStatement[]): { add(obj: J
   const kept = new Set<string>();
   const graph: JsonObject[] = [];
   const leftOut = new LazyBloom();
-  let unnamedKept = 0;
+  let keptIds = 0;
   let unsure = false;
   return {
     add(obj) {
@@ -340,14 +340,12 @@ export function unmatchedView(statements: readonly VexStatement[]): { add(obj: J
       const ids = identifiers(obj, 'cve');
       const names = [str(obj, 'name'), ...ids];
       const cves = names.filter((name) => CVE.test(name));
-      if (!names.some((name) => named.has(name))) {
-        if (!cves.some((cve) => kept.has(cve))) {
-          for (const cve of cves) leftOut.add(cve);
-          return;
-        }
-        unnamedKept += 1;
+      if (!names.some((name) => named.has(name)) && !cves.some((cve) => kept.has(cve))) {
+        for (const cve of cves) leftOut.add(cve);
+        return;
       }
-      unsure = unnamedKept > UNNAMED_KEPT_MAX || cves.some((cve) => !kept.has(cve) && leftOut.has(cve));
+      keptIds += names.filter((name) => name !== '').length;
+      unsure = keptIds > KEPT_IDS_MAX || cves.some((cve) => !kept.has(cve) && leftOut.has(cve));
       for (const cve of cves) kept.add(cve);
       graph.push({ type: obj['type'] ?? '', name: str(obj, 'name'), externalIdentifier: ids.map((identifier) => ({ externalIdentifierType: 'cve', identifier })) });
     },
@@ -355,7 +353,7 @@ export function unmatchedView(statements: readonly VexStatement[]): { add(obj: J
   };
 }
 
-const UNNAMED_KEPT_MAX = 100_000;
+const KEPT_IDS_MAX = 100_000;
 
 class LazyBloom {
   static readonly BITS = 1 << 26;
