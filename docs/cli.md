@@ -244,7 +244,9 @@ The stream path has these limits:
 
 - It writes the same warnings for the products of `--vex` as the usual path, or in their place one warning line that says it did not check the products. It can write the line for a document where two vulnerabilities share a CVE identifier. It writes the line for a document with very many vulnerabilities that the statements name: when these and the vulnerabilities that share a CVE identifier with them hold more than 100,000 names and CVE identifiers in all. The page applies the statements in either case. To get the warnings, make the input smaller than 256 MiB, for example by removing its indentation, so that the usual path reads it. Otherwise, accept the line, which means only that the command did not check the products.
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
-- It checks `--config`, `--vex`, and the output path before it reads the input. When one of them is wrong and the input is wrong too, the stream path reports the other error, and the usual path reports the error in the input.
+- It checks `--icon`, `--config`, `--vex`, and the output path before it reads the input. When one of them is wrong and the input is wrong too, the stream path reports the other error, and the usual path reports the error in the input.
+- It writes its warnings after the page. When a check or the write fails, it writes no warning, and the usual path writes the warnings that it found before the failure.
+- A value nested more than 2,000 levels deep can give a different result on the two paths. The usual path refuses it as not JSON from about 3,000 levels. The stream path converts it up to about 4,000 levels.
 
 Errors in the input have the same message and exit code as on the usual path. A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no output file.
 
