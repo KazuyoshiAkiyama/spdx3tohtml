@@ -26,5 +26,7 @@ for (const name of names) {
 }
 globalThis.window = window;
 globalThis.document = document;
+// With no hook, the dev build of Vue keeps every app for devtools until a 3 s timer, which does not fire while node:test runs synchronous tests back to back.
+globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit() {} };
 
 register('./vue-loader.mjs', import.meta.url);
