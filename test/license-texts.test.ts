@@ -4,9 +4,9 @@ import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
 import { run } from '../src/cli/run.ts';
-import { graphOf, parseDocument } from '../src/model/document.ts';
+import { parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
-import { listedText, usedTexts } from '../src/model/license-texts.ts';
+import { listedText } from '../src/model/license-texts.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
 
@@ -55,17 +55,6 @@ describe('the text of a license', () => {
     assert.equal(found({ ...listed({ name: 'MIT' }), type: 'expandedlicensing_CustomLicense' }), undefined);
     assert.equal(found({ type: 'software_Package', spdxId: 'urn:q', name: 'MIT' }), undefined);
   });
-
-  it('is found for an element that only names the license, also when another element holds its own text', () => {
-    const doc = parseDocument(source(listed({ name: 'MIT', simplelicensing_licenseText: 'Our own copy' }), expression('MIT')));
-    assert.deepEqual(graphOf(doc).map((obj) => listedText(usedTexts(LIST, doc), obj)?.license).slice(-2), [undefined, 'MIT']);
-  });
-
-  it('is taken once for each license that the document uses', () => {
-    const used = usedTexts(LIST, parseDocument(source(expression('MIT'), listed({ name: 'mit' }), expression('ISC'), expression('MIT OR Zlib'))));
-    assert.deepEqual(used && [used.version, Object.keys(used.texts)], [LIST.version, ['ISC', 'MIT']]);
-    assert.equal(usedTexts(LIST, parseDocument(source(expression('MIT OR ISC')))), null);
-  });
 });
 
 describe('--license-texts', () => {
@@ -93,6 +82,12 @@ describe('--license-texts', () => {
     assert.equal(on.replace(/\n<script type="application\/json" id="license-texts">.*?<\/script>/s, ''), off);
   });
 
+  it('embeds each license once, also when an earlier element holds its own text, and none for a compound expression', async () => {
+    const { out } = await convert([], source(listed({ name: 'MIT', simplelicensing_licenseText: 'Our own copy' }), expression('MIT'), listed({ name: 'mit' }), expression('ISC'), expression('MIT OR Zlib')));
+    assert.deepEqual(embedded(out), { version: LIST.version, texts: { ISC: LIST.texts['ISC'], MIT } });
+    assert.equal(embedded((await convert([], source(expression('MIT OR ISC')))).out), null);
+  });
+
   it('changes nothing for a document without a listed license', async () => {
     const input = source(expression('LicenseRef-x'));
     assert.equal((await convert([], input)).out, (await convert(['--license-texts', 'off'], input)).out);
@@ -109,12 +104,12 @@ describe('the details of a license', () => {
     const root = document.createElement('div');
     owner.HTMLElement.prototype.focus = () => {};
     document.body.append(root);
-    const used = usedTexts(LIST, parseDocument(doc));
+    const used = { version: LIST.version, texts: { MIT } };
     mount({
       root,
       document: parseDocument(doc),
       parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(withTexts ? { licenseTexts: JSON.stringify(used) } : {}) },
-      ...(withTexts && used ? { licenseTexts: used } : {}),
+      ...(withTexts ? { licenseTexts: used } : {}),
       ...(edit ? { mode: 'edit' as const } : {}),
       lang: 'en',
       searchDelay: 0,

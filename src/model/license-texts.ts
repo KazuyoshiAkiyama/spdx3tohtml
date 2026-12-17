@@ -1,5 +1,4 @@
 import { isKindOf, primaryType } from './classify.ts';
-import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 
 export interface LicenseTexts {
@@ -39,20 +38,18 @@ export function listedText(list: LicenseTexts | null, obj: JsonObject): ListedTe
   return list && license !== undefined ? { license, version: list.version, text: list.texts[license] ?? '' } : null;
 }
 
-export function textCollector(list: LicenseTexts): { add(obj: JsonObject): void; texts(): LicenseTexts | null } {
-  const find = finderOf(list);
+export function textCollector(load: () => LicenseTexts): { add(obj: JsonObject): void; texts(): LicenseTexts | null } {
+  let list: LicenseTexts | undefined;
+  let find: ((obj: JsonObject) => string | undefined) | undefined;
   const used = new Set<string>();
   return {
     add(obj) {
+      if (candidateIds(obj).length === 0) return;
+      list ??= load();
+      find ??= finderOf(list);
       const license = find(obj);
       if (license !== undefined) used.add(license);
     },
-    texts: () => used.size === 0 ? null : { version: list.version, texts: Object.fromEntries([...used].sort().map((license) => [license, list.texts[license] ?? ''])) },
+    texts: () => list === undefined || used.size === 0 ? null : { version: list.version, texts: Object.fromEntries([...used].sort().map((license) => [license, list?.texts[license] ?? ''])) },
   };
-}
-
-export function usedTexts(list: LicenseTexts, doc: SpdxDocument): LicenseTexts | null {
-  const collector = textCollector(list);
-  for (const obj of graphOf(doc)) collector.add(obj);
-  return collector.texts();
 }

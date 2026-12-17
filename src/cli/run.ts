@@ -139,7 +139,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     read = await streamPage({
       source: parsed.input === null ? io.stdin : createReadStream(resolveInput(io.cwd, parsed.input), { highWaterMark: 1 << 20 }),
       page: { ...pageInput(parsed, assets, extras), ...(diff === null ? {} : { diff }) },
-      list: parsed.licenseTexts ? assets.licenseTexts() : null,
+      list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
       sink: output.sink,
     });

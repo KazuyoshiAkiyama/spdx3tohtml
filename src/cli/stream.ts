@@ -298,7 +298,7 @@ function renderAround(page: PageInput, licenseTexts: string | null): [string, st
   return [head, tail];
 }
 
-export async function streamPage(input: { source: ChunkSource; page: PageInput; list: LicenseTexts | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export async function streamPage(input: { source: ChunkSource; page: PageInput; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(input.source, facts));
@@ -360,10 +360,11 @@ export async function streamPage(input: { source: ChunkSource; page: PageInput; 
     }
     skeleton['@graph'] = graphMark;
     const [before] = splitSkeleton();
-    await put(sink, renderAround(page, null)[0]);
+    const [head, tail] = renderAround(page, null);
+    await put(sink, head);
     await pipeline(Readable.from(pieces(before)), createGzip({ level: 6, chunkSize: 1 << 18 }), new Base64(), sink, { end: false });
     const texts = collector?.texts() ?? null;
-    sink.end(renderAround(page, texts === null ? null : JSON.stringify(texts))[1]);
+    sink.end(texts === null ? tail : renderAround(page, JSON.stringify(texts))[1]);
     await finished(sink);
   } finally {
     await reader.close();
