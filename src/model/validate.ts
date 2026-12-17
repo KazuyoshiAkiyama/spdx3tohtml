@@ -19,41 +19,22 @@ export function validateDocument(doc: SpdxDocument): ValidationIssue[] {
   return drain(validating(doc, Infinity));
 }
 
-const UNEVALUATED_MEMBER = '#/then/properties/%40graph/items/unevaluatedProperties';
 const IN_GRAPH = /^\/@graph\/(\d+)/;
 
 // The schema checks each member by itself, so a part of @graph gives the errors of the whole at shifted indexes.
-// One thing crosses the members: the validator reads the unevaluated properties of a member that matches no class
-// against the last member before it that matched one. Each part therefore starts with that member, and the issues do not depend on `chunk`.
 export function* validating(doc: SpdxDocument, chunk: number): Generator<number, ValidationIssue[]> {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
   const graph = graphOf(doc);
   const inGraph: ErrorObject[] = [];
   const atRoot: ErrorObject[] = [];
-  let lastMatched: JsonObject[] = [];
   for (let from = 0; from === 0 || from < graph.length; from += chunk) {
     if (from > 0) yield from;
-    const part = [...lastMatched, ...graph.slice(from, from + chunk)];
-    const shift = from - lastMatched.length;
-    const unmatched = new Set<number>();
-    if (!validateSpdx({ ...doc.root, '@graph': part })) {
-      for (const error of validateSpdx.errors ?? []) {
-        const at = IN_GRAPH.exec(error.instancePath);
-        if (!at) {
-          atRoot.push(error);
-          continue;
-        }
-        if (Number(at[1]) < lastMatched.length) continue;
-        if (error.schemaPath !== UNEVALUATED_MEMBER) unmatched.add(Number(at[1]));
-        inGraph.push({ ...error, instancePath: `/@graph/${Number(at[1]) + shift}${error.instancePath.slice(at[0].length)}` });
-      }
-    }
-    for (let at = part.length - 1; at >= lastMatched.length; at -= 1) {
-      const member = part[at];
-      if (member === undefined || unmatched.has(at)) continue;
-      lastMatched = [member];
-      break;
+    if (validateSpdx({ ...doc.root, '@graph': graph.slice(from, from + chunk) })) continue;
+    for (const error of validateSpdx.errors ?? []) {
+      const at = IN_GRAPH.exec(error.instancePath);
+      if (at) inGraph.push({ ...error, instancePath: `/@graph/${Number(at[1]) + from}${error.instancePath.slice(at[0].length)}` });
+      else atRoot.push(error);
     }
   }
   const issues = focusIssues([...inGraph, ...atRoot].map(toIssue));

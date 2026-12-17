@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
-import { checkModelConformance } from '../../src/model/conformance.ts';
-import { validateDocument } from '../../src/model/validate.ts';
+import { checkModelConformance, drain } from '../../src/model/conformance.ts';
+import { validateDocument, validating } from '../../src/model/validate.ts';
 import { mount } from '../../src/app/mount.ts';
 import { embeddedJson, noticesJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
@@ -102,6 +102,13 @@ export function describeDocuments(samples: readonly Sample[]): void {
         });
 
         if (expected.exit !== 0) return;
+
+        it('gives the issues of the whole when it is validated in parts', (t) => {
+          if (!presentOrSkip(sample, t)) return;
+          const text = embedded(sample, index);
+          const whole = validateDocument(parseDocument(text));
+          for (const chunk of [1, 2, 64]) assert.deepEqual(drain(validating(parseDocument(text), chunk)), whole, `in parts of ${chunk}`);
+        });
 
         it('comes up in the table and in the graph without a console error or warning', (t) => {
           if (!presentOrSkip(sample, t)) return;
