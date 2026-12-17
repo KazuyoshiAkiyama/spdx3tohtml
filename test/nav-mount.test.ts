@@ -48,6 +48,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
   const root = document.createElement('div');
   document.body.append(root);
   const seen: GraphElements[] = [];
+  let shownPicks: number[] = [];
   let pick: (index: number | null, origin: GraphSelectOrigin) => void = () => undefined;
   const mounted = mount({
     root,
@@ -63,7 +64,9 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
         update(next) {
           seen.push(next);
         },
-        show() {},
+        show(indexes) {
+          shownPicks = [...indexes];
+        },
         setBoxSelect() {},
         destroy() {},
       };
@@ -104,6 +107,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     choose: (name: string): void => fire(rowWhere('name', name), 'click'),
     pick: (id: string | null, origin: GraphSelectOrigin): void => pick(id === null ? null : graphOf(mounted.getDocument()).findIndex((obj) => obj['spdxId'] === id), origin),
     drawn: (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort(),
+    picks: (): string[] => shownPicks.map((index) => String(graphOf(mounted.getDocument())[index]?.['spdxId'])),
     names: (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? ''),
     steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="trail-step"]')].map((step) => step.textContent),
     scope: (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
@@ -266,6 +270,19 @@ describe('Back and Forward between the screens', () => {
     page.click('button[data-role="undo"]');
     assert.equal(page.drawn().includes('bad-file'), false);
     assert.equal(page.screen().inspected, 'pkg-3');
+  });
+
+  it('adds no Undo step for a jump to an element that the Human view does not draw while an expansion exists', () => {
+    const page = open(largeGraph([{ ...rel('bad-rel', 'urn:pkg-9', 'contains', ['urn:nowhere']), name: 5 }]), '', { page: 'graph' });
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 91);
+    const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
+    assert.ok(issue);
+    page.fire(issue, 'click');
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.drawn().length, 71, 'the one Undo takes back the Expand');
   });
 
   it('makes an entry of a click on the canvas of the graph that clears the selection, and none of a pick of the box select', () => {
@@ -436,6 +453,156 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     assert.equal(second().getAttribute('aria-selected'), null);
     page.past.forward();
     assert.equal(second().getAttribute('aria-selected'), 'true');
+  });
+});
+
+describe('Back and Forward over Collapse in the graph', () => {
+  const title = (page: Page): string | null | undefined => page.root.querySelector('[data-role="popup-title"]')?.textContent;
+  const shown = (page: Page, label: string): boolean => page.drawn().includes(label);
+
+  it('leaves a collapse as it is over Back and Forward, and Undo still brings the expansion back', () => {
+    const page = open(largeGraph(), '', { page: 'graph' });
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-expand"]');
+    page.pick('urn:file-3-2', 'node');
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-collapse"]');
+    assert.equal(page.drawn().length, 71);
+    page.pick('urn:pkg-5', 'node');
+
+    page.past.back();
+    assert.equal(page.drawn().length, 71, 'Back does not undo the collapse');
+    assert.equal(title(page), 'pkg-3');
+    page.past.back();
+    assert.equal(shown(page, 'file-3-2'), true, 'Back to a node that the collapse hid shows it again');
+    assert.equal(page.drawn().length, 72);
+    page.past.forward();
+    page.past.forward();
+    assert.equal(title(page), 'pkg-5');
+
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(shown(page, 'file-3-5'), true, 'Undo brings back the collapsed expansion');
+  });
+
+  it('collapses a node that Back visited while an expansion showed it, and takes the hidden nodes out of the box selection', () => {
+    const page = open(largeGraph(), '', { page: 'graph' });
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 91);
+    page.pick('urn:file-3-2', 'node');
+    page.pick('urn:pkg-5', 'node');
+    page.past.back();
+    assert.equal(title(page), 'file-3-2');
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-collapse"]');
+    assert.equal(page.drawn().length, 71);
+    assert.equal(shown(page, 'file-3-2'), false);
+
+    page.click('button[data-role="popup-expand"]');
+    const box = page.find<HTMLInputElement>('input[data-role="box-select"]');
+    box.checked = true;
+    page.fire(box, 'change');
+    page.pick('urn:file-3-2', 'node');
+    page.pick('urn:pkg-3', 'node');
+    page.pick('urn:pkg-3', 'node');
+    assert.deepEqual(page.picks(), ['urn:pkg-3', 'urn:file-3-2']);
+    page.click('button[data-role="popup-collapse"]');
+    assert.deepEqual(page.picks(), ['urn:pkg-3']);
+  });
+
+  it('collapses a node that a table row pinned and Expand opened, also over a node below it that Back visited', () => {
+    const below = ['sub-0', 'sub-1'].flatMap((name) => [{ type: 'software_File', spdxId: `urn:${name}`, name }, rel(`urn:has-${name}`, 'urn:file-3-4', 'contains', [`urn:${name}`])]);
+    const page = open(largeGraph(below));
+    page.tab('files');
+    page.search('file-3-4');
+    page.choose('file-3-4');
+    page.search('');
+    page.click('button[data-role="page-graph"]');
+    page.pick('urn:file-3-4', 'node');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(shown(page, 'sub-0'), true);
+    page.pick('urn:sub-0', 'node');
+    page.pick('urn:pkg-5', 'node');
+    page.past.back();
+    assert.equal(title(page), 'sub-0');
+    page.pick('urn:file-3-4', 'node');
+    page.click('button[data-role="popup-collapse"]');
+    assert.equal(shown(page, 'sub-0'), false);
+    assert.equal(shown(page, 'file-3-4'), true);
+  });
+
+  it('offers Collapse after an expand, which hides what the expand by any or one relationship showed and keeps a pinned node and the expansion of another node, in English and Japanese, with Undo and Redo', () => {
+    const page = open(largeGraph());
+    page.tab('files');
+    page.search('file-3-4');
+    page.choose('file-3-4');
+    page.search('');
+    page.click('button[data-role="page-graph"]');
+    assert.equal(page.drawn().length, 72);
+    page.pick('urn:pkg-3', 'node');
+    assert.equal(page.root.querySelector('[data-role="popup-collapse"]'), null);
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 91);
+    const collapse = page.find('button[data-role="popup-collapse"]');
+    assert.equal(collapse.getAttribute('aria-label'), 'Collapse this node');
+    assert.equal(collapse.getAttribute('title'), 'Collapse this node: hide the nodes that Expand showed from it');
+    assert.ok(collapse.querySelector('svg'));
+    assert.equal(collapse.textContent, '');
+
+    page.pick('urn:pkg-5', 'node');
+    const by = page.find<HTMLSelectElement>('select[data-role="popup-expand-type"]');
+    by.querySelectorAll('option')[2]?.setAttribute('selected', '');
+    page.fire(by, 'change');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 96);
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 111);
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-collapse"]');
+    assert.equal(page.drawn().length, 92);
+    assert.equal(shown(page, 'file-3-4'), true, 'a pinned node stays');
+    assert.equal(shown(page, 'file-3-5'), false);
+    assert.equal(shown(page, 'file-5-0'), true, 'the expansion of another node stays');
+    assert.equal(page.root.querySelector('[data-role="popup-collapse"]'), null);
+    assert.equal(page.find('button[data-role="popup-expand"]').textContent, 'Expand +19');
+
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.drawn().length, 111);
+    page.find('#inspector button[data-role="inspector-collapse"]');
+    page.click('button[data-role="redo"]');
+    assert.equal(page.drawn().length, 92);
+    page.pick('urn:pkg-5', 'node');
+    page.click('#inspector button[data-role="inspector-collapse"]');
+    assert.equal(page.drawn().length, 72, 'Collapse takes back the expansion by one relationship and the one by any');
+
+    page.click('button[data-role="mode-view"]');
+    page.click('button[data-lang="ja"]');
+    page.click('button[data-role="popup-expand"]');
+    const japanese = page.find('button[data-role="popup-collapse"]');
+    assert.equal(japanese.getAttribute('aria-label'), 'このノードを折りたたむ');
+    assert.equal(japanese.getAttribute('title'), 'このノードを折りたたむ: このノードの展開で表示したノードを隠す');
+  });
+
+  it('offers no Collapse where the scene does not draw the expansion: on the graph canvas and under a type filter', () => {
+    const page = open(largeGraph(), '', { page: 'graph' });
+    const offered = (): boolean => page.root.querySelector('[data-role="popup-collapse"]') !== null;
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(offered(), true);
+    page.click('button[data-role="view-graph"]');
+    assert.equal(title(page), 'pkg-3');
+    assert.equal(offered(), false);
+    page.click('button[data-role="view-human"]');
+    assert.equal(offered(), true);
+    const type = page.find<HTMLSelectElement>('select[data-role="type-filter"]');
+    const packages = [...type.options].find((item) => item.value === 'software_Package');
+    assert.ok(packages);
+    packages.selected = true;
+    page.fire(type, 'change');
+    assert.equal(title(page), 'pkg-3');
+    assert.equal(offered(), false);
   });
 });
 

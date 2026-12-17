@@ -128,6 +128,10 @@ export function linkKey(id: string, link: ExpansionLink): string {
   return `${id}\u0000${link.direction}\u0000${link.type}`;
 }
 
+function nodeOfKey(key: string): string {
+  return key.split('\u0000', 1)[0] ?? key;
+}
+
 export interface Expansion {
   counts: ReadonlyMap<string, number>;
   pinned: ReadonlySet<string>;
@@ -140,6 +144,10 @@ export function expandMore(expansion: Expansion, id: string, link?: ExpansionLin
   const key = link ? linkKey(id, link) : id;
   counts.set(key, (counts.get(key) ?? 0) + EXPANSION_CAP);
   return { counts, pinned: expansion.pinned };
+}
+
+export function collapseAt(expansion: Expansion, id: string): Expansion {
+  return { counts: new Map([...expansion.counts].filter(([key]) => nodeOfKey(key) !== id)), pinned: expansion.pinned };
 }
 
 export interface DepthReduction {
@@ -161,6 +169,7 @@ export function limitDepth(
   const order = elements.nodes.map((node) => node.data.id).sort((left, right) => depthOfNode(left) - depthOfNode(right));
   const carrier = new Map<string, string>();
   const revealed = new Set<string>();
+  const expanded = new Set<string>();
   const ghosts = new Set<string>();
   const taken = new Map<string, number>();
   const collapsed = new Map<string, number>();
@@ -186,7 +195,10 @@ export function limitDepth(
     const quota = above !== parent || ghosts.has(parent) ? undefined : [parent, ...own.map((link) => linkKey(parent, link))]
       .find((key) => (taken.get(key) ?? 0) < (expansion.counts.get(key) ?? 0));
     if (expansion.pinned.has(id) || quota !== undefined) {
-      if (quota !== undefined) taken.set(quota, (taken.get(quota) ?? 0) + 1);
+      if (quota !== undefined) {
+        taken.set(quota, (taken.get(quota) ?? 0) + 1);
+        expanded.add(parent);
+      }
       carrier.set(id, id);
       revealed.add(id);
       continue;
@@ -220,18 +232,33 @@ export function limitDepth(
     const badge = badges.get(id);
     if (ghosts.has(id)) return [{ data: { ...node.data, zone: 'ghost' as const, ...(badge === undefined ? {} : { badge }) } }];
     const more = collapsed.get(id);
-    if (badge === undefined && more === undefined && !revealed.has(id)) return [node];
+    if (badge === undefined && more === undefined && !revealed.has(id) && !expanded.has(id)) return [node];
     return [{
       data: {
         ...node.data,
         ...(badge === undefined ? {} : { badge }),
         ...(more === undefined ? {} : { collapsed: more, collapsedBy: byCount(collapsedBy.get(id)) }),
+        ...(expanded.has(id) ? { expanded: true } : {}),
         ...(revealed.has(id) ? { zone: 'revealed' as const } : {}),
       },
     }];
   });
   const edges = elements.edges.filter((edge) => drawn.has(edge.data.source) && drawn.has(edge.data.target));
   return { elements: { nodes, edges }, badges, hidden: elements.nodes.length - nodes.length, ghosts: ghosts.size };
+}
+
+let lastWalk: { elements: GraphElements; info: DepthInfo; limit: number; counts: Expansion['counts']; expandedPins: string; drawn: ReadonlySet<string> } | undefined;
+
+export function drawnAt(elements: GraphElements, info: DepthInfo, limit: number, expansion: Expansion): (id: string) => boolean {
+  const pinned = (id: string): boolean => info.depth.has(id) && expansion.pinned.has(id);
+  if (expansion.counts.size === 0) return (id) => (info.depth.get(id) ?? Infinity) <= limit || pinned(id);
+  const expandedPins = [...new Set([...expansion.counts.keys()].map(nodeOfKey))].filter(pinned).join('\n');
+  if (lastWalk?.elements !== elements || lastWalk.info !== info || lastWalk.limit !== limit || lastWalk.counts !== expansion.counts || lastWalk.expandedPins !== expandedPins) {
+    const walk = limitDepth(elements, info, limit, { counts: expansion.counts, pinned: new Set(expandedPins === '' ? [] : expandedPins.split('\n')) });
+    lastWalk = { elements, info, limit, counts: expansion.counts, expandedPins, drawn: new Set(walk.elements.nodes.map((node) => node.data.id)) };
+  }
+  const { drawn } = lastWalk;
+  return (id) => drawn.has(id) || pinned(id);
 }
 
 function byCount(tally: ReadonlyMap<string, CollapsedLink> | undefined): CollapsedLink[] {

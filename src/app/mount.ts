@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { assignRelationships, changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, refIds, serializeDocument, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, depthOf, expandMore, EXPANSION_CAP, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type CollapsedLink, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
+import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { isKindOf, isShownOnly, isShownOnlyClass } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
@@ -30,6 +30,8 @@ import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
+import { button, el } from './dom.ts';
+import { collapseControl, collapsedKey, expandControls, NOTHING_COLLAPSED, type Collapsed } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -749,14 +751,12 @@ export function mount(options: MountOptions): Mounted {
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
-    const pinned = new Set(state.expansion.pinned);
-    const shown = (id: string): boolean => pinned.has(id) || (info.depth.get(id) ?? 0) <= limit;
-    const links = info.depth.has(`n${index}`) ? [] : wholeElements('human').edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
+    const whole = wholeElements('human');
+    const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
+    const shown = drawnAt(whole, info, limit, state.expansion);
     const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];
-    const missing = ends.flatMap((id) => [id, ...ancestorsOf(info, id)]).filter((id) => !shown(id));
-    if (missing.length === 0) return;
-    for (const id of missing) pinned.add(id);
-    state.expansion = { counts: state.expansion.counts, pinned };
+    const missing = ends.flatMap((id) => [id, ...ancestorsOf(info, id)]).filter((id) => info.depth.has(id) && !shown(id));
+    if (missing.length > 0) state.expansion = { counts: state.expansion.counts, pinned: new Set([...state.expansion.pinned, ...missing]) };
   }
 
   function noteDirty(): void {
@@ -1541,7 +1541,7 @@ export function mount(options: MountOptions): Mounted {
     drawGraph(api.graphHost, scene, layoutName);
     graph?.setDepthFade?.(center === null ? fadeNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
-    const collapsed: Collapsed = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [] };
+    const collapsed: Collapsed = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...collapsedKey(collapsed), mode: screen.mode.kind };
     if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, collapsed, current, {
       close() {
@@ -1556,6 +1556,7 @@ export function mount(options: MountOptions): Mounted {
         table: user(showInTable),
       } : {}),
       expand,
+      collapse,
       ...(screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
@@ -1577,6 +1578,14 @@ export function mount(options: MountOptions): Mounted {
   function expand(index: number, link: ExpansionLink | null): void {
     record();
     state.expansion = expandMore(state.expansion, `n${index}`, link ?? undefined);
+    render();
+  }
+
+  function collapse(index: number): void {
+    record();
+    state.expansion = collapseAt(state.expansion, `n${index}`);
+    const drawn = new Set(clearElements().nodes.map((node) => node.data.index));
+    state.picked = state.picked.filter((picked) => drawn.has(picked));
     render();
   }
 
@@ -1651,12 +1660,13 @@ export function mount(options: MountOptions): Mounted {
             if (screen.page.kind !== 'graph') goPage('graph');
           }),
           expand,
+          collapse,
         },
       } : {}),
       select: user((index: number) => select(index)),
     });
     inspectorKey = inspectorPane;
-    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, badge: 0, links: '', mode: 'view' };
+    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, ...collapsedKey(NOTHING_COLLAPSED), mode: 'view' };
     if (validation?.root !== state.doc.root) validate();
     if (validation && (!samePane(validationKey, validationPane) || validationShown !== validation)) {
       renderValidation(shell.validation, validation, current, user(jumpTo));
@@ -2041,6 +2051,7 @@ interface InspectorHandlers {
   graph?: {
     drill(): void;
     expand(index: number, link: ExpansionLink | null): void;
+    collapse(index: number): void;
   };
   select(index: number): void;
 }
@@ -2357,6 +2368,7 @@ interface PaneKey {
   externalId: string | null;
   badge: number;
   links: string;
+  expanded: boolean;
   mode: Screen['mode']['kind'];
 }
 
@@ -2369,6 +2381,7 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
     && left.externalId === right.externalId
     && left.links === right.links
     && left.badge === right.badge
+    && left.expanded === right.expanded
     && left.mode === right.mode;
 }
 
@@ -2382,18 +2395,8 @@ interface PopupHandlers {
   drill(index: number): void;
   table?(): void;
   expand(index: number, link: ExpansionLink | null): void;
+  collapse(index: number): void;
   edit?(): void;
-}
-
-interface Collapsed {
-  count: number;
-  links: readonly CollapsedLink[];
-}
-
-const NOTHING_COLLAPSED: Collapsed = { count: 0, links: [] };
-
-function collapsedKey(collapsed: Collapsed): Pick<PaneKey, 'badge' | 'links'> {
-  return { badge: collapsed.count, links: collapsed.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
 }
 
 function renderPopup(
@@ -2475,7 +2478,7 @@ function popupActions(
   collapsed: Collapsed,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
-  if (index !== null) actions.append(...expandControls(owner, lang, 'popup-expand', collapsed, (link) => handlers.expand(index, link)));
+  if (index !== null) actions.append(...expandControls(owner, lang, 'popup-expand', collapsed, (link) => handlers.expand(index, link)), ...collapseControl(owner, lang, 'popup-collapse', collapsed, () => handlers.collapse(index)));
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
@@ -2501,40 +2504,6 @@ function popupActions(
   close.addEventListener('click', () => handlers.close());
   actions.append(close);
   return actions;
-}
-
-function expandControls(
-  owner: Document,
-  lang: Lang,
-  role: 'popup-expand' | 'inspector-expand',
-  collapsed: Collapsed,
-  onExpand: (link: ExpansionLink | null) => void,
-): HTMLElement[] {
-  if (collapsed.count === 0) return [];
-  const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_CAP, count) });
-  const expand = button(owner, step(collapsed.count), 'primary');
-  expand.dataset['role'] = role;
-  let link: CollapsedLink | null = null;
-  expand.addEventListener('click', () => onExpand(link === null ? null : { type: link.type, direction: link.direction }));
-  if (collapsed.links.length <= 1) return [expand];
-  const choice = el(owner, 'select', { className: 'popup-expand-type' });
-  choice.dataset['role'] = `${role}-type`;
-  choice.setAttribute('aria-label', text(lang, 'expandBy'));
-  const any = el(owner, 'option', { text: text(lang, 'expandAny', { count: collapsed.count }) });
-  any.value = '';
-  choice.append(any);
-  collapsed.links.forEach((entry, place) => {
-    const option = el(owner, 'option', { text: text(lang, entry.direction === 'out' ? 'expandOut' : 'expandIn', { type: entry.type, count: entry.count }) });
-    option.value = String(place);
-    option.dataset['type'] = entry.type;
-    option.dataset['direction'] = entry.direction;
-    choice.append(option);
-  });
-  choice.addEventListener('change', () => {
-    link = choice.value === '' ? null : collapsed.links[Number(choice.value)] ?? null;
-    expand.textContent = step(link?.count ?? collapsed.count);
-  });
-  return [expand, choice];
 }
 
 function renderInspector(
@@ -2598,7 +2567,7 @@ function renderInspector(
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => onGraph.drill());
     const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => onGraph.expand(index, link)), drill);
+    actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => onGraph.expand(index, link)), ...collapseControl(owner, lang, 'inspector-collapse', collapsed, () => onGraph.collapse(index)), drill);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {
@@ -3374,23 +3343,6 @@ function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefine
   return [...select.options].find((option) => option.selected);
 }
 
-function button(owner: Document, label: string, className = ''): HTMLButtonElement {
-  const node = el(owner, 'button', { text: label, className });
-  node.type = 'button';
-  return node;
-}
-
 function clear(node: Node): void {
   while (node.firstChild) node.removeChild(node.firstChild);
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  owner: Document,
-  tag: K,
-  props?: { text?: string; className?: string },
-): HTMLElementTagNameMap[K] {
-  const node = owner.createElement(tag);
-  if (props?.className) node.className = props.className;
-  if (props?.text !== undefined) node.textContent = props.text;
-  return node;
 }

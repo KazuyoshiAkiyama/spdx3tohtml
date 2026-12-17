@@ -42,6 +42,7 @@ export interface GraphNodeData {
   badge?: number;
   collapsed?: number;
   collapsedBy?: { type: string; direction: 'out' | 'in'; count: number }[];
+  expanded?: boolean;
   zone?: 'ghost' | 'revealed';
   side?: DetailSide;
   external?: string;

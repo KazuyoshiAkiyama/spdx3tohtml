@@ -23,6 +23,7 @@ export const ICON = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   paste: 'M9 3h6v3H9zM8 4.5H5V21h14V4.5h-3',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
 } as const;
 

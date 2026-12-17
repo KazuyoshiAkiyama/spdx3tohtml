@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
-import { ancestorsOf, depthFactor, depthOf, expandMore, EXPANSION_CAP, levelOpacity, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, splitDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts } from '../src/model/depth.ts';
+import { ancestorsOf, collapseAt, depthFactor, depthOf, expandMore, EXPANSION_CAP, levelOpacity, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, splitDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type Expansion } from '../src/model/depth.ts';
 import { graphElements, tierSize, typeLegend, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { depthSteps, depthValueText, placeOfValue, thumbPlace, valueAtPlace } from '../src/app/depth-control.ts';
 import { mount } from '../src/app/mount.ts';
 import { labelDepth } from '../src/app/paint.ts';
 import { noticesJson } from './fixture.ts';
+import { largeGraph } from './support/large-graph.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
   return { data: { id, key: id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, type: 'software_File', ...more } };
@@ -179,6 +180,18 @@ describe('depth limit', () => {
     assert.deepEqual(ids(limitDepth(mixed, levels, 1, expandMore(NO_EXPANSION, 'pkg')).elements), ids(mixed));
   });
 
+  it('tells apart a node whose name starts with the name of another', () => {
+    const prefix: GraphElements = {
+      nodes: [node('doc', 0, { order: 0, type: 'SpdxDocument' }), node('n1', 1), node('n12', 2), node('c1', 3), node('c12', 4)],
+      edges: [edge('doc', 'n1'), edge('doc', 'n12'), edge('n1', 'c1'), edge('n12', 'c12')],
+    };
+    const other = expandMore(NO_EXPANSION, 'n12', { type: 'contains', direction: 'out' });
+    const drawn = (expansion: Expansion): string[] => limitDepth(prefix, depthOf(prefix), 1, expansion).elements.nodes.map((entry) => entry.data.id);
+    assert.deepEqual(drawn(other), ['doc', 'n1', 'n12', 'c12']);
+    assert.deepEqual(drawn(collapseAt(other, 'n1')), ['doc', 'n1', 'n12', 'c12']);
+    assert.deepEqual(drawn(collapseAt(other, 'n12')), ['doc', 'n1', 'n12']);
+  });
+
   it('counts each legend type in the scene and in the whole view', () => {
     const cut = limitDepth(tree, info, 1).elements;
     assert.deepEqual(typeLegend(cut, tree).map((entry) => [entry.type, entry.count, entry.total]), [['software_Package', 2, 2], ['SpdxDocument', 1, 1]]);
@@ -309,19 +322,7 @@ describe('depth control', () => {
   });
 
   it('opens a large document reduced, follows the control, expands a node, and reveals a table row', async () => {
-    const graph: Record<string, unknown>[] = [
-      { type: 'SpdxDocument', spdxId: 'doc', name: 'doc', rootElement: ['pkg-0'] },
-    ];
-    for (let pkg = 0; pkg < 50; pkg += 1) {
-      graph.push({ type: 'software_Package', spdxId: `pkg-${pkg}`, name: `pkg-${pkg}` });
-      if (pkg > 0) graph.push({ type: 'Relationship', spdxId: `dep-${pkg}`, relationshipType: 'dependsOn', from: 'pkg-0', to: [`pkg-${pkg}`] });
-      for (let file = 0; file < 20; file += 1) {
-        graph.push({ type: 'software_File', spdxId: `file-${pkg}-${file}`, name: `file-${pkg}-${file}` });
-        graph.push({ type: 'Relationship', spdxId: `rel-${pkg}-${file}`, relationshipType: 'contains', from: `pkg-${pkg}`, to: [`file-${pkg}-${file}`] });
-        if (pkg === 5 && file < 5) graph.push({ type: 'Relationship', spdxId: `gen-${file}`, relationshipType: 'generates', from: 'pkg-5', to: [`file-5-${file}`] });
-      }
-    }
-    const source = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
+    const source = parseDocument(largeGraph());
     assert.equal(graphElements(source, { query: '', type: '' }).nodes.length, 1051);
     const document = globalThis.document;
     document.body.replaceChildren();
