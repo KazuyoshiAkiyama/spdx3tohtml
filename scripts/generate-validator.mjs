@@ -10,8 +10,26 @@ const ajv = new Ajv2020({ allErrors: true, strict: false, code: { source: true, 
 const validate = ajv.compile(schemaJson);
 // Ajv copies the errors so far with concat after each failed branch, and AnyClass tries 78 branches for each member: append in place instead.
 const CONCAT = /vErrors = vErrors === null \? (validate\d+)\.errors : vErrors\.concat\(\1\.errors\);/g;
-const code = dispatchAnyClass(standaloneCode(ajv, validate).replace(CONCAT, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}'));
+const code = dispatchAnyClass(copyEvaluatedProps(standaloneCode(ajv, validate).replace(CONCAT, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}')));
 writeFileSync(new URL('../src/model/validate-spdx.generated.js', import.meta.url), code);
+
+// After a call, Ajv adds the caller's properties to the object of properties that the callee evaluated. A callee with
+// fixed properties returns the same object on every call, so one call hid unevaluated properties from every later call.
+function copyEvaluatedProps(source) {
+  const READ = /= ((?:validate\d+|wrapper\d+\.validate)\.evaluated\.props);/g;
+  const unknown = [...source.matchAll(/\.evaluated\b/g)].map(({ index }) => index).filter((at) => !isKnownUse(source, at));
+  if (unknown.length > 0) throw new Error(`found ${unknown.length} uses of .evaluated that are neither copied nor known, first at:\n${unknown.slice(0, 3).map((at) => source.slice(at - 60, at + 40)).join('\n')}`);
+  return `${source.replace(READ, '= evaluatedCopy($1);')}function evaluatedCopy(props){return props === undefined || props === true ? props : {...props};}`;
+}
+
+function isKnownUse(source, at) {
+  const [before, after] = [source.slice(Math.max(0, at - 60), at), source.slice(at, at + 20)];
+  // `items` is a number or true, never a shared object.
+  if (after.startsWith('.evaluated = {') || after.startsWith('.evaluated.items;')) return true;
+  if (after.startsWith('.evaluated.props;')) return /= (?:validate\d+|wrapper\d+\.validate)$/.test(before);
+  const alias = /const evaluated\d+ = (validate\d+)$/.exec(before)?.[1];
+  return after.startsWith('.evaluated;') && alias !== undefined && source.startsWith(`function ${alias}(`, source.lastIndexOf('function ', at));
+}
 
 // AnyClass tries all 78 classes on each member of @graph, but each class is `if type is X then ... else fail`, so a member
 // can pass only the class its type names. Try that class first; when it fails, the full anyOf runs and gives the same errors.
@@ -30,7 +48,7 @@ function dispatchAnyClass(source) {
   if (start < 0 || branches.length !== classes.length) throw new Error(`found ${branches.length} AnyClass branches for ${classes.length} classes`);
   const fast = `const branch = data && typeof data == "object" && !Array.isArray(data) ? anyClass.get(data.type) : undefined;`
     + 'if(branch !== undefined && branch(data, {instancePath,parentData,parentDataProperty,rootData,dynamicAnchors})){'
-    + `${name}.errors = null;const props = branch.evaluated.props;${name}.evaluated.props = props === undefined || props === true ? props : {...props};${name}.evaluated.items = branch.evaluated.items;return true;}`;
+    + `${name}.errors = null;${name}.evaluated.props = branch.evaluated.props;${name}.evaluated.items = branch.evaluated.items;return true;}`;
   const table = `const anyClass = new Map([${classes.map((type, at) => `[${JSON.stringify(type)},${branches[at]}]`).join(',')}]);`;
   return `${source.replace(header, header + fast)}${table}`;
 }
