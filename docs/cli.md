@@ -18,7 +18,7 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory. `spdx3tohtml.html` for standard input. |
+| `-o, --output <path>` | Output path. `-` writes the HTML to standard output when the page is complete. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory. `spdx3tohtml.html` for standard input. |
 | `-t, --title <text>` | Title of the page, in the browser tab and in the header. | The name of the input file, without its `.json` or `.jsonld` suffix; `spdx3tohtml` for standard input |
 | `--lang <ja\|en>` | Language the page opens in. The page can switch later. | `en` |
 | `--icon <file>` | Favicon and header image: `.png`, `.svg`, `.jpg`, `.jpeg`, or `.ico`. The image is embedded in the HTML at its full size. | No icon |
@@ -80,7 +80,7 @@ A product that matches no package gets a row that is marked Unmatched. For each 
 Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package
 ```
 
-The lines follow the files in the order given, each file in the order of its statements, and each statement in the order of its products. The usual path and the stream path write the same lines in this order. Each line names the product as its statement wrote it. When two lines are the same, the command writes only the first.
+The lines follow the files in the order given, each file in the order of its statements, and each statement in the order of its products. Each line names the product as its statement wrote it. When two lines are the same, the command writes only the first.
 
 Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities tab. Within one vulnerability, it also named every spelling of one package URL by the first one, so `pkg:npm/foo@1` after `pkg:npm/Foo@1` got no line of its own. In the same way, it wrote one line for a package URL that cannot be decoded, such as `pkg:npm/f@1%x`, and a valid one that decodes to the same text, such as `pkg:npm/f@1%25x`. Now each spelling has its own line. The Vulnerabilities tab still joins the two spellings in one row.
 
@@ -207,9 +207,7 @@ The page needs a browser that has `DecompressionStream`: Chrome 80, Edge 80, Fir
 
 ## Convert a large input
 
-An input of 256 MiB (268,435,456 bytes) or more is written as a stream. The command chooses this path by the size of the input. There is no option. For standard input, the command reads 256 MiB first. If the input ends before that, the usual path runs. Otherwise the stream path reads the rest.
-
-The stream path reads the input in parts and packs the document while it goes, so no step holds the document or the page as one string. It writes the same page, byte for byte, as the usual path does. An input of 2.5 GB with 3.3 million elements (the AGL SBOM 31 times) took 27 s and about 300 MiB of memory from a file. From standard input the command holds the first 256 MiB before it starts to write, so the peak is about 700 MiB. The page was 284 MB.
+The command reads the input in parts and packs the document while it reads, so no step holds the document or the page as one string. A file and standard input take the same path, and there is no option. An input of 2.5 GB with 3.3 million elements (the AGL SBOM 31 times) took 27 s and about 300 MiB of memory from a file. The page was 284 MB.
 
 The browser still reads the document of the page as one string, with the same limit of 536,870,888 characters. In Chromium 160, the page of 461 MB of AGL input opens and shows the table in about 6 s. The page of 466 MB of AGL input has a document of 537,327,747 characters, so it does not open. In place of the page it shows this message, with the size of the document and the length at which the browser stopped:
 
@@ -217,51 +215,49 @@ The browser still reads the document of the page as one string, with the same li
 Cannot read the input: The document is too large to open. It has 537327747 characters, and this browser stopped after 536841050 characters
 ```
 
-The threshold of 256 MiB comes from these measurements. They were made on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0.
+These are the times and the peak memory of the command for some inputs. Each is the median of 8 runs, and of 2 runs for the input of 331 MB. They were measured on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0. The earlier version read an input under 256 MiB whole.
 
-- The usual path holds the indented form of the document as one string, and a string holds at most 536,870,888 characters. So the usual path converts an input while its size times the ratio of the indented form to the input stays under that limit. The ratio is at most 1.43 over 56 of the 57 documents of `fixtures/` that have a `@graph`, and at most 1.61 when they are minified. For the AGL SBOM it is 1.16. Deep nesting and short items raise the ratio, and it has no upper bound.
-- For AGL input, the usual path converted 461,396,801 bytes in 8.8 s with 4,414 MiB of memory. At 465,586,257 bytes the indented form passed the limit.
-- At 256 MiB the usual path holds a ratio of 2.0, which is 1.24 times the largest ratio seen. A margin of 1.2 over that ratio would allow 265 MiB, only 3.5% more.
-- The stream path writes the same page and is faster and needs less memory at each size measured. For 271 MB it took 3.1 s and 301 MiB, and the usual path took 5.0 s and 2,942 MiB. For 452 MB it took 5.2 s and 302 MiB, and the usual path took 8.4 s and 4,325 MiB.
-
-`rehash`, `--diff`, and `--serve` have no stream path, so they always take the usual path. They read an input of up to 536,870,888 bytes, which is the most that decodes to one string. The limit is the same for standard input, in place of 256 MiB, and for the older document of `--diff`.
-
-A larger input ends with exit code 2 and no output. The error names the command or option, the size, and the limit.
-
-These are the measurements for 452 MB of AGL input:
-
-| Command | Time | Memory |
+| Input | Earlier version | This version |
 | --- | --- | --- |
-| `rehash` | 9.2 s | 4,667 MiB |
-| `--diff` of the file with itself | 19.4 s | 5,644 MiB |
-| `--serve`, until it is ready | 8.1 s | 4,325 MiB |
+| `fixtures/agl-base-files.spdx.json`, 17 kB | 68 ms, 86 MiB | 74 ms, 88 MiB |
+| A generated document of 10,000 elements, 2.8 MB | 158 ms, 142 MiB | 180 ms, 143 MiB |
+| The AGL SBOM, 83 MB | 1.39 s, 822 MiB | 1.06 s, 288 MiB |
+| The AGL SBOM 4 times, 331 MB, from standard input | 3.7 s, 616 MiB | 3.5 s, 247 MiB |
 
-So these three commands need memory of about 10 times the input. When the heap limit of Node.js is lower than that, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. Version 0.10.0 and earlier, which have no stream path, behave the same way. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
+A small input takes up to about 20 ms more, because the command parses and indents each element of `@graph` on its own. A large input takes less time and much less memory.
 
-```sh
-NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
-```
-
-On the usual path, a document whose indented form passes 536,870,888 characters ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB, and the ratio of 1.16 predicts 463 MB. For `--diff`, the error starts with the name of the older document when that document is the one that is too large.
-
-The stream path has these limits:
+The conversion has these limits:
 
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
-- It checks `--icon`, `--config`, `--vex`, and the output path before it reads the input. When one of them is wrong and the input is wrong too, the stream path reports the other error, and the usual path reports the error in the input.
-- It writes its warnings after the page. When a check or the write fails, it writes no warning, and the usual path writes the warnings that it found before the failure.
-- A value nested more than 2,000 levels deep can give a different result on the two paths. From about 2,500 levels the usual path fails. It exits with code 2 and `The input is not JSON`, or with code 3 and `Maximum call stack size exceeded`. The stream path converts such a value up to about 4,000 levels.
+- It writes its warnings after the page. When a check or the write fails, it writes no warning.
+- It reads a value nested up to about 4,000 levels deep. A deeper value is an error with exit code 2 and `The input is not JSON`.
+- When more than one thing is wrong, it reports the first error that it meets. The order of the checks can change between versions.
 
-Errors in the input have the same message and exit code as on the usual path. A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no output file.
+A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
 
 The rename has these effects:
 
 - A symbolic link as the output path is followed, so the link stays and the file that it names is replaced.
 - The new file has the mode of the file that it replaces.
 - A hard link to the output file is broken. The other names keep the old content.
+- The folder of the output must be writable, also when the output file exists and is writable. Otherwise the command ends with exit code 3 before it converts, and the error is `Cannot create a temporary file next to <output>`. Version 0.10.0 wrote over such a file in place.
+- A file that a container mounts on its own, such as with `docker run -v "$PWD/out.html:/out.html"`, cannot be replaced, because Linux refuses a rename onto a mount point. The command ends with exit code 3 and `Cannot write the output`, and the file stays as it was. Mount the folder of the file instead.
 
-An output that is not a regular file, such as `/dev/null` or a named pipe, is written directly. A failure there leaves the part that was written. `-o -` writes to standard output while the command reads, so a failure there also leaves the part that was written, for example when the input turns out not to be JSON.
+When the output path is a folder, the command ends with exit code 3 and `Cannot write the output` before it converts.
+
+`-o -` and an output that is not a regular file, such as `/dev/null` or a named pipe, get the page only when it is complete. The command writes the page to a temporary file in the folder for temporary files, which `TMPDIR` sets, and copies it to the output after the conversion succeeds. So a failure writes nothing to the output, and the reader of a named pipe gets nothing until the conversion ends. The folder for temporary files needs room for the page. When that folder is missing or cannot be written, the command ends with exit code 3 before it converts, and the error is `Cannot create a temporary file in <folder>. Set TMPDIR to a folder that can be written`. When it fills up, the command ends with exit code 3 and `Cannot write the output`, and writes nothing to the output.
 
 A named pipe or a process substitution as the input file, such as `<(zcat big.json.gz)`, has no size. The command reads it like standard input.
+
+`rehash` and the older document of `--diff` are read whole. They can be up to 536,870,888 bytes, which is the most that decodes to one string, from a file and from standard input. A larger one ends with exit code 2 and no output. The error names the command or option, the size, and the limit. `--serve` and the input of `--diff` are converted like any other input.
+
+A whole read needs memory of about 10 times the input. For 452 MB of AGL input, `rehash` took 9.2 s and 4,667 MiB. When the heap limit of Node.js is lower than that, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
+
+```sh
+NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
+```
+
+A whole read also fails when the indented form of the document passes 536,870,888 characters. It ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB. For `--diff`, the error starts with the name of the older document. A value nested more than about 2,500 levels deep makes a whole read fail with exit code 2 and `The input is not JSON`, or with exit code 3 and `Maximum call stack size exceeded`.
 
 ## Recompute the package verification codes
 
@@ -291,5 +287,5 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | 0 | Success. |
 | 1 | The arguments are wrong. |
 | 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
-| 3 | Writing or serving failed. |
-| 134 | Node.js ran out of memory and aborted. `rehash`, `--diff`, and `--serve` need memory of about 10 times the input: see [Convert a large input](#convert-a-large-input). |
+| 3 | Writing or serving failed. For example, the output path is a folder, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
+| 134 | Node.js ran out of memory and aborted. `rehash` and the older document of `--diff` need memory of about 10 times their size: see [Convert a large input](#convert-a-large-input). |

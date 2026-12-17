@@ -32,7 +32,7 @@ cat input.spdx3.json | spdx3tohtml -o sbom.html
 
 | Option | What it does |
 | --- | --- |
-| `-o, --output <path>` | Output path. `-` writes to standard output. |
+| `-o, --output <path>` | Output path. `-` writes to standard output when the page is complete. |
 | `-t, --title <text>` | Title of the page. |
 | `--icon <file>` | Image for the favicon and the header. |
 | `--theme <name>` | Colors of the page. See [the themes](docs/themes.md). |

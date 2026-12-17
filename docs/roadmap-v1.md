@@ -11,7 +11,7 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
 | [0.10.0](#0100-exploration-of-large-documents) | Complete. The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, validation after the table is shown, and copy and paste. |
-| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
+| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of every input, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
@@ -486,7 +486,7 @@ Optimization and the fuzz-and-fix period come first, in either order. The compat
 
 **Status.** Released on 2026-12-17 with a part of the plan. The owner decided to release the work that was done by then. No part meets all of its exit criteria, and [open question 46](#open-questions) asks where the unfinished parts go. [CHANGELOG.md](../CHANGELOG.md) lists what 0.11.0 contains.
 
-0.11.0 also ships work that the plan did not name. An input of 256 MiB or more converts as a stream, and `rehash`, `--diff`, and `--serve` read an input of up to 536,870,888 bytes. The browser Back and Forward buttons move between screens. In Edit, you can add and delete rows and move a node of the graph. A handle extends a selected block of cells, and the row menu copies the block. The diff view writes changes as patch lines.
+0.11.0 also ships work that the plan did not name. Every conversion streams its input, and `rehash` and the older document of `--diff` read an input of up to 536,870,888 bytes. The browser Back and Forward buttons move between screens. In Edit, you can add and delete rows and move a node of the graph. A handle extends a selected block of cells, and the row menu copies the block. The diff view writes changes as patch lines.
 
 The strict root and the new order of the `--vex` warnings are breaking changes, and the changelog names both. The tests have a light and a heavy tier, and `npm run test:changed` selects tests through `test/manifest.json`.
 
