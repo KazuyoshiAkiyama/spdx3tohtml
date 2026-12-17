@@ -246,7 +246,7 @@ The stream path has these limits:
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
 - It checks `--icon`, `--config`, `--vex`, and the output path before it reads the input. When one of them is wrong and the input is wrong too, the stream path reports the other error, and the usual path reports the error in the input.
 - It writes its warnings after the page. When a check or the write fails, it writes no warning, and the usual path writes the warnings that it found before the failure.
-- A value nested more than 2,000 levels deep can give a different result on the two paths. The usual path refuses it as not JSON from about 3,000 levels. The stream path converts it up to about 4,000 levels.
+- A value nested more than 2,000 levels deep can give a different result on the two paths. From about 2,500 levels the usual path fails. It exits with code 2 and `The input is not JSON`, or with code 3 and `Maximum call stack size exceeded`. The stream path converts such a value up to about 4,000 levels.
 
 Errors in the input have the same message and exit code as on the usual path. A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no output file.
 
