@@ -74,11 +74,15 @@ An assessment of the document that has a `security_withdrawnTime` is withdrawn. 
 
 When claims about one pair differ, the last claim wins. The claims of the document come first, then the files in the order given, each in the order of its statements. The Conflict column of the row lists the claims that were overridden.
 
-A product that matches no package gets a row that is marked Unmatched, and one line on standard error for each product of each file:
+A product that matches no package gets a row that is marked Unmatched. For each statement that names such a product, the command also writes one line on standard error:
 
 ```text
 Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package
 ```
+
+The lines follow the files in the order given, each file in the order of its statements, and each statement in the order of its products. The usual path and the stream path write the same lines in this order. Each line names the product as its statement wrote it. When two lines are the same, the command writes only the first.
+
+Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities tab. Within one vulnerability, it also named every spelling of one package URL by the first one, so `pkg:npm/foo@1` after `pkg:npm/Foo@1` got no line of its own. In the same way, it wrote one line for a package URL that cannot be decoded, such as `pkg:npm/f@1%x`, and a valid one that decodes to the same text, such as `pkg:npm/f@1%25x`. Now each spelling has its own line. The Vulnerabilities tab still joins the two spellings in one row.
 
 The statements stay beside the document. They do not become elements, so Save JSON-LD writes the document as the command read it, and the page does not count as edited. Save HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
 
@@ -242,7 +246,6 @@ On the usual path, a document whose indented form passes 536,870,888 characters 
 
 The stream path has these limits:
 
-- It writes the same warnings for the products of `--vex` as the usual path, or in their place one warning line that says it did not check the products. It can write the line for a document where two vulnerabilities share a CVE identifier. It writes the line for a document with very many vulnerabilities that the statements name: when these and the vulnerabilities that share a CVE identifier with them hold more than 100,000 names and CVE identifiers in all. The page applies the statements in either case. To get the warnings, make the input smaller than 256 MiB, for example by removing its indentation, so that the usual path reads it. Otherwise, accept the line, which means only that the command did not check the products.
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
 - It checks `--icon`, `--config`, `--vex`, and the output path before it reads the input. When one of them is wrong and the input is wrong too, the stream path reports the other error, and the usual path reports the error in the input.
 - It writes its warnings after the page. When a check or the write fails, it writes no warning, and the usual path writes the warnings that it found before the failure.
