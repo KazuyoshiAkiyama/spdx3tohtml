@@ -242,7 +242,9 @@ On the usual path, a document whose indented form passes 536,870,888 characters 
 
 The stream path has these limits:
 
-- It accepts `--vex`, and the page applies the statements. It does not check which products match no package, because that needs the whole document. One warning line says so.
+- It writes the same warnings for the products of `--vex` as the usual path, except in two cases. In these cases it writes one warning line that says it did not check the products. The page applies the statements in every case.
+  - A vulnerability that no statement names comes before a vulnerability that a statement names, and the two have a CVE identifier in common. The usual path then shows the findings of both at the place of the first one, and the stream path does not hold the first one.
+  - More than 100,000 vulnerabilities that no statement names have a CVE identifier in common with the vulnerabilities that the statements name.
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
 
 Errors in the input have the same message and exit code as on the usual path. A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no output file.

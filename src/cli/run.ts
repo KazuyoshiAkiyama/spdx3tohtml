@@ -311,16 +311,17 @@ async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: 
   } catch {
     return fail(io, 3, 'Cannot write the output');
   }
-  let facts;
+  let read;
   try {
-    facts = await streamPage({ source: input.source, page: pageInput(parsed, assets, extras), list: parsed.licenseTexts ? assets.licenseTexts() : null, sink: output.sink });
+    read = await streamPage({ source: input.source, page: pageInput(parsed, assets, extras), list: parsed.licenseTexts ? assets.licenseTexts() : null, vex, sink: output.sink });
     await output.commit();
   } catch (error) {
     await output.abort();
     return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
   }
-  warnInput(io, facts, 'the page', '');
-  if (vex.length > 0) io.stderr.write('Warning: the products of --vex are not checked against the packages, because the input is read as a stream\n');
+  warnInput(io, read.facts, 'the page', '');
+  if (read.unmatched !== null) warnUnmatched(io, read.unmatched, vex);
+  else if (vex.length > 0) io.stderr.write('Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the order of the warnings depends on vulnerabilities that no statement names\n');
   return 0;
 }
 

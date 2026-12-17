@@ -319,3 +319,69 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   for (const held of byProduct.values()) held.sort((left, right) => severity(left) - severity(right));
   return { findings, badges, byProduct };
 }
+
+// The part of a document that decides which products of the statements match no package, for the stream path, which does
+// not hold the document. It keeps one package for each purl that a statement names, each vulnerability that a statement
+// names, and each vulnerability that carries the CVE identifier of a kept one. A vulnerability joins the findings of the
+// first one that carries one of its CVE identifiers. When that first one was left out, the order of the findings is not
+// known, and document() is null. A Bloom filter of the CVE identifiers left out finds that case, in constant memory.
+export function unmatchedView(statements: readonly VexStatement[]): { add(obj: JsonObject): void; document(): SpdxDocument | null } {
+  const purls = new Set(statements.flatMap(({ products }) => products.flatMap(({ purls: list }) => list.flatMap((purl) => purlKey(purl) ?? []))));
+  const named = new Set(statements.flatMap(({ vulnerability, aliases }) => [vulnerability, ...aliases]));
+  const kept = new Set<string>();
+  const graph: JsonObject[] = [];
+  const leftOut = new LazyBloom();
+  let linked = 0;
+  let unsure = false;
+  return {
+    add(obj) {
+      const type = primaryType(obj);
+      if (isKindOf(type, 'software_Package')) {
+        for (const purl of [str(obj, 'software_packageUrl'), ...identifiers(obj, 'packageUrl')]) {
+          if (purls.delete(purlKey(purl) ?? '')) graph.push({ type: obj['type'] ?? '', software_packageUrl: purl });
+        }
+      }
+      if (!isKindOf(type, 'security_Vulnerability') || unsure) return;
+      const ids = identifiers(obj, 'cve');
+      const names = [str(obj, 'name'), ...ids];
+      const cves = names.filter((name) => CVE.test(name));
+      if (!names.some((name) => named.has(name))) {
+        if (!cves.some((cve) => kept.has(cve))) {
+          for (const cve of cves) leftOut.add(cve);
+          return;
+        }
+        linked += 1;
+      }
+      unsure = linked > LINKED_MAX || cves.some((cve) => !kept.has(cve) && leftOut.has(cve));
+      for (const cve of cves) kept.add(cve);
+      graph.push({ type: obj['type'] ?? '', name: str(obj, 'name'), externalIdentifier: ids.map((identifier) => ({ externalIdentifierType: 'cve', identifier })) });
+    },
+    document: () => (unsure ? null : { root: { '@graph': graph } }),
+  };
+}
+
+// The most vulnerabilities that no statement names to keep for a CVE identifier in common. Past it, document() is null.
+const LINKED_MAX = 100_000;
+
+// 8 MiB, allocated on the first add. A false match is below 1 in 10,000 for a million CVE identifiers.
+class LazyBloom {
+  static readonly BITS = 1 << 26;
+  private bits: Uint32Array | null = null;
+  add(text: string): void {
+    this.bits ??= new Uint32Array(LazyBloom.BITS / 32);
+    for (const bit of LazyBloom.positions(text)) this.bits[bit >>> 5] = (this.bits[bit >>> 5] ?? 0) | (1 << (bit & 31));
+  }
+  has(text: string): boolean {
+    const { bits } = this;
+    return bits !== null && LazyBloom.positions(text).every((bit) => ((bits[bit >>> 5] ?? 0) & (1 << (bit & 31))) !== 0);
+  }
+  private static positions(text: string): number[] {
+    let first = 0x811c9dc5;
+    let second = 0x01000193;
+    for (let at = 0; at < text.length; at += 1) {
+      first = Math.imul(first ^ text.charCodeAt(at), 0x01000193);
+      second = Math.imul(second ^ text.charCodeAt(at), 0x5bd1e995);
+    }
+    return [0, 1, 2].map((round) => ((first + round * (second | 1)) >>> 0) % LazyBloom.BITS);
+  }
+}

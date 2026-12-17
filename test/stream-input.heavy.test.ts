@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -33,6 +33,7 @@ async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFr
 }
 
 const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Buffer.from(text) : text;
+const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the order of the warnings depends on vulnerabilities that no statement names\n';
 const oracle = (bytes: Buffer): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
@@ -62,15 +63,51 @@ describe('the stream path writes the page of the one-string path', () => {
         assert.equal(stream.code, current.code, label);
         if (current.code === 0) assert.equal(stream.out === current.out, true, `${label}: the page differs`);
         if (current.code === 0 && argv.length === 0) assert.equal(embeddedJson(stream.out) === oracle(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
-        if (name === '--vex' && current.code === 0) {
-          assert.match(stream.err, /the products of --vex are not checked/, label);
-          assert.equal(stream.err.replace(/^Warning: the products of --vex.*\n/m, ''), current.err.replace(/^Warning: .*matches no package\n/gm, ''), label);
-        } else {
-          assert.equal(stream.err, current.err, label);
-        }
+        assert.equal(stream.err, current.err, label);
       }
     });
   }
+
+  // Many vulnerabilities share a few CVE identifiers, so most documents join findings through a vulnerability that no
+  // statement names.
+  it('gives the --vex warnings of the usual path for random documents, or one line that says they were not checked', async (t) => {
+    let seed = 0;
+    const random = (): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
+    const names = ['CVE-2026-1000', 'CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-1003', 'CVE-2026-1004', 'GHSA-a', 'GHSA-b', 'OSV-c', ''];
+    const purls = ['pkg:npm/a@1', 'pkg:npm/b@2', 'pkg:npm/C@3', 'pkg:npm/c@3', 'pkg:pypi/d@4', 'pkg:npm/e', 'pkg:NPM/A@1', 'pkg:npm/zz@9', 'urn:no-purl'];
+    const tally = { same: 0, notChecked: 0 };
+    for (let run = 1; run <= 400; run += 1) {
+      seed = run * 7919;
+      const graph = Array.from({ length: 2 + Math.floor(random() * 12) }, (_, at) => random() < 0.4
+        ? { type: 'software_Package', spdxId: `urn:p${at}`, software_packageUrl: pick(purls) }
+        : { type: 'security_Vulnerability', spdxId: `urn:v${at}`, name: pick(names), externalIdentifier: Array.from({ length: Math.floor(random() * 3) }, () => ({ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: pick(names) || 'X-1' })) });
+      const statements = Array.from({ length: 1 + Math.floor(random() * 5) }, (_, at) => ({
+        vulnerability: { name: `${pick(names) || 'GHSA-a'}`, ...(random() < 0.4 ? { aliases: [pick(names) || 'OSV-c'] } : {}) },
+        products: [...new Set([pick(purls), pick(purls)])].map((id) => ({ '@id': id })),
+        status: 'under_investigation',
+        status_notes: String(at),
+      }));
+      const document = join(cwd, `random-${run}.json`);
+      const vex = join(cwd, `random-${run}.openvex.json`);
+      writeFileSync(document, JSON.stringify({ '@graph': graph }));
+      writeFileSync(vex, JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements }));
+      const current = await convert([document, '--vex', vex, '-o', '-']);
+      const stream = await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING });
+      assert.deepEqual([current.code, stream.code], [0, 0], `run ${run}: ${current.err}`);
+      assert.equal(stream.out === current.out, true, `run ${run}: the page differs`);
+      if (stream.err === NOT_CHECKED) tally.notChecked += 1;
+      else {
+        assert.equal(stream.err, current.err, `run ${run}`);
+        tally.same += 1;
+      }
+    }
+    t.diagnostic(JSON.stringify(tally));
+    assert.ok(tally.same > 300, JSON.stringify(tally));
+  });
 
   it('packs the document into the same gzip bytes as gzipSync does', async (t) => {
     const sample = SAMPLES.find((item) => item.file === 'fixtures/external/syft/ubuntu-24.04-linux-amd64.spdx3.jsonld');
