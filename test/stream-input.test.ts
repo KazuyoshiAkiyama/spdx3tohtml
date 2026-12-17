@@ -156,6 +156,8 @@ const ERRORS: Record<string, string> = {
   'a syntax error after a non-array @graph': '{"@graph":5,"x":[}',
   'a syntax error in an element after a non-object element': '{"@graph":[1,{"a":}]}',
   'a syntax error after a repeated root key': '{"a":1,"a":2,"@graph":[],"x":}',
+  'a value too deep for JavaScript in a repeated root key after @graph': `{"a":1,"@graph":[],"a":${'['.repeat(20000)}${']'.repeat(20000)}}`,
+  'a value too deep for JavaScript in a whole-number root key after @graph': `{"@graph":[],"5":${'['.repeat(20000)}${']'.repeat(20000)}}`,
 };
 
 describe('the stream path refuses what the one-string path refuses', () => {

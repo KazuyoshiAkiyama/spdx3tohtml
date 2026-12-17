@@ -102,7 +102,8 @@ export function rootKeyProblem(keys: readonly string[]): string | null {
 type Item =
   | { kind: 'entry'; key: string; value: Json }
   | { kind: 'graph' }
-  | { kind: 'element'; value: JsonObject };
+  | { kind: 'element'; value: JsonObject }
+  | { kind: 'end'; problem: string | null };
 
 async function* decodeChunks(source: AsyncIterable<Uint8Array>, facts: InputFacts): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
@@ -346,11 +347,9 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
     }
   }
   if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
-  const keyProblem = rootKeyProblem(keys);
-  if (keyProblem !== null) throw new StreamError(keyProblem);
   if (!seenGraph) problem ??= NOT_ARRAY;
-  if (problem !== null) throw new StreamError(problem);
   for (const count of inexactOfRootValue.values()) facts.inexactNumbers += count;
+  yield { kind: 'end', problem: rootKeyProblem(keys) ?? problem };
 }
 
 // The base64 of the bytes in pieces whose length is a multiple of 3, so the pieces join to the base64 of the whole.
@@ -399,6 +398,10 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
   };
   const keepEntry = (item: Item): void => {
     if (item.kind === 'entry') skeleton[item.key] = item.value;
+    if (item.kind !== 'end' || item.problem === null) return;
+    // The usual path finds a value too deep for JavaScript before any problem of the root.
+    splitSkeleton();
+    throw new StreamError(item.problem);
   };
 
   async function* pieces(before: string): AsyncGenerator<string> {
