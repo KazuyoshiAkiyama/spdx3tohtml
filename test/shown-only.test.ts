@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { cellEditor } from '../src/model/cell-edit.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
+import { createElement, EditError } from '../src/model/edit.ts';
 import { mount } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
 
@@ -116,15 +117,60 @@ describe('an element of the Security profile in Edit mode', () => {
     assert.equal(page.saved(), original);
   });
 
-  it('does not come from the element dialog', () => {
+  for (const type of SECURITY.filter((held) => held !== 'security_Vulnerability')) {
+    it(`does not come from the element dialog as ${type}`, () => {
+      const { root, saved } = open('software_Package');
+      const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
+      const field = dialog?.querySelector<HTMLInputElement>('input[list]');
+      assert.ok(dialog && field);
+      field.value = ` ${type} `;
+      dialog.querySelector<HTMLElement>('button[data-role="create-element"]')?.click();
+      assert.equal(saved(), before);
+      assert.match(dialog.querySelector('.warn')?.textContent ?? '', /Security profile/);
+    });
+  }
+
+  it('comes from the element dialog as a vulnerability, which is shown only from then on', () => {
+    const { root, saved, inspector, press } = open('software_Package');
+    const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
+    const [field, name] = dialog?.querySelectorAll<HTMLInputElement>('input') ?? [];
+    assert.ok(dialog && field && name);
+    field.value = 'security_Vulnerability';
+    name.value = 'CVE-2026-0001';
+    dialog.querySelector<HTMLElement>('button[data-role="create-element"]')?.click();
+    const made = graphOf(parseDocument(saved())).filter((obj) => obj['name'] === 'CVE-2026-0001');
+    assert.deepEqual(made.map((obj) => obj['type']), ['security_Vulnerability']);
+    assert.match(inspector.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
+    const after = saved();
+    press('Delete');
+    assert.equal(saved(), after);
+  });
+
+  it('does not come from the element dialog as a vulnerability with a blank name', () => {
     const { root, saved } = open('software_Package');
     const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
-    const type = dialog?.querySelector<HTMLInputElement>('input[list]');
-    assert.ok(dialog && type);
-    type.value = ' security_Vulnerability ';
+    const [field, name] = dialog?.querySelectorAll<HTMLInputElement>('input') ?? [];
+    assert.ok(dialog && field && name);
+    field.value = 'security_Vulnerability';
+    name.value = '  ';
     dialog.querySelector<HTMLElement>('button[data-role="create-element"]')?.click();
     assert.equal(saved(), before);
-    assert.match(dialog.querySelector('.warn')?.textContent ?? '', /Security profile/);
+    assert.equal(dialog.querySelector('.warn')?.textContent, 'name is empty');
+  });
+});
+
+describe('createElement on a class of the Security profile', () => {
+  const failure = (expected: string) => (caught: unknown): boolean => caught instanceof EditError && caught.failure === expected;
+
+  it('makes a security_Vulnerability with its name, and refuses one with no name', () => {
+    const made = graphOf(createElement(held, { type: ' security_Vulnerability ', name: ' CVE-2026-0001 ' })).at(-1);
+    assert.equal(made?.['type'], 'security_Vulnerability');
+    assert.equal(made?.['name'], 'CVE-2026-0001');
+    for (const name of [undefined, '', '  ']) assert.throws(() => createElement(held, { type: 'security_Vulnerability', ...(name === undefined ? {} : { name }) }), failure('empty-name'), String(name));
+  });
+
+  it('refuses every other class of the profile, even with a name', () => {
+    for (const type of SECURITY.filter((held) => held !== 'security_Vulnerability')) assert.throws(() => createElement(held, { type, name: 'x' }), failure('shown-only'), type);
   });
 });
 

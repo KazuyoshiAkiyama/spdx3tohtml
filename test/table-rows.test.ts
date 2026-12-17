@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { ADD_ROW, GRID_TABS, offersRows } from '../src/model/tables.ts';
+import { GRID_TABS } from '../src/model/tables.ts';
 import { noticesJson } from './fixture.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
@@ -201,36 +201,26 @@ describe('Add row of the row menu', () => {
     page.click('[data-role="row-menu"] button[data-role="menu-add-row"]');
     assert.equal(page.dialog('relationship-dialog').hasAttribute('open'), true);
   });
-
-  it('is not offered on the Vulnerabilities tab, whose elements are shown only', () => {
-    const source = JSON.stringify({ '@graph': [{ type: 'SpdxDocument', spdxId: 'urn:doc' }, { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-1' }] });
-    const page = open({ source });
-    page.tab('vulnerabilities');
-    const row = page.rows()[0];
-    assert.ok(row);
-    page.fire(row, 'contextmenu');
-    assert.deepEqual(page.items(), ['menu-details', 'menu-show-graph']);
-  });
 });
 
 describe('the Add row icon of the table', () => {
-  const ROW_TABS = GRID_TABS.filter((tab) => tab !== 'vulnerabilities');
   const button = (page: ReturnType<typeof open>): HTMLElement | null => page.root.querySelector<HTMLElement>('.table-status button[data-role="table-add"]');
   const search = (page: ReturnType<typeof open>, query: string): void => {
     const field = page.find<HTMLInputElement>('input[data-role="table-search"]');
     field.value = query;
     page.fire(field, 'input');
   };
+  const vulnerabilities = (page: ReturnType<typeof open>): string[] => page.rows().map((row) => row.querySelector('td[data-column="vulnerability"]')?.textContent ?? '');
 
   it('is on every tab of the table in Edit mode, when the tab has no row and when a search hides every row', () => {
     const empty = open({ source: EMPTY });
-    for (const tab of ROW_TABS) {
+    for (const tab of GRID_TABS) {
       empty.tab(tab);
       assert.deepEqual(empty.rows(), [], `${tab}: no row`);
       assert.ok(button(empty), `${tab}: no row`);
     }
     const filled = open({ source: EVERY_TAB });
-    for (const tab of ROW_TABS) {
+    for (const tab of GRID_TABS) {
       filled.tab(tab);
       assert.notEqual(filled.rows().length, 0, `${tab}: rows`);
       assert.ok(button(filled), `${tab}: rows`);
@@ -299,12 +289,52 @@ describe('the Add row icon of the table', () => {
     assert.equal(page.find('button[data-role="create-element"]').closest('dialog')?.hasAttribute('open'), true);
   });
 
+  it('adds a vulnerability on the Vulnerabilities tab: the row shows and is selected, and Undo takes it away', () => {
+    const page = open({ source: EMPTY });
+    page.tab('vulnerabilities');
+    assert.deepEqual(page.rows(), []);
+    const add = button(page);
+    assert.ok(add);
+    add.focus();
+    page.fire(add, 'click');
+    const dialog = page.find('button[data-role="create-element"]').closest('dialog');
+    assert.ok(dialog);
+    assert.equal(dialog.hasAttribute('open'), true);
+    const [type, name] = dialog.querySelectorAll('input');
+    assert.ok(type && name);
+    assert.equal(type.value, 'security_Vulnerability');
+    name.value = 'CVE-2026-0001';
+    page.click('button[data-role="create-element"]');
+    assert.equal(dialog.hasAttribute('open'), false);
+    assert.equal(page.find('button[data-tab="vulnerabilities"]').getAttribute('aria-selected'), 'true');
+    assert.deepEqual(vulnerabilities(page), ['CVE-2026-0001']);
+    assert.equal(page.rows()[0]?.getAttribute('aria-selected'), 'true');
+    assert.ok(page.active() === page.rows()[0], `the focus is on ${page.active()?.tagName}`);
+    page.undo();
+    assert.deepEqual(page.rows(), []);
+    assert.deepEqual(page.typed('security_Vulnerability'), []);
+  });
+
+  it('leaves no type behind when its dialog is cancelled, so Create Element of the menu starts empty', () => {
+    const page = open({ source: EMPTY });
+    page.tab('vulnerabilities');
+    page.click('.table-status button[data-role="table-add"]');
+    const dialog = page.find('button[data-role="create-element"]').closest('dialog');
+    const type = dialog?.querySelector('input');
+    assert.ok(dialog && type);
+    assert.equal(type.value, 'security_Vulnerability');
+    page.click('dialog[open] menu button:not([data-role="create-element"])');
+    assert.equal(dialog.hasAttribute('open'), false);
+    page.click('button[data-role="menu"]');
+    page.click('button[data-role="menu-open-element"]');
+    assert.equal(dialog.hasAttribute('open'), true);
+    assert.equal(type.value, '');
+  });
+
   it('is absent on Document, in View mode, on a page made with --edit off, and in a comparison', () => {
     const page = open({ source: EMPTY });
-    for (const tab of ['document', 'vulnerabilities']) {
-      page.tab(tab);
-      assert.equal(button(page), null, tab);
-    }
+    page.tab('document');
+    assert.equal(button(page), null);
     for (const options of [{ mode: 'view' as const }, { edit: false }]) {
       const other = open({ ...options, source: EMPTY });
       for (const tab of GRID_TABS) {
@@ -492,14 +522,13 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
 });
 
 describe('the tabs that take a row', () => {
-  it('are the tabs that ADD_ROW names, in the row menu', () => {
-    assert.deepEqual(Object.keys(ADD_ROW).sort(), GRID_TABS.filter((tab) => tab !== 'vulnerabilities').sort());
+  it('offer Add row on every tab of the table and Delete row on all but Vulnerabilities, in the row menu', () => {
     const page = open({ source: EVERY_TAB });
     for (const tab of GRID_TABS) {
       page.tab(tab);
       page.fire(page.rows()[0] as HTMLElement, 'contextmenu');
-      assert.equal(page.items().includes('menu-add-row'), offersRows(tab), `${tab}: Add row`);
-      assert.equal(page.items().includes('menu-delete-row'), offersRows(tab), `${tab}: Delete row`);
+      assert.equal(page.items().includes('menu-add-row'), true, `${tab}: Add row`);
+      assert.equal(page.items().includes('menu-delete-row'), tab !== 'vulnerabilities', `${tab}: Delete row`);
     }
   });
 });

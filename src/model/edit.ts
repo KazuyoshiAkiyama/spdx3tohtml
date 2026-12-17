@@ -1,15 +1,16 @@
 import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, refIds, withGraph, type SpdxDocument } from './document.ts';
 import { requiredSkeleton } from './catalog.ts';
-import { isKindOf, isShownOnly, primaryType } from './classify.ts';
+import { CREATABLE_SECURITY_CLASS, isKindOf, isShownOnly, isShownOnlyClass, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
 import { declareProfiles, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 
-export type EditFailure = 'shown-only' | 'empty-type' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
+export type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
 const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
   'shown-only': 'elements of the Security profile are shown only',
   'empty-type': 'type is empty',
+  'empty-name': 'name is empty',
   'empty-from': 'from is empty',
   'empty-to': 'to is empty',
   'empty-relationship-type': 'relationshipType is empty',
@@ -233,10 +234,12 @@ export function createElement(
 ): SpdxDocument {
   const type = input.type.trim();
   if (type === '') throw new EditError('empty-type');
+  if (isShownOnlyClass(type) && type !== CREATABLE_SECURITY_CLASS) throw new EditError('shown-only');
+  const name = input.name?.trim();
+  if (type === CREATABLE_SECURITY_CLASS && !name) throw new EditError('empty-name');
   const obj = bareObject();
   obj['type'] = type;
   obj['spdxId'] = newId();
-  const name = input.name?.trim();
   if (name) obj['name'] = name;
   const about = input.about === undefined ? undefined : graphOf(doc)[input.about];
   const aboutId = about && isRelatable(about) ? elementId(about) : undefined;

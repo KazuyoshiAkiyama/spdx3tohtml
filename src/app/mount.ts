@@ -19,7 +19,7 @@ import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import type { PatchLine } from '../model/diff.ts';
 import type { Clip } from '../model/tsv.ts';
-import { activeColumns, ADD_ROW, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, offersRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type RowTab, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, ADD_ROW, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type CellSource, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
@@ -1278,7 +1278,6 @@ export function mount(options: MountOptions): Mounted {
   };
 
   function createTyped(type: string, name: string | undefined): void {
-    if (isShownOnlyClass(type.trim())) throw new EditError('shown-only');
     const next = createElement(state.doc, { type, name });
     edited(next);
     dropTrail();
@@ -1309,7 +1308,7 @@ export function mount(options: MountOptions): Mounted {
     relationshipDialog?.dialog.showModal();
   }
 
-  function addForTab(tab: RowTab): void {
+  function addForTab(tab: GridTab): void {
     const add = ADD_ROW[tab];
     switch (add.kind) {
       case 'create':
@@ -1317,7 +1316,7 @@ export function mount(options: MountOptions): Mounted {
         createTyped(add.type, text(state.lang, 'newElementName', { type: add.type }));
         return;
       case 'element':
-        openElementDialog(add.type ?? '');
+        openElementDialog(add.type);
         return;
       case 'relationship':
         openRelationshipDialog();
@@ -3034,7 +3033,7 @@ function buildElementDialog(
   return {
     dialog,
     open(typeName?: string) {
-      if (typeName !== undefined) type.value = typeName;
+      type.value = typeName ?? '';
       showError(null);
       fillSuggestions(list, current());
       dialog.showModal();

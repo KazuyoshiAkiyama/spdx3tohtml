@@ -60,11 +60,11 @@ export const IN_SCOPE_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name
   return profile !== undefined && isMajor(profile);
 });
 
-const CREATABLE_CLASSES = IN_SCOPE_CLASSES.filter((name) => !isShownOnlyClass(name));
+const EDITABLE_CLASSES = IN_SCOPE_CLASSES.filter((name) => !isShownOnlyClass(name));
 
-export const RELATIONSHIP_CLASSES: readonly string[] = CREATABLE_CLASSES.filter((name) => isKindOf(name, 'Relationship'));
+export const RELATIONSHIP_CLASSES: readonly string[] = EDITABLE_CLASSES.filter((name) => isKindOf(name, 'Relationship'));
 
-export const PALETTE_CLASSES: readonly string[] = CREATABLE_CLASSES.filter((name) => !isKindOf(name, 'Relationship'));
+export const PALETTE_CLASSES: readonly string[] = EDITABLE_CLASSES.filter((name) => !isKindOf(name, 'Relationship'));
 
 export interface PaletteGroup {
   profile: MajorProfile;

@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersRows, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type RowTab, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Cell, type Column, type ColumnLevel, type CellSource, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet,  type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
 import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';
@@ -151,7 +151,7 @@ export interface TablePageHandlers {
   notify(message: string): void;
   paste(): Promise<string | null>;
   inspect(source: CellSource): void;
-  add(tab: RowTab): void;
+  add(tab: GridTab): void;
   rowsBehind(index: number): number;
   remove(index: number): void;
 }
@@ -355,10 +355,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const { showInGraph } = handlers;
     if (model.tab !== 'packages' && showInGraph) item('menu-show-graph', 'showInGraph', showInGraph);
     const { tab } = model;
-    if (offersRows(tab) && handlers.editing()) {
-      const rows = handlers.rowsBehind(index);
+    if (tab !== 'document' && handlers.editing()) {
       item('menu-add-row', 'addRow', () => handlers.add(tab), 'plus');
-      item('menu-delete-row', rows > 1 ? 'deleteRows' : 'deleteRow', handlers.remove, 'trash', { count: rows });
+      if (offersDelete(tab)) {
+        const rows = handlers.rowsBehind(index);
+        item('menu-delete-row', rows > 1 ? 'deleteRows' : 'deleteRow', handlers.remove, 'trash', { count: rows });
+      }
     }
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       const view = owner.defaultView;
@@ -714,7 +716,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     open.setAttribute('aria-haspopup', 'dialog');
     open.addEventListener('click', () => openPicker(tab, open));
     statusLead.append(open);
-    if (offersRows(tab) && handlers.editing() && next.diff === null) {
+    if (handlers.editing()) {
       const add = iconButton(owner, 'plus', text(next.lang, 'addRow'));
       add.classList.add('action');
       add.dataset['role'] = 'table-add';

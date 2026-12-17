@@ -166,7 +166,7 @@ describe('profileConformance on a creation', () => {
 
   it('takes the profile of a created element that the declaration lacks, in the spelling of the schema', () => {
     const doc = declared(['core', 'software']);
-    const next = createElement(doc, { type: 'security_Vulnerability' }, counter('urn:new'));
+    const next = createElement(doc, { type: 'security_Vulnerability', name: 'CVE-1' }, counter('urn:new'));
     assert.deepEqual(plain(find(next, 'urn:doc')['profileConformance']), ['core', 'software', 'security']);
     assert.deepEqual(Object.keys(find(next, 'urn:doc')), ['type', 'spdxId', 'creationInfo', 'profileConformance', 'rootElement']);
     const license = createElement(doc, { type: 'expandedlicensing_ListedLicense' }, counter('urn:new'));
@@ -204,7 +204,7 @@ describe('profileConformance on a creation', () => {
     assert.deepEqual(plain(find(next, 'urn:doc')['profileConformance']), ['core', 'software']);
     const core = createElement(declared(), { type: 'Person' }, counter('urn:new'));
     assert.equal(Object.hasOwn(find(core, 'urn:doc'), 'profileConformance'), false);
-    const bare = createElement(documentOf([A]), { type: 'security_Vulnerability' }, counter('urn:new'));
+    const bare = createElement(documentOf([A]), { type: 'security_Vulnerability', name: 'CVE-1' }, counter('urn:new'));
     assert.equal(serializeDocument(bare).includes('profileConformance'), false);
   });
 });

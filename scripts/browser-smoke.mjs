@@ -2646,7 +2646,7 @@ async function graphDrag(page, name, shotPrefix) {
 }
 
 const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
-const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'no add button on Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
+const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
   const asked = { accept: true, messages: [] };
@@ -2835,8 +2835,19 @@ async function tinyRows(page, name, shotPrefix) {
   ran.push('empty Other');
 
   await open('vulnerabilities');
-  if ((await button.count()) !== 0) fail('the empty Vulnerabilities tab offers an add button');
-  ran.push('no add button on Vulnerabilities');
+  await button.click();
+  await settle(page);
+  if ((await dialogs.count()) !== 1 || (await dialogs.locator('input').first().inputValue()) !== 'security_Vulnerability') fail('the add button of the empty Vulnerabilities tab did not open the dialog on security_Vulnerability');
+  else {
+    await dialogs.locator('input').nth(1).fill('CVE-2026-0001');
+    await page.click('[data-role="create-element"]');
+    await settle(page);
+    if ((await counts()).vulnerabilities !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]', { hasText: 'CVE-2026-0001' }).count()) !== 1) fail('the dialog of the empty Vulnerabilities tab did not make one selected row');
+    await page.click('[data-role="undo"]');
+    await settle(page);
+    if ((await counts()).vulnerabilities !== 0) fail(`Undo left ${(await counts()).vulnerabilities} rows in Vulnerabilities, not 0`);
+  }
+  ran.push('empty Vulnerabilities');
 
   await start('rows-fan', [pkg('a'), pkg('b'), pkg('c'), { type: 'Relationship', spdxId: 'urn:rows:r', from: 'urn:rows:a', relationshipType: 'contains', to: ['urn:rows:b', 'urn:rows:c'] }]);
   await page.fill('[data-role="table-search"]', 'zzzz');

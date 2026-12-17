@@ -123,6 +123,8 @@ export function isShownOnlyClass(name: string): boolean {
   return classAssignment(name)?.profile === 'security';
 }
 
+export const CREATABLE_SECURITY_CLASS = 'security_Vulnerability';
+
 export function isShownOnly(obj: JsonObject): boolean {
   return listedTypes(obj).some(isShownOnlyClass);
 }

@@ -1,5 +1,5 @@
 import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
-import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
+import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type Basis, type ChangeKind, type PatchLine } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
@@ -19,20 +19,19 @@ export type GridTab = Exclude<TabId, 'document'>;
 
 export const GRID_TABS: readonly GridTab[] = TAB_IDS.filter((id): id is GridTab => id !== 'document');
 
-export type RowTab = Exclude<GridTab, 'vulnerabilities'>;
-
 export type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
 
-export const ADD_ROW: Readonly<Record<RowTab, RowAdd>> = {
+export const ADD_ROW: Readonly<Record<GridTab, RowAdd>> = {
   packages: { kind: 'create', type: 'software_Package' },
+  vulnerabilities: { kind: 'element', type: CREATABLE_SECURITY_CLASS },
   files: { kind: 'create', type: 'software_File' },
   licenses: { kind: 'element', type: 'simplelicensing_LicenseExpression' },
   relationships: { kind: 'relationship' },
   other: { kind: 'element' },
 };
 
-export function offersRows(tab: TabId): tab is RowTab {
-  return Object.hasOwn(ADD_ROW, tab);
+export function offersDelete(tab: GridTab): boolean {
+  return tab !== 'vulnerabilities';
 }
 
 export interface Chip {
