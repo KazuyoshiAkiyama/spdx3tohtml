@@ -8,10 +8,73 @@ import { renderSchemaFacts } from './schema-facts.mjs';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false, code: { source: true, esm: true } });
 const validate = ajv.compile(schemaJson);
+const REWRITES = [appendErrorsInPlace, copyEvaluatedProps, resetPropsPerPass, dispatchAnyClass];
+writeFileSync(new URL('../src/model/validate-spdx.generated.js', import.meta.url), REWRITES.reduce((source, rewrite) => rewrite(source), standaloneCode(ajv, validate)));
+console.log('wrote src/model/validate-spdx.generated.js');
+writeFileSync(new URL('../src/model/schema-facts.generated.ts', import.meta.url), renderSchemaFacts(schemaJson));
+console.log('wrote src/model/schema-facts.generated.ts');
+
+// Ajv compares every pair of items for uniqueItems, which takes 14 seconds for 20,000 statements, and it makes the generated code require a module of Ajv. One set of canonical texts takes the place of both.
+const CANONICAL = new _Code('(function text(v){return v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(text).join()+"]":"{"+Object.keys(v).sort().map((k)=>JSON.stringify(k)+":"+text(v[k])).join()+"}"})');
+const openvex = new Ajv2020({ strict: false, validateFormats: false, code: { source: true, esm: true } });
+openvex.removeKeyword('uniqueItems');
+openvex.addKeyword({ keyword: 'uniqueItems', type: 'array', schemaType: 'boolean', error: { message: 'must NOT have duplicate items' }, code: (cxt) => cxt.fail(_`new Set(${cxt.data}.map(${CANONICAL})).size < ${cxt.data}.length`) });
+const openvexCode = standaloneCode(openvex, openvex.compile(openvexJson));
+if (openvexCode.includes('require(')) throw new Error('The OpenVEX validator requires a module');
+writeFileSync(new URL('../src/cli/validate-openvex.generated.js', import.meta.url), openvexCode);
+console.log('wrote src/cli/validate-openvex.generated.js');
+
 // Ajv copies the errors so far with concat after each failed branch, and AnyClass tries 78 branches for each member: append in place instead.
-const CONCAT = /vErrors = vErrors === null \? (validate\d+)\.errors : vErrors\.concat\(\1\.errors\);/g;
-const code = dispatchAnyClass(copyEvaluatedProps(standaloneCode(ajv, validate).replace(CONCAT, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}')));
-writeFileSync(new URL('../src/model/validate-spdx.generated.js', import.meta.url), code);
+function appendErrorsInPlace(source) {
+  return source.replace(/vErrors = vErrors === null \? (validate\d+)\.errors : vErrors\.concat\(\1\.errors\);/g, 'if(vErrors === null){vErrors = $1.errors;}else {for(const e of $1.errors){vErrors.push(e);}}');
+}
+
+// Ajv declares what a $ref evaluated with `var` in the branch where the call passes. In a loop the variable keeps the value
+// of an earlier pass when the call fails.
+function resetPropsPerPass(source) {
+  const loops = loopBodies(source);
+  const props = new Map();
+  for (const { index, 1: name } of source.matchAll(/var (props\d+) = /g)) {
+    const body = innermost(loops, index)?.body;
+    if (body !== undefined) props.set(body, (props.get(body) ?? new Set()).add(name));
+  }
+  let reset = source;
+  for (const [body, names] of [...props].sort(([a], [b]) => b - a)) {
+    reset = `${reset.slice(0, body)}${[...names].map((name) => `${name} = undefined;`).join('')}${reset.slice(body)}`;
+  }
+  const graph = innermost(loopBodies(reset), reset.indexOf('{instancePath:instancePath+"/@graph/"'));
+  if (graph === undefined || !/^props\d+ = undefined;/.test(reset.slice(graph.body, graph.body + 40))) throw new Error('the loop over @graph does not start each pass with a reset of its evaluated properties');
+  return reset;
+}
+
+function innermost(loops, at) {
+  return loops.filter(({ body, end }) => body < at && at < end).at(-1);
+}
+
+function loopBodies(source) {
+  const close = new Map();
+  const open = [];
+  const heads = [];
+  let inString = false;
+  for (let at = 0; at < source.length; at++) {
+    const char = source[at];
+    if (inString) {
+      if (char === '\\') at++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "'" || char === '`' || char === '/') throw new Error(`the scan of the code of Ajv does not handle ${char} outside a double-quoted string, at:\n${source.slice(Math.max(0, at - 60), at + 40)}`);
+    else if (char === '{') open.push(at);
+    else if (char === '}') close.set(open.pop(), at);
+    else if (source.startsWith('for(', at)) heads.push(at);
+  }
+  if (inString || open.length > 0 || close.has(undefined)) throw new Error('the braces of the code of Ajv do not balance');
+  const HEAD = /for\([^(){}"]*\)\{/y;
+  return heads.map((at) => {
+    HEAD.lastIndex = at;
+    if (HEAD.exec(source) === null) throw new Error(`cannot find the body of the loop at:\n${source.slice(at, at + 100)}`);
+    return { body: HEAD.lastIndex, end: close.get(HEAD.lastIndex - 1) };
+  });
+}
 
 // After a call, Ajv adds the caller's properties to the object of properties that the callee evaluated. A callee with
 // fixed properties returns the same object on every call, so one call hid unevaluated properties from every later call.
@@ -52,16 +115,3 @@ function dispatchAnyClass(source) {
   const table = `const anyClass = new Map([${classes.map((type, at) => `[${JSON.stringify(type)},${branches[at]}]`).join(',')}]);`;
   return `${source.replace(header, header + fast)}${table}`;
 }
-console.log('wrote src/model/validate-spdx.generated.js');
-writeFileSync(new URL('../src/model/schema-facts.generated.ts', import.meta.url), renderSchemaFacts(schemaJson));
-console.log('wrote src/model/schema-facts.generated.ts');
-
-// Ajv compares every pair of items for uniqueItems, which takes 14 seconds for 20,000 statements, and it makes the generated code require a module of Ajv. One set of canonical texts takes the place of both.
-const CANONICAL = new _Code('(function text(v){return v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(text).join()+"]":"{"+Object.keys(v).sort().map((k)=>JSON.stringify(k)+":"+text(v[k])).join()+"}"})');
-const openvex = new Ajv2020({ strict: false, validateFormats: false, code: { source: true, esm: true } });
-openvex.removeKeyword('uniqueItems');
-openvex.addKeyword({ keyword: 'uniqueItems', type: 'array', schemaType: 'boolean', error: { message: 'must NOT have duplicate items' }, code: (cxt) => cxt.fail(_`new Set(${cxt.data}.map(${CANONICAL})).size < ${cxt.data}.length`) });
-const openvexCode = standaloneCode(openvex, openvex.compile(openvexJson));
-if (openvexCode.includes('require(')) throw new Error('The OpenVEX validator requires a module');
-writeFileSync(new URL('../src/cli/validate-openvex.generated.js', import.meta.url), openvexCode);
-console.log('wrote src/cli/validate-openvex.generated.js');

@@ -52,7 +52,7 @@
       "license": "Community-Spec-1.0",
       "licenseBasis": "License.md of the repository at this revision",
       "samples": [
-        {"file":"fixtures/corpus/spdx-3-model/converted_from_spdx_2.json","url":"https://raw.githubusercontent.com/spdx/spdx-3-model/a745f63e8643d5ae0f0851fcfa6836085308f80b/serialization/jsonld/examples/converted_from_spdx_2.json","sha256":"33c4a215cebcd2ac262777dd6e15d06ae9e4136482bce9014385c498e91c59b2","about":"Declares 3.0.1 and breaks its schema","expect":{"exit":0,"schema":17,"model":0}},
+        {"file":"fixtures/corpus/spdx-3-model/converted_from_spdx_2.json","url":"https://raw.githubusercontent.com/spdx/spdx-3-model/a745f63e8643d5ae0f0851fcfa6836085308f80b/serialization/jsonld/examples/converted_from_spdx_2.json","sha256":"33c4a215cebcd2ac262777dd6e15d06ae9e4136482bce9014385c498e91c59b2","about":"Declares 3.0.1 and breaks its schema","expect":{"exit":0,"schema":31,"model":0}},
         {"file":"fixtures/corpus/spdx-3-model/agent1.json","url":"https://raw.githubusercontent.com/spdx/spdx-3-model/a745f63e8643d5ae0f0851fcfa6836085308f80b/serialization/jsonld/examples/agent1.json","sha256":"acc33a27f7978d44b4672cd8a9180d3a960bc984061b3f927716748017b16448","about":"SPDX 3.0.0, one element without @graph","expect":{"exit":2}}
       ]
     },
@@ -146,7 +146,7 @@
       "license": "NOASSERTION",
       "licenseBasis": "The repository is Apache-2.0 and does not say that this covers the sample. Neither the document nor the publisher states a license for the SBOM data",
       "samples": [
-        {"file":"fixtures/external/jenkins/jenkins-parent-2.572-SNAPSHOT.spdx3.json","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/jenkins/org.jenkins-ci.main_jenkins-parent-2.572-SNAPSHOT.spdx3.json-ld.json","sha256":"4470ce045e180f2bdce29e237646f23be7fa6f7d05ab5880395cd7c7f38e184d","about":"A CreationInfo without its required properties","expect":{"exit":0,"schema":38,"model":0}}
+        {"file":"fixtures/external/jenkins/jenkins-parent-2.572-SNAPSHOT.spdx3.json","url":"https://raw.githubusercontent.com/kartben/spdx3_viz/a651dc51b2046584c9be6e3228e89c02897a21b3/public/samples/jenkins/org.jenkins-ci.main_jenkins-parent-2.572-SNAPSHOT.spdx3.json-ld.json","sha256":"4470ce045e180f2bdce29e237646f23be7fa6f7d05ab5880395cd7c7f38e184d","about":"A CreationInfo without its required properties","expect":{"exit":0,"schema":62,"model":0}}
       ]
     },
     {
@@ -181,8 +181,8 @@
         {"file":"fixtures/vex/distributor.openvex.json","about":"OpenVEX, not SPDX: --vex reads it","expect":{"exit":2}},
         {"file":"fixtures/diff/before.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/diff/after.spdx.json","expect":{"exit":0,"schema":0,"model":0}},
-        {"file":"fixtures/zephyr-shape.spdx.json","expect":{"exit":0,"schema":1,"model":0}},
-        {"file":"fixtures/incomplete-sample.spdx.json","expect":{"exit":0,"schema":15,"model":7}},
+        {"file":"fixtures/zephyr-shape.spdx.json","expect":{"exit":0,"schema":7,"model":0}},
+        {"file":"fixtures/incomplete-sample.spdx.json","expect":{"exit":0,"schema":37,"model":7}},
         {"file":"fixtures/corpus/synthetic/cycles.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/corpus/synthetic/deep-nesting.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/duplicate-identifiers.json","expect":{"exit":0,"schema":0,"model":0}},
@@ -194,13 +194,13 @@
         {"file":"fixtures/corpus/synthetic/no-document.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/corpus/synthetic/unusual-values.json","expect":{"exit":0,"schema":0,"model":10}},
         {"file":"fixtures/corpus/synthetic/missing-context.json","expect":{"exit":0,"schema":1,"model":0}},
-        {"file":"fixtures/corpus/synthetic/missing-required.json","expect":{"exit":0,"schema":5,"model":0}},
+        {"file":"fixtures/corpus/synthetic/missing-required.json","expect":{"exit":0,"schema":10,"model":0}},
         {"file":"fixtures/corpus/synthetic/root-array.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/single-element.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/spdx-2.3.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/truncated.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/utf-16.json","expect":{"exit":2}},
-        {"file":"fixtures/corpus/synthetic/wrong-types.json","expect":{"exit":0,"schema":279,"model":0}}
+        {"file":"fixtures/corpus/synthetic/wrong-types.json","expect":{"exit":0,"schema":141,"model":0}}
       ]
     }
   ]

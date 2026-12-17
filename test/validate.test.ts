@@ -34,6 +34,7 @@ describe('validateDocument', () => {
     const lines = (root: object): string[] => validateDocument(parseDocument(JSON.stringify(root))).map((issue) => `[${issue.instancePath}] ${issue.message}`);
     const GRAPH_LINES = [
       '[/@graph/1/name] must be string',
+      '[/@graph/1] must NOT have unevaluated properties: type',
       '[/@graph/1] must NOT have unevaluated properties: spdxId',
       '[/@graph/1] must NOT have unevaluated properties: name',
       '[/@graph/1] must NOT have unevaluated properties: creationInfo',
@@ -45,10 +46,17 @@ describe('validateDocument', () => {
     it('reports a property that the class of a member does not have, and the properties of a member of no class', () => {
       assert.deepEqual(lines({ '@context': CONTEXT, '@graph': [info, { ...good, bogus: 1 }, agent] }), ['[/@graph/1] must NOT have unevaluated properties: bogus']);
       assert.deepEqual(lines({ '@context': CONTEXT, '@graph': [info, { ...good, type: 'NotAType' }, agent] }), [
+        '[/@graph/1] must NOT have unevaluated properties: type',
         '[/@graph/1] must NOT have unevaluated properties: spdxId',
         '[/@graph/1] must NOT have unevaluated properties: name',
         '[/@graph/1] must NOT have unevaluated properties: creationInfo',
       ]);
+    });
+
+    it('reports a member of no class after a member of a class as it reports the member alone', () => {
+      const stray = { ...good, type: 'NotAType' };
+      const alone = lines({ '@context': CONTEXT, '@graph': [stray] }).map((line) => line.replace('/@graph/0', '/@graph/1'));
+      assert.deepEqual(lines({ '@context': CONTEXT, '@graph': [info, stray] }), alone);
     });
 
     it('reports a graph error without the echo of it at the root', () => {
