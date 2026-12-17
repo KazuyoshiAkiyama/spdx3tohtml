@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -492,14 +492,15 @@ describe('run warnings', () => {
 });
 
 describe('built cli', () => {
-  it('exits quietly when the reader closes the pipe', async () => {
+  it('exits quietly when the reader closes the pipe, and leaves no temporary file', async () => {
     const { spawn } = await import('node:child_process');
+    const temporary = await mkdtemp(join(tmpdir(), 'spdx3-pipe-tmp-'));
     const child = spawn(process.execPath, [
       repoPath('dist', 'cli.js'),
       repoPath('fixtures', 'agl-base-files.spdx.json'),
       '-o',
       '-',
-    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    ], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TMPDIR: temporary } });
     let stderr = '';
     child.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk.toString();
@@ -508,6 +509,7 @@ describe('built cli', () => {
     const status = await new Promise<number | null>((resolve) => child.on('close', (code) => resolve(code)));
     assert.equal(status, 0, stderr);
     assert.equal(stderr, '');
+    assert.deepEqual(await readdir(temporary), []);
   });
 
   it('embeds the AGL fixture without external references', async () => {

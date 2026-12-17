@@ -39,10 +39,6 @@ export function listedText(list: LicenseTexts | null, obj: JsonObject): ListedTe
   return list && license !== undefined ? { license, version: list.version, text: list.texts[license] ?? '' } : null;
 }
 
-export function namesLicense(doc: SpdxDocument): boolean {
-  return graphOf(doc).some((obj) => candidateIds(obj).length > 0);
-}
-
 export function textCollector(list: LicenseTexts): { add(obj: JsonObject): void; texts(): LicenseTexts | null } {
   const find = finderOf(list);
   const used = new Set<string>();

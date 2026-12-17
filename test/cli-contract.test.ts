@@ -53,7 +53,7 @@ describe('a command that is refused', () => {
 
   after(() => rmSync(cwd, { recursive: true, force: true }));
 
-  const REFUSALS: { argv: string[]; code: number }[] = [
+  const REFUSALS: { argv: string[]; code: number; err?: string }[] = [
     { argv: ['in.json', '--edit', 'maybe'], code: EXIT.arguments },
     { argv: ['in.json', '--edit', ''], code: EXIT.arguments },
     { argv: ['in.json', '--edit', 'ON'], code: EXIT.arguments },
@@ -85,7 +85,7 @@ describe('a command that is refused', () => {
     { argv: ['in.json', '--serve', '-o', '-'], code: EXIT.arguments },
     { argv: ['in.json', '-o', 'in.json'], code: EXIT.arguments },
     { argv: ['in.json', '-o', './in.json'], code: EXIT.arguments },
-    { argv: ['missing.json'], code: EXIT.input },
+    { argv: ['missing.json'], code: EXIT.input, err: 'Cannot read the input\n' },
     { argv: ['bad.json'], code: EXIT.input },
     { argv: ['not-spdx.json'], code: EXIT.input },
     { argv: ['in.json', '--config', 'missing.yaml'], code: EXIT.input },
@@ -120,12 +120,13 @@ describe('a command that is refused', () => {
     { argv: ['rehash', 'in.json', '-o', 'no-such-dir/out.json'], code: EXIT.writing },
   ];
 
-  for (const { argv, code } of REFUSALS) {
+  for (const { argv, code, err } of REFUSALS) {
     it(`exits with ${code}, writes one line to standard error, and leaves no file: ${argv.map((word) => JSON.stringify(word)).join(' ')}`, () => {
       const result = spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', input: '', timeout: COMMAND_TIMEOUT_MS });
       assert.equal(result.status, code, `status ${String(result.status)}, signal ${String(result.signal)}, stderr ${result.stderr}`);
       assert.equal(result.stdout, '');
       assert.match(result.stderr, /^[^\n]+\n$/);
+      if (err !== undefined) assert.equal(result.stderr, err);
       assert.deepEqual(readdirSync(cwd).sort(), listing);
     });
   }

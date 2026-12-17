@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { constants } from 'node:buffer';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
-import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
 import { purlKey } from '../src/model/vex.ts';
-import { SAMPLES, presentOrSkip } from './corpus.ts';
+import { SAMPLES } from './corpus.ts';
 import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { bySpelling, warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
-const EVERYTHING = 0;
 
 let cwd = '';
 before(() => { cwd = mkdtempSync(join(tmpdir(), 'spdx3-stream-')); });
@@ -21,16 +19,14 @@ after(() => rmSync(cwd, { recursive: true, force: true }));
 
 interface Result { code: number; out: string; err: string }
 
-async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFrom?: number; wholeUpTo?: number } = {}): Promise<Result> {
+async function convert(argv: string[], stdin: Iterable<Uint8Array> = []): Promise<Result> {
   const stdout = new PassThrough();
   const stderr = new PassThrough();
   let out = '';
   let err = '';
   stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  // An aborted signal makes --serve close its server once it is up, so run() returns.
-  const signal = AbortSignal.abort();
-  const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false, signal }, assets, { streamFrom: options.streamFrom ?? STREAM_FROM, wholeUpTo: options.wholeUpTo ?? WHOLE_UP_TO });
+  const code = await run(argv, { stdin, stdout, stderr, cwd, stdinIsTTY: false }, assets);
   return { code, out, err };
 }
 
@@ -38,39 +34,36 @@ const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Bu
 
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
-const DOCUMENTS = jsonFiles(repoPath('fixtures')).filter((path) => statSync(path).size < 8_000_000 && !path.includes('openvex')).sort();
+const DOCUMENTS = jsonFiles(repoPath('fixtures')).filter((path) => statSync(path).size < 8_000_000 && readFileSync(path, 'utf8').includes('"@graph"')).sort();
+const REFUSED = new Set(SAMPLES.filter((sample) => sample.expect.exit === 2).map((sample) => repoPath(sample.file)));
 const VEX = [repoPath('fixtures', 'vex', 'vendor.openvex.json'), repoPath('fixtures', 'vex', 'distributor.openvex.json')];
-const OPTION_SETS: Record<string, string[]> = {
-  'the default options': [],
-  '--lang ja --license-texts off': ['--lang', 'ja', '--license-texts', 'off'],
-  '--edit off --view table --theme nord': ['--edit', 'off', '--view', 'table', '--theme', 'nord'],
-  '--config': ['--config', repoPath('docs', 'config-reference.yaml')],
-  '--icon': ['--icon', repoPath('docs', 'images', 'themes', 'nord.png'), '--title', 'T <1>'],
-  '--vex': VEX.flatMap((path) => ['--vex', path]),
-};
-
-describe('the stream path writes the page of the one-string path', () => {
-  it('covers the documents of fixtures/', () => {
+describe('a conversion of each document of fixtures/', () => {
+  it('writes a page that holds the JSON.parse form of the document, or refuses a document that the corpus expects to fail', async () => {
     assert.ok(DOCUMENTS.length >= 50, `${DOCUMENTS.length} documents`);
+    for (const path of DOCUMENTS) {
+      const result = await convert([path, '-o', '-']);
+      const label = relative(repoPath('fixtures'), path);
+      if (REFUSED.has(path)) {
+        assert.deepEqual([result.code, result.out, /^[^\n]+\n$/.test(result.err)], [2, '', true], label);
+        continue;
+      }
+      assert.deepEqual([result.code, result.err], [0, ''], label);
+      assert.equal(embeddedJson(result.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
+    }
   });
 
-  for (const [name, argv] of Object.entries(OPTION_SETS)) {
-    it(`for each document of fixtures/, with ${name}`, async () => {
-      for (const path of DOCUMENTS) {
-        if (statSync(path).size > 1_000_000 && argv.length > 0) continue;
-        const current = await convert([path, ...argv, '-o', '-']);
-        const stream = await convert([path, ...argv, '-o', '-'], { streamFrom: EVERYTHING });
-        const label = relative(repoPath('fixtures'), path);
-        assert.equal(stream.code, current.code, label);
-        if (current.code === 0) assert.equal(stream.out === current.out, true, `${label}: the page differs`);
-        if (current.code === 0 && argv.length === 0) assert.equal(embeddedJson(stream.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
-        assert.equal(stream.err, current.err, label);
-        if (current.code === 0 && name === '--vex') assert.deepEqual(warningsOf(current.err).sort(), warningsFromTable(path, VEX).lines.sort(), `${label}: the --vex warnings differ from the products of the table`);
-      }
-    });
-  }
+  it('gives with --vex the products that the Vulnerabilities table of 0.10.0 left without a package', async () => {
+    for (const path of DOCUMENTS.filter((document) => statSync(document).size <= 1_000_000 && !REFUSED.has(document))) {
+      const result = await convert([path, ...VEX.flatMap((vex) => ['--vex', vex]), '-o', '-']);
+      const label = relative(repoPath('fixtures'), path);
+      assert.equal(result.code, 0, label);
+      assert.deepEqual(warningsOf(result.err).sort(), warningsFromTable(path, VEX).lines.sort(), label);
+    }
+  });
+});
 
-  it('gives one --vex warning per unmatched product, in statement order, on both paths for random documents', async (t) => {
+describe('--vex warnings', () => {
+  it('give one warning per unmatched product, in statement order, for random documents', async (t) => {
     let seed = 0;
     const random = (): number => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -95,12 +88,9 @@ describe('the stream path writes the page of the one-string path', () => {
       const vex = join(cwd, `random-${run}.openvex.json`);
       writeFileSync(document, JSON.stringify({ '@graph': graph }));
       writeFileSync(vex, JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements }));
-      const current = await convert([document, '--vex', vex, '-o', '-']);
-      const stream = await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING });
-      assert.deepEqual([current.code, stream.code], [0, 0], `run ${run}: ${current.err}`);
-      assert.equal(stream.out === current.out, true, `run ${run}: the page differs`);
-      assert.equal(stream.err, current.err, `run ${run}: the warnings or their order differ`);
-      const lines = warningsOf(current.err);
+      const result = await convert([document, '--vex', vex, '-o', '-']);
+      assert.equal(result.code, 0, `run ${run}: ${result.err}`);
+      const lines = warningsOf(result.err);
       const packageKeys = new Set(graph.flatMap((obj) => ('software_packageUrl' in obj ? purlKey(obj.software_packageUrl ?? '') ?? [] : [])));
       const expected = [...new Set(statements.flatMap(({ products }) => products
         .filter(({ '@id': id }) => !packageKeys.has(purlKey(id) ?? ''))
@@ -119,33 +109,18 @@ describe('the stream path writes the page of the one-string path', () => {
     assert.ok(tally.ordered >= 250, `too few runs compare two or more warnings: ${JSON.stringify(tally)}`);
   });
 
-  it('writes every --vex warning on both paths, however many vulnerability names the document holds', async () => {
+  it('are all written, however many vulnerability names the document holds', async () => {
     const document = join(cwd, 'many-named.json');
     const vex = join(cwd, 'many-named.openvex.json');
     writeFileSync(document, JSON.stringify({ '@graph': Array.from({ length: 100_001 }, () => ({ type: 'security_Vulnerability', name: 'CVE-2026-0001' })) }));
     writeFileSync(vex, JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-0001' }, products: [{ '@id': 'pkg:npm/missing@1' }], status: 'under_investigation' }] }));
-    const current = await convert([document, '--vex', vex, '-o', '-']);
-    const stream = await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING });
-    assert.deepEqual([current.code, current.err], [0, 'Warning: many-named.openvex.json: pkg:npm/missing@1 matches no package\n']);
-    assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, current.err, true]);
-  });
-
-  it('packs the document into the same gzip bytes as gzipSync does', async (t) => {
-    const sample = SAMPLES.find((item) => item.file === 'fixtures/external/syft/ubuntu-24.04-linux-amd64.spdx3.jsonld');
-    assert.ok(sample);
-    if (!presentOrSkip(sample, t)) return;
-    const input = repoPath(sample.file);
-    const current = await convert([input, '-o', '-']);
-    const stream = await convert([input, '-o', '-'], { streamFrom: EVERYTHING });
-    const packed = (html: string): string => /id="spdx-data"[^>]*>([^<]*)</.exec(html)?.[1] ?? '';
-    assert.ok(packed(current.out).length > 100_000);
-    assert.equal(packed(stream.out), packed(current.out));
-    assert.equal(createHash('sha256').update(stream.out).digest('hex'), createHash('sha256').update(current.out).digest('hex'));
+    const result = await convert([document, '--vex', vex, '-o', '-']);
+    assert.deepEqual([result.code, result.err], [0, 'Warning: many-named.openvex.json: pkg:npm/missing@1 matches no package\n']);
   });
 });
 
-describe('the stream path refuses what the one-string path refuses', () => {
-  it('does not crash on an element that one string cannot hold', async () => {
+describe('an element of @graph that one string cannot hold', () => {
+  it('is an error with exit code 2, and no crash', async () => {
     const piece = Buffer.alloc(1 << 20, 'x');
     function* input(): Generator<Uint8Array> {
       yield bytesOf('{"@graph":[{"s":"');
@@ -157,8 +132,27 @@ describe('the stream path refuses what the one-string path refuses', () => {
     let err = '';
     stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
     stdout.resume();
-    const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets, { streamFrom: EVERYTHING, wholeUpTo: WHOLE_UP_TO });
+    const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets);
     assert.equal(code, 2);
     assert.match(err, /^An element of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
+  });
+});
+
+describe('the whole read of rehash and of the older document of --diff', () => {
+  const refusal = (prefix: string, reader: string): RegExp => new RegExp(`^${prefix}The input is too large for ${reader}\\. It has at least \\d+ bytes, and ${reader} reads at most ${constants.MAX_STRING_LENGTH} bytes, because it holds the whole document as one string\\n$`);
+
+  it('refuses an input that one string cannot hold, from standard input and from a device, and writes nothing', { skip: process.platform === 'win32' && 'no /dev/zero' }, async () => {
+    const piece = Buffer.alloc(1 << 20, ' ');
+    function* input(): Generator<Uint8Array> {
+      for (let at = 0; at <= 512; at += 1) yield piece;
+    }
+    const rehash = await convert(['rehash'], input());
+    assert.deepEqual([rehash.code, rehash.out], [2, '']);
+    assert.match(rehash.err, refusal('', 'the rehash command'));
+    const output = join(cwd, 'never-diff.html');
+    const diff = await convert([repoPath('fixtures', 'diff', 'after.spdx.json'), '--diff', '/dev/zero', '-o', output]);
+    assert.equal(diff.code, 2);
+    assert.match(diff.err, refusal('zero: ', '--diff'));
+    assert.equal(readdirSync(cwd).includes('never-diff.html'), false);
   });
 });

@@ -1,13 +1,13 @@
 import { constants } from 'node:buffer';
+import { createReadStream } from 'node:fs';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
-import { DocumentError, graphOf, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
-import { renderPage } from '../html/page.ts';
+import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
 import type { Packed } from '../html/packed.ts';
-import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
-import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
+import type { LicenseTexts } from '../model/license-texts.ts';
+import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
@@ -17,9 +17,12 @@ import { rootKeyProblemOf } from './root-keys.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openChunks, openFile, openOutput, STREAM_FROM, streamPage, StreamError, WHOLE_UP_TO, wholeRefusal, type InputFacts, type Opened, type PageInput } from './stream.ts';
+import { openOutput, OutputError, streamPage, StreamError, type ChunkSource, type InputFacts, type PageInput } from './stream.ts';
 
 export const VERSION = packageJson.version;
+
+// MAX_STRING_LENGTH counts UTF-16 units, and N bytes of UTF-8 decode to at most N units.
+const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
 
 const pack = (json: string): Packed => gzipSync(json, { level: 6 }).toString('base64') as Packed;
 
@@ -80,14 +83,8 @@ export interface CliIo {
 
 type Assets = { css: string; js: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts };
 type Convert = Extract<ParsedCli, { kind: 'convert' }>;
-type Streamed = Extract<Opened, { kind: 'stream' }>;
 
-export async function run(
-  argv: string[],
-  io: CliIo,
-  assets: Assets,
-  limits = { streamFrom: STREAM_FROM, wholeUpTo: WHOLE_UP_TO },
-): Promise<number> {
+export async function run(argv: string[], io: CliIo, assets: Assets): Promise<number> {
   const parsed = parseCli(argv);
   if (parsed.kind === 'help') {
     io.stdout.write(HELP);
@@ -106,66 +103,56 @@ export async function run(
     return 0;
   }
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
-
-  const recomputing = parsed.kind === 'recompute';
-  const wholeReader = recomputing ? 'the rehash command' : parsed.diff !== null ? '--diff' : parsed.serve ? '--serve' : null;
-  const tooLargeFrom = limits.wholeUpTo + 1;
-  const opened = await openInput(io, parsed.input, recomputing ? RECOMPUTE_HELP : HELP, '', wholeReader === null ? limits.streamFrom : tooLargeFrom);
-  if (typeof opened === 'number') return opened;
-  if (opened.kind === 'stream') {
-    if (wholeReader === null && parsed.kind === 'convert') return runStreamed(io, parsed, opened, assets);
-    return fail(io, 2, wholeRefusal(opened.atLeast, limits.wholeUpTo, wholeReader ?? 'the rehash command'));
+  if (parsed.kind === 'recompute') {
+    if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, RECOMPUTE_HELP);
+    const document = await readDocument(io, parsed.input, 'the rehash command', 'the output', '');
+    return typeof document === 'number' ? document : recompute(io, parsed.input, parsed.output, document);
   }
-  const document = parseInput(io, opened.bytes, recomputing ? 'the output' : 'the page', '');
-  if (typeof document === 'number') return document;
-  if (parsed.kind === 'recompute') return recompute(io, parsed.input, parsed.output, document);
+  if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
 
   const extras = await loadExtras(io, parsed);
   if (typeof extras === 'number') return extras;
-  const { vex } = extras;
   let diff: { name: string; packedDocument: Packed } | null = null;
   if (parsed.diff !== null) {
     if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
     const prefix = `${oneLine(basename(parsed.diff))}: `;
-    const opened = await openInput(io, parsed.diff, HELP, prefix, tooLargeFrom);
-    if (typeof opened === 'number') return opened;
-    if (opened.kind === 'stream') return fail(io, 2, `${prefix}${wholeRefusal(opened.atLeast, limits.wholeUpTo, '--diff')}`);
-    const base = parseInput(io, opened.bytes, 'the page', prefix);
+    const base = await readDocument(io, parsed.diff, '--diff', 'the page', prefix);
     if (typeof base === 'number') return base;
     const oldJson = serialize(io, base, prefix);
     if (typeof oldJson === 'number') return oldJson;
     diff = { name: basename(parsed.diff), packedDocument: pack(oldJson) };
   }
-  const unmatched = unmatchedProducts(vex);
-  for (const obj of graphOf(document)) unmatched.add(obj);
-  warnUnmatched(io, unmatched.products());
-  const json = serialize(io, document, '');
-  if (typeof json === 'number') return json;
-  const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
-  const html = renderPage({
-    ...pageInput(parsed, assets, extras),
-    packedDocument: pack(json),
-    ...(licenseTexts === null ? {} : { licenseTexts: JSON.stringify(licenseTexts) }),
-    ...(diff === null ? {} : { diff }),
-  });
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
-  if (destination === null) {
-    io.stdout.write(html);
-  } else {
-    if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
-      return fail(io, 1, 'The output path is the input file');
-    }
-    if (parsed.diff !== null && await samePath(resolveInput(io.cwd, parsed.diff), destination)) {
-      return fail(io, 1, 'The output path is the file that --diff names');
-    }
-    try {
-      await writeFile(destination, html);
-    } catch {
-      return fail(io, 3, 'Cannot write the output');
-    }
+  if (destination !== null) {
+    if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) return fail(io, 1, 'The output path is the input file');
+    if (parsed.diff !== null && await samePath(resolveInput(io.cwd, parsed.diff), destination)) return fail(io, 1, 'The output path is the file that --diff names');
   }
+  let output;
+  try {
+    output = await openOutput(destination, io.stdout);
+  } catch (error) {
+    return fail(io, 3, error instanceof OutputError ? error.message : 'Cannot write the output');
+  }
+  let read;
+  let html: Buffer | null = null;
+  try {
+    read = await streamPage({
+      source: parsed.input === null ? io.stdin : createReadStream(resolveInput(io.cwd, parsed.input), { highWaterMark: 1 << 20 }),
+      page: { ...pageInput(parsed, assets, extras), ...(diff === null ? {} : { diff }) },
+      list: parsed.licenseTexts ? assets.licenseTexts() : null,
+      vex: extras.vex,
+      sink: output.sink,
+    });
+    if (parsed.serve) html = await readFile(output.temporary);
+    await output.commit();
+  } catch (error) {
+    await output.abort();
+    return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
+  }
+  warnInput(io, read.facts, 'the page', '');
+  warnUnmatched(io, read.unmatched);
 
-  if (!parsed.serve) return 0;
+  if (html === null) return 0;
   try {
     const server = await startServer(html, parsed.port);
     io.stdout.write(`${server.url}\n`);
@@ -261,13 +248,31 @@ function iconType(path: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-async function openInput(io: CliIo, input: string | null, help: string, prefix: string, streamFrom: number): Promise<Opened | number> {
-  if (input === null) return io.stdinIsTTY ? fail(io, 1, help) : openChunks(io.stdin, streamFrom);
+async function readDocument(io: CliIo, input: string | null, reader: string, holder: string, prefix: string): Promise<SpdxDocument | number> {
+  let read: Whole;
   try {
-    return await openFile(resolveInput(io.cwd, input), streamFrom);
+    read = await readWhole(input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input)));
   } catch {
     return fail(io, 2, `${prefix}Cannot read the input`);
   }
+  if (read.kind === 'tooLarge') {
+    return fail(io, 2, `${prefix}The input is too large for ${reader}. It has at least ${read.atLeast} bytes, and ${reader} reads at most ${WHOLE_UP_TO} bytes, because it holds the whole document as one string`);
+  }
+  return parseInput(io, read.bytes, holder, prefix);
+}
+
+type Whole = { kind: 'whole'; bytes: Uint8Array } | { kind: 'tooLarge'; atLeast: number };
+
+async function readWhole(source: ChunkSource): Promise<Whole> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of source) {
+    const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    size += bytes.length;
+    if (size > WHOLE_UP_TO) return { kind: 'tooLarge', atLeast: size };
+    chunks.push(bytes);
+  }
+  return { kind: 'whole', bytes: Buffer.concat(chunks) };
 }
 
 function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string): SpdxDocument | number {
@@ -303,33 +308,6 @@ function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: 
   if (inexactNumbers > 0) {
     io.stderr.write(`Warning: ${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value\n`);
   }
-}
-
-async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: Assets): Promise<number> {
-  const extras = await loadExtras(io, parsed);
-  if (typeof extras === 'number') return extras;
-  const { vex } = extras;
-  const destination = outputPath(io.cwd, parsed.input, parsed.output);
-  if (destination !== null && parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) {
-    return fail(io, 1, 'The output path is the input file');
-  }
-  let output;
-  try {
-    output = await openOutput(destination, io.stdout);
-  } catch {
-    return fail(io, 3, 'Cannot write the output');
-  }
-  let read;
-  try {
-    read = await streamPage({ source: input.source, page: pageInput(parsed, assets, extras), list: parsed.licenseTexts ? assets.licenseTexts() : null, vex, sink: output.sink });
-    await output.commit();
-  } catch (error) {
-    await output.abort();
-    return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
-  }
-  warnInput(io, read.facts, 'the page', '');
-  warnUnmatched(io, read.unmatched);
-  return 0;
 }
 
 async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {

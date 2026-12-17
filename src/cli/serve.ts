@@ -14,7 +14,7 @@ export interface ServerHandle {
   close(): Promise<void>;
 }
 
-export function startServer(html: string, port: number): Promise<ServerHandle> {
+export function startServer(html: string | Uint8Array, port: number): Promise<ServerHandle> {
   const server = createServer((request, response) => {
     if (!isLocalHost(request.headers.host, server.address())) {
       response.writeHead(421, { 'Content-Type': 'text/plain; charset=utf-8' });

@@ -1,7 +1,8 @@
 import { constants, isUtf8 } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { open, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { open, realpath, rename, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
@@ -10,67 +11,12 @@ import { isStackOverflow, parseJsonText, stringLimit } from '../model/document.t
 import { bareObject, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
+import { oneLine } from './one-line.ts';
 import { rootKeyProblem } from './root-keys.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 
-// From this many bytes of input the page is written as a stream. The one-string path holds the indented document as one
-// string of at most 536,870,888 UTF-16 units, so it converts N bytes while N times the ratio of indented units to input
-// bytes stays under that. The ratio was at most 1.43 over 56 of the 57 documents of fixtures/ that have a @graph, 1.61
-// when they are minified, and 1.16 for AGL, and it has no upper bound. AGL input converted that way at 461,396,801 bytes
-// and failed at 465,586,257. At 256 MiB the one-string path holds a ratio of 2.0, 1.24 times the largest seen; a margin
-// of 1.2 over it allows only 265 MiB. The stream path writes the same page and was faster and smaller at every size
-// measured: for 452 MB, 5.2 s and 302 MiB against 8.4 s and 4,325 MiB. docs/cli.md, "Convert a large input", has the numbers.
-export const STREAM_FROM = 256 * 1024 * 1024;
-
-// rehash, --diff and --serve have no stream path. They read an input whole up to this many bytes, because the decoded
-// input is one string of at most this many UTF-16 units, and N bytes of UTF-8 decode to at most N units.
-export const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
-
 export class StreamError extends Error {}
-
-export type Opened = { kind: 'whole'; bytes: Uint8Array } | { kind: 'stream'; source: AsyncIterable<Uint8Array>; atLeast: number };
-
-export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
-
-export async function openFile(path: string, streamFrom: number): Promise<Opened> {
-  const info = await stat(path);
-  if (!info.isFile()) return openChunks(createReadStream(path, { highWaterMark: 1 << 20 }), streamFrom);
-  return info.size >= streamFrom ? { kind: 'stream', source: fileChunks(path), atLeast: info.size } : { kind: 'whole', bytes: await readFile(path) };
-}
-
-export async function openChunks(chunkSource: ChunkSource, streamFrom: number): Promise<Opened> {
-  const iterator: AsyncIterator<Uint8Array | string> | Iterator<Uint8Array | string> = Symbol.asyncIterator in chunkSource ? chunkSource[Symbol.asyncIterator]() : chunkSource[Symbol.iterator]();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (size < streamFrom) {
-    const next = await iterator.next();
-    if (next.done) return { kind: 'whole', bytes: Buffer.concat(chunks) };
-    const chunk = toBytes(next.value);
-    chunks.push(chunk);
-    size += chunk.length;
-  }
-  return { kind: 'stream', source: chainChunks(chunks, iterator), atLeast: size };
-}
-
-export function wholeRefusal(atLeast: number, wholeUpTo: number, reader: string): string {
-  return `The input is too large for ${reader}. It has at least ${atLeast} bytes, and ${reader} reads at most ${wholeUpTo} bytes, because it holds the whole document as one string`;
-}
-
-const toBytes = (chunk: Uint8Array | string): Uint8Array => typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
-
-async function* fileChunks(path: string): AsyncGenerator<Uint8Array> {
-  yield* createReadStream(path, { highWaterMark: 1 << 20 });
-}
-
-async function* chainChunks(first: Uint8Array[], iterator: AsyncIterator<Uint8Array | string> | Iterator<Uint8Array | string>): AsyncGenerator<Uint8Array> {
-  try {
-    for (let chunk = first.shift(); chunk !== undefined; chunk = first.shift()) yield chunk;
-    for (let next = await iterator.next(); !next.done; next = await iterator.next()) yield toBytes(next.value);
-  } finally {
-    await iterator.return?.();
-  }
-}
 
 const NOT_JSON = 'The input is not JSON';
 const NOT_ARRAY = '@graph must be an array';
@@ -93,11 +39,14 @@ type Item =
   | { kind: 'graph' }
   | { kind: 'element'; value: JsonObject };
 
-async function* decodeChunks(source: AsyncIterable<Uint8Array>, facts: InputFacts): AsyncGenerator<string> {
+export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
+
+async function* decodeChunks(source: ChunkSource, facts: InputFacts): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
   let tail: Uint8Array = new Uint8Array(0);
   try {
-    for await (const piece of source) {
+    for await (const chunk of source) {
+      const piece = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
       if (!facts.replaced) {
         const bytes = tail.length === 0 ? piece : Buffer.concat([tail, piece]);
         const whole = bytes.length - unfinishedBytes(bytes);
@@ -340,7 +289,7 @@ class Base64 extends Transform {
 const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
   new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
-export type PageInput = Omit<Parameters<typeof renderPage>[0], 'packedDocument' | 'licenseTexts' | 'diff'>;
+export type PageInput = Omit<Parameters<typeof renderPage>[0], 'packedDocument' | 'licenseTexts'>;
 
 function renderAround(page: PageInput, licenseTexts: string | null): [string, string] {
   const packedMark = randomUUID() as Packed;
@@ -349,7 +298,7 @@ function renderAround(page: PageInput, licenseTexts: string | null): [string, st
   return [head, tail];
 }
 
-export async function streamPage(input: { source: AsyncIterable<Uint8Array>; page: PageInput; list: LicenseTexts | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export async function streamPage(input: { source: ChunkSource; page: PageInput; list: LicenseTexts | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(input.source, facts));
@@ -414,7 +363,8 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
     await put(sink, renderAround(page, null)[0]);
     await pipeline(Readable.from(pieces(before)), createGzip({ level: 6, chunkSize: 1 << 18 }), new Base64(), sink, { end: false });
     const texts = collector?.texts() ?? null;
-    await put(sink, renderAround(page, texts === null ? null : JSON.stringify(texts))[1]);
+    sink.end(renderAround(page, texts === null ? null : JSON.stringify(texts))[1]);
+    await finished(sink);
   } finally {
     await reader.close();
   }
@@ -423,17 +373,21 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
 
 export interface Output {
   sink: NodeJS.WritableStream;
+  temporary: string;
   commit(): Promise<void>;
   abort(): Promise<void>;
 }
 
+export class OutputError extends Error {}
+
 export async function openOutput(destination: string | null, stdout: NodeJS.WritableStream): Promise<Output> {
-  if (destination === null) return { sink: stdout, commit: async () => {}, abort: async () => {} };
-  const existing = await stat(destination).catch(() => null);
-  const direct = existing !== null && !existing.isFile();
-  const target = direct ? destination : await realpath(destination).catch(() => destination);
-  const temporary = direct ? destination : join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`);
-  const handle = await open(temporary, direct ? 'w' : 'wx');
+  const existing = destination === null ? null : await stat(destination).catch(() => null);
+  if (existing?.isDirectory()) throw new OutputError('Cannot write the output');
+  const target = destination !== null && (existing === null || existing.isFile()) ? await realpath(destination).catch(() => destination) : null;
+  const temporary = target === null ? join(tmpdir(), `spdx3tohtml.${randomUUID()}.tmp`) : join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`);
+  const handle = await open(temporary, 'wx').catch(() => {
+    throw new OutputError(target === null ? `Cannot create a temporary file in ${oneLine(tmpdir())}. Set TMPDIR to a folder that can be written` : `Cannot create a temporary file next to ${oneLine(target)}`);
+  });
   try {
     if (existing?.isFile()) await handle.chmod(existing.mode & 0o7777);
   } catch (error) {
@@ -445,14 +399,16 @@ export async function openOutput(destination: string | null, stdout: NodeJS.Writ
   sink.on('error', () => {});
   return {
     sink,
+    temporary,
     async commit() {
-      sink.end();
-      await finished(sink);
-      if (!direct) await rename(temporary, target);
+      if (target !== null) return rename(temporary, target);
+      const page = await open(temporary);
+      await rm(temporary);
+      await pipeline(page.createReadStream(), destination === null ? stdout : createWriteStream(destination), { end: destination !== null });
     },
     async abort() {
       sink.destroy();
-      if (!direct) await rm(temporary, { force: true });
+      await rm(temporary, { force: true });
     },
   };
 }
