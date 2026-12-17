@@ -70,8 +70,9 @@ async function* chainChunks(first: Uint8Array[], iterator: AsyncIterator<Uint8Ar
   }
 }
 
-const NOT_JSON = 'The input is not JSON';
-const ORDER = 'The input is read as a stream. That needs @graph once, and no key after it that JavaScript lists before it, such as a key that is a whole number or a key that repeats an earlier one';
+// The messages of parseDocument, which the usual path gives.
+export const NOT_JSON = 'The input is not JSON';
+export const ROOT_NOT_OBJECT = 'The root must be an object';
 const NOT_ARRAY = '@graph must be an array';
 const BATCH = 1 << 16;
 
@@ -85,6 +86,19 @@ function fromInput<T>(work: () => T): T {
   } catch (error) {
     throw error instanceof RangeError ? rangeFault(error) : error;
   }
+}
+
+// A root key that repeats, or that JSON.parse lists earlier than the input does, makes the root of the input differ from
+// the document. Both paths refuse it, the stream path because it has written the text before @graph when the key comes.
+export function rootKeyProblem(keys: readonly string[]): string | null {
+  const parsed = bareObject();
+  for (const key of keys) {
+    if (Object.hasOwn(parsed, key)) return `The key ${JSON.stringify(key)} appears more than once in the root. Each key of the root must appear once`;
+    parsed[key] = null;
+  }
+  const at = Object.keys(parsed).findIndex((key, index) => key !== keys[index]);
+  if (at < 0) return null;
+  return `The key ${JSON.stringify(Object.keys(parsed)[at])} of the root is a whole number, so JavaScript lists it before ${JSON.stringify(keys[at])}. Put the whole-number keys of the root first, in ascending order`;
 }
 
 type Item =
@@ -230,6 +244,26 @@ class Reader {
   }
 }
 
+// The keys of the root of a JSON text that JSON.parse read as an object, in the order of the text.
+export async function rootKeysOf(text: string): Promise<string[]> {
+  const reader = new Reader((async function* () { yield text; })());
+  const keys: string[] = [];
+  await reader.peek();
+  reader.take();
+  for (let c = await reader.peek(); c !== 125; c = await reader.peek()) {
+    if (c === 44) {
+      reader.take();
+      continue;
+    }
+    keys.push(String(JSON.parse(await reader.cutValueText())));
+    await reader.peek();
+    reader.take();
+    await reader.peek();
+    await reader.cutValueText();
+  }
+  return keys;
+}
+
 const isShallowObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item> {
@@ -249,19 +283,23 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   };
   let problem: string | null = null;
   const inexactOfRootValue = new Map<string, number>();
+  const keys: string[] = [];
 
-  async function* scanGraph(): AsyncGenerator<Item> {
+  // A @graph after the first is an error of the root keys. It is read element by element all the same, so it never needs one string.
+  async function* scanGraph(first: boolean): AsyncGenerator<Item> {
     reader.take();
-    yield { kind: 'graph' };
+    if (first) yield { kind: 'graph' };
     if (await reader.peek() === 93) {
       reader.take();
       return;
     }
     for (;;) {
       const element = await value();
-      facts.inexactNumbers += inexact;
-      if (!isShallowObject(element)) problem ??= 'Each element of @graph must be an object';
-      else if (problem === null) yield { kind: 'element', value: element };
+      if (first) {
+        facts.inexactNumbers += inexact;
+        if (!isShallowObject(element)) problem ??= 'Each element of @graph must be an object';
+        else if (problem === null) yield { kind: 'element', value: element };
+      }
       const c = await reader.peek();
       if (c !== 44 && c !== 93) throw new StreamError(NOT_JSON);
       reader.take();
@@ -273,7 +311,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   if (c !== 123) {
     await value();
     if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
-    throw new StreamError('The root must be an object');
+    throw new StreamError(ROOT_NOT_OBJECT);
   }
   reader.take();
   let seenGraph = false;
@@ -286,19 +324,18 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
       const key = String(parse(await reader.cutValueText()));
       if (await reader.peek() !== 58) throw new StreamError(NOT_JSON);
       reader.take();
+      keys.push(key);
       if (key !== '@graph') {
         const entry = await value();
         inexactOfRootValue.set(key, inexact);
         yield { kind: 'entry', key, value: entry };
-      } else if (seenGraph) {
-        await value();
-        problem ??= ORDER;
       } else {
+        const first = !seenGraph;
         seenGraph = true;
-        if (await reader.peek() === 91) yield* scanGraph();
+        if (await reader.peek() === 91) yield* scanGraph(first);
         else {
           await value();
-          problem ??= NOT_ARRAY;
+          if (first) problem ??= NOT_ARRAY;
         }
       }
       c = await reader.peek();
@@ -313,6 +350,8 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
     }
   }
   if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
+  const keyProblem = rootKeyProblem(keys);
+  if (keyProblem !== null) throw new StreamError(keyProblem);
   if (!seenGraph) problem ??= NOT_ARRAY;
   if (problem !== null) throw new StreamError(problem);
   for (const count of inexactOfRootValue.values()) facts.inexactNumbers += count;
@@ -384,7 +423,8 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
       }
     }
     const [again, after] = splitSkeleton();
-    if (again !== before) throw new StreamError(ORDER);
+    // rootKeyProblem refuses each root key that could change the text before @graph after it was written.
+    if (again !== before) throw new Error('The text before @graph changed after it was written');
     yield `${batch}${first ? ']' : '\n  ]'}${after}\n`;
   }
 

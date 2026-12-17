@@ -14,6 +14,8 @@ spdx3tohtml input.spdx3.json -o sbom.html -t "My SBOM" --icon logo.png --theme n
 
 Without an input file the command reads standard input.
 
+The input is a JSON object, the root, with an array `@graph` of objects. Each key of the root appears once. A root key that is a whole number, such as `"5"`, comes before the other keys, in ascending order, because JavaScript lists such a key there. A repeated root key, a second `@graph` included, or a whole-number key in another place is an error with exit code 2. The error names the key. Inside an element and inside any other value, a key can repeat, and the last value counts, as in `JSON.parse`.
+
 | Option | What it does | Default |
 | --- | --- | --- |
 | `-o, --output <path>` | Output path. `-` writes the HTML to standard output. | The input name with `.json` or `.jsonld` replaced by `.html`, in the current directory. `spdx3tohtml.html` for standard input. |
@@ -241,7 +243,6 @@ On the usual path, a document whose indented form passes 536,870,888 characters 
 The stream path has these limits:
 
 - It accepts `--vex`, and the page applies the statements. It does not check which products match no package, because that needs the whole document. One warning line says so.
-- It needs one `@graph`. A root key after `@graph` must not be a whole number or repeat an earlier key, because JavaScript lists such a key before `@graph`. Otherwise the command exits with code 2.
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
 
 Errors in the input have the same message and exit code as on the usual path. A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no output file.
@@ -283,6 +284,6 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
 | 3 | Writing or serving failed. |
 | 134 | Node.js ran out of memory and aborted. `rehash`, `--diff`, and `--serve` need memory of about 10 times the input: see [Convert a large input](#convert-a-large-input). |

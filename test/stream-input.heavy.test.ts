@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -8,7 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
 import { SAMPLES, presentOrSkip } from './corpus.ts';
-import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const EVERYTHING = 0;
@@ -33,6 +33,7 @@ async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFr
 }
 
 const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Buffer.from(text) : text;
+const oracle = (bytes: Buffer): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
@@ -60,6 +61,7 @@ describe('the stream path writes the page of the one-string path', () => {
         const label = relative(repoPath('fixtures'), path);
         assert.equal(stream.code, current.code, label);
         if (current.code === 0) assert.equal(stream.out === current.out, true, `${label}: the page differs`);
+        if (current.code === 0 && argv.length === 0) assert.equal(embeddedJson(stream.out) === oracle(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
         if (name === '--vex' && current.code === 0) {
           assert.match(stream.err, /the products of --vex are not checked/, label);
           assert.equal(stream.err.replace(/^Warning: the products of --vex.*\n/m, ''), current.err.replace(/^Warning: .*matches no package\n/gm, ''), label);

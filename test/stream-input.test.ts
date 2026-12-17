@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
-import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, embeddedJson, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const EVERYTHING = 0;
@@ -90,12 +90,16 @@ const EDGES = {
   'a compact document': bytesOf(DOC('[{"a":"{}[]\\"\\\\","b":[{"c":{}}]},{}]')),
   'strings with brackets, quotes, backslashes, and multi-byte characters': bytesOf(DOC('[{"s":"{ } [ ] \\" \\\\ \\\\\\" 日本語 \u{1f600} \\u00e9 \\ud83d\\ude00","}":"]"},{"k":"\\\\"}]')),
   'CRLF and tabs': bytesOf('{\r\n\t"@context" : "c" ,\r\n\t"@graph" : [\r\n\t\t{ "a" : 1 } ,\r\n\t\t{ "b" : [ true , false , null ] }\r\n\t]\r\n}\r\n'),
-  'repeated keys and __proto__': bytesOf(DOC('[{"a":1,"b":2,"a":3,"__proto__":{"x":1},"2":"n","1":"m"}]', '"k":1,"k":2,')),
+  'repeated keys, __proto__ and whole-number keys inside an element': bytesOf(DOC('[{"a":1,"b":2,"a":3,"__proto__":{"x":1},"2":"n","1":"m","c":{"d":1,"d":[2]}}]', '"k":1,"__proto__":{"p":1},')),
+  'whole-number root keys first, in ascending order': bytesOf(DOC('[{"a":1}]', '"1":"a","2":{"b":2},"@context":"c",', ',"4294967295":"not an array index"')),
+  'a whole-number root key that is already first': bytesOf(DOC('[]', '"5":1,')),
   'a large element': bytesOf(DOC(`[{"name":"${'x'.repeat(300_000)}","list":[${Array.from({ length: 5000 }, (_, at) => `{"i":${at}}`).join(',')}]}]`)),
   'licenses of the SPDX License List': bytesOf(DOC('[{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"MIT"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"Apache-2.0"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"mit"}]')),
-  'an inexact number that a repeated root key replaces': bytesOf('{"x":12345678901234567890,"x":1,"@graph":[]}'),
-  'an exact number that a repeated root key replaces with an inexact one': bytesOf('{"x":1,"x":12345678901234567890,"@graph":[]}'),
 } satisfies Record<string, Buffer>;
+
+// What the usual path writes, by JavaScript: the input decoded with U+FFFD for invalid UTF-8 and without a byte order mark,
+// read by JSON.parse and indented.
+const oracle = (bytes: Buffer): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 describe('the stream path and the one-string path agree on edge inputs', () => {
   for (const [name, bytes] of Object.entries(EDGES)) {
@@ -107,6 +111,7 @@ describe('the stream path and the one-string path agree on edge inputs', () => {
         assert.equal(stream.code, 0);
         assert.equal(stream.out === current.out, true);
         assert.equal(stream.err, current.err);
+        assert.equal(embeddedJson(stream.out) === oracle(bytes), true);
       });
     }
   }
@@ -179,33 +184,78 @@ describe('the stream path refuses what the one-string path refuses', () => {
     assert.equal(current.code, 2);
   });
 
-  it('refuses a key after @graph that JavaScript lists before it, and a second @graph', async () => {
-    for (const text of ['{"@graph":[],"5":1}', '{"a":1,"@graph":[],"a":2}', '{"@graph":[],"@graph":[]}']) {
-      const stream = await convert(['-o', '-'], { stdin: [bytesOf(text)], streamFrom: EVERYTHING });
-      assert.equal(stream.code, 2, text);
-      assert.match(stream.err, /^The input is read as a stream\. That needs @graph once/, text);
+});
+
+const REPEATED = (key: string): string => `The key ${JSON.stringify(key)} appears more than once in the root. Each key of the root must appear once\n`;
+const MOVED = (key: string, before: string): string => `The key ${JSON.stringify(key)} of the root is a whole number, so JavaScript lists it before ${JSON.stringify(before)}. Put the whole-number keys of the root first, in ascending order\n`;
+// JSON.parse keeps the last value of a repeated key, and lists a whole-number key before the others. Each of these
+// inputs is refused on both paths, whatever its size.
+const STRICT: Record<string, { text: string; err: string }> = {
+  'a repeated root key, repeated before @graph': { text: '{"a":1,"a":2,"@graph":[]}', err: REPEATED('a') },
+  'a repeated root key, repeated after @graph': { text: '{"a":1,"@graph":[{"b":1}],"a":2}', err: REPEATED('a') },
+  'a repeated root key with the same value': { text: '{"a":1,"@graph":[],"a":1}', err: REPEATED('a') },
+  '@graph twice': { text: '{"@graph":[{"a":1}],"@graph":[]}', err: REPEATED('@graph') },
+  '@graph three times': { text: '{"@graph":[],"@graph":[],"@graph":[]}', err: REPEATED('@graph') },
+  '@graph twice, the first not an array': { text: '{"@graph":5,"@graph":[]}', err: REPEATED('@graph') },
+  '@graph twice, the last not an array': { text: '{"@graph":[],"@graph":5}', err: REPEATED('@graph') },
+  '@graph twice, the first with an element that is not an object': { text: '{"@graph":[1],"@graph":[{}]}', err: REPEATED('@graph') },
+  'a repeated root key and no @graph': { text: '{"a":1,"a":2}', err: REPEATED('a') },
+  '__proto__ twice in the root': { text: '{"__proto__":{},"@graph":[],"__proto__":{}}', err: REPEATED('__proto__') },
+  'an inexact number that a repeated root key replaces': { text: '{"x":12345678901234567890,"x":1,"@graph":[]}', err: REPEATED('x') },
+  'an exact number that a repeated root key replaces with an inexact one': { text: '{"x":1,"x":12345678901234567890,"@graph":[]}', err: REPEATED('x') },
+  'a whole-number root key before @graph, after another key': { text: '{"@context":"c","5":1,"@graph":[]}', err: MOVED('5', '@context') },
+  'a whole-number root key after @graph': { text: '{"@graph":[{"a":1}],"5":1}', err: MOVED('5', '@graph') },
+  'whole-number root keys in descending order': { text: '{"2":1,"1":1,"@graph":[]}', err: MOVED('1', '2') },
+  'a repeated key and a whole-number key out of order': { text: '{"a":1,"5":1,"a":2,"@graph":[]}', err: REPEATED('a') },
+};
+
+describe('the strict root: both paths refuse a repeated root key and a root key that JavaScript would move', () => {
+  for (const [name, { text, err }] of Object.entries(STRICT)) {
+    for (const how of ['file', 'stdin'] as const) {
+      it(`${name}, from ${how}: exit code 2, the message, and no output file`, async () => {
+        const bytes = bytesOf(text);
+        const input = how === 'file' ? [write(bytes)] : [];
+        const before = readdirSync(cwd).sort();
+        for (const streamFrom of [STREAM_FROM, EVERYTHING]) {
+          const result = await convert([...input, '-o', join(cwd, 'never.html')], { stdin: [bytes], streamFrom });
+          assert.deepEqual([result.code, result.out, result.err], [2, '', err], `streamFrom ${streamFrom}`);
+        }
+        assert.deepEqual(readdirSync(cwd).sort().filter((entry) => !before.includes(entry)), []);
+      });
     }
-    const same = await convert(['-o', '-'], { stdin: [bytesOf('{"a":1,"@graph":[{"b":1}],"a":1}')], streamFrom: EVERYTHING });
-    assert.equal(same.code, 0);
+  }
+
+  it('refuses it in rehash, in --serve, and in either document of --diff', async () => {
+    const bad = write(bytesOf(STRICT['@graph twice']?.text ?? ''));
+    const good = write(Buffer.from(fixture('diff/before.spdx.json')));
+    for (const [argv, err] of [
+      [['rehash', bad], REPEATED('@graph')],
+      [[bad, '--serve', '-p', '0', '-o', join(cwd, 'never-served.html')], REPEATED('@graph')],
+      [[bad, '--diff', good, '-o', '-'], REPEATED('@graph')],
+      [[good, '--diff', bad, '-o', '-'], `${bad.split('/').at(-1)}: ${REPEATED('@graph')}`],
+    ] as const) {
+      const result = await convert([...argv]);
+      assert.deepEqual([result.code, result.out, result.err], [2, '', err], argv.join(' '));
+    }
+    assert.equal(readdirSync(cwd).includes('never-served.html'), false);
   });
 });
 
 describe('the threshold', () => {
   const NEW = Buffer.from(fixture('diff/after.spdx.json'));
   const OLD = Buffer.from(fixture('diff/before.spdx.json'));
-  // Only the stream path refuses a whole-number key after @graph, so its error tells which path read this input.
-  const ORDER_ONLY = Buffer.from('{"@graph":[],"5":1}');
+  const NOT_JSON = Buffer.from('{"@graph":[],"x":}');
   const fromStdin = (bytes: Buffer): Buffer[] => oneByteChunks(bytes.subarray(0, 100)).concat(bytes.subarray(100));
   const refusal = (reader: string, size: number, limit: number): string => `The input is too large for ${reader}. It has at least ${size} bytes, and ${reader} reads at most ${limit} bytes, because it holds the whole document as one string\n`;
 
-  it('takes the stream path from the size of the input, for a file and for standard input', async () => {
-    const size = ORDER_ONLY.length;
-    for (const [input, stdin] of [[[write(ORDER_ONLY)], []], [[], [ORDER_ONLY]], [[], oneByteChunks(ORDER_ONLY)]] as const) {
-      const below = await convert([...input, '-o', '-'], { stdin: [...stdin], streamFrom: size + 1 });
-      assert.deepEqual([below.code, below.err], [0, '']);
-      const at = await convert([...input, '-o', '-'], { stdin: [...stdin], streamFrom: size });
-      assert.equal(at.code, 2);
-      assert.match(at.err, /^The input is read as a stream\. That needs @graph once/);
+  it('takes the stream path, which reads --icon before the input, from the size of the input, for a file and for standard input', async () => {
+    const size = NOT_JSON.length;
+    const icon = ['--icon', join(cwd, 'missing.png')];
+    for (const [input, stdin] of [[[write(NOT_JSON)], []], [[], [NOT_JSON]], [[], oneByteChunks(NOT_JSON)]] as const) {
+      const below = await convert([...input, ...icon, '-o', '-'], { stdin: [...stdin], streamFrom: size + 1 });
+      assert.deepEqual([below.code, below.out, below.err], [2, '', 'The input is not JSON\n']);
+      const at = await convert([...input, ...icon, '-o', '-'], { stdin: [...stdin], streamFrom: size });
+      assert.deepEqual([at.code, at.out, at.err], [2, '', 'Cannot read the icon\n']);
     }
   });
 
