@@ -3,7 +3,7 @@ import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } fro
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, propertyRefs, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
-import { objectMatches, visibleGraph, type Filter } from './query.ts';
+import { HUMAN_LINK_KEYS, objectMatches, visibleGraph, type Filter } from './query.ts';
 
 export type { NodeTier, TypeFamily };
 export { nodeTier, primaryType, typeFamily };
@@ -925,14 +925,9 @@ function relationLines(graph: DocumentIndex, obj: JsonObject): PopupRelation[] {
   const incoming = new Map<string, number>();
   const outgoingOrder: string[] = [];
   const incomingOrder: string[] = [];
-  for (const position of graph.relationshipsById.get(id) ?? []) {
-    const item = graph.graph[position];
-    if (!item) continue;
-    const type = typeof item['relationshipType'] === 'string' ? item['relationshipType'] : '';
-    if (type === '') continue;
-    const ends = endpoints(item);
-    if (ends.from.includes(id)) addCount(outgoing, outgoingOrder, type, ends.to.length);
-    if (ends.to.includes(id)) addCount(incoming, incomingOrder, type, ends.from.length);
+  for (const { type, from, to } of relationsOf(graph, id)) {
+    if (from.includes(id)) addCount(outgoing, outgoingOrder, type, to.length);
+    if (to.includes(id)) addCount(incoming, incomingOrder, type, from.length);
   }
   const relations: PopupRelation[] = [];
   for (const type of outgoingOrder) {
@@ -944,6 +939,37 @@ function relationLines(graph: DocumentIndex, obj: JsonObject): PopupRelation[] {
     relations.push({ direction: 'in', type, count, text: `← ${type} ${count}` });
   }
   return relations;
+}
+
+function relationsOf(graph: DocumentIndex, id: string): { type: string; from: string[]; to: string[] }[] {
+  return (graph.relationshipsById.get(id) ?? []).flatMap((position) => {
+    const item = graph.graph[position];
+    const type = item?.['relationshipType'];
+    return item && typeof type === 'string' && type !== '' ? [{ type, ...endpoints(item) }] : [];
+  });
+}
+
+export interface RelationSource {
+  index: number;
+  type: string;
+}
+
+export function sourcesOf(doc: SpdxDocument, position: number): RelationSource[] {
+  const graph = documentIndex(doc);
+  const obj = graph.graph[position];
+  const id = obj ? elementId(obj) : undefined;
+  if (id === undefined) return [];
+  const seen = new Set<string>();
+  const take = (index: number | undefined, type: string): RelationSource[] => {
+    const source = index === undefined ? undefined : graph.graph[index];
+    const key = `${index} ${type}`;
+    if (index === undefined || !source || index === position || isRelationship(source) || seen.has(key)) return [];
+    seen.add(key);
+    return [{ index, type }];
+  };
+  const related = relationsOf(graph, id).flatMap((link) => (link.to.includes(id) ? link.from.flatMap((from) => take(graph.byId.get(from)?.[0], link.type)) : []));
+  const linked = (graph.referrersById.get(id) ?? []).flatMap((ref) => (HUMAN_LINK_KEYS.some((key) => key === ref.key) && refIds(graph.graph[ref.index]?.[ref.key]).includes(id) ? take(ref.index, ref.key) : []));
+  return [...related, ...linked];
 }
 
 function addCount(counts: Map<string, number>, order: string[], type: string, amount: number): void {

@@ -31,7 +31,7 @@ import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
-import { collapseControl, collapsedKey, expandControls, NOTHING_COLLAPSED, type Collapsed } from './node-actions.ts';
+import { collapseControl, expandControls, NO_NODE_ACTIONS, nodeActionsKey, parentControls, parentList, type NodeActions, type ParentList } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -1522,7 +1522,7 @@ export function mount(options: MountOptions): Mounted {
     if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ block: 'nearest' });
   }
 
-  function renderGraph(api: GraphHosts, center: number | null): Collapsed {
+  function renderGraph(api: GraphHosts, center: number | null, parents: ParentList): NodeActions {
     const current = state.lang;
     if (state.depthAuto) {
       state.depthAuto = false;
@@ -1541,9 +1541,9 @@ export function mount(options: MountOptions): Mounted {
     drawGraph(api.graphHost, scene, layoutName);
     graph?.setDepthFade?.(center === null ? fadeNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
-    const collapsed: Collapsed = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...collapsedKey(collapsed), mode: screen.mode.kind };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, collapsed, current, {
+    const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: screen.mode.kind };
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, actions, parents, current, {
       close() {
         setCard('none');
         state.externalId = null;
@@ -1557,6 +1557,7 @@ export function mount(options: MountOptions): Mounted {
       } : {}),
       expand,
       collapse,
+      parent: user(goToParent),
       ...(screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
@@ -1572,13 +1573,17 @@ export function mount(options: MountOptions): Mounted {
     });
     popupKey = paneKey;
     countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
-    return collapsed;
+    return actions;
   }
 
   function expand(index: number, link: ExpansionLink | null): void {
     record();
     state.expansion = expandMore(state.expansion, `n${index}`, link ?? undefined);
     render();
+  }
+
+  function goToParent(index: number): void {
+    jumpTo({ graphIndex: index, field: null });
   }
 
   function collapse(index: number): void {
@@ -1632,11 +1637,12 @@ export function mount(options: MountOptions): Mounted {
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? user(returnFromJump) : null);
     const drawn = screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
-    const collapsed = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center) : NOTHING_COLLAPSED;
-    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...collapsedKey(collapsed), mode: screen.mode.kind };
+    const parents = parentList(state.doc, state.selected);
+    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, parents) : NO_NODE_ACTIONS;
+    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, collapsed, changes, licenseTexts, current, screen.mode.kind, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, parents, changes, licenseTexts, current, screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) setValue(inspected, key, value);
       },
@@ -1661,12 +1667,13 @@ export function mount(options: MountOptions): Mounted {
           }),
           expand,
           collapse,
+          parent: user(goToParent),
         },
       } : {}),
       select: user((index: number) => select(index)),
     });
     inspectorKey = inspectorPane;
-    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, ...collapsedKey(NOTHING_COLLAPSED), mode: 'view' };
+    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, ...nodeActionsKey(NO_NODE_ACTIONS), mode: 'view' };
     if (validation?.root !== state.doc.root) validate();
     if (validation && (!samePane(validationKey, validationPane) || validationShown !== validation)) {
       renderValidation(shell.validation, validation, current, user(jumpTo));
@@ -2052,6 +2059,7 @@ interface InspectorHandlers {
     drill(): void;
     expand(index: number, link: ExpansionLink | null): void;
     collapse(index: number): void;
+    parent(index: number): void;
   };
   select(index: number): void;
 }
@@ -2396,6 +2404,7 @@ interface PopupHandlers {
   table?(): void;
   expand(index: number, link: ExpansionLink | null): void;
   collapse(index: number): void;
+  parent(index: number): void;
   edit?(): void;
 }
 
@@ -2405,7 +2414,8 @@ function renderPopup(
   index: number | null,
   open: boolean,
   externalId: string | null,
-  collapsed: Collapsed,
+  actions: NodeActions,
+  parents: ParentList,
   lang: Lang,
   handlers: PopupHandlers,
 ): void {
@@ -2414,7 +2424,7 @@ function renderPopup(
   const owner = host.ownerDocument;
   if (externalId) {
     const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
-    card.append(popupActions(owner, lang, handlers, null, NOTHING_COLLAPSED));
+    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS, parents));
     host.append(card);
     return;
   }
@@ -2436,7 +2446,7 @@ function renderPopup(
     card.append(list);
   }
   appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index, collapsed));
+  card.append(popupActions(owner, lang, handlers, index, actions, parents));
   host.append(card);
 }
 
@@ -2475,10 +2485,11 @@ function popupActions(
   lang: Lang,
   handlers: PopupHandlers,
   index: number | null,
-  collapsed: Collapsed,
+  nodeActions: NodeActions,
+  parents: ParentList,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
-  if (index !== null) actions.append(...expandControls(owner, lang, 'popup-expand', collapsed, (link) => handlers.expand(index, link)), ...collapseControl(owner, lang, 'popup-collapse', collapsed, () => handlers.collapse(index)));
+  if (index !== null) actions.append(...expandControls(owner, lang, 'popup-expand', nodeActions, (link) => handlers.expand(index, link)), ...collapseControl(owner, lang, 'popup-collapse', nodeActions, () => handlers.collapse(index)), ...parentControls(owner, lang, 'popup-parent', parents, handlers.parent));
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
@@ -2510,7 +2521,8 @@ function renderInspector(
   section: HTMLElement,
   doc: SpdxDocument,
   index: number | null,
-  collapsed: Collapsed,
+  nodeActions: NodeActions,
+  parents: ParentList,
   changes: readonly PatchLine[],
   licenseTexts: LicenseTexts | null,
   lang: Lang,
@@ -2567,7 +2579,7 @@ function renderInspector(
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => onGraph.drill());
     const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...expandControls(owner, lang, 'inspector-expand', collapsed, (link) => onGraph.expand(index, link)), ...collapseControl(owner, lang, 'inspector-collapse', collapsed, () => onGraph.collapse(index)), drill);
+    actions.append(...expandControls(owner, lang, 'inspector-expand', nodeActions, (link) => onGraph.expand(index, link)), ...collapseControl(owner, lang, 'inspector-collapse', nodeActions, () => onGraph.collapse(index)), ...parentControls(owner, lang, 'inspector-parent', parents, onGraph.parent), drill);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {

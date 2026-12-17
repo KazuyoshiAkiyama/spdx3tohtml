@@ -574,7 +574,7 @@ header input[type="search"] {
   align-items: center;
 }
 
-.popup-expand-type {
+.node-choice {
   min-width: 0;
   max-width: 100%;
   font: inherit;

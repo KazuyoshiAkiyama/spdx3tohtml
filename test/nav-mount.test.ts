@@ -456,7 +456,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   });
 });
 
-describe('Back and Forward over Collapse in the graph', () => {
+describe('Back and Forward over Collapse and Go to parent in the graph', () => {
   const title = (page: Page): string | null | undefined => page.root.querySelector('[data-role="popup-title"]')?.textContent;
   const shown = (page: Page, label: string): boolean => page.drawn().includes(label);
 
@@ -603,6 +603,166 @@ describe('Back and Forward over Collapse in the graph', () => {
     page.fire(type, 'change');
     assert.equal(title(page), 'pkg-3');
     assert.equal(offered(), false);
+  });
+
+  const describes = { type: 'Relationship', spdxId: 'urn:describes-0', relationshipType: 'describes', from: 'urn:file-9-9', to: ['urn:pkg-0'] };
+  it('goes to a parent that the depth hides, pins it as one Undo step, and Back selects the child again', () => {
+    const page = open(largeGraph([describes]), '', { page: 'graph' });
+    assert.equal(page.drawn().length, 71);
+    page.pick('urn:pkg-3', 'node');
+    const up = page.find('button[data-role="popup-parent"]');
+    assert.equal(up.getAttribute('aria-label'), 'Go to parent');
+    assert.equal(up.getAttribute('title'), 'Go to parent: select an element that points at this one by a relationship, rootElement, or subject');
+    assert.equal(up.textContent, '');
+    assert.equal(page.root.querySelector('[data-role="popup-parent-choice"]') === null, true, 'one parent needs no choice');
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'pkg-0');
+    assert.equal(page.drawn().length, 71);
+    assert.deepEqual([...page.root.querySelectorAll('select[data-role="popup-parent-choice"] option')].map((option) => option.textContent), ['← describes: file-9-9', '← rootElement: doc']);
+
+    assert.equal(shown(page, 'file-9-9'), false);
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'file-9-9');
+    assert.equal(shown(page, 'file-9-9'), true);
+    assert.equal(page.drawn().length, 72);
+    assert.match(page.past.host.hash(), /el=urn%3Afile-9-9/);
+
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'pkg-9');
+    assert.equal(page.find('button[data-role="popup-expand"]').textContent, 'Expand +19');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 91);
+
+    page.past.back();
+    assert.equal(title(page), 'file-9-9');
+    page.past.back();
+    assert.equal(title(page), 'pkg-0');
+    assert.equal(page.drawn().length, 91, 'Back leaves the pin and the expansion');
+    page.past.forward();
+    assert.equal(title(page), 'file-9-9');
+
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.drawn().length, 72);
+    page.click('button[data-role="undo"]');
+    assert.equal(shown(page, 'file-9-9'), false, 'Undo takes the pin of the parent away');
+    page.click('button[data-role="redo"]');
+    assert.equal(shown(page, 'file-9-9'), true);
+
+    page.click('button[data-lang="ja"]');
+    const japanese = page.find('#inspector button[data-role="inspector-parent"]');
+    assert.equal(japanese.getAttribute('aria-label'), '親へ移動');
+    assert.equal(japanese.getAttribute('title'), '親へ移動: 関係、rootElement、subject でこの要素を指している要素を選択する');
+  });
+
+  it('chooses one of several parents by its relationship and leaves a package scope that cuts the parent off, which Back restores', () => {
+    const page = open(largeGraph([
+      describes,
+      { ...describes, spdxId: 'urn:describes-1', from: 'urn:pkg-7', to: ['urn:pkg-3'] },
+      { ...describes, spdxId: 'urn:describes-2', from: 'urn:pkg-7', to: ['urn:pkg-3', 'urn:pkg-4'] },
+      { ...describes, spdxId: 'urn:describes-3', from: 'urn:dep-3', to: ['urn:pkg-3'] },
+      { ...describes, spdxId: 'urn:describes-4', from: 'urn:gone', to: ['urn:pkg-3'] },
+      { ...describes, spdxId: 'urn:describes-5', from: 'urn:pkg-3', to: ['urn:pkg-3'] },
+      { type: 'Annotation', spdxId: 'urn:note', name: 'note', annotationType: 'other', subject: 'urn:pkg-3' },
+    ]));
+    openPackageGraph(page, 'pkg-3');
+    assert.equal(page.scope(), 'Package: pkg-3×');
+    const scoped = page.drawn();
+    page.pick('urn:pkg-3', 'node');
+    const choice = page.find<HTMLSelectElement>('select[data-role="popup-parent-choice"]');
+    assert.equal(choice.getAttribute('aria-label'), 'Parent to go to');
+    assert.deepEqual([...choice.querySelectorAll('option')].map((option) => option.textContent), ['← dependsOn: pkg-0', '← describes: pkg-7', '← subject: note'], 'one entry for each element and type, and none for a relationship, a missing element, or the element itself');
+    page.pick('urn:pkg-0', 'node');
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'file-9-9');
+    assert.equal(page.scope(), null);
+    page.past.back();
+    assert.equal(page.scope(), 'Package: pkg-3×');
+    assert.equal(title(page), 'pkg-0');
+    assert.deepEqual(page.drawn(), scoped);
+
+    page.pick('urn:pkg-3', 'node');
+    const again = page.find<HTMLSelectElement>('select[data-role="popup-parent-choice"]');
+    again.querySelectorAll('option')[1]?.setAttribute('selected', '');
+    page.fire(again, 'change');
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'pkg-7');
+  });
+
+  it('undoes a Go to parent that leaves the package graph back to the scope and the child', () => {
+    const page = open(largeGraph([describes]));
+    openPackageGraph(page, 'pkg-3');
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'pkg-0');
+    assert.equal(page.scope(), 'Package: pkg-3×');
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'file-9-9');
+    assert.equal(page.scope(), null);
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.scope(), 'Package: pkg-3×');
+    assert.equal(page.screen().inspected, 'pkg-0');
+  });
+
+  it('adds no Undo step for a parent that an expansion already shows', () => {
+    const page = open(largeGraph([describes]), '', { page: 'graph' });
+    page.pick('urn:pkg-9', 'node');
+    page.click('button[data-role="popup-expand"]');
+    assert.equal(page.drawn().length, 91);
+    page.pick('urn:pkg-0', 'node');
+    page.click('button[data-role="popup-parent"]');
+    assert.equal(title(page), 'file-9-9');
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.drawn().length, 71, 'the first Undo takes back the expansion');
+  });
+
+  it('undoes a Go to parent on the Table page that leaves the package scope back to the scope and the child', () => {
+    const page = open(largeGraph([{ ...describes, from: 'urn:file-7-1', to: ['urn:file-3-4'] }]), '#scope=urn%3Apkg-3&tab=files');
+    page.search('file-3-4');
+    page.choose('file-3-4');
+    const choice = page.find<HTMLSelectElement>('#inspector select[data-role="inspector-parent-choice"]');
+    const other = [...choice.options].find((option) => option.textContent === '← describes: file-7-1');
+    assert.ok(other);
+    other.setAttribute('selected', '');
+    page.fire(choice, 'change');
+    page.click('#inspector button[data-role="inspector-parent"]');
+    assert.equal(page.screen().inspected, 'file-7-1');
+    assert.doesNotMatch(page.past.host.hash(), /scope=/);
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.match(page.past.host.hash(), /scope=urn%3Apkg-3/);
+    assert.match(page.past.host.hash(), /el=urn%3Afile-3-4/);
+    assert.equal(page.screen().inspected, 'file-3-4');
+  });
+
+  it('lists at most 50 parents and says how many more there are, in English and Japanese', () => {
+    const uses = (id: string, from: string, relationshipType: string): Record<string, unknown> => rel(id, from, relationshipType, ['urn:file-1-1']);
+    const page = open(largeGraph([...Array.from({ length: 50 }, (_, at) => uses(`urn:uses-${at}`, `urn:pkg-${at}`, 'dependsOn')), ...Array.from({ length: 10 }, (_, at) => uses(`urn:made-${at}`, `urn:pkg-${at}`, 'generates'))]));
+    page.tab('files');
+    page.search('file-1-1');
+    page.choose('file-1-1');
+    const options = (): string[] => [...page.root.querySelectorAll<HTMLOptionElement>('#inspector select[data-role="inspector-parent-choice"] option')].map((option) => `${option.disabled ? 'disabled ' : ''}${option.textContent}`);
+    assert.equal(options().length, 51);
+    assert.deepEqual(options().slice(0, 2), ['← contains: pkg-1', '← dependsOn: pkg-0']);
+    assert.equal(options().at(-1), 'disabled 11 more are not listed. The Relationships tab lists the relationships.');
+    page.click('button[data-lang="ja"]');
+    assert.equal(options().at(-1), 'disabled ほか 11 件は一覧にありません。関係は「関係」タブにあります。');
+  });
+
+  it('selects the parent in the table on the Table page, as the jump from a validation issue does', () => {
+    const page = open(largeGraph());
+    page.tab('files');
+    page.search('file-3-4');
+    page.choose('file-3-4');
+    const before = page.past.entries.length;
+    page.click('#inspector button[data-role="inspector-parent"]');
+    assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: 'pkg-3' });
+    assert.equal(page.root.querySelector('tbody tr[aria-selected="true"] td[data-column="name"]')?.textContent, 'pkg-3');
+    assert.equal(page.past.entries.length, before + 1);
+    page.past.back();
+    assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: 'file-3-4' });
   });
 });
 

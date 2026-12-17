@@ -32,7 +32,7 @@ export interface VisibleGraph {
   links: GraphLinkRef[];
 }
 
-const HUMAN_LINK_KEYS = ['rootElement', 'subject'] as const;
+export const HUMAN_LINK_KEYS = ['rootElement', 'subject'] as const;
 
 export function visibleGraph(doc: SpdxDocument, filter: Filter): VisibleGraph {
   const { graph, byId, relationships } = documentIndex(doc);

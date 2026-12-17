@@ -1794,7 +1794,7 @@ async function propertyCard(page, name, shotPrefix) {
 
 async function fieldSize(page, name, where) {
   const facts = await page.evaluate(() => {
-    const onDemandFields = [['input', 'cell-editor'], ['select', 'popup-expand-type']].map(([tag, className]) => Object.assign(document.body.appendChild(document.createElement(tag)), { className }));
+    const onDemandFields = [['input', 'cell-editor'], ['select', 'node-choice']].map(([tag, className]) => Object.assign(document.body.appendChild(document.createElement(tag)), { className }));
     const visible = [...document.querySelectorAll('input, textarea, select')].filter((field) => field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
     const small = visible.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16);
     const facts = { coarse: matchMedia('(pointer: coarse)').matches, visible: visible.length, small: small.map((field) => `${field.tagName.toLowerCase()}[${field.dataset.role ?? field.dataset.key ?? (field.className || field.type)}] ${getComputedStyle(field).fontSize}`) };
@@ -2381,6 +2381,31 @@ async function backForward(page, name, shotPrefix) {
   } finally {
     page.off('dialog', accept);
   }
+}
+
+async function goToParent(page, name) {
+  const fail = (message) => problems.push(`[${name}] goToParent: ${message}`);
+  await freshStart(page);
+  await page.click('[data-role="tab"][data-tab="files"]');
+  await settle(page);
+  await page.locator('.tabulator-row').first().click({ button: 'right' });
+  await page.click('[data-role="menu-show-graph"]');
+  await page.waitForSelector('canvas');
+  await settle(page);
+  const title = () => page.locator('[data-role="popup-title"]').textContent();
+  const child = await title();
+  const up = page.locator('[data-role="popup-parent"]');
+  if ((await up.count()) === 0) return fail(`the file ${child} offers no Go to parent`);
+  const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent }));
+  if (facts.label !== 'Go to parent' || !facts.title.startsWith('Go to parent:') || facts.text !== '') fail(`the Go to parent icon is ${JSON.stringify(facts)}`);
+  await up.click();
+  await settle(page);
+  const parent = await title();
+  if (parent === child) fail(`Go to parent stayed on ${child}`);
+  await page.goBack();
+  await settle(page);
+  if ((await title()) !== child) fail(`Back after Go to parent shows ${await title()}, not ${child}`);
+  console.log(name, 'go to parent:', JSON.stringify({ child, parent, icon: facts }));
 }
 
 async function graphDrag(page, name, shotPrefix) {
@@ -2988,6 +3013,7 @@ for (const view of [
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
+  if (view.name === 'desktop') await goToParent(page, view.name);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tableRows(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tinyRows(page, view.name, shotPrefix);
