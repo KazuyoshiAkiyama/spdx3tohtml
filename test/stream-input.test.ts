@@ -9,6 +9,7 @@ import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const EVERYTHING = 0;
@@ -455,14 +456,20 @@ describe('the stream path reads a named pipe', () => {
   });
 });
 
-describe('--vex on the stream path: the warnings of the usual path, or one line that says they were not checked', () => {
-  const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the check needs vulnerabilities that the stream path did not keep\n';
+describe('--vex on both paths: one warning for each product that matches no package, in statement order', () => {
   const vulnerability = (name: string, ...cves: string[]): Record<string, unknown> => ({ type: 'security_Vulnerability', name, externalIdentifier: cves.map((identifier) => ({ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier })) });
   const documentOf = (...graph: Record<string, unknown>[]): Buffer => bytesOf(JSON.stringify({ '@graph': [{ type: 'software_Package', name: 'a', software_packageUrl: 'pkg:npm/a@1' }, ...graph] }));
-  const vexOf = (...statements: [string, string][]): string => write(bytesOf(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: statements.map(([name, product]) => ({ vulnerability: { name }, products: [{ '@id': product }], status: 'under_investigation' })) })));
+  const statement = (name: string, ...products: (string | Record<string, unknown>)[]): Record<string, unknown> => ({ vulnerability: { name }, products: products.map((product) => (typeof product === 'string' ? { '@id': product } : product)), status: 'under_investigation' });
+  const vexFile = (...statements: Record<string, unknown>[]): string => write(bytesOf(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements })));
+  const vexOf = (...statements: [string, string][]): string => vexFile(...statements.map(([name, product]) => statement(name, product)));
   const unmatched = (vex: string, ...products: string[]): string => products.map((product) => `Warning: ${vex.split('/').at(-1) ?? ''}: ${product} matches no package\n`).join('');
+  const agree = async (vex: string[], bytes: Buffer): Promise<string> => {
+    const { current, stream } = await both(vex.flatMap((path) => ['--vex', path]), bytes, 'stdin');
+    assert.deepEqual([current.code, stream.code, stream.err, stream.out === current.out], [0, 0, current.err, true]);
+    return current.err;
+  };
 
-  it('gives the warnings of the usual path for the VEX fixtures, from a file and from standard input', async () => {
+  it('gives the warnings of the VEX fixtures, from a file and from standard input', async () => {
     const vex = ['--vex', repoPath('fixtures', 'vex', 'vendor.openvex.json'), '--vex', repoPath('fixtures', 'vex', 'distributor.openvex.json')];
     for (const how of ['file', 'stdin'] as const) {
       const { current, stream } = await both(vex, Buffer.from(fixture('vex/sbom.spdx.json')), how);
@@ -476,34 +483,47 @@ describe('--vex on the stream path: the warnings of the usual path, or one line 
     }
   });
 
-  it('orders the warnings by the first vulnerability that carries a CVE identifier, through vulnerabilities that no statement names', async () => {
-    const vex = vexOf(['GHSA-late', 'pkg:npm/late@1'], ['CVE-2026-0005', 'pkg:npm/middle@1'], ['GHSA-first', 'pkg:npm/a@1']);
-    const bytes = documentOf(
-      vulnerability('GHSA-first', 'CVE-2026-0001'),
-      vulnerability('OSV-unnamed', 'CVE-2026-0001', 'CVE-2026-0002'),
-      vulnerability('CVE-2026-0005'),
-      vulnerability('GHSA-late', 'CVE-2026-0002'),
-      vulnerability('OSV-other', 'CVE-2026-0009'),
-    );
-    const { current, stream } = await both(['--vex', vex], bytes, 'stdin');
-    assert.equal(current.err, unmatched(vex, 'pkg:npm/late@1', 'pkg:npm/middle@1'));
-    assert.deepEqual([stream.code, stream.err], [0, current.err]);
+  it('follows the statements and their products, where 0.10.0 followed the vulnerabilities of the document', async () => {
+    const vex = vexFile(statement('GHSA-x', 'pkg:npm/x@1'), statement('GHSA-y', 'pkg:npm/y2@1', 'pkg:npm/y1@1'));
+    const document = documentOf(vulnerability('GHSA-y'), vulnerability('GHSA-x'));
+    assert.equal(`${warningsFromTable(write(document), [vex]).lines.join('\n')}\n`, unmatched(vex, 'pkg:npm/y2@1', 'pkg:npm/y1@1', 'pkg:npm/x@1'));
+    assert.equal(await agree([vex], document), unmatched(vex, 'pkg:npm/x@1', 'pkg:npm/y2@1', 'pkg:npm/y1@1'));
   });
 
-  it('says that it did not check the products when a vulnerability that no statement names comes first with a CVE identifier of a named one', async () => {
-    const vex = vexOf(['GHSA-late', 'pkg:npm/late@1'], ['CVE-2026-0005', 'pkg:npm/middle@1']);
-    const bytes = documentOf(vulnerability('OSV-unnamed', 'CVE-2026-0001'), vulnerability('CVE-2026-0005'), vulnerability('GHSA-late', 'CVE-2026-0001'));
-    const { current, stream } = await both(['--vex', vex], bytes, 'stdin');
-    assert.equal(current.err, unmatched(vex, 'pkg:npm/late@1', 'pkg:npm/middle@1'));
-    assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, NOT_CHECKED, true]);
+  it('names each product as its statement wrote it, whatever vulnerabilities the document holds', async () => {
+    const vex = vexOf(['GHSA-1', 'pkg:npm/Foo@1'], ['GHSA-2', 'pkg:npm/foo@1']);
+    const apart = documentOf();
+    const sharingCve = documentOf(vulnerability('GHSA-1', 'CVE-2026-0001'), vulnerability('GHSA-2', 'CVE-2026-0001'));
+    const eachSpelling = unmatched(vex, 'pkg:npm/Foo@1', 'pkg:npm/foo@1');
+    assert.equal(`${warningsFromTable(write(apart), [vex]).lines.join('\n')}\n`, eachSpelling);
+    assert.equal(`${warningsFromTable(write(sharingCve), [vex]).lines.join('\n')}\n`, unmatched(vex, 'pkg:npm/Foo@1'), '0.10.0 merged the spellings of one shared vulnerability');
+    for (const bytes of [apart, sharingCve]) {
+      assert.equal(await agree([vex], bytes), eachSpelling);
+    }
   });
 
-  it('says that it did not check the products when a kept vulnerability that no statement names has a CVE identifier of an earlier one', async () => {
-    const vex = vexOf(['CVE-2026-0001', 'pkg:npm/missing@1']);
-    const bytes = documentOf(vulnerability('CVE-2026-0001'), vulnerability('OSV-0', 'CVE-2026-0003'), vulnerability('OSV-1', 'CVE-2026-0001', 'CVE-2026-0003'));
-    const { current, stream } = await both(['--vex', vex], bytes, 'stdin');
-    assert.equal(current.err, unmatched(vex, 'pkg:npm/missing@1'));
-    assert.deepEqual([stream.code, stream.err], [0, NOT_CHECKED]);
+  it('writes every warning when a vulnerability that no statement names shares a CVE identifier with a named one', async () => {
+    const shared = vexOf(['GHSA-late', 'pkg:npm/late@1'], ['CVE-2026-0005', 'pkg:npm/middle@1']);
+    assert.equal(await agree([shared], documentOf(vulnerability('OSV-unnamed', 'CVE-2026-0001'), vulnerability('CVE-2026-0005'), vulnerability('GHSA-late', 'CVE-2026-0001'))), unmatched(shared, 'pkg:npm/late@1', 'pkg:npm/middle@1'));
+    const earlier = vexOf(['CVE-2026-0001', 'pkg:npm/missing@1']);
+    assert.equal(await agree([earlier], documentOf(vulnerability('CVE-2026-0001'), vulnerability('OSV-0', 'CVE-2026-0003'), vulnerability('OSV-1', 'CVE-2026-0001', 'CVE-2026-0003'))), unmatched(earlier, 'pkg:npm/missing@1'));
+  });
+
+  it('writes the lines of 0.10.0, in statement order, for shared CVEs, aliases, two files, and products without a package URL', async () => {
+    const aliased = { vulnerability: { name: 'GHSA-alias', aliases: ['CVE-2026-0001'] }, products: [{ '@id': 'pkg:npm/aliased@1' }, { '@id': 'pkg:npm/a@1' }], status: 'fixed' };
+    const cases: { name: string; vex: string[]; document: Buffer }[] = [
+      { name: 'a shared CVE, through a vulnerability that no statement names', vex: [vexOf(['GHSA-late', 'pkg:npm/late@1'], ['CVE-2026-0005', 'pkg:npm/middle@1'], ['GHSA-first', 'pkg:npm/a@1'])], document: documentOf(vulnerability('GHSA-first', 'CVE-2026-0001'), vulnerability('OSV-unnamed', 'CVE-2026-0001', 'CVE-2026-0002'), vulnerability('CVE-2026-0005'), vulnerability('GHSA-late', 'CVE-2026-0002'), vulnerability('OSV-other', 'CVE-2026-0009')) },
+      { name: 'an alias and a product claimed twice', vex: [vexFile(aliased, statement('CVE-2026-0001', 'pkg:npm/aliased@1', 'pkg:npm/b@2'))], document: documentOf(vulnerability('CVE-2026-0001'), vulnerability('GHSA-alias')) },
+      { name: 'two files that name one vulnerability', vex: [vexOf(['CVE-2026-0001', 'pkg:npm/one@1']), vexOf(['CVE-2026-0001', 'pkg:npm/two@1'], ['CVE-2026-0002', 'pkg:npm/one@1'])], document: documentOf(vulnerability('CVE-2026-0002'), vulnerability('CVE-2026-0001')) },
+      { name: 'products without a package URL', vex: [vexFile(statement('CVE-2026-0001', { identifiers: { cpe23: 'cpe:2.3:a:x:y:1:*:*:*:*:*:*:*' } }, 'urn:no-purl', 'pkg:npm/e'), { vulnerability: { name: 'CVE-2026-0002' }, status: 'fixed' })], document: documentOf(vulnerability('CVE-2026-0002')) },
+    ];
+    for (const { name, vex, document } of cases) {
+      const err = await agree(vex, document);
+      const old = warningsFromTable(write(document), vex);
+      assert.equal(old.mayHaveMergedSpellings, false, name);
+      assert.deepEqual(warningsOf(err).sort(), old.lines.sort(), name);
+      assert.ok(old.lines.length >= 2, name);
+    }
   });
 
   it('refuses a value too deep for JavaScript in an identifier of a package as not JSON, as the usual path does', async () => {

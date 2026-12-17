@@ -6,10 +6,10 @@ import { basename, dirname, join } from 'node:path';
 import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { isStackOverflow, parseJsonText, stringLimit, type SpdxDocument } from '../model/document.ts';
+import { isStackOverflow, parseJsonText, stringLimit } from '../model/document.ts';
 import { bareObject, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
-import { unmatchedView, type VexStatement } from '../model/vex.ts';
+import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { rootKeyProblem } from './root-keys.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
@@ -350,13 +350,13 @@ function renderAround(page: PageInput, licenseTexts: string | null): [string, st
   return [head, tail];
 }
 
-export async function streamPage(input: { source: AsyncIterable<Uint8Array>; page: PageInput; list: LicenseTexts | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: SpdxDocument | null }> {
+export async function streamPage(input: { source: AsyncIterable<Uint8Array>; page: PageInput; list: LicenseTexts | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(input.source, facts));
   const items = scanRoot(reader, facts);
   const collector = input.list === null ? null : textCollector(input.list);
-  const view = input.vex.length === 0 ? null : unmatchedView(input.vex);
+  const unmatched = unmatchedProducts(input.vex);
   const skeleton = bareObject();
   const graphMark = randomUUID();
   const marker = JSON.stringify(graphMark);
@@ -389,7 +389,7 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
         continue;
       }
       collector?.add(item.value);
-      fromInput(() => view?.add(item.value));
+      fromInput(() => unmatched.add(item.value));
       const element = item.value;
       batch = fromInput(() => `${batch}${first ? '' : ','}\n    ${JSON.stringify(element, null, 2).replaceAll('\n', '\n    ')}`);
       first = false;
@@ -420,7 +420,7 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
   } finally {
     await reader.close();
   }
-  return { facts, unmatched: view?.document() ?? null };
+  return { facts, unmatched: unmatched.products() };
 }
 
 export interface Output {

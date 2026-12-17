@@ -7,8 +7,10 @@ import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
+import { purlKey } from '../src/model/vex.ts';
 import { SAMPLES, presentOrSkip } from './corpus.ts';
 import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { bySpelling, warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const EVERYTHING = 0;
@@ -33,18 +35,18 @@ async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFr
 }
 
 const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Buffer.from(text) : text;
-const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the check needs vulnerabilities that the stream path did not keep\n';
 
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
 const DOCUMENTS = jsonFiles(repoPath('fixtures')).filter((path) => statSync(path).size < 8_000_000 && !path.includes('openvex')).sort();
+const VEX = [repoPath('fixtures', 'vex', 'vendor.openvex.json'), repoPath('fixtures', 'vex', 'distributor.openvex.json')];
 const OPTION_SETS: Record<string, string[]> = {
   'the default options': [],
   '--lang ja --license-texts off': ['--lang', 'ja', '--license-texts', 'off'],
   '--edit off --view table --theme nord': ['--edit', 'off', '--view', 'table', '--theme', 'nord'],
   '--config': ['--config', repoPath('docs', 'config-reference.yaml')],
   '--icon': ['--icon', repoPath('docs', 'images', 'themes', 'nord.png'), '--title', 'T <1>'],
-  '--vex': ['--vex', repoPath('fixtures', 'vex', 'vendor.openvex.json'), '--vex', repoPath('fixtures', 'vex', 'distributor.openvex.json')],
+  '--vex': VEX.flatMap((path) => ['--vex', path]),
 };
 
 describe('the stream path writes the page of the one-string path', () => {
@@ -63,11 +65,12 @@ describe('the stream path writes the page of the one-string path', () => {
         if (current.code === 0) assert.equal(stream.out === current.out, true, `${label}: the page differs`);
         if (current.code === 0 && argv.length === 0) assert.equal(embeddedJson(stream.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
         assert.equal(stream.err, current.err, label);
+        if (current.code === 0 && name === '--vex') assert.deepEqual(warningsOf(current.err).sort(), warningsFromTable(path, VEX).lines.sort(), `${label}: the --vex warnings differ from the products of the table`);
       }
     });
   }
 
-  it('gives the --vex warnings of the usual path for random documents, or one line that says they were not checked', async (t) => {
+  it('gives one --vex warning per unmatched product, in statement order, on both paths for random documents', async (t) => {
     let seed = 0;
     const random = (): number => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -76,7 +79,7 @@ describe('the stream path writes the page of the one-string path', () => {
     const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
     const names = ['CVE-2026-1000', 'CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-1003', 'CVE-2026-1004', 'GHSA-a', 'GHSA-b', 'OSV-c', ''];
     const purls = ['pkg:npm/a@1', 'pkg:npm/b@2', 'pkg:npm/C@3', 'pkg:npm/c@3', 'pkg:pypi/d@4', 'pkg:npm/e', 'pkg:NPM/A@1', 'pkg:npm/zz@9', 'urn:no-purl'];
-    const tally = { same: 0, ordered: 0, notChecked: 0 };
+    const tally = { same: 0, ordered: 0 };
     for (let run = 1; run <= 400; run += 1) {
       seed = run * 7919;
       const graph = Array.from({ length: 2 + Math.floor(random() * 12) }, (_, at) => random() < 0.4
@@ -96,36 +99,34 @@ describe('the stream path writes the page of the one-string path', () => {
       const stream = await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING });
       assert.deepEqual([current.code, stream.code], [0, 0], `run ${run}: ${current.err}`);
       assert.equal(stream.out === current.out, true, `run ${run}: the page differs`);
-      if (stream.err === NOT_CHECKED) tally.notChecked += 1;
+      assert.equal(stream.err, current.err, `run ${run}: the warnings or their order differ`);
+      const lines = warningsOf(current.err);
+      const packageKeys = new Set(graph.flatMap((obj) => ('software_packageUrl' in obj ? purlKey(obj.software_packageUrl ?? '') ?? [] : [])));
+      const expected = [...new Set(statements.flatMap(({ products }) => products
+        .filter(({ '@id': id }) => !packageKeys.has(purlKey(id) ?? ''))
+        .map(({ '@id': id }) => `Warning: random-${run}.openvex.json: ${id} matches no package`)))];
+      assert.deepEqual(lines, expected, `run ${run}: the lines or their order differ from the statements`);
+      const old = warningsFromTable(document, [vex]);
+      if (old.mayHaveMergedSpellings) assert.deepEqual(bySpelling(lines), bySpelling(old.lines), `run ${run}: the products differ`);
       else {
-        assert.equal(stream.err, current.err, `run ${run}: the warnings or their order differ`);
+        assert.deepEqual([...lines].sort(), [...old.lines].sort(), `run ${run}: the lines differ`);
         tally.same += 1;
-        if (current.err.split('\n').length > 2) tally.ordered += 1;
       }
+      if (lines.length >= 2) tally.ordered += 1;
     }
     t.diagnostic(JSON.stringify(tally));
-    // 70 of these runs hold a kept vulnerability with a CVE identifier of an earlier one that was not kept, the case where the line is right.
-    assert.ok(tally.notChecked <= 80, `the line that the products were not checked, in more runs than expected: ${JSON.stringify(tally)}`);
+    assert.ok(tally.same >= 200, `too few runs compare the lines exactly: ${JSON.stringify(tally)}`);
     assert.ok(tally.ordered >= 250, `too few runs compare two or more warnings: ${JSON.stringify(tally)}`);
   });
 
-  const manyCopies = async (vulnerability: Record<string, unknown>, copies: number): Promise<{ current: Result; stream: Result }> => {
+  it('writes every --vex warning on both paths, however many vulnerability names the document holds', async () => {
     const document = join(cwd, 'many-named.json');
     const vex = join(cwd, 'many-named.openvex.json');
-    writeFileSync(document, JSON.stringify({ '@graph': Array.from({ length: copies }, () => vulnerability) }));
+    writeFileSync(document, JSON.stringify({ '@graph': Array.from({ length: 100_001 }, () => ({ type: 'security_Vulnerability', name: 'CVE-2026-0001' })) }));
     writeFileSync(vex, JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-0001' }, products: [{ '@id': 'pkg:npm/missing@1' }], status: 'under_investigation' }] }));
     const current = await convert([document, '--vex', vex, '-o', '-']);
+    const stream = await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING });
     assert.deepEqual([current.code, current.err], [0, 'Warning: many-named.openvex.json: pkg:npm/missing@1 matches no package\n']);
-    return { current, stream: await convert([document, '--vex', vex, '-o', '-'], { streamFrom: EVERYTHING }) };
-  };
-
-  it('says that it did not check the --vex products when the kept vulnerabilities pass 100,000 names and CVE identifiers', async () => {
-    const { current, stream } = await manyCopies({ type: 'security_Vulnerability', name: 'CVE-2026-0001' }, 100_001);
-    assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, NOT_CHECKED, true]);
-  });
-
-  it('does not count an empty name toward the 100,000 names and CVE identifiers', async () => {
-    const { current, stream } = await manyCopies({ type: 'security_Vulnerability', name: '', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }] }, 100_000);
     assert.deepEqual([stream.code, stream.err, stream.out === current.out], [0, current.err, true]);
   });
 

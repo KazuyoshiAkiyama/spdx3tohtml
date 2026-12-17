@@ -320,59 +320,24 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   return { findings, badges, byProduct };
 }
 
-export function unmatchedView(statements: readonly VexStatement[]): { add(obj: JsonObject): void; document(): SpdxDocument | null } {
-  const purls = new Set(statements.flatMap(({ products }) => products.flatMap(({ purls: list }) => list.flatMap((purl) => purlKey(purl) ?? []))));
-  const named = new Set(statements.flatMap(({ vulnerability, aliases }) => [vulnerability, ...aliases]));
-  const kept = new Set<string>();
-  const graph: JsonObject[] = [];
-  const leftOut = new LazyBloom();
-  let keptIds = 0;
-  let unsure = false;
-  return {
-    add(obj) {
-      const type = primaryType(obj);
-      if (isKindOf(type, 'software_Package')) {
-        for (const purl of [str(obj, 'software_packageUrl'), ...identifiers(obj, 'packageUrl')]) {
-          if (purls.delete(purlKey(purl) ?? '')) graph.push({ type: obj['type'] ?? '', software_packageUrl: purl });
-        }
-      }
-      if (!isKindOf(type, 'security_Vulnerability') || unsure) return;
-      const ids = identifiers(obj, 'cve');
-      const names = [str(obj, 'name'), ...ids];
-      const cves = names.filter((name) => CVE.test(name));
-      if (!names.some((name) => named.has(name)) && !cves.some((cve) => kept.has(cve))) {
-        for (const cve of cves) leftOut.add(cve);
-        return;
-      }
-      keptIds += names.filter((name) => name !== '').length;
-      unsure = keptIds > KEPT_IDS_MAX || cves.some((cve) => !kept.has(cve) && leftOut.has(cve));
-      for (const cve of cves) kept.add(cve);
-      graph.push({ type: obj['type'] ?? '', name: str(obj, 'name'), externalIdentifier: ids.map((identifier) => ({ externalIdentifierType: 'cve', identifier })) });
-    },
-    document: () => (unsure ? null : { root: { '@graph': graph } }),
-  };
+export interface UnmatchedProduct {
+  source: string;
+  label: string;
 }
 
-const KEPT_IDS_MAX = 100_000;
-
-class LazyBloom {
-  static readonly BITS = 1 << 26;
-  private bits: Uint32Array | null = null;
-  add(text: string): void {
-    this.bits ??= new Uint32Array(LazyBloom.BITS / 32);
-    for (const bit of LazyBloom.positions(text)) this.bits[bit >>> 5] = (this.bits[bit >>> 5] ?? 0) | (1 << (bit & 31));
-  }
-  has(text: string): boolean {
-    const { bits } = this;
-    return bits !== null && LazyBloom.positions(text).every((bit) => ((bits[bit >>> 5] ?? 0) & (1 << (bit & 31))) !== 0);
-  }
-  private static positions(text: string): number[] {
-    let first = 0x811c9dc5;
-    let second = 0x01000193;
-    for (let at = 0; at < text.length; at += 1) {
-      first = Math.imul(first ^ text.charCodeAt(at), 0x01000193);
-      second = Math.imul(second ^ text.charCodeAt(at), 0x5bd1e995);
-    }
-    return [0, 1, 2].map((round) => ((first + round * (second | 1)) >>> 0) % LazyBloom.BITS);
-  }
+export function unmatchedProducts(statements: readonly VexStatement[]): { add(obj: JsonObject): void; products(): UnmatchedProduct[] } {
+  const named = new Set(statements.flatMap(({ products }) => products.flatMap(({ purls }) => purls.flatMap((purl) => purlKey(purl) ?? []))));
+  const found = new Set<string>();
+  return {
+    add(obj) {
+      if (named.size === 0 || !isKindOf(primaryType(obj), 'software_Package')) return;
+      for (const purl of [str(obj, 'software_packageUrl'), ...identifiers(obj, 'packageUrl')]) {
+        const key = purlKey(purl);
+        if (key !== null && named.has(key)) found.add(key);
+      }
+    },
+    products: () => statements.flatMap(({ source, products }) => products
+      .filter(({ purls }) => !purls.some((purl) => found.has(purlKey(purl) ?? '')))
+      .map(({ label }) => ({ source, label }))),
+  };
 }

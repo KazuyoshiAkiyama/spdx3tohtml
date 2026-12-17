@@ -3,11 +3,11 @@ import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
-import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
+import { DocumentError, graphOf, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 import { namesLicense, usedTexts, type LicenseTexts } from '../model/license-texts.ts';
-import { vexFacts, type VexStatement } from '../model/vex.ts';
+import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
@@ -136,7 +136,9 @@ export async function run(
     if (typeof oldJson === 'number') return oldJson;
     diff = { name: basename(parsed.diff), packedDocument: pack(oldJson) };
   }
-  if (vex.length > 0) warnUnmatched(io, document, vex);
+  const unmatched = unmatchedProducts(vex);
+  for (const obj of graphOf(document)) unmatched.add(obj);
+  warnUnmatched(io, unmatched.products());
   const json = serialize(io, document, '');
   if (typeof json === 'number') return json;
   const licenseTexts = parsed.licenseTexts && namesLicense(document) ? usedTexts(assets.licenseTexts(), document) : null;
@@ -241,12 +243,8 @@ function pageInput(parsed: Convert, assets: Assets, { icon, columns, vex }: Extr
   };
 }
 
-function warnUnmatched(io: CliIo, document: SpdxDocument, vex: readonly VexStatement[]): void {
-  const lines = new Set<string>();
-  for (const { product, claims } of vexFacts(document, vex).findings) {
-    if (product?.kind !== 'unmatched') continue;
-    for (const { source } of claims) lines.add(`Warning: ${source}: ${product.label === '' ? 'a product without a package URL' : oneLine(product.label)} matches no package\n`);
-  }
+function warnUnmatched(io: CliIo, unmatched: readonly UnmatchedProduct[]): void {
+  const lines = new Set(unmatched.map(({ source, label }) => `Warning: ${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package\n`));
   for (const line of lines) io.stderr.write(line);
 }
 
@@ -331,8 +329,7 @@ async function runStreamed(io: CliIo, parsed: Convert, input: Streamed, assets: 
     return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
   }
   warnInput(io, read.facts, 'the page', '');
-  if (read.unmatched !== null) warnUnmatched(io, read.unmatched, vex);
-  else if (vex.length > 0) io.stderr.write('Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the check needs vulnerabilities that the stream path did not keep\n');
+  warnUnmatched(io, read.unmatched);
   return 0;
 }
 

@@ -77,7 +77,7 @@ describe('--vex', () => {
     assert.notEqual(embedded(result.out), null);
   });
 
-  it('writes one warning for each product that matches no package, in the order of the table', async () => {
+  it('writes one warning for each product that matches no package, in the order of the statements and their products', async () => {
     const result = await convert(['in.json', '--vex', 'vendor.openvex.json', '--vex', 'sub/distributor.openvex.json']);
     assert.equal(result.err, [
       'Warning: vendor.openvex.json: pkg:npm/epsilon@5.0.1 matches no package',
