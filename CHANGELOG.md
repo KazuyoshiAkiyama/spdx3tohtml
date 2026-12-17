@@ -41,6 +41,7 @@ An input of 256 MiB or more converts as a stream, the browser Back and Forward b
 
 - A document whose indented JSON passes 536,870,888 characters ended with exit code 3 and the bare message `Invalid string length`. It now ends with exit code 2 and no output, and the error says that the indented JSON is too large for one string. For AGL input this happens between 461 and 466 MB.
 - A page whose document passes the string limit of the browser said that the embedded data was not valid gzip+base64. It now says that the document is too large to open, with the size of the document and the length at which the browser stopped.
+- The validation list of a page could leave out `must NOT have unevaluated properties` issues of a member. This happened when an earlier member had used the same part of the schema, in the same validation or in an earlier validation of the same page. Even the first validation of a page could miss some of these issues. The page validates again after each edit, so an edit made a miss likely. In one test document, a second validation dropped 3 of its 739 issues. Versions 0.4.0 through 0.10.0 have this defect.
 
 ### Checks
 
