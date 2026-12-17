@@ -14,7 +14,7 @@ spdx3tohtml input.spdx3.json -o sbom.html -t "My SBOM" --icon logo.png --theme n
 
 Without an input file the command reads standard input.
 
-The input is a JSON object, the root, with an array `@graph` of objects. Each key of the root appears once. A root key that is a whole number, such as `"5"`, comes before the other keys, in ascending order, because JavaScript lists such a key there. A repeated root key, a second `@graph` included, or a whole-number key in another place is an error with exit code 2. The error names the key. Inside an element and inside any other value, a key can repeat, and the last value counts, as in `JSON.parse`.
+The input is a JSON object, the root, with an array `@graph` of objects. Each key of the root appears once. A root key that is a whole number from 0 to 4294967294 without a leading zero, such as `"5"`, must come before the other keys, in ascending order, because JavaScript lists such a key there. A repeated root key, a second `@graph` included, or such a key in another place is an error with exit code 2. The error names the key. Inside an element and inside any other value, a key can repeat, and the last value counts, as in `JSON.parse`.
 
 | Option | What it does | Default |
 | --- | --- | --- |
