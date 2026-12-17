@@ -311,7 +311,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     zoom(kind) {
       const camera = sigma.getCamera();
       if (kind === 'fit') {
-        // The frame follows the layout, so a node that was dropped far away is in it only when the user asks to fit.
         reached = graph.reduceNodes((box, _id, attributes) => (droppedByKey.has(attributes.key) ? grown(box, attributes, attributes.size) : box), reached ?? NO_EXTENT);
         frame();
         sigma.refresh();

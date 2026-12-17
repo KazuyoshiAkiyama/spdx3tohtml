@@ -22,7 +22,7 @@ export async function unpackText(encoding: string, data: string): Promise<string
     try {
       text += part.value;
     } catch {
-      // Past the string limit Chromium throws a RangeError and Firefox an InternalError. The text is dropped before the count.
+      // Past the string limit Chromium throws a RangeError and Firefox an InternalError.
       const stoppedAt = text.length;
       text = '';
       throw await tooLarge(reader, stoppedAt, stoppedAt + part.value.length);

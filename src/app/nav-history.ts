@@ -21,7 +21,6 @@ export interface NavHost {
   position(): number | null;
   push(hash: string, position: number): void;
   replace(hash: string, position: number): void;
-  // Missing where the entries keep no state: there is no position to step by.
   go?(delta: number): void;
   // onRestore: the back-forward cache brought the page back, after a link to another document cut the entries after the one shown.
   listen(onChange: (hash: string) => void, onRestore: () => void): () => void;
@@ -96,7 +95,6 @@ export function decodeNav(hash: string, isColumn: IsColumn): Nav {
 
 export function browserNavHost(view: Window): NavHost {
   const write = (hash: string, replace: boolean, position: number): void => {
-    // The position of an entry that the page did not write goes in with no change of the address.
     const url = hash === view.location.hash ? undefined : hash === '' ? '#' : hash;
     try {
       if (replace) view.history.replaceState({ nav: position }, '', url);
@@ -148,8 +146,6 @@ export interface NavSync {
   drawn(): void;
 }
 
-// The step that Back or Forward from the entry `from` to the entry `to` goes on with, when `to` shows the screen that `from` showed.
-// It never steps back past the first entry of the page, or forward past the last entry known to be of the page.
 export function stepOver(from: number, to: number, lastPageIndex: number): -1 | 0 | 1 {
   if (to < from && to > 0) return -1;
   if (to > from && to < lastPageIndex) return 1;
@@ -186,7 +182,6 @@ export function navSync(host: NavHost | null, current: () => Nav, apply: (hash: 
   return {
     start() {
       if (host === null) return false;
-      // An entry that the page did not write: the first one, a typed hash, or an in-page link, which the browser adds after the entry shown.
       const stamp = (hash: string, position: number): void => {
         shownIndex = lastPageIndex = position;
         host.replace(hash, position);

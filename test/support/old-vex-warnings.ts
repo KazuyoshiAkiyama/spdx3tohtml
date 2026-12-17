@@ -9,7 +9,6 @@ const WARNING = / matches no package$/;
 
 const groupKey = (label: string): string => purlKey(label) ?? label;
 
-// The table code of today still groups products the way the warnings of 0.10.0 did, so this rule follows that code.
 export function warningsFromTable(documentPath: string, vexPaths: readonly string[]): { lines: string[]; mayHaveMergedSpellings: boolean } {
   const statements = vexPaths.flatMap((path) => parseOpenVex(readFileSync(path, 'utf8'), basename(path)));
   const lines = new Set<string>();

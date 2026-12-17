@@ -20,7 +20,6 @@ export function sha(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-// The committed samples run in the light tier and the fetched ones in the heavy tier, under the same names.
 export function describeDocuments(samples: readonly Sample[]): void {
   describe('the documents of the corpus', () => {
     let dir = '';

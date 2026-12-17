@@ -91,7 +91,6 @@ describe('a page that validates after it is shown', () => {
 });
 
 describe('a page that validates after it is shown', () => {
-  // The graph of 3000 packages takes 8 s to prepare, and 300 show the same.
   const SOURCE = packagesSource(300);
   const open = () => openPage(SOURCE);
 

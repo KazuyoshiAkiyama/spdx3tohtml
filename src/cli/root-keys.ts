@@ -12,7 +12,6 @@ export function rootKeyProblem(keys: readonly string[]): string | null {
   return `The key ${oneLine(JSON.stringify(Object.keys(parsed)[at]))} of the root is a whole number, so JavaScript lists it before ${oneLine(JSON.stringify(keys[at]))}. Put the whole-number keys of the root first, in ascending order`;
 }
 
-// The text must be a JSON object, as JSON.parse has found, so only the strings and the brackets matter.
 export function rootKeyProblemOf(text: string): string | null {
   const keys: string[] = [];
   let depth = 0;

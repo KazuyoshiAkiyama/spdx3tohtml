@@ -2,9 +2,6 @@ import type { NavHost } from '../../src/app/nav-history.ts';
 
 const ANOTHER_DOCUMENT = '<another document>';
 
-// The entries of one browser tab: their hashes, the positions that the page wrote in their state, and the entry that is shown.
-// It runs the listener before go() returns, where a browser runs it later.
-// With `keepsState: false` it is the fallback to the hash of the location, which keeps no state and has no go().
 export function fakeHistory(initial = '', options: { keepsState?: boolean } = {}) {
   const keepsState = options.keepsState !== false;
   const entries = [initial];
@@ -26,7 +23,6 @@ export function fakeHistory(initial = '', options: { keepsState?: boolean } = {}
     const back = entries[index] === ANOTHER_DOCUMENT;
     if (to >= 0 && to < entries.length) index = to;
     if (out) left += 1;
-    // The page comes back from the back-forward cache with the state that it had when it was left.
     else if (back) onRestore?.();
     else onChange?.(entries[index] ?? '');
   };
@@ -66,12 +62,10 @@ export function fakeHistory(initial = '', options: { keepsState?: boolean } = {}
     rewrite(at: number, hash: string): void {
       entries[at] = hash;
     },
-    // A hash typed in the address or an in-page link: a new entry with no state.
     typed(hash: string): void {
       add(hash, null);
       onChange?.(hash);
     },
-    // A link to another document, which cuts the entries after the one shown.
     leave(): void {
       add(ANOTHER_DOCUMENT, null);
     },

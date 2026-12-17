@@ -28,7 +28,6 @@ async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFr
   let err = '';
   stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  // An aborted signal makes --serve close its server once it is up, so run() returns.
   const signal = AbortSignal.abort();
   const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false, signal }, assets, { streamFrom: options.streamFrom ?? STREAM_FROM, wholeUpTo: options.wholeUpTo ?? WHOLE_UP_TO });
   return { code, out, err };

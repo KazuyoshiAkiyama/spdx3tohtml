@@ -113,7 +113,6 @@ export interface Schedule {
 
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
-// The way back to the table from the graph that a jump of the table opened, with the scope `to` of the jump.
 type JumpReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
 
 function freshShown(scope: string | null, selected: number | null): GraphShown {
@@ -209,7 +208,6 @@ export function mount(options: MountOptions): Mounted {
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
-  // Back and Forward move the screen, and they are no step of the undo.
   let restoring = false;
   let depthValue: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -280,7 +278,6 @@ export function mount(options: MountOptions): Mounted {
     };
   }
 
-  // The hash is the whole screen. The document, the undo stacks, the unsaved mark and the search text stay as they are.
   function applyNav(hash: string): void {
     const want = decodeNav(hash, isColumn);
     const find = (id: string | null): number => (id === null ? -1 : graphOf(state.doc).findIndex((obj) => elementId(obj) === id));
@@ -536,7 +533,6 @@ export function mount(options: MountOptions): Mounted {
     return true;
   }
 
-  // The hash keeps the jump, not the screen before it: the table of the return has no scope, and its row is the scope of the jump.
   function restoredJump(scope: number | null, tab: TabId): JumpReturn | null {
     return scope === null || screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, shown: freshShown(null, scope) };
   }
@@ -969,7 +965,6 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
-  // A pick of the box select adds to the held set, so it is no new screen. Every other click on the graph is, a click on the canvas that clears the selection too.
   function pickInGraph(index: number | null, origin: GraphSelectOrigin, externalId?: string): void {
     if (origin === 'node' && state.boxSelect) select(index, origin, externalId);
     else user(select)(index, origin, externalId);

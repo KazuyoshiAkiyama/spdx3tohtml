@@ -23,7 +23,6 @@ export type RowTab = Exclude<GridTab, 'vulnerabilities'>;
 
 export type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
 
-// How a tab gets a row. The security profile is shown only, so Vulnerabilities has no entry.
 export const ADD_ROW: Readonly<Record<RowTab, RowAdd>> = {
   packages: { kind: 'create', type: 'software_Package' },
   files: { kind: 'create', type: 'software_File' },

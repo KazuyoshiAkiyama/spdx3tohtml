@@ -45,7 +45,6 @@ export interface GraphNodeData {
   zone?: 'ghost' | 'revealed';
   side?: DetailSide;
   external?: string;
-  // What a place that the user dropped the node at is kept under. No two nodes of one view share it.
   key: string;
 }
 

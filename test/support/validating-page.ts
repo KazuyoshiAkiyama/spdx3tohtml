@@ -7,7 +7,6 @@ const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', crea
 const ANN = { type: 'Person', spdxId: 'urn:ann', name: 'Ann', creationInfo: '_:info' };
 const CONTEXT = 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld';
 
-// The last package has a number for its name, so the validation finds an issue after every other package.
 export function packagesSource(packages: number): string {
   return JSON.stringify({
     '@context': CONTEXT,
@@ -15,7 +14,6 @@ export function packagesSource(packages: number): string {
   });
 }
 
-// Mounts the page with tasks and frames that the test runs itself, and a graph that only counts how often it is attached.
 export function openPage(source: string) {
   const document = globalThis.document;
   document.documentElement.lang = 'en';

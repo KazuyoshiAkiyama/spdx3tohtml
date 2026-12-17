@@ -38,7 +38,6 @@ export async function copyText(owner: Document, value: string, board: ClipboardA
   return copyByField(owner, value);
 }
 
-// A refused write falls back to the text alone, and the caller still reports the count of cells.
 export async function copyClip(owner: Document, clip: Clip, board: ClipboardApi | undefined): Promise<boolean> {
   const Item = owner.defaultView?.ClipboardItem;
   if (clip.html !== undefined && Item && typeof board?.write === 'function') {

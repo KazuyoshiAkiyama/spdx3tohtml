@@ -27,7 +27,6 @@ const SAMPLE = JSON.stringify({
   ],
 });
 
-// A file whose name is a number, which the validation reports on the Files tab.
 const FILE_NAME_IS_A_NUMBER = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [
@@ -38,7 +37,6 @@ const FILE_NAME_IS_A_NUMBER = JSON.stringify({
   ],
 });
 
-// A page given the history of another page opens as its reload: mount() unmounts the page before it, so one listener is live.
 function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions> = {}, reloadOf?: FakeHistory) {
   const past = reloadOf ?? fakeHistory(initial);
   const document = globalThis.document;
@@ -108,7 +106,6 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     names: (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? ''),
     steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="trail-step"]')].map((step) => step.textContent),
     scope: (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
-    // What a person sees of the screen, without a look into the page state.
     screen: () => ({
       tab: root.querySelector('button[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
       page: root.querySelector('.shell')?.getAttribute('data-page') ?? null,
@@ -427,7 +424,6 @@ describe('a page that opens with a hash', () => {
 });
 
 describe('a hash that somebody else typed', () => {
-  // The decoding of a hash is tested in nav-history.test.ts. These two are what only the page can tell.
   const HIDDEN_COLUMN = `#f=${encodeURIComponent(JSON.stringify({ packages: { vex: { contains: 'never', values: null } } }))}`;
   const NOT_A_SCREEN = '#tab=nope&page=%00&el=urn%3Anobody&f={';
 

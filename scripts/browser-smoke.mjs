@@ -2229,7 +2229,6 @@ async function backForward(page, name, shotPrefix) {
     return got;
   };
   const hashNow = () => page.evaluate(() => location.hash);
-  // Back and Forward can step over an entry with the screen already shown, after the navigation that Playwright waits for.
   const landed = (hash) => page.waitForFunction((want) => location.hash === want, hash, { timeout: DEADLINE });
   await freshStart(page);
   const start = await look();
@@ -2321,11 +2320,9 @@ async function backForward(page, name, shotPrefix) {
   if (await returnShown()) fail('a scope from the scope menu shows Back to the table');
 
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
-  // A draft that is typed in a field and not left: Back must commit it to the element that it was typed for.
   const errors = problems.length;
   await freshStart(page);
   await page.click('[data-role="mode-edit"]');
-  // Two rows that show two elements: the rows of Files in a document of packages show one package.
   let first = null;
   let second = null;
   const tried = [];

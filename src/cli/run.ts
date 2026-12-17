@@ -279,7 +279,6 @@ function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string
     document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
   } catch (error) {
     if (!(error instanceof DocumentError)) return fail(io, 2, `${prefix}The input is not JSON`);
-    // A problem of the root keys comes before a problem of @graph, because the stream path cannot know which of two @graph keys JSON.parse keeps.
     return fail(io, 2, `${prefix}${(isObjectText(decoded.text) ? rootKeyProblemOf(decoded.text) : null) ?? error.message}`);
   }
   const problem = rootKeyProblemOf(decoded.text);

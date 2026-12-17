@@ -55,7 +55,6 @@ export function nodeUnder(nodes: readonly PlacedNode[], at: Point): PlacedNode |
   return best;
 }
 
-// A press that may start a drag: the primary button or one finger, and not on the connect handle, which has its own gesture.
 export function isDragPress(original: { target: EventTarget | null; button?: number; touches?: { length: number } }): boolean {
   if (original.target instanceof Element && original.target.closest('.connect-handle')) return false;
   return original.touches ? original.touches.length === 1 : original.button === 0;

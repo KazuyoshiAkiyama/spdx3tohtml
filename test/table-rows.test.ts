@@ -35,7 +35,7 @@ const EVERY_TAB = JSON.stringify({
   '@graph': [...JSON.parse(SAMPLE)['@graph'], { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-1' }],
 });
 
-// The DOM of the tests has no focus and no layout. This keeps the focused element, drops it when it leaves the page, tells it, and gives every element of the page a box.
+// The DOM of the tests has no focus and no layout.
 let focused: Element | null = null;
 Object.defineProperty(globalThis.document, 'activeElement', { configurable: true, get: () => (focused?.isConnected ? focused : globalThis.document.body) });
 globalThis.HTMLElement.prototype.focus = function focus(this: HTMLElement): void {

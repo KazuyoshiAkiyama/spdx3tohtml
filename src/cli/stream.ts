@@ -342,7 +342,6 @@ const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
 
 export type PageInput = Omit<Parameters<typeof renderPage>[0], 'packedDocument' | 'licenseTexts' | 'diff'>;
 
-// The page cut at the place of the packed document: what comes before it and what comes after it.
 function renderAround(page: PageInput, licenseTexts: string | null): [string, string] {
   const packedMark = randomUUID() as Packed;
   const [head, tail, ...more] = renderPage({ ...page, packedDocument: packedMark, ...(licenseTexts === null ? {} : { licenseTexts }) }).split(packedMark);
@@ -368,7 +367,6 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
   const keepEntry = (item: Item): void => {
     if (item.kind === 'entry') skeleton[item.key] = item.value;
   };
-  // The usual path finds a value too deep for JavaScript before any problem of the root.
   const assertSerializable = (): void => {
     splitSkeleton();
   };
@@ -429,8 +427,6 @@ export interface Output {
   abort(): Promise<void>;
 }
 
-// Standard output, or a file written as the one-string path writes it: a device or a pipe gets the page directly, and any
-// other file is replaced by a temporary file beside the real target (a symbolic link is followed) when the page is complete.
 export async function openOutput(destination: string | null, stdout: NodeJS.WritableStream): Promise<Output> {
   if (destination === null) return { sink: stdout, commit: async () => {}, abort: async () => {} };
   const existing = await stat(destination).catch(() => null);

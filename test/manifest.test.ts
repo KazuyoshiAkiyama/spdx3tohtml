@@ -10,7 +10,6 @@ import { repoPath } from './fixture.ts';
 const manifest = readManifest();
 const shares = (file: string, categories: string[]) => overlaps(categoriesOf(manifest, file) ?? [], categories);
 const lines = (list: string[]) => list.map((line) => `\n  ${line}`).join('');
-// The manifest test runs on every change, so what it reads selects nothing more.
 const readers = Object.entries(manifest.tests).filter(([test]) => test !== MANIFEST_TEST);
 
 describe('test/manifest.json', () => {

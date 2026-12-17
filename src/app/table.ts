@@ -174,7 +174,6 @@ function columnOf(target: EventTarget | null): string | undefined {
 
 let walking = false;
 
-// The keys move the focus from row to row, and the focus selects the row. That is a walk, not a press.
 function walkTo(row: HTMLElement): void {
   walking = true;
   try {

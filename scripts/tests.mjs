@@ -22,7 +22,6 @@ export function categoriesOf(manifest, file) {
 
 export const overlaps = (a, b) => a.includes('all') || b.includes('all') || a.some((category) => b.includes(category));
 
-// A deleted or renamed file selects the tests of docs, because they check that each path the documents name exists.
 export function select(manifest, files, heavy, exists = (file) => existsSync(join(ROOT, file))) {
   const reasons = [];
   const unmapped = [];
@@ -63,9 +62,7 @@ export function localImports(file, seen = new Set()) {
   return seen;
 }
 
-// What a test reads of the build, found in its source, and the files that the build makes it from.
 export const READS_BUILD = {
-  // The command writes a page that embeds dist/app.js and dist/app.css.
   command: { pattern: /cli\.js/, from: ['src/cli/main.ts', 'src/app/main.ts'] },
   dist: { pattern: /['"`]dist['"`/]/, from: ['src/app/main.ts'] },
   notices: { pattern: /noticesJson\(/, from: ['src/app/main.ts'] },
@@ -79,10 +76,8 @@ const LITERAL = /\brepoPath\(((?:\s*'[^'\n]*'\s*,?)+)\)|'([^'\n]+)'/g;
 
 const SELF = relative(ROOT, fileURLToPath(import.meta.url)).replaceAll('\\', '/');
 
-// The test and the helpers that it imports from test/ and scripts/, whose source tells what the test reads. Left out are this file, whose patterns name paths that it does not read, and a helper of the category all, such as test/fixture.ts: it defines accessors, and the calls in the test show which it uses.
 export const testSources = (manifest, test) => [test, ...[...localImports(test)].filter((file) => /^(?:test|scripts)\/.*\.[cm]?[jt]s$/.test(file) && file !== SELF && !categoriesOf(manifest, file)?.includes('all'))];
 
-// The files that a test names by a literal path: repoPath('a', 'b'), a path from the root with a folder in it, a path under fixtures/, or a path relative to the file.
 export function literalReads(manifest, test) {
   const found = new Set();
   for (const file of testSources(manifest, test)) {
