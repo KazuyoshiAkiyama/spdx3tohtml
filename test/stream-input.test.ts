@@ -205,6 +205,7 @@ const STRICT: Record<string, { text: string; err: string }> = {
   'a whole-number root key after @graph': { text: '{"@graph":[{"a":1}],"5":1}', err: MOVED('5', '@graph') },
   'whole-number root keys in descending order': { text: '{"2":1,"1":1,"@graph":[]}', err: MOVED('1', '2') },
   'a repeated key and a whole-number key out of order': { text: '{"a":1,"5":1,"a":2,"@graph":[]}', err: REPEATED('a') },
+  'a repeated root key that holds control characters': { text: '{"a\u007f\u0085\u009bb":1,"@graph":[],"a\u007f\u0085\u009bb":2}', err: 'The key "a\\u007f\\u0085\\u009bb" appears more than once in the root. Each key of the root must appear once\n' },
 };
 
 describe('the strict root: both paths refuse a repeated root key and a root key that JavaScript would move', () => {
@@ -500,6 +501,14 @@ describe('--vex on the stream path: the warnings of the usual path, or one line 
     const { current, stream } = await both(['--vex', vex], bytes, 'stdin');
     assert.equal(current.err, unmatched(vex, 'pkg:npm/missing@1'));
     assert.deepEqual([stream.code, stream.err], [0, NOT_CHECKED]);
+  });
+
+  it('refuses a value too deep for JavaScript in an identifier of a package as not JSON, as the usual path does', async () => {
+    const vex = vexOf(['CVE-2026-0001', 'pkg:npm/missing@1']);
+    const bytes = bytesOf(`{"@graph":[{"type":"software_Package","externalIdentifier":[{"identifier":${'['.repeat(20000)}${']'.repeat(20000)}}]}]}`);
+    const { current, stream } = await both(['--vex', vex], bytes, 'file');
+    assert.deepEqual([current.code, current.err], [2, 'The input is not JSON\n']);
+    assert.deepEqual([stream.code, stream.err], [2, 'The input is not JSON\n']);
   });
 
   it('matches a product to a package by the purl key, case and qualifiers included, whatever comes between', async () => {

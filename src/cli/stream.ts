@@ -10,6 +10,7 @@ import { isStackOverflow, parseJsonText, stringLimit, type SpdxDocument } from '
 import { bareObject, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedView, type VexStatement } from '../model/vex.ts';
+import { oneLine } from './openvex.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 
@@ -91,12 +92,12 @@ function fromInput<T>(work: () => T): T {
 export function rootKeyProblem(keys: readonly string[]): string | null {
   const parsed = bareObject();
   for (const key of keys) {
-    if (Object.hasOwn(parsed, key)) return `The key ${JSON.stringify(key)} appears more than once in the root. Each key of the root must appear once`;
+    if (Object.hasOwn(parsed, key)) return `The key ${oneLine(JSON.stringify(key))} appears more than once in the root. Each key of the root must appear once`;
     parsed[key] = null;
   }
   const at = Object.keys(parsed).findIndex((key, index) => key !== keys[index]);
   if (at < 0) return null;
-  return `The key ${JSON.stringify(Object.keys(parsed)[at])} of the root is a whole number, so JavaScript lists it before ${JSON.stringify(keys[at])}. Put the whole-number keys of the root first, in ascending order`;
+  return `The key ${oneLine(JSON.stringify(Object.keys(parsed)[at]))} of the root is a whole number, so JavaScript lists it before ${oneLine(JSON.stringify(keys[at]))}. Put the whole-number keys of the root first, in ascending order`;
 }
 
 type Item =
@@ -414,7 +415,7 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
         continue;
       }
       collector?.add(item.value);
-      view?.add(item.value);
+      fromInput(() => view?.add(item.value));
       const element = item.value;
       batch = fromInput(() => `${batch}${first ? '' : ','}\n    ${JSON.stringify(element, null, 2).replaceAll('\n', '\n    ')}`);
       first = false;
