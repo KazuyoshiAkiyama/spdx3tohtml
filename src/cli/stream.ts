@@ -91,8 +91,7 @@ function fromInput<T>(work: () => T): T {
 type Item =
   | { kind: 'entry'; key: string; value: Json }
   | { kind: 'graph' }
-  | { kind: 'element'; value: JsonObject }
-  | { kind: 'end'; problem: string | null };
+  | { kind: 'element'; value: JsonObject };
 
 async function* decodeChunks(source: AsyncIterable<Uint8Array>, facts: InputFacts): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
@@ -234,7 +233,7 @@ class Reader {
 
 const isShallowObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item> {
+async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item, string | null> {
   let inexact = 0;
   const options = { onInexactNumber: () => { inexact += 1; } };
   const parse = (text: string): Json => {
@@ -319,7 +318,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
   if (!seenGraph) problem ??= NOT_ARRAY;
   for (const count of inexactOfRootValue.values()) facts.inexactNumbers += count;
-  yield { kind: 'end', problem: rootKeyProblem(keys) ?? problem };
+  return rootKeyProblem(keys) ?? problem;
 }
 
 // The base64 of the bytes in pieces whose length is a multiple of 3, so the pieces join to the base64 of the whole.
@@ -368,16 +367,22 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
   };
   const keepEntry = (item: Item): void => {
     if (item.kind === 'entry') skeleton[item.key] = item.value;
-    if (item.kind !== 'end' || item.problem === null) return;
-    // The usual path finds a value too deep for JavaScript before any problem of the root.
+  };
+  // The usual path finds a value too deep for JavaScript before any problem of the root.
+  const assertSerializable = (): void => {
     splitSkeleton();
-    throw new StreamError(item.problem);
+  };
+  const finish = (problem: string | null): void => {
+    if (problem === null) return;
+    assertSerializable();
+    throw new StreamError(problem);
   };
 
   async function* pieces(before: string): AsyncGenerator<string> {
     let batch = `${before}[`;
     let first = true;
-    for (let next = await items.next(); !next.done; next = await items.next()) {
+    let next = await items.next();
+    for (; !next.done; next = await items.next()) {
       const item = next.value;
       if (item.kind !== 'element') {
         keepEntry(item);
@@ -393,6 +398,7 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
         batch = '';
       }
     }
+    finish(next.value);
     const [again, after] = splitSkeleton();
     if (again !== before) throw new Error('The text before @graph changed after it was written');
     yield `${batch}${first ? ']' : '\n  ]'}${after}\n`;
@@ -401,7 +407,10 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
   try {
     let next = await items.next();
     for (; !next.done && next.value.kind !== 'graph'; next = await items.next()) keepEntry(next.value);
-    if (next.done) throw new Error('The scan ended without @graph, and it throws then');
+    if (next.done) {
+      finish(next.value);
+      throw new Error('The scan ended without @graph, and it returns a problem then');
+    }
     skeleton['@graph'] = graphMark;
     const [before] = splitSkeleton();
     await put(sink, renderAround(page, null)[0]);
