@@ -7,6 +7,7 @@ import type { GraphSelectOrigin } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, noticesJson } from './fixture.ts';
 import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
+import { largeGraph } from './support/large-graph.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -214,6 +215,57 @@ describe('Back and Forward between the screens', () => {
     page.past.forward();
     assert.equal(page.screen().tab, 'files');
     assert.ok(page.root.querySelector('tbody tr[aria-selected="true"]'));
+  });
+
+  it('undoes a jump to a validation issue that leaves the package scope back to the scope and the selection before it, on the Graph and the Table page', () => {
+    const outside = JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'sample document', rootElement: ['urn:fw'] },
+        { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware' },
+        { type: 'software_Package', spdxId: 'urn:lib', name: 'library' },
+        { type: 'software_File', spdxId: 'urn:bad-file', name: 5 },
+        { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c' },
+        rel('urn:r1', 'urn:fw', 'contains', ['urn:bad-file']),
+        rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+      ],
+    });
+    const jumpAndUndo = (page: Page): void => {
+      const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
+      assert.ok(issue);
+      page.fire(issue, 'click');
+      assert.doesNotMatch(page.past.host.hash(), /scope=/);
+      assert.match(page.past.host.hash(), /el=urn%3Abad-file/);
+      page.click('button[data-role="mode-edit"]');
+      page.click('button[data-role="undo"]');
+      assert.match(page.past.host.hash(), /scope=urn%3Alib/);
+      assert.match(page.past.host.hash(), /el=urn%3Alib-file/);
+      assert.equal(page.screen().inspected, 'lib.c');
+    };
+    const graph = open(outside);
+    openPackageGraph(graph, 'library');
+    graph.pick('urn:lib-file', 'node');
+    jumpAndUndo(graph);
+    assert.equal(graph.scope(), 'Package: library×');
+
+    const table = open(outside, '#scope=urn%3Alib&tab=files');
+    table.choose('lib.c');
+    jumpAndUndo(table);
+    assert.equal(table.screen().page, 'table');
+  });
+
+  it('undoes a jump to a validation issue that pins a node that the depth hides in one step', () => {
+    const page = open(largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]), '', { page: 'graph' });
+    assert.equal(page.drawn().length, 71);
+    page.pick('urn:pkg-3', 'node');
+    const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
+    assert.ok(issue);
+    page.fire(issue, 'click');
+    assert.equal(page.drawn().includes('bad-file'), true);
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.drawn().includes('bad-file'), false);
+    assert.equal(page.screen().inspected, 'pkg-3');
   });
 
   it('makes an entry of a click on the canvas of the graph that clears the selection, and none of a pick of the box select', () => {

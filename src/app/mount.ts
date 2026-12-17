@@ -209,6 +209,7 @@ export function mount(options: MountOptions): Mounted {
   let redoStack: Snapshot[] = [];
   let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
   let restoring = false;
+  let jump: { before: Snapshot; recorded: boolean } | null = null;
   let depthValue: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let chooserOpen = false;
@@ -342,8 +343,9 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function record(): void {
-    if (restoring) return;
-    undoStack.push(snapshot());
+    if (restoring || jump?.recorded) return;
+    undoStack.push(jump?.before ?? snapshot());
+    if (jump) jump.recorded = true;
     if (undoStack.length > HISTORY_LIMIT) undoStack = undoStack.slice(-HISTORY_LIMIT);
     redoStack = [];
   }
@@ -665,9 +667,16 @@ export function mount(options: MountOptions): Mounted {
       paint();
       return;
     }
-    select(index);
-    if (screen.page.kind === 'table') showInTable();
-    else centerInGraph(index);
+    const before = snapshot();
+    jump = { before, recorded: false };
+    try {
+      select(index);
+      if (screen.page.kind === 'table') showInTable();
+      else centerInGraph(index);
+      if (state.expansion !== before.expansion) record();
+    } finally {
+      jump = null;
+    }
     if (graphIndex !== null && field !== null) focusField(field);
   }
 
