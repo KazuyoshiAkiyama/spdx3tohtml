@@ -256,10 +256,9 @@ describe('headings and the column picker', () => {
       assert.equal(button() !== null, expected, id);
       if (!expected) continue;
       assert.ok(button()?.querySelector('svg.icon path'), id);
-      assert.equal(button()?.className, 'action tool columns-open', id);
       assert.equal(button()?.getAttribute('aria-label'), 'Show or hide columns', id);
       assert.equal(button()?.title, 'Show or hide columns', id);
-      assert.equal(button()?.textContent, 'Show or hide columns', id);
+      assert.equal(button()?.textContent, '', id);
     }
     click('button[data-lang="ja"]');
     assert.equal(button()?.getAttribute('aria-label'), '列の表示と非表示を選ぶ');

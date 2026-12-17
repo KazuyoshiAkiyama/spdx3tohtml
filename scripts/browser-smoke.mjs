@@ -2646,7 +2646,7 @@ async function graphDrag(page, name, shotPrefix) {
 }
 
 const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
-const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'no add button on Vulnerabilities', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
+const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'no add button on Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
   const asked = { accept: true, messages: [] };
@@ -2803,7 +2803,7 @@ async function tinyRows(page, name, shotPrefix) {
     await button.click();
     await settle(page);
     if ((await counts()).packages !== 1 || (await newRow().count()) !== 1) fail('the add button of the empty tab made no row');
-    if ((await button.count()) !== 0) fail('the add button stayed after the first row');
+    if ((await button.count()) !== 1) fail('the add button left with the first row');
     await editVersion('1.2.3');
     ran.push('emptied Packages');
   }
@@ -2816,6 +2816,7 @@ async function tinyRows(page, name, shotPrefix) {
   await page.keyboard.press('Escape');
   await settle(page);
   if ((await dialogs.count()) !== 0 || (await button.count()) !== 1) fail('Escape left the dialog open or took the add button of the empty Licenses tab away');
+  else if (!(await button.evaluate((add) => add === document.activeElement))) fail('Escape did not give the focus back to the add button');
   await button.click();
   await dialogs.locator('input').nth(1).fill('Apache-2.0');
   await page.click('[data-role="create-element"]');
@@ -2838,6 +2839,12 @@ async function tinyRows(page, name, shotPrefix) {
   ran.push('no add button on Vulnerabilities');
 
   await start('rows-fan', [pkg('a'), pkg('b'), pkg('c'), { type: 'Relationship', spdxId: 'urn:rows:r', from: 'urn:rows:a', relationshipType: 'contains', to: ['urn:rows:b', 'urn:rows:c'] }]);
+  await page.fill('[data-role="table-search"]', 'zzzz');
+  await settle(page);
+  if ((await rows.count()) !== 0 || (await button.count()) !== 1) fail('a search that hides every package took the add button away');
+  await page.fill('[data-role="table-search"]', '');
+  await settle(page);
+  ran.push('add button behind a search that hides every row');
   await open('relationships');
   if ((await counts()).relationships !== 2) fail(`one relationship to two elements is ${(await counts()).relationships} rows, not 2`);
   await menuOf(rows.first());
@@ -2869,7 +2876,7 @@ async function tinyRows(page, name, shotPrefix) {
     await page.selectOption('select[data-role="relationship-to"]', 'urn:rows:b');
     await page.click('[data-role="create-relationship"]');
     await settle(page);
-    if ((await counts()).relationships !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]').count()) !== 1 || (await button.count()) !== 0) fail('the dialog of the empty Relationships tab did not make one selected row');
+    if ((await counts()).relationships !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]').count()) !== 1 || (await button.count()) !== 1) fail('the dialog of the empty Relationships tab did not make one selected row, or the add button left');
     ran.push('empty Relationships');
   }
 

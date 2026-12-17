@@ -53,9 +53,10 @@ interface Options {
   edit?: boolean;
   lang?: 'en' | 'ja';
   confirm?: (message: string) => boolean;
+  diff?: MountOptions['diff'];
 }
 
-function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confirm = () => false }: Options = {}) {
+function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confirm = () => false, diff }: Options = {}) {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = lang;
@@ -70,6 +71,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
     lang,
     parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
     ...(edit ? { mode } : {}),
+    ...(diff ? { diff } : {}),
     searchDelay: 0,
     confirm: (message) => {
       confirms.push(message);
@@ -211,25 +213,67 @@ describe('Add row of the row menu', () => {
   });
 });
 
-describe('the add button of an empty tab', () => {
-  const button = (page: ReturnType<typeof open>): Element | null => page.root.querySelector('button[data-role="table-add"]');
+describe('the Add row icon of the table', () => {
+  const ROW_TABS = GRID_TABS.filter((tab) => tab !== 'vulnerabilities');
+  const button = (page: ReturnType<typeof open>): HTMLElement | null => page.root.querySelector<HTMLElement>('.table-status button[data-role="table-add"]');
+  const search = (page: ReturnType<typeof open>, query: string): void => {
+    const field = page.find<HTMLInputElement>('input[data-role="table-search"]');
+    field.value = query;
+    page.fire(field, 'input');
+  };
 
-  it('appears in Edit mode on every tab that can take a row, and makes the first row of the tab', () => {
+  it('is on every tab of the table in Edit mode, when the tab has no row and when a search hides every row', () => {
+    const empty = open({ source: EMPTY });
+    for (const tab of ROW_TABS) {
+      empty.tab(tab);
+      assert.deepEqual(empty.rows(), [], `${tab}: no row`);
+      assert.ok(button(empty), `${tab}: no row`);
+    }
+    const filled = open({ source: EVERY_TAB });
+    for (const tab of ROW_TABS) {
+      filled.tab(tab);
+      assert.notEqual(filled.rows().length, 0, `${tab}: rows`);
+      assert.ok(button(filled), `${tab}: rows`);
+      search(filled, 'zzzz');
+      assert.deepEqual(filled.rows(), [], `${tab}: hidden by the search`);
+      assert.ok(button(filled), `${tab}: hidden by the search`);
+      search(filled, '');
+    }
+  });
+
+  it('is an icon whose aria-label and title read Add row, in English and in Japanese', () => {
+    for (const [lang, name] of [['en', 'Add row'], ['ja', '行を追加']] as const) {
+      const page = open({ source: EMPTY, lang });
+      const add = button(page);
+      assert.ok(add, lang);
+      assert.ok(add.querySelector('svg.icon'), lang);
+      assert.equal(add.textContent?.trim(), '', lang);
+      assert.equal(add.getAttribute('aria-label'), name, lang);
+      assert.equal(add.getAttribute('title'), name, lang);
+    }
+  });
+
+  it('makes the first row of an empty tab, selects it, and Undo takes it away', () => {
     const page = open({ source: EMPTY });
-    assert.ok(button(page));
-    assert.match(page.find('[data-role="table-empty"]').textContent ?? '', /This tab has no rows yet\.\s*Add row/);
-    assert.ok(page.find('[data-role="table-add"] svg'));
     page.click('button[data-role="table-add"]');
     assert.deepEqual(page.typed('software_Package'), ['New software_Package']);
     assert.deepEqual(page.names(), ['New software_Package']);
     assert.deepEqual(page.selected(), ['New software_Package']);
-    assert.equal(button(page), null);
     page.undo();
     assert.deepEqual(page.names(), []);
     assert.ok(button(page));
     page.tab('files');
     page.click('button[data-role="table-add"]');
     assert.deepEqual(page.names(), ['New software_File']);
+  });
+
+  it('makes a row when a search hides every row, and clears the search so that the row shows', () => {
+    const page = open();
+    search(page, 'zzzz');
+    assert.deepEqual(page.names(), []);
+    page.click('button[data-role="table-add"]');
+    assert.deepEqual(page.selected(), ['New software_Package']);
+    assert.equal(page.find<HTMLInputElement>('input[data-role="table-search"]').value, '');
   });
 
   it('edits the row it made like any other', () => {
@@ -255,36 +299,31 @@ describe('the add button of an empty tab', () => {
     assert.equal(page.find('button[data-role="create-element"]').closest('dialog')?.hasAttribute('open'), true);
   });
 
-  it('is absent on Vulnerabilities and Document, on a tab that has rows, and when a filter only hides them', () => {
+  it('is absent on Document, in View mode, on a page made with --edit off, and in a comparison', () => {
     const page = open({ source: EMPTY });
-    page.tab('vulnerabilities');
-    assert.equal(button(page), null);
-    page.tab('document');
-    assert.equal(button(page), null);
-    const filled = open();
-    assert.equal(button(filled), null);
-    const search = filled.find<HTMLInputElement>('input[data-role="table-search"]');
-    search.value = 'zzz';
-    filled.fire(search, 'input');
-    assert.deepEqual(filled.names(), []);
-    assert.equal(button(filled), null);
+    for (const tab of ['document', 'vulnerabilities']) {
+      page.tab(tab);
+      assert.equal(button(page), null, tab);
+    }
+    for (const options of [{ mode: 'view' as const }, { edit: false }]) {
+      const other = open({ ...options, source: EMPTY });
+      for (const tab of GRID_TABS) {
+        other.tab(tab);
+        assert.equal(button(other), null, `${JSON.stringify(options)}: ${tab}`);
+      }
+    }
+    const compared = open({ diff: { name: 'before.spdx.json', doc: parseDocument(EMPTY) } });
+    assert.ok(compared.root.querySelector('[data-role="change-switch"]'), 'a comparison');
+    assert.equal(button(compared), null);
   });
 
-  it('appears and disappears with the mode, and never shows in View mode or on a page made with --edit off', () => {
+  it('appears and disappears with the mode', () => {
     const view = open({ source: EMPTY, mode: 'view' });
     assert.equal(button(view), null);
     view.click('button[data-role="mode-edit"]');
     assert.ok(button(view));
     view.click('button[data-role="mode-view"]');
     assert.equal(button(view), null);
-    const off = open({ source: EMPTY, edit: false });
-    assert.equal(button(off), null);
-    assert.equal(off.root.querySelector('[data-role="table-empty"]'), null);
-  });
-
-  it('is labelled in Japanese on a Japanese page', () => {
-    const page = open({ source: EMPTY, lang: 'ja' });
-    assert.match(page.find('[data-role="table-empty"]').textContent ?? '', /このタブにはまだ行がありません。\s*行を追加/);
   });
 });
 
@@ -461,14 +500,6 @@ describe('the tabs that take a row', () => {
       page.fire(page.rows()[0] as HTMLElement, 'contextmenu');
       assert.equal(page.items().includes('menu-add-row'), offersRows(tab), `${tab}: Add row`);
       assert.equal(page.items().includes('menu-delete-row'), offersRows(tab), `${tab}: Delete row`);
-    }
-  });
-
-  it('are the tabs that ADD_ROW names, in the empty state', () => {
-    const page = open({ source: EMPTY });
-    for (const tab of GRID_TABS) {
-      page.tab(tab);
-      assert.equal(page.root.querySelector('button[data-role="table-add"]') !== null, offersRows(tab), tab);
     }
   });
 });

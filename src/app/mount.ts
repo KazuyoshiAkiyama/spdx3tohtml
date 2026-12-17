@@ -29,7 +29,7 @@ import { familyColor, nodeColor } from './theme.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
-import { icon, type IconName } from './icons.ts';
+import { icon, iconButton } from './icons.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -3369,14 +3369,6 @@ function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefine
 function button(owner: Document, label: string, className = ''): HTMLButtonElement {
   const node = el(owner, 'button', { text: label, className });
   node.type = 'button';
-  return node;
-}
-
-function iconButton(owner: Document, name: IconName, label: string, hint = label): HTMLButtonElement {
-  const node = button(owner, '', 'tool');
-  node.append(icon(owner, name));
-  node.setAttribute('aria-label', label);
-  node.title = hint;
   return node;
 }
 

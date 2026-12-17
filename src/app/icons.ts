@@ -40,3 +40,13 @@ export function icon(owner: Document, name: IconName): Element {
   svg.append(path);
   return svg;
 }
+
+export function iconButton(owner: Document, name: IconName, label: string, hint = label): HTMLButtonElement {
+  const made = owner.createElement('button');
+  made.type = 'button';
+  made.className = 'tool';
+  made.append(icon(owner, name));
+  made.setAttribute('aria-label', label);
+  made.title = hint;
+  return made;
+}

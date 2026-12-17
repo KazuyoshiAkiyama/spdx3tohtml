@@ -8,7 +8,7 @@ import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
-import { icon, type IconName } from './icons.ts';
+import { icon, iconButton, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 
@@ -228,7 +228,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   body.id = 'table-panel';
   body.setAttribute('role', 'tabpanel');
   const floating = node(owner, 'div', 'table-floating');
-  const empty = node(owner, 'div', 'empty-host', 'table-empty');
   page.append(tabs, status, body, floating);
   host.append(page);
 
@@ -709,14 +708,19 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }
     const tab = next.tab;
     const hint = text(next.lang, 'columnsPickHint');
-    const open = action(owner, 'columns-open', '', () => openPicker(tab, open), 'action tool columns-open');
-    const name = node(owner, 'span', 'tool-label sr-only');
-    name.textContent = hint;
-    open.append(icon(owner, 'columns'), name);
-    open.title = hint;
-    open.setAttribute('aria-label', hint);
+    const open = iconButton(owner, 'columns', hint);
+    open.classList.add('action', 'columns-open');
+    open.dataset['role'] = 'columns-open';
     open.setAttribute('aria-haspopup', 'dialog');
+    open.addEventListener('click', () => openPicker(tab, open));
     statusLead.append(open);
+    if (offersRows(tab) && handlers.editing() && next.diff === null) {
+      const add = iconButton(owner, 'plus', text(next.lang, 'addRow'));
+      add.classList.add('action');
+      add.dataset['role'] = 'table-add';
+      add.addEventListener('click', () => handlers.add(tab));
+      statusLead.append(add);
+    }
     if (hidden[tab].size === 0) return;
     const count = node(owner, 'span', 'columns-hidden', 'columns-hidden');
     count.textContent = text(next.lang, 'columnsHidden', { count: hidden[tab].size });
@@ -854,20 +858,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     return made;
   }
 
-  function drawEmpty(next: TablePageModel): void {
-    empty.remove();
-    const { tab } = next;
-    if (!offersRows(tab) || next.total > 0 || next.diff !== null || !handlers.editing()) return;
-    const box = node(owner, 'div', 'empty-state', 'table-empty-state');
-    const note = node(owner, 'p');
-    note.textContent = text(next.lang, 'tableEmpty');
-    const add = action(owner, 'table-add', text(next.lang, 'addRow'), () => handlers.add(tab), 'primary');
-    add.prepend(icon(owner, 'plus'));
-    box.append(note, add);
-    empty.replaceChildren(box);
-    page.append(empty);
-  }
-
   function drawGrid(next: TablePageModel): void {
     if (next.tab === 'document') return;
     const titles: Record<string, string> = {};
@@ -902,7 +892,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       model = next;
       drawTabs(next);
       drawStatus(next);
-      drawEmpty(next);
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();
         grid = null;
