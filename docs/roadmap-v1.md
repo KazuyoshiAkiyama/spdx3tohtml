@@ -1,6 +1,8 @@
 # Roadmap to 1.0
 
-This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. On 2026-12-15 the owner made 0.10.0 a round that measures and compares ways to load large documents, so optimization, fuzzing, and the audit moved to 0.11.0. A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
+This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. On 2026-12-15 the owner made 0.10.0 a round that measures and compares ways to load large documents, so optimization, fuzzing, and the audit moved to 0.11.0. On 2026-12-17 the owner decided to release 0.11.0 with the work that was done by then. That work is not the whole plan of 0.11.0.
+
+A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
 
 | Release | Content |
 | --- | --- |
@@ -9,10 +11,12 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
 | [0.10.0](#0100-exploration-of-large-documents) | Complete. The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, validation after the table is shown, and copy and paste. |
-| [0.11.0](#0110-optimization-fixes-and-the-audit) | Optimization, the fuzz-and-fix period, and the compatibility audit. |
+| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
-Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
+Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
+
+Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
 ## The compatibility promise of 1.0
 
@@ -480,7 +484,23 @@ Exit criteria:
 
 Optimization and the fuzz-and-fix period come first, in either order. The compatibility audit goes last, because a fix can change what the audit checks.
 
+**Status.** Released on 2026-12-17 with a part of the plan. The owner decided to release the work that was done by then. No part meets all of its exit criteria, and [open question 46](#open-questions) asks where the unfinished parts go. [CHANGELOG.md](../CHANGELOG.md) lists what 0.11.0 contains.
+
+0.11.0 also ships work that the plan did not name. An input of 256 MiB or more converts as a stream, and `rehash`, `--diff`, and `--serve` read an input of up to 536,870,888 bytes. The browser Back and Forward buttons move between screens. In Edit, you can add and delete rows and move a node of the graph. A handle extends a selected block of cells, and the row menu copies the block. The diff view writes changes as patch lines.
+
+The strict root and the new order of the `--vex` warnings are breaking changes, and the changelog names both. The tests have a light and a heavy tier, and `npm run test:changed` selects tests through `test/manifest.json`.
+
 ### Optimization
+
+**Status.** Partly done. Five changes do less work for the same result.
+
+The parse runs its reviver only when a number can change. The command skips the check of unmatched `--vex` products when no `--vex` is given. The generated validator tries first the class that the type of a member names, and it appends errors in place. The tables dedupe relationship targets with sets.
+
+The commit messages give a number before and after for the first two changes only, and they give no command. [measurements.tsv](measurements.tsv) records the numbers of 0.11.0 from `scripts/measure.mjs`, and [CHANGELOG.md](../CHANGELOG.md) compares them with 0.10.0 measured in the same session. Both sets of rows are in measurements.tsv.
+
+The CI job `measure` checks the ceilings of 0.9.0 on each pull request and on `main`, and `npm test` checks the size budget. No ceiling and no budget changed in 0.11.0. The edit property tests and `test/reproducibility.test.ts` did not change. The round-trip cases moved to `test/support/corpus-documents.ts` with their names. One test of `test/lazy-validation.test.ts` got a clock that advances on each reading, because the faster validator ended the check in one slice.
+
+The split of the graph preparation into slices, which [open question 44](#open-questions) decided for 0.11.0, was not done. The list of targets, [open question 39](#open-questions), is still open.
 
 **Goal.** The page and the command get faster or smaller where the measurements of 0.9.0 show a cost, and their behavior does not change.
 
@@ -503,6 +523,8 @@ Risks:
 - An optimization can change saved JSON-LD or the order of output. The reproducibility test and the round-trip tests catch both, so no optimization changes those tests.
 
 ### Fuzz and fix
+
+**Status.** Not done. No commit since 0.10.0 fuzzes the command or the page, and no file of `fixtures/` changed, so no input joined the broken-input corpus. Two changes test their own behavior on 400 random documents each: the count of numbers that change in `JSON.parse`, and the order of the `--vex` warnings. These tests are not the fuzzing that this part plans. The stop condition, [open question 40](#open-questions), is still open.
 
 **Goal.** The defects that random input and random use can find are found before the compatibility audit, and none of them returns.
 
@@ -528,6 +550,8 @@ Risks:
 - A fix late in the period can change saved JSON-LD. Run the round-trip tests on every fix.
 
 ### Compatibility audit
+
+**Status.** Not started. The repository has no table that maps each promised item to a test, and no check fails when an option of `--help` has no row. `test/cli-contract.test.ts` and `test/cli-contract.heavy.test.ts` pin the options and the exit codes, as before. The strict root of 0.11.0 adds inputs that end with exit code 2, and [cli.md](cli.md#exit-codes) lists them.
 
 **Goal.** Every row of the compatibility promise is backed by a test before 1.0.0 declares it.
 
@@ -644,3 +668,7 @@ Release automation:
 39. Which targets does the optimization part take, and is there a goal beyond the ceilings of 0.9.0?
 40. What ends the fuzz-and-fix period? Candidates are a fixed length and a number of fuzz hours without a new defect.
 41. Does 1.0.0 wait for a period of use after 0.11.0, and how long?
+
+This question came after the release of 0.11.0.
+
+46. 0.11.0 was released on 2026-12-17 with a part of its plan. The fuzz-and-fix period and the compatibility audit did not run. The optimizations do not record each number before and after with its command, and the split of the graph preparation that question 44 decided was not done. Do these parts go into 0.11.x releases or into a 0.12.0? Step 1 of 1.0.0 asks that every exit criterion of every release passes on `main`, so the answer decides which release holds these exit criteria.

@@ -2,6 +2,52 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## 0.11.0 - 2026-12-17
+
+An input of 256 MiB or more converts as a stream, the browser Back and Forward buttons move between screens, and in Edit you can add and delete rows and move a node of the graph.
+
+### Breaking changes
+
+- The root of the input is strict. A root key that appears twice, a second `@graph` included, is an error with exit code 2 and no output. So is a root key that is a whole number from 0 to 4294967294 without a leading zero, such as `"5"`, unless it stands before the other keys in ascending order. The rule exists because JavaScript lists such a key first. The error names the key. Before, the last value of a repeated key counted, and such a whole-number key moved to the front without a message. The rule holds for the conversion, `rehash`, and both documents of `--diff`, at every size. A key inside an element or inside any other value still follows `JSON.parse`, so the last value counts. No document of `fixtures/`, the corpus, or the fetched samples has such a root key.
+- The `--vex` warnings that a product matches no package come in a new order. The lines follow the files in the order given, each file in the order of its statements, and each statement in the order of its products. The usual path and the stream path write the same lines. Each line names the product as its statement wrote it. Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities tab. It also gave two spellings of one package URL within one vulnerability, such as `pkg:npm/Foo@1` and `pkg:npm/foo@1`, a single line with the first spelling. Now each spelling has its own line. The same holds for a package URL that cannot be decoded, such as `pkg:npm/f@1%x`, and a valid one that decodes to the same text. A script that reads these lines in order, or counts them, can see the change. The page does not change, and the Vulnerabilities tab still joins the two spellings in one row.
+
+### Added
+
+- An input of 256 MiB (268,435,456 bytes) or more is written as a stream. The command chooses this path by the size of the input, and there is no option. The stream path writes the same page, byte for byte, as the usual path. An input of 2.5 GB with 3.3 million elements took 27.7 s and 306 MiB of memory from a file, and 26.8 s and 655 MiB from standard input. One element of `@graph` must still fit in one string. [Convert a large input](docs/cli.md#convert-a-large-input) gives the measurements behind the threshold and the other limits of the stream path.
+- `rehash`, `--diff`, and `--serve` have no stream path. They read an input of up to 536,870,888 bytes, the most that decodes to one string, from a file and from standard input. A larger input ends with exit code 2 and no output, and the error names the command, the size, and the limit. These three need memory of about 10 times the input. When the heap limit of Node.js is lower, the process aborts with exit code 134, as in 0.10.0. `NODE_OPTIONS=--max-old-space-size=<MiB>` raises the limit.
+- The Back and Forward buttons of the browser move between the screens that you opened: a tab, the Table or Graph page, a selected element, a filter, and a jump from the validation list. The Graph page comes back with its package scope and its drill trail. The address holds the screen, so a reload or a shared link opens the same screen, also from a file. An edit, a search, a sort, and the arrow keys add no step. Back and Forward never change the document and never lose an edit, and they are not Undo. One press of Back shows another screen, also after a delete or an undo. **Back to the table** of a package graph stays after a reload and after Back and Forward.
+- A small square at the bottom-right corner of a selected block of cells extends the block when you drag it, with the mouse or a finger. It selects only and never changes a value.
+- Right-click inside a selected block and choose **Copy selected cells** to copy the whole block. Before, the row menu copied only the cell under the pointer. The copy, by the menu or by Ctrl+C, is tab-separated text and, for two cells or more, also an HTML table. A paste of that table into an editable box in Chromium makes a table. A paste into Excel or Google Sheets was not tried.
+- In Edit, on the Graph page, drag a node to move it. The node stays where you drop it until you reload the page, also after a new layout, a filter, or a drill-down. **Fit** brings a node that you dropped far away back into view. A move is not an edit. It adds no step to Undo, does not mark the document as unsaved, and is not saved.
+- In Edit, the row menu has **Add row** and **Delete row**, and a tab with no rows shows **Add row**. **Add row** makes a package on Packages and a file on Files. Licenses and Other open the element dialog, and Relationships the relationship dialog. **Delete row** asks as the Delete key does, and Undo brings the row back. A relationship that shows as several rows reads **Delete all N rows** and removes them all. The Vulnerabilities tab offers neither.
+
+### Changed
+
+- A diff page writes each change as patch lines. A changed value is a `-` line with the old value and a `+` line with the new one, and a relationship and a VEX status take the same form. An added line has a green background and a removed line a red one, in every theme. The Change column shows the lines of the first change and the number of the others, and its popup and the details panel list every line.
+- The Change column names the matching rule after the state of the row, for example `Changed: package URL match` in place of `matched by package URL`.
+- Copy and paste in the details panel and in the graph, and the delete of a property, show as icons. Each icon keeps its name for a screen reader and as a tooltip.
+- Large documents convert and open faster. The table gives the medians of 7 runs of 0.10.0 and 0.11.0, measured on one machine in one session with `scripts/measure.mjs`. The embedded document has the same size. The program in each page is about 27 kB larger, because of the new features.
+
+  | Measurement | AGL image SBOM, 107,566 elements | Generated document, 10,000 elements |
+  | --- | --- | --- |
+  | Command | 2.19 s, now 1.40 s | 227 ms, now 159 ms |
+  | Peak memory of the command | 1,070 MiB, now 822 MiB | |
+  | Packages table usable | 3.9 s, now 1.6 s | 408 ms, now 374 ms |
+  | Validation done | 6.3 s, now 2.3 s | 543 ms, now 330 ms |
+
+  Two changes of the command have their own measurement on the AGL image SBOM. The command parses without a reviver unless a number in the text can change in `JSON.parse`. That change cut the parse from 691 ms to 241 ms. Without `--vex`, it skips the check of unmatched products, which took about 0.48 s. The validator and the tables of the page also do less work, and the findings and the tables stay the same.
+
+### Fixed
+
+- A document whose indented JSON passes 536,870,888 characters ended with exit code 3 and the bare message `Invalid string length`. It now ends with exit code 2 and no output, and the error says that the indented JSON is too large for one string. For AGL input this happens between 461 and 466 MB.
+- A page whose document passes the string limit of the browser said that the embedded data was not valid gzip+base64. It now says that the document is too large to open, with the size of the document and the length at which the browser stopped.
+
+### Checks
+
+- `npm test` runs the light tier. Each test that alone takes 2 s or more, uses 1 GiB or more, or reads a fetched sample moves to the heavy tier, `npm run test:heavy`. The release workflow runs the heavy tier with the corpus on Node.js 22 and 24, and a pull request no longer fetches the samples.
+- `test/manifest.json` gives each test file its categories and maps each tracked file to categories. `npm run test:changed` runs the light tests that the changed files select and prints the reason for each. `node scripts/ci-smoke.mjs --only <category>` runs only the matching steps of the browser smoke. `test/manifest.test.ts` fails when the manifest no longer matches the code. [CONTRIBUTING.md](CONTRIBUTING.md#run-the-tests) describes the tiers and the selection.
+- Tests compare the `--vex` warnings with the statements over 400 random documents. Other tests compare the count of changed numbers with a reviver that sees every number, also over 400 random documents.
+
 ## 0.10.0 - 2026-12-15
 
 A large document opens sooner in a much smaller page, and the page copies and pastes cells, elements, and parts of the graph.
