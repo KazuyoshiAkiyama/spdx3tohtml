@@ -86,7 +86,7 @@ Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities t
 
 The statements stay beside the document. They do not become elements, so Save JSON-LD writes the document as the command read it, and the page does not count as edited. Save HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
 
-The cells of the Vulnerabilities tab have no editor. The page shows the elements of the Security profile and does not create, change, or delete them, in Edit mode too. If you delete a package, the page takes it out of the assessments that name it, and it removes an assessment that names no other product.
+The cells of the Vulnerabilities tab have no editor. The page shows elements of the Security profile but does not change or delete them, in Edit mode too. It creates only `security_Vulnerability`, from **Add row** of the Vulnerabilities tab or from the element dialog, and only with a name. If you delete a package, the page takes it out of the assessments that name it, and it removes an assessment that names no other product.
 
 `--vex` needs a table. With `--view graph` the command exits with code 2.
 
