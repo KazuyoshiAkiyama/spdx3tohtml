@@ -246,6 +246,7 @@ The stream path has these limits:
   - A vulnerability that no statement names comes before a vulnerability that a statement names, and the two have a CVE identifier in common. The usual path then shows the findings of both at the place of the first one, and the stream path does not hold the first one.
   - More than 100,000 vulnerabilities that no statement names have a CVE identifier in common with the vulnerabilities that the statements name.
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
+- It checks `--config`, `--vex`, and the output path before it reads the input. When one of them is wrong and the input is wrong too, the stream path reports the other error, and the usual path reports the error in the input.
 
 Errors in the input have the same message and exit code as on the usual path. A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no output file.
 
