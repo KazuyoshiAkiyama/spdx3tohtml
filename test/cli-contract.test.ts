@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,6 +129,22 @@ describe('a command that is refused', () => {
       assert.deepEqual(readdirSync(cwd).sort(), listing);
     });
   }
+});
+
+describe('-o -', () => {
+  it('writes the page of -o <file> to standard output, and nothing when the input fails after the page began', (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'spdx3-stdout-'));
+    const temporary = mkdtempSync(join(tmpdir(), 'spdx3-stdout-tmp-'));
+    t.after(() => { rmSync(cwd, { recursive: true, force: true }); rmSync(temporary, { recursive: true, force: true }); });
+    const command = (argv: string[], input = ''): SpawnSyncReturns<string> => spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', input, env: { ...process.env, TMPDIR: temporary }, maxBuffer: 1 << 26, timeout: COMMAND_TIMEOUT_MS });
+    writeFileSync(join(cwd, 'in.json'), SOURCE);
+    assert.equal(command(['in.json', '-o', 'in.html']).status, 0);
+    const piped = command(['in.json', '-o', '-']);
+    assert.deepEqual([piped.status, piped.stderr, piped.stdout === readFileSync(join(cwd, 'in.html'), 'utf8')], [0, '', true]);
+    const broken = command(['-o', '-'], `${SOURCE.slice(0, -1)},"x":}`);
+    assert.deepEqual([broken.status, broken.stdout, broken.stderr], [EXIT.input, '', 'The input is not JSON\n']);
+    assert.deepEqual([readdirSync(cwd).sort(), readdirSync(temporary)], [['in.html', 'in.json'], []]);
+  });
 });
 
 describe('--help', () => {
