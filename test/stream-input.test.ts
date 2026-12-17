@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
-import { defaultConfigText, embeddedJson, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const EVERYTHING = 0;
@@ -97,9 +97,6 @@ const EDGES = {
   'licenses of the SPDX License List': bytesOf(DOC('[{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"MIT"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"Apache-2.0"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"mit"}]')),
 } satisfies Record<string, Buffer>;
 
-// What the usual path writes, by JavaScript: the input decoded with U+FFFD for invalid UTF-8 and without a byte order mark,
-// read by JSON.parse and indented.
-const oracle = (bytes: Buffer): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 describe('the stream path and the one-string path agree on edge inputs', () => {
   for (const [name, bytes] of Object.entries(EDGES)) {
@@ -111,7 +108,7 @@ describe('the stream path and the one-string path agree on edge inputs', () => {
         assert.equal(stream.code, 0);
         assert.equal(stream.out === current.out, true);
         assert.equal(stream.err, current.err);
-        assert.equal(embeddedJson(stream.out) === oracle(bytes), true);
+        assert.equal(embeddedJson(stream.out) === indentedByJsonParse(bytes), true);
       });
     }
   }
@@ -158,6 +155,7 @@ const ERRORS: Record<string, string> = {
   'a syntax error after a structure error in the graph': '{"@graph":[1,{"a":1}],"x":}',
   'a syntax error after a non-array @graph': '{"@graph":5,"x":[}',
   'a syntax error in an element after a non-object element': '{"@graph":[1,{"a":}]}',
+  'a syntax error after a repeated root key': '{"a":1,"a":2,"@graph":[],"x":}',
 };
 
 describe('the stream path refuses what the one-string path refuses', () => {
@@ -188,8 +186,6 @@ describe('the stream path refuses what the one-string path refuses', () => {
 
 const REPEATED = (key: string): string => `The key ${JSON.stringify(key)} appears more than once in the root. Each key of the root must appear once\n`;
 const MOVED = (key: string, before: string): string => `The key ${JSON.stringify(key)} of the root is a whole number, so JavaScript lists it before ${JSON.stringify(before)}. Put the whole-number keys of the root first, in ascending order\n`;
-// JSON.parse keeps the last value of a repeated key, and lists a whole-number key before the others. Each of these
-// inputs is refused on both paths, whatever its size.
 const STRICT: Record<string, { text: string; err: string }> = {
   'a repeated root key, repeated before @graph': { text: '{"a":1,"a":2,"@graph":[]}', err: REPEATED('a') },
   'a repeated root key, repeated after @graph': { text: '{"a":1,"@graph":[{"b":1}],"a":2}', err: REPEATED('a') },

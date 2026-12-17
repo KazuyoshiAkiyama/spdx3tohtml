@@ -31,6 +31,8 @@ export function packedSync(json: string): Packed {
   return gzipSync(json).toString('base64') as Packed;
 }
 
+export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
+
 export function embeddedJson(html: string, id = 'spdx-data'): string {
   const found = new RegExp(`<script type="application/octet-stream" id="${id}"[^>]* data-encoding="gzip\\+base64">([^<]*)</script>`).exec(html);
   if (!found) throw new Error(`the page has no packed #${id}`);

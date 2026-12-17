@@ -8,7 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { STREAM_FROM, WHOLE_UP_TO } from '../src/cli/stream.ts';
 import { SAMPLES, presentOrSkip } from './corpus.ts';
-import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const EVERYTHING = 0;
@@ -34,7 +34,6 @@ async function convert(argv: string[], options: { stdin?: Uint8Array[]; streamFr
 
 const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Buffer.from(text) : text;
 const NOT_CHECKED = 'Warning: the products of --vex are not checked against the packages, because the input is read as a stream and the order of the warnings depends on vulnerabilities that no statement names\n';
-const oracle = (bytes: Buffer): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 const jsonFiles = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
@@ -62,14 +61,12 @@ describe('the stream path writes the page of the one-string path', () => {
         const label = relative(repoPath('fixtures'), path);
         assert.equal(stream.code, current.code, label);
         if (current.code === 0) assert.equal(stream.out === current.out, true, `${label}: the page differs`);
-        if (current.code === 0 && argv.length === 0) assert.equal(embeddedJson(stream.out) === oracle(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
+        if (current.code === 0 && argv.length === 0) assert.equal(embeddedJson(stream.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
         assert.equal(stream.err, current.err, label);
       }
     });
   }
 
-  // Many vulnerabilities share a few CVE identifiers, so most documents join findings through a vulnerability that no
-  // statement names.
   it('gives the --vex warnings of the usual path for random documents, or one line that says they were not checked', async (t) => {
     let seed = 0;
     const random = (): number => {

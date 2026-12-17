@@ -71,7 +71,6 @@ async function* chainChunks(first: Uint8Array[], iterator: AsyncIterator<Uint8Ar
   }
 }
 
-// The messages of parseDocument, which the usual path gives.
 export const NOT_JSON = 'The input is not JSON';
 export const ROOT_NOT_OBJECT = 'The root must be an object';
 const NOT_ARRAY = '@graph must be an array';
@@ -89,8 +88,6 @@ function fromInput<T>(work: () => T): T {
   }
 }
 
-// A root key that repeats, or that JSON.parse lists earlier than the input does, makes the root of the input differ from
-// the document. Both paths refuse it, the stream path because it has written the text before @graph when the key comes.
 export function rootKeyProblem(keys: readonly string[]): string | null {
   const parsed = bareObject();
   for (const key of keys) {
@@ -245,7 +242,6 @@ class Reader {
   }
 }
 
-// The keys of the root of a JSON text that JSON.parse read as an object, in the order of the text.
 export async function rootKeysOf(text: string): Promise<string[]> {
   const reader = new Reader((async function* () { yield text; })());
   const keys: string[] = [];
@@ -286,17 +282,16 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   const inexactOfRootValue = new Map<string, number>();
   const keys: string[] = [];
 
-  // A @graph after the first is an error of the root keys. It is read element by element all the same, so it never needs one string.
-  async function* scanGraph(first: boolean): AsyncGenerator<Item> {
+  async function* scanGraph(keep: boolean): AsyncGenerator<Item> {
     reader.take();
-    if (first) yield { kind: 'graph' };
+    if (keep) yield { kind: 'graph' };
     if (await reader.peek() === 93) {
       reader.take();
       return;
     }
     for (;;) {
       const element = await value();
-      if (first) {
+      if (keep) {
         facts.inexactNumbers += inexact;
         if (!isShallowObject(element)) problem ??= 'Each element of @graph must be an object';
         else if (problem === null) yield { kind: 'element', value: element };
@@ -331,12 +326,12 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
         inexactOfRootValue.set(key, inexact);
         yield { kind: 'entry', key, value: entry };
       } else {
-        const first = !seenGraph;
+        const keep = !seenGraph;
         seenGraph = true;
-        if (await reader.peek() === 91) yield* scanGraph(first);
+        if (await reader.peek() === 91) yield* scanGraph(keep);
         else {
           await value();
-          if (first) problem ??= NOT_ARRAY;
+          if (keep) problem ??= NOT_ARRAY;
         }
       }
       c = await reader.peek();
@@ -426,7 +421,6 @@ export async function streamPage(input: { source: AsyncIterable<Uint8Array>; pag
       }
     }
     const [again, after] = splitSkeleton();
-    // rootKeyProblem refuses each root key that could change the text before @graph after it was written.
     if (again !== before) throw new Error('The text before @graph changed after it was written');
     yield `${batch}${first ? ']' : '\n  ]'}${after}\n`;
   }

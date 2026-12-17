@@ -281,7 +281,6 @@ async function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: 
   } catch (error) {
     message = error instanceof DocumentError ? error.message : NOT_JSON;
   }
-  // The keys of the root come after the root is known to be an object and before @graph, as on the stream path.
   if (message !== NOT_JSON && message !== ROOT_NOT_OBJECT) message = rootKeyProblem(await rootKeysOf(decoded.text)) ?? message;
   if (message !== null || document === null) return fail(io, 2, `${prefix}${message ?? NOT_JSON}`);
   warnInput(io, { replaced: decoded.replaced, inexactNumbers }, holder, prefix);

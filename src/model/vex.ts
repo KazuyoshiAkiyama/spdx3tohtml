@@ -320,18 +320,13 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   return { findings, badges, byProduct };
 }
 
-// The part of a document that decides which products of the statements match no package, for the stream path, which does
-// not hold the document. It keeps one package for each purl that a statement names, each vulnerability that a statement
-// names, and each vulnerability that carries the CVE identifier of a kept one. A vulnerability joins the findings of the
-// first one that carries one of its CVE identifiers. When that first one was left out, the order of the findings is not
-// known, and document() is null. A Bloom filter of the CVE identifiers left out finds that case, in constant memory.
 export function unmatchedView(statements: readonly VexStatement[]): { add(obj: JsonObject): void; document(): SpdxDocument | null } {
   const purls = new Set(statements.flatMap(({ products }) => products.flatMap(({ purls: list }) => list.flatMap((purl) => purlKey(purl) ?? []))));
   const named = new Set(statements.flatMap(({ vulnerability, aliases }) => [vulnerability, ...aliases]));
   const kept = new Set<string>();
   const graph: JsonObject[] = [];
   const leftOut = new LazyBloom();
-  let linked = 0;
+  let unnamedKept = 0;
   let unsure = false;
   return {
     add(obj) {
@@ -350,9 +345,9 @@ export function unmatchedView(statements: readonly VexStatement[]): { add(obj: J
           for (const cve of cves) leftOut.add(cve);
           return;
         }
-        linked += 1;
+        unnamedKept += 1;
       }
-      unsure = linked > LINKED_MAX || cves.some((cve) => !kept.has(cve) && leftOut.has(cve));
+      unsure = unnamedKept > UNNAMED_KEPT_MAX || cves.some((cve) => !kept.has(cve) && leftOut.has(cve));
       for (const cve of cves) kept.add(cve);
       graph.push({ type: obj['type'] ?? '', name: str(obj, 'name'), externalIdentifier: ids.map((identifier) => ({ externalIdentifierType: 'cve', identifier })) });
     },
@@ -360,10 +355,8 @@ export function unmatchedView(statements: readonly VexStatement[]): { add(obj: J
   };
 }
 
-// The most vulnerabilities that no statement names to keep for a CVE identifier in common. Past it, document() is null.
-const LINKED_MAX = 100_000;
+const UNNAMED_KEPT_MAX = 100_000;
 
-// 8 MiB, allocated on the first add. A false match is below 1 in 10,000 for a million CVE identifiers.
 class LazyBloom {
   static readonly BITS = 1 << 26;
   private bits: Uint32Array | null = null;
