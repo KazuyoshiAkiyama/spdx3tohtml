@@ -43,10 +43,9 @@ describe('a validation in parts', () => {
 describe('a page that validates after it is shown', () => {
   const PACKAGES = 3000;
   const SOURCE = packagesSource(PACKAGES);
-  const open = () => openPage(SOURCE);
 
-  it('shows the table first and never a result before the validation ends', () => {
-    const page = open();
+  it('shows the table first and never a result before the validation ends', (t) => {
+    const page = openPage(SOURCE, t);
     const section = page.find('#validation');
     assert.equal(section.dataset['state'], 'pending');
     assert.equal(section.getAttribute('aria-busy'), 'true');
@@ -64,8 +63,7 @@ describe('a page that validates after it is shown', () => {
     assert.match(page.find('#validation [role="status"]').textContent ?? '', /finished\. JSON Schema: [1-9]\d* issues\. Model conformance: 0 issues\./);
   });
 
-  it('saves the same document before the validation ends, and says that the result was not known', async () => {
-    const page = open();
+  async function save(page: ReturnType<typeof openPage>): Promise<string | undefined> {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
     URL.createObjectURL = (blob: Blob): string => {
@@ -81,21 +79,34 @@ describe('a page that validates after it is shown', () => {
       URL.createObjectURL = create;
       proto.click = original;
     }
-    assert.equal(await blobs[0]?.text(), serializeDocument(page.doc));
+    const saved = await blobs[0]?.text();
     await Promise.resolve();
+    return saved;
+  }
+
+  it('saves the same document before the validation ends, and says that the result was not known', async (t) => {
+    const page = openPage(SOURCE, t);
+    assert.equal(await save(page), serializeDocument(page.doc));
     assert.match(page.find('[data-role="save-notice-text"]').textContent ?? '', /saved before the validation finished/);
     page.run(page.soon);
     await Promise.resolve();
+    assert.equal(page.find('[data-role="save-notice"]').hidden, true);
+  });
+
+  it('says nothing of the validation when it saves after the validation ends', async (t) => {
+    const page = openPage(SOURCE, t);
+    page.run(page.soon);
+    assert.equal(await save(page), serializeDocument(page.doc));
+    assert.doesNotMatch(page.find('[data-role="save-notice-text"]').textContent ?? '', /saved before the validation finished/);
     assert.equal(page.find('[data-role="save-notice"]').hidden, true);
   });
 });
 
 describe('a page that validates after it is shown', () => {
   const SOURCE = packagesSource(300);
-  const open = () => openPage(SOURCE);
 
-  it('says that it prepares the graph, and draws it after that is painted', () => {
-    const page = open();
+  it('says that it prepares the graph, and draws it after that is painted', (t) => {
+    const page = openPage(SOURCE, t);
     page.click('[data-role="page-graph"]');
     assert.equal(page.attached(), 0);
     assert.match(page.find('[data-role="graph-preparing"][role="status"]').textContent ?? '', /Preparing the graph/);

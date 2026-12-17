@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { TestContext } from 'node:test';
 import { mount } from '../../src/app/mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { noticesJson } from '../fixture.ts';
@@ -14,7 +15,10 @@ export function packagesSource(packages: number): string {
   });
 }
 
-export function openPage(source: string) {
+export function openPage(source: string, t: TestContext) {
+  // The first slice of 12 ms runs during mount, so a clock that moves 1 ms per reading keeps the check running after it.
+  let clock = 0;
+  t.mock.method(performance, 'now', () => (clock += 1));
   const document = globalThis.document;
   document.documentElement.lang = 'en';
   document.body.replaceChildren();
