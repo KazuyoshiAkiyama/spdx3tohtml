@@ -6,10 +6,6 @@ export class VexError extends Error {}
 
 const CONTEXT = /^https:\/\/openvex\.dev\/ns\/v0\.2\.\d+$/;
 
-export function oneLine(text: string): string {
-  return text.replace(/\p{Cc}/gu, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
-}
-
 function str(value: Json | undefined): string {
   return typeof value === 'string' ? value : '';
 }

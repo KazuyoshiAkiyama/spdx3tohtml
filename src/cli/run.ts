@@ -11,11 +11,13 @@ import { vexFacts, type VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
-import { oneLine, parseOpenVex, VexError } from './openvex.ts';
+import { oneLine } from './one-line.ts';
+import { parseOpenVex, VexError } from './openvex.ts';
+import { rootKeyProblemOf } from './root-keys.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { NOT_JSON, openChunks, openFile, openOutput, ROOT_NOT_OBJECT, rootKeyProblem, rootKeysOf, STREAM_FROM, streamPage, StreamError, WHOLE_UP_TO, wholeRefusal, type InputFacts, type Opened, type PageInput } from './stream.ts';
+import { openChunks, openFile, openOutput, STREAM_FROM, streamPage, StreamError, WHOLE_UP_TO, wholeRefusal, type InputFacts, type Opened, type PageInput } from './stream.ts';
 
 export const VERSION = packageJson.version;
 
@@ -114,7 +116,7 @@ export async function run(
     if (wholeReader === null && parsed.kind === 'convert') return runStreamed(io, parsed, opened, assets);
     return fail(io, 2, wholeRefusal(opened.atLeast, limits.wholeUpTo, wholeReader ?? 'the rehash command'));
   }
-  const document = await parseInput(io, opened.bytes, recomputing ? 'the output' : 'the page', '');
+  const document = parseInput(io, opened.bytes, recomputing ? 'the output' : 'the page', '');
   if (typeof document === 'number') return document;
   if (parsed.kind === 'recompute') return recompute(io, parsed.input, parsed.output, document);
 
@@ -128,7 +130,7 @@ export async function run(
     const opened = await openInput(io, parsed.diff, HELP, prefix, tooLargeFrom);
     if (typeof opened === 'number') return opened;
     if (opened.kind === 'stream') return fail(io, 2, `${prefix}${wholeRefusal(opened.atLeast, limits.wholeUpTo, '--diff')}`);
-    const base = await parseInput(io, opened.bytes, 'the page', prefix);
+    const base = parseInput(io, opened.bytes, 'the page', prefix);
     if (typeof base === 'number') return base;
     const oldJson = serialize(io, base, prefix);
     if (typeof oldJson === 'number') return oldJson;
@@ -270,21 +272,31 @@ async function openInput(io: CliIo, input: string | null, help: string, prefix: 
   }
 }
 
-async function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string): Promise<SpdxDocument | number> {
+function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string): SpdxDocument | number {
   const decoded = decodeInput(bytes);
 
-  let document: SpdxDocument | null = null;
-  let message: string | null = null;
+  let document;
   let inexactNumbers = 0;
   try {
     document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
   } catch (error) {
-    message = error instanceof DocumentError ? error.message : NOT_JSON;
+    if (!(error instanceof DocumentError)) return fail(io, 2, `${prefix}The input is not JSON`);
+    // A problem of the root keys comes before a problem of @graph, because the stream path cannot know which of two @graph keys JSON.parse keeps.
+    return fail(io, 2, `${prefix}${(isObjectText(decoded.text) ? rootKeyProblemOf(decoded.text) : null) ?? error.message}`);
   }
-  if (message !== NOT_JSON && message !== ROOT_NOT_OBJECT) message = rootKeyProblem(await rootKeysOf(decoded.text)) ?? message;
-  if (message !== null || document === null) return fail(io, 2, `${prefix}${message ?? NOT_JSON}`);
+  const problem = rootKeyProblemOf(decoded.text);
+  if (problem !== null) return fail(io, 2, `${prefix}${problem}`);
   warnInput(io, { replaced: decoded.replaced, inexactNumbers }, holder, prefix);
   return document;
+}
+
+function isObjectText(text: string): boolean {
+  try {
+    const value: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  } catch {
+    return false;
+  }
 }
 
 function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): void {

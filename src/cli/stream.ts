@@ -10,7 +10,7 @@ import { isStackOverflow, parseJsonText, stringLimit, type SpdxDocument } from '
 import { bareObject, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedView, type VexStatement } from '../model/vex.ts';
-import { oneLine } from './openvex.ts';
+import { rootKeyProblem } from './root-keys.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 
@@ -72,8 +72,7 @@ async function* chainChunks(first: Uint8Array[], iterator: AsyncIterator<Uint8Ar
   }
 }
 
-export const NOT_JSON = 'The input is not JSON';
-export const ROOT_NOT_OBJECT = 'The root must be an object';
+const NOT_JSON = 'The input is not JSON';
 const NOT_ARRAY = '@graph must be an array';
 const BATCH = 1 << 16;
 
@@ -87,17 +86,6 @@ function fromInput<T>(work: () => T): T {
   } catch (error) {
     throw error instanceof RangeError ? rangeFault(error) : error;
   }
-}
-
-export function rootKeyProblem(keys: readonly string[]): string | null {
-  const parsed = bareObject();
-  for (const key of keys) {
-    if (Object.hasOwn(parsed, key)) return `The key ${oneLine(JSON.stringify(key))} appears more than once in the root. Each key of the root must appear once`;
-    parsed[key] = null;
-  }
-  const at = Object.keys(parsed).findIndex((key, index) => key !== keys[index]);
-  if (at < 0) return null;
-  return `The key ${oneLine(JSON.stringify(Object.keys(parsed)[at]))} of the root is a whole number, so JavaScript lists it before ${oneLine(JSON.stringify(keys[at]))}. Put the whole-number keys of the root first, in ascending order`;
 }
 
 type Item =
@@ -244,25 +232,6 @@ class Reader {
   }
 }
 
-export async function rootKeysOf(text: string): Promise<string[]> {
-  const reader = new Reader((async function* () { yield text; })());
-  const keys: string[] = [];
-  await reader.peek();
-  reader.take();
-  for (let c = await reader.peek(); c !== 125; c = await reader.peek()) {
-    if (c === 44) {
-      reader.take();
-      continue;
-    }
-    keys.push(String(JSON.parse(await reader.cutValueText())));
-    await reader.peek();
-    reader.take();
-    await reader.peek();
-    await reader.cutValueText();
-  }
-  return keys;
-}
-
 const isShallowObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item> {
@@ -309,7 +278,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   if (c !== 123) {
     await value();
     if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
-    throw new StreamError(ROOT_NOT_OBJECT);
+    throw new StreamError('The root must be an object');
   }
   reader.take();
   let seenGraph = false;
