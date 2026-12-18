@@ -101,7 +101,7 @@ The theme names are part of the [compatibility promise](docs/roadmap-v1.md#the-c
 The page supports every profile of SPDX 3.0.1 that has classes. The classes of the Extension profile are shown, but they are not in the palette. A new profile therefore needs a newer schema, and the owner decides on a move to another SPDX version first.
 
 1. Replace the SPDX schema in `schema/`, and then do these steps.
-   - Change its file name in `scripts/generate-validator.mjs`, `scripts/model-cardinality.mjs`, and `test/classify.test.ts`.
+   - Change its file name in `scripts/generate-validator.mjs` and `scripts/model-cardinality.mjs`.
    - Change the version in `MODEL_TAG` of `scripts/model-cardinality.mjs`.
    - Change the credit in `DATA_CREDITS` of `src/notice/declared.ts`.
    - Run `npm run generate-validator` and `node scripts/model-cardinality.mjs`. The second command fetches the SPDX model.
@@ -111,7 +111,7 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 5. Add one element of each class to `scripts/gen-rich-sample.mjs`. Run the script, and then run `npm run generate-columns`, `npm run build`, `npm run generate-third-party`, and `node scripts/gen-examples.mjs`.
 6. Run `npm test`. Some tests pin the version, the classes, or the number of schema issues, so they fail. Check each difference against the new schema before you update the expected value.
 
-**Proof.** `npm test` passes. `test/classify.test.ts` requires a family for every class of the schema and a color for every relationship type. `test/catalog.test.ts` creates and validates one element of each class and requires it in the rich sample. `test/theme.test.ts` checks the colors.
+**Proof.** `npm test` passes. `test/rich-sample.test.ts` requires one element of each class in the rich sample, and `test/connect.test.ts` creates each class of the palette and validates the document. `test/view.test.ts` requires that no class that the rich sample draws has the color of the other family, and it checks the color of one class of each family that the rich sample draws and of the extension family. It also requires a color of its own for every relationship type of the schema, apart from other and otherRelationship. `test/rules.test.ts` requires that each relationship rule names a class of the schema. `test/theme.test.ts` checks the colors.
 
 ## Add a corpus entry
 

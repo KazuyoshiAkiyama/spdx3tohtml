@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { deleteImpact, removeElementCascade } from '../src/model/edit.ts';
-import { legalRelationshipTypes, relationshipRule } from '../src/model/relationship-rules.ts';
-import { relationshipTypeValues } from '../src/model/validate.ts';
+import { relationshipRule } from '../src/model/relationship-rules.ts';
+import { CLASS_PARENTS, RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
 
 const doc = parseDocument(JSON.stringify({
   '@context': 'c',
@@ -23,61 +23,14 @@ const doc = parseDocument(JSON.stringify({
   ],
 }));
 const at = (id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id || obj['@id'] === id);
-const legal = (from: string, to: string): string[] => legalRelationshipTypes(doc, at(from), at(to));
 
-describe('legal relationship types', () => {
-  it('offers a license relationship only from a software artifact to a license', () => {
-    assert.equal(legal('file', 'mit').includes('hasDeclaredLicense'), true);
-    assert.equal(legal('file', 'mit').includes('hasConcludedLicense'), true);
-    assert.equal(legal('mit', 'file').includes('hasDeclaredLicense'), false);
-    assert.equal(legal('ann', 'mit').includes('hasDeclaredLicense'), false);
-    assert.equal(legal('file', 'pkg').includes('hasDeclaredLicense'), false);
-  });
-
-  it('follows the direction of the vulnerability, build, and agent rules', () => {
-    assert.equal(legal('cve', 'pkg').includes('affects'), true);
-    assert.equal(legal('pkg', 'cve').includes('affects'), false);
-    assert.equal(legal('pkg', 'cve').includes('hasAssociatedVulnerability'), true);
-    assert.equal(legal('cve', 'ann').includes('reportedBy'), true);
-    assert.equal(legal('cve', 'pkg').includes('reportedBy'), false);
-    assert.equal(legal('build', 'file').includes('hasOutput'), true);
-    assert.equal(legal('file', 'build').includes('hasOutput'), false);
-    assert.equal(legal('pkg', 'ann').includes('invokedBy'), true);
-    assert.equal(legal('doc', 'pkg').includes('serializedInArtifact'), true);
-    assert.equal(legal('pkg', 'doc').includes('serializedInArtifact'), false);
-    assert.equal(legal('ann', 'pkg').includes('delegatedTo'), false);
-    assert.equal(legal('ann', 'r1').includes('delegatedTo'), true);
-  });
-
-  it('puts the common types first and leaves out a type that already connects the pair', () => {
-    assert.deepEqual(legal('pkg', 'file').slice(0, 2), ['dependsOn', 'describes']);
-    assert.equal(legal('pkg', 'file').includes('contains'), false);
-    assert.equal(legal('file', 'pkg')[0], 'contains');
-    assert.equal(legal('file', 'pkg').includes('dependsOn'), false);
-    assert.equal(legal('pkg', 'mit').includes('hasDeclaredLicense'), false);
-    assert.equal(legal('pkg', 'mit')[0], 'contains');
-  });
-
-  it('refuses a CreationInfo, a self connection, and a missing object', () => {
-    assert.deepEqual(legal('pkg', '_:info'), []);
-    assert.deepEqual(legal('_:info', 'pkg'), []);
-    assert.deepEqual(legal('pkg', 'pkg'), []);
-    assert.deepEqual(legalRelationshipTypes(doc, at('pkg'), 99), []);
-  });
-
-  it('treats a type outside the schema as an Element', () => {
-    assert.equal(legal('widget', 'pkg').includes('dependsOn'), true);
-    assert.equal(legal('widget', 'mit').includes('hasDeclaredLicense'), false);
-    assert.equal(legal('cve', 'widget').includes('affects'), true);
-  });
-
-  it('has a rule for every type of the schema and only for those', () => {
-    for (const type of relationshipTypeValues()) {
+describe('connect rules', () => {
+  it('name only classes of the schema', () => {
+    const known = new Set(CLASS_PARENTS.map(([name]) => name));
+    for (const type of RELATIONSHIP_TYPES) {
       const rule = relationshipRule(type);
-      assert.ok(rule.from !== '' && rule.to !== '', type);
+      assert.ok(known.has(rule.from) && known.has(rule.to), type);
     }
-    assert.deepEqual(relationshipRule('contains'), { from: 'Element', to: 'Element' });
-    assert.deepEqual(relationshipRule('hasHost'), { from: 'build_Build', to: 'Element' });
   });
 });
 

@@ -74,7 +74,7 @@ npm run test:heavy
 One test file, without the rebuild that `npm test` does first:
 
 ```sh
-node --import ./test/register-vue.mjs --test test/catalog.test.ts
+node --import ./test/register-vue.mjs --test test/connect.test.ts
 ```
 
 `test/corpus.test.ts` runs the command, the page, and a save on every committed document of `fixtures/corpus/manifest.json`, and `test/corpus.heavy.test.ts` on every fetched one. The fetched ones are not in the repository, and their tests skip until you fetch them:
