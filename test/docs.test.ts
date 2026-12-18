@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
 import { describe, it } from 'node:test';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { repoPath } from './fixture.ts';
 
 const read = (path: string): string => readFileSync(repoPath(path), 'utf8');
+
+// A file that only a build or a script writes is on one machine and missing on a clean checkout, so a path counts when git tracks it.
+const listed = spawnSync('git', ['ls-files', '-z'], { cwd: repoPath(), encoding: 'utf8' });
+assert.equal(listed.status, 0, `git ls-files failed: ${listed.stderr ?? listed.error}`);
+const GIT_FILES = listed.stdout.split('\0').filter(Boolean);
+assert.ok(GIT_FILES.includes('package.json'), 'git ls-files listed no files');
+const tracked = (path: string): boolean => {
+  const at = normalize(path).replace(/\/$/, '');
+  return GIT_FILES.some((file) => file === at || file.startsWith(`${at}/`));
+};
 
 function filesUnder(dir: string, extension: string): string[] {
   return readdirSync(repoPath(dir), { recursive: true, encoding: 'utf8' })
@@ -51,9 +61,9 @@ describe('documents', () => {
   it('link only to files that exist', () => {
     const broken = [...USER_DOCS, ...VERIFY_DOCS].flatMap((doc) =>
       matches(read(doc), /\]\((?!https?:|#|mailto:)([^)#\s]+)[^)]*\)/g)
-        .filter((target) => !existsSync(repoPath(join(dirname(doc), target))))
+        .filter((target) => !tracked(join(dirname(doc), target)))
         .map((target) => `${doc} -> ${target}`));
-    assert.deepEqual(broken, [], 'fix or remove each link');
+    assert.deepEqual(broken, [], 'fix or remove each link, or git add the file it names');
   });
 
   it('link only to headings that exist', () => {
@@ -67,7 +77,7 @@ describe('documents', () => {
   it('show every theme of --theme, each with its picture', () => {
     const rows = matches(read('docs/themes.md'), /^\| `([a-z0-9-]+)` \|.*\(images\/themes\/\1\.png\)/gm);
     assert.deepEqual(rows, [...THEME_NAMES], 'docs/themes.md needs one row for each name of THEME_NAMES, in that order, and scripts/shoot-themes.mjs writes the pictures');
-    assert.deepEqual(rows.filter((name) => !existsSync(repoPath(`docs/images/themes/${name}.png`))), []);
+    assert.deepEqual(rows.filter((name) => !tracked(`docs/images/themes/${name}.png`)), [], 'git add the picture of each theme');
   });
 
   it('describe every option that the usage of the command lists', () => {
@@ -122,9 +132,9 @@ describe('verify skill', () => {
   it('and CONTRIBUTING.md name only paths of the repository that exist', () => {
     const missing = [CONTRIBUTING, ...VERIFY_DOCS].flatMap((doc) =>
       matches(read(doc), /(?:^|[\s`(])((?:src|test|scripts|docs|fixtures|examples|schema)\/[\w./-]*\w)(?![\w./-]*[<*{])/gm)
-        .filter((path) => !existsSync(repoPath(path)))
+        .filter((path) => !tracked(path))
         .map((path) => `${doc} names ${path}`));
-    assert.deepEqual(missing, [], 'name the file that holds the behavior now, or delete the sentence');
+    assert.deepEqual(missing, [], 'name the file that holds the behavior now, git add it, or delete the sentence');
   });
 
   it('names only data-role handles that the page has', () => {
