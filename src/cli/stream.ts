@@ -41,12 +41,14 @@ type Item =
 
 export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
 
+export const toBytes = (chunk: Uint8Array | string): Uint8Array => typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+
 async function* decodeChunks(source: ChunkSource, facts: InputFacts): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
   let tail: Uint8Array = new Uint8Array(0);
   try {
     for await (const chunk of source) {
-      const piece = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      const piece = toBytes(chunk);
       if (!facts.replaced) {
         const bytes = tail.length === 0 ? piece : Buffer.concat([tail, piece]);
         const whole = bytes.length - unfinishedBytes(bytes);
@@ -364,7 +366,9 @@ export async function streamPage(input: { source: ChunkSource; page: PageInput; 
     await put(sink, head);
     await pipeline(Readable.from(pieces(before)), createGzip({ level: 6, chunkSize: 1 << 18 }), new Base64(), sink, { end: false });
     const texts = collector?.texts() ?? null;
-    sink.end(texts === null ? tail : renderAround(page, JSON.stringify(texts))[1]);
+    const [again, after] = texts === null ? [head, tail] : renderAround(page, JSON.stringify(texts));
+    if (again !== head) throw new Error('The page before the packed document changed with the license texts');
+    sink.end(after);
     await finished(sink);
   } finally {
     await reader.close();

@@ -68,7 +68,6 @@ const EDGES = {
   'licenses of the SPDX License List': bytesOf(DOC('[{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"MIT"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"Apache-2.0"},{"type":"simplelicensing_LicenseExpression","simplelicensing_licenseExpression":"mit"}]')),
 } satisfies Record<string, Buffer>;
 
-
 describe('a conversion of edge inputs', () => {
   for (const [name, bytes] of Object.entries(EDGES)) {
     it(`${name}: the page holds the JSON.parse form of the input, from a file and from one-byte chunks`, async () => {

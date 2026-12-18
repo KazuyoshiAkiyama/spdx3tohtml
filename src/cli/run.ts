@@ -17,7 +17,7 @@ import { rootKeyProblemOf } from './root-keys.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openOutput, OutputError, streamPage, StreamError, type ChunkSource, type InputFacts, type PageInput } from './stream.ts';
+import { openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts, type PageInput } from './stream.ts';
 
 export const VERSION = packageJson.version;
 
@@ -137,7 +137,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   let html: Buffer | null = null;
   try {
     read = await streamPage({
-      source: parsed.input === null ? io.stdin : createReadStream(resolveInput(io.cwd, parsed.input), { highWaterMark: 1 << 20 }),
+      source: inputSource(io, parsed.input),
       page: { ...pageInput(parsed, assets, extras), ...(diff === null ? {} : { diff }) },
       list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
@@ -249,10 +249,12 @@ function iconType(path: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
+const inputSource = (io: CliIo, input: string | null): ChunkSource => input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 });
+
 async function readDocument(io: CliIo, input: string | null, reader: string, holder: string, prefix: string): Promise<SpdxDocument | number> {
   let read: Whole;
   try {
-    read = await readWhole(input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input)));
+    read = await readWhole(inputSource(io, input));
   } catch {
     return fail(io, 2, `${prefix}Cannot read the input`);
   }
@@ -268,7 +270,7 @@ async function readWhole(source: ChunkSource): Promise<Whole> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   for await (const chunk of source) {
-    const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    const bytes = toBytes(chunk);
     size += bytes.length;
     if (size > WHOLE_UP_TO) return { kind: 'tooLarge', atLeast: size };
     chunks.push(bytes);
