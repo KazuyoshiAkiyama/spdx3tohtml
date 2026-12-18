@@ -1,5 +1,6 @@
 import { register } from 'node:module';
 import { parseHTML } from 'linkedom';
+import './assert-dom.mjs';
 
 const { window, document } = parseHTML('<!DOCTYPE html><html lang="en"><body></body></html>');
 const names = [
