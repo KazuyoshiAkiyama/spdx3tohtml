@@ -88,6 +88,23 @@ describe('--license-texts', () => {
     assert.equal(embedded((await convert([], source(expression('MIT OR ISC')))).out), null);
   });
 
+  it('embeds the texts of the licenses that the document names by one identifier of the list, and none for another form', async () => {
+    const named: JsonObject[] = [
+      ...[' apache-2.0 ', 'GPL-2.0', 'MIT OR Apache-2.0', 'MIT AND ISC', '(MIT)', 'LicenseRef-MIT', 'DocumentRef-a:LicenseRef-MIT', 'GPL-2.0-only WITH Classpath-exception-2.0', 'Apache-2.0+', 'Classpath-exception-2.0', 'NOASSERTION', 'constructor', '__proto__', '']
+        .map((text, at) => ({ ...expression(text), spdxId: `urn:e${at}` })),
+      listed({ spdxId: 'http://spdx.org/licenses/EPL-2.0' }),
+      listed({ spdxId: 'https://spdx.org/licenses/BSD-2-Clause.html', name: 'BSD 2-Clause License' }),
+      listed({ spdxId: 'urn:l-isc', name: 'ISC' }),
+      listed({ spdxId: 'urn:l-own', name: 'My own license' }),
+      listed({ spdxId: 'urn:l-text', name: 'Zlib', simplelicensing_licenseText: 'Our own copy' }),
+      listed({ spdxId: 'urn:l-blank', name: 'Unlicense', simplelicensing_licenseText: ' ' }),
+      { ...listed({ spdxId: 'urn:custom', name: '0BSD' }), type: 'expandedlicensing_CustomLicense' },
+      { type: 'software_Package', spdxId: 'urn:q', creationInfo: '_:ci', name: 'WTFPL' },
+    ];
+    const texts = embedded((await convert([], source(...named))).out) as { texts: Record<string, string> };
+    assert.deepEqual(Object.keys(texts.texts), ['Apache-2.0', 'BSD-2-Clause', 'EPL-2.0', 'GPL-2.0', 'ISC', 'Unlicense']);
+  });
+
   it('changes nothing for a document without a listed license', async () => {
     const input = source(expression('LicenseRef-x'));
     assert.equal((await convert([], input)).out, (await convert(['--license-texts', 'off'], input)).out);
@@ -97,7 +114,7 @@ describe('--license-texts', () => {
 describe('the details of a license', () => {
   const doc = source({ type: 'Person', spdxId: 'urn:p', creationInfo: '_:ci', name: 'p' }, expression('MIT'), expression('MIT OR ISC'));
 
-  function open(withTexts: boolean, edit = false) {
+  function open(withTexts: boolean, edit = false, text = doc) {
     const document = globalThis.document;
     const owner = document.defaultView as Window & typeof globalThis;
     document.body.replaceChildren();
@@ -107,7 +124,7 @@ describe('the details of a license', () => {
     const used = { version: LIST.version, texts: { MIT } };
     mount({
       root,
-      document: parseDocument(doc),
+      document: parseDocument(text),
       parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(withTexts ? { licenseTexts: JSON.stringify(used) } : {}) },
       ...(withTexts ? { licenseTexts: used } : {}),
       ...(edit ? { mode: 'edit' as const } : {}),
@@ -171,6 +188,12 @@ describe('the details of a license', () => {
     assert.equal(licenses(), 2);
     press(root.querySelector('tbody tr[aria-selected="true"]'), 'Delete');
     assert.equal(licenses(), 1);
+  });
+
+  it('hold no text of the list for a listed license that carries its own', () => {
+    const { root, choose } = open(true, false, source(listed({ name: 'MIT', simplelicensing_licenseText: 'Our own copy' })));
+    choose('MIT');
+    assert.equal(root.querySelector('[data-role="listed-text"]'), null);
   });
 
   it('hold no text when the page has none', () => {

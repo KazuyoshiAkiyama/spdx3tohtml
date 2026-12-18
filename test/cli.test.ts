@@ -5,6 +5,7 @@ import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
+import { parseHTML } from 'linkedom';
 import { parseCli } from '../src/cli/args.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { run } from '../src/cli/run.ts';
@@ -133,6 +134,19 @@ describe('run', () => {
     assert.equal(bad.err().includes('\n', bad.err().indexOf('\n') + 1), false);
   });
 
+  it('writes the program and the style so that parsing the page gives them back escaped, under the policy and the width of the page', async () => {
+    const io = streams();
+    const shell = { ...assets, css: 'body::after{content:"</style>"}', js: 'const end = "</script><!--"; const nul = "\0";' };
+    assert.equal(await run(['-o', '-'], { stdin: [JSON.stringify({ '@context': 'c', '@graph': [] })], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, shell), 0);
+    assert.equal(io.out().includes('\0'), false);
+    const { document } = parseHTML(io.out());
+    assert.equal(document.getElementById('app-script')?.textContent, 'const end = "<\\/script><\\!--"; const nul = "\\u0000";');
+    assert.equal(document.body.lastElementChild?.id, 'app-script');
+    assert.equal(document.querySelector('style')?.textContent, 'body::after{content:"<\\/style>"}');
+    assert.equal(document.querySelector('meta[name="viewport"]')?.getAttribute('content'), 'width=device-width, initial-scale=1');
+    assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+  });
+
   it('serves the generated page on localhost and answers other paths with 404', async () => {
     const cwd = await mkdtemp(join(tmpdir(), 'spdx3-serve-'));
     const input = join(cwd, 'doc.json');
@@ -224,6 +238,18 @@ describe('language', () => {
       stdinIsTTY: true,
     }, assets), 1);
     assert.match(invalid.err(), /ja or en/);
+  });
+
+  it('writes the same page in both languages apart from the lang attribute', async () => {
+    const payload = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }] });
+    const page = async (lang: string): Promise<string> => {
+      const io = streams();
+      assert.equal(await run(['--lang', lang, '-o', '-'], { stdin: [payload], stdout: io.stdout, stderr: io.stderr, cwd: tmpdir(), stdinIsTTY: false }, assets), 0);
+      return io.out();
+    };
+    const english = await page('en');
+    assert.match(english, /<html lang="en">/);
+    assert.equal(await page('ja'), english.replace('lang="en"', 'lang="ja"'));
   });
 });
 

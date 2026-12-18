@@ -276,6 +276,13 @@ describe('the licenses entry of Menu', () => {
     });
   }
 
+  it('names the version and the license of the tool', () => {
+    const page = mountPage({});
+    page.click('button[data-role="menu-licenses"]');
+    const { version } = JSON.parse(readFileSync(repoPath('package.json'), 'utf8'));
+    assert.ok(page.dialog.textContent?.includes(`spdx3tohtml ${version}. License: MIT.`));
+  });
+
   it('holds no link and no way to fetch anything', () => {
     const page = mountPage({});
     assert.equal(page.dialog.querySelector('a, [href], [src], form'), null);

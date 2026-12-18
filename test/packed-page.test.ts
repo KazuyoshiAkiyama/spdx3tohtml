@@ -76,6 +76,30 @@ describe('the page', () => {
       if (removed) Object.defineProperty(globalThis, 'DecompressionStream', removed);
     }
   });
+
+  it('says on the page that its data is damaged or has an encoding that it cannot read', async () => {
+    const truncated = (await packText(RICH)).slice(0, 200);
+    const pages: [string, string, string][] = [
+      ['damaged', 'gzip+base64', 'not*base64'],
+      ['truncated', 'gzip+base64', truncated],
+      ['brotli', 'br', ''],
+    ];
+    Object.assign(globalThis, { WebGL2RenderingContext: {} });
+    const shown: string[] = [];
+    for (const [name, encoding, data] of pages) {
+      document.body.innerHTML = `<div id="app"></div><script type="application/octet-stream" id="spdx-data" data-encoding="${encoding}">${data}</script>`;
+      await import(`../src/app/main.ts?${name}`);
+      const app = document.getElementById('app');
+      const end = Date.now() + 5_000;
+      while (app?.textContent === '' && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+      shown.push(app?.textContent ?? '');
+    }
+    assert.deepEqual(shown, [
+      'Cannot read the input: The embedded data is not valid gzip+base64',
+      'Cannot read the input: The embedded data is not valid gzip+base64',
+      'Cannot read the input: The embedded data has an unknown encoding: br',
+    ]);
+  });
 });
 
 describe('the data of a page', () => {
