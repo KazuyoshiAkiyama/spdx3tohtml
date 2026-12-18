@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { PALETTE_CLASSES } from '../src/model/catalog.ts';
 import { describe, it } from 'node:test';
+import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
@@ -8,7 +9,7 @@ import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, noticesJson } from './fixture.ts';
 
-function page() {
+function page(source = fixture('agl-base-files.spdx.json')) {
   const document = globalThis.document;
   document.documentElement.lang = 'en';
   document.body.replaceChildren();
@@ -22,7 +23,7 @@ function page() {
   let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
   const mounted = mount({
     root,
-    document: parseDocument(fixture('agl-base-files.spdx.json')),
+    document: parseDocument(source),
     parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
     page: 'graph',
     searchDelay: 0,
@@ -124,6 +125,27 @@ describe('palette', () => {
     click('button[data-role="undo"]');
     assert.equal(graphOf(mounted.getDocument()).length, before);
   });
+
+  it('creates every class of the palette valid for the schema and the model, and offers no Security class', () => {
+    const { click, mounted, root } = page();
+    click('button[data-role="mode-edit"]');
+    const types = [...root.querySelectorAll('[data-role="palette-type"]')].map((entry) => entry.getAttribute('data-type') ?? '');
+    assert.deepEqual([...types].sort(), [
+      'Agent', 'Annotation', 'Bom', 'Bundle', 'Organization', 'Person', 'SoftwareAgent', 'SpdxDocument', 'Tool',
+      'ai_AIPackage', 'build_Build', 'dataset_DatasetPackage',
+      'expandedlicensing_ConjunctiveLicenseSet', 'expandedlicensing_CustomLicense', 'expandedlicensing_CustomLicenseAddition',
+      'expandedlicensing_DisjunctiveLicenseSet', 'expandedlicensing_ListedLicense', 'expandedlicensing_ListedLicenseException',
+      'expandedlicensing_OrLaterOperator', 'expandedlicensing_WithAdditionOperator',
+      'simplelicensing_LicenseExpression', 'simplelicensing_SimpleLicensingText',
+      'software_File', 'software_Package', 'software_Sbom', 'software_Snippet',
+    ]);
+    for (const type of types) {
+      click(`[data-role="palette-type"][data-type="${type}"]`);
+      assert.equal(graphOf(mounted.getDocument()).at(-1)?.['type'], type);
+    }
+    assert.deepEqual(validateDocument(mounted.getDocument()), []);
+    assert.deepEqual(checkModelConformance(mounted.getDocument()), []);
+  });
 });
 
 describe('creating any class', () => {
@@ -156,6 +178,10 @@ describe('creating any class', () => {
     assert.equal(graphOf(mounted.getDocument()).at(-1)?.['statement'], '');
     assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="statement"]').value, '');
     assert.equal(root.querySelector('[data-role="class-field"][data-key="statement"]'), null);
+    click('[data-role="palette-type"][data-type="dataset_DatasetPackage"]');
+    click('[data-role="class-field"][data-key="dataset_datasetSize"]');
+    assert.equal(graphOf(mounted.getDocument()).at(-1)?.['dataset_datasetSize'], 0);
+    assert.deepEqual(validateDocument(mounted.getDocument()), []);
   });
 
   it('hides the class fields in View mode', () => {
@@ -240,8 +266,41 @@ describe('connecting', () => {
     const type = find('[data-role="connect-type"]').getAttribute('data-type');
     click('[data-role="connect-type"]');
     const added = graphOf(mounted.getDocument()).at(-1);
-    assert.equal(added?.['type'], other.value);
+    assert.equal(added?.['type'], 'LifecycleScopedRelationship');
     assert.equal(added?.['relationshipType'], type);
+    assert.deepEqual(validateDocument(mounted.getDocument()), []);
+    assert.deepEqual(checkModelConformance(mounted.getDocument()), []);
+  });
+
+  it('offers a relationship type only in the direction of its rule, a general type to an unknown class, and no assessment class', () => {
+    const { connect, nodeOf, click, root } = page(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'software_Package', spdxId: 'urn:c:pkg', name: 'pkg' },
+        { type: 'software_File', spdxId: 'urn:c:file', name: 'file' },
+        { type: 'security_Vulnerability', spdxId: 'urn:c:cve', name: 'CVE-1' },
+        { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:c:mit', name: 'MIT', simplelicensing_licenseExpression: 'MIT' },
+        { type: 'build_Build', spdxId: 'urn:c:build', name: 'build', build_buildType: 'urn:c:type' },
+        { type: 'vendor_Widget', spdxId: 'urn:c:widget', name: 'widget' },
+      ],
+    }));
+    click('button[data-role="mode-edit"]');
+    const values = (selector: string, name: string): string[] => [...root.querySelectorAll(selector)].map((entry) => entry.getAttribute(name) ?? '');
+    const offered = (from: string, to: string) => {
+      connect().complete(nodeOf(from), nodeOf(to), { x: 1, y: 1 });
+      const chosen = { types: values('[data-role="connect-type"]', 'data-type'), classes: values('[data-role="connect-class"] option', 'value') };
+      click('button[data-role="connect-cancel"]');
+      return chosen;
+    };
+    const vulnerability = offered('CVE-1', 'pkg');
+    assert.ok(vulnerability.types.includes('affects'));
+    assert.deepEqual(vulnerability.classes, ['Relationship', 'LifecycleScopedRelationship']);
+    assert.ok(!offered('pkg', 'CVE-1').types.includes('affects'));
+    assert.ok(offered('build', 'file').types.includes('hasOutput'));
+    assert.ok(!offered('file', 'build').types.includes('hasOutput'));
+    assert.ok(offered('file', 'MIT').types.includes('hasDeclaredLicense'));
+    assert.ok(!offered('MIT', 'file').types.includes('hasDeclaredLicense'));
+    assert.ok(offered('widget', 'pkg').types.includes('dependsOn'));
   });
 
   it('creates nothing in View mode or for an illegal pair', () => {

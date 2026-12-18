@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cellEditor } from '../src/model/cell-edit.ts';
 import { primaryType } from '../src/model/classify.ts';
+import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { createElement, EditError } from '../src/model/edit.ts';
+import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
 
@@ -138,8 +140,11 @@ describe('an element of the Security profile in Edit mode', () => {
     field.value = 'security_Vulnerability';
     name.value = 'CVE-2026-0001';
     dialog.querySelector<HTMLElement>('button[data-role="create-element"]')?.click();
-    const made = graphOf(parseDocument(saved())).filter((obj) => obj['name'] === 'CVE-2026-0001');
+    const doc = parseDocument(saved());
+    const made = graphOf(doc).filter((obj) => obj['name'] === 'CVE-2026-0001');
     assert.deepEqual(made.map((obj) => obj['type']), ['security_Vulnerability']);
+    assert.deepEqual(validateDocument(doc), []);
+    assert.deepEqual(checkModelConformance(doc), []);
     assert.match(inspector.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
     const after = saved();
     press('Delete');
