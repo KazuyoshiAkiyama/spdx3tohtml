@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { matchesGlob, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
-import { categoriesOf, isHeavy, literalReads, localImports, MANIFEST_TEST, overlaps, readManifest, READS_BUILD, select, testFiles, testSources, WALKS } from '../scripts/tests.mjs';
+import { categoriesOf, isHeavy, literalReads, localImports, MANIFEST_TEST, overlaps, readManifest, READS_BUILD, select, testFileArgs, testFiles, testSources, WALKS } from '../scripts/tests.mjs';
 import { repoPath } from './fixture.ts';
 
 const manifest = readManifest();
@@ -95,6 +95,17 @@ describe('test/manifest.json', () => {
     assert.deepEqual(select(manifest, ['scripts/gone.mjs'], false, () => false).reasons.filter(({ category }) => category === 'gone').map(({ test }) => test).sort(), Object.keys(manifest.tests).filter((test) => manifest.tests[test]?.categories.includes('docs')).sort());
     assert.deepEqual(select(manifest, ['notes.txt'], false, exists).unmapped, ['notes.txt']);
     assert.deepEqual(select(manifest, ['notes.txt'], false, () => false).unmapped, []);
+  });
+
+  it('tells a named test file from a flag and a pattern, and refuses a missing one', () => {
+    assert.deepEqual(testFileArgs([]), { files: [], missing: [] });
+    assert.deepEqual(testFileArgs(['--test-only', '--test-name-pattern=x.test.ts']), { files: [], missing: [] });
+    assert.deepEqual(testFileArgs(['--test-only', 'test/manifest.test.ts']), { files: ['test/manifest.test.ts'], missing: [] });
+    assert.deepEqual(testFileArgs(['test/manifest.test.ts', 'test/conect.test.ts']), { files: ['test/manifest.test.ts', 'test/conect.test.ts'], missing: ['test/conect.test.ts'] });
+    assert.deepEqual(testFileArgs(['test/*.test.ts']).missing, ['test/*.test.ts']);
+    const refused = spawnSync(process.execPath, [repoPath('scripts', 'tests.mjs'), 'test/conect.test.ts'], { encoding: 'utf8' });
+    assert.equal(refused.status, 2);
+    assert.equal(refused.stderr, 'No such test file: test/conect.test.ts\n');
   });
 
   it('gives each step of the CI browser smoke its categories', () => {

@@ -23,3 +23,4 @@ export function localImports(file: string, seen?: Set<string>): Set<string>;
 export const testSources: (manifest: Manifest, test: string) => string[];
 export function literalReads(manifest: Manifest, test: string): Set<string>;
 export function smokeSelected(manifest: Manifest, categories: string[]): string[];
+export function testFileArgs(args: string[]): { files: string[]; missing: string[] };

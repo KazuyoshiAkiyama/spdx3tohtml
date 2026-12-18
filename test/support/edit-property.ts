@@ -192,7 +192,7 @@ export function editProperty(seeds: readonly number[], file: string): void {
       const name = `edit property: ${sample.file} seed ${seed}`;
       it(name, () => {
         const { log, found } = runCase(sample, seed);
-        const again = `${file.endsWith('.heavy.test.ts') ? `EDIT_SEEDS=${seed} ` : ''}node --import ./test/register-vue.mjs --test --test-name-pattern='^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$' ${file}`;
+        const again = `${file.endsWith('.heavy.test.ts') ? `EDIT_SEEDS=${seed} ` : ''}node scripts/tests.mjs --test-name-pattern='^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$' ${file}`;
         assert.deepEqual(found, [], `\n${found.join('\n')}\nedits:\n${log.join('\n')}\nrun again: ${again}\n`);
       });
     }

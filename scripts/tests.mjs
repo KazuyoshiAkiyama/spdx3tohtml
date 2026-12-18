@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -108,8 +109,22 @@ function changedFiles(base) {
   return [...new Set([...git('diff', '--name-only', '--no-renames', from), ...git('ls-files', '--others', '--exclude-standard')])].sort();
 }
 
-function runTests(files, extra) {
-  return spawnSync(process.execPath, ['--import', './test/register-vue.mjs', '--test', ...extra, ...files], { cwd: ROOT, stdio: 'inherit' }).status ?? 1;
+// The arguments of the default mode that name test files, and those of them that do not exist.
+// A bare value that ends in .test.ts names a file, so a test name pattern takes the = form, --test-name-pattern=x.
+export function testFileArgs(args) {
+  const files = args.filter((arg) => !arg.startsWith('-') && arg.endsWith('.test.ts'));
+  return { files, missing: files.filter((file) => !existsSync(resolve(ROOT, file))) };
+}
+
+// node --test runs one process per core but one, each with a V8 heap of about 4 GiB. These caps hold the processes and their heaps.
+// The heap cap does not bound the diff of node:assert, which test/assert-dom.mjs keeps small.
+const MAX_PROCESSES = 4;
+const HEAP_MB = 2048;
+
+// args go to node after the caps, and node takes the last of a repeated flag, so a --test-concurrency in args overrides the cap.
+function runTests(files, args) {
+  const concurrency = Math.max(1, Math.min(MAX_PROCESSES, availableParallelism() - 1));
+  return spawnSync(process.execPath, [`--max-old-space-size=${HEAP_MB}`, '--import', './test/register-vue.mjs', '--test', `--test-concurrency=${concurrency}`, ...args, ...files], { cwd: ROOT, stdio: 'inherit' }).status ?? 1;
 }
 
 function runChanged(args) {
@@ -134,6 +149,16 @@ function runChanged(args) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [mode, ...args] = process.argv.slice(2);
-  process.exit(mode === 'changed' ? runChanged(args) : runTests(testFiles().filter((test) => !isHeavy(test)), process.argv.slice(2)));
+  const args = process.argv.slice(2);
+  const [mode, ...rest] = args;
+  if (mode === 'changed') process.exit(runChanged(rest));
+  if (mode === 'heavy') process.exit(runTests(testFiles().filter(isHeavy), rest));
+  if (mode === 'all') process.exit(runTests(testFiles(), rest));
+  const { files, missing } = testFileArgs(args);
+  if (missing.length > 0) {
+    console.error(`No such test file: ${missing.join(', ')}`);
+    process.exit(2);
+  }
+  // Named test files replace the light tier; node gets them in args, in their order.
+  process.exit(runTests(files.length > 0 ? [] : testFiles().filter((test) => !isHeavy(test)), args));
 }

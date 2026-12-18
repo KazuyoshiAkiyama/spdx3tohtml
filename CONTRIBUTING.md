@@ -126,7 +126,7 @@ The page supports every profile of SPDX 3.0.1 that has classes. The classes of t
 ```sh
 npm run build
 node scripts/fetch-samples.mjs
-CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts test/corpus.heavy.test.ts
+CORPUS=all node scripts/tests.mjs test/corpus.test.ts test/corpus.heavy.test.ts
 ```
 
 **Proof.** `test/corpus.test.ts` and `test/corpus.heavy.test.ts` pass. They fail for a file without an entry, an entry without a license, a committed file whose source states no license, a wrong SHA-256, and a result that differs from the expected one.

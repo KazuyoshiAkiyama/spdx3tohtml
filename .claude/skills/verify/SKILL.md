@@ -74,17 +74,20 @@ npm run test:heavy
 One test file, without the rebuild that `npm test` does first:
 
 ```sh
-node --import ./test/register-vue.mjs --test test/connect.test.ts
+node scripts/tests.mjs test/connect.test.ts
 ```
+
+A test that runs the command or reads `dist` needs `npm run build` before it. A test name pattern goes in the `=` form, `--test-name-pattern=<pattern>`, because a bare value that ends in `.test.ts` reads as a file name. A missing test file stops the run with exit 2.
 
 `test/corpus.test.ts` runs the command, the page, and a save on every committed document of `fixtures/corpus/manifest.json`, and `test/corpus.heavy.test.ts` on every fetched one. The fetched ones are not in the repository, and their tests skip until you fetch them:
 
 ```sh
 node scripts/fetch-samples.mjs   # needs the network; exits 1 when a file is missing or has other bytes
-CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts test/corpus.heavy.test.ts
+npm run build
+CORPUS=all node scripts/tests.mjs test/corpus.test.ts test/corpus.heavy.test.ts
 ```
 
-`test/edit-property.test.ts` applies seeded random edits with seeds 1 and 2, and `test/edit-property.heavy.test.ts` applies them with seeds 3 to 8. A failure prints its seed and the command that runs that case again. `EDIT_SEEDS=250 node --import ./test/register-vue.mjs --test test/edit-property.heavy.test.ts` runs seeds 3 to 250 and takes about eight minutes.
+`test/edit-property.test.ts` applies seeded random edits with seeds 1 and 2, and `test/edit-property.heavy.test.ts` applies them with seeds 3 to 8. A failure prints its seed and the command that runs that case again. `EDIT_SEEDS=250 node scripts/tests.mjs test/edit-property.heavy.test.ts` runs seeds 3 to 250 and takes about eight minutes.
 
 The browser smoke. The third argument `interact` adds the box select, Relate, and the multi-line edit on the desktop viewport. A run takes about a minute on an idle machine and several minutes on a loaded one.
 

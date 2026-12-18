@@ -31,9 +31,9 @@
     "pretest": "vite build && node scripts/build.mjs",
     "test": "node scripts/tests.mjs",
     "pretest:heavy": "npm run pretest",
-    "test:heavy": "node --import ./test/register-vue.mjs --test test/*.heavy.test.ts",
+    "test:heavy": "node scripts/tests.mjs heavy",
     "pretest:all": "npm run pretest",
-    "test:all": "node --import ./test/register-vue.mjs --test test/*.test.ts",
+    "test:all": "node scripts/tests.mjs all",
     "test:changed": "node scripts/tests.mjs changed"
   },
   "devDependencies": {
