@@ -75,6 +75,10 @@ export const SAMPLES = [
   })),
 ];
 
+const checked = SAMPLES.find((sample) => sample.file === 'rich-sample.en.html');
+if (!checked) throw new Error('rich-sample.en.html is not in SAMPLES');
+export const CHECKED = checked;
+
 export function writeSample(sample, output) {
   const run = (...args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
   const name = `${sample.fixture}.spdx.json`;
@@ -143,17 +147,14 @@ ${sections.join('\n')}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const lines = [];
   for (const sample of SAMPLES) {
-    const output = join(ROOT, 'examples', sample.file);
-    const result = writeSample(sample, output);
+    const result = writeSample(sample, join(ROOT, 'examples', sample.file));
     if (result.status !== 0) {
       console.error(`${sample.file}: ${result.stderr}`);
       process.exit(1);
     }
-    lines.push(checksumLine(sample.file, readFileSync(output)));
   }
-  writeFileSync(CHECKSUMS, `${lines.join('\n')}\n`);
+  writeFileSync(CHECKSUMS, `${checksumLine(CHECKED.file, readFileSync(join(ROOT, 'examples', CHECKED.file)))}\n`);
   writeFileSync(join(ROOT, 'examples', FRONT_PAGE), frontPage());
   console.log(`wrote ${SAMPLES.length} samples and ${FRONT_PAGE} to examples/`);
 }

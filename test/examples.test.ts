@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
+import { CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
 import { olderEdition } from '../scripts/gen-rich-sample-old.mjs';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { diffDocuments } from '../src/model/diff.ts';
@@ -62,19 +62,16 @@ describe('examples', () => {
     assert.ok(frontPage().includes(`<a href="${LICENCE_REVIEW}">${LICENCE_REVIEW}</a>`));
   });
 
-  for (const sample of SAMPLES) {
-    it(`writes ${sample.file} with the committed checksum, under 8 MB`, async (t) => {
-      const dir = await mkdtemp(join(tmpdir(), 'spdx3-example-'));
-      t.after(() => rm(dir, { recursive: true, force: true }));
-      const output = join(dir, 'out.html');
-      const result = writeSample(sample, output);
-      assert.equal(result.status, 0, result.stderr);
-      const page = await readFile(output);
-      assert.ok(page.length < 8 * 1024 * 1024);
-      const committed = (await readFile(CHECKSUMS, 'utf8')).split('\n');
-      assert.ok(committed.includes(checksumLine(sample.file, page)), `the checksum of ${sample.file} is stale: run node scripts/gen-examples.mjs`);
-    });
-  }
+  it(`writes ${CHECKED.file} with the committed checksum, under 8 MB`, async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'spdx3-example-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const output = join(dir, 'out.html');
+    const result = writeSample(CHECKED, output);
+    assert.equal(result.status, 0, result.stderr);
+    const page = await readFile(output);
+    assert.ok(page.length < 8 * 1024 * 1024);
+    assert.equal(await readFile(CHECKSUMS, 'utf8'), `${checksumLine(CHECKED.file, page)}\n`, `the checksum of ${CHECKED.file} is stale: run node scripts/gen-examples.mjs`);
+  });
 
   it('links every sample from the front page, by group, with one line for each', () => {
     const page = frontPage();

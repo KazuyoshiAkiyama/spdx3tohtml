@@ -39,7 +39,7 @@ git clone --single-branch --branch main https://github.com/KazuyoshiAkiyama/spdx
 
 Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replaces it after each push to `main`. Commit `test/golden/examples.sha256` when `node scripts/gen-examples.mjs` changes it.
 
-**Proof.** `test/examples.test.ts` writes every page again and compares its SHA-256 with that file.
+**Proof.** `test/examples.test.ts` writes `rich-sample.en.html` again and compares its SHA-256 with that file.
 
 ## Run the tests
 
