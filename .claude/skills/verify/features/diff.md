@@ -23,4 +23,4 @@ A user runs `spdx3tohtml <new> --diff <old>` and reads in one HTML file what was
 
 ## Gotchas
 
-- The other modes of `scripts/browser-smoke.mjs` need Edit mode or Save, so they fail on this page.
+- The other modes of `scripts/browser-smoke.mjs` need Edit mode, Save, or the VEX column, so they fail on this page.

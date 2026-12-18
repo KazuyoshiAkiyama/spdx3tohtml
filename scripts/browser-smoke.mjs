@@ -16,12 +16,12 @@ try {
 
 const target = process.argv[2];
 if (!target) {
-  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard | diff]');
+  console.error('usage: node browser-smoke.mjs <generated.html> [screenshot-prefix] [interact | jump | keyboard | diff | vex]');
   process.exit(2);
 }
 const shotPrefix = process.argv[3] ?? '/tmp/smoke';
 const mode = process.argv[4] ?? '';
-if (!['', 'interact', 'jump', 'keyboard', 'diff'].includes(mode)) {
+if (!['', 'interact', 'jump', 'keyboard', 'diff', 'vex'].includes(mode)) {
   console.error(`unknown mode: ${mode}`);
   process.exit(2);
 }
@@ -695,11 +695,14 @@ async function packageFindings(page, name, shotPrefix) {
       marked: rows.length,
       vulnerability: text('vulnerability'),
       product: text('product'),
+      scope: document.querySelector('#table-wrap [data-role="scope-chip"]')?.textContent ?? '',
+      count: Number((document.querySelector('[data-role="tab"][data-tab="vulnerabilities"] .tab-count')?.textContent ?? '').replace(/\D/g, '')),
       seen: !!row && row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2)),
       focused: !!row && row === document.activeElement,
       wanted,
     };
   }, key);
+  let unscoped = 0;
   const back = async () => {
     const clear = page.locator('#table-wrap [data-role="scope-clear"]');
     if ((await clear.count()) > 0) await clear.click();
@@ -743,8 +746,10 @@ async function packageFindings(page, name, shotPrefix) {
     await settle(page);
     const facts = await landed(from);
     console.log(name, `${role}:`, JSON.stringify(facts));
+    if (role === 'package-finding') unscoped = facts.count;
     if (facts.tab !== 'vulnerabilities' || facts.marked !== 1 || facts.product !== from.product) fail(`${role} did not lead to one row of its package`);
     else if (role === 'package-finding' && facts.vulnerability !== from.label) fail('an entry led to the row of another vulnerability');
+    else if (role === 'package-findings' && (!facts.scope.includes(from.product) || facts.count >= unscoped)) fail('package-findings did not narrow the Vulnerabilities tab to its package');
     else if (!facts.seen || !facts.focused) fail(`${role} left its row outside the viewport or without the focus`);
     if (role === 'package-finding') await page.screenshot({ path: `${shotPrefix}-${name}-finding-row.png` });
     await back();
@@ -752,6 +757,7 @@ async function packageFindings(page, name, shotPrefix) {
   await heading.click();
   await heading.click();
   await settle(page);
+  return badges;
 }
 
 async function vulnerabilityTab(page, name, shotPrefix) {
@@ -2982,6 +2988,11 @@ for (const view of [
   }
   if (mode === 'jump') {
     await jump(page, view.name, shotPrefix);
+    await page.close();
+    continue;
+  }
+  if (mode === 'vex') {
+    if (!(await packageFindings(page, view.name, shotPrefix))) problems.push(`[${view.name}] the Packages table has no VEX column`);
     await page.close();
     continue;
   }

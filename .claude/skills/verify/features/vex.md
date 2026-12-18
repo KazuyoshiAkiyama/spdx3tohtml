@@ -43,11 +43,17 @@ Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell
 - **Follow.** Click `[data-role="package-graph"]` in the product cell of a matched row. `.shell` has `data-page="graph"`. The Table switch of the header returns to the grid.
 - **Saved data.** Click Save JSON-LD and read the file: it holds no `CVE-2026-2001`, which only OpenVEX names. Click Save HTML and read `#vex-statements` of the file: it holds the statements.
 
-`test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/vex-cli.test.ts` cover the same behavior in Node. `scripts/browser-smoke.mjs` filters the Status column of any page that has vulnerability rows, follows a product to its package, and follows an entry of a package to a row, and a badge when the page has the VEX column.
+`test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/vex-cli.test.ts` cover the same behavior in Node. `scripts/browser-smoke.mjs` filters the Status column of any page that has vulnerability rows, follows a product to its package, and follows an entry of a package to a row.
+
+When the page has the VEX column, the smoke also follows a badge to a row. After the badge, the scope chip must name the package. The count of the Vulnerabilities tab must be lower than after the entry, which sets no scope. The marked row must be a row of the package. `test/vex-page.test.ts` asserts which rows the badge leaves.
+
+The smoke misses a scope that adds or drops rows when the count stays lower than the count without a scope. It fails on a correct page where the scope of the first badge holds every row of the Vulnerabilities tab, such as a document with one package.
+
+The mode `vex` of the smoke first runs the checks that every mode runs. Then it runs only the checks of the Vulnerabilities column and the VEX badges of the Packages table, at both viewports. It fails when the page has no VEX column. CI runs that mode on the rich sample written with a configuration that names `vex`.
 
 ## Gotchas
 
-- `scripts/browser-smoke.mjs` cannot run on `vex.html`, because the page has no file and the smoke drives the Files tab. Run it on `rich.html`, which has vulnerability rows of its own.
+- `scripts/browser-smoke.mjs` cannot run on `vex.html` in its default mode, because the page has no file and the smoke drives the Files tab. Run it on `rich.html`, which has vulnerability rows of its own. The mode `vex` does not drive the Files tab, and it runs on a `vex.html` written with a configuration that names `vex`.
 - A match needs a package URL with a version. A product without a version matches nothing, and the package URL of a package comes from `software_packageUrl` and from `externalIdentifier` of the type `packageUrl`. The package `eta` of the fixture has only the first, and the row of `CVE-2026-1001` and `eta` shows `not_affected`.
 - The Vulnerabilities count is the number of rows, not the number of Security elements.
 - A file that cannot be read is named as typed in its error, and a parse error names the base name of the file.
