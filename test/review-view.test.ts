@@ -472,6 +472,10 @@ describe('replaced layout', () => {
     assert.match(counts(page), /Too large for the chosen layout, so drawn in depth columns/);
     click(page, 'button[data-lang="ja"]');
     assert.match(counts(page), /深さごとの列で描画しています/);
+    const layout = find<HTMLSelectElement>(page.root, 'select[data-role="layout"]');
+    pick(layout, 'concentric');
+    layout.dispatchEvent(event(page.document, 'change'));
+    assert.doesNotMatch(counts(page), /深さごとの列/);
     const plain = open(documentOf([...packages, ...chain]));
     assert.doesNotMatch(counts(plain), /Too large/);
   });

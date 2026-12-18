@@ -13,5 +13,9 @@ export function largeGraph(more: Record<string, unknown>[] = []): string {
       if (pkg === 5 && file < 5) graph.push({ type: 'Relationship', spdxId: `urn:gen-${file}`, relationshipType: 'generates', from: 'urn:pkg-5', to: [`urn:file-5-${file}`] });
     }
   }
-  return JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [...graph, ...more].map((element) => ({ ...element, creationInfo })) });
+  return documentJson([...graph, ...more]);
+}
+
+export function documentJson(graph: Record<string, unknown>[]): string {
+  return JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph.map((element) => ({ ...element, creationInfo })) });
 }
