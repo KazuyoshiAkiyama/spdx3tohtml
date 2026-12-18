@@ -194,7 +194,7 @@ The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`.
 3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result. Then run `node scripts/fetch-samples.mjs` and `CORPUS=all npm run test:heavy`.
-4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package. Then run `node scripts/ci-smoke.mjs`. It runs each step of the CI job `browser-smoke` on your machine, and ends with `CI SMOKE OK`.
+4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package. Then run `node scripts/ci-smoke.mjs`. It runs each step of the CI job `browser-smoke` on your machine, and ends with `CI SMOKE OK`. It removes the folder of its pages when every step passes, and keeps it after a failure.
 5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.
 6. Open the run of the workflow **Release** on GitHub. Its summary shows the release notes and the package contents.
 7. The owner approves the job **publish**. A publish to npm cannot be undone. If the owner rejects the job, nothing is published.

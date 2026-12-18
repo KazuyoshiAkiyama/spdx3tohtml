@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { connect } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
@@ -29,6 +28,7 @@ import {
 import { visibleGraph } from '../src/model/query.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const ALL = { query: '', type: '' };
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';
@@ -349,14 +349,14 @@ describe('input files', () => {
   });
 
   it('reads a document that starts with a byte order mark', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-bom-'));
+    const cwd = tempDir('spdx3-bom-');
     await writeFile(join(cwd, 'bom.json'), `﻿${JSON.stringify({ '@context': 'c', '@graph': [] })}`);
     assert.equal(await run(['bom.json'], io(cwd), assets), 0);
     assert.match(await readFile(join(cwd, 'bom.html'), 'utf8'), /<!DOCTYPE html>/);
   });
 
   it('refuses to write the page over its own input', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-same-'));
+    const cwd = tempDir('spdx3-same-');
     const source = JSON.stringify({ '@context': 'c', '@graph': [] });
     await writeFile(join(cwd, 'sbom.json'), source);
     const streams = io(cwd);

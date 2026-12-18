@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -8,6 +8,7 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { assertGolden } from './golden.ts';
 import { fixture, licenseTexts, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 60_000;
@@ -47,7 +48,7 @@ describe('a command that is refused', () => {
   let listing: string[] = [];
 
   before(() => {
-    cwd = mkdtempSync(join(tmpdir(), 'spdx3-contract-'));
+    cwd = tempDir('spdx3-contract-');
     writeFileSync(join(cwd, 'in.json'), SOURCE);
     writeFileSync(join(cwd, 'bad.json'), 'not json');
     writeFileSync(join(cwd, 'not-spdx.json'), '{"a":1}');
@@ -141,8 +142,8 @@ describe('a command that is refused', () => {
 
 describe('-o -', () => {
   it('writes the page of -o <file> to standard output, and nothing when the input fails after the page began', (t) => {
-    const cwd = mkdtempSync(join(tmpdir(), 'spdx3-stdout-'));
-    const temporary = mkdtempSync(join(tmpdir(), 'spdx3-stdout-tmp-'));
+    const cwd = tempDir('spdx3-stdout-');
+    const temporary = tempDir('spdx3-stdout-tmp-');
     t.after(() => { rmSync(cwd, { recursive: true, force: true }); rmSync(temporary, { recursive: true, force: true }); });
     const env = { ...process.env, TMPDIR: temporary };
     writeFileSync(join(cwd, 'in.json'), SOURCE);

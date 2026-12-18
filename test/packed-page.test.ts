@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
@@ -10,6 +9,7 @@ import { mount } from '../src/app/mount.ts';
 import { packText, tooLarge, unpackText } from '../src/html/packed.ts';
 import { DocumentError, parseDocument, serializeDocument } from '../src/model/document.ts';
 import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
@@ -20,7 +20,7 @@ const BLOCK = /<script type="application\/octet-stream" (id="(?:spdx-data|diff-b
 
 let cwd = '';
 before(() => {
-  cwd = mkdtempSync(join(tmpdir(), 'spdx3-packed-'));
+  cwd = tempDir('spdx3-packed-');
   writeFileSync(join(cwd, 'rich.json'), RICH);
   writeFileSync(join(cwd, 'new.json'), AFTER);
   writeFileSync(join(cwd, 'old.json'), BEFORE);

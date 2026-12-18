@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CHECKED, CHECKSUMS, checksumLine, frontPage, GROUPS, LICENCE_REVIEW, SAMPLES, writeSample } from '../scripts/gen-examples.mjs';
@@ -10,6 +9,7 @@ import { diffDocuments } from '../src/model/diff.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { fixture, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 describe('examples', () => {
   it('holds a sample of each document in both languages, of each theme, and of a title with an icon', () => {
@@ -63,7 +63,7 @@ describe('examples', () => {
   });
 
   it(`writes ${CHECKED.file} with the committed checksum, under 8 MB`, async (t) => {
-    const dir = await mkdtemp(join(tmpdir(), 'spdx3-example-'));
+    const dir = tempDir('spdx3-example-');
     t.after(() => rm(dir, { recursive: true, force: true }));
     const output = join(dir, 'out.html');
     const result = writeSample(CHECKED, output);

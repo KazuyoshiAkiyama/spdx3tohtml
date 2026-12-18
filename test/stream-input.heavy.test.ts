@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { SAMPLES } from './corpus.ts';
 import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
 let cwd = '';
-before(() => { cwd = mkdtempSync(join(tmpdir(), 'spdx3-stream-')); });
+before(() => { cwd = tempDir('spdx3-stream-'); });
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
 interface Result { code: number; out: string; err: string }

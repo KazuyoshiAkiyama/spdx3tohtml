@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 for (const edition of ['new', 'old']) it(`writes a valid document with exactly the number of elements that was asked for, in the ${edition} edition`, () => {
-  const dir = mkdtempSync(join(tmpdir(), 'large-'));
+  const dir = tempDir('large-');
   try {
     const out = join(dir, 'large.json');
     const made = spawnSync(process.execPath, [repoPath('scripts/gen-large-fixture.mjs'), out, '1000', edition], { encoding: 'utf8' });

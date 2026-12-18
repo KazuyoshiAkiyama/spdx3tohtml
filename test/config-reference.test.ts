@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { parseColumnConfig } from '../src/cli/config.ts';
@@ -11,6 +10,7 @@ import { GRID_TABS, type GridTab, type TableLayout } from '../src/model/tables.t
 import { renderConfigReference, renderLayoutGolden } from '../scripts/columns-source.mjs';
 import { assertGolden, UPDATE_GOLDENS } from './golden.ts';
 import { repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const REFERENCE = repoPath('docs', 'config-reference.yaml');
 const LAYOUT_GOLDEN = repoPath('test', 'golden', 'default-layout.json');
@@ -45,7 +45,7 @@ describe('the golden files of the default configuration', () => {
   });
 
   it('are never written by a comparison, and a difference names the command that updates them and shows the changed lines', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'golden-'));
+    const dir = tempDir('golden-');
     const path = join(dir, 'golden.txt');
     writeFileSync(path, 'a\nb: 200\nc\n');
     assert.throws(() => assertGolden('a\nb: 210\nc\n', path, 'The sample'), (error: unknown) => {
@@ -57,7 +57,7 @@ describe('the golden files of the default configuration', () => {
   });
 
   it('names another command that updates a golden file when the caller gives one', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'golden-'));
+    const dir = tempDir('golden-');
     const path = join(dir, 'golden.txt');
     writeFileSync(path, 'a\n');
     assert.throws(() => assertGolden('b\n', path, 'The help', { changed: 'The help text', command: 'node dist/cli.js --help > golden.txt' }), (error: unknown) => {

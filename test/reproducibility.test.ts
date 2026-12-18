@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const INPUT = repoPath('fixtures', 'rich-sample.spdx.json');
 const LATER = `data:text/javascript,${encodeURIComponent(`
@@ -40,7 +40,7 @@ const ROWS: { name: string; argv: string[] }[] = [
 ];
 
 function written(argv: string[], flags: string[]): Buffer {
-  const cwd = mkdtempSync(join(tmpdir(), 'spdx3-repro-'));
+  const cwd = tempDir('spdx3-repro-');
   try {
     writeFileSync(join(cwd, 'stale.json'), STALE_DOCUMENT);
     const result = spawnSync(process.execPath, [...flags, repoPath('dist', 'cli.js'), ...argv, '-o', 'out'], { cwd, encoding: 'utf8', timeout: 60_000 });

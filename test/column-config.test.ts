@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
@@ -10,6 +9,7 @@ import { run } from '../src/cli/run.ts';
 import { renderPage } from '../src/html/page.ts';
 import type { Packed } from '../src/html/packed.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const assets = { css: 'body{}', js: 'globalThis.X = 1;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
@@ -25,7 +25,7 @@ interface Outcome {
 }
 
 async function convert(args: string[], config?: string): Promise<Outcome> {
-  const cwd = await mkdtemp(join(tmpdir(), 'spdx3-config-'));
+  const cwd = tempDir('spdx3-config-');
   await writeFile(join(cwd, 'in.json'), INPUT);
   if (config !== undefined) await writeFile(join(cwd, 'columns.yaml'), config);
   const stdout = new PassThrough();

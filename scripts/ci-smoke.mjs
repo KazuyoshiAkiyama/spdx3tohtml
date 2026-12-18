@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--only');
   const only = at < 0 ? undefined : args.slice(at + 1);
-  const temp = (at < 0 ? args : args.slice(0, at))[0] ?? mkdtempSync(join(tmpdir(), 'ci-smoke-'));
   const manifest = readManifest();
   const unknown = (only ?? []).filter((category) => !(category in manifest.categories));
   if (only?.length === 0 || unknown.length > 0) {
@@ -29,6 +28,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   const chosen = only && smokeSelected(manifest, only);
+  const given = (at < 0 ? args : args.slice(0, at))[0];
+  const temp = given ?? mkdtempSync(join(tmpdir(), 'ci-smoke-'));
   console.log(`RUNNER_TEMP=${temp}`);
   for (const step of smokeSteps(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'))) {
     if (chosen && !chosen.includes(step.name)) {
@@ -42,5 +43,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
   }
+  // A failed run keeps the folder, whose pages and screenshots show the failure.
+  if (given === undefined) rmSync(temp, { recursive: true, force: true });
   console.log('CI SMOKE OK');
 }

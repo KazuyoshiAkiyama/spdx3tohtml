@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
@@ -11,6 +10,7 @@ import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { FAMILY_COLOR } from '../src/model/presentation.ts';
 import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -21,7 +21,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 
 async function call(argv: string[]): Promise<{ code: number; out: string; err: string; cwd: string }> {
-  const cwd = await mkdtemp(join(tmpdir(), 'spdx3-theme-'));
+  const cwd = tempDir('spdx3-theme-');
   await writeFile(join(cwd, 'in.spdx.json'), SOURCE);
   await writeFile(join(cwd, 'firmware.jsonld'), SOURCE);
   await writeFile(join(cwd, 'icon.png'), PNG);

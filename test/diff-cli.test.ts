@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { run } from '../src/cli/run.ts';
 import { embeddedJson, fixture, licenseTexts, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
@@ -15,7 +15,7 @@ const AFTER = fixture('diff/after.spdx.json');
 
 let cwd = '';
 before(() => {
-  cwd = mkdtempSync(join(tmpdir(), 'spdx3-diff-'));
+  cwd = tempDir('spdx3-diff-');
   writeFileSync(join(cwd, 'new.json'), AFTER);
   writeFileSync(join(cwd, 'old "1" <x>.json'), BEFORE);
   writeFileSync(join(cwd, 'bad.json'), 'not json');

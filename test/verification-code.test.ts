@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 // SHA-1 values of three files, and the codes over them as `sha1sum` gives
 // them for the sorted values joined without a separator.
@@ -66,7 +66,7 @@ describe('spdx3tohtml rehash', () => {
   const source = `${JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRAPH }, null, 2)}\n`;
 
   async function call(argv: string[], stdin: string[] = [], stdinIsTTY = true): Promise<{ code: number; out: string; err: string; cwd: string }> {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-code-'));
+    const cwd = tempDir('spdx3-code-');
     await writeFile(join(cwd, 'in.spdx.json'), source);
     let out = '';
     let err = '';

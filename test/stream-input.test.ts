@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, createWriteStream, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, createWriteStream, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
 let cwd = '';
-before(() => { cwd = mkdtempSync(join(tmpdir(), 'spdx3-stream-')); });
+before(() => { cwd = tempDir('spdx3-stream-'); });
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
 interface Result { code: number; out: string; err: string }
@@ -223,7 +223,7 @@ describe('the output', () => {
   const INPUT = repoPath('fixtures', 'rich-sample.spdx.json');
   const folders: string[] = [];
   const folder = (): string => {
-    const path = mkdtempSync(join(tmpdir(), 'spdx3-stream-out-'));
+    const path = tempDir('spdx3-stream-out-');
     folders.push(path);
     return path;
   };
@@ -317,7 +317,7 @@ describe('the output', () => {
 
 describe('a named pipe as the input', () => {
   const NEW = Buffer.from(fixture('diff/after.spdx.json'));
-  const directory = mkdtempSync(join(tmpdir(), 'spdx3-stream-fifo-'));
+  const directory = tempDir('spdx3-stream-fifo-');
   after(() => rmSync(directory, { recursive: true, force: true }));
   let count = 0;
 

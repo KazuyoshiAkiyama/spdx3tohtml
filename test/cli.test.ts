@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
@@ -95,7 +96,7 @@ describe('run', () => {
   });
 
   it('writes HTML beside the working directory and refuses invalid JSON', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-'));
+    const cwd = tempDir('spdx3-');
     await mkdir(join(cwd, 'nested'));
     const input = join(cwd, 'nested', 'pkg.json');
     await writeFile(input, JSON.stringify({
@@ -148,7 +149,7 @@ describe('run', () => {
   });
 
   it('serves the generated page on localhost and answers other paths with 404', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-serve-'));
+    const cwd = tempDir('spdx3-serve-');
     const input = join(cwd, 'doc.json');
     await writeFile(input, JSON.stringify({
       '@context': 'c',
@@ -185,7 +186,7 @@ describe('run', () => {
   });
 
   it('keeps the written page and reports a serve failure when it cannot read the page back to serve it', async (t) => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-serve-'));
+    const cwd = tempDir('spdx3-serve-');
     const input = join(cwd, 'doc.json');
     await writeFile(input, JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] }));
     const promises = createRequire(import.meta.url)('node:fs/promises') as { readFile: typeof readFile };
@@ -202,7 +203,7 @@ describe('run', () => {
 
 describe('language', () => {
   it('writes spdx3tohtml.html for standard input and keeps the graph identical across languages', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-lang-'));
+    const cwd = tempDir('spdx3-lang-');
     const payload = JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }],
@@ -263,7 +264,7 @@ describe('run exit codes', () => {
   const graphText = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] });
 
   it('exits 3 when --serve finds its port busy', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-busy-'));
+    const cwd = tempDir('spdx3-busy-');
     await writeFile(join(cwd, 'doc.json'), graphText);
     const holder = await startServer('<p>held</p>', 0);
     try {
@@ -275,7 +276,7 @@ describe('run exit codes', () => {
   });
 
   it('names the output after the input with a .jsonld suffix replaced by .html', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-jsonld-'));
+    const cwd = tempDir('spdx3-jsonld-');
     await writeFile(join(cwd, 'doc.jsonld'), graphText);
     const result = await invoke(['doc.jsonld'], cwd);
     assert.equal(result.code, 0);
@@ -284,7 +285,7 @@ describe('run exit codes', () => {
   });
 
   it('exits 2 for a root that is not an object, an @graph that is not an array, and an @graph item that is not an object, each with its own line', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-shape-'));
+    const cwd = tempDir('spdx3-shape-');
     const cases: [string, RegExp][] = [
       ['[]', /root/i],
       ['"text"', /root/i],
@@ -520,7 +521,7 @@ describe('run warnings', () => {
   });
 
   it('reads a file with invalid UTF-8 the same way and keeps the byte order mark rule', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-utf8-'));
+    const cwd = tempDir('spdx3-utf8-');
     await writeFile(join(cwd, 'bad.json'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"@graph":[{"name":"'), Buffer.from([0xff]), Buffer.from('"}]}')]));
     const io = streams();
     const code = await run(['bad.json'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: true }, assets);
@@ -537,7 +538,7 @@ describe('run warnings', () => {
 describe('built cli', () => {
   it('exits quietly when the reader closes the pipe, and leaves no temporary file', async () => {
     const { spawn } = await import('node:child_process');
-    const temporary = await mkdtemp(join(tmpdir(), 'spdx3-pipe-tmp-'));
+    const temporary = tempDir('spdx3-pipe-tmp-');
     const child = spawn(process.execPath, [
       repoPath('dist', 'cli.js'),
       repoPath('fixtures', 'agl-base-files.spdx.json'),
@@ -557,7 +558,7 @@ describe('built cli', () => {
 
   it('embeds the AGL fixture without external references', async () => {
     const { spawnSync } = await import('node:child_process');
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-bin-'));
+    const cwd = tempDir('spdx3-bin-');
     const output = join(cwd, 'agl.html');
     const result = spawnSync(process.execPath, [
       repoPath('dist', 'cli.js'),

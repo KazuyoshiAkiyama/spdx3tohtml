@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { run } from '../src/cli/run.ts';
 import { fixture, licenseTexts, repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
@@ -18,7 +18,7 @@ const openvex = (extra: Record<string, unknown>): string => JSON.stringify({ '@c
 let cwd = '';
 
 before(() => {
-  cwd = mkdtempSync(join(tmpdir(), 'spdx3-vex-'));
+  cwd = tempDir('spdx3-vex-');
   writeFileSync(join(cwd, 'in.json'), fixture('vex/sbom.spdx.json'));
   writeFileSync(join(cwd, 'vendor.openvex.json'), VENDOR);
   mkdirSync(join(cwd, 'sub'));

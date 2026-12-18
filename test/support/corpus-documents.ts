@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
@@ -12,6 +11,7 @@ import { mount } from '../../src/app/mount.ts';
 import { embeddedJson, noticesJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
 import { assertSameMeaning } from '../meaning.ts';
+import { tempDir } from './temp.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -23,7 +23,7 @@ export function sha(bytes: Buffer): string {
 export function describeDocuments(samples: readonly Sample[]): void {
   describe('the documents of the corpus', () => {
     let dir = '';
-    before(() => { dir = mkdtempSync(join(tmpdir(), 'corpus-')); });
+    before(() => { dir = tempDir('corpus-'); });
     after(() => { rmSync(dir, { recursive: true, force: true }); });
 
     const generated = new Map<string, string>();
