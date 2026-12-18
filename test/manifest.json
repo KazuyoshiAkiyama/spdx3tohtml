@@ -130,7 +130,6 @@
     "test/openvex.test.ts": { "categories": ["vex"] },
     "test/packed-page.test.ts": { "categories": ["page", "cli"] },
     "test/property-column.test.ts": { "categories": ["table", "page"] },
-    "test/query.test.ts": { "categories": ["table", "model"] },
     "test/release.test.ts": { "categories": ["release"], "reads": ["src/html/escape.ts"] },
     "test/reproducibility.test.ts": { "categories": ["cli", "release", "page"] },
     "test/review-view.test.ts": { "categories": ["page"] },
