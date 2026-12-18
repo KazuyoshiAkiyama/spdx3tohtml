@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { checkModelConformance } from '../src/model/conformance.ts';
 import { parseDocument } from '../src/model/document.ts';
+import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
@@ -95,7 +97,9 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   return { root, view, mounted, find, click, key, edit, unload, settle, dialog, picks, opened, reloads: () => reloads };
 }
 
-function embedded(html: string | null | undefined): { '@graph': Record<string, unknown>[] } {
+type Root = { '@graph': Record<string, unknown>[]; [key: string]: unknown };
+
+function embedded(html: string | null | undefined): Root {
   return JSON.parse(embeddedJson(html ?? ''));
 }
 
@@ -111,6 +115,18 @@ function downloads(owner: Document): { names: string[]; restore(): void } {
 
 describe('saving an edited document', () => {
   const byId = (graph: Record<string, unknown>[], id: string): Record<string, unknown> | undefined => graph.find((obj) => obj['spdxId'] === id || obj['@id'] === id);
+  const sourceWith = (change: (graph: Record<string, unknown>[]) => void = () => {}): Root => {
+    const source = JSON.parse(SOURCE) as Root;
+    change(source['@graph']);
+    return source;
+  };
+  const saved = async (source: Record<string, unknown>, edits: [string, string][] = [['software_packageVersion', '2.0']]): Promise<{ root: Root; notice: string }> => {
+    const { click, edit, settle, picks, find } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
+    for (const [key, value] of edits) edit(value, key);
+    click('header button[data-role="save-as"]');
+    await settle();
+    return { root: embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
+  };
 
   it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
     const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);
@@ -223,14 +239,12 @@ describe('saving an edited document', () => {
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '3.0');
   });
 
-  it('keeps the edit of a document that has no SpdxDocument', async () => {
-    const source = JSON.parse(SOURCE) as { '@graph': Record<string, unknown>[] };
-    source['@graph'] = source['@graph'].filter((obj) => obj['type'] !== 'SpdxDocument');
-    const { click, edit, settle, picks } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
-    edit('2.0');
-    click('header button[data-role="save-as"]');
-    await settle();
-    assert.equal(byId(embedded(picks[0]?.written)['@graph'], 'urn:p')?.['software_packageVersion'], '2.0');
+  it('keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it', async () => {
+    const source = sourceWith((items) => { items.splice(items.findIndex((obj) => obj['type'] === 'SpdxDocument'), 1); });
+    const graph = (await saved(source)).root['@graph'];
+    assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '2.0');
+    const ids = (items: Record<string, unknown>[]): unknown[] => items.map((obj) => obj['spdxId'] ?? obj['@id']);
+    assert.deepEqual(ids(graph), ids(source['@graph']));
   });
 
   it('points an element that was created in the page at the new creation information', async () => {
@@ -256,30 +270,16 @@ describe('saving an edited document', () => {
     assert.equal(byId(graph, 'urn:p')?.['creationInfo'], '_:info');
   });
 
-  const saved = async (source: Record<string, unknown>, edits: [string, string][]): Promise<Record<string, unknown>> => {
-    const { click, edit, settle, picks } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
-    for (const [key, value] of edits) edit(value, key);
-    click('header button[data-role="save-as"]');
-    await settle();
-    return JSON.parse(embeddedJson(picks[0]?.written ?? '')) as Record<string, unknown>;
-  };
-  const sourceWith = (change: (graph: Record<string, unknown>[]) => void): Record<string, unknown> => {
-    const source = JSON.parse(SOURCE) as { '@graph': Record<string, unknown>[] };
-    change(source['@graph']);
-    return source;
-  };
-
   it('writes the other root keys back in the order that was read, also a key before @context', async () => {
-    const { '@context': context, '@graph': graph } = JSON.parse(SOURCE) as Record<string, unknown>;
-    const root = await saved({ 'x-first': 1, '@context': context, note: { b: 1, a: 2 }, '@graph': graph, 'x-last': [3] }, [['software_packageVersion', '2.0']]);
+    const { '@context': context, '@graph': graph } = sourceWith();
+    const { root } = await saved({ 'x-first': 1, '@context': context, note: { b: 1, a: 2 }, '@graph': graph, 'x-last': [3] });
     assert.deepEqual(Object.keys(root), ['x-first', '@context', 'note', '@graph', 'x-last']);
     assert.deepEqual(Object.keys(root['note'] as object), ['b', 'a']);
     assert.deepEqual(root['x-last'], [3]);
   });
 
   it('lists the agent and the tool of the save in the element list of the saved SpdxDocument', async () => {
-    const root = await saved(sourceWith((graph) => { (byId(graph, 'urn:doc') ?? {})['element'] = ['urn:p']; }), [['software_packageVersion', '2.0']]);
-    const graph = root['@graph'] as Record<string, unknown>[];
+    const graph = (await saved(sourceWith((items) => { (byId(items, 'urn:doc') ?? {})['element'] = ['urn:p']; }))).root['@graph'];
     const added = graph.filter((obj) => obj['type'] === 'SoftwareAgent' || obj['type'] === 'Tool').map((obj) => obj['spdxId']);
     assert.equal(added.length, 2);
     assert.deepEqual(byId(graph, 'urn:doc.edited')?.['element'], ['urn:p', ...added]);
@@ -318,19 +318,98 @@ describe('saving an edited document', () => {
       'a placeholder': ['urn:spdx:spdx3tohtml:todo', 'urn:spdx:spdx3tohtml:todo:2'],
       'an identifier that the property held before': [old],
     };
-    const root = await saved(supplied, [
+    const { root } = await saved(supplied, [
       ['suppliedBy', outside],
       ['suppliedBy', 'urn:ann'],
       ['suppliedBy', outside],
       ['software_packageVersion', textUrl],
       ['originatedBy', JSON.stringify([inline, ...Object.values(unmapped).flat(), fresh, fresh])],
     ]);
-    const imports = byId(root['@graph'] as Record<string, unknown>[], 'urn:doc.edited')?.['import'];
+    const imports = byId(root['@graph'], 'urn:doc.edited')?.['import'];
     const mapped = Array.isArray(imports) ? imports.map((map: Record<string, unknown>) => map['externalSpdxId']) : [];
     for (const [kind, ids] of Object.entries({ ...unmapped, 'a URL in a text property': [textUrl] })) {
       assert.deepEqual(ids.filter((id) => mapped.includes(id)), [], `${kind} got an ExternalMap`);
     }
     assert.deepEqual(imports, [outside, fresh].map((id) => ({ type: 'ExternalMap', externalSpdxId: id })), 'one ExternalMap for the supplier set twice and one for the identifier listed twice');
+  });
+
+  it('writes the creation information, the agent and the tool of the save, renames the SpdxDocument and the Sbom everywhere else, and stays valid', async () => {
+    const source = sourceWith((graph) => {
+      (byId(graph, 'urn:doc') ?? {})['rootElement'] = ['urn:sbom'];
+      graph.push(
+        { type: 'software_Sbom', spdxId: 'urn:sbom', creationInfo: '_:info', rootElement: ['urn:p'], element: ['urn:p'] },
+        { type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:doc', relationshipType: 'describes', to: ['urn:sbom', 'urn:p'] },
+        { type: 'Annotation', spdxId: 'urn:note', creationInfo: '_:info', annotationType: 'review', subject: 'urn:doc', statement: 'See urn:doc for details' },
+      );
+    });
+    const { root } = await saved(source);
+    const graph = root['@graph'];
+    assert.deepEqual(byId(graph, '_:spdx3tohtmlCreationInfo'), {
+      type: 'CreationInfo',
+      '@id': '_:spdx3tohtmlCreationInfo',
+      created: '2027-01-02T03:04:05Z',
+      createdBy: ['urn:doc.edited-spdx3tohtml-agent'],
+      createdUsing: ['urn:doc.edited-spdx3tohtml-tool'],
+      specVersion: '3.0.1',
+      comment: `Edited with spdx3tohtml ${packageJson.version}. Original document: urn:doc`,
+    });
+    assert.deepEqual(byId(graph, 'urn:doc.edited-spdx3tohtml-agent'), { type: 'SoftwareAgent', spdxId: 'urn:doc.edited-spdx3tohtml-agent', creationInfo: '_:spdx3tohtmlCreationInfo', name: 'spdx3tohtml' });
+    assert.deepEqual(byId(graph, 'urn:doc.edited-spdx3tohtml-tool'), { type: 'Tool', spdxId: 'urn:doc.edited-spdx3tohtml-tool', creationInfo: '_:spdx3tohtmlCreationInfo', name: `spdx3tohtml ${packageJson.version}` });
+    assert.deepEqual(byId(graph, '_:info'), byId(source['@graph'], '_:info'));
+    assert.deepEqual(['urn:ann', 'urn:sbom.edited', 'urn:p', 'urn:r', 'urn:note'].map((id) => byId(graph, id)?.['creationInfo']), Array(5).fill('_:info'));
+    assert.deepEqual(byId(graph, 'urn:doc.edited')?.['rootElement'], ['urn:sbom.edited']);
+    assert.deepEqual([byId(graph, 'urn:r')?.['from'], byId(graph, 'urn:r')?.['to']], ['urn:doc.edited', ['urn:sbom.edited', 'urn:p']]);
+    assert.deepEqual([byId(graph, 'urn:note')?.['subject'], byId(graph, 'urn:note')?.['statement']], ['urn:doc.edited', 'See urn:doc for details']);
+    assert.deepEqual([byId(graph, 'urn:doc'), byId(graph, 'urn:sbom')], [undefined, undefined]);
+    const written = parseDocument(JSON.stringify(root));
+    assert.deepEqual([...validateDocument(written), ...checkModelConformance(written)], []);
+  });
+
+  it('takes the next number for a document that is already an edited one, and steps over an identifier that is taken', async () => {
+    const graph = (await saved(sourceWith((items) => {
+      (byId(items, 'urn:doc') ?? {})['spdxId'] = 'urn:doc.edited';
+      items.push(
+        { type: 'software_Sbom', spdxId: 'urn:sbom.edited-4', creationInfo: '_:info', rootElement: ['urn:p'] },
+        { type: 'software_Package', spdxId: 'urn:doc.edited-2', creationInfo: '_:info', name: 'in the way' },
+        { type: 'CreationInfo', '@id': '_:spdx3tohtmlCreationInfo', created: '2026-06-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
+      );
+    }))).root['@graph'];
+    assert.equal(byId(graph, 'urn:doc.edited-3')?.['creationInfo'], '_:spdx3tohtmlCreationInfo-2');
+    assert.ok(byId(graph, 'urn:sbom.edited-5'));
+    assert.match(String(byId(graph, '_:spdx3tohtmlCreationInfo-2')?.['comment']), /Original document: urn:doc\.edited$/);
+    const ids = graph.map((obj) => obj['spdxId'] ?? obj['@id']);
+    assert.equal(new Set(ids).size, ids.length);
+  });
+
+  it('points an element renamed in the inspector at the new creation information', async () => {
+    const graph = (await saved(sourceWith(), [['spdxId', 'urn:q']])).root['@graph'];
+    assert.equal(byId(graph, 'urn:q')?.['creationInfo'], '_:spdx3tohtmlCreationInfo');
+    assert.equal(byId(graph, 'urn:ann')?.['creationInfo'], '_:info');
+  });
+
+  it('asks for spdx3tohtml rehash when only a package holds a verification code', async () => {
+    const { notice } = await saved(sourceWith((graph) => {
+      delete byId(graph, 'urn:doc')?.['verifiedUsing'];
+      (byId(graph, 'urn:p') ?? {})['verifiedUsing'] = [{ type: 'PackageVerificationCode', algorithm: 'sha1', hashValue: 'ef'.repeat(20) }];
+    }));
+    assert.match(notice, /rehash/);
+  });
+
+  it('writes the document that was read under the plain name when an edit is typed back', async () => {
+    const { edit, click, settle, picks } = open('/work/report.html', 'file:', (name) => name);
+    edit('2.0');
+    edit('1.0');
+    click('header button[data-role="save-as"]');
+    await settle();
+    assert.deepEqual(picks.map((pick) => pick.proposed), ['report.html']);
+    assert.equal(JSON.stringify(embedded(picks[0]?.written)), JSON.stringify(JSON.parse(SOURCE)));
+  });
+
+  it('gives a document with no CreationInfo a new one with specVersion 3.0.1, and says nothing of hashes', async () => {
+    const { root, notice } = await saved({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc' }, { type: 'software_Package', spdxId: 'urn:p', name: 'pkg', software_packageVersion: '1.0' }] });
+    assert.equal(byId(root['@graph'], 'urn:doc.edited')?.['creationInfo'], '_:spdx3tohtmlCreationInfo');
+    assert.equal(byId(root['@graph'], '_:spdx3tohtmlCreationInfo')?.['specVersion'], '3.0.1');
+    assert.doesNotMatch(notice, /hashes/);
   });
 });
 
@@ -423,6 +502,27 @@ describe('Save as', () => {
     served.click('header button[data-role="save-as"]');
     await served.settle();
     assert.deepEqual(served.picks.map((pick) => pick.proposed), ['spdx3tohtml.edited.html']);
+  });
+
+  it('proposes for an edited document the stem of the open file with .edited or its next number', async () => {
+    for (const [pathname, proposed] of [
+      ['/work/100%.html', '100%.edited.html'],
+      ['/work/page.HTM', 'page.edited.html'],
+      ['/work/My%20SBOM.edited.html', 'My SBOM.edited-2.html'],
+      ['/work/rich-sample.en.html', 'rich-sample.en.edited.html'],
+      ['/work/edited.html', 'edited.edited.html'],
+      ['/work/report.edited.final.html', 'report.edited.final.edited.html'],
+      ['/work/report.edited-9.html', 'report.edited-10.html'],
+      ['/work/report.edited-0.html', 'report.edited-2.html'],
+      ['/work/data.json', 'spdx3tohtml.edited.html'],
+      ['/work/.html', 'spdx3tohtml.edited.html'],
+    ] as const) {
+      const page = open(pathname, 'file:', (name) => name);
+      page.edit('2.0');
+      page.click('header button[data-role="save-as"]');
+      await page.settle();
+      assert.deepEqual(page.picks.map((pick) => pick.proposed), [proposed], pathname);
+    }
   });
 
   it('goes back to the plain name when Undo brings back the document that was read', async () => {
