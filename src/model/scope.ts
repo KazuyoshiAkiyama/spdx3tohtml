@@ -3,7 +3,7 @@ import { documentIndex } from './index.ts';
 import type { GraphElements } from './presentation.ts';
 import { tableFacts } from './tables.ts';
 
-export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
+function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
   const members = new Set<number>([scope, ...(facts.contents.get(scope) ?? [])]);

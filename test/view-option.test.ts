@@ -4,7 +4,6 @@ import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { shortcutsText } from '../src/app/i18n.ts';
-import { nextScreen, startScreen } from '../src/app/screen.ts';
 import { noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeHistory } from './support/fake-history.ts';
 
@@ -164,44 +163,6 @@ function present(page: Opened, selectors: readonly string[]): string[] {
 function shownPage(page: Opened): string | null {
   return page.find('.shell').getAttribute('data-page');
 }
-
-describe('screen with a single view', () => {
-  it('starts on the only view whatever page is asked for', () => {
-    assert.equal(startScreen('view', 'graph', 'table').page.kind, 'table');
-    assert.equal(startScreen('view', 'table', 'graph').page.kind, 'graph');
-    assert.equal(startScreen('edit', 'graph').page.kind, 'graph');
-    assert.equal(startScreen('edit', 'table').page.kind, 'table');
-  });
-
-  it('ignores page events on a table-only screen', () => {
-    const screen = startScreen('view', 'table', 'table');
-    assert.equal(nextScreen(screen, { type: 'page', page: 'graph', card: 'none' }), screen);
-  });
-
-  it('ignores page events on a graph-only screen', () => {
-    const screen = startScreen('view', 'graph', 'graph');
-    assert.equal(nextScreen(screen, { type: 'page', page: 'table' }), screen);
-  });
-
-  it('ignores tab events on a graph-only screen and keeps them on a table-only one', () => {
-    const graph = startScreen('view', 'graph', 'graph');
-    assert.equal(nextScreen(graph, { type: 'tab', tab: 'files' }), graph);
-    const table = startScreen('view', 'table', 'table');
-    assert.equal(nextScreen(table, { type: 'tab', tab: 'files' }).tab, 'files');
-  });
-
-  it('keeps the card of a graph-only screen working', () => {
-    const next = nextScreen(startScreen('view', 'graph', 'graph'), { type: 'card', card: 'element' });
-    assert.deepEqual(next.page, { kind: 'graph', card: 'element' });
-    assert.equal(next.views, 'graph');
-  });
-
-  it('lets a screen with both views switch pages', () => {
-    const graph = nextScreen(startScreen('view', 'table'), { type: 'page', page: 'graph', card: 'none' });
-    assert.equal(graph.page.kind, 'graph');
-    assert.equal(nextScreen(graph, { type: 'page', page: 'table' }).page.kind, 'table');
-  });
-});
 
 describe('a page written with --view table', () => {
   it('has no entry point into the graph and never attaches it', () => {

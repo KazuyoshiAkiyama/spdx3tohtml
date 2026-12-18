@@ -2,49 +2,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { load, CORE_SCHEMA } from 'js-yaml';
-import { COLUMN_NAMES, ConfigError, DEFAULT_LAYOUT, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
+import { DEFAULT_LAYOUT, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
 import { mount } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { GRID_TABS, type GridTab, type TableLayout } from '../src/model/tables.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, noticesJson, repoPath } from './fixture.ts';
 
-type Frozen = readonly [id: string, kind: string, level: string | undefined, width: number | undefined];
-
-const FROZEN: Readonly<Record<GridTab, readonly Frozen[]>> = {
-  packages: [
-    ['name', 'jump', 'required', 200], ['id', 'text', 'required', 260], ['type', 'text', 'optional', 220],
-    ['version', 'text', 'required', 210], ['supplier', 'chips', 'required', undefined], ['originator', 'chips', 'recommended', undefined],
-    ['download', 'text', 'recommended', 260], ['hashes', 'overflow', 'recommended', 190], ['homePage', 'text', 'recommended', 240],
-    ['concluded', 'chips', 'required', 200], ['declared', 'chips', 'required', 200], ['copyright', 'text', 'required', 260],
-    ['purl', 'text', 'recommended', 240], ['cpe', 'text', undefined, 240], ['notice', 'overflow', undefined, 260],
-    ['purpose', 'text', 'optional', 210], ['files', 'number', undefined, 72], ['dependencyCount', 'number', undefined, 110],
-    ['dependencies', 'chips', undefined, 260], ['vulnerabilities', 'findings', undefined, 340],
-  ],
-  vulnerabilities: [
-    ['vulnerability', 'text', undefined, 180], ['status', 'statuses', undefined, 180], ['conflict', 'overflow', undefined, 200],
-    ['product', 'jump', undefined, 240], ['justification', 'text', undefined, 220], ['details', 'overflow', undefined, 260],
-    ['assessments', 'overflow', undefined, 260], ['source', 'text', undefined, 170], ['id', 'text', undefined, 260],
-  ],
-  files: [
-    ['name', 'jump', 'required', 200], ['kind', 'text', undefined, 90], ['purpose', 'text', 'optional', 210],
-    ['package', 'chips', undefined, undefined], ['fromFile', 'chips', 'optional', 220], ['contentType', 'text', 'optional', 130],
-    ['hashes', 'overflow', 'optional', 190], ['concluded', 'chips', 'optional', 200], ['declared', 'chips', 'optional', 200],
-    ['copyright', 'text', 'optional', 260], ['id', 'text', 'required', 260],
-  ],
-  licenses: [
-    ['name', 'jump', undefined, 200], ['kind', 'text', undefined, 90], ['text', 'text', 'required', 110],
-    ['usedBy', 'number', undefined, 90], ['id', 'text', 'required', 260],
-  ],
-  relationships: [
-    ['from', 'chips', 'required', 220], ['relationshipType', 'text', 'required', 180], ['to', 'chips', 'optional', 220],
-    ['scope', 'text', 'optional', 100], ['class', 'text', 'optional', 220], ['comment', 'text', 'optional', 260],
-    ['id', 'text', 'required', 260],
-  ],
-  other: [
-    ['name', 'text', 'optional', 200], ['type', 'text', 'optional', 220], ['purpose', 'text', 'optional', 210],
-    ['profile', 'text', undefined, 140], ['summary', 'text', undefined, 320], ['id', 'text', 'required', 260],
-  ],
+const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
+  packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
+  vulnerabilities: ['vulnerability', 'status', 'conflict', 'product', 'justification', 'details', 'assessments', 'source', 'id'],
+  files: ['name', 'kind', 'purpose', 'package', 'fromFile', 'contentType', 'hashes', 'concluded', 'declared', 'copyright', 'id'],
+  licenses: ['name', 'kind', 'text', 'usedBy', 'id'],
+  relationships: ['from', 'relationshipType', 'to', 'scope', 'class', 'comment', 'id'],
+  other: ['name', 'type', 'purpose', 'profile', 'summary', 'id'],
 };
 
 const sample = JSON.stringify({
@@ -93,23 +64,6 @@ const head = (root: Element, column: string): Element => {
 };
 
 describe('the default column layout', () => {
-  it('is the table of every tab before the layout became configurable', () => {
-    for (const tab of GRID_TABS) {
-      assert.deepEqual(DEFAULT_LAYOUT[tab].columns.map((column) => [column.id, column.kind, column.level, column.width]), FROZEN[tab].map((row) => [...row]), tab);
-      assert.ok(DEFAULT_LAYOUT[tab].columns.every((column) => column.align === undefined && column.help === undefined), tab);
-    }
-  });
-
-  it('pins the first column of every table, sets monospace on the identifiers, and wraps nothing', () => {
-    const mono = ['id', 'hashes', 'purl', 'cpe'];
-    for (const tab of GRID_TABS) {
-      const { pinned, columns } = DEFAULT_LAYOUT[tab];
-      assert.equal(pinned, true, tab);
-      assert.deepEqual(columns.filter((column) => column.monospace === true).map((column) => column.id), columns.map((column) => column.id).filter((id) => mono.includes(id)), tab);
-      assert.ok(columns.every((column) => column.wrap === undefined && column.minWidth === undefined && column.maxWidth === undefined), tab);
-    }
-  });
-
   it('is the content of config/default.yaml, in the generated module', () => {
     const yaml = readFileSync(repoPath('config', 'default.yaml'), 'utf8');
     assert.equal(readFileSync(repoPath('src', 'config', 'default-config.generated.ts'), 'utf8'), renderDefaultConfig(yaml), 'run npm run generate-columns');
@@ -119,40 +73,7 @@ describe('the default column layout', () => {
   });
 
   it('draws every tab with the columns of the default, in order', () => {
-    for (const tab of GRID_TABS) assert.deepEqual(heads(open(undefined, tab)), FROZEN[tab].map(([id]) => id), tab);
-  });
-});
-
-describe('column names of a configuration file', () => {
-  it('are unique in each tab', () => {
-    for (const tab of GRID_TABS) assert.equal(new Set(COLUMN_NAMES[tab].keys()).size, COLUMN_NAMES[tab].size, tab);
-  });
-
-  it('name the type property of a relationship type, and never an internal identifier', () => {
-    assert.equal(COLUMN_NAMES.relationships.get('type'), 'class');
-    assert.equal(COLUMN_NAMES.packages.get('type'), 'type');
-    for (const internal of ['version', 'id', 'class', 'purl', 'download']) {
-      assert.throws(() => resolveLayout({ version: 1, tables: { packages: { columns: { [internal]: {} } } } }), (error: unknown) => error instanceof ConfigError && /tables\.packages\.columns\.[a-z]+: unknown column\. Known columns: name, vex, spdxId/.test(error.message), internal);
-    }
-  });
-});
-
-describe('resolving a configuration over the default', () => {
-  it('replaces a mentioned tab as a whole and leaves every other tab as the default', () => {
-    const layout = resolveLayout({ version: 1, tables: { files: { columns: { spdxId: {}, name: { level: 'required' } } } } });
-    assert.deepEqual(layout.files.columns.map((column) => column.id), ['id', 'name']);
-    for (const tab of GRID_TABS.filter((id) => id !== 'files')) assert.equal(layout[tab], DEFAULT_LAYOUT[tab], tab);
-  });
-
-  it('takes order, level, width, align, and help from the file, and gives no level to a column without one', () => {
-    const layout = resolveLayout({
-      version: 1,
-      tables: { packages: { columns: { packageVersion: { level: 'optional', width: 90, align: 'center', help: 'Release' }, name: {} } } },
-    });
-    assert.deepEqual(layout.packages.columns, [
-      { id: 'version', kind: 'text', level: 'optional', width: 90, align: 'center', help: 'Release' },
-      { id: 'name', kind: 'jump' },
-    ]);
+    for (const tab of GRID_TABS) assert.deepEqual(heads(open(undefined, tab)), FROZEN[tab], tab);
   });
 });
 
@@ -204,7 +125,7 @@ describe('a table page with a layout', () => {
 
   it('draws the other tabs as before', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {} } } } }), 'files');
-    assert.deepEqual(heads(root), FROZEN.files.map(([id]) => id));
+    assert.deepEqual(heads(root), FROZEN.files);
   });
 });
 

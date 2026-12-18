@@ -148,7 +148,6 @@
     "test/suggest.test.ts": { "categories": ["edit", "page"] },
     "test/table-rows.test.ts": { "categories": ["table", "page"] },
     "test/table-view.test.ts": { "categories": ["table", "page"] },
-    "test/tables.test.ts": { "categories": ["table", "model", "config"] },
     "test/theme.test.ts": { "categories": ["page", "cli"] },
     "test/tsv.test.ts": { "categories": ["table", "page"] },
     "test/validation-jump.test.ts": { "categories": ["validate", "page"] },

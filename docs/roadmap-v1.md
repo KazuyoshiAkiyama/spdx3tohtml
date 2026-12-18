@@ -80,7 +80,7 @@ This release is complete. A page can show the columns that a job needs, and a re
 - A drag selects a rectangle of cells. A press on a cell of the `…` column selects a row, and **Select column** in the menu of a heading selects a column.
 - Ctrl+C copies the range as tab-separated text, without the headings and without the hidden columns. The copy holds the full value of a cell that shows only a part of it.
 
-**Checks.** `test/tsv.test.ts` and `test/tables.test.ts` cover the text of a copy. The browser smoke selects, copies, and pastes ranges in Chromium.
+**Checks.** `test/tsv.test.ts` covers the text of a copy, and `test/clipboard.test.ts` the full value of a cell that shows only a part of it. The browser smoke selects, copies, and pastes ranges in Chromium.
 
 **Limits.** A drag on a touch screen selects nothing. Cmd+C on macOS, Firefox, Safari, and a paste into Excel are not tested.
 

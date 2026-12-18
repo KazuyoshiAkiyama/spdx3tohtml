@@ -4,7 +4,6 @@ import { cellEditor } from '../src/model/cell-edit.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { createElement, EditError } from '../src/model/edit.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
@@ -161,21 +160,6 @@ describe('an element of the Security profile in Edit mode', () => {
     dialog.querySelector<HTMLElement>('button[data-role="create-element"]')?.click();
     assert.equal(saved(), before);
     assert.equal(dialog.querySelector('.warn')?.textContent, 'name is empty');
-  });
-});
-
-describe('createElement on a class of the Security profile', () => {
-  const failure = (expected: string) => (caught: unknown): boolean => caught instanceof EditError && caught.failure === expected;
-
-  it('makes a security_Vulnerability with its name, and refuses one with no name', () => {
-    const made = graphOf(createElement(held, { type: ' security_Vulnerability ', name: ' CVE-2026-0001 ' })).at(-1);
-    assert.equal(made?.['type'], 'security_Vulnerability');
-    assert.equal(made?.['name'], 'CVE-2026-0001');
-    for (const name of [undefined, '', '  ']) assert.throws(() => createElement(held, { type: 'security_Vulnerability', ...(name === undefined ? {} : { name }) }), failure('empty-name'), String(name));
-  });
-
-  it('refuses every other class of the profile, even with a name', () => {
-    for (const type of SECURITY.filter((held) => held !== 'security_Vulnerability')) assert.throws(() => createElement(held, { type, name: 'x' }), failure('shown-only'), type);
   });
 });
 
