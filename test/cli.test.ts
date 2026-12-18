@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
@@ -154,13 +155,30 @@ describe('run', () => {
       const ok = await fetch(url);
       assert.equal(ok.status, 200);
       assert.equal(ok.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY);
-      assert.match(embeddedJson(await ok.text()), /urn:p/);
+      const body = await ok.text();
+      assert.equal(body, await readFile(join(cwd, 'doc.html'), 'utf8'));
+      assert.match(embeddedJson(body), /urn:p/);
       const missing = await fetch(new URL('/missing', url));
       assert.equal(missing.status, 404);
     } finally {
       controller.abort();
     }
     assert.equal(await pending, 0);
+  });
+
+  it('keeps the written page and reports a serve failure when it cannot read the page back to serve it', async (t) => {
+    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-serve-'));
+    const input = join(cwd, 'doc.json');
+    await writeFile(input, JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] }));
+    const promises = createRequire(import.meta.url)('node:fs/promises') as { readFile: typeof readFile };
+    const real = promises.readFile;
+    promises.readFile = (() => Promise.reject(Object.assign(new RangeError('File size (2147483648) is greater than 2 GiB'), { code: 'ERR_FS_FILE_TOO_LARGE' }))) as typeof readFile;
+    syncBuiltinESMExports();
+    t.after(() => { promises.readFile = real; syncBuiltinESMExports(); });
+    const io = streams();
+    const code = await run([input, '--serve', '-p', '0'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false, signal: AbortSignal.abort() }, assets);
+    assert.deepEqual([code, io.out(), io.err()], [3, '', 'Serving failed\n']);
+    assert.match(embeddedJson(await real(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
   });
 });
 
