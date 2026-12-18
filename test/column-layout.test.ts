@@ -7,7 +7,7 @@ import { mount } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { GRID_TABS, type GridTab, type TableLayout } from '../src/model/tables.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
-import { noticesJson, repoPath } from './fixture.ts';
+import { compressionsSettled, noticesJson, repoPath } from './fixture.ts';
 
 type Frozen = readonly [id: string, kind: string, level: string | undefined, width: number | undefined];
 
@@ -213,7 +213,7 @@ describe('Save as from a page with a column configuration', () => {
     const picks: string[] = [];
     const root = open(undefined, 'packages', columns, picks);
     root.querySelector<HTMLElement>('header button[data-role="save-as"]')?.click();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await compressionsSettled();
     assert.equal(picks.length, 1);
     return picks[0] ?? '';
   };
