@@ -20,6 +20,7 @@ const STAMPED = /spdx3tohtml(?:CreationInfo|-agent|-tool)/;
 const EDITED = /\.edited(?:-\d+)?$/;
 const LISTS = ['element', 'rootElement', 'from', 'to'];
 const GROWING = ['import', 'profileConformance'];
+const RENAMED_ON_SAVE = ['SpdxDocument', 'software_Sbom'];
 const REFERENCES = new Set(REFERENCE_KEYS);
 
 function walk(value: Json, visit: (key: string, item: Json) => void): void {
@@ -63,7 +64,7 @@ function conformanceLines(doc: SpdxDocument, norm: (id: string) => string): Map<
 
 interface Check {
   base: SpdxDocument;
-  expected: SpdxDocument;
+  intended: SpdxDocument;
   after: SpdxDocument;
   touched: ReadonlySet<string>;
   by: 'edit' | 'delete' | 'save';
@@ -78,23 +79,24 @@ function canonical(value: Json, norm: (id: string) => string, key = ''): string 
   return `{${Object.entries(value).map(([name, item]) => `${JSON.stringify(name)}:${canonical(item, norm, name)}`).sort().join()}}`;
 }
 
-export function problems({ base, expected, after, touched, by }: Check): string[] {
+export function problems({ base, intended, after, touched, by }: Check): string[] {
   const out = validateDocument(after).map((issue) => `invalid: ${issue.instancePath} ${issue.message}`);
   const allowed = unresolved(base);
   for (const ref of unresolved(after)) if (!allowed.has(ref)) out.push(`unresolved reference: ${ref}`);
 
-  const renamable = new Set(graphOf(expected).flatMap((obj) => (['SpdxDocument', 'software_Sbom'].some((cls) => isKindOf(primaryType(obj), cls)) ? [elementId(obj) ?? ''] : [])));
+  const renamable = new Set(graphOf(intended).flatMap((obj) => (RENAMED_ON_SAVE.some((cls) => isKindOf(primaryType(obj), cls)) ? [elementId(obj) ?? ''] : [])));
   const norm = by !== 'save' ? same : (id: string): string => {
     const stem = id.replace(EDITED, '');
     return stem !== id && renamable.has(stem) ? stem : id;
   };
-  const was = byIdentifier(expected, same);
+  const was = byIdentifier(intended, same);
   const now = byIdentifier(after, norm);
 
   for (const id of now.keys()) if (!was.has(id) && !(by === 'save' ? STAMPED.test(id) : touched.has(id))) out.push(`appeared: ${id}`);
 
   const vanished = [...was.keys()].filter((id) => !now.has(id));
-  const lost = new Set(by === 'delete' ? [...touched].filter((id) => !was.has(id)) : []);
+  const lostWithTheDeleted = by === 'delete' ? [...touched].filter((id) => !was.has(id)) : [];
+  const lost = new Set(lostWithTheDeleted);
   const dependent = (obj: JsonObject): boolean =>
     [obj['from'], obj['to']].some((end) => refIds(end).length > 0 && refIds(end).every((id) => lost.has(id))) ||
     Object.entries(obj).some(([key, value]) => !LISTS.includes(key) && strings(value).some((text) => lost.has(text)));
@@ -141,14 +143,15 @@ export function problems({ base, expected, after, touched, by }: Check): string[
   const onlyDocuments = (obj: JsonObject): boolean => refIds(obj['element']).every((member) => isKindOf(primaryType(now.get(norm(member))?.[0] ?? {}), 'SpdxDocument'));
   const hadNoRoot = (id: string): boolean => (was.get(id) ?? []).every((obj) => refIds(obj['rootElement']).length === 0);
   const hasNoCandidate = (id: string): boolean => (now.get(id) ?? []).every(onlyDocuments);
-  const lines = conformanceLines(expected, same);
+  const rootNotAskedFor = (line: string, id: string): boolean => line.endsWith(' rootElement') && (hadNoRoot(id) || hasNoCandidate(id));
+  const lines = conformanceLines(intended, same);
   for (const [line, id] of conformanceLines(after, norm)) {
-    if (!lines.has(line) && !touched.has(id) && !(line.endsWith(' rootElement') && (hadNoRoot(id) || hasNoCandidate(id)))) out.push(`model conformance: ${line}`);
+    if (!lines.has(line) && !touched.has(id) && !rootNotAskedFor(line, id)) out.push(`model conformance: ${line}`);
   }
   return out.slice(0, 10);
 }
 
-export function expectedOf(doc: SpdxDocument, { set, removed }: Pick<Applied, 'set' | 'removed'>): SpdxDocument {
+export function intendedOf(doc: SpdxDocument, { set, removed }: Pick<Applied, 'set' | 'removed'>): SpdxDocument {
   return withGraph(doc, graphOf(doc).flatMap((obj, at) => {
     if (at === removed) return [];
     if (at !== set?.at) return [obj];
@@ -170,12 +173,12 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
     const { document, touched, set } = edit.applied;
     names.push(edit.name);
     log.push(`${step + 1}. ${edit.name} ${touched.join(' ')}${set ? ` ${set.key} = ${JSON.stringify(set.value)}` : ''}`);
-    found.push(...problems({ base, expected: expectedOf(doc, edit.applied), after: document, touched: new Set(touched), by: edit.name === 'delete' ? 'delete' : 'edit' }));
+    found.push(...problems({ base, intended: intendedOf(doc, edit.applied), after: document, touched: new Set(touched), by: edit.name === 'delete' ? 'delete' : 'edit' }));
     doc = document;
   }
   const stamp = stampEdited(base, doc, { now: SAVED_AT, version: '1.0.0' });
   const text = serializeDocument(stamp?.document ?? doc);
-  if (found.length === 0) found.push(...problems({ base, expected: doc, after: parseDocument(text), touched: new Set(), by: 'save' }).map((line) => `after save: ${line}`));
+  if (found.length === 0) found.push(...problems({ base, intended: doc, after: parseDocument(text), touched: new Set(), by: 'save' }).map((line) => `after save: ${line}`));
   return { log, names, text, found };
 }
 

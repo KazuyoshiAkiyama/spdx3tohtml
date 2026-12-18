@@ -6,7 +6,7 @@ import { stampEdited } from '../src/model/stamp.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { fixture } from './fixture.ts';
 import { EDITS } from './random-edits.ts';
-import { editProperty, expectedOf, FIRST, problems, runCase, SAVED_AT } from './support/edit-property.ts';
+import { editProperty, FIRST, intendedOf, problems, runCase, SAVED_AT } from './support/edit-property.ts';
 
 editProperty([1, 2], 'test/edit-property.test.ts');
 
@@ -32,23 +32,23 @@ it('edit property control: removing a referenced element is an unresolved refere
   const index = graphOf(base).findIndex((obj) => elementId(obj) === relationship?.['from']);
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
   const after = removeElement(base, index);
-  assert.ok(problems({ base, expected: expectedOf(base, { removed: index }), after, touched: new Set([id]), by: 'delete' }).some((line) => line.startsWith('unresolved reference')));
+  assert.ok(problems({ base, intended: intendedOf(base, { removed: index }), after, touched: new Set([id]), by: 'delete' }).some((line) => line.startsWith('unresolved reference')));
 });
 
 it('edit property control: a value that the edit did not write is a change', () => {
   const { base, index } = control();
   const after = setProperty(base, index, 'name', 'Renamed');
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
-  const expected = expectedOf(base, { set: { at: index, key: 'name', value: 'Renamed' } });
-  assert.deepEqual(problems({ base, expected, after, touched: new Set([id]), by: 'edit' }), []);
-  assert.deepEqual(problems({ base, expected: base, after, touched: new Set([id]), by: 'edit' }), [`changed: ${id}`]);
+  const intended = intendedOf(base, { set: { at: index, key: 'name', value: 'Renamed' } });
+  assert.deepEqual(problems({ base, intended, after, touched: new Set([id]), by: 'edit' }), []);
+  assert.deepEqual(problems({ base, intended: base, after, touched: new Set([id]), by: 'edit' }), [`changed: ${id}`]);
 });
 
 it('edit property control: a value of the wrong type is a validation issue', () => {
   const { base, index } = control();
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
   const after = setProperty(base, index, 'name', 42);
-  assert.ok(problems({ base, expected: base, after, touched: new Set([id]), by: 'edit' }).some((line) => line.startsWith('invalid')));
+  assert.ok(problems({ base, intended: base, after, touched: new Set([id]), by: 'edit' }).some((line) => line.startsWith('invalid')));
 });
 
 it('edit property: an element created in a document without a CreationInfo is valid', { todo: 'createElement finds no CreationInfo to name, and the schema requires one' }, () => {
