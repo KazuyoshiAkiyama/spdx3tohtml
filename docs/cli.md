@@ -250,7 +250,7 @@ When the output path is a folder, the command ends with exit code 3 and `Cannot 
 
 A named pipe or a process substitution as the input file, such as `<(zcat big.json.gz)`, has no size. The command reads it like standard input.
 
-`rehash` and the older document of `--diff` are read whole. They can be up to 536,870,888 bytes, which is the most that decodes to one string, from a file and from standard input. A larger one ends with exit code 2 and no output. The error names the command or option, the size, and the limit. `--serve` and the input of `--diff` are converted like any other input.
+`rehash` and the older document of `--diff` are read whole. They can be up to 536,870,888 bytes, which is the most that decodes to one string, from a file and from standard input. A larger one ends with exit code 2 and no output. The error names the command or option, the size, and the limit. `--serve` and the input of `--diff` are converted like any other input. `--serve` holds the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
 
 A whole read needs memory of about 10 times the input. For 452 MB of AGL input, `rehash` took 9.2 s and 4,667 MiB. When the heap limit of Node.js is lower than that, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
 

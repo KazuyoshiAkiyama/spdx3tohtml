@@ -143,7 +143,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
       vex: extras.vex,
       sink: output.sink,
     });
-    if (parsed.serve) html = await readFile(output.temporary);
+    if (parsed.serve) html = await readFile(output.temporary).catch(() => null);
     await output.commit();
   } catch (error) {
     await output.abort();
@@ -152,7 +152,8 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   warnInput(io, read.facts, 'the page', '');
   warnUnmatched(io, read.unmatched);
 
-  if (html === null) return 0;
+  if (!parsed.serve) return 0;
+  if (html === null) return fail(io, 3, 'Serving failed');
   try {
     const server = await startServer(html, parsed.port);
     io.stdout.write(`${server.url}\n`);
