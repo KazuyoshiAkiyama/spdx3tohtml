@@ -51,7 +51,7 @@ Handles: `[data-role="graph-copy"]`, `[data-role="graph-paste"]`, `dialog[data-r
 - **Drag a node.** In Edit, take `nodeAt(index)` of a node that no other node is near, press there, move the mouse by (70, 45) in steps, and release: `nodeAt(index)` is 70 and 45 pixels further, `nodePlaces()` has the node at another place and every other node at its place, and the selection and `window.scrollY` are as before. Press and release without a move: the node is selected. Choose another layout in Menu, or filter by a legend type and clear it: the node is at the dropped place. Tick **Box select** and press 12 pixels from a small node, outside it: a box is drawn and no node moves. Drag a node out of the stage and click another node: no other node moves on the screen. Click `[data-role="zoom-fit"]`: the dropped node is in the stage. Choose View and drag: no place changes and the graph pans. A finger does the same through `Input.dispatchTouchEvent`; `browser-smoke.mjs` runs both in its `graphDrag` step.
 - **Legend filter.** Click a `[data-role="legend-type"]`. The node count falls to the matches and their neighbors. Click it again: the count is back.
 
-`test/graph.test.ts`, `test/depth.test.ts`, `test/labels.test.ts`, and `test/view.test.ts` cover the elements passed to the renderer, the depth rules, and the label choice in Node, with a stand-in for the renderer.
+`test/graph.test.ts`, `test/depth.test.ts`, `test/labels.test.ts`, `test/review-view.test.ts`, and `test/view.test.ts` cover the elements passed to the renderer, the depth rules, and the label choice in Node, with a stand-in for the renderer.
 
 ## Gotchas
 

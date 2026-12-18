@@ -60,6 +60,7 @@
     { "match": "test/support/corpus-documents.ts", "categories": ["corpus"] },
     { "match": "test/support/edit-property.ts", "categories": ["corpus"] },
     { "match": "test/support/large-graph.ts", "categories": ["graph", "save-and-shell"] },
+    { "match": "test/support/graph-page.ts", "categories": ["page"] },
     { "match": "test/support/**", "categories": ["save-and-shell"] },
     { "match": "scripts/fetch-samples.mjs", "categories": ["corpus"] },
     { "match": "scripts/browser/**", "categories": ["page", "release"] },

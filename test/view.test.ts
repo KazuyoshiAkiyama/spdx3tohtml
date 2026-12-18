@@ -7,9 +7,10 @@ import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, repoPath, noticesJson } from './fixture.ts';
+import { domEvent, freshPage, NEUTRAL, page } from './support/graph-page.ts';
 
 describe('mount', () => {
-  it('lists the package, filters rows, and keeps extension keys after a rename', () => {
+  it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
     const { document, root } = freshPage();
     const source = parseDocument(fixture('agl-base-files.spdx.json'));
     const seen: GraphElements[] = [];
@@ -43,20 +44,29 @@ describe('mount', () => {
     assert.equal(radial.value, 'concentric');
     assert.equal(radial.textContent, 'Radial');
     const initial = seen.at(-1);
-    assert.equal(initial?.edges.filter((edge) => edge.data.label === 'contains').length, 12);
-    assert.equal(initial?.nodes.some((node) => node.data.order === 0), true);
+    const idOf = (label: string): string | undefined => initial?.nodes.find((node) => node.data.label === label)?.data.id;
+    assert.equal(initial?.nodes.length, 18);
+    assert.equal(initial?.nodes.filter((node) => /Relationship$/.test(node.data.type ?? '')).length, 0);
+    assert.deepEqual(initial?.edges.map((edge) => edge.data.label).sort(), [...Array(12).fill('contains'), 'creationInfo', 'rootElement']);
+    const spdxDocument = initial?.nodes.find((node) => node.data.type === 'SpdxDocument')?.data;
+    assert.deepEqual([spdxDocument?.order, spdxDocument?.color], [0, '#5c3d8f']);
+    const info = initial?.edges.find((edge) => edge.data.label === 'creationInfo')?.data;
+    assert.deepEqual([info?.source, info?.target, info?.kind], [spdxDocument?.id, idOf('_:CreationInfo1'), 'provenance']);
+    assert.equal(initial?.nodes.find((node) => node.data.label === '_:CreationInfo1')?.data.color, '#4d5560');
+    (root.querySelector('button[data-role="view-graph"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
+    assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === idOf('base-files')));
+    (root.querySelector('button[data-role="view-human"]') as HTMLButtonElement).dispatchEvent(domEvent(document, 'click'));
 
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
-    search.value = 'fstab';
+    search.value = 'FSTAB';
     search.dispatchEvent(domEvent(document, 'input'));
     openTab(root, document, 'files');
     const rows = [...root.querySelectorAll('tbody tr')];
     assert.equal(rows.length, 1);
     assert.match(rows[0]?.textContent ?? '', /etc\/fstab/);
     const focused = seen.at(-1);
-    assert.equal(focused?.nodes.length, 2);
-    assert.equal(focused?.edges.filter((edge) => edge.data.label === 'contains').length, 1);
-    assert.equal(focused?.edges.filter((edge) => edge.data.label === 'creationInfo').length, 0);
+    assert.deepEqual(focused?.nodes.map((node) => node.data.label), ['base-files', 'etc/fstab']);
+    assert.deepEqual(focused?.edges.map((edge) => `${edge.data.label} ${edge.data.source}>${edge.data.target}`), [`contains ${idOf('base-files')}>${idOf('etc/fstab')}`]);
 
     rows[0]?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     editMode(root, document);
@@ -687,48 +697,6 @@ describe('graph controls', () => {
 });
 
 describe('navigation', () => {
-  function page(source: string = fixture('agl-base-files.spdx.json')) {
-    const { document, root } = freshPage();
-    const seen: GraphElements[] = [];
-    const views: unknown[] = [];
-    let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
-    mount({
-      root,
-      document: parseDocument(source),
-      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
-      page: 'graph',
-      searchDelay: 0,
-      confirm: () => false,
-      attachGraph: (_container, elements, _layout, select) => {
-        seen.push(elements);
-        onSelect = select;
-        return {
-          update(next) {
-            seen.push(next);
-          },
-          show() {},
-          setBoxSelect() {},
-          view: () => ({ x: 0.2, y: 0.7, ratio: 0.5 }),
-          setView(view) {
-            views.push(view);
-          },
-          destroy() {},
-        };
-      },
-    });
-    const click = (selector: string): void => {
-      const target = root.querySelector(selector);
-      assert.ok(target, selector);
-      target.dispatchEvent(domEvent(document, 'click'));
-    };
-    const nodeOf = (label: string): number => {
-      const found = seen.at(-1)?.nodes.find((node) => node.data.label === label);
-      assert.ok(found, label);
-      return found.data.index;
-    };
-    return { document, root, seen, views, click, nodeOf, select: (index: number) => onSelect(index, 'node') };
-  }
-
   it('puts Menu first and keeps the primary controls out of it', () => {
     const { root } = page();
     const header = root.querySelector('header');
@@ -822,7 +790,7 @@ describe('navigation', () => {
     assert.equal(shell.getAttribute('data-side'), 'on');
   });
 
-  it('lists the drawn element types with a shape and a count, and filters by a clicked type', () => {
+  it('lists the drawn element types with a shape and a count, and filters the graph and the table by a clicked type, keeping the package that holds the chosen files', () => {
     const { root, seen, click } = page();
     const rows = [...root.querySelectorAll('[data-role="legend-type"]')];
     const facts = rows.map((row) => [row.getAttribute('data-node-type'), row.getAttribute('data-shape'), row.querySelector('.legend-count')?.textContent]);
@@ -835,6 +803,16 @@ describe('navigation', () => {
     const filtered = seen.at(-1)?.nodes.length ?? 0;
     click('[data-role="legend-type"][data-node-type="software_Package"]');
     assert.ok((seen.at(-1)?.nodes.length ?? 0) > filtered);
+    click('[data-role="legend-type"][data-node-type="software_File"]');
+    const labels = seen.at(-1)?.nodes.map((node) => node.data.label) ?? [];
+    assert.ok(labels.includes('base-files') && labels.includes('etc/fstab'), labels.join());
+    click('button[data-role="tab"][data-tab="files"]');
+    click('thead button[data-column="name"]');
+    const files = [...root.querySelectorAll('tbody tr')];
+    assert.equal(files.length, 12);
+    assert.match(files[0]?.textContent ?? '', /etc\/fstab/);
+    click('button[data-role="tab"][data-tab="packages"]');
+    assert.equal(root.querySelectorAll('tbody tr').length, 0);
   });
 
   it('names the filter that matches nothing and clears it', () => {
@@ -881,8 +859,6 @@ describe('navigation', () => {
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
   });
 
-  const NEUTRAL = '#607089';
-
   function legendColors(root: ParentNode): Map<string, string> {
     const colors = new Map([...root.querySelectorAll('[data-role="legend"] li[data-type]')].map((item) => [item.getAttribute('data-type') ?? '', item.getAttribute('data-color') ?? '']));
     const byColor = new Map<string, string[]>();
@@ -925,8 +901,8 @@ describe('navigation', () => {
     for (const node of nodes) assert.ok(node.data.color !== undefined && node.data.color !== NEUTRAL, node.data.type);
     const colorOf = (type: string): string | undefined => nodes.find((node) => node.data.type === type)?.data.color;
     assert.deepEqual(
-      ['software_Package', 'security_Vulnerability', 'simplelicensing_LicenseExpression', 'Person', 'SpdxDocument', 'ai_AIPackage', 'dataset_DatasetPackage', 'build_Build', 'Bom', 'extension_CdxPropertiesExtension'].map(colorOf),
-      ['#2f6f4e', '#8f2d2d', '#8a6a12', '#1f4b99', '#5c3d8f', '#7c3a6b', '#0f6f8a', '#b45309', '#4d5560', '#3f4a3c'],
+      ['software_Package', 'software_Sbom', 'security_Vulnerability', 'simplelicensing_LicenseExpression', 'Person', 'SpdxDocument', 'ai_AIPackage', 'dataset_DatasetPackage', 'build_Build', 'Bom', 'extension_CdxPropertiesExtension'].map(colorOf),
+      ['#2f6f4e', '#2f6f4e', '#8f2d2d', '#8a6a12', '#1f4b99', '#5c3d8f', '#7c3a6b', '#0f6f8a', '#b45309', '#4d5560', '#3f4a3c'],
     );
     const both = nodes.find((node) => node.data.label === 'both')?.data;
     assert.deepEqual([both?.type, both?.shape], ['ai_AIPackage', 'round-rectangle']);
@@ -992,16 +968,6 @@ describe('module boundary', () => {
   });
 });
 
-function freshPage(): { document: Document; root: HTMLElement } {
-  const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  root.id = 'app';
-  document.body.append(root);
-  return { document, root };
-}
-
 function openTab(root: ParentNode, document: Document, tab: string): void {
   const button = root.querySelector(`button[data-role="tab"][data-tab="${tab}"]`);
   if (!button) throw new Error(`The ${tab} tab is missing`);
@@ -1012,12 +978,6 @@ function editMode(root: ParentNode, document: Document): void {
   const button = root.querySelector('button[data-role="mode-edit"]');
   if (!(button instanceof HTMLButtonElement)) throw new Error('Edit mode is missing');
   button.dispatchEvent(domEvent(document, 'click'));
-}
-
-function domEvent(document: Document, type: string, init?: EventInit): Event {
-  const view = document.defaultView;
-  if (!view) throw new Error('The document has no window');
-  return new view.Event(type, init);
 }
 
 function keyEvent(document: Document, key: string): Event {

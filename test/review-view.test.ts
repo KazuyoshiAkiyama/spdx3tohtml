@@ -3,7 +3,8 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { mount, type Mounted, type MountOptions } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { noticesJson } from './fixture.ts';
+import { fixture, noticesJson } from './fixture.ts';
+import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -499,5 +500,343 @@ describe('table keyboard access', () => {
     assert.equal(row.getAttribute('tabindex'), '0');
     row.dispatchEvent(keyEvent(page.document, 'Enter'));
     assert.equal(find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]').value, 'beta');
+  });
+});
+
+describe('graph elements and card', () => {
+  function cardOf(root: ParentNode): { head: string[]; core: string[]; creation: string[]; relations: string[]; rest: string[] } {
+    const popup = root.querySelector('[data-role="graph-popup"]');
+    assert.ok(popup);
+    const lines = (role: string): string[] => [...popup.querySelectorAll(`dl[data-role="${role}"] div`)].map((row) => {
+      const value = row.querySelector('dd') as HTMLElement;
+      return `${row.querySelector('dt')?.textContent}=${value.textContent}${value.title === value.textContent ? '' : ` [${value.title}]`}`;
+    });
+    return {
+      head: ['popup-title', 'popup-type'].map((role) => popup.querySelector(`[data-role="${role}"]`)?.textContent ?? ''),
+      core: lines('popup-core'),
+      creation: lines('popup-creation'),
+      relations: [...popup.querySelectorAll('[data-role="popup-relations"] li')].map((item) => item.textContent ?? ''),
+      rest: lines('popup-rest'),
+    };
+  }
+
+  function edgeLabels(elements: GraphElements | undefined): string[] {
+    return [...new Set((elements?.edges ?? []).map((edge) => edge.data.label))].sort();
+  }
+
+  function sides(elements: GraphElements | undefined): Record<string, string | undefined> {
+    return Object.fromEntries((elements?.nodes ?? []).map((node) => [node.data.label, node.data.side]));
+  }
+
+  it('draws each relationship of a package document as a node in the pure view, and a license outside the document as a terminal', () => {
+    const source = fixture('agl-base-files.spdx.json');
+    const graph = graphOf(parseDocument(source));
+    const relationship = graph.findIndex((obj) => obj['relationshipType'] === 'hasDeclaredLicense');
+    const license = (graph[relationship]?.['to'] as string[])[0];
+    const { seen, click } = graphPage(source);
+    assert.equal(seen.at(-1)?.nodes.some((node) => node.data.index === relationship), false);
+    click('button[data-role="view-graph"]');
+    const pure = seen.at(-1);
+    assert.equal(pure?.nodes.filter((node) => node.data.index >= 0).length, graph.length);
+    const relationships = graph.flatMap((obj, index) => typeof obj['relationshipType'] === 'string' ? [index] : []);
+    assert.equal(relationships.length, 4);
+    for (const index of relationships) assert.ok(pure?.nodes.some((node) => node.data.index === index), String(index));
+    assert.ok(pure?.nodes.some((node) => node.data.external === license));
+    assert.ok(pure?.edges.some((edge) => edge.data.target === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
+    assert.ok(pure?.edges.some((edge) => edge.data.source === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
+  });
+
+  it('shows the card of a package with the names of its supplier and license, a short checksum, each identifier, the keys of its profile, its relationships, and its summary and description last', () => {
+    const { root, select, nodeOf } = graphPage(fixture('minimum-elements.spdx.json'));
+    select(nodeOf('enriched-app'));
+    const card = cardOf(root);
+    assert.deepEqual(card.core.filter((line) => /^(suppliedBy|hasConcludedLicense|verifiedUsing|externalIdentifier|software_packageUrl|software_primaryPurpose)=/.test(line)), [
+      'suppliedBy=Example Supplier Inc. [Example Supplier Inc. (https://example.org/spdx/minimum-elements/agent/example-supplier)]',
+      'hasConcludedLicense=Apache-2.0 [https://example.org/spdx/minimum-elements/license/Apache-2.0]',
+      'verifiedUsing=sha256: dad6bcaca591… [sha256: dad6bcaca5911cff8d7c9b8c9c681635298dc1f89d6ca72fc711e5b780a54c17]',
+      'externalIdentifier=packageUrl: pkg:generic/enriched-app@1.2.3',
+      'externalIdentifier=cpe23: cpe:2.3:a:example:enriched-app:1.2.3:*:*:*:*:*:*:*',
+      'software_packageUrl=pkg:generic/enriched-app@1.2.3',
+      'software_primaryPurpose=application',
+    ]);
+    assert.deepEqual(card.relations, ['contains → 2', 'dependsOn → 1', 'hasConcludedLicense → 1', 'hasDeclaredLicense → 1']);
+    assert.deepEqual(card.rest.map((line) => line.split('=')[0]), ['summary', 'description']);
+  });
+
+  it('draws each element of the minimum elements in the shape of its tier, and its CreationInfo from the SpdxDocument only', () => {
+    const source = fixture('minimum-elements.spdx.json');
+    const { seen, click, nodeOf } = graphPage(source);
+    const overview = seen.at(-1);
+    assert.deepEqual(Object.fromEntries((overview?.nodes ?? []).map((node) => [node.data.label, node.data.shape])), {
+      'Minimum elements example': 'round-rectangle',
+      'enriched-app': 'round-rectangle',
+      'enriched-lib': 'round-rectangle',
+      'src/main.c': 'rectangle',
+      'src/util.c': 'rectangle',
+      'Apache-2.0': 'tag',
+      MIT: 'tag',
+      'Example Maintainer': 'ellipse',
+      'Example Supplier Inc.': 'ellipse',
+      'example-sbom-generator 1.0': 'ellipse',
+      'enriched-app SBOM': 'round-rectangle',
+      '_:CreationInfo0': 'diamond',
+    });
+    const size = (label: string): number => overview?.nodes.find((node) => node.data.label === label)?.data.size ?? 0;
+    assert.ok(size('enriched-app') > size('src/main.c'));
+    assert.ok(size('src/main.c') > size('_:CreationInfo0'));
+    assert.deepEqual(overview?.edges.filter((edge) => edge.data.label === 'creationInfo').map((edge) => edge.data.source), [`n${nodeOf('Minimum elements example')}`]);
+    const dependsOn = graphOf(parseDocument(source)).findIndex((obj) => obj['relationshipType'] === 'dependsOn');
+    click('button[data-role="view-graph"]');
+    assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${dependsOn}`));
+  });
+
+  it('drills from a package to its license in the graph and not to the license of its dependency', () => {
+    const { seen, select, nodeOf, click } = graphPage(fixture('minimum-elements.spdx.json'));
+    const app = nodeOf('enriched-app');
+    select(app);
+    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    const detail = seen.at(-1);
+    assert.deepEqual(sides(detail), {
+      'enriched-app': 'center',
+      'enriched-app SBOM': 'in',
+      'Apache-2.0': 'out',
+      'src/main.c': 'out',
+      'src/util.c': 'out',
+      'enriched-lib': 'out',
+      'Example Supplier Inc.': 'out',
+      'Example Maintainer': 'out',
+      'example-sbom-generator 1.0': 'out',
+      '_:CreationInfo0': 'out',
+    });
+    const license = detail?.nodes.find((node) => node.data.label === 'Apache-2.0')?.data;
+    assert.equal(license?.shape, 'tag');
+    assert.deepEqual(detail?.edges.filter((edge) => edge.data.source === `n${app}` && edge.data.target === license?.id).map((edge) => edge.data.label).sort(), ['hasConcludedLicense', 'hasDeclaredLicense']);
+    assert.equal(detail?.nodes.some((node) => node.data.label.includes('dad6bcaca591')), false);
+  });
+
+  it('shows on a card a license outside the document by its id, each target of a relationship, an incoming relationship, and a short checksum whole', () => {
+    const { root, select } = graphPage(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'CreationInfo', '@id': '_:c', created: '2020-01-01T00:00:00Z', createdBy: ['person'], specVersion: '3.0.1' },
+        { type: 'Person', name: 'Ada', spdxId: 'person' },
+        { type: 'Organization', name: 'Org', spdxId: 'org' },
+        { type: 'simplelicensing_LicenseExpression', name: 'Apache-2.0', spdxId: 'apache' },
+        {
+          type: 'software_Package',
+          name: 'app',
+          spdxId: 'app',
+          creationInfo: '_:c',
+          software_packageVersion: '1.2.3',
+          suppliedBy: 'org',
+          software_downloadLocation: 'https://example.test/app',
+          software_copyrightText: 'Copyright Ada',
+          verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: '0123456789abcdefEXTRA' }],
+          externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:test' }],
+          summary: 'hello',
+        },
+        { type: 'software_Package', name: 'lib', spdxId: 'lib' },
+        { type: 'Relationship', spdxId: 'r1', relationshipType: 'hasConcludedLicense', from: 'app', to: ['apache'] },
+        { type: 'Relationship', spdxId: 'r2', relationshipType: 'hasDeclaredLicense', from: 'app', to: ['http://external.example/mit', 'http://external.example/bsd'] },
+        { type: 'Relationship', spdxId: 'r3', relationshipType: 'dependsOn', from: 'lib', to: ['app'] },
+        { type: 'software_File', spdxId: 'f', verifiedUsing: [{ algorithm: 'sha1', hashValue: 'abc' }] },
+      ],
+    }));
+    select(4);
+    assert.deepEqual(cardOf(root), {
+      head: ['app', 'software_Package'],
+      core: [
+        'spdxId=app',
+        'software_packageVersion=1.2.3',
+        'suppliedBy=Org [Org (org)]',
+        'software_downloadLocation=https://example.test/app',
+        'hasConcludedLicense=Apache-2.0 [apache]',
+        'hasDeclaredLicense=http://external.example/mit',
+        'hasDeclaredLicense=http://external.example/bsd',
+        'software_copyrightText=Copyright Ada',
+        'verifiedUsing=sha256: 0123456789ab… [sha256: 0123456789abcdefEXTRA]',
+        'externalIdentifier=cpe23: cpe:test',
+      ],
+      creation: ['created=2020-01-01T00:00:00Z', 'createdBy=Ada [Ada (person)]'],
+      relations: ['hasConcludedLicense → 1', 'hasDeclaredLicense → 2', '← dependsOn 1'],
+      rest: ['summary=hello'],
+    });
+    select(9);
+    assert.deepEqual(cardOf(root).core, ['spdxId=f', 'verifiedUsing=sha1: abc']);
+  });
+
+  it('titles the card of an element without a name with its id, shortened past 28 characters', () => {
+    const ids = ['urn:spdx:0123456789abcdefghij-0123456789', `urn:${'a'.repeat(24)}`, `urn:${'a'.repeat(25)}`, 'urn:short'];
+    const { root, select } = graphPage(JSON.stringify({ '@context': 'c', '@graph': ids.map((spdxId) => ({ type: 'software_File', spdxId })) }));
+    const titles = ids.map((_, at) => {
+      select(at);
+      return root.querySelector('[data-role="popup-title"]')?.textContent;
+    });
+    assert.deepEqual(titles, ['urn:spdx:012…23456789', ids[1], `urn:aaaaaaaa…${'a'.repeat(8)}`, 'urn:short']);
+  });
+
+  it('shows the draft keys of SPDX 2 on a card when the SPDX 3 key is absent, and the SPDX 3 supplier when both are present', () => {
+    const { root, select } = graphPage(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'Organization', name: 'Org', spdxId: 'org' },
+        {
+          type: 'software_Package',
+          name: 'old',
+          spdxId: 'old',
+          versionInfo: '2.0',
+          supplier: 'org',
+          downloadLocation: 'https://example.test/old',
+          copyrightText: 'Copyright Old',
+          checksums: [{ type: 'Hash', algorithm: 'sha1', hashValue: 'abc' }],
+          externalIdentifiers: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:old' }],
+        },
+        { type: 'Organization', name: 'New', spdxId: 'new' },
+        { type: 'Organization', name: 'Draft', spdxId: 'draft' },
+        { type: 'software_Package', name: 'p', spdxId: 'p', suppliedBy: 'new', supplier: 'draft' },
+      ],
+    }));
+    select(1);
+    assert.deepEqual(cardOf(root), {
+      head: ['old', 'software_Package'],
+      core: [
+        'spdxId=old',
+        'versionInfo=2.0',
+        'supplier=Org [Org (org)]',
+        'downloadLocation=https://example.test/old',
+        'copyrightText=Copyright Old',
+        'checksums=sha1: abc',
+        'externalIdentifiers=cpe23: cpe:old',
+      ],
+      creation: [],
+      relations: [],
+      rest: [],
+    });
+    select(4);
+    assert.deepEqual(cardOf(root), { head: ['p', 'software_Package'], core: ['spdxId=p', 'suppliedBy=New [New (new)]'], creation: [], relations: [], rest: ['supplier=draft'] });
+  });
+
+  it('draws every contains edge of a contains cycle', () => {
+    const { seen } = graphPage(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'first', spdxId: 'first' },
+        { type: 'software_Package', name: 'second', spdxId: 'second' },
+        { type: 'software_File', name: 'child', spdxId: 'child' },
+        { type: 'software_Package', name: 'loop', spdxId: 'loop' },
+        { type: 'Relationship', relationshipType: 'contains', from: 'first', to: ['child'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'second', to: ['child'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'loop', to: ['first'] },
+        { type: 'Relationship', relationshipType: 'contains', from: 'first', to: ['loop'] },
+      ],
+    }));
+    const contains = seen.at(-1)?.edges.filter((edge) => edge.data.label === 'contains') ?? [];
+    assert.equal(contains.length, 4);
+    assert.ok(contains.every((edge) => edge.data.color === '#2a9d8f'));
+  });
+
+  it('drills from a file to its license, its container, its document and the agents of its CreationInfo, and not to its checksum', () => {
+    const { seen, select, nodeOf, click } = graphPage(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'Person', name: 'Ada', spdxId: 'ada' },
+        { type: 'Tool', name: 'scanner', spdxId: 'scanner' },
+        { type: 'CreationInfo', '@id': '_:info', createdBy: ['ada'], createdUsing: ['scanner'], specVersion: '3.0.1' },
+        { type: 'software_File', name: 'main.c', spdxId: 'file', creationInfo: '_:info', software_packageVersion: '1.0', checksum: { algorithm: 'sha256', checksumValue: 'abcd' } },
+        { type: 'simplelicensing_LicenseExpression', name: 'MIT', spdxId: 'mit' },
+        { type: 'software_Package', name: 'pkg', spdxId: 'pkg' },
+        { type: 'SpdxDocument', name: 'bom', spdxId: 'bom', rootElement: ['file'] },
+        { type: 'Relationship', spdxId: 'c1', relationshipType: 'contains', from: 'pkg', to: ['file'] },
+        { type: 'Relationship', spdxId: 'l1', relationshipType: 'hasDeclaredLicense', from: 'file', to: ['mit'] },
+      ],
+    }));
+    const file = nodeOf('main.c');
+    select(file);
+    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    const detail = seen.at(-1);
+    assert.deepEqual(sides(detail), { 'main.c': 'center', pkg: 'in', bom: 'in', MIT: 'out', Ada: 'out', scanner: 'out', '_:info': 'out' });
+    assert.deepEqual(edgeLabels(detail), ['contains', 'createdBy', 'createdUsing', 'creationInfo', 'hasDeclaredLicense', 'rootElement']);
+    const mit = detail?.nodes.find((node) => node.data.label === 'MIT')?.data.id;
+    assert.ok(detail?.edges.some((edge) => edge.data.label === 'hasDeclaredLicense' && edge.data.source === `n${file}` && edge.data.target === mit));
+  });
+
+  it('lists each relationship type once in the legend, the colored types first, draws each edge in its legend color, and gives only the generatedBy edge the kind provenance', () => {
+    const { root, seen } = graphPage(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', name: 'a', spdxId: 'a' },
+        { type: 'software_File', name: 'b', spdxId: 'b' },
+        { type: 'software_File', name: 'c', spdxId: 'c' },
+        { type: 'Relationship', spdxId: 'r1', relationshipType: 'mystery', from: 'a', to: ['b'] },
+        { type: 'Relationship', spdxId: 'r2', relationshipType: 'dependsOn', from: 'a', to: ['b'] },
+        { type: 'Relationship', spdxId: 'r3', relationshipType: 'contains', from: 'a', to: ['b'] },
+        { type: 'Relationship', spdxId: 'r4', relationshipType: 'contains', from: 'a', to: ['c'] },
+        { type: 'Relationship', spdxId: 'r5', relationshipType: 'generatedBy', from: 'b', to: ['c'] },
+      ],
+    }));
+    const legend = [...root.querySelectorAll('[data-role="legend"] li[data-type]')].map((item) => [item.getAttribute('data-type') ?? '', item.getAttribute('data-color') ?? '']);
+    assert.deepEqual(legend.map(([type]) => type), ['contains', 'dependsOn', 'generatedBy', 'mystery']);
+    assert.equal(legend.at(-1)?.[1], NEUTRAL);
+    const colors = new Map(legend.map(([type, color]) => [type, color]));
+    const edges = seen.at(-1)?.edges ?? [];
+    assert.equal(edges.length, 5);
+    for (const edge of edges) assert.equal(edge.data.color, colors.get(edge.data.label), edge.data.label);
+    assert.deepEqual(edges.map((edge) => `${edge.data.label} ${edge.data.kind}`).sort(), ['contains structure', 'contains structure', 'dependsOn structure', 'generatedBy provenance', 'mystery structure']);
+  });
+
+  it('counts the edges of a node at both ends and its links, and draws a node of the pure view in the size of its kind, bigger with each edge up to 10', () => {
+    const names = (prefix: string, count: number): string[] => Array.from({ length: count }, (_, at) => `${prefix}${at}`);
+    const links = (from: string, to: string[]): object[] => to.map((target) => ({ type: 'Relationship', relationshipType: 'dependsOn', from, to: [target] }));
+    const { seen, click } = graphPage(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'SpdxDocument', name: 'doc', spdxId: 'doc', rootElement: ['one'] },
+        { type: 'build_Build', name: 'build', spdxId: 'build' },
+        { type: 'Person', name: 'ada', spdxId: 'ada' },
+        { type: 'simplelicensing_LicenseExpression', name: 'lic', spdxId: 'lic' },
+        ...['none', 'one', 'three', 'five', 'ten', 'twelve', ...names('t', 10), ...names('u', 12), ...names('v', 5), ...names('w', 3)].map((name) => ({ type: 'software_File', name, spdxId: name })),
+        ...links('ten', names('t', 10)),
+        ...links('twelve', names('u', 12)),
+        ...links('five', names('v', 5)),
+        ...['three', 'ada', 'lic'].flatMap((from) => links(from, names('w', 3))),
+      ],
+    }));
+    const read = (key: 'degree' | 'size'): ((label: string) => number) => {
+      const values = new Map((seen.at(-1)?.nodes ?? []).map((node) => [node.data.label, node.data[key]]));
+      return (label) => values.get(label) ?? -1;
+    };
+    const degree = read('degree');
+    assert.deepEqual(['none', 'one', 't0', 'five', 'ten'].map(degree), [0, 1, 1, 5, 10]);
+    click('button[data-role="view-graph"]');
+    const size = read('size');
+    assert.ok(size('doc') > size('build'));
+    assert.ok(size('build') > size('ten'));
+    assert.ok(size('ten') > size('five'));
+    assert.ok(size('five') > size('one'));
+    assert.ok(size('one') > size('none'));
+    assert.equal(size('twelve'), size('ten'));
+    assert.deepEqual([size('ada'), size('lic')], [size('three'), size('three')]);
+  });
+
+  it('draws a dataset package, a snippet, a relationship, a Tool and an object of an unknown class in the shape and color of each kind', () => {
+    const { root, seen, click } = graphPage(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'dataset_DatasetPackage', name: 'data', spdxId: 'data' },
+        { type: 'software_Snippet', name: 'snip', spdxId: 'snip' },
+        { type: 'Tool', name: 'tool', spdxId: 'tool' },
+        { type: 'mystery_Thing', name: 'thing', spdxId: 'thing' },
+        { type: 'Relationship', name: 'link', spdxId: 'link', relationshipType: 'contains', from: 'data', to: ['snip'] },
+      ],
+    }));
+    const drawn = (): Map<string, string[]> => new Map((seen.at(-1)?.nodes ?? []).map((node) => [node.data.label, [node.data.shape, node.data.color]]));
+    const human = drawn();
+    assert.equal(human.get('data')?.[0], 'round-rectangle');
+    assert.equal(human.get('snip')?.[0], 'rectangle');
+    assert.deepEqual(human.get('tool'), ['ellipse', '#1f4b99']);
+    assert.equal(human.get('thing')?.[1], NEUTRAL);
+    click('button[data-role="view-graph"]');
+    assert.equal(drawn().get('link')?.[0], 'rhomboid');
+    assert.equal(root.querySelector('[data-role="legend-type"][data-node-type="Relationship"]')?.getAttribute('data-shape'), 'rhomboid');
   });
 });
