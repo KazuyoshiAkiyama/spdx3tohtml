@@ -689,7 +689,7 @@ describe('graph of a package', () => {
   });
 
   it('names the SPDX 2.3 field under a property of the inspector, and nothing where SPDX 2.3 has none', () => {
-    const { row, fire, root, tab, click } = open();
+    const { row, rows, fire, root, tab, click } = open();
     const former = (key: string): string | null => {
       const field = root.querySelector(`#inspector [data-key="${key}"]`);
       assert.ok(field, key);
@@ -709,6 +709,14 @@ describe('graph of a package', () => {
     fire(row('MIT'), 'click');
     assert.equal(former('name'), null);
     assert.equal(former('simplelicensing_licenseExpression'), null);
+    tab('document');
+    click('button[data-role="document-details"]');
+    assert.equal(former('name'), 'SPDX 2.3: Document Name');
+    tab('relationships');
+    const [relationship] = rows();
+    assert.ok(relationship);
+    fire(relationship, 'click');
+    assert.equal(former('relationshipType'), 'SPDX 2.3: Relationship');
     click('button[data-lang="ja"]');
     tab('packages');
     fire(row('firmware'), 'click');

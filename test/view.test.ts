@@ -119,6 +119,49 @@ describe('mount', () => {
     assert.ok(graphOf(mounted.getDocument()).some((obj) => obj['spdxId'] === 'urn:v:pkg'));
   });
 
+  it('judges each object by the bounds of its most specific class and its ancestors, and skips an unknown class', () => {
+    const { root } = freshPage();
+    mount({
+      root,
+      document: parseDocument(JSON.stringify({
+        '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+        '@graph': [
+          { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:v:ann'] },
+          { type: 'Person', spdxId: 'urn:v:ann', name: 'Ann', creationInfo: '_:info' },
+          { type: ['software_Package', 'ai_AIPackage'], spdxId: 'urn:v:both', creationInfo: '_:info' },
+          { type: 'vendor_Widget', spdxId: 'urn:v:w' },
+          {
+            type: 'dataset_DatasetPackage', spdxId: 'urn:v:data', creationInfo: '_:info', name: '', dataset_datasetType: ['other'], builtTime: '2026-01-01T00:00:00Z',
+            releaseTime: null, software_downloadLocation: 'urn:v:where', software_primaryPurpose: 'data', originatedBy: ['urn:v:ann', 'urn:v:ann2'],
+          },
+          { type: 'security_EpssVulnAssessmentRelationship', spdxId: 'urn:v:epss', from: 'urn:v:cve', to: ['urn:v:both'], relationshipType: 'hasAssessmentFor', security_probability: 0.5, creationInfo: '_:info' },
+          {
+            type: 'SpdxDocument', spdxId: 'urn:v:doc', creationInfo: '_:info',
+            rootElement: [{ type: 'software_Sbom', spdxId: 'urn:v:sbom', creationInfo: '_:info', rootElement: [{ type: 'software_Package', spdxId: 'urn:v:inline', creationInfo: '_:info' }] }],
+          },
+        ],
+      })),
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+      page: 'graph',
+      searchDelay: 0,
+      confirm: () => true,
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    });
+    const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')].map((issue) => issue.textContent);
+    assert.deepEqual(issues, [
+      'ai_AIPackage urn:v:both: releaseTime is missing (the model requires at least 1)',
+      'ai_AIPackage urn:v:both: suppliedBy is missing (the model requires at least 1)',
+      'ai_AIPackage urn:v:both: software_downloadLocation is missing (the model requires at least 1)',
+      'ai_AIPackage urn:v:both: software_packageVersion is missing (the model requires at least 1)',
+      'ai_AIPackage urn:v:both: software_primaryPurpose is missing (the model requires at least 1)',
+      'ai_AIPackage urn:v:both: name is missing (the model requires at least 1)',
+      'dataset_DatasetPackage urn:v:data: originatedBy has 2 values (the model allows at most 1)',
+      'dataset_DatasetPackage urn:v:data: releaseTime is missing (the model requires at least 1)',
+      'security_EpssVulnAssessmentRelationship urn:v:epss: security_publishedTime is missing (the model requires at least 1)',
+      'software_Package urn:v:inline: name is missing (the model requires at least 1)',
+    ]);
+  });
+
   it('does not inject markup from a property value', () => {
     const { document, root } = freshPage();
     mount({
@@ -796,6 +839,85 @@ describe('navigation', () => {
     assert.deepEqual(trail(), []);
     assert.deepEqual(views, [{ x: 0.2, y: 0.7, ratio: 0.5 }]);
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
+  });
+
+  const NEUTRAL = '#607089';
+
+  function legendColors(root: ParentNode): Map<string, string> {
+    const colors = new Map([...root.querySelectorAll('[data-role="legend"] li[data-type]')].map((item) => [item.getAttribute('data-type') ?? '', item.getAttribute('data-color') ?? '']));
+    const byColor = new Map<string, string[]>();
+    for (const type of relationshipTypeValues().filter((known) => colors.has(known))) {
+      const color = colors.get(type) ?? '';
+      assert.notEqual(color, NEUTRAL, type);
+      byColor.set(color, [...(byColor.get(color) ?? []), type]);
+    }
+    for (const types of byColor.values()) if (types.length > 1) assert.deepEqual(types.sort(), ['other', 'otherRelationship']);
+    return colors;
+  }
+
+  it('draws each class of a Zephyr build in its shape and color, shows the build card, and points the schema issues at generatedFrom', () => {
+    const source = fixture('zephyr-shape.spdx.json');
+    const { root, select, nodeOf } = page(source);
+    const shapes = new Map([...root.querySelectorAll('[data-role="legend-type"]')].map((row) => [row.getAttribute('data-node-type'), row.getAttribute('data-shape')]));
+    for (const [type, shape] of Object.entries({ build_Build: 'hexagon', software_Sbom: 'round-rectangle', software_File: 'rectangle', simplelicensing_LicenseExpression: 'tag', SoftwareAgent: 'ellipse' })) {
+      assert.equal(shapes.get(type), shape, type);
+    }
+    const colors = legendColors(root);
+    for (const type of ['contains', 'dependsOn', 'describes', 'hasConcludedLicense', 'hasDeclaredLicense', 'hasDistributionArtifact', 'hasDynamicLink', 'hasInput', 'hasOutput', 'hasPrerequisite', 'hasStaticLink', 'hasVariant', 'other', 'usesTool', 'generatedFrom']) {
+      assert.ok(colors.has(type), type);
+    }
+    select(nodeOf('app build'));
+    const core = root.querySelector('[data-role="popup-core"]');
+    assert.ok([...(core?.querySelectorAll('dt') ?? [])].some((term) => term.textContent === 'build_buildId'));
+    const values = [...(core?.querySelectorAll('dd') ?? [])].map((value) => value.textContent);
+    assert.ok(values.includes('app-1') && values.includes('BOARD: qemu_x86'), values.join(' | '));
+    const generated = graphOf(parseDocument(source)).findIndex((obj) => obj['relationshipType'] === 'generatedFrom');
+    const issues = [...root.querySelectorAll('[data-role="schema-issues"] button')].map((issue) => issue.textContent ?? '');
+    assert.ok(issues.length > 0);
+    for (const issue of issues) assert.match(issue, new RegExp(`^/@graph/${generated}[/ ]`));
+  });
+
+  it('gives every drawn class of the rich sample a family color, and draws and names an object of two types by its more specific type', () => {
+    const sample = JSON.parse(fixture('rich-sample.spdx.json')) as { '@graph': unknown[] };
+    sample['@graph'].push({ type: ['software_Package', 'ai_AIPackage'], spdxId: 'urn:x:both', name: 'both' }, { type: 'extension_CdxPropertiesExtension', '@id': '_:ext' });
+    const { root, seen, select, nodeOf } = page(JSON.stringify(sample));
+    const nodes = seen.at(-1)?.nodes ?? [];
+    for (const node of nodes) assert.ok(node.data.color !== undefined && node.data.color !== NEUTRAL, node.data.type);
+    const colorOf = (type: string): string | undefined => nodes.find((node) => node.data.type === type)?.data.color;
+    assert.deepEqual(
+      ['software_Package', 'security_Vulnerability', 'simplelicensing_LicenseExpression', 'Person', 'SpdxDocument', 'ai_AIPackage', 'dataset_DatasetPackage', 'build_Build', 'Bom', 'extension_CdxPropertiesExtension'].map(colorOf),
+      ['#2f6f4e', '#8f2d2d', '#8a6a12', '#1f4b99', '#5c3d8f', '#7c3a6b', '#0f6f8a', '#b45309', '#4d5560', '#3f4a3c'],
+    );
+    const both = nodes.find((node) => node.data.label === 'both')?.data;
+    assert.deepEqual([both?.type, both?.shape], ['ai_AIPackage', 'round-rectangle']);
+    select(nodeOf('both'));
+    assert.equal(root.querySelector('[data-role="inspector-type"]')?.textContent, 'ai_AIPackage');
+  });
+
+  it('gives every relationship type of the schema its own color', () => {
+    const types = relationshipTypeValues();
+    const { root } = page(JSON.stringify({
+      '@context': 'c',
+      '@graph': [
+        { type: 'software_Package', spdxId: 'a', name: 'a' },
+        { type: 'software_File', spdxId: 'b', name: 'b' },
+        ...types.map((relationshipType, at) => ({ type: 'Relationship', spdxId: `r${at}`, relationshipType, from: 'a', to: ['b'] })),
+      ],
+    }));
+    assert.equal(legendColors(root).size, types.length);
+  });
+
+  it('names no SPDX 2.3 field for a class or a property named like a member of every object', () => {
+    const { root, select, nodeOf } = page(JSON.stringify({
+      '@context': 'c',
+      '@graph': [{ type: 'software_Package', spdxId: 'p', name: 'p', toString: 'x' }, { type: 'constructor', spdxId: 'c', name: 'c' }],
+    }));
+    const named = (label: string): string[] => {
+      select(nodeOf(label));
+      return [...root.querySelectorAll('#inspector [data-role="spdx2-field"]')].map((field) => field.textContent ?? '');
+    };
+    assert.deepEqual(named('p'), ['SPDX 2.3: SPDX Identifier', 'SPDX 2.3: Package Name']);
+    assert.deepEqual(named('c'), []);
   });
 });
 
