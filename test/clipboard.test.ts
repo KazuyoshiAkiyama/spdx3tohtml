@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
+import { checkModelConformance } from '../src/model/conformance.ts';
+import { elementId, graphOf, parseDocument, serializeDocument } from '../src/model/document.ts';
+import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { resolveLayout } from '../src/config/columns.ts';
-import { noticesJson } from './fixture.ts';
+import { UUID, fixture, noticesJson } from './fixture.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -123,7 +125,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
   return { document, view, root, mounted, board, find, fire, click, settle, at, names, rowOf, items, status, pick: (...ids: string[]) => apply(ids.map(at)), choose: (id: string) => choose(at(id), 'node') };
 }
 
-const fragmentOf = (text: string): { '@graph': Record<string, unknown>[] } => JSON.parse(text);
+const fragmentOf = (text: string): { '@graph': Record<string, unknown>[]; [key: string]: unknown } => JSON.parse(text);
 
 describe('copy buttons of the inspector', () => {
   for (const mode of ['view', 'edit'] as const) {
@@ -384,9 +386,7 @@ describe('graph copy and paste', () => {
   });
 
   it('never pastes a Security element', async () => {
-    const from = open('view', 'graph');
-    const secure = fromSecurity(from.mounted.getDocument());
-    const page = open('edit', 'graph', { read: secure });
+    const page = open('edit', 'graph', { read: clip(fragmentOf(SAMPLE)['@graph'].filter((obj) => obj['type'] === 'security_Vulnerability')) });
     const before = page.mounted.getDocument();
     await page.click('[data-role="graph-paste"]');
     assert.match(page.status(), /only elements of the Security profile/);
@@ -420,6 +420,148 @@ describe('graph copy and paste', () => {
     await without.click('[data-role="graph-paste"]');
     assert.match(without.status(), /1 references to elements that the target lacks were removed/);
   });
+
+  it('cuts the targets of a copied relationship to the chosen elements, and holds the context and the blank nodes in use', async () => {
+    const page = open('view', 'graph', { source: TWO_EDGES });
+    page.pick('urn:fw', 'urn:lib', 'urn:vuln');
+    await page.click('[data-role="graph-copy"]');
+    const parsed = fragmentOf(page.board.written[0] ?? '');
+    assert.equal(parsed['@context'], 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld');
+    assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1', 'urn:r2', '_:note']);
+    assert.deepEqual(parsed['@graph'].find((obj) => obj['spdxId'] === 'urn:r2')?.['to'], ['urn:lib']);
+    assert.equal(page.status(), 'Copied 2 elements and 2 relationships. 1 read-only elements were left out.');
+  });
+
+  it('copies nothing when only read-only elements are picked, and copies a Security element as a whole element', async () => {
+    const page = open('view', 'graph');
+    page.pick('urn:vuln');
+    await page.click('[data-role="graph-copy"]');
+    assert.deepEqual(page.board.written, []);
+    assert.match(page.status(), /Select elements to copy first/);
+    page.choose('urn:vuln');
+    await page.click('[data-role="copy-element"]');
+    assert.deepEqual(fragmentOf(page.board.written[0] ?? '')['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:vuln']);
+  });
+
+  const copiedTwoEdges = async (): Promise<string> => {
+    const from = open('edit', 'graph', { source: TWO_EDGES });
+    from.pick('urn:fw', 'urn:lib', 'urn:ann');
+    await from.click('[data-role="graph-copy"]');
+    return from.board.written[0] ?? '';
+  };
+
+  it('pastes with identifiers new to the target, the references among the pasted objects rewritten, and listed in the SpdxDocument', async () => {
+    const page = open('edit', 'graph', { source: parseDocumentSource(), read: await copiedTwoEdges() });
+    await page.click('[data-role="graph-paste"]');
+    assert.equal(page.status(), 'Pasted 3 elements and 2 relationships with new identifiers.');
+    const graph = graphOf(page.mounted.getDocument());
+    const added = graph.slice(3);
+    const ids = added.map((obj) => String(obj['spdxId'] ?? obj['@id']));
+    assert.equal(ids.length, 6);
+    for (const id of ids) assert.match(id, new RegExp(`^(?:urn:spdx:spdx3tohtml:|_:spdx3tohtml-)${UUID}$`), id);
+    const named = (name: string): Record<string, unknown> | undefined => added.find((obj) => obj['name'] === name);
+    const [fw, lib, ann] = [named('firmware'), named('library'), named('Ann')];
+    const edge = (type: string): Record<string, unknown> | undefined => added.find((obj) => obj['relationshipType'] === type);
+    assert.equal(fw?.['suppliedBy'], ann?.['spdxId']);
+    assert.deepEqual([edge('dependsOn')?.['from'], edge('dependsOn')?.['to']], [fw?.['spdxId'], [lib?.['spdxId']]]);
+    assert.deepEqual([edge('contains')?.['from'], edge('contains')?.['to']], [fw?.['spdxId'], [lib?.['spdxId']]]);
+    assert.deepEqual(JSON.parse(JSON.stringify(fw?.['verifiedUsing'])), [{ type: 'Hash', algorithm: 'sha256', hashValue: 'a'.repeat(64) }]);
+    const note = added.find((obj) => obj['type'] === 'Annotation');
+    assert.deepEqual([fw?.['extension'], note?.['subject']], [note?.['@id'], fw?.['spdxId']]);
+    assert.equal(graph.filter((obj) => obj['type'] === 'CreationInfo').length, 1);
+    assert.deepEqual(graph[1]?.['element'], ['urn:tpkg', ...added.filter((obj) => obj['spdxId'] !== undefined).map((obj) => obj['spdxId'])]);
+    assert.deepEqual(graph[1]?.['rootElement'], ['urn:tpkg']);
+  });
+
+  it('pastes the same copy twice without a clash of identifiers', async () => {
+    const page = open('edit', 'graph', { source: parseDocumentSource(), read: await copiedTwoEdges() });
+    await page.click('[data-role="graph-paste"]');
+    await page.click('[data-role="graph-paste"]');
+    const all = graphOf(page.mounted.getDocument()).map((obj) => obj['spdxId'] ?? obj['@id']);
+    assert.equal(all.length, 3 + 2 * 6);
+    assert.equal(new Set(all).size, all.length);
+  });
+
+  it('renames a pasted blank node only where a property refers to it, and gives a nested element an identifier and the CreationInfo of the target', async () => {
+    const page = open('edit', 'graph', { source: parseDocumentSource(), read: clip([
+      { type: 'CreationInfo', '@id': '_:ci', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] },
+      { type: 'software_Package', spdxId: 'urn:p', name: '_:b1', comment: '_:b1', externalIdentifier: ['_:b1'] },
+      { type: 'ExternalIdentifier', '@id': '_:b1', externalIdentifierType: 'cpe23', identifier: 'cpe:x' },
+      { type: 'Relationship', spdxId: 'urn:rx', creationInfo: '_:ci', relationshipType: 'contains', to: ['urn:in'], from: { type: 'software_Package', spdxId: 'urn:in', name: 'in', creationInfo: '_:ci' } },
+    ]) });
+    await page.click('[data-role="graph-paste"]');
+    const graph = graphOf(page.mounted.getDocument());
+    const pkg = graph.find((obj) => obj['comment'] !== undefined);
+    const ident = graph.find((obj) => obj['type'] === 'ExternalIdentifier');
+    assert.deepEqual([pkg?.['name'], pkg?.['comment'], pkg?.['externalIdentifier']], ['_:b1', '_:b1', [ident?.['@id']]]);
+    assert.notEqual(ident?.['@id'], '_:b1');
+    const edge = graph.find((obj) => obj['type'] === 'Relationship');
+    const inner = edge?.['from'] as Record<string, unknown>;
+    assert.deepEqual([inner['creationInfo'], inner['spdxId']], ['_:target', (edge?.['to'] as string[])[0]]);
+    assert.match(String(inner['spdxId']), /^urn:spdx:spdx3tohtml:/);
+  });
+
+  it('refuses text of another form, a copy with nothing to paste, and a relationship alone, and leaves out a document and a relationship that loses its source', async () => {
+    const page = open('edit', 'graph', { source: parseDocumentSource() });
+    const before = page.mounted.getDocument();
+    const paste = async (text: string): Promise<string> => {
+      page.board.read = text;
+      await page.click('[data-role="graph-paste"]');
+      return page.status();
+    };
+    for (const text of [
+      '[1]',
+      '{"a":1}',
+      JSON.stringify({ '@graph': [] }),
+      JSON.stringify({ '@graph': {}, [CLIPBOARD_KEY]: { version: 1 } }),
+      JSON.stringify({ '@graph': [1], [CLIPBOARD_KEY]: { version: 1 } }),
+      JSON.stringify({ '@graph': [], [CLIPBOARD_KEY]: { version: 2 } }),
+    ]) {
+      assert.match(await paste(text), /not a copy from spdx3tohtml/, text);
+    }
+    const r1 = { type: 'Relationship', spdxId: 'urn:r1', from: 'urn:fw', relationshipType: 'dependsOn', to: ['urn:lib'] };
+    const lib = { type: 'software_Package', spdxId: 'urn:lib', name: 'library' };
+    for (const graph of [[], [r1]]) assert.match(await paste(clip(graph)), /holds no element that this document can take/);
+    assert.equal(page.mounted.getDocument(), before);
+    assert.equal(await paste(clip([r1, lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 2 items were left out: read-only, a document, or an object that needs an element the target lacks.');
+    assert.equal(graphOf(page.mounted.getDocument()).filter((obj) => obj['type'] === 'SpdxDocument').length, 1);
+  });
+
+  it('drops a reference that the target lacks and the CreationInfo where the target has none', async () => {
+    const from = open('edit', 'graph');
+    from.pick('urn:fw');
+    await from.click('[data-role="graph-copy"]');
+    const page = open('edit', 'graph', { read: from.board.written[0] ?? '', source: JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'SpdxDocument', spdxId: 'urn:bare', name: 'bare' }] }) });
+    await page.click('[data-role="graph-paste"]');
+    const fw = graphOf(page.mounted.getDocument()).find((obj) => obj['name'] === 'firmware');
+    assert.ok(fw);
+    assert.deepEqual([Object.hasOwn(fw, 'suppliedBy'), Object.hasOwn(fw, 'creationInfo')], [false, false]);
+  });
+
+  it('leaves out each element that loses a reference it requires, keeps one that loses only optional ones, and pastes a valid document', async () => {
+    const rich = open('view', 'graph', { source: fixture('rich-sample.spdx.json') });
+    const graph = graphOf(rich.mounted.getDocument());
+    const first = ([type, key]: readonly [string, string]): string => String(elementId(graph.find((obj) => obj['type'] === type && obj[key] !== undefined) ?? {}));
+    rich.pick(...([
+      ['Annotation', 'subject'],
+      ['software_Snippet', 'software_snippetFromFile'],
+      ['expandedlicensing_OrLaterOperator', 'expandedlicensing_subjectLicense'],
+      ['expandedlicensing_WithAdditionOperator', 'expandedlicensing_subjectAddition'],
+      ['expandedlicensing_ConjunctiveLicenseSet', 'expandedlicensing_member'],
+      ['expandedlicensing_DisjunctiveLicenseSet', 'expandedlicensing_member'],
+      ['ai_AIPackage', 'suppliedBy'],
+      ['dataset_DatasetPackage', 'originatedBy'],
+      ['Person', 'name'],
+      ['software_Package', 'suppliedBy'],
+    ] as const).map(first));
+    await rich.click('[data-role="graph-copy"]');
+    assert.equal(rich.status(), 'Copied 10 elements and 1 relationships.');
+    const page = open('edit', 'graph', { source: fixture('agl-base-files.spdx.json'), read: rich.board.written[0] ?? '' });
+    await page.click('[data-role="graph-paste"]');
+    assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that the target lacks were removed. 9 items were left out: read-only, a document, or an object that needs an element the target lacks.');
+    const saved = parseDocument(serializeDocument(page.mounted.getDocument()));
+    assert.deepEqual([...validateDocument(saved), ...checkModelConformance(saved)], []);
+  });
 });
 
 function find0(page: ReturnType<typeof open>): HTMLButtonElement {
@@ -437,12 +579,14 @@ function parseDocumentSource(): string {
   });
 }
 
-function fromSecurity(doc: ReturnType<typeof parseDocument>): string {
-  return JSON.stringify({
-    '@context': doc.root['@context'],
-    '@graph': graphOf(doc).filter((obj) => obj['type'] === 'security_Vulnerability'),
-    [CLIPBOARD_KEY]: { version: 1 },
-  });
+const TWO_EDGES = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+  ...fragmentOf(SAMPLE)['@graph'].map((obj) => (obj['spdxId'] === 'urn:fw' ? { ...obj, extension: '_:note' } : obj)),
+  { type: 'Relationship', spdxId: 'urn:r2', creationInfo: '_:ci', from: 'urn:fw', relationshipType: 'contains', to: ['urn:lib', 'urn:vuln'] },
+  { type: 'Annotation', '@id': '_:note', annotationType: 'other', subject: 'urn:fw' },
+] });
+
+function clip(graph: Record<string, unknown>[]): string {
+  return JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', [CLIPBOARD_KEY]: { version: 1 }, '@graph': graph });
 }
 
 describe('copyClip', () => {

@@ -31,6 +31,8 @@ export function packedSync(json: string): Packed {
   return gzipSync(json).toString('base64') as Packed;
 }
 
+export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 export function embeddedJson(html: string, id = 'spdx-data'): string {
