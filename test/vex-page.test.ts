@@ -111,6 +111,14 @@ describe('the Vulnerabilities tab of a page', () => {
     assert.equal(page.cell(row, 'conflict').textContent?.startsWith('⚠ affected · vendor.openvex.json'), true);
   });
 
+  it('shows the end of the identifier of a vulnerability first and keeps the whole of it in the title', () => {
+    const page = open();
+    page.tab('vulnerabilities');
+    const id = page.cell(page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'alpha']), 'id').firstElementChild;
+    const whole = 'https://example.org/spdx/vex/vulnerability/CVE-2026-1001';
+    assert.deepEqual([id?.classList.contains('tail-first'), id?.textContent, id?.getAttribute('title')], [true, whole, whole]);
+  });
+
   it('marks a product that matches no package as text, and a product that does as a link', () => {
     const page = open();
     page.tab('vulnerabilities');
@@ -164,6 +172,34 @@ describe('the Vulnerabilities tab of a page', () => {
     assert.equal(selected(), 1);
   });
 
+  it('filters the rows by status, the rows with no claim too, together with the filter of another column', () => {
+    const page = open();
+    page.tab('vulnerabilities');
+    const popup = (column: string): HTMLElement => {
+      page.fire(page.find(`button[data-role="column-filter"][data-filter-column="${column}"]`), 'click');
+      return page.find('[data-role="filter-popup"]');
+    };
+    const keep = (box: HTMLElement, ...values: string[]): void => {
+      for (const check of box.querySelectorAll<HTMLInputElement>('input[data-role="filter-value"]')) {
+        check.checked = values.includes(check.dataset['value'] ?? '');
+        page.fire(check, 'change');
+      }
+      page.fire(box, 'submit');
+    };
+    const pairs = (): string[] => page.rows().map((row) => `${page.cell(row, 'vulnerability').textContent} ${page.cell(row, 'product').textContent}`);
+    const offered = popup('status');
+    assert.deepEqual([...offered.querySelectorAll('ul[data-role="filter-values"] label')].map((label) => `${label.querySelector('.filter-name')?.textContent} ${label.querySelector('.tab-count')?.textContent}`), ['affected 2', 'fixed 1', 'not_affected 5', 'under_investigation 3', '(blank) 2']);
+    keep(offered, 'affected');
+    assert.deepEqual(pairs(), ['CVE-2026-1001 Unmatched pkg:npm/epsilon@5.0.1', 'VULN-1003 delta']);
+    keep(popup('status'), 'affected', '');
+    assert.deepEqual(pairs(), ['CVE-2026-1001 Unmatched pkg:npm/epsilon@5.0.1', 'VULN-1003 delta', 'CVE-2026-1004 ', 'CVE-2026-1005 epsilon']);
+    keep(popup('status'), 'not_affected');
+    const product = popup('product');
+    page.find<HTMLInputElement>('[data-role="filter-popup"] input[data-role="filter-contains"]').value = 'alpha';
+    page.fire(product, 'submit');
+    assert.deepEqual(page.rows().map((row) => page.cell(row, 'vulnerability').textContent), ['CVE-2026-1001']);
+  });
+
   it('opens no editor for a double click in Edit mode', () => {
     const page = open({ mode: 'edit' });
     page.tab('vulnerabilities');
@@ -204,6 +240,29 @@ describe('the Vulnerabilities column of the Packages tab', () => {
     const total = (held: ReturnType<typeof open>, name: string): string | undefined => held.cell(held.rowWhere('name', name), 'vulnerabilities').querySelector('[data-role="package-findings-total"]')?.textContent ?? undefined;
     assert.deepEqual(['alpha', 'epsilon', 'zeta'].map((name) => total(page, name)), ['Total 3 · No status 0', 'Total 1 · No status 1', undefined]);
     assert.equal(total(open({ lang: 'ja' }), 'epsilon'), '合計 1 · 状態なし 1');
+  });
+
+  it('shows three vulnerabilities of a package and leads from the count of the others to all of them', () => {
+    const graph = JSON.parse(SBOM);
+    const zeta = 'https://example.org/spdx/vex/package/zeta';
+    graph['@graph'].push(
+      { type: 'security_Vulnerability', spdxId: 'urn:vuln-3004', name: 'VULN-3004' },
+      { type: 'security_Vulnerability', spdxId: 'urn:vuln-3005', name: 'VULN-3005' },
+      { type: 'Relationship', spdxId: 'urn:zeta-vulns', from: zeta, relationshipType: 'hasAssociatedVulnerability', to: ['urn:vuln-3004', 'urn:vuln-3005'] },
+    );
+    const statements = ['CVE-2026-3001', 'CVE-2026-3002', 'CVE-2026-3003'].map((name) => ({ vulnerability: { name }, products: [{ identifiers: { purl: 'pkg:npm/zeta@6.0.0' } }], status: 'affected', action_statement: 'Upgrade zeta.' }));
+    const more = parseOpenVex(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex/more', author: 'Example', timestamp: '2026-12-14T00:00:00Z', version: 1, statements }), 'more.openvex.json');
+    const page = open({ source: JSON.stringify(graph), vex: [...VEX, ...more] });
+    const zetaCell = page.cell(page.rowWhere('name', 'zeta'), 'vulnerabilities');
+    assert.deepEqual(entries(page, 'zeta').map((entry) => entry.textContent), ['CVE-2026-3001 affected', 'CVE-2026-3002 affected', 'CVE-2026-3003 affected']);
+    assert.equal(zetaCell.querySelector('[data-role="package-findings-total"]')?.textContent, 'Total 5 · No status 2');
+    const rest = page.find('button[data-role="package-findings-more"]');
+    assert.equal(rest.textContent, '+2');
+    page.fire(rest, 'click');
+    assert.equal(current(page), 'vulnerabilities');
+    assert.match(page.find('[data-role="scope-chip"]').textContent ?? '', /zeta/);
+    assert.deepEqual(page.rows().map((row) => page.cell(row, 'vulnerability').textContent).sort(), ['CVE-2026-3001', 'CVE-2026-3002', 'CVE-2026-3003', 'VULN-3004', 'VULN-3005']);
+    assert.deepEqual(marked(page).map((row) => page.cell(row, 'vulnerability').textContent), ['VULN-3004']);
   });
 
   it('stands after the dependencies, and a configuration can leave it out or move it', () => {

@@ -6,6 +6,7 @@ import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
+import { resolveLayout } from '../src/config/columns.ts';
 import { noticesJson } from './fixture.ts';
 
 const SAMPLE = JSON.stringify({
@@ -29,7 +30,7 @@ interface Board {
   copies: string[];
 }
 
-function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboard?: 'allowed' | 'denied' | 'absent'; source?: string; read?: string } = {}) {
+function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboard?: 'allowed' | 'denied' | 'absent'; source?: string; read?: string; layout?: MountOptions['layout'] } = {}) {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -77,6 +78,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     mode,
     searchDelay: 0,
     clipboard,
+    ...(options.layout ? { layout: options.layout } : {}),
     confirm: () => true,
     attachGraph: (_container, elements, _layout, select, box) => {
       seen.push(elements);
@@ -239,6 +241,38 @@ describe('cell menu', () => {
     assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
     page.fire(cellOf(page, 'library', 'version'), 'contextmenu');
     assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-paste-cell', ...ROW_ITEMS]);
+  });
+
+  it('copies every line and every field of a cell that shows less of its value', async () => {
+    const long = 'x'.repeat(60);
+    const graph: { '@graph': Record<string, unknown>[] } = JSON.parse(SAMPLE);
+    const object = (id: string): Record<string, unknown> => graph['@graph'].find((item) => item['spdxId'] === id) ?? {};
+    Object.assign(object('urn:lib'), {
+      software_copyrightText: '(c) one\n(c) two',
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'other', identifier: long, comment: 'c', issuingAuthority: 'a', identifierLocator: ['l'] }],
+      extension: [{ type: 'ex_Extension', inner: { type: 'ex_Inner', depth: 2 }, list: [{ code: 'A' }, { code: 'B' }], nothing: null }],
+    });
+    object('urn:r1')['comment'] = 'first\r\nsecond';
+    const page = open('view', 'table', { source: JSON.stringify(graph), layout: resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, copyrightText: {}, externalIdentifier: {}, extension: {} } } } }) });
+    const copy = async (cell: Element): Promise<string | undefined> => {
+      page.fire(cell, 'contextmenu');
+      await page.click('[data-role="menu-copy-cell"]');
+      return page.board.written.at(-1);
+    };
+    const copyright = cellOf(page, 'library', 'copyright');
+    assert.equal(copyright.textContent, '(c) one');
+    assert.equal(await copy(copyright), '(c) one\n(c) two');
+    const identifier = cellOf(page, 'library', 'property:externalIdentifier');
+    assert.ok(!identifier.textContent?.includes(long));
+    const whole = await copy(identifier);
+    assert.ok(whole?.includes(`identifier: ${long}`) && whole.includes('identifierLocator: [l]') && !whole.includes('…'), whole);
+    const extension = cellOf(page, 'library', 'property:extension');
+    assert.equal(extension.textContent, 'ex_Extension');
+    assert.equal(await copy(extension), 'ex_Extension (inner: ex_Inner (depth: 2), list: [{code: A}, {code: B}])');
+    page.fire(page.find('button[data-role="tab"][data-tab="relationships"]'), 'click');
+    const comment = page.find('tbody td[data-column="comment"]');
+    assert.equal(comment.textContent, 'first');
+    assert.equal(await copy(comment), 'first\r\nsecond');
   });
 
   it('asks for the text in a dialog when the clipboard cannot be read', async () => {

@@ -137,8 +137,49 @@ describe('mount', () => {
       confirm: () => false,
       attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     });
-    assert.equal(root.querySelector('img'), null);
+    assert.equal(root.querySelectorAll('img').length, 0);
     assert.match(root.textContent ?? '', /evil\.example/);
+  });
+
+  it('shows markup as text in the cells of a table page, in the cell popup and in the document panel', () => {
+    const evil = '<img src="https://evil.example/x">';
+    const { document, root } = freshPage();
+    mount({
+      root,
+      document: parseDocument(JSON.stringify({
+        '@context': 'c',
+        '@graph': [
+          { type: 'SpdxDocument', spdxId: 'urn:doc', name: evil, rootElement: ['urn:x'], namespaceMap: [{ type: 'NamespaceMap', prefix: evil, namespace: evil }] },
+          { type: 'Person', spdxId: 'urn:p', name: evil },
+          { type: 'security_Vulnerability', spdxId: 'urn:v', name: evil },
+          { type: 'Relationship', spdxId: 'urn:rv', from: 'urn:x', relationshipType: 'hasAssociatedVulnerability', to: ['urn:v'] },
+          {
+            type: 'software_Package',
+            spdxId: 'urn:x',
+            name: evil,
+            suppliedBy: 'urn:p',
+            originatedBy: [evil],
+            software_copyrightText: evil,
+            verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: evil }, { type: 'Hash', algorithm: 'sha512', hashValue: evil }],
+          },
+        ],
+      })),
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+      page: 'table',
+      searchDelay: 0,
+      confirm: () => false,
+      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    });
+    const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`tbody td[data-column="${column}"]`));
+    root.querySelector('tbody td[data-column="hashes"] button[data-role="cell-overflow"]')?.dispatchEvent(domEvent(document, 'click'));
+    cells.push(root.querySelector('[data-role="cell-popup"]'));
+    openTab(root, document, 'document');
+    for (const cell of [...cells, root.querySelector('[data-role="document-panel"]')]) {
+      assert.ok(cell);
+      assert.ok(cell.textContent?.includes('<img src='), cell.outerHTML);
+      assert.equal(cell.querySelectorAll('img').length, 0, cell.outerHTML);
+    }
+    assert.equal(root.querySelectorAll('img').length, 0);
   });
 
   it('switches the interface language without changing the SPDX document', () => {

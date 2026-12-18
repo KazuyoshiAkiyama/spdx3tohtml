@@ -146,6 +146,72 @@ describe('table page', () => {
     assert.equal(find('[data-role="document-panel"]'), panel);
   });
 
+  it('marks a file in no package as 未所属 on a Japanese page', () => {
+    const { tab, cell } = open(SAMPLE, { lang: 'ja' });
+    tab('files');
+    assert.equal(cell('stray.txt', 'package').textContent, '未所属');
+  });
+
+  it('shows the end of an identifier first and keeps the whole of it in the title', () => {
+    const outside = 'https://example.org/spdx/elsewhere/package/outside';
+    const gpl = 'https://example.org/spdx/elsewhere/license/GPL-2.0-only';
+    const lgpl = 'https://example.org/spdx/elsewhere/license/LGPL-2.0-only';
+    const noAssertion = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';
+    const { cell, tab, rows, find, fire, click } = open(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'software_Package', spdxId: 'urn:named', name: 'named' },
+        { type: 'software_Package', spdxId: 'urn:bare-package' },
+        { type: 'software_File', spdxId: 'urn:bare-file' },
+        { type: 'expandedlicensing_CustomLicense', spdxId: 'urn:bare-license', simplelicensing_licenseText: 'text' },
+        { type: 'x_Custom', '@id': 'urn:custom' },
+        { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+        rel('urn:r', 'urn:named', 'contains', ['urn:bare-file', outside]),
+        rel('urn:d', 'urn:bare-package', 'hasDeclaredLicense', [gpl, lgpl, noAssertion]),
+      ],
+    }));
+    const shown = (node: Element | null | undefined): unknown[] => [node?.classList.contains('tail-first'), node?.textContent, node?.getAttribute('title')];
+    const filterValues = (column: string): unknown[][] => {
+      click(`button[data-role="column-filter"][data-filter-column="${column}"]`);
+      const popup = find('[data-role="filter-popup"]');
+      const values = [...popup.querySelectorAll('.filter-name')].map(shown);
+      fire(popup, 'submit');
+      return values;
+    };
+    assert.deepEqual(shown(cell('named', 'id').firstElementChild), [true, 'urn:named', 'urn:named']);
+    assert.deepEqual(shown(cell('named', 'name').querySelector('button')), [false, 'named', 'named']);
+    assert.deepEqual(shown(cell('urn:bare-package', 'name').querySelector('button')), [true, 'urn:bare-package', 'urn:bare-package']);
+    assert.deepEqual([...cell('urn:bare-package', 'declared').querySelectorAll('.chip')].map(shown), [
+      [true, gpl, gpl],
+      [true, lgpl, lgpl],
+      [false, 'NOASSERTION', noAssertion],
+    ]);
+    assert.deepEqual(filterValues('declared'), [
+      [true, gpl, gpl],
+      [true, lgpl, lgpl],
+      [false, 'NOASSERTION', 'NOASSERTION'],
+      [false, '(blank)', '(blank)'],
+    ]);
+    tab('files');
+    assert.deepEqual(shown(cell('urn:bare-file', 'name').querySelector('button')), [true, 'urn:bare-file', 'urn:bare-file']);
+    tab('licenses');
+    assert.deepEqual(shown(cell('urn:bare-license', 'name').querySelector('button')), [true, 'urn:bare-license', 'urn:bare-license']);
+    assert.deepEqual(shown(cell('urn:bare-license', 'id').firstElementChild), [true, 'urn:bare-license', 'urn:bare-license']);
+    tab('other');
+    assert.deepEqual(shown(cell('urn:custom', 'name').firstElementChild), [true, 'urn:custom', 'urn:custom']);
+    assert.deepEqual(shown(cell('Ann', 'name').firstElementChild), [false, 'Ann', 'Ann']);
+    assert.deepEqual(filterValues('name'), [[false, 'Ann', 'Ann'], [true, 'urn:custom', 'urn:custom']]);
+    tab('relationships');
+    const chips = rows().flatMap((row) => [...row.querySelectorAll('td[data-column="from"] .chip, td[data-column="to"] .chip')]);
+    assert.deepEqual(chips.map(shown).slice(0, 4), [
+      [false, 'named', 'urn:named'],
+      [true, 'urn:bare-file', 'urn:bare-file'],
+      [false, 'named', 'urn:named'],
+      [true, outside, outside],
+    ]);
+    assert.deepEqual(chips.slice(0, 4).map((chip) => chip.tagName), ['BUTTON', 'BUTTON', 'BUTTON', 'SPAN']);
+  });
+
   it('shows the element of a selected row, of a focused row, and of a clicked chip in the bottom inspector', () => {
     const { row, cell, fire, inspected, tab, rows, find } = open();
     assert.match(find('#inspector').textContent ?? '', /No object is selected/);
@@ -190,6 +256,7 @@ describe('table page', () => {
     assert.deepEqual([...find('[data-role="cell-popup"]').querySelectorAll('li')].map((item) => item.textContent), ['Copyright firmware', 'Copyright boot']);
     fire(find('button[data-role="cell-popup-close"]'), 'click');
     assert.equal(root.querySelector('[data-role="cell-popup"]'), null);
+    assert.equal(cell('library', 'hashes').querySelectorAll('button').length, 0);
   });
 
   it('sorts each tab by a clicked heading and keeps the sort of another tab', () => {
