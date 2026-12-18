@@ -1,0 +1,45 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:info",
+      "specVersion": "3.0.1",
+      "created": "2026-01-01T00:00:00Z",
+      "createdBy": [
+        "urn:corpus:ann"
+      ]
+    },
+    {
+      "type": "Person",
+      "spdxId": "urn:corpus:ann",
+      "creationInfo": "_:info",
+      "name": "Ann"
+    },
+    {
+      "type": "security_CvssV3VulnAssessmentRelationship",
+      "spdxId": "urn:corpus:assessment",
+      "creationInfo": "_:info",
+      "from": "urn:corpus:ann",
+      "to": [
+        "urn:corpus:ann"
+      ],
+      "relationshipType": "hasAssessmentFor",
+      "security_score": 5,
+      "security_severity": "medium",
+      "security_vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+    },
+    {
+      "type": "LifecycleScopedRelationship",
+      "spdxId": "urn:corpus:scoped",
+      "creationInfo": "_:info",
+      "from": "urn:corpus:ann",
+      "to": [
+        "urn:corpus:ann"
+      ],
+      "relationshipType": "dependsOn",
+      "scope": "build",
+      "security_score": 5
+    }
+  ]
+}

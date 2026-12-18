@@ -158,6 +158,25 @@ describe('jump from an issue at the root', () => {
     assert.match(page.focusedText(), /outer/);
   });
 
+  it('lists an issue of the root once beside the issues of a member, and not the echo of those at the root', () => {
+    const member = [
+      '/@graph/2/name must be string',
+      '/@graph/2 must NOT have unevaluated properties: type',
+      '/@graph/2 must NOT have unevaluated properties: spdxId',
+      '/@graph/2 must NOT have unevaluated properties: name',
+      '/@graph/2 must NOT have unevaluated properties: creationInfo',
+    ];
+    const roots: [object, string][] = [
+      [{}, " must have required property '@context'"],
+      [{ '@context': 'https://example.com/x' }, '/@context must be equal to constant: https://spdx.org/rdf/3.0.1/spdx-context.jsonld'],
+      [{ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', foo: 1 }, ' must NOT have unevaluated properties: foo'],
+    ];
+    for (const [root, issue] of roots) {
+      const page = open(source([{ type: 'software_Package', spdxId: 'urn:x:p', name: 5, creationInfo: '_:info' }], root));
+      assert.deepEqual(page.all('[data-role="schema-issues"] button').map((button) => button.textContent), [...member, issue]);
+    }
+  });
+
   it('centers the SpdxDocument on a page with only the graph, and says so when there is none', () => {
     const withDocument = open(source([{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'inner', creationInfo: '_:info', rootElement: ['urn:ann'] }], {}), { view: 'graph' });
     withDocument.issue("must have required property '@context'");

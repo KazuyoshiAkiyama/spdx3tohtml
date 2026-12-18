@@ -188,6 +188,7 @@
         {"file":"fixtures/corpus/synthetic/duplicate-identifiers.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/corpus/synthetic/empty-graph.json","expect":{"exit":0,"schema":0,"model":0}},
         {"file":"fixtures/corpus/synthetic/empty.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/evaluated-copy.json","about":"A CvssV3 assessment, then a LifecycleScopedRelationship with a security_score; counts 1 schema issue","expect":{"exit":0,"schema":1,"model":0}},
         {"file":"fixtures/corpus/synthetic/graph-object.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/graph-with-a-string.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/hostile-strings.json","expect":{"exit":0,"schema":0,"model":0}},
@@ -200,6 +201,7 @@
         {"file":"fixtures/corpus/synthetic/spdx-2.3.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/truncated.json","expect":{"exit":2}},
         {"file":"fixtures/corpus/synthetic/utf-16.json","expect":{"exit":2}},
+        {"file":"fixtures/corpus/synthetic/validate-history.json","about":"The graph twice; counts 1260 schema issues and the same issues in parts","expect":{"exit":0,"schema":1260,"model":0}},
         {"file":"fixtures/corpus/synthetic/wrong-types.json","expect":{"exit":0,"schema":141,"model":0}}
       ]
     }

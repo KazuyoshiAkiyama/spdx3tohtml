@@ -63,6 +63,20 @@ describe('a page that validates after it is shown', () => {
     assert.match(page.find('#validation [role="status"]').textContent ?? '', /finished\. JSON Schema: [1-9]\d* issues\. Model conformance: 0 issues\./);
   });
 
+  it('lists the issues of the whole document once, at the indexes of the whole, after it validated in parts', (t) => {
+    const root = JSON.parse(packagesSource(200));
+    delete root['@context'];
+    const graph = root['@graph'];
+    for (const at of [2, 128]) graph[at] = { ...graph[at], name: 5 };
+    for (const at of [64, 191]) delete graph[at].name;
+    const page = openPage(JSON.stringify(root), t);
+    page.run(page.soon);
+    const texts = (list: string): (string | null)[] => [...page.root.querySelectorAll(`[data-role="${list}"] button`)].map((button) => button.textContent);
+    const member = (at: number): string[] => [`/@graph/${at}/name must be string`, ...['type', 'spdxId', 'name', 'creationInfo'].map((key) => `/@graph/${at} must NOT have unevaluated properties: ${key}`)];
+    assert.deepEqual(texts('schema-issues'), [...member(2), ...member(128), ...member(200 + 2), " must have required property '@context'"]);
+    assert.deepEqual(texts('model-issues'), [62, 189].map((at) => `software_Package urn:p${at}: name is missing (the model requires at least 1)`));
+  });
+
   async function save(page: ReturnType<typeof openPage>): Promise<string | undefined> {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;

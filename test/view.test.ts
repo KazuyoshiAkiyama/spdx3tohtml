@@ -569,6 +569,7 @@ describe('graph controls', () => {
     const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
     const bulkTypes = [...root.querySelectorAll('select[data-role="bulk-type"] option')].map((option) => option.textContent);
     assert.deepEqual(bulkTypes, relationshipTypeValues());
+    for (const t of ['contains', 'dependsOn', 'hasDeclaredLicense']) assert.ok(bulkTypes.includes(t), t);
     assert.equal(bulk.disabled, true);
     const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));

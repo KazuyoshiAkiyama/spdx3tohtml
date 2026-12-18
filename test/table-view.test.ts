@@ -152,6 +152,15 @@ describe('table page', () => {
     assert.equal(cell('stray.txt', 'package').textContent, '未所属');
   });
 
+  it('splits the incomplete sample over the tabs and shows its gaps as empty cells', () => {
+    const { tab, cell, counts } = open(fixture('incomplete-sample.spdx.json'));
+    assert.deepEqual(counts(), { packages: '4', vulnerabilities: '0', files: '4', licenses: '2', relationships: '13', document: '1', other: '3' });
+    for (const column of ['version', 'supplier', 'declared', 'concluded', 'copyright']) assert.equal(cell('libcodec', column).textContent, '', column);
+    tab('files');
+    assert.equal(cell('notes/orphan.txt', 'package').textContent, 'Unowned');
+    assert.equal(cell('notes/orphan.txt', 'declared').textContent, '');
+  });
+
   it('shows the end of an identifier first and keeps the whole of it in the title', () => {
     const outside = 'https://example.org/spdx/elsewhere/package/outside';
     const gpl = 'https://example.org/spdx/elsewhere/license/GPL-2.0-only';
