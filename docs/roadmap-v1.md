@@ -351,7 +351,7 @@ Large-SBOM support measures its baseline first. The diff view follows. The ceili
 
 **Goal.** The default Packages table says each fact once.
 
-**Status.** Complete. `test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/table-cell.test.ts` hold it.
+**Status.** Complete. `test/vulnerabilities.test.ts` and `test/vex-page.test.ts` hold the first exit criterion, and `test/vex-page.test.ts` holds the second.
 
 In scope:
 

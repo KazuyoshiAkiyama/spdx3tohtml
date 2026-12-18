@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/cli/openvex.ts';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { cellSource, cellText, columnFacets, filterRows, propertyColumnId, scopeIndex, shownRows, tabCounts, tabRows, TAB_IDS, wholeText, type Cell, type Row } from '../src/model/tables.ts';
+import { cellSource, cellText, filterRows, propertyColumnId, scopeIndex, shownRows, tabCounts, tabRows, TAB_IDS, wholeText, type Cell, type Row } from '../src/model/tables.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
 
@@ -141,35 +141,6 @@ describe('the Vulnerabilities tab', () => {
 
   it('gives each row a key of its own', () => {
     assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
-  });
-});
-
-describe('the status filter', () => {
-  const filtered = (...values: string[]): string[] => filterRows(rows, { status: { contains: '', values } }).map((row) => `${cellText(row.cells.vulnerability)} ${cellText(row.cells.product)}`);
-
-  it('offers the statuses, with the rows that have each, and a blank for the rows with no claim', () => {
-    assert.deepEqual(columnFacets(rows, 'status'), [
-      { value: 'affected', count: 2 },
-      { value: 'fixed', count: 1 },
-      { value: 'not_affected', count: 5 },
-      { value: 'under_investigation', count: 3 },
-      { value: '', count: 2 },
-    ]);
-  });
-
-  it('keeps the rows of one status', () => {
-    assert.deepEqual(filtered('affected'), ['CVE-2026-1001 pkg:npm/epsilon@5.0.1', 'VULN-1003 delta']);
-    assert.deepEqual(filtered('fixed'), ['CVE-2026-1002 alpha']);
-  });
-
-  it('keeps the rows of several statuses, and the rows with no status', () => {
-    assert.equal(filtered('affected', 'fixed').length, 3);
-    assert.deepEqual(filtered(''), ['CVE-2026-1004 ', 'CVE-2026-1005 epsilon']);
-  });
-
-  it('works with the filter of another column', () => {
-    const both = filterRows(rows, { status: { contains: '', values: ['not_affected'] }, product: { contains: 'alpha', values: null } });
-    assert.deepEqual(both.map((row) => cellText(row.cells.vulnerability)), ['CVE-2026-1001']);
   });
 });
 

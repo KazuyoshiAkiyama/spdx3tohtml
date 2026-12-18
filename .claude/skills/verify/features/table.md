@@ -75,7 +75,7 @@ Handles: `[data-role="tab"][data-tab=packages|vulnerabilities|files|licenses|rel
 - **Candidates.** In Edit double-click a `c-purpose` cell. `[data-role="combobox-option"]` lists the purposes of the schema. Type `ins`: the first option is `install`. Click it: the cell and `#inspector [data-key="software_primaryPurpose"]` hold `install`.
 - **A cell of the inspector.** In Edit double-click a `c-hashes` cell. No editor opens in the cell, the row is selected, and the focus is in `#inspector [data-key="verifiedUsing"]`.
 
-`test/tables.test.ts`, `test/table-view.test.ts`, and `test/table-cell.test.ts` cover the derivation of the rows, the headings, the levels, the picker, the filters, and the cells in Node. `test/cell-edit.test.ts` and `test/suggest.test.ts` cover the cell editor and the candidates.
+`test/tables.test.ts` and `test/table-view.test.ts` cover the derivation of the rows, the headings, the levels, the picker, the filters, and the cells in Node. `test/view.test.ts` checks that text, link, chip, overflow, and Vulnerabilities cells, the cell popup, and the document panel show markup as text. `test/vex-page.test.ts` covers the Vulnerabilities cell of a package, and `test/clipboard.test.ts` covers the whole text that Copy cell writes. `test/cell-edit.test.ts` and `test/suggest.test.ts` cover the cell editor and the candidates.
 
 ## Gotchas
 

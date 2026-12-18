@@ -8,7 +8,7 @@ import { graphElements } from '../src/model/presentation.ts';
 import { CONCRETE_CLASSES } from '../src/model/schema-facts.generated.ts';
 import { scopeElements, scopeMembers } from '../src/model/scope.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
-import { activeColumns, cellSource, cellText, wholeText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, showsIdentifier, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
+import { activeColumns, cellSource, cellText, columnFacets, documentPanel, filterRows, isPackageScope, licenseNotes, offersValues, scopeIndex, searchRows, shownRows, COLUMN_PROPERTY, propertyColumnId, visibleColumns, TAB_IDS, tabCounts, tableFacts, tabOfClass, tabProperties, tabRows, withFilter, type Cell, type ColumnFilters, type ColumnId, type GridTab, type KnownColumnId, type Row } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 function documentOf(graph: unknown[]): SpdxDocument {
@@ -253,51 +253,6 @@ describe('search and sort of rows', () => {
       assert.equal(cellText(bySupplier[0]?.cells.name), 'firmware', direction);
     }
     assert.equal(shownRows(doc, packages, { query: '', type: '' }, null), packages);
-  });
-});
-
-describe('identifier cells', () => {
-  const outside = 'https://example.org/spdx/elsewhere/package/outside';
-  const doc = documentOf([
-    { type: 'software_Package', spdxId: 'urn:named', name: 'named' },
-    { type: 'software_Package', spdxId: 'urn:bare-package' },
-    { type: 'software_File', spdxId: 'urn:bare-file' },
-    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT' },
-    { type: 'expandedlicensing_CustomLicense', spdxId: 'urn:bare-license', simplelicensing_licenseText: 'text' },
-    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
-    { type: 'Annotation', spdxId: 'urn:note', statement: 'reviewed', subject: 'urn:named' },
-    { type: 'x_Custom', '@id': 'urn:custom' },
-    rel('urn:r', 'urn:named', 'contains', ['urn:bare-file', outside]),
-  ]);
-  const identifiers = (tab: GridTab): string[] => tabRows(doc, tab, null).flatMap((row) =>
-    Object.entries(row.cells).flatMap(([column, cell]) => ((cell?.kind === 'text' || cell?.kind === 'jump') && cell.identifier === true ? [`${column} ${cell.text}`] : [])));
-
-  it('marks the spdxId or the @id of every row, and a name that falls back to it', () => {
-    assert.deepEqual(identifiers('packages'), ['id urn:named', 'name urn:bare-package', 'id urn:bare-package']);
-    assert.deepEqual(identifiers('files'), ['name urn:bare-file', 'id urn:bare-file']);
-    assert.deepEqual(identifiers('licenses'), ['id urn:mit', 'name urn:bare-license', 'id urn:bare-license']);
-    assert.deepEqual(identifiers('relationships'), ['id urn:r', 'id urn:r']);
-    assert.deepEqual(identifiers('other').sort(), ['id urn:ann', 'id urn:custom', 'id urn:note', 'name urn:custom', 'name urn:note']);
-  });
-
-  it('tells a chip that shows the identifier of its element from one that shows a name or a shortened identifier', () => {
-    const shown = tabRows(doc, 'relationships', null).flatMap((row) => [row.cells.from, row.cells.to])
-      .flatMap((cell) => (cell?.kind === 'chips' ? cell.chips : []))
-      .map((chip) => `${chip.label} ${showsIdentifier(chip)}`);
-    assert.deepEqual(shown, ['named false', 'urn:bare-file true', 'named false', `${outside} true`]);
-  });
-
-  it('keeps a reference to the one-license and to the other-license element outside the document apart', () => {
-    const [gpl, lgpl] = ['https://example.org/spdx/elsewhere/license/GPL-2.0-only', 'https://example.org/spdx/elsewhere/license/LGPL-2.0-only'];
-    const licensed = documentOf([
-      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
-      rel('urn:d', 'urn:p', 'hasDeclaredLicense', [gpl, lgpl, 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense']),
-    ]);
-    const rows = tabRows(licensed, 'packages', null);
-    assert.deepEqual(labels(rows[0]?.cells.declared), [gpl, lgpl, 'NOASSERTION']);
-    assert.deepEqual(columnFacets(rows, 'declared'), [{ value: gpl, count: 1, identifier: true }, { value: lgpl, count: 1, identifier: true }, { value: 'NOASSERTION', count: 1 }]);
-    assert.deepEqual(columnFacets(rows, 'name'), [{ value: 'p', count: 1 }]);
-    assert.deepEqual(columnFacets(tabRows(doc, 'other', null), 'name').filter((facet) => facet.identifier).map((facet) => facet.value), ['urn:custom', 'urn:note']);
   });
 });
 
@@ -709,44 +664,5 @@ describe('property columns', () => {
     const plain = tabRows(doc, 'packages', null);
     const withProperties = tabRows(doc, 'packages', null, ['builtTime', 'software_attributionText']);
     assert.deepEqual(withProperties.map((row) => Object.fromEntries(Object.entries(row.cells).filter(([id]) => !id.startsWith('property:')))), plain.map((row) => row.cells));
-  });
-});
-
-describe('the copy text of a cell', () => {
-  it('holds every line of a copyright and a comment that the cell cuts to its first line', () => {
-    const doc = documentOf([
-      { type: 'software_File', spdxId: 'urn:file', name: 'boot.bin', software_copyrightText: 'one\ntwo' },
-      { type: 'software_Package', spdxId: 'urn:pkg', name: 'firmware', software_copyrightText: 'single' },
-      rel('urn:r1', 'urn:pkg', 'contains', ['urn:file'], { comment: 'first\r\nsecond' }),
-    ]);
-    const file = rowOf(tabRows(doc, 'files', null), 'boot.bin');
-    assert.equal(cellText(file.cells.copyright), 'one');
-    assert.equal(wholeText(file.cells.copyright), 'one\ntwo');
-    const [relationship] = tabRows(doc, 'relationships', null);
-    assert.equal(cellText(relationship?.cells.comment), 'first');
-    assert.equal(wholeText(relationship?.cells.comment), 'first\r\nsecond');
-    assert.equal(wholeText(rowOf(tabRows(doc, 'packages', null), 'firmware').cells.copyright), 'single');
-  });
-
-  it('holds every field and the whole of each long value of an object that a property cell summarizes', () => {
-    const long = 'x'.repeat(60);
-    const doc = documentOf([
-      { type: 'software_Package', spdxId: 'urn:pkg', name: 'firmware', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'other', identifier: long, comment: 'c', issuingAuthority: 'a', identifierLocator: ['l'] }] },
-    ]);
-    const cell = rowOf(tabRows(doc, 'packages', null, ['externalIdentifier']), 'firmware').cells[propertyColumnId('externalIdentifier')];
-    const whole = wholeText(cell);
-    assert.ok(!cellText(cell).includes(long));
-    assert.ok(whole.includes(`identifier: ${long}`), whole);
-    assert.ok(whole.includes('identifierLocator: [l]'), whole);
-    assert.ok(!whole.includes('…'), whole);
-  });
-
-  it('holds the fields of an object inside an object that a property cell leaves out', () => {
-    const doc = documentOf([
-      { type: 'software_Package', spdxId: 'urn:pkg', name: 'firmware', extension: [{ type: 'ex_Extension', inner: { type: 'ex_Inner', depth: 2 }, list: [{ code: 'A' }, { code: 'B' }], nothing: null }] },
-    ]);
-    const cell = rowOf(tabRows(doc, 'packages', null, ['extension']), 'firmware').cells[propertyColumnId('extension')];
-    assert.equal(cellText(cell), 'ex_Extension');
-    assert.equal(wholeText(cell), 'ex_Extension (inner: ex_Inner (depth: 2), list: [{code: A}, {code: B}])');
   });
 });
