@@ -295,6 +295,17 @@ describe('the output', () => {
     assert.deepEqual(readdirSync(locked), ['out.html']);
   });
 
+  it('exits with 3 and keeps a write-protected output file as it was', { skip: posix || process.getuid?.() === 0 && 'the root user can write to any file' }, async () => {
+    const directory = folder();
+    const output = join(directory, 'out.html');
+    writeFileSync(output, 'old');
+    chmodSync(output, 0o444);
+    const result = await convert([INPUT, '-o', output]);
+    assert.deepEqual([result.code, result.err], [3, 'Cannot write the output\n']);
+    assert.equal(readFileSync(output, 'utf8'), 'old');
+    assert.deepEqual(readdirSync(directory), ['out.html']);
+  });
+
   it('exits with 3 and names TMPDIR when it cannot hold the page for standard output or a device', { skip: posix }, async (t) => {
     const missing = join(folder(), 'missing');
     const saved = process.env['TMPDIR'];
