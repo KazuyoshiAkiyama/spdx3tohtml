@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { after, describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
@@ -129,6 +130,33 @@ describe('scripts/check-ceilings.mjs', () => {
     const unmeasured = check((c) => (c === first ? undefined : c.ceiling));
     assert.equal(unmeasured.status, 1);
     assert.match(unmeasured.stderr, /not measured/);
+  });
+});
+
+describe('scripts/compare-pages.mjs', () => {
+  const page = (style: string, program: string, body: string): string =>
+    `<head><style>${style}</style></head><body>${body}<script id="app-script">${program}</script><script id="data">{}</script></body>`;
+  const compare = (a: string, b: string) => {
+    const folder = folderWith({ 'a.html': a, 'b.html': b });
+    return script('compare-pages.mjs', folder, 'a.html', 'b.html');
+  };
+
+  it('ignores the program and the style, and prints the first other difference', () => {
+    assert.equal(compare(page('a{}', 'one()', 'x'), page('b{color:red}', 'two();three()', 'x')).status, 0);
+    const { status, stdout } = compare(page('a{}', 'one()', 'x'), page('a{}', 'one()', 'y'));
+    assert.equal(status, 1);
+    assert.match(stdout, /^the pages differ at offset \d+ .*\n {2}a: .*x<script/);
+  });
+
+  it('compares the embedded documents decoded, whether a page holds them as JSON or as gzip in base64', () => {
+    const json = '{"name":"a</script>\u2028&","path":"\\\\u003c"}';
+    const plain = (id: string, text: string): string => `<script type="application/ld+json" id="${id}">${text.replace('<', '\\u003c').replace('>', '\\u003e').replace('\u2028', '\\u2028').replace('&', '\\u0026')}</script>`;
+    const packed = (id: string, text: string): string => `<script type="application/octet-stream" id="${id}" data-encoding="gzip+base64">${gzipSync(text).toString('base64')}</script>`;
+    assert.equal(compare(page('', '', plain('spdx-data', json)), page('', '', packed('spdx-data', json))).status, 0);
+    assert.equal(compare(page('', '', packed('diff-base" data-name="old.json', json)), page('', '', plain('diff-base" data-name="old.json', json))).status, 0);
+    const differ = compare(page('', '', plain('spdx-data', json)), page('', '', packed('spdx-data', '{"name":"b"}')));
+    assert.equal(differ.status, 1);
+    assert.match(differ.stdout, /differ/);
   });
 });
 
