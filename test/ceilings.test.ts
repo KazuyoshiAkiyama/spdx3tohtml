@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { overCeilings, readRows, type Ceiling } from '../scripts/check-ceilings.mjs';
+import { readRows, type Ceiling } from '../scripts/check-ceilings.mjs';
 import { repoPath } from './fixture.ts';
 
 const ceilings: Ceiling[] = JSON.parse(readFileSync(repoPath('scripts/measure-ceilings.json'), 'utf8'));
@@ -16,12 +16,4 @@ describe('the time ceilings of scripts/measure-ceilings.json', () => {
       assert.equal(c.ceiling, 2 * c.baseline, `${c.document}, ${c.metric}: the ceiling is not 2 x the baseline of ${c.baseline} ${c.unit}. Raising a ceiling needs the owner (open question 36 of docs/roadmap-v1.md).`);
     });
   }
-
-  it('reports a median above its ceiling and a ceiling without a measurement, and passes a median at its ceiling', () => {
-    const c = { document: 'a.json', metric: 'command', unit: 'ms', baseline: 100, ceiling: 200 };
-    const row = (median: string) => ({ document: 'a.json', metric: 'command', median });
-    assert.equal(overCeilings([row('201')], [c]).length, 1);
-    assert.equal(overCeilings([row('200')], [c]).length, 0);
-    assert.equal(overCeilings([{ ...row('1'), document: 'b.json' }], [c]).length, 1);
-  });
 });

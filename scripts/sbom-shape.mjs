@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { elementId, endpoints, isRelationship } from '../src/model/document.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { tabFor } from '../src/model/tables.ts';
@@ -17,8 +16,7 @@ const spread = (values) => {
   return { min: v[0] ?? 0, median: at(0.5), p90: at(0.9), p99: at(0.99), max: v[v.length - 1] ?? 0 };
 };
 
-/** @param {import('../src/model/json.ts').JsonObject[]} graph @returns {import('./sbom-shape.d.mts').Shape} */
-export function shape(graph) {
+function shape(graph) {
   const n = graph.length;
   const size = graph.map((e) => Buffer.byteLength(JSON.stringify(e)));
   const total = size.reduce((a, b) => a + b, 0);
@@ -134,11 +132,9 @@ export function shape(graph) {
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  if (!process.argv[2]) {
-    console.error('usage: node scripts/sbom-shape.mjs <document.json>');
-    process.exit(2);
-  }
-  const graph = JSON.parse(readFileSync(process.argv[2], 'utf8'))['@graph'];
-  console.log(JSON.stringify(shape(graph), null, 2));
+if (!process.argv[2]) {
+  console.error('usage: node scripts/sbom-shape.mjs <document.json>');
+  process.exit(2);
 }
+const graph = JSON.parse(readFileSync(process.argv[2], 'utf8'))['@graph'];
+console.log(JSON.stringify(shape(graph), null, 2));

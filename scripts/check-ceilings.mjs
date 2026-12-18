@@ -6,7 +6,7 @@ export function readRows(text) {
   return lines.map((fields) => Object.fromEntries(header.map((name, i) => [name, fields[i]])));
 }
 
-export function overCeilings(rows, ceilings) {
+function overCeilings(rows, ceilings) {
   return ceilings.flatMap(({ document, metric, unit, baseline, ceiling }) => {
     const row = rows.find((r) => r.document === document && r.metric === metric);
     const what = `${document}, ${metric}`;

@@ -9,4 +9,3 @@ export interface Ceiling {
 }
 
 export function readRows(text: string): Row[];
-export function overCeilings(rows: Pick<Row, string>[], ceilings: Pick<Ceiling, 'document' | 'metric' | 'unit' | 'baseline' | 'ceiling'>[]): string[];
