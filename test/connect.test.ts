@@ -7,7 +7,7 @@ import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { UUID, fixture, noticesJson } from './fixture.ts';
 
 function page(source = fixture('agl-base-files.spdx.json')) {
   const document = globalThis.document;
@@ -157,6 +157,38 @@ describe('palette', () => {
     click('[data-role="palette-type"][data-type="ai_AIPackage"]');
     click('[data-role="palette-type"][data-type="expandedlicensing_ListedLicense"]');
     assert.deepEqual(declared(), [...read, 'ai', 'expandedLicensing']);
+  });
+});
+
+describe('the identifier of a created object', () => {
+  const last = (mounted: ReturnType<typeof page>['mounted']): string => String(graphOf(mounted.getDocument()).at(-1)?.['spdxId']);
+
+  it('lies in the namespace of the document, for an element and for a relationship', () => {
+    const { click, connect, nodeOf, mounted } = page();
+    const namespace = new RegExp(`^http://spdx\\.org/spdxdocs/base-files-ee9424e3-1d7e-5739-b9cd-237a1a6f843f/e7cf8311c530385fdbbfb074271adbe5bd58ffdfacb5abce30eef873d86d4ba1/spdx3tohtml-${UUID}$`);
+    click('button[data-role="mode-edit"]');
+    click('[data-role="palette-type"][data-type="software_Package"]');
+    assert.match(last(mounted), namespace);
+    connect().complete(nodeOf('etc/fstab'), nodeOf('base-files'), { x: 1, y: 1 });
+    click('[data-role="connect-type"][data-type="dependsOn"]');
+    assert.match(last(mounted), namespace);
+  });
+
+  it('takes the namespace that the identifiers of a urn share, and the urn form when they share none', () => {
+    for (const [document, root, expected] of [
+      ['SPDXRef-DOCUMENT', 'SPDXRef-RootPackage', `^urn:spdx:spdx3tohtml:${UUID}$`],
+      ['urn:uuid:5f0c7f8e-1b1e-4f4e-9c55-6a0c6a8e1d11', 'urn:uuid:0b6c1c55-8f0a-4c1b-9b8e-2f9f6f2e7a10', `^urn:spdx:spdx3tohtml:${UUID}$`],
+      ['https://one.example/doc', 'https://two.example/pkg', `^urn:spdx:spdx3tohtml:${UUID}$`],
+      ['urn:cdxgen:spdx:d867#SPDXRef-DOCUMENT', 'urn:cdxgen:spdx:d867#SPDXRef-pkg', `^urn:cdxgen:spdx:d867#spdx3tohtml-${UUID}$`],
+    ] as const) {
+      const { click, mounted } = page(JSON.stringify({
+        '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+        '@graph': [{ type: 'SpdxDocument', spdxId: document, rootElement: [root] }, { type: 'software_Package', spdxId: root, name: 'root' }],
+      }));
+      click('button[data-role="mode-edit"]');
+      click('[data-role="palette-type"][data-type="software_File"]');
+      assert.match(last(mounted), new RegExp(expected), document);
+    }
   });
 });
 
