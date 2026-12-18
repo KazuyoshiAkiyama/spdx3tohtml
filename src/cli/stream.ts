@@ -1,7 +1,7 @@
 import { constants, isUtf8 } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { open, realpath, rename, rm, stat } from 'node:fs/promises';
+import { constants as fsConstants, createWriteStream } from 'node:fs';
+import { access, open, realpath, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { Readable, Transform, type TransformCallback } from 'node:stream';
@@ -384,6 +384,8 @@ export class OutputError extends Error {}
 export async function openOutput(destination: string | null, stdout: NodeJS.WritableStream): Promise<Output> {
   const existing = destination === null ? null : await stat(destination).catch(() => null);
   if (existing?.isDirectory()) throw new OutputError('Cannot write the output');
+  // The rename would replace a write-protected file, which a write in place refuses, as 0.10.0 and rehash do.
+  if (destination !== null && existing?.isFile()) await access(destination, fsConstants.W_OK).catch(() => { throw new OutputError('Cannot write the output'); });
   const target = destination !== null && (existing === null || existing.isFile()) ? await realpath(destination).catch(() => destination) : null;
   const temporary = target === null ? join(tmpdir(), `spdx3tohtml.${randomUUID()}.tmp`) : join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`);
   const handle = await open(temporary, 'wx').catch(() => {

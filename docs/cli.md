@@ -240,6 +240,7 @@ The rename has these effects:
 - A symbolic link as the output path is followed, so the link stays and the file that it names is replaced.
 - The new file has the mode of the file that it replaces.
 - A hard link to the output file is broken. The other names keep the old content.
+- A write-protected output file is not replaced. The command ends with exit code 3 and `Cannot write the output` before it converts, and the file stays as it was.
 - The folder of the output must be writable, also when the output file exists and is writable. Otherwise the command ends with exit code 3 before it converts, and the error is `Cannot create a temporary file next to <output>`. Version 0.10.0 wrote over such a file in place.
 - A file that a container mounts on its own, such as with `docker run -v "$PWD/out.html:/out.html"`, cannot be replaced, because Linux refuses a rename onto a mount point. The command ends with exit code 3 and `Cannot write the output`, and the file stays as it was. Mount the folder of the file instead.
 
