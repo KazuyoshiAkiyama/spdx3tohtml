@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
@@ -37,6 +38,7 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
   if (!view) throw new Error('The document has no window');
   const confirms: string[] = [];
   let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+  let hooks: ConnectHooks | undefined;
   const mounted = mount({
     root,
     document: source,
@@ -48,8 +50,9 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
       confirms.push(message);
       return confirm(message);
     },
-    attachGraph: (_container, _elements, _layout, select) => {
+    attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
       onSelect = select;
+      hooks = connect;
       return { update() {}, show() {}, setBoxSelect() {}, destroy() {} };
     },
   });
@@ -67,8 +70,8 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     };
     Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
   }
-  const click = (selector: string): void => {
-    find(selector).dispatchEvent(new view.Event('click', { bubbles: true }));
+  const click = (target: string | Element): void => {
+    (typeof target === 'string' ? find(target) : target).dispatchEvent(new view.Event('click', { bubbles: true }));
   };
   const at = (id: string): number => graphOf(mounted.getDocument()).findIndex((obj) => obj['spdxId'] === id || obj['@id'] === id);
   return {
@@ -84,6 +87,11 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     },
     select(id: string): void {
       onSelect(at(id), 'node');
+    },
+    connect(from: string, to: string): void {
+      assert.ok(hooks);
+      hooks.complete(at(from), at(to), { x: 1, y: 1 });
+      click('[data-role="connect-type"]');
     },
     dialog: find<HTMLDialogElement>('dialog[data-role="cascade-dialog"]'),
     status: (): string => find('[data-role="bulk-status"]').textContent ?? '',
@@ -201,5 +209,75 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(page.find('button[data-role="cascade-cancel"]').textContent, 'キャンセル');
     page.click('button[data-role="cascade-all"]');
     assert.match(page.status(), /^beta を削除しました。 このオブジェクトを指していたオブジェクト 27 件も削除しました。/);
+  });
+
+  it('removes a relationship that names a removed relationship, and takes the object out of one that names another', () => {
+    const page = open(sample([
+      { type: 'Annotation', spdxId: 'urn:n3', annotationType: 'review', subject: 'urn:r' },
+      { type: 'Relationship', spdxId: 'urn:r2', from: 'urn:agent', to: ['urn:r'], relationshipType: 'delegatedTo' },
+      { type: 'Relationship', spdxId: 'urn:r3', from: 'urn:agent', to: ['urn:r', 'urn:b'], relationshipType: 'other' },
+      { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-1' },
+      { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:s', from: 'urn:v', to: ['urn:b', 'urn:a'], relationshipType: 'affects' },
+      { type: 'Relationship', spdxId: 'urn:r8', from: 'urn:agent', to: [{ type: 'software_File', spdxId: 'urn:b', name: 'inline beta' }], relationshipType: 'other' },
+    ]));
+    page.remove('urn:b');
+    page.click('button[data-role="cascade-keep"]');
+    assert.equal(
+      page.status(),
+      'Deleted beta. Removed 3 relationships and changed 1. Took it out of the element and rootElement lists of 1 collections. 2 properties of other objects name it and stay as they are.',
+    );
+    assert.deepEqual(['urn:r', 'urn:r2', 'urn:r3'].map(page.at), [-1, -1, -1]);
+    const graph = graphOf(parseDocument(page.written()));
+    assert.deepEqual(graph[page.at('urn:s')]?.['to'], ['urn:a']);
+    assert.deepEqual(Object.keys(graph[page.at('urn:s')] ?? {}), ['type', 'spdxId', 'from', 'to', 'relationshipType']);
+    assert.equal(graph[page.at('urn:n3')]?.['subject'], 'urn:r');
+    assert.equal(JSON.stringify(graph[page.at('urn:r8')]?.['to']), '[{"type":"software_File","spdxId":"urn:b","name":"inline beta"}]');
+  });
+
+  it('names every property of an object that names it, and counts no relationship that goes with the set as changed', () => {
+    const page = open(sample([
+      { type: 'software_Package', spdxId: 'urn:c', name: 'gamma', suppliedBy: 'urn:b', originatedBy: ['urn:b'] },
+      { type: 'Relationship', spdxId: 'urn:r7', from: 'urn:agent', to: ['urn:b', 'urn:a'], relationshipType: 'other', originatedBy: ['urn:n'] },
+    ]));
+    page.remove('urn:b');
+    assert.deepEqual(page.items(), ['Annotation urn:n subject', 'Annotation second note subject', 'software_Package gamma suppliedBy, originatedBy', 'Relationship urn:r7 originatedBy']);
+    page.click('button[data-role="cascade-all"]');
+    assert.equal(
+      page.status(),
+      'Deleted beta. Also deleted 4 objects that named it. Removed 1 relationships and changed 0. Took it out of the element and rootElement lists of 1 collections.',
+    );
+  });
+
+  it('leaves every reference alone while another object carries the same identifier', () => {
+    const page = open(sample([{ type: 'software_File', spdxId: 'urn:b', name: 'beta again' }]));
+    page.remove('urn:b');
+    assert.equal(page.dialog.open, false);
+    assert.deepEqual(page.confirms, []);
+    assert.equal(page.status(), 'Deleted beta.');
+    const graph = graphOf(parseDocument(page.written()));
+    assert.deepEqual(graph.map((obj) => obj['name'] ?? obj['spdxId'] ?? obj['@id']), ['_:info', 'Ann', 'doc', 'alpha', 'urn:r', 'urn:n', 'second note', 'beta again']);
+    assert.deepEqual(graph[page.at('urn:doc')]?.['element'], ['urn:a', 'urn:b', 'urn:r', 'urn:n', 'urn:n2']);
+    assert.deepEqual(graph[page.at('urn:r')]?.['to'], ['urn:b']);
+  });
+
+  it('lists each created object at the end of the element list of the SpdxDocument, and declares its profile', () => {
+    const page = open(sample());
+    const holder = (): Record<string, unknown> => graphOf(parseDocument(page.written()))[page.at('urn:doc')] ?? {};
+    page.click('[data-role="palette-type"][data-type="Person"]');
+    assert.equal(Object.hasOwn(holder(), 'profileConformance'), false);
+    page.click('[data-role="palette-type"][data-type="software_Package"]');
+    page.connect('urn:agent', 'urn:a');
+    const alpha = [...page.root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
+    assert.ok(alpha);
+    page.click(alpha);
+    page.click('button[data-role="bulk"]');
+    page.find<HTMLOptionElement>('select[data-role="bulk-target"] option[title="urn:b"]').selected = true;
+    page.find<HTMLOptionElement>('select[data-role="bulk-direction"] option[value="in"]').selected = true;
+    page.click('button[data-role="bulk-apply"]');
+    const made = graphOf(parseDocument(page.written())).slice(-4);
+    assert.deepEqual([made[3]?.['from'], made[3]?.['to']], ['urn:b', ['urn:a']]);
+    assert.deepEqual(holder()['element'], ['urn:a', 'urn:b', 'urn:r', 'urn:n', 'urn:n2', ...made.map((obj) => obj['spdxId'])]);
+    assert.deepEqual(holder()['profileConformance'], ['core', 'software']);
+    assert.deepEqual(Object.keys(holder()), ['type', 'spdxId', 'name', 'element', 'rootElement', 'profileConformance']);
   });
 });

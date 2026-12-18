@@ -146,6 +146,18 @@ describe('palette', () => {
     assert.deepEqual(validateDocument(mounted.getDocument()), []);
     assert.deepEqual(checkModelConformance(mounted.getDocument()), []);
   });
+
+  it('declares the profile of a created element in the SpdxDocument, in the spelling of the schema', () => {
+    const { click, mounted } = page();
+    const declared = (): unknown => graphOf(mounted.getDocument()).find((obj) => obj['type'] === 'SpdxDocument')?.['profileConformance'];
+    const read = ['build', 'core', 'security', 'simpleLicensing', 'software'];
+    click('button[data-role="mode-edit"]');
+    click('[data-role="palette-type"][data-type="software_File"]');
+    assert.deepEqual(declared(), read);
+    click('[data-role="palette-type"][data-type="ai_AIPackage"]');
+    click('[data-role="palette-type"][data-type="expandedlicensing_ListedLicense"]');
+    assert.deepEqual(declared(), [...read, 'ai', 'expandedLicensing']);
+  });
 });
 
 describe('creating any class', () => {

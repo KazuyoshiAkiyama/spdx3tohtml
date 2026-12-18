@@ -75,12 +75,12 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     document.dispatchEvent(event);
     return event;
   };
-  const edit = (value: string): void => {
+  const edit = (value: string, key = 'software_packageVersion'): void => {
     click('button[data-role="mode-edit"]');
     const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === 'pkg');
     assert.ok(row);
     row.dispatchEvent(new view.Event('click', { bubbles: true }));
-    const field = find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]');
+    const field = find<HTMLTextAreaElement>(`#inspector textarea[data-key="${key}"]`);
     field.value = value;
     field.dispatchEvent(new view.Event('change', { bubbles: true }));
   };
@@ -254,6 +254,75 @@ describe('saving an edited document', () => {
     assert.equal(saved?.['creationInfo'], byId(graph, 'urn:doc.edited')?.['creationInfo']);
     assert.notEqual(saved?.['creationInfo'], '_:info');
     assert.equal(byId(graph, 'urn:p')?.['creationInfo'], '_:info');
+  });
+
+  const saved = async (source: Record<string, unknown>, edits: [string, string][]): Promise<Record<string, unknown>> => {
+    const { click, edit, settle, picks } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
+    for (const [key, value] of edits) edit(value, key);
+    click('header button[data-role="save-as"]');
+    await settle();
+    return JSON.parse(embeddedJson(picks[0]?.written ?? '')) as Record<string, unknown>;
+  };
+  const sourceWith = (change: (graph: Record<string, unknown>[]) => void): Record<string, unknown> => {
+    const source = JSON.parse(SOURCE) as { '@graph': Record<string, unknown>[] };
+    change(source['@graph']);
+    return source;
+  };
+
+  it('lists the agent and the tool of the save in the element list of the saved SpdxDocument', async () => {
+    const root = await saved(sourceWith((graph) => { (byId(graph, 'urn:doc') ?? {})['element'] = ['urn:p']; }), [['software_packageVersion', '2.0']]);
+    const graph = root['@graph'] as Record<string, unknown>[];
+    const added = graph.filter((obj) => obj['type'] === 'SoftwareAgent' || obj['type'] === 'Tool').map((obj) => obj['spdxId']);
+    assert.equal(added.length, 2);
+    assert.deepEqual(byId(graph, 'urn:doc.edited')?.['element'], ['urn:p', ...added]);
+  });
+
+  it('starts no element list in an SpdxDocument that has none when a palette class is created and saved', async () => {
+    const { click, settle, picks } = open('/work/report.html', 'file:', (name) => name);
+    click('button[data-role="mode-edit"]');
+    click('[data-role="palette-type"][data-type="software_File"]');
+    click('header button[data-role="save-as"]');
+    await settle();
+    const unlisted = embedded(picks[0]?.written)['@graph'];
+    assert.ok(unlisted.some((obj) => obj['type'] === 'software_File'));
+    const holder = byId(unlisted, 'urn:doc.edited');
+    assert.ok(holder);
+    assert.equal(Object.hasOwn(holder, 'element'), false);
+  });
+
+  it('maps each new reference to another document once in the import list, and no element of the document, no individual, no term of the specification, no blank, no placeholder and no text', async () => {
+    const old = 'https://other.example/old';
+    const supplied = sourceWith((graph) => {
+      Object.assign(byId(graph, 'urn:p') ?? {}, { suppliedBy: 'urn:ann', originatedBy: [old] });
+      graph.push({ type: 'Person', '@id': 'urn:at', creationInfo: '_:info', name: 'At' });
+    });
+    const [outside, fresh] = ['https://other.example/x', 'https://other.example/new'];
+    const inline = { type: 'Person', spdxId: 'urn:inline', name: 'In' };
+    const textUrl = 'https://other.example/version';
+    const unmapped = {
+      'an element of the document': ['urn:ann'],
+      'an element written inline': ['urn:inline'],
+      'an element with @id only': ['urn:at'],
+      'an individual': ['NoAssertionElement', 'NoneElement', 'SpdxOrganization', 'expandedlicensing_NoAssertionLicense', 'expandedlicensing_NoneLicense'],
+      'a term of the specification': ['https://spdx.org/rdf/3.0.1/terms/Core/NoneElement'],
+      'a blank': [' '],
+      'a blank node': ['_:b0'],
+      'a placeholder': ['urn:spdx:spdx3tohtml:todo', 'urn:spdx:spdx3tohtml:todo:2'],
+      'an identifier that the property held before': [old],
+    };
+    const root = await saved(supplied, [
+      ['suppliedBy', outside],
+      ['suppliedBy', 'urn:ann'],
+      ['suppliedBy', outside],
+      ['software_packageVersion', textUrl],
+      ['originatedBy', JSON.stringify([inline, ...Object.values(unmapped).flat(), fresh, fresh])],
+    ]);
+    const imports = byId(root['@graph'] as Record<string, unknown>[], 'urn:doc.edited')?.['import'];
+    const mapped = Array.isArray(imports) ? imports.map((map: Record<string, unknown>) => map['externalSpdxId']) : [];
+    for (const [kind, ids] of Object.entries({ ...unmapped, 'a URL in a text property': [textUrl] })) {
+      assert.deepEqual(ids.filter((id) => mapped.includes(id)), [], `${kind} got an ExternalMap`);
+    }
+    assert.deepEqual(imports, [outside, fresh].map((id) => ({ type: 'ExternalMap', externalSpdxId: id })), 'one ExternalMap for the supplier set twice and one for the identifier listed twice');
   });
 });
 
