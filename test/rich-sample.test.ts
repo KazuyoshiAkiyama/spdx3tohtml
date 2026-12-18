@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
+import { IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { validateDocument } from '../src/model/validate.ts';
@@ -20,7 +21,7 @@ describe('rich sample', () => {
     assert.deepEqual(validateDocument(doc), []);
     const classes = new Set(graph.map((obj) => primaryType(obj)));
     const relationshipTypes = new Set(graph.map((obj) => obj['relationshipType']).filter((type) => typeof type === 'string'));
-    assert.ok(classes.size >= 12, `${classes.size} classes`);
+    for (const cls of IN_SCOPE_CLASSES) assert.ok(classes.has(cls), `${cls} is missing`);
     assert.ok(relationshipTypes.size >= 15, `${relationshipTypes.size} relationship types`);
     assert.ok(graph.length >= 400 && graph.length <= 900, `${graph.length} objects`);
   });

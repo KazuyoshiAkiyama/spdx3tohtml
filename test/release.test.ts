@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
+import type { Ceiling } from '../scripts/check-ceilings.mjs';
 
 const folders: string[] = [];
 after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
@@ -108,6 +109,26 @@ describe('scripts/draft-changelog.mjs', () => {
       '## <version> - <yyyy-mm-dd>\n\n### Breaking changes\n\n- an option is gone\n\n### Added\n\n- a column\n\n### Fixed\n\n- a defect\n\n### Not sorted\n\n- Tidy up\n',
     );
     assert.match(stderr, /leaves out: 1 docs/);
+  });
+});
+
+describe('scripts/check-ceilings.mjs', () => {
+  const ceilings: Ceiling[] = JSON.parse(readFileSync(repoPath('scripts/measure-ceilings.json'), 'utf8'));
+  const [first] = ceilings;
+  const check = (median: (ceiling: Ceiling) => number | undefined) => {
+    const rows = ceilings.flatMap((c) => (median(c) === undefined ? [] : [`${c.document}\t${c.metric}\t${median(c)}`]));
+    const folder = folderWith({ 'measurements.tsv': ['document\tmetric\tmedian', ...rows, ''].join('\n') });
+    return script('check-ceilings.mjs', folder, join(folder, 'measurements.tsv'));
+  };
+
+  it('passes a median at its ceiling, and fails a median above it and a ceiling without a measurement', () => {
+    assert.equal(check((c) => c.ceiling).status, 0);
+    const over = check((c) => (c === first ? c.ceiling + 1 : c.ceiling));
+    assert.equal(over.status, 1);
+    assert.match(over.stderr, new RegExp(`over the ceiling of ${first?.ceiling} `));
+    const unmeasured = check((c) => (c === first ? undefined : c.ceiling));
+    assert.equal(unmeasured.status, 1);
+    assert.match(unmeasured.stderr, /not measured/);
   });
 });
 
