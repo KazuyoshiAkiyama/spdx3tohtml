@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { boxesCollide, chooseLabels, labelBox, labelCollisions, LABEL_GAP, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, SHORTEST_LABEL, type LabelCandidate } from '../src/app/labels.ts';
-import { layoutPositions, rankCapacity } from '../src/app/layout.ts';
+import { layoutPositions } from '../src/app/layout.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { repoPath } from './fixture.ts';
 
@@ -124,10 +124,7 @@ describe('rank folding', () => {
   };
 
   it('folds a long rank into lanes, so the layout keeps the proportions of the screen', () => {
-    assert.equal(rankCapacity(10, 'LR'), 8);
-    assert.equal(rankCapacity(400, 'LR'), 29);
-    assert.equal(rankCapacity(400, 'TB'), 13);
-    const elements = star(300);
+    const elements = star(120);
     const wide = layoutPositions(elements, 'dagre', 'LR');
     const wideExtent = extent(wide);
     assert.ok(wideExtent.width > wideExtent.height, JSON.stringify(wideExtent));

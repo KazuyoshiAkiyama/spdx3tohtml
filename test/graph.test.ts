@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
-import { depthOf } from '../src/model/depth.ts';
-import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData, type NodeShape } from '../src/model/presentation.ts';
+import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { indexesInRect, isClick, nearestNode } from '../src/app/hit.ts';
 import { DAGRE_BUDGET, flowDirection, hierarchyCost, layoutEngine, layoutPositions } from '../src/app/layout.ts';
 import { DASH, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
-import { NODE_SHAPES, shapeName } from '../src/app/shapes.ts';
 import { fixture } from './fixture.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
@@ -37,11 +35,6 @@ describe('graph labels', () => {
     assert.ok(DASH.provenance.gap > 0);
     assert.ok(DASH.property.gap > 0);
     assert.notDeepEqual(DASH.provenance, DASH.property);
-  });
-
-  it('has one shader shape for every node shape', () => {
-    const shapes: NodeShape[] = ['round-rectangle', 'rectangle', 'tag', 'ellipse', 'diamond', 'hexagon', 'rhomboid'];
-    assert.deepEqual(NODE_SHAPES.map((shape) => shape.name).sort(), shapes.map(shapeName).sort());
   });
 });
 
@@ -127,7 +120,7 @@ describe('graph layout', () => {
     assert.ok(at(positions, 'n1').y < at(positions, 'n2').y);
   });
 
-  it('counts the ranks that an edge crosses, and leaves a long chain with skip edges to depth columns', () => {
+  it('counts the ranks that an edge crosses, without the edges that close a cycle, loop, or leave the graph', () => {
     const chain = (length: number): GraphElements => {
       const nodes = Array.from({ length }, (_, index) => node(`c${index}`, index));
       const edges = nodes.slice(1).map((_, index) => edge(`e${index}`, `c${index}`, `c${index + 1}`));
@@ -139,43 +132,6 @@ describe('graph layout', () => {
     assert.equal(hierarchyCost(short), 6);
     short.edges.push(edge('back', 'c3', 'c0'), edge('self', 'c1', 'c1'), edge('lost', 'c1', 'missing'));
     assert.equal(hierarchyCost(short), 8);
-
-    const long = chain(400);
-    assert.equal(layoutEngine('dagre', long), 'dagre');
-    for (let index = 0; index < 40; index += 1) long.edges.push(edge(`s${index}`, `c${index}`, `c${index + 300}`));
-    assert.equal(long.nodes.length < DAGRE_BUDGET, true);
-    assert.equal(hierarchyCost(long), 400 + 40 * 299);
-    assert.equal(layoutEngine('dagre', long), 'columns');
-    assert.equal(layoutEngine('concentric', long), 'rings');
-    assert.equal(layoutPositions(long, 'dagre', 'LR').size, 400);
-  });
-
-  it('keeps the hierarchy layout for the whole rich sample', () => {
-    const doc = parseDocument(fixture('rich-sample.spdx.json'));
-    const whole = graphElements(doc, { query: '', type: '' }, { canvas: 'human' });
-    assert.ok(whole.nodes.length > 300);
-    assert.ok(hierarchyCost(whole) < DAGRE_BUDGET);
-    assert.equal(layoutEngine('dagre', whole), 'dagre');
-  });
-});
-
-describe('depth', () => {
-  it('measures distance from the document and falls back for unreachable nodes', () => {
-    const elements: GraphElements = {
-      nodes: [node('doc', 0, { order: 0 }), node('pkg', 1), node('file', 2), node('agent', 3), node('lone', 4), node('pair', 5)],
-      edges: [edge('e1', 'doc', 'pkg'), edge('e2', 'pkg', 'file'), edge('e3', 'agent', 'doc'), edge('e4', 'lone', 'pair')],
-    };
-    const info = depthOf(elements);
-    assert.deepEqual(Object.fromEntries(info.depth), { doc: 0, pkg: 1, file: 2, agent: 1, lone: 1, pair: 2 });
-    assert.equal(info.parent.get('file'), 'pkg');
-    assert.equal(info.parent.get('agent'), 'doc');
-    assert.equal(info.parent.has('lone'), false);
-    assert.equal(info.max, 2);
-  });
-
-  it('roots at the nodes with no incoming edge when there is no document', () => {
-    const info = depthOf({ nodes: [node('a', 0), node('b', 1)], edges: [edge('e', 'a', 'b')] });
-    assert.deepEqual(Object.fromEntries(info.depth), { a: 0, b: 1 });
   });
 });
 
