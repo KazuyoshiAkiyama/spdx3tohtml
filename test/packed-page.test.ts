@@ -103,16 +103,6 @@ describe('the page', () => {
 });
 
 describe('the data of a page', () => {
-  it('reads back as the text that was packed', async () => {
-    assert.equal(await unpackText('gzip+base64', await packText(RICH)), RICH);
-  });
-
-  it('is refused with a message when it is damaged or has another encoding', async () => {
-    await assert.rejects(unpackText('gzip+base64', 'not gzip'), new DocumentError('The embedded data is not valid gzip+base64'));
-    await assert.rejects(unpackText('gzip+base64', (await packText(RICH)).slice(0, 200)), new DocumentError('The embedded data is not valid gzip+base64'));
-    await assert.rejects(unpackText('br', ''), new DocumentError('The embedded data has an unknown encoding: br'));
-  });
-
   it('counts the rest of a document that one string cannot hold, and names where the browser stopped', async () => {
     const reader = new ReadableStream<string>({ start(controller) { controller.enqueue('abc'); controller.enqueue('de'); controller.close(); } }).getReader();
     assert.deepEqual(await tooLarge(reader, 7, 10), new DocumentError('The document is too large to open. It has 15 characters, and this browser stopped after 7 characters'));

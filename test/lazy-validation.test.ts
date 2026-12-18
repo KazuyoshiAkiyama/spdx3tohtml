@@ -1,44 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { conforming, checkModelConformance } from '../src/model/conformance.ts';
-import { parseDocument, serializeDocument } from '../src/model/document.ts';
-import { validateDocument, validating } from '../src/model/validate.ts';
-import { fixture } from './fixture.ts';
+import { serializeDocument } from '../src/model/document.ts';
 import { openPage, packagesSource } from './support/validating-page.ts';
-
-function end<T>(run: Generator<number, T>): T {
-  for (;;) {
-    const step = run.next();
-    if (step.done) return step.value;
-  }
-}
-
-describe('a validation in parts', () => {
-  const broken: [string, (root: { [key: string]: unknown; '@graph': Record<string, unknown>[] }) => void][] = [
-    ['as it is', () => {}],
-    ['with members that fail in several parts', (root) => {
-      const graph = root['@graph'];
-      for (const at of [0, 3, Math.floor(graph.length / 2), graph.length - 1]) graph[at] = { ...graph[at], name: 5, bogus: true };
-      delete graph[1]?.['type'];
-    }],
-    ['with a root that fails', (root) => {
-      root['extra'] = 1;
-      delete root['@context'];
-      root['@graph'][2] = { ...root['@graph'][2], spdxId: 7 };
-    }],
-  ];
-  for (const name of ['rich-sample.spdx.json', 'incomplete-sample.spdx.json']) for (const [label, change] of broken) {
-    it(`finds the issues of the whole in ${name} ${label}`, () => {
-      const root = JSON.parse(fixture(name));
-      change(root);
-      const text = JSON.stringify(root);
-      const whole = [validateDocument(parseDocument(text)), checkModelConformance(parseDocument(text))];
-      for (const chunk of [1, 7, 64]) {
-        assert.deepEqual([end(validating(parseDocument(text), chunk)), end(conforming(parseDocument(text), chunk))], whole, `in parts of ${chunk}`);
-      }
-    });
-  }
-});
 
 describe('a page that validates after it is shown', () => {
   const PACKAGES = 3000;

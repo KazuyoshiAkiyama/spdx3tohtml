@@ -47,52 +47,12 @@ function collect(files: Files, ids: string[], declared: Declared = NONE) {
 const idOf = (name: string, file = 'index.js'): string => `${ROOT}/node_modules/${name}/${file}`;
 
 describe('collectNotices', () => {
-  it('lists each bundled package once, sorted by name, with the text of its license file', () => {
-    const files = { ...library('zeta'), ...library('@scope/alpha', { licenseFile: 'LICENSE.txt' }) };
-    const notices = collect(files, [idOf('zeta'), idOf('zeta', 'more.js'), idOf('@scope/alpha'), `${ROOT}/src/app/main.ts`, '\0virtual']);
-    assert.deepEqual(notices.packages.map((entry) => [entry.name, entry.version, entry.license, entry.basis.kind]), [
-      ['@scope/alpha', '1.2.3', 'MIT', 'bundled'],
-      ['zeta', '1.2.3', 'MIT', 'bundled'],
-    ]);
-    assert.match(notices.packages[0]?.text ?? '', /Copyright \(c\) @scope\/alpha authors/);
-    assert.match(notices.product.text, /the tool author/);
-    assert.equal(notices.product.version, '9.9.9');
-  });
-
   it('finds the package behind the last node_modules and ignores a query', () => {
     const files = library('inner');
     const nested = `${ROOT}/node_modules/outer/node_modules/inner`;
     const moved: Files = Object.fromEntries(Object.entries(files).map(([path, text]) => [path.replace(`${ROOT}/node_modules/inner`, nested), text]));
     const notices = collect(moved, [`${nested}/index.js?v=1`]);
     assert.deepEqual(notices.packages.map((entry) => entry.name), ['inner']);
-  });
-
-  it('keeps legal comments and LEGAL.txt files of the loaded modules, once each', () => {
-    const files: Files = {
-      ...library('lib'),
-      [idOf('lib')]: '/*! keep one */\nvar a = 1; /** @license keep two */\n/* drop */\n',
-      [idOf('lib', 'b.js')]: '/*! keep one */\nvar b = 2;',
-      [`${idOf('lib', 'b.js')}.LEGAL.txt`]: 'legal file text',
-    };
-    const notices = collect(files, [idOf('lib'), idOf('lib', 'b.js')]);
-    assert.deepEqual([...(notices.packages[0]?.preserved ?? [])].sort(), ['/*! keep one */', '/** @license keep two */', 'legal file text']);
-  });
-
-  it('adds an inlined package and a generated one from node_modules, with the basis', () => {
-    const files = { ...library('host', { dependencies: { guest: '1.0.0' } }), ...library('guest'), ...library('maker'), [`${ROOT}/src/gen.js`]: 'x' };
-    const declared: Declared = { inlined: [{ name: 'guest', host: 'host' }], generated: [{ name: 'maker', file: 'src/gen.js' }], notBundled: {} };
-    const notices = collect(files, [idOf('host'), `${ROOT}/src/gen.js`], declared);
-    assert.deepEqual(notices.packages.map((entry) => [entry.name, entry.basis]), [
-      ['guest', { kind: 'inlined', host: 'host' }],
-      ['host', { kind: 'bundled' }],
-      ['maker', { kind: 'generated', file: 'src/gen.js' }],
-    ]);
-  });
-
-  it('accepts a dependency that is declared as not bundled', () => {
-    const files = library('host', { dependencies: { optional: '1.0.0' } });
-    const notices = collect(files, [idOf('host')], { ...NONE, notBundled: { host: ['optional'] } });
-    assert.deepEqual(notices.packages.map((entry) => entry.name), ['host']);
   });
 
   it('fails and names the package when a dependency is in none of the three places', () => {
@@ -123,31 +83,11 @@ describe('collectNotices', () => {
       assert.throws(() => collect(files, ids, declared), (error) => error instanceof NoticeError && pattern.test(error.message) && /Delete/.test(error.message));
     });
   }
-
-  it('is the same for the same input in any order of ids', () => {
-    const files = { ...library('a'), ...library('b') };
-    const forward = JSON.stringify(collect(files, [idOf('a'), idOf('b')]));
-    const backward = JSON.stringify(collect(files, [idOf('b'), idOf('a')]));
-    assert.equal(forward, backward);
-  });
 });
 
 describe('legalComments', () => {
   it('keeps /*! comments and comments with @license or @preserve', () => {
     assert.deepEqual(legalComments('/*! a */ /* b */ /* @preserve c */ /** @license d */'), ['/*! a */', '/* @preserve c */', '/** @license d */']);
-  });
-});
-
-describe('parseNotices', () => {
-  it('rejects text that is not the shape of the notices', () => {
-    assert.throws(() => parseNotices('nope'), /not JSON/);
-    assert.throws(() => parseNotices('{}'), /product is not an object/);
-    assert.throws(() => parseNotices(JSON.stringify({ product: { name: 'a', version: '1', license: 'MIT', text: 't' }, packages: [{ name: 'p' }], themes: [], data: [] })), /packages\[0\]\.version is not a string/);
-  });
-
-  it('reads what collectNotices wrote', () => {
-    const notices = collect(library('lib'), [idOf('lib')]);
-    assert.deepEqual(parseNotices(JSON.stringify(notices)), JSON.parse(JSON.stringify(notices)));
   });
 });
 

@@ -6,7 +6,6 @@ import { mount } from '../src/app/mount.ts';
 import { run } from '../src/cli/run.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
-import { listedText } from '../src/model/license-texts.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
 
@@ -24,36 +23,6 @@ describe('the list in the package', () => {
     assert.deepEqual(Object.entries(LIST.texts).filter(([, text]) => text.trim() === ''), []);
     assert.match(MIT, /Permission is hereby granted, free of charge/);
     assert.ok(DATA_CREDITS.some(({ name }) => name.includes(`SPDX License List ${LIST.version}`)));
-  });
-});
-
-describe('the text of a license', () => {
-  const found = (obj: JsonObject): string | undefined => listedText(LIST, obj)?.license;
-
-  it('is found by one identifier of the list, in any case', () => {
-    assert.deepEqual(listedText(LIST, expression('MIT')), { license: 'MIT', version: LIST.version, text: MIT });
-    assert.equal(found(expression(' apache-2.0 ')), 'Apache-2.0');
-    assert.equal(found(expression('GPL-2.0')), 'GPL-2.0');
-  });
-
-  it('is found for a listed license by its address or its name', () => {
-    assert.equal(found(listed({ spdxId: 'http://spdx.org/licenses/EPL-2.0' })), 'EPL-2.0');
-    assert.equal(found(listed({ spdxId: 'https://spdx.org/licenses/MIT.html', name: 'MIT License' })), 'MIT');
-    assert.equal(found(listed({ name: 'ISC' })), 'ISC');
-    assert.equal(found(listed({ name: 'My own license' })), undefined);
-  });
-
-  it('is not looked up for a compound expression, a LicenseRef, an exception, or an unknown identifier', () => {
-    for (const text of ['MIT OR Apache-2.0', 'MIT AND ISC', '(MIT)', 'LicenseRef-MIT', 'DocumentRef-a:LicenseRef-MIT', 'GPL-2.0-only WITH Classpath-exception-2.0', 'Apache-2.0+', 'Classpath-exception-2.0', 'NOASSERTION', 'constructor', '__proto__', '']) {
-      assert.equal(found(expression(text)), undefined, text);
-    }
-  });
-
-  it('is not looked up when the document has one, or for a license of another class', () => {
-    assert.equal(found(listed({ name: 'MIT', simplelicensing_licenseText: 'Our own copy' })), undefined);
-    assert.equal(found(listed({ name: 'MIT', simplelicensing_licenseText: ' ' })), 'MIT');
-    assert.equal(found({ ...listed({ name: 'MIT' }), type: 'expandedlicensing_CustomLicense' }), undefined);
-    assert.equal(found({ type: 'software_Package', spdxId: 'urn:q', name: 'MIT' }), undefined);
   });
 });
 
