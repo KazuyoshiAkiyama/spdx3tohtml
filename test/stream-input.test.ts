@@ -8,7 +8,6 @@ import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
-import { warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
@@ -382,10 +381,9 @@ describe('--vex: one warning for each product that matches no package, in statem
     }
   });
 
-  it('follows the statements and their products, where 0.10.0 followed the vulnerabilities of the document', async () => {
+  it('follows the order of the statements and their products, not the order of the vulnerabilities of the document', async () => {
     const vex = vexFile(statement('GHSA-x', 'pkg:npm/x@1'), statement('GHSA-y', 'pkg:npm/y2@1', 'pkg:npm/y1@1'));
     const document = documentOf(vulnerability('GHSA-y'), vulnerability('GHSA-x'));
-    assert.equal(`${warningsFromTable(write(document), [vex]).lines.join('\n')}\n`, unmatched(vex, 'pkg:npm/y2@1', 'pkg:npm/y1@1', 'pkg:npm/x@1'));
     assert.equal(await agree([vex], document), unmatched(vex, 'pkg:npm/x@1', 'pkg:npm/y2@1', 'pkg:npm/y1@1'));
   });
 
@@ -394,8 +392,6 @@ describe('--vex: one warning for each product that matches no package, in statem
     const apart = documentOf();
     const sharingCve = documentOf(vulnerability('GHSA-1', 'CVE-2026-0001'), vulnerability('GHSA-2', 'CVE-2026-0001'));
     const eachSpelling = unmatched(vex, 'pkg:npm/Foo@1', 'pkg:npm/foo@1');
-    assert.equal(`${warningsFromTable(write(apart), [vex]).lines.join('\n')}\n`, eachSpelling);
-    assert.equal(`${warningsFromTable(write(sharingCve), [vex]).lines.join('\n')}\n`, unmatched(vex, 'pkg:npm/Foo@1'), '0.10.0 merged the spellings of one shared vulnerability');
     for (const bytes of [apart, sharingCve]) {
       assert.equal(await agree([vex], bytes), eachSpelling);
     }
@@ -408,21 +404,19 @@ describe('--vex: one warning for each product that matches no package, in statem
     assert.equal(await agree([earlier], documentOf(vulnerability('CVE-2026-0001'), vulnerability('OSV-0', 'CVE-2026-0003'), vulnerability('OSV-1', 'CVE-2026-0001', 'CVE-2026-0003'))), unmatched(earlier, 'pkg:npm/missing@1'));
   });
 
-  it('writes the lines of 0.10.0, in statement order, for shared CVEs, aliases, two files, and products without a package URL', async () => {
-    const aliased = { vulnerability: { name: 'GHSA-alias', aliases: ['CVE-2026-0001'] }, products: [{ '@id': 'pkg:npm/aliased@1' }, { '@id': 'pkg:npm/a@1' }], status: 'fixed' };
-    const cases: { name: string; vex: string[]; document: Buffer }[] = [
-      { name: 'a shared CVE, through a vulnerability that no statement names', vex: [vexOf(['GHSA-late', 'pkg:npm/late@1'], ['CVE-2026-0005', 'pkg:npm/middle@1'], ['GHSA-first', 'pkg:npm/a@1'])], document: documentOf(vulnerability('GHSA-first', 'CVE-2026-0001'), vulnerability('OSV-unnamed', 'CVE-2026-0001', 'CVE-2026-0002'), vulnerability('CVE-2026-0005'), vulnerability('GHSA-late', 'CVE-2026-0002'), vulnerability('OSV-other', 'CVE-2026-0009')) },
-      { name: 'an alias and a product claimed twice', vex: [vexFile(aliased, statement('CVE-2026-0001', 'pkg:npm/aliased@1', 'pkg:npm/b@2'))], document: documentOf(vulnerability('CVE-2026-0001'), vulnerability('GHSA-alias')) },
-      { name: 'two files that name one vulnerability', vex: [vexOf(['CVE-2026-0001', 'pkg:npm/one@1']), vexOf(['CVE-2026-0001', 'pkg:npm/two@1'], ['CVE-2026-0002', 'pkg:npm/one@1'])], document: documentOf(vulnerability('CVE-2026-0002'), vulnerability('CVE-2026-0001')) },
-      { name: 'products without a package URL', vex: [vexFile(statement('CVE-2026-0001', { identifiers: { cpe23: 'cpe:2.3:a:x:y:1:*:*:*:*:*:*:*' } }, 'urn:no-purl', 'pkg:npm/e'), { vulnerability: { name: 'CVE-2026-0002' }, status: 'fixed' })], document: documentOf(vulnerability('CVE-2026-0002')) },
+  it('writes one line per unmatched product, in statement order, for shared CVEs, aliases, two files, and products without a package URL', async () => {
+    const shared = vexOf(['GHSA-late', 'pkg:npm/late@1'], ['CVE-2026-0005', 'pkg:npm/middle@1'], ['GHSA-first', 'pkg:npm/a@1']);
+    const aliased = vexFile({ vulnerability: { name: 'GHSA-alias', aliases: ['CVE-2026-0001'] }, products: [{ '@id': 'pkg:npm/aliased@1' }, { '@id': 'pkg:npm/a@1' }], status: 'fixed' }, statement('CVE-2026-0001', 'pkg:npm/aliased@1', 'pkg:npm/b@2'));
+    const first = vexOf(['CVE-2026-0001', 'pkg:npm/one@1']);
+    const second = vexOf(['CVE-2026-0001', 'pkg:npm/two@1'], ['CVE-2026-0002', 'pkg:npm/one@1']);
+    const withoutPurl = vexFile(statement('CVE-2026-0001', { identifiers: { cpe23: 'cpe:2.3:a:x:y:1:*:*:*:*:*:*:*' } }, 'urn:no-purl', 'pkg:npm/e'), { vulnerability: { name: 'CVE-2026-0002' }, status: 'fixed' });
+    const cases: { name: string; vex: string[]; document: Buffer; err: string }[] = [
+      { name: 'a shared CVE, through a vulnerability that no statement names', vex: [shared], document: documentOf(vulnerability('GHSA-first', 'CVE-2026-0001'), vulnerability('OSV-unnamed', 'CVE-2026-0001', 'CVE-2026-0002'), vulnerability('CVE-2026-0005'), vulnerability('GHSA-late', 'CVE-2026-0002'), vulnerability('OSV-other', 'CVE-2026-0009')), err: unmatched(shared, 'pkg:npm/late@1', 'pkg:npm/middle@1') },
+      { name: 'an alias and a product claimed twice', vex: [aliased], document: documentOf(vulnerability('CVE-2026-0001'), vulnerability('GHSA-alias')), err: unmatched(aliased, 'pkg:npm/aliased@1', 'pkg:npm/b@2') },
+      { name: 'two files that name one vulnerability', vex: [first, second], document: documentOf(vulnerability('CVE-2026-0002'), vulnerability('CVE-2026-0001')), err: unmatched(first, 'pkg:npm/one@1') + unmatched(second, 'pkg:npm/two@1', 'pkg:npm/one@1') },
+      { name: 'products without a package URL', vex: [withoutPurl], document: documentOf(vulnerability('CVE-2026-0002')), err: unmatched(withoutPurl, 'a product without a package URL', 'urn:no-purl', 'pkg:npm/e') },
     ];
-    for (const { name, vex, document } of cases) {
-      const err = await agree(vex, document);
-      const old = warningsFromTable(write(document), vex);
-      assert.equal(old.mayHaveMergedSpellings, false, name);
-      assert.deepEqual(warningsOf(err).sort(), old.lines.sort(), name);
-      assert.ok(old.lines.length >= 2, name);
-    }
+    for (const { name, vex, document, err } of cases) assert.equal(await agree(vex, document), err, name);
   });
 
   it('refuses a value too deep for JavaScript in an identifier of a package as not JSON', async () => {

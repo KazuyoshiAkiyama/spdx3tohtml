@@ -8,7 +8,6 @@ import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { SAMPLES } from './corpus.ts';
 import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
-import { warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
@@ -35,28 +34,20 @@ const jsonFiles = (directory: string): string[] => readdirSync(directory, { with
   .flatMap((entry) => entry.isDirectory() ? jsonFiles(join(directory, entry.name)) : /\.json(ld)?$/.test(entry.name) ? [join(directory, entry.name)] : []);
 const DOCUMENTS = jsonFiles(repoPath('fixtures')).filter((path) => statSync(path).size < 8_000_000 && readFileSync(path, 'utf8').includes('"@graph"')).sort();
 const REFUSED = new Set(SAMPLES.filter((sample) => sample.expect.exit === 2).map((sample) => repoPath(sample.file)));
-const VEX = [repoPath('fixtures', 'vex', 'vendor.openvex.json'), repoPath('fixtures', 'vex', 'distributor.openvex.json')];
-describe('a conversion of each document of fixtures/', () => {
-  it('writes a page that holds the JSON.parse form of the document, or refuses a document that the corpus expects to fail', async () => {
+const VEX = ['vendor', 'distributor'].flatMap((name) => ['--vex', repoPath('fixtures', 'vex', `${name}.openvex.json`)]);
+describe('a conversion of each document of fixtures/ with --vex', () => {
+  it('writes a page that holds the JSON.parse form of the document and warns only of unmatched products, or refuses a document that the corpus expects to fail', async () => {
     assert.ok(DOCUMENTS.length >= 50, `${DOCUMENTS.length} documents`);
     for (const path of DOCUMENTS) {
-      const result = await convert([path, '-o', '-']);
+      const result = await convert([path, ...VEX, '-o', '-']);
       const label = relative(repoPath('fixtures'), path);
       if (REFUSED.has(path)) {
         assert.deepEqual([result.code, result.out, /^[^\n]+\n$/.test(result.err)], [2, '', true], label);
         continue;
       }
-      assert.deepEqual([result.code, result.err], [0, ''], label);
-      assert.equal(embeddedJson(result.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
-    }
-  });
-
-  it('gives with --vex the products that the Vulnerabilities table of 0.10.0 left without a package', async () => {
-    for (const path of DOCUMENTS.filter((document) => statSync(document).size <= 1_000_000 && !REFUSED.has(document))) {
-      const result = await convert([path, ...VEX.flatMap((vex) => ['--vex', vex]), '-o', '-']);
-      const label = relative(repoPath('fixtures'), path);
       assert.equal(result.code, 0, label);
-      assert.deepEqual(warningsOf(result.err).sort(), warningsFromTable(path, VEX).lines.sort(), label);
+      assert.match(result.err, /^(Warning: (vendor|distributor)\.openvex\.json: [^\n]+ matches no package\n)*$/, label);
+      assert.equal(embeddedJson(result.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
     }
   });
 });

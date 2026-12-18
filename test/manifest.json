@@ -59,7 +59,6 @@
     { "match": "test/support/validating-page.ts", "categories": ["validate", "page"] },
     { "match": "test/support/corpus-documents.ts", "categories": ["corpus"] },
     { "match": "test/support/edit-property.ts", "categories": ["corpus"] },
-    { "match": "test/support/old-vex-warnings.ts", "categories": ["vex"] },
     { "match": "test/support/large-graph.ts", "categories": ["graph", "save-and-shell"] },
     { "match": "test/support/**", "categories": ["save-and-shell"] },
     { "match": "test/validate-history.json", "categories": ["validate"] },
