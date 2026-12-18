@@ -84,7 +84,7 @@ node scripts/fetch-samples.mjs   # needs the network; exits 1 when a file is mis
 CORPUS=all node --import ./test/register-vue.mjs --test test/corpus.test.ts test/corpus.heavy.test.ts
 ```
 
-`test/edit-property.test.ts` applies seeded random edits. A failure prints its seed and the command that runs that case again. `EDIT_SEEDS=250` runs more seeds than the fixed eight and takes about eight minutes.
+`test/edit-property.test.ts` applies seeded random edits with seeds 1 and 2, and `test/edit-property.heavy.test.ts` applies them with seeds 3 to 8. A failure prints its seed and the command that runs that case again. `EDIT_SEEDS=250 node --import ./test/register-vue.mjs --test test/edit-property.heavy.test.ts` runs seeds 3 to 250 and takes about eight minutes.
 
 The browser smoke. The third argument `interact` adds the box select, Relate, and the multi-line edit on the desktop viewport. A run takes about a minute on an idle machine and several minutes on a loaded one.
 

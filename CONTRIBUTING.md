@@ -43,7 +43,7 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 ## Run the tests
 
-`npm test` builds the command and the page, and then runs the light tier. The heavy tier holds each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. Such a test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tier.
+`npm test` builds the command and the page, and then runs the light tier. The heavy tier holds each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tier keeps one case for each behavior, and the heavy tier runs the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tier.
 
 ```sh
 npm test
@@ -73,7 +73,7 @@ The [compatibility promise](docs/roadmap-v1.md#the-compatibility-promise-of-10) 
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 
-**Proof.** `test/cli-contract.test.ts` pins the options and the exit codes. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, and `test/edit-property.test.ts` compare the meaning of saved documents.
+**Proof.** `test/cli-contract.test.ts` pins the options and the exit codes. `test/corpus.test.ts`, `test/corpus.heavy.test.ts`, `test/edit-property.test.ts`, and `test/edit-property.heavy.test.ts` compare the meaning of saved documents.
 
 ## Add a theme
 
