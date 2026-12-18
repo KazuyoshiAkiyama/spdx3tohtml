@@ -156,7 +156,7 @@
     "test/vex-cli.test.ts": { "categories": ["vex", "cli", "page"], "reads": [] },
     "test/vex-page.test.ts": { "categories": ["vex", "page"] },
     "test/vex.test.ts": { "categories": ["vex"] },
-    "test/view-option.test.ts": { "categories": ["page"] },
+    "test/view-option.test.ts": { "categories": ["save-and-shell", "page"] },
     "test/view.test.ts": { "categories": ["page"], "reads": ["src/**"] },
     "test/vulnerabilities.test.ts": { "categories": ["vex", "model", "config"] }
   },

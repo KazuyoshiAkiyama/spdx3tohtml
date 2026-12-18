@@ -35,6 +35,64 @@ const SAMPLE = JSON.stringify({
   ],
 });
 
+const PURL_GIVEN_TWICE = 'pkg:generic/model@3';
+
+const NESTED = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', creationInfo: '_:info', rootElement: ['urn:sbom'], dataLicense: 'urn:cc0' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc2', name: 'second document' },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+    { type: 'software_Sbom', spdxId: 'urn:sbom', name: 'sbom', rootElement: ['urn:fw'], element: ['urn:fw', 'urn:loose'] },
+    {
+      type: 'software_Package',
+      spdxId: 'urn:fw',
+      name: 'firmware',
+      suppliedBy: 'urn:ann',
+      software_copyrightText: 'Copyright firmware',
+      software_packageUrl: 'pkg:generic/fw@1',
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:2.3:a:acme:fw:1' }],
+    },
+    {
+      type: 'software_Package',
+      spdxId: 'urn:lib',
+      name: 'library',
+      software_copyrightText: 'NOASSERTION',
+      software_attributionText: ['Thanks to the library authors'],
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:generic/lib@2' }],
+    },
+    {
+      type: 'ai_AIPackage',
+      spdxId: 'urn:model',
+      name: 'model',
+      software_packageUrl: PURL_GIVEN_TWICE,
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: PURL_GIVEN_TWICE }],
+    },
+    { type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data', software_primaryPurpose: 'data' },
+    { type: 'software_File', spdxId: 'urn:fw-file', name: 'boot.bin', software_copyrightText: 'Copyright boot' },
+    { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c', software_copyrightText: 'Copyright lib' },
+    { type: 'software_File', spdxId: 'urn:loose', name: 'loose.txt', software_copyrightText: 'NONE' },
+    { type: 'software_File', spdxId: 'urn:stray', name: 'stray.txt' },
+    { type: 'software_Snippet', spdxId: 'urn:snip', name: 'snippet', software_snippetFromFile: 'urn:lib-file' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', name: 'MIT License', simplelicensing_licenseExpression: 'MIT' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:cc0', simplelicensing_licenseExpression: 'CC0-1.0' },
+    { type: 'expandedlicensing_CustomLicense', spdxId: 'urn:custom', name: 'Custom', simplelicensing_licenseText: 'text' },
+    rel('urn:r1', 'urn:fw', 'contains', ['urn:fw-file', 'urn:lib']),
+    rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+    rel('urn:r3', 'urn:fw', 'dependsOn', ['urn:lib']),
+    rel('urn:r4', 'urn:lib', 'dependsOn', ['urn:model']),
+    rel('urn:r5', 'urn:fw', 'hasDeclaredLicense', ['urn:mit']),
+    rel('urn:r6', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']),
+    rel('urn:r7', 'urn:fw', 'hasConcludedLicense', ['https://spdx.org/rdf/3.0.1/terms/Licensing/NoAssertionLicense']),
+    { type: 'LifecycleScopedRelationship', spdxId: 'urn:r8', from: 'urn:data', relationshipType: 'hasPrerequisite', to: ['urn:fw'], scope: 'build' },
+    // r9 to r11 repeat targets on purpose: the rollups of firmware name each target once.
+    rel('urn:r9', 'urn:fw', 'contains', ['urn:lib', 'urn:fw-file', 'urn:lib']),
+    rel('urn:r10', 'urn:fw', 'dependsOn', ['urn:model', 'urn:lib', 'urn:model']),
+    rel('urn:r11', 'urn:fw', 'hasDeclaredLicense', ['urn:cc0', 'urn:mit']),
+  ],
+});
+
 function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   const document = globalThis.document;
   const view = document.defaultView;
@@ -89,6 +147,11 @@ function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
     return found;
   };
   const names = (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? '');
+  const table = (...columns: string[]): string[][] => rows().map((item) => columns.map((column) => {
+    const held = item.querySelector(`td[data-column="${column}"]`);
+    const chips = [...(held?.querySelectorAll('.chip') ?? [])].map((chip) => chip.textContent);
+    return chips.length > 0 ? chips.join(', ') : held?.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held?.textContent ?? '';
+  }));
   const counts = (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('button[data-role="tab"]')].map((button) => [button.getAttribute('data-tab') ?? '', button.querySelector('.tab-count')?.textContent ?? '']));
   const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
   const search = (value: string): void => {
@@ -98,8 +161,10 @@ function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   };
   const page = (): string | null => find('.shell').getAttribute('data-page');
   const drawn = (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort();
-  return { document, root, mounted, seen, find, fire, click, tab, rows, row, cell, names, counts, inspected, search, page, drawn, attached: () => attached };
+  return { document, root, mounted, seen, find, fire, click, tab, rows, row, cell, names, table, counts, inspected, search, page, drawn, attached: () => attached };
 }
+
+const panelRows = (panel: Element, section: string): string[][] => [...panel.querySelectorAll(`section[data-section="${section}"] dl > div`)].map((pair) => [pair.querySelector('dt')?.textContent ?? '', pair.querySelector('dd')?.textContent ?? '']);
 
 describe('table page', () => {
   it('opens on the Packages tab and leaves the graph undrawn until its page is shown', () => {
@@ -123,7 +188,7 @@ describe('table page', () => {
   });
 
   it('shows the rows of each tab and the document as a panel', () => {
-    const { tab, names, rows, find, root, cell, inspected, click } = open();
+    const { tab, names, rows, table, find, root, cell, inspected, click } = open();
     tab('files');
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
     assert.equal(cell('boot.bin', 'package').textContent, 'firmware');
@@ -132,7 +197,7 @@ describe('table page', () => {
     assert.deepEqual(names(), ['MIT']);
     tab('relationships');
     assert.equal(rows().length, 5);
-    assert.deepEqual(rows().map((item) => item.querySelector('td[data-column="to"]')?.textContent), ['boot.bin', 'lib.c', 'library', 'tool', 'MIT']);
+    assert.deepEqual(table('to').flat(), ['boot.bin', 'lib.c', 'library', 'tool', 'MIT']);
     tab('other');
     assert.deepEqual(names(), ['Ann']);
     tab('document');
@@ -141,9 +206,65 @@ describe('table page', () => {
     assert.match(panel.textContent ?? '', /sample document/);
     assert.equal(panel.querySelector('section[data-section="profiles"]') !== null, true);
     assert.equal(panel.querySelector('button[data-role="chip"]')?.textContent, 'firmware');
+    assert.deepEqual(panelRows(panel, 'profiles'), [['Core', '6'], ['Software', '6'], ['Simple Licensing', '1']]);
     click('button[data-role="document-details"]');
     assert.equal(inspected(), 'sample document');
     assert.equal(find('[data-role="document-panel"]'), panel);
+  });
+
+  it('splits a nested document over the tabs, rolls each package up, and names the owner of each file', () => {
+    const { tab, table, names, counts, click, find } = open(NESTED);
+    assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '5', licenses: '3', relationships: '17', document: '1', other: '5' });
+    assert.deepEqual(table('name', 'type', 'supplier', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies'), [
+      ['firmware', 'software_Package', 'Ann', 'NOASSERTION', 'MIT, CC0-1.0', 'Copyright firmware', 'pkg:generic/fw@1', 'cpe:2.3:a:acme:fw:1', 'Copyright firmware\nThanks to the library authors\nCopyright boot', '1', '2', 'library, model'],
+      ['library', 'software_Package', '', '', 'MIT', 'NOASSERTION', 'pkg:generic/lib@2', '', 'Thanks to the library authors\nCopyright lib', '2', '1', 'model'],
+      ['model', 'ai_AIPackage', '', '', '', '', PURL_GIVEN_TWICE, '', '', '0', '0', ''],
+    ]);
+    click('thead button[data-column="files"]');
+    click('thead button[data-column="files"]');
+    assert.deepEqual(names(), ['library', 'firmware', 'model']);
+    tab('files');
+    assert.deepEqual(table('name', 'kind', 'package', 'fromFile'), [
+      ['boot.bin', 'file', 'firmware', ''],
+      ['lib.c', 'file', 'library', ''],
+      ['loose.txt', 'file', 'sbom', ''],
+      ['stray.txt', 'file', 'Unowned', ''],
+      ['snippet', 'snippet', 'library', 'lib.c'],
+    ]);
+    tab('licenses');
+    assert.deepEqual(table('name', 'kind', 'text', 'usedBy'), [
+      ['MIT', 'simplelicensing_LicenseExpression', '', '2'],
+      ['CC0-1.0', 'simplelicensing_LicenseExpression', '', '2'],
+      ['Custom', 'expandedlicensing_CustomLicense', 'licenseText', '0'],
+    ]);
+    tab('relationships');
+    assert.deepEqual(table('id').flat(), ['urn:r1', 'urn:r1', 'urn:r2', 'urn:r3', 'urn:r4', 'urn:r5', 'urn:r6', 'urn:r7', 'urn:r8', 'urn:r9', 'urn:r9', 'urn:r9', 'urn:r10', 'urn:r10', 'urn:r10', 'urn:r11', 'urn:r11']);
+    assert.deepEqual(table('from', 'relationshipType', 'to', 'scope', 'class').filter((_, at) => [0, 1, 7, 8].includes(at)), [
+      ['firmware', 'contains', 'boot.bin', '', 'Relationship'],
+      ['firmware', 'contains', 'library', '', 'Relationship'],
+      ['firmware', 'hasConcludedLicense', 'NOASSERTION', '', 'Relationship'],
+      ['data', 'hasPrerequisite', 'firmware', 'build', 'LifecycleScopedRelationship'],
+    ]);
+    tab('other');
+    assert.deepEqual(table('name', 'type', 'profile', 'purpose'), [
+      ['_:info', 'CreationInfo', 'Core', ''],
+      ['Ann', 'Person', 'Core', ''],
+      ['second document', 'SpdxDocument', 'Core', ''],
+      ['sbom', 'software_Sbom', 'Software', ''],
+      ['data', 'dataset_DatasetPackage', 'Dataset', 'data'],
+    ]);
+    tab('document');
+    const panel = find('[data-role="document-panel"]');
+    assert.deepEqual([...panel.querySelectorAll('section')].map((section) => section.dataset['section']), ['document', 'creation', 'profiles', 'root']);
+    assert.deepEqual(panelRows(panel, 'document').slice(0, 4), [['name', 'doc'], ['spdxId', 'urn:doc'], ['dataLicense', 'CC0-1.0'], ['rootElement', 'sbom']]);
+    assert.deepEqual(panelRows(panel, 'creation').slice(0, 2), [['created', '2026-01-01T00:00:00Z'], ['createdBy', 'Ann']]);
+    assert.deepEqual(panelRows(panel, 'profiles'), [['Core', '15'], ['Software', '8'], ['Simple Licensing', '2'], ['Expanded Licensing', '1'], ['AI', '1'], ['Dataset', '1']]);
+  });
+
+  it('shows only the profiles and the roots on the Document tab of a file without an SpdxDocument', () => {
+    const { tab, find } = open(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }] }));
+    tab('document');
+    assert.deepEqual([...find('[data-role="document-panel"]').querySelectorAll('section')].map((section) => section.dataset['section']), ['profiles', 'root']);
   });
 
   it('marks a file in no package as 未所属 on a Japanese page', () => {
@@ -280,6 +401,14 @@ describe('table page', () => {
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
     tab('packages');
     assert.equal(find('thead button[data-column="files"]').textContent, 'Files ↑');
+  });
+
+  it('puts a blank cell last in both directions of a sort', () => {
+    const { click, names } = open();
+    click('thead button[data-column="supplier"]');
+    assert.equal(names()[0], 'firmware');
+    click('thead button[data-column="supplier"]');
+    assert.equal(names()[0], 'firmware');
   });
 
   it('narrows every tab by the search, by a derived cell too, and keeps the tab counts', () => {
@@ -626,7 +755,7 @@ describe('row menu and package scope', () => {
   });
 
   it('scopes Files and Relationships to a package, marks its row, and clears with the chip or Undo', () => {
-    const { row, fire, find, root, tab, names, counts, click, rows } = open();
+    const { row, fire, find, root, tab, names, counts, click, rows, table } = open();
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
@@ -635,7 +764,7 @@ describe('row menu and package scope', () => {
     tab('files');
     assert.deepEqual(names(), ['lib.c']);
     tab('relationships');
-    assert.deepEqual(rows().map((item) => item.querySelector('td[data-column="id"]')?.textContent), ['urn:r2', 'urn:r3', 'urn:r4']);
+    assert.deepEqual(table('id').flat(), ['urn:r2', 'urn:r3', 'urn:r4']);
     click('.table-status button[data-role="scope-clear"]');
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(rows().length, 5);
@@ -673,13 +802,38 @@ describe('graph of a package', () => {
     assert.equal(drawn().length, 9);
   });
 
+  it('draws a nested package with its own contents, its dependencies at any distance, and its neighbors, in both views', () => {
+    const source = JSON.parse(NESTED) as { '@graph': Record<string, unknown>[] };
+    source['@graph'].push(rel('urn:r12', 'urn:doc', 'describes', ['urn:lib']), { type: 'software_Package', spdxId: 'urn:deep', name: 'deep' }, rel('urn:r13', 'urn:model', 'dependsOn', ['urn:deep']));
+    const { fire, find, drawn, seen, row, click } = open(JSON.stringify(source));
+    const scoped = (name: string): void => {
+      click('button[data-role="page-table"]');
+      fire(row(name), 'contextmenu');
+      fire(find('button[data-role="menu-package-graph"]'), 'click');
+    };
+    const ends = (): boolean => {
+      const shown = new Set(seen.at(-1)?.nodes.map((node) => node.data.id));
+      return (seen.at(-1)?.edges ?? []).every((edge) => shown.has(edge.data.source) && shown.has(edge.data.target));
+    };
+    scoped('library');
+    assert.deepEqual(drawn(), ['MIT License', 'NOASSERTION', 'deep', 'doc', 'firmware', 'lib.c', 'library', 'model', 'snippet']);
+    assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['library']);
+    assert.equal(ends(), true);
+    click('button[data-role="view-graph"]');
+    assert.deepEqual(drawn(), ['MIT License', 'deep', 'doc', 'firmware', 'lib.c', 'library', 'model', 'snippet', 'urn:r1', 'urn:r10', 'urn:r11', 'urn:r12', 'urn:r13', 'urn:r2', 'urn:r3', 'urn:r4', 'urn:r5', 'urn:r6', 'urn:r9']);
+    assert.equal(ends(), true);
+    click('button[data-role="view-human"]');
+    scoped('firmware');
+    assert.deepEqual(drawn(), ['MIT License', 'NOASSERTION', 'boot.bin', 'data', 'deep', 'firmware', 'library', 'model', 'urn:cc0']);
+  });
+
   it('shows the license relationships of a package in the inspector, each with its comment, and opens one', () => {
     const source = JSON.parse(SAMPLE) as { '@graph': Record<string, unknown>[] };
     source['@graph'].push(
       { ...rel('urn:r5', 'urn:lib', 'hasConcludedLicense', ['urn:mit']), comment: 'Read from the headers\nof every file' },
       { ...rel('urn:r6', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']), comment: 'From the manifest' },
     );
-    const { row, fire, root, find } = open(JSON.stringify(source));
+    const { row, fire, root, find, tab, inspected } = open(JSON.stringify(source));
     assert.equal(root.querySelector('thead button[data-column="declaredComment"], thead button[data-column="concludedComment"]'), null);
     fire(row('firmware'), 'click');
     assert.equal(root.querySelector('#inspector [data-role="inspector-licenses"]'), null);
@@ -695,6 +849,10 @@ describe('graph of a package', () => {
     fire(opened, 'click');
     assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="comment"]').value, 'Read from the headers\nof every file');
     assert.equal(find('#inspector [data-role="inspector-type"]').textContent, 'Relationship');
+    tab('licenses');
+    fire(row('MIT'), 'click');
+    assert.equal(inspected(), 'MIT');
+    assert.equal(root.querySelector('#inspector [data-role="inspector-licenses"]'), null);
   });
 
   it('names the SPDX 2.3 field under a property of the inspector, and nothing where SPDX 2.3 has none', () => {
@@ -1115,8 +1273,8 @@ describe('column filters', () => {
     '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
     '@graph': [
       { type: 'Organization', spdxId: 'urn:acme', name: 'Acme' },
-      { type: 'software_Package', spdxId: 'urn:p1', name: 'installer', software_primaryPurpose: 'install', suppliedBy: 'urn:acme' },
-      { type: 'software_Package', spdxId: 'urn:p2', name: 'libfoo', software_primaryPurpose: 'library', suppliedBy: 'urn:acme' },
+      { type: 'software_Package', spdxId: 'urn:p1', name: 'installer', software_primaryPurpose: 'install', suppliedBy: 'urn:acme', software_packageVersion: '10.0' },
+      { type: 'software_Package', spdxId: 'urn:p2', name: 'libfoo', software_primaryPurpose: 'library', suppliedBy: 'urn:acme', software_packageVersion: '2.0' },
       { type: 'software_Package', spdxId: 'urn:p3', name: 'libbar', software_primaryPurpose: 'library' },
       { type: 'software_File', spdxId: 'urn:f1', name: 'a.tar', software_primaryPurpose: 'archive' },
       { type: 'software_File', spdxId: 'urn:f2', name: 'b.c', software_primaryPurpose: 'source' },
@@ -1155,6 +1313,12 @@ describe('column filters', () => {
     assert.equal(popup(), null);
     fire(find('[data-role="column-menu"] button[data-role="column-menu-filter"]'), 'click');
     assert.deepEqual(values(), ['Acme2', '(blank)1']);
+  });
+
+  it('lists the values of a column in numeric order', () => {
+    const { funnel, values, fire } = openFiltered();
+    fire(funnel('version'), 'click');
+    assert.deepEqual(values(), ['2.01', '10.01', '(blank)1']);
   });
 
   it('opens the filter from the funnel while no column menu is open', () => {
@@ -1200,13 +1364,16 @@ describe('column filters', () => {
   });
 
   it('filters by contained text, offers only text for a long column, and unchecks all at once', () => {
-    const { funnel, apply, names, values, fire, find, root } = openFiltered();
+    const { funnel, apply, names, values, fire, find, root, document } = openFiltered();
     fire(funnel('id'), 'click');
     assert.equal(root.querySelector('[data-role="filter-values"]'), null);
     const contains = find<HTMLInputElement>('input[data-role="filter-contains"]');
-    contains.value = 'URN:P2';
+    contains.value = ' URN:P2 ';
     apply();
     assert.deepEqual(names(), ['libfoo']);
+    fire(funnel('id'), 'click');
+    assert.equal(find<HTMLInputElement>('input[data-role="filter-contains"]').value, 'URN:P2');
+    fire(document.body, 'keydown', 'Escape');
     fire(find('button[data-role="filters-clear"]'), 'click');
     fire(funnel('name'), 'click');
     const text = find<HTMLInputElement>('input[data-role="filter-contains"]');
@@ -1219,6 +1386,18 @@ describe('column filters', () => {
     assert.equal(find<HTMLInputElement>('input[data-role="filter-value"][data-value="libfoo"]').checked, false);
     apply();
     assert.deepEqual(names(), []);
+  });
+
+  it('offers only text for a column of lists and for the comment of a relationship', () => {
+    const { funnel, fire, root, tab, document } = openFiltered(NESTED);
+    for (const column of ['hashes', 'notice']) {
+      fire(funnel(column), 'click');
+      assert.equal(root.querySelector('[data-role="filter-values"]'), null, column);
+      fire(document.body, 'keydown', 'Escape');
+    }
+    tab('relationships');
+    fire(funnel('comment'), 'click');
+    assert.equal(root.querySelector('[data-role="filter-values"]'), null);
   });
 
   it('lists at most 300 values of a column, says how many more there are, and narrows the list by text', () => {
@@ -1251,12 +1430,13 @@ describe('column filters', () => {
   });
 
   it('keeps the filters of each tab apart', () => {
-    const { funnel, check, apply, names, tab, fire } = openFiltered();
+    const { funnel, check, apply, names, tab, fire, cell } = openFiltered();
     fire(funnel('purpose'), 'click');
     check('install', false);
     apply();
     tab('files');
     assert.deepEqual(names(), ['a.tar', 'b.c']);
+    assert.deepEqual([cell('a.tar', 'purpose').textContent, cell('b.c', 'purpose').textContent], ['archive', 'source']);
     fire(funnel('purpose'), 'click');
     check('source', false);
     apply();
@@ -1348,6 +1528,10 @@ describe('editing a cell in place', () => {
 
   it('adds a property that the element lacks', () => {
     const page = edit();
+    const home = begin(page, 'firmware', 'homePage');
+    home.value = 'https://fw.example';
+    page.fire(home, 'keydown', 'Enter');
+    assert.equal(stored(page, 2, 'software_homePage'), 'https://fw.example');
     page.tab('files');
     const input = begin(page, 'boot.bin', 'contentType');
     assert.equal(input.value, '');

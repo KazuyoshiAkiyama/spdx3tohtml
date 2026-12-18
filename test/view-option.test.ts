@@ -6,6 +6,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { shortcutsText } from '../src/app/i18n.ts';
 import { nextScreen, startScreen } from '../src/app/screen.ts';
 import { noticesJson, compressionsSettled } from './fixture.ts';
+import { fakeHistory } from './support/fake-history.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -79,7 +80,7 @@ interface Opened {
   settle(): Promise<void>;
 }
 
-function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountOptions['mode']; page?: MountOptions['page'] }): Opened {
+function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountOptions['mode']; page?: MountOptions['page']; nav?: MountOptions['nav'] }): Opened {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = 'en';
@@ -98,6 +99,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(options.edit === false ? { edit: false } : {}), ...(options.view ? { view: options.view } : {}) },
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
+    ...(options.nav ? { nav: options.nav } : {}),
     searchDelay: 0,
     confirm: () => true,
     host: {
@@ -299,6 +301,13 @@ describe('a page written with --view graph', () => {
     assert.equal(page.attached(), 1);
     assert.equal(page.find('#graph-pane').hidden, false);
     assert.equal(page.root.querySelector('tbody'), null);
+  });
+
+  it('drops the tab of a restored address and keeps its element', () => {
+    const past = fakeHistory('#tab=files&el=urn%3Ap');
+    const page = open({ view: 'graph', nav: past.host });
+    assert.equal(past.host.hash(), '#el=urn%3Ap');
+    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
   });
 
   it('keeps the layout select and the side toggle', () => {

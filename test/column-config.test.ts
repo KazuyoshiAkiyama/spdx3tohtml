@@ -3,8 +3,9 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
-import { DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
-import { GRID_TABS, type TableLayout } from '../src/model/tables.ts';
+import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
+import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
+import { COLUMN_PROPERTY, GRID_TABS, tabOfClass, type TableLayout } from '../src/model/tables.ts';
 import { run } from '../src/cli/run.ts';
 import { renderPage } from '../src/html/page.ts';
 import type { Packed } from '../src/html/packed.ts';
@@ -62,6 +63,24 @@ describe('--config', () => {
     const layout = resolveLayout(config);
     assert.deepEqual(layout.packages.columns.map((column) => [column.id, column.level, column.width]), [['id', 'optional', undefined], ['name', undefined, 99]]);
     assert.equal(layout.files, DEFAULT_LAYOUT.files);
+  });
+
+  it('accepts every property of every class on the table that shows its elements', async () => {
+    const tables = Object.fromEntries(GRID_TABS.map((tab) => {
+      const catalogKeys = [...new Set(IN_SCOPE_CLASSES.filter((type) => tabOfClass(type) === tab).flatMap((type) => classFields(type).map((field) => field.key)))];
+      const bare = (key: string): string => key.replace(/^[a-z]+_/, '');
+      const configName = (key: string): string => {
+        const column = [...COLUMN_NAMES[tab]].find(([, id]) => COLUMN_PROPERTY[id] === key);
+        if (column) return column[0];
+        if (catalogKeys.some((other) => other !== key && bare(other) === bare(key))) return key;
+        return bare(key);
+      };
+      const names = catalogKeys.map(configName);
+      assert.ok(names.length > 5, tab);
+      return [tab, { columns: Object.fromEntries(names.map((name) => [name, {}])) }];
+    }));
+    const given = await convert(['--config', 'columns.yaml'], JSON.stringify({ version: 1, tables }));
+    assert.equal(given.code, 0, given.err);
   });
 
   it('keeps the order of the file', async () => {

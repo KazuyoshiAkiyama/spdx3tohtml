@@ -11,7 +11,7 @@ const SOURCE = JSON.stringify({
   '@graph': [
     { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: ['urn:a'] },
     { type: 'software_Package', spdxId: 'urn:a', name: 'alpha', builtTime: '2026-03-01T00:00:00Z', software_attributionText: ['Thanks to A', 'Thanks to B'], software_sourceInfo: 'from the tarball' },
-    { type: 'software_Package', spdxId: 'urn:b', name: 'beta', builtTime: '2025-01-01T00:00:00Z' },
+    { type: 'software_Package', spdxId: 'urn:b', name: 'beta', builtTime: '2025-01-01T00:00:00Z', software_attributionText: 'Thanks to C' },
     { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
     { type: 'Annotation', spdxId: 'urn:note', subject: 'urn:a', statement: 'checked' },
     { type: 'Relationship', spdxId: 'urn:r', from: 'urn:a', relationshipType: 'dependsOn', to: ['urn:b'], security_score: 7.5 },
@@ -20,14 +20,14 @@ const SOURCE = JSON.stringify({
 
 const config = (tab: GridTab, columns: ColumnConfig['tables'][GridTab] & object): ColumnConfig => ({ version: 1, tables: { [tab]: columns } });
 
-function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode'] = 'edit') {
+function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode'] = 'edit', text: string = SOURCE) {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = 'en';
   document.body.replaceChildren();
   const root = document.createElement('div');
   document.body.append(root);
-  const source = parseDocument(SOURCE);
+  const source = parseDocument(text);
   const mounted = mount({
     root,
     document: source,
@@ -76,6 +76,7 @@ describe('a property column in the table', () => {
     assert.equal(page.cell('alpha', 'property:builtTime').textContent, '2026-03-01T00:00:00Z');
     assert.equal(page.cell('gamma', 'property:builtTime').textContent, '');
     assert.equal(page.cell('alpha', 'property:software_attributionText').textContent, 'Thanks to A+1');
+    assert.equal(page.find('button[data-role="tab"][data-tab="packages"] .tab-count').textContent, '3');
   });
 
   it('applies the settings of the column to its cells', () => {
@@ -90,6 +91,42 @@ describe('a property column in the table', () => {
     assert.equal(notes.root.querySelector('tbody td[data-column="property:subject"] button[data-role="chip"]')?.textContent, 'alpha');
     const scores = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships');
     assert.equal(scores.root.querySelector('tbody td[data-column="property:security_score"] .cell-number')?.textContent, '7.5');
+  });
+
+  it('shows a boolean, an object, and a value whose shape the schema does not expect, and keeps an outside reference as text', () => {
+    const odd = JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        { type: 'software_Package', spdxId: 'urn:p1', name: 'one', builtTime: ['2024-01-01', '2024-02-02'], releaseTime: 20240101, ai_energyConsumption: { notes: { deep: true } }, software_contentIdentifier: [{ type: 'software_ContentIdentifier', software_contentIdentifierType: 'gitoid', software_contentIdentifierValue: 'gitoid:blob:sha1:abc' }] },
+        { type: 'software_Package', spdxId: 'urn:p2', name: 'two', builtTime: { when: 'yesterday' }, software_attributionText: 'Only one notice' },
+        { type: 'software_File', spdxId: 'urn:f1', name: 'a.c', software_byteRange: { type: 'PositiveIntegerRange', beginIntegerRange: 1, endIntegerRange: 9, tags: ['a', 'b'], deep: { x: 1 } } },
+        { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT', expandedlicensing_isOsiApproved: true },
+        { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:odd', simplelicensing_licenseExpression: 'ODD', expandedlicensing_isOsiApproved: false },
+        { type: 'Annotation', spdxId: 'urn:a1', subject: 'urn:nowhere', statement: 'stale' },
+        { type: 'software_Sbom', spdxId: 'urn:sbom', name: 'sbom', rootElement: ['urn:p1', 'urn:gone'] },
+      ],
+    });
+    const page = open({ version: 1, tables: {
+      packages: { columns: { name: {}, builtTime: {}, releaseTime: {}, energyConsumption: {}, contentIdentifier: {}, attributionText: {} } },
+      files: { columns: { name: {}, byteRange: {} } },
+      licenses: { columns: { name: {}, isOsiApproved: {} } },
+      other: { columns: { name: {}, subject: {}, rootElement: {} } },
+    } }, 'packages', 'view', odd);
+    const shown = (column: string): string[] => [...page.root.querySelectorAll<HTMLElement>(`tbody td[data-column="property:${column}"]`)].map((held) => held.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held.textContent ?? '');
+    assert.deepEqual(shown('builtTime'), ['2024-01-01\n2024-02-02', '{when: yesterday}']);
+    assert.deepEqual(shown('releaseTime'), ['20240101', '']);
+    assert.deepEqual(shown('ai_energyConsumption'), ['{…}', '']);
+    assert.deepEqual(shown('software_contentIdentifier'), ['software_ContentIdentifier (software_contentIdentifierType: gitoid, software_contentIdentifierValue: gitoid:blob:sha1:abc)', '']);
+    assert.deepEqual(shown('software_attributionText'), ['', 'Only one notice']);
+    assert.deepEqual([...page.root.querySelectorAll('tbody td[data-column="property:software_attributionText"] button[data-role="cell-overflow"]')].map((button) => button.textContent), ['Only one notice']);
+    page.fire(page.find('button[data-tab="files"]'), 'click');
+    assert.deepEqual(shown('software_byteRange'), ['PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b])']);
+    page.fire(page.find('button[data-tab="licenses"]'), 'click');
+    assert.deepEqual(shown('expandedlicensing_isOsiApproved'), ['true', 'false']);
+    page.fire(page.find('button[data-tab="other"]'), 'click');
+    const chips = (column: string): [boolean, string][] => [...page.root.querySelectorAll(`tbody td[data-column="property:${column}"] .chip`)].map((chip) => [chip.matches('[data-role="chip"]'), chip.textContent ?? '']);
+    assert.deepEqual(chips('subject'), [[false, 'urn:nowhere']]);
+    assert.deepEqual(chips('rootElement'), [[true, 'one'], [false, 'urn:gone']]);
   });
 
   it('sorts by the heading, and hides from its column menu like any other column', () => {
@@ -107,6 +144,7 @@ describe('a property column in the table', () => {
   it('filters by the values of the column and searches its text', () => {
     const page = open(PACKAGES, 'packages');
     page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:builtTime"]'), 'click');
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="filter-values"] li')].map((item) => item.textContent), ['2025-01-01T00:00:00Z1', '2026-03-01T00:00:00Z1', '(blank)1']);
     const text = page.find<HTMLInputElement>('input[data-role="filter-contains"]');
     text.value = '2025';
     page.fire(text, 'input');
@@ -139,11 +177,17 @@ describe('a property column in the table', () => {
     assert.equal(stored(page, 3, 'builtTime'), undefined);
   });
 
-  it('leaves a list to the inspector, which shows the property under its key', () => {
+  it('leaves a list to the inspector, which shows the property under its key, and opens the folded side panel for a blank list', () => {
     const page = open(PACKAGES, 'packages');
-    page.begin('alpha', 'property:software_attributionText');
-    assert.equal(page.editorIn(page.cell('alpha', 'property:software_attributionText')), null);
-    assert.ok(page.root.querySelector('#inspector textarea[data-key="software_attributionText"]'));
+    for (const name of ['alpha', 'beta']) {
+      page.begin(name, 'property:software_attributionText');
+      assert.equal(page.editorIn(page.cell(name, 'property:software_attributionText')), null, name);
+      assert.ok(page.root.querySelector('#inspector textarea[data-key="software_attributionText"]'), name);
+    }
+    page.fire(page.find('button[data-role="side-collapse"]'), 'click');
+    assert.equal(page.find('.shell').getAttribute('data-collapsed'), 'on');
+    page.begin('gamma', 'property:software_attributionText');
+    assert.equal(page.find('.shell').getAttribute('data-collapsed'), 'off');
   });
 
   it('edits nothing when the page is not in edit mode', () => {

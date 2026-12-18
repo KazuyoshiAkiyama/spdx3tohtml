@@ -54,6 +54,8 @@ describe('the download location of a package', () => {
       assert.deepEqual([link?.textContent, link?.getAttribute('href'), link?.getAttribute('target'), link?.getAttribute('rel'), more.length], [ADDRESS, ADDRESS, '_blank', 'noopener noreferrer', 0], scope);
     }
     assert.equal(page.links('td[data-column="homePage"]').length, 0);
+    const odd = open('HTTPS://Example.org/p-1.0.tgz?x=1#y');
+    assert.equal(odd.links('td[data-column="download"]')[0]?.getAttribute('href'), 'https://example.org/p-1.0.tgz?x=1#y');
   });
 
   it('stays plain text in both places when it is not a web address', () => {
