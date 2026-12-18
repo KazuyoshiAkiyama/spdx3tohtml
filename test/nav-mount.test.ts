@@ -139,6 +139,24 @@ function openPackageGraph(page: Page, name: string): void {
   page.click('button[data-role="menu-package-graph"]');
 }
 
+function jumpToIssue(page: Page, text: string): void {
+  const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes(text));
+  assert.ok(issue, text);
+  page.fire(issue, 'click');
+}
+
+function title(page: Page): string | null | undefined {
+  return page.root.querySelector('[data-role="popup-title"]')?.textContent;
+}
+
+function typeFilter(page: Page, value: string): void {
+  const type = page.find<HTMLSelectElement>('select[data-role="type-filter"]');
+  const option = [...type.options].find((item) => item.value === value);
+  assert.ok(option, value);
+  option.selected = true;
+  page.fire(type, 'change');
+}
+
 describe('Back and Forward between the screens', () => {
   it('moves back and forward over a tab, a selected row, and the Table and Graph switch', () => {
     const page = open();
@@ -193,11 +211,7 @@ describe('Back and Forward between the screens', () => {
 
   it('goes back over a type filter of the graph', () => {
     const page = open(SAMPLE, '', { page: 'graph' });
-    const type = page.find<HTMLSelectElement>('select[data-role="type-filter"]');
-    const option = [...type.options].find((item) => item.value === 'software_File');
-    assert.ok(option);
-    option.selected = true;
-    page.fire(type, 'change');
+    typeFilter(page, 'software_File');
     assert.equal(page.drawn().includes('tool'), false, 'the filter keeps the files and what touches them');
     assert.equal(page.past.entries.length, 2);
     assert.match(page.past.host.hash(), /type=software_File/);
@@ -209,9 +223,7 @@ describe('Back and Forward between the screens', () => {
 
   it('makes one entry of a jump to a validation issue, and goes back to the screen before it', () => {
     const page = open(FILE_NAME_IS_A_NUMBER);
-    const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
-    assert.ok(issue);
-    page.fire(issue, 'click');
+    jumpToIssue(page, 'name must be string');
     assert.equal(page.screen().tab, 'files');
     assert.equal(page.past.entries.length, 2);
     page.past.back();
@@ -235,9 +247,7 @@ describe('Back and Forward between the screens', () => {
       ],
     });
     const jumpAndUndo = (page: Page): void => {
-      const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
-      assert.ok(issue);
-      page.fire(issue, 'click');
+      jumpToIssue(page, 'name must be string');
       assert.doesNotMatch(page.past.host.hash(), /scope=/);
       assert.match(page.past.host.hash(), /el=urn%3Abad-file/);
       page.click('button[data-role="mode-edit"]');
@@ -262,9 +272,7 @@ describe('Back and Forward between the screens', () => {
     const page = open(largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]), '', { page: 'graph' });
     assert.equal(page.drawn().length, 71);
     page.pick('urn:pkg-3', 'node');
-    const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
-    assert.ok(issue);
-    page.fire(issue, 'click');
+    jumpToIssue(page, 'name must be string');
     assert.equal(page.drawn().includes('bad-file'), true);
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
@@ -272,14 +280,41 @@ describe('Back and Forward between the screens', () => {
     assert.equal(page.screen().inspected, 'pkg-3');
   });
 
+  it('pins the node of a jump made where the depth limit is off, so the Human view with no filter draws it, and one Undo takes the pin away', () => {
+    const source = largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]);
+    const contexts: [string, (page: Page) => void, (page: Page) => void][] = [
+      ['the Graph view', (page) => page.click('button[data-role="view-graph"]'), (page) => page.click('button[data-role="view-human"]')],
+      ['a search', (page) => page.search('bad-file'), (page) => page.search('')],
+      ['a type filter', (page) => typeFilter(page, 'software_File'), (page) => typeFilter(page, '')],
+      ['a drill-down', (page) => page.click('#inspector button[data-role="drill-down"]'), (page) => page.click('[data-role="trail-root"]')],
+    ];
+    for (const [context, enter, leave] of contexts) {
+      const page = open(source, '', { page: 'graph' });
+      page.pick('urn:pkg-9', 'node');
+      enter(page);
+      jumpToIssue(page, 'name must be string');
+      leave(page);
+      assert.equal(page.drawn().includes('bad-file'), true, context);
+    }
+
+    const page = open(source, '', { page: 'graph' });
+    page.pick('urn:pkg-3', 'node');
+    page.click('button[data-role="view-graph"]');
+    jumpToIssue(page, 'name must be string');
+    page.click('button[data-role="mode-edit"]');
+    page.click('button[data-role="undo"]');
+    assert.equal(page.find('button[data-role="view-graph"]').getAttribute('aria-pressed'), 'true', 'the Undo takes back only the jump');
+    assert.equal(page.screen().inspected, 'pkg-3');
+    page.click('button[data-role="view-human"]');
+    assert.equal(page.drawn().includes('bad-file'), false, 'one Undo takes the pin away');
+  });
+
   it('adds no Undo step for a jump to an element that the Human view does not draw while an expansion exists', () => {
     const page = open(largeGraph([{ ...rel('bad-rel', 'urn:pkg-9', 'contains', ['urn:nowhere']), name: 5 }]), '', { page: 'graph' });
     page.pick('urn:pkg-3', 'node');
     page.click('button[data-role="popup-expand"]');
     assert.equal(page.drawn().length, 91);
-    const issue = [...page.root.querySelectorAll<HTMLElement>('#validation button[data-role="issue"]')].find((item) => item.textContent?.includes('name must be string'));
-    assert.ok(issue);
-    page.fire(issue, 'click');
+    jumpToIssue(page, 'name must be string');
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
     assert.equal(page.drawn().length, 71, 'the one Undo takes back the Expand');
@@ -457,7 +492,6 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
 });
 
 describe('Back and Forward over Collapse and Go to parent in the graph', () => {
-  const title = (page: Page): string | null | undefined => page.root.querySelector('[data-role="popup-title"]')?.textContent;
   const shown = (page: Page, label: string): boolean => page.drawn().includes(label);
 
   it('leaves a collapse as it is over Back and Forward, and Undo still brings the expansion back', () => {
@@ -485,19 +519,19 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(shown(page, 'file-3-5'), true, 'Undo brings back the collapsed expansion');
   });
 
-  it('collapses a node that Back visited while an expansion showed it, and takes the hidden nodes out of the box selection', () => {
-    const page = open(largeGraph(), '', { page: 'graph' });
+  it('collapses a node that Back visited while an expansion showed it, also when the node has an arrow to a drawn node, and takes the hidden nodes out of the box selection', () => {
+    const page = open(largeGraph([rel('urn:uses-3-2', 'urn:pkg-5', 'dependsOn', ['urn:file-3-2'])]), '', { page: 'graph' });
+    const before = page.drawn();
     page.pick('urn:pkg-3', 'node');
     page.click('button[data-role="popup-expand"]');
-    assert.equal(page.drawn().length, 91);
+    assert.equal(shown(page, 'file-3-2'), true);
     page.pick('urn:file-3-2', 'node');
     page.pick('urn:pkg-5', 'node');
     page.past.back();
     assert.equal(title(page), 'file-3-2');
     page.pick('urn:pkg-3', 'node');
     page.click('button[data-role="popup-collapse"]');
-    assert.equal(page.drawn().length, 71);
-    assert.equal(shown(page, 'file-3-2'), false);
+    assert.deepEqual(page.drawn(), before, 'the arrow from pkg-5 does not keep file-3-2');
 
     page.click('button[data-role="popup-expand"]');
     const box = page.find<HTMLInputElement>('input[data-role="box-select"]');
@@ -596,11 +630,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(offered(), false);
     page.click('button[data-role="view-human"]');
     assert.equal(offered(), true);
-    const type = page.find<HTMLSelectElement>('select[data-role="type-filter"]');
-    const packages = [...type.options].find((item) => item.value === 'software_Package');
-    assert.ok(packages);
-    packages.selected = true;
-    page.fire(type, 'change');
+    typeFilter(page, 'software_Package');
     assert.equal(title(page), 'pkg-3');
     assert.equal(offered(), false);
   });
