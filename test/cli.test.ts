@@ -160,6 +160,10 @@ describe('run', () => {
       assert.match(embeddedJson(body), /urn:p/);
       const missing = await fetch(new URL('/missing', url));
       assert.equal(missing.status, 404);
+      const index = await fetch(new URL('/index.html', url));
+      assert.equal(await index.text(), body, 'GET /index.html');
+      const post = await fetch(url, { method: 'POST', body: 'x' });
+      assert.equal(post.status, 404, 'POST /');
     } finally {
       controller.abort();
     }
@@ -223,31 +227,6 @@ describe('language', () => {
   });
 });
 
-describe('startServer', () => {
-  it('reports a busy port as a serve failure', async () => {
-    const first = await startServer('<p>one</p>', 0);
-    await assert.rejects(startServer('<p>two</p>', first.port), /in use/);
-    await first.close();
-  });
-});
-
-describe('serve routes', () => {
-  it('answers GET /index.html with the page and a non-GET request to / with 404', async () => {
-    const server = await startServer('<p>the page</p>', 0);
-    try {
-      const page = await fetch(new URL('/index.html', server.url));
-      assert.equal(page.status, 200);
-      assert.equal(await page.text(), '<p>the page</p>');
-      const posted = await fetch(server.url, { method: 'POST', body: 'x' });
-      assert.equal(posted.status, 404);
-      const headed = await fetch(server.url, { method: 'DELETE' });
-      assert.equal(headed.status, 404);
-    } finally {
-      await server.close();
-    }
-  });
-});
-
 describe('run exit codes', () => {
   async function invoke(argv: string[], cwd: string, stdin: string[] = []): Promise<{ code: number; out: string; err: string }> {
     const io = streams();
@@ -263,8 +242,7 @@ describe('run exit codes', () => {
     const holder = await startServer('<p>held</p>', 0);
     try {
       const result = await invoke(['doc.json', '--serve', '-p', String(holder.port)], cwd);
-      assert.equal(result.code, 3);
-      assert.notEqual(result.err.trim(), '');
+      assert.deepEqual([result.code, result.err], [3, 'The port is in use\n']);
     } finally {
       await holder.close();
     }
