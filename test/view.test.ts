@@ -375,6 +375,45 @@ describe('mount', () => {
     field.dispatchEvent(domEvent(document, 'change'));
     assert.deepEqual(graphOf(mounted.getDocument()).map((obj) => obj['spdxId']), ['urn:alpha', 'urn:gamma']);
   });
+
+  it('draws an edge from each end of an array from, and keeps the shapes of from and to after an edit of the relationship', () => {
+    const { document, root } = freshPage();
+    const seen: GraphElements[] = [];
+    let select: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
+    const mounted = mount({
+      root,
+      document: parseDocument(JSON.stringify({
+        '@context': 'c',
+        '@graph': [
+          { type: 'software_Package', name: 'alpha', spdxId: 'urn:a' },
+          { type: 'software_Package', name: 'beta', spdxId: 'urn:b' },
+          { type: 'software_Package', name: 'gamma', spdxId: 'urn:c' },
+          { type: 'Relationship', spdxId: 'urn:r', from: ['urn:a', 'urn:b'], to: 'urn:c', relationshipType: 'other', comment: 'before' },
+        ],
+      })),
+      parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+      page: 'graph',
+      searchDelay: 0,
+      confirm: () => false,
+      attachGraph: (_container, elements, _layout, onSelect) => {
+        seen.push(elements);
+        select = onSelect;
+        return { update: (next: GraphElements) => void seen.push(next), show() {}, setBoxSelect() {}, destroy() {} };
+      },
+    });
+    const edges = (): string[] => (seen.at(-1)?.edges ?? []).filter((edge) => edge.data.label === 'other').map((edge) => `${edge.data.source}>${edge.data.target}`).sort();
+    assert.deepEqual(edges(), ['n0>n2', 'n1>n2']);
+    editMode(root, document);
+    select(3, 'edge');
+    const comment = root.querySelector('textarea[data-key="comment"]') as HTMLTextAreaElement;
+    comment.value = 'after';
+    comment.dispatchEvent(domEvent(document, 'change'));
+    const relationship = graphOf(mounted.getDocument())[3];
+    assert.equal(relationship?.['comment'], 'after');
+    assert.deepEqual(relationship?.['from'], ['urn:a', 'urn:b']);
+    assert.equal(relationship?.['to'], 'urn:c');
+    assert.deepEqual(edges(), ['n0>n2', 'n1>n2']);
+  });
 });
 
 function snapshot(elements: GraphElements, layout: string): { layout: string; nodes: number; externals: number } {

@@ -269,6 +269,14 @@ describe('saving an edited document', () => {
     return source;
   };
 
+  it('writes the other root keys back in the order that was read, also a key before @context', async () => {
+    const { '@context': context, '@graph': graph } = JSON.parse(SOURCE) as Record<string, unknown>;
+    const root = await saved({ 'x-first': 1, '@context': context, note: { b: 1, a: 2 }, '@graph': graph, 'x-last': [3] }, [['software_packageVersion', '2.0']]);
+    assert.deepEqual(Object.keys(root), ['x-first', '@context', 'note', '@graph', 'x-last']);
+    assert.deepEqual(Object.keys(root['note'] as object), ['b', 'a']);
+    assert.deepEqual(root['x-last'], [3]);
+  });
+
   it('lists the agent and the tool of the save in the element list of the saved SpdxDocument', async () => {
     const root = await saved(sourceWith((graph) => { (byId(graph, 'urn:doc') ?? {})['element'] = ['urn:p']; }), [['software_packageVersion', '2.0']]);
     const graph = root['@graph'] as Record<string, unknown>[];

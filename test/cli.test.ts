@@ -437,6 +437,53 @@ describe('run warnings', () => {
     assert.equal(result.err, '');
   });
 
+  it('counts the same inexact numbers as a reviver in random input', async () => {
+    let seed = 11;
+    const random = (below: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % below;
+    };
+    const pick = <T>(items: readonly T[]): T => items[random(items.length)] as T;
+    const space = (): string => pick(['', ' ', '\n  ', '\t', '\r\n']);
+    const digits = (count: number): string => Array.from({ length: count }, (_, at) => String(at === 0 ? 1 + random(9) : random(10))).join('');
+    const sign = (): string => pick(['', '-']);
+    const integer = (): string => digits(1 + random(22));
+    const fraction = (): string => pick(['', `.${digits(1 + random(3))}`]);
+    const exponent = (): string => pick(['', '', `${pick(['e', 'E'])}${pick(['', '+', '-'])}${digits(1 + random(3))}`]);
+    const number = (): string => `${sign()}${integer()}${fraction()}${exponent()}`;
+    const value = (depth: number): string => {
+      const kind = depth > 2 ? random(3) : random(5);
+      if (kind === 0) return number();
+      if (kind === 1) return JSON.stringify(`x: ${number()}, ${pick(['', 'Version: 29.9ef079ed'])}`);
+      if (kind === 2) return pick(['true', 'null', '"a"']);
+      if (kind === 3) return `[${space()}${Array.from({ length: random(4) }, () => value(depth + 1)).join(`${space()},${space()}`)}${space()}]`;
+      return `{${space()}${Array.from({ length: random(4) }, (_, at) => `"k${at}"${space()}:${space()}${value(depth + 1)}`).join(`${space()},${space()}`)}${space()}}`;
+    };
+    const rounds = Array.from({ length: 400 }, (_, at) => [`{"n":${space()}${value(0)}${space()}}`, `"x${at}":${space()}${value(0)}`]);
+    const text = `{${space()}"@graph"${space()}:${space()}[${rounds.map(([element]) => element).join(`${space()},${space()}`)}],${space()}${rounds.map(([, key]) => key).join(`,${space()}`)}${space()}}`;
+    let changed = 0;
+    JSON.parse(text, (_key, parsed: unknown, context?: { source?: string }) => {
+      const source = context?.source;
+      if (typeof parsed === 'number' && typeof source === 'string' && (!Number.isFinite(parsed) || (/^-?\d+$/.test(source) && BigInt(source) !== BigInt(parsed)))) changed += 1;
+      return parsed;
+    });
+    assert.ok(changed > 20, `only ${changed} changed numbers were generated`);
+    const result = await convert(text);
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.err, new RegExp(`^Warning: ${changed} numbers in the input cannot be carried exactly`));
+    assert.equal(result.err.trimEnd().split('\n').length, 1);
+  });
+
+  it('counts one inexact number in a 16-digit integer, a negative 20-digit integer, and 1E+400 in a root key', async () => {
+    for (const [edge, input] of [
+      ['16-digit integer', '{"@graph":[{"a":9007199254740993}]}'],
+      ['negative 20-digit integer', '{"@graph":[{"a":-12345678901234567890}]}'],
+      ['1E+400 in a root key', '{"@graph":[],"x":[1E+400]}'],
+    ] as const) {
+      assert.match((await convert(input)).err, /^Warning: 1 number in the input cannot be carried exactly/, edge);
+    }
+  });
+
   it('says when invalid UTF-8 was replaced', async () => {
     const bytes = Buffer.concat([Buffer.from('{"@graph":[{"name":"'), Buffer.from([0xc3, 0x28]), Buffer.from('"}]}')]);
     const result = await convert(bytes);

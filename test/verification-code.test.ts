@@ -174,6 +174,15 @@ describe('spdx3tohtml rehash', () => {
     assert.match((await call(['--help'])).out, /rehash/);
   });
 
+  it('exits 2 on a root that is not an object, an @graph that is not an array, and an @graph item that is not an object', async () => {
+    const results = await Promise.all(['[]', '{"@graph":{}}', '{"@graph":[1]}'].map((text) => call(['rehash', '-o', '-'], [text], false)));
+    assert.deepEqual(results.map(({ code, out, err }) => [code, out, err]), [
+      [2, '', 'The root must be an object\n'],
+      [2, '', '@graph must be an array\n'],
+      [2, '', 'Each element of @graph must be an object\n'],
+    ]);
+  });
+
   it('leaves the conversion as it was: an input file still gives the page', async () => {
     const result = await call(['in.spdx.json', '-o', '-']);
     assert.equal(result.code, 0);
