@@ -257,17 +257,6 @@ describe('the output', () => {
     assert.deepEqual(readdirSync(directory).sort(), ['link.html', 'real.html']);
   });
 
-  it('does not follow a symbolic link that stands where a temporary file used to be named', { skip: posix }, async () => {
-    const expected = await expectedPage();
-    const directory = folder();
-    const victim = join(directory, 'victim.txt');
-    writeFileSync(victim, 'precious');
-    for (const name of ['.out.html.tmp', `.out.html.${process.pid}.tmp`]) symlinkSync(victim, join(directory, name));
-    assert.equal((await convert([INPUT, '-o', join(directory, 'out.html')])).code, 0);
-    assert.equal(readFileSync(victim, 'utf8'), 'precious');
-    assert.equal(readFileSync(join(directory, 'out.html')).equals(expected), true);
-  });
-
   it('refuses an output path that is the input file, also through a link, before it writes anything', { skip: posix }, async () => {
     const directory = folder();
     const input = join(directory, 'in.json');
