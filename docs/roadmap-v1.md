@@ -524,7 +524,7 @@ Risks:
 
 ### Fuzz and fix
 
-**Status.** Not done. No commit since 0.10.0 fuzzes the command or the page, and no file of `fixtures/` changed, so no input joined the broken-input corpus. One change tests its own behavior on 400 random documents: `test/document.test.ts` counts the numbers that change in `JSON.parse`. That test is not the fuzzing that this part plans. The stop condition, [open question 40](#open-questions), is still open.
+**Status.** Not done. No commit since 0.10.0 fuzzes the command or the page, and no file of `fixtures/` changed, so no input joined the broken-input corpus. One test uses random input. In `test/cli.test.ts`, one input holds a random value in each of 400 elements of `@graph` and 400 other root keys, and the warning must count the numbers that change in `JSON.parse`. That test is not the fuzzing that this part plans. The stop condition, [open question 40](#open-questions), is still open.
 
 **Goal.** The defects that random input and random use can find are found before the compatibility audit, and none of them returns.
 
