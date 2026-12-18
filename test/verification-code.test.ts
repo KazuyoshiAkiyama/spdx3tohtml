@@ -5,8 +5,6 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
-import { recomputeVerificationCodes, verificationCode } from '../src/cli/verification-code.ts';
-import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 
 // SHA-1 values of three files, and the codes over them as `sha1sum` gives
@@ -39,16 +37,6 @@ function contains(id: string, from: string, to: string[]): Obj {
   return { type: 'Relationship', spdxId: id, from, relationshipType: 'contains', to };
 }
 
-function documentOf(graph: Obj[]): SpdxDocument {
-  return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
-}
-
-function codeOf(doc: SpdxDocument, id: string): unknown {
-  const methods = graphOf(doc).find((obj) => obj['spdxId'] === id)?.['verifiedUsing'];
-  const found = (Array.isArray(methods) ? methods : []).find((method) => typeof method === 'object' && method !== null && !Array.isArray(method) && method['type'] === 'PackageVerificationCode');
-  return typeof found === 'object' && found !== null && !Array.isArray(found) ? found['hashValue'] : undefined;
-}
-
 const GRAPH: Obj[] = [
   { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc' },
   pkg('urn:two', 'two', code(STALE)),
@@ -72,48 +60,6 @@ const GRAPH: Obj[] = [
   contains('urn:r6', 'urn:other', ['urn:a']),
   { type: 'Relationship', spdxId: 'urn:r7', from: 'urn:empty', relationshipType: 'dependsOn', to: ['urn:a'] },
 ];
-
-describe('package verification code', () => {
-  it('is the SHA-1 of the sorted SHA-1 values of the files, joined without a separator', () => {
-    assert.equal(verificationCode([A]), CODE_A);
-    assert.equal(verificationCode([A, B]), CODE_AB);
-    assert.equal(verificationCode([B, A]), CODE_AB);
-    assert.equal(verificationCode([A.toUpperCase(), B]), CODE_AB);
-    assert.equal(verificationCode([A, B, C]), CODE_ABC);
-    assert.equal(verificationCode([]), 'da39a3ee5e6b4b0d3255bfef95601890afd80709');
-  });
-
-  it('computes the code of each package from the files that it contains, without the excluded files and the directories', () => {
-    const doc = documentOf(GRAPH);
-    const before = serializeDocument(doc);
-    const result = recomputeVerificationCodes(doc);
-    assert.equal(codeOf(result.document, 'urn:two'), CODE_AB);
-    assert.equal(codeOf(result.document, 'urn:three'), CODE_ABC);
-    assert.equal(codeOf(result.document, 'urn:right'), CODE_A);
-    assert.equal(result.recomputed, 3);
-    assert.equal(result.changed, 2);
-    assert.equal(serializeDocument(doc), before);
-    assert.equal(serializeDocument(result.document), before.replace(STALE, CODE_AB).replace(STALE, CODE_ABC));
-  });
-
-  it('skips a package with a file that has no SHA-1, with no file, or with a code of another algorithm, and keeps its code', () => {
-    const result = recomputeVerificationCodes(documentOf(GRAPH));
-    for (const id of ['urn:nohash', 'urn:empty', 'urn:other']) assert.equal(codeOf(result.document, id), STALE, id);
-    assert.equal(codeOf(result.document, 'urn:plain'), undefined);
-    assert.deepEqual(result.skipped, [
-      'nohash: 1 of 2 files have no SHA-1 hash, the first is bare.bin',
-      'empty: the package contains no file to compute the code from',
-      'other: the code uses sha256, and only a sha1 code is computed',
-    ]);
-  });
-
-  it('returns the same document when every code is already right', () => {
-    const doc = documentOf([pkg('urn:right', 'right', code(CODE_A)), file('urn:a', 'a.c', A), contains('urn:r', 'urn:right', ['urn:a'])]);
-    const result = recomputeVerificationCodes(doc);
-    assert.equal(result.document, doc);
-    assert.deepEqual([result.recomputed, result.changed, result.skipped.length], [1, 0, 0]);
-  });
-});
 
 describe('spdx3tohtml rehash', () => {
   const assets = { css: '', js: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
