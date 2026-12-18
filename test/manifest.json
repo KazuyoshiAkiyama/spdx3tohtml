@@ -97,7 +97,6 @@
     "test/compare-pages.test.ts": { "categories": ["page"] },
     "test/config-docs.test.ts": { "categories": ["config", "docs", "model"] },
     "test/config-reference.test.ts": { "categories": ["config", "docs", "page", "cli"] },
-    "test/conformance.test.ts": { "categories": ["validate"] },
     "test/connect.test.ts": { "categories": ["edit", "graph", "page"] },
     "test/corpus.heavy.test.ts": { "categories": ["corpus", "page", "cli"] },
     "test/corpus.test.ts": { "categories": ["corpus", "page", "cli"], "reads": ["fixtures/**"] },

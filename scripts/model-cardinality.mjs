@@ -29,7 +29,7 @@ function sectionLines(text, title) {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-export function parseRestrictions(text, file = 'class file') {
+function parseRestrictions(text, file = 'class file') {
   const updates = [];
   let current;
   for (const line of sectionLines(text, SECTION)) {
