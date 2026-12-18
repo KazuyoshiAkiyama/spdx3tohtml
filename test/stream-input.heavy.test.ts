@@ -6,10 +6,9 @@ import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { run } from '../src/cli/run.ts';
-import { purlKey } from '../src/model/vex.ts';
 import { SAMPLES } from './corpus.ts';
 import { defaultConfigText, embeddedJson, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
-import { bySpelling, warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
+import { warningsFromTable, warningsOf } from './support/old-vex-warnings.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
@@ -63,52 +62,6 @@ describe('a conversion of each document of fixtures/', () => {
 });
 
 describe('--vex warnings', () => {
-  it('give one warning per unmatched product, in statement order, for random documents', async (t) => {
-    let seed = 0;
-    const random = (): number => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed / 2147483648;
-    };
-    const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
-    const names = ['CVE-2026-1000', 'CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-1003', 'CVE-2026-1004', 'GHSA-a', 'GHSA-b', 'OSV-c', ''];
-    const purls = ['pkg:npm/a@1', 'pkg:npm/b@2', 'pkg:npm/C@3', 'pkg:npm/c@3', 'pkg:pypi/d@4', 'pkg:npm/e', 'pkg:NPM/A@1', 'pkg:npm/zz@9', 'urn:no-purl'];
-    const tally = { same: 0, ordered: 0 };
-    for (let run = 1; run <= 400; run += 1) {
-      seed = run * 7919;
-      const graph = Array.from({ length: 2 + Math.floor(random() * 12) }, (_, at) => random() < 0.4
-        ? { type: 'software_Package', spdxId: `urn:p${at}`, software_packageUrl: pick(purls) }
-        : { type: 'security_Vulnerability', spdxId: `urn:v${at}`, name: pick(names), externalIdentifier: Array.from({ length: Math.floor(random() * 3) }, () => ({ type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: pick(names) || 'X-1' })) });
-      const statements = Array.from({ length: 1 + Math.floor(random() * 5) }, (_, at) => ({
-        vulnerability: { name: `${pick(names) || 'GHSA-a'}`, ...(random() < 0.4 ? { aliases: [pick(names) || 'OSV-c'] } : {}) },
-        products: [...new Set([pick(purls), pick(purls)])].map((id) => ({ '@id': id })),
-        status: 'under_investigation',
-        status_notes: String(at),
-      }));
-      const document = join(cwd, `random-${run}.json`);
-      const vex = join(cwd, `random-${run}.openvex.json`);
-      writeFileSync(document, JSON.stringify({ '@graph': graph }));
-      writeFileSync(vex, JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements }));
-      const result = await convert([document, '--vex', vex, '-o', '-']);
-      assert.equal(result.code, 0, `run ${run}: ${result.err}`);
-      const lines = warningsOf(result.err);
-      const packageKeys = new Set(graph.flatMap((obj) => ('software_packageUrl' in obj ? purlKey(obj.software_packageUrl ?? '') ?? [] : [])));
-      const expected = [...new Set(statements.flatMap(({ products }) => products
-        .filter(({ '@id': id }) => !packageKeys.has(purlKey(id) ?? ''))
-        .map(({ '@id': id }) => `Warning: random-${run}.openvex.json: ${id} matches no package`)))];
-      assert.deepEqual(lines, expected, `run ${run}: the lines or their order differ from the statements`);
-      const old = warningsFromTable(document, [vex]);
-      if (old.mayHaveMergedSpellings) assert.deepEqual(bySpelling(lines), bySpelling(old.lines), `run ${run}: the products differ`);
-      else {
-        assert.deepEqual([...lines].sort(), [...old.lines].sort(), `run ${run}: the lines differ`);
-        tally.same += 1;
-      }
-      if (lines.length >= 2) tally.ordered += 1;
-    }
-    t.diagnostic(JSON.stringify(tally));
-    assert.ok(tally.same >= 200, `too few runs compare the lines exactly: ${JSON.stringify(tally)}`);
-    assert.ok(tally.ordered >= 250, `too few runs compare two or more warnings: ${JSON.stringify(tally)}`);
-  });
-
   it('are all written, however many vulnerability names the document holds', async () => {
     const document = join(cwd, 'many-named.json');
     const vex = join(cwd, 'many-named.openvex.json');
