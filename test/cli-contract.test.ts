@@ -16,16 +16,22 @@ const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf
 const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const SOURCE = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'p' }] });
 
-async function page(argv: string[]): Promise<{ code: number; out: string; err: string }> {
+interface Outcome { code: number; out: string; err: string }
+
+async function runInProcess(argv: string[], cwd: string, stdin: string[]): Promise<Outcome> {
   const stdout = new PassThrough();
   const stderr = new PassThrough();
   let out = '';
   let err = '';
   stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run([...argv, '-o', '-'], { stdin: [SOURCE], stdout, stderr, cwd: tmpdir(), stdinIsTTY: false }, assets);
+  const code = await run(argv, { stdin, stdout, stderr, cwd, stdinIsTTY: false, signal: AbortSignal.abort() }, assets);
   return { code, out, err };
 }
+
+const page = (argv: string[]): Promise<Outcome> => runInProcess([...argv, '-o', '-'], tmpdir(), [SOURCE]);
+
+const cli = (argv: string[], options: { cwd?: string; input?: string; env?: NodeJS.ProcessEnv } = {}): SpawnSyncReturns<string> => spawnSync(process.execPath, [CLI, ...argv], { encoding: 'utf8', input: '', maxBuffer: 1 << 26, timeout: COMMAND_TIMEOUT_MS, ...options });
 
 describe('the options that change the page', () => {
   it('write the same page without an option as with its default from docs/cli.md', async () => {
@@ -121,12 +127,13 @@ describe('a command that is refused', () => {
   ];
 
   for (const { argv, code, err } of REFUSALS) {
-    it(`exits with ${code}, writes one line to standard error, and leaves no file: ${argv.map((word) => JSON.stringify(word)).join(' ')}`, () => {
-      const result = spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', input: '', timeout: COMMAND_TIMEOUT_MS });
-      assert.equal(result.status, code, `status ${String(result.status)}, signal ${String(result.signal)}, stderr ${result.stderr}`);
-      assert.equal(result.stdout, '');
-      assert.match(result.stderr, /^[^\n]+\n$/);
-      if (err !== undefined) assert.equal(result.stderr, err);
+    it(`exits with ${code}, writes one line to standard error, and leaves no file: ${argv.map((word) => JSON.stringify(word)).join(' ')}`, async (t) => {
+      t.after(() => { for (const name of readdirSync(cwd)) if (!listing.includes(name)) rmSync(join(cwd, name), { recursive: true, force: true }); });
+      const result = await runInProcess(argv, cwd, []);
+      assert.equal(result.code, code, `stderr ${result.err}`);
+      assert.equal(result.out, '');
+      assert.match(result.err, /^[^\n]+\n$/);
+      if (err !== undefined) assert.equal(result.err, err);
       assert.deepEqual(readdirSync(cwd).sort(), listing);
     });
   }
@@ -137,12 +144,12 @@ describe('-o -', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'spdx3-stdout-'));
     const temporary = mkdtempSync(join(tmpdir(), 'spdx3-stdout-tmp-'));
     t.after(() => { rmSync(cwd, { recursive: true, force: true }); rmSync(temporary, { recursive: true, force: true }); });
-    const command = (argv: string[], input = ''): SpawnSyncReturns<string> => spawnSync(process.execPath, [CLI, ...argv], { cwd, encoding: 'utf8', input, env: { ...process.env, TMPDIR: temporary }, maxBuffer: 1 << 26, timeout: COMMAND_TIMEOUT_MS });
+    const env = { ...process.env, TMPDIR: temporary };
     writeFileSync(join(cwd, 'in.json'), SOURCE);
-    assert.equal(command(['in.json', '-o', 'in.html']).status, 0);
-    const piped = command(['in.json', '-o', '-']);
+    assert.equal(cli(['in.json', '-o', 'in.html'], { cwd, env }).status, 0);
+    const piped = cli(['in.json', '-o', '-'], { cwd, env });
     assert.deepEqual([piped.status, piped.stderr, piped.stdout === readFileSync(join(cwd, 'in.html'), 'utf8')], [0, '', true]);
-    const broken = command(['-o', '-'], `${SOURCE.slice(0, -1)},"x":}`);
+    const broken = cli(['-o', '-'], { cwd, env, input: `${SOURCE.slice(0, -1)},"x":}` });
     assert.deepEqual([broken.status, broken.stdout, broken.stderr], [EXIT.input, '', 'The input is not JSON\n']);
     assert.deepEqual([readdirSync(cwd).sort(), readdirSync(temporary)], [['in.html', 'in.json'], []]);
   });
@@ -158,7 +165,7 @@ describe('--help', () => {
 
   for (const { argv, golden, regenerate } of CASES) {
     it(`prints the text of ${golden} for ${argv.join(' ')}`, () => {
-      const result = spawnSync(process.execPath, [CLI, ...argv], { encoding: 'utf8', input: '', timeout: COMMAND_TIMEOUT_MS });
+      const result = cli(argv);
       assert.equal(result.status, 0);
       assert.equal(result.stderr, '');
       assertGolden(result.stdout, repoPath('test', 'golden', golden), `The output of ${argv.join(' ')}`, { changed: 'The help text', command: `node dist/cli.js ${regenerate} > test/golden/${golden}` });

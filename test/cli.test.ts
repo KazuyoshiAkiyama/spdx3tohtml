@@ -257,24 +257,6 @@ describe('run exit codes', () => {
 
   const graphText = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p' }] });
 
-  it('exits 3 with one line on stderr when the page cannot be written', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-nowrite-'));
-    await writeFile(join(cwd, 'doc.json'), graphText);
-    const result = await invoke(['doc.json', '-o', join('missing', 'doc.html')], cwd);
-    assert.equal(result.code, 3);
-    assert.equal(result.err.trimEnd().split('\n').length, 1);
-    assert.notEqual(result.err.trim(), '');
-  });
-
-  it('exits 3 with one line on stderr when rehash cannot write the output', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-nowrite-'));
-    await writeFile(join(cwd, 'doc.json'), graphText);
-    const result = await invoke(['rehash', 'doc.json', '-o', join('missing', 'out.json')], cwd);
-    assert.equal(result.code, 3);
-    assert.equal(result.err.trimEnd().split('\n').length, 1);
-    assert.notEqual(result.err.trim(), '');
-  });
-
   it('exits 3 when --serve finds its port busy', async () => {
     const cwd = await mkdtemp(join(tmpdir(), 'spdx3-busy-'));
     await writeFile(join(cwd, 'doc.json'), graphText);
@@ -315,14 +297,6 @@ describe('run exit codes', () => {
       assert.match(result.err, line, text);
       assert.equal(result.err.trimEnd().split('\n').length, 1, text);
     }
-  });
-
-  it('exits 1 when --serve is combined with -o -', async () => {
-    const cwd = await mkdtemp(join(tmpdir(), 'spdx3-serve-stdout-'));
-    const result = await invoke(['--serve', '-o', '-'], cwd, [graphText]);
-    assert.equal(result.code, 1);
-    assert.equal(result.out, '');
-    assert.notEqual(result.err.trim(), '');
   });
 });
 
