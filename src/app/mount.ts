@@ -31,7 +31,7 @@ import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
-import { collapseControl, expandControls, NO_NODE_ACTIONS, nodeActionsKey, parentControls, parentList, type NodeActions, type ParentList } from './node-actions.ts';
+import { NO_NODE_ACTIONS, nodeActionsKey, nodeControls, parentList, type NodeActions, type NodeHandlers, type ParentList } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -2055,12 +2055,7 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   copy(value: string, done: string): Promise<boolean>;
-  graph?: {
-    drill(): void;
-    expand(index: number, link: ExpansionLink | null): void;
-    collapse(index: number): void;
-    parent(index: number): void;
-  };
+  graph?: NodeHandlers & { drill(): void };
   select(index: number): void;
 }
 
@@ -2398,13 +2393,10 @@ function fileStem(title: string): string {
   return cleaned === '' ? 'spdx3tohtml' : cleaned;
 }
 
-interface PopupHandlers {
+interface PopupHandlers extends NodeHandlers {
   close(): void;
   drill(index: number): void;
   table?(): void;
-  expand(index: number, link: ExpansionLink | null): void;
-  collapse(index: number): void;
-  parent(index: number): void;
   edit?(): void;
 }
 
@@ -2489,12 +2481,11 @@ function popupActions(
   parents: ParentList,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
-  if (index !== null) actions.append(...expandControls(owner, lang, 'popup-expand', nodeActions, (link) => handlers.expand(index, link)), ...collapseControl(owner, lang, 'popup-collapse', nodeActions, () => handlers.collapse(index)), ...parentControls(owner, lang, 'popup-parent', parents, handlers.parent));
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => handlers.drill(index));
-    actions.append(drill);
+    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, parents, handlers), drill);
     const onTable = handlers.table;
     if (onTable) {
       const table = button(owner, text(lang, 'showInTable'), 'action');
@@ -2579,7 +2570,7 @@ function renderInspector(
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => onGraph.drill());
     const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...expandControls(owner, lang, 'inspector-expand', nodeActions, (link) => onGraph.expand(index, link)), ...collapseControl(owner, lang, 'inspector-collapse', nodeActions, () => onGraph.collapse(index)), ...parentControls(owner, lang, 'inspector-parent', parents, onGraph.parent), drill);
+    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, parents, onGraph), drill);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {

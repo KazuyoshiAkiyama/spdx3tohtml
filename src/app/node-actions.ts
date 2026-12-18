@@ -37,10 +37,30 @@ export function parentList(doc: SpdxDocument, index: number | null): ParentList 
   };
 }
 
-export function expandControls(
+export interface NodeHandlers {
+  expand(index: number, link: ExpansionLink | null): void;
+  collapse(index: number): void;
+  parent(index: number): void;
+}
+
+const ROLES = {
+  popup: { expand: 'popup-expand', collapse: 'popup-collapse', parent: 'popup-parent' },
+  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', parent: 'inspector-parent' },
+} as const;
+
+export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, parents: ParentList, on: NodeHandlers): HTMLElement[] {
+  const role = ROLES[where];
+  return [
+    ...expandControls(owner, lang, role.expand, actions, (link) => on.expand(index, link)),
+    ...(actions.expanded ? iconAction(owner, 'minus', text(lang, 'collapse'), text(lang, 'collapseHint'), role.collapse, () => on.collapse(index)) : []),
+    ...parentControls(owner, lang, role.parent, parents, (parent) => on.parent(parent)),
+  ];
+}
+
+function expandControls(
   owner: Document,
   lang: Lang,
-  role: 'popup-expand' | 'inspector-expand',
+  role: string,
   actions: NodeActions,
   onExpand: (link: ExpansionLink | null) => void,
 ): HTMLElement[] {
@@ -71,11 +91,7 @@ export function expandControls(
   return [expand, choice];
 }
 
-export function collapseControl(owner: Document, lang: Lang, role: 'popup-collapse' | 'inspector-collapse', actions: NodeActions, onCollapse: () => void): HTMLElement[] {
-  return actions.expanded ? iconAction(owner, 'minus', text(lang, 'collapse'), text(lang, 'collapseHint'), role, onCollapse) : [];
-}
-
-export function parentControls(owner: Document, lang: Lang, role: 'popup-parent' | 'inspector-parent', parents: ParentList, onParent: (index: number) => void): HTMLElement[] {
+function parentControls(owner: Document, lang: Lang, role: string, parents: ParentList, onParent: (index: number) => void): HTMLElement[] {
   const first = parents.listed[0];
   if (!first) return [];
   const more = parents.total - parents.listed.length;
