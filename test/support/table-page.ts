@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import { parseDocument } from '../../src/model/document.ts';
+import type { GraphElements } from '../../src/model/presentation.ts';
+import { mount, type MountOptions } from '../../src/app/mount.ts';
+import { noticesJson } from '../fixture.ts';
+
+export function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
+  return { type: 'Relationship', spdxId: id, from, relationshipType, to };
+}
+
+export const SAMPLE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'sample document', rootElement: ['urn:fw'] },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+    {
+      type: 'software_Package',
+      spdxId: 'urn:fw',
+      name: 'firmware',
+      suppliedBy: 'urn:ann',
+      software_copyrightText: 'Copyright firmware',
+      verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'a'.repeat(64) }, { type: 'Hash', algorithm: 'sha512', hashValue: 'b'.repeat(128) }],
+    },
+    { type: 'software_Package', spdxId: 'urn:lib', name: 'library' },
+    { type: 'software_Package', spdxId: 'urn:tool', name: 'tool' },
+    { type: 'software_File', spdxId: 'urn:fw-file', name: 'boot.bin', software_copyrightText: 'Copyright boot' },
+    { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c' },
+    { type: 'software_File', spdxId: 'urn:stray', name: 'stray.txt' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', name: 'MIT', simplelicensing_licenseExpression: 'MIT' },
+    rel('urn:r1', 'urn:fw', 'contains', ['urn:fw-file']),
+    rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+    rel('urn:r3', 'urn:fw', 'dependsOn', ['urn:lib', 'urn:tool']),
+    rel('urn:r4', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']),
+  ],
+});
+
+export const PURL_GIVEN_TWICE = 'pkg:generic/model@3';
+
+export const NESTED = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'CreationInfo', '@id': '_:info', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'], specVersion: '3.0.1' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', creationInfo: '_:info', rootElement: ['urn:sbom'], dataLicense: 'urn:cc0' },
+    { type: 'SpdxDocument', spdxId: 'urn:doc2', name: 'second document' },
+    { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+    { type: 'software_Sbom', spdxId: 'urn:sbom', name: 'sbom', rootElement: ['urn:fw'], element: ['urn:fw', 'urn:loose'] },
+    {
+      type: 'software_Package',
+      spdxId: 'urn:fw',
+      name: 'firmware',
+      suppliedBy: 'urn:ann',
+      software_copyrightText: 'Copyright firmware',
+      software_packageUrl: 'pkg:generic/fw@1',
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:2.3:a:acme:fw:1' }],
+    },
+    {
+      type: 'software_Package',
+      spdxId: 'urn:lib',
+      name: 'library',
+      software_copyrightText: 'NOASSERTION',
+      software_attributionText: ['Thanks to the library authors'],
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: 'pkg:generic/lib@2' }],
+    },
+    {
+      type: 'ai_AIPackage',
+      spdxId: 'urn:model',
+      name: 'model',
+      software_packageUrl: PURL_GIVEN_TWICE,
+      externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'packageUrl', identifier: PURL_GIVEN_TWICE }],
+    },
+    { type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data', software_primaryPurpose: 'data' },
+    { type: 'software_File', spdxId: 'urn:fw-file', name: 'boot.bin', software_copyrightText: 'Copyright boot' },
+    { type: 'software_File', spdxId: 'urn:lib-file', name: 'lib.c', software_copyrightText: 'Copyright lib' },
+    { type: 'software_File', spdxId: 'urn:loose', name: 'loose.txt', software_copyrightText: 'NONE' },
+    { type: 'software_File', spdxId: 'urn:stray', name: 'stray.txt' },
+    { type: 'software_Snippet', spdxId: 'urn:snip', name: 'snippet', software_snippetFromFile: 'urn:lib-file' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', name: 'MIT License', simplelicensing_licenseExpression: 'MIT' },
+    { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:cc0', simplelicensing_licenseExpression: 'CC0-1.0' },
+    { type: 'expandedlicensing_CustomLicense', spdxId: 'urn:custom', name: 'Custom', simplelicensing_licenseText: 'text' },
+    rel('urn:r1', 'urn:fw', 'contains', ['urn:fw-file', 'urn:lib']),
+    rel('urn:r2', 'urn:lib', 'contains', ['urn:lib-file']),
+    rel('urn:r3', 'urn:fw', 'dependsOn', ['urn:lib']),
+    rel('urn:r4', 'urn:lib', 'dependsOn', ['urn:model']),
+    rel('urn:r5', 'urn:fw', 'hasDeclaredLicense', ['urn:mit']),
+    rel('urn:r6', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']),
+    rel('urn:r7', 'urn:fw', 'hasConcludedLicense', ['https://spdx.org/rdf/3.0.1/terms/Licensing/NoAssertionLicense']),
+    { type: 'LifecycleScopedRelationship', spdxId: 'urn:r8', from: 'urn:data', relationshipType: 'hasPrerequisite', to: ['urn:fw'], scope: 'build' },
+    // r9 to r11 repeat targets on purpose: the rollups of firmware name each target once.
+    rel('urn:r9', 'urn:fw', 'contains', ['urn:lib', 'urn:fw-file', 'urn:lib']),
+    rel('urn:r10', 'urn:fw', 'dependsOn', ['urn:model', 'urn:lib', 'urn:model']),
+    rel('urn:r11', 'urn:fw', 'hasDeclaredLicense', ['urn:cc0', 'urn:mit']),
+  ],
+});
+
+export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
+  const document = globalThis.document;
+  const view = document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  document.documentElement.lang = 'en';
+  document.body.replaceChildren();
+  const root = document.createElement('div');
+  document.body.append(root);
+  const seen: GraphElements[] = [];
+  let attached = 0;
+  const mounted = mount({
+    root,
+    document: parseDocument(source),
+    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    searchDelay: 0,
+    confirm: () => false,
+    attachGraph: (_container, elements) => {
+      attached += 1;
+      seen.push(elements);
+      return {
+        update(next) {
+          seen.push(next);
+        },
+        show() {},
+        setBoxSelect() {},
+        destroy() {},
+      };
+    },
+    ...extra,
+  });
+  const find = <T extends Element = HTMLElement>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
+  const fire = (target: Element, type: string, key?: string): void => {
+    const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
+    if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
+    target.dispatchEvent(event);
+  };
+  const click = (selector: string): void => fire(find(selector), 'click');
+  const tab = (id: string): void => click(`button[data-role="tab"][data-tab="${id}"]`);
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
+  const row = (name: string): HTMLElement => {
+    const found = rows().find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    assert.ok(found, name);
+    return found;
+  };
+  const cell = (name: string, column: string): HTMLElement => {
+    const found = row(name).querySelector<HTMLElement>(`td[data-column="${column}"]`);
+    assert.ok(found, `${name}.${column}`);
+    return found;
+  };
+  const names = (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? '');
+  const table = (...columns: string[]): string[][] => rows().map((item) => columns.map((column) => {
+    const held = item.querySelector(`td[data-column="${column}"]`);
+    const chips = [...(held?.querySelectorAll('.chip') ?? [])].map((chip) => chip.textContent);
+    return chips.length > 0 ? chips.join(', ') : held?.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held?.textContent ?? '';
+  }));
+  const counts = (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('button[data-role="tab"]')].map((button) => [button.getAttribute('data-tab') ?? '', button.querySelector('.tab-count')?.textContent ?? '']));
+  const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
+  const search = (value: string): void => {
+    const input = find<HTMLInputElement>('input[data-role="search"]');
+    input.value = value;
+    fire(input, 'input');
+  };
+  const page = (): string | null => find('.shell').getAttribute('data-page');
+  const drawn = (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort();
+  return { document, root, mounted, seen, find, fire, click, tab, rows, row, cell, names, table, counts, inspected, search, page, drawn, attached: () => attached };
+}
