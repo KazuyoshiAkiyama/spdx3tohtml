@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spdx3tohtml examples</title>
+<style>
+:root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; line-height: 1.5; }
+body { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 0.25rem; }
+p { margin: 0 0 0.75rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 0.5rem 0; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+li a { display: block; font-weight: 600; overflow-wrap: anywhere; }
+li span { display: block; opacity: 0.8; }
+</style>
+</head>
+<body>
+<h1>spdx3tohtml examples</h1>
+<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that holds the document and the viewer, and it loads nothing else.</p>
+<section>
+  <h2>Samples</h2>
+  <p>Each document in the default theme, with the interface in English and in Japanese. The language can be switched in the page.</p>
+  <ul>
+    <li><a href="rich-sample.en.html">rich-sample.en.html</a><span>A synthetic firmware product of about 650 objects, with an element of every class that the page creates. English interface.</span></li>
+    <li><a href="rich-sample.ja.html">rich-sample.ja.html</a><span>A synthetic firmware product of about 650 objects, with an element of every class that the page creates. Japanese interface.</span></li>
+    <li><a href="agl-base-files.en.html">agl-base-files.en.html</a><span>A real build document of one package, base-files of Automotive Grade Linux. English interface.</span></li>
+    <li><a href="agl-base-files.ja.html">agl-base-files.ja.html</a><span>A real build document of one package, base-files of Automotive Grade Linux. Japanese interface.</span></li>
+    <li><a href="incomplete-sample.en.html">incomplete-sample.en.html</a><span>A synthetic document of 22 objects that fails validation, to show how the page reports problems. English interface.</span></li>
+    <li><a href="incomplete-sample.ja.html">incomplete-sample.ja.html</a><span>A synthetic document of 22 objects that fails validation, to show how the page reports problems. Japanese interface.</span></li>
+    <li><a href="large-sample.en.html">large-sample.en.html</a><span>A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB. English interface.</span></li>
+    <li><a href="large-sample.ja.html">large-sample.ja.html</a><span>A synthetic document of 10,000 objects, to show how the page handles a large document. The file is about 6 MB. Japanese interface.</span></li>
+  </ul>
+</section>
+<section>
+  <h2>Themes</h2>
+  <p>The rich sample in each theme of --theme. <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs/themes.md">docs/themes.md</a> describes the themes and gives their sources and licenses.</p>
+  <ul>
+    <li><a href="rich-sample.theme-solarized-light.en.html">rich-sample.theme-solarized-light.en.html</a><span>Solarized by Ethan Schoonover, on its light cream ground.</span></li>
+    <li><a href="rich-sample.theme-solarized-dark.en.html">rich-sample.theme-solarized-dark.en.html</a><span>Solarized by Ethan Schoonover, on its dark teal ground.</span></li>
+    <li><a href="rich-sample.theme-monokai.en.html">rich-sample.theme-monokai.en.html</a><span>Monokai by Wimer Hazenberg: vivid pink, green and cyan on a warm dark ground.</span></li>
+    <li><a href="rich-sample.theme-gruvbox-dark.en.html">rich-sample.theme-gruvbox-dark.en.html</a><span>Gruvbox by Pavel Pertsev: retro warm colors on a dark ground.</span></li>
+    <li><a href="rich-sample.theme-gruvbox-light.en.html">rich-sample.theme-gruvbox-light.en.html</a><span>Gruvbox by Pavel Pertsev: retro warm colors on a light ground.</span></li>
+    <li><a href="rich-sample.theme-dracula.en.html">rich-sample.theme-dracula.en.html</a><span>Dracula: purple, pink and green on a dark blue-gray ground.</span></li>
+    <li><a href="rich-sample.theme-nord.en.html">rich-sample.theme-nord.en.html</a><span>Nord by Sven Greb: cool, muted arctic blues.</span></li>
+    <li><a href="rich-sample.theme-one-dark.en.html">rich-sample.theme-one-dark.en.html</a><span>One Dark, the dark theme of the Atom editor.</span></li>
+    <li><a href="rich-sample.theme-catppuccin-mocha.en.html">rich-sample.theme-catppuccin-mocha.en.html</a><span>Catppuccin Mocha: soft pastel colors on a dark ground.</span></li>
+    <li><a href="rich-sample.theme-tokyo-night.en.html">rich-sample.theme-tokyo-night.en.html</a><span>Tokyo Night by Enkia: blues and purples of a city at night.</span></li>
+    <li><a href="rich-sample.theme-github-light.en.html">rich-sample.theme-github-light.en.html</a><span>The light theme of GitHub: white surfaces and blue accents.</span></li>
+    <li><a href="rich-sample.theme-cobalt2.en.html">rich-sample.theme-cobalt2.en.html</a><span>Cobalt2 by Wes Bos: white and yellow on a deep cobalt blue.</span></li>
+    <li><a href="rich-sample.theme-night-owl.en.html">rich-sample.theme-night-owl.en.html</a><span>Night Owl by Sarah Drasner: pale blue-white on a deep navy, tuned for low light.</span></li>
+    <li><a href="rich-sample.theme-ultramarine.en.html">rich-sample.theme-ultramarine.en.html</a><span>An original palette of spdx3tohtml: white on a saturated royal blue.</span></li>
+    <li><a href="rich-sample.theme-rose-pine.en.html">rich-sample.theme-rose-pine.en.html</a><span>Rosé Pine: soft rose and iris on a deep purple-black.</span></li>
+    <li><a href="rich-sample.theme-rose-pine-dawn.en.html">rich-sample.theme-rose-pine-dawn.en.html</a><span>Rosé Pine Dawn: rose and iris on a pale cream.</span></li>
+    <li><a href="rich-sample.theme-everforest.en.html">rich-sample.theme-everforest.en.html</a><span>Everforest by sainnhe: warm green and beige on a dark forest ground.</span></li>
+  </ul>
+</section>
+<section>
+  <h2>Customization</h2>
+  <p>Pages with a title and an icon of their own, and with the columns of a configuration file. <a href="licence-review.yaml">licence-review.yaml</a> is that file of the licence review page: open it beside the page. <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs/cli.md">docs/cli.md</a> describes the options.</p>
+  <ul>
+    <li><a href="s-bomb-sample.en.html">s-bomb-sample.en.html</a><span>The rich sample with --title &quot;S-BOMB&quot; and --icon: the title and the icon are in the browser tab and in the header.</span></li>
+    <li><a href="rich-sample.licence-review.en.html">rich-sample.licence-review.en.html</a><span>The rich sample with --config licence-review.yaml: only the columns of a licence review, in the order of the review, with the copyright statement wrapped, and the software_sourceInfo property as a column of its own.</span></li>
+  </ul>
+</section>
+<section>
+  <h2>Comparison</h2>
+  <p>The rich sample written with --diff, against an older edition of it. <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs/cli.md">docs/cli.md</a> describes the comparison.</p>
+  <ul>
+    <li><a href="diff-sample.en.html">diff-sample.en.html</a><span>The rich sample compared with an older edition of it, which lacks one package, has one more, has an older version of one, and has another license for one. English interface.</span></li>
+    <li><a href="diff-sample.ja.html">diff-sample.ja.html</a><span>The rich sample compared with an older edition of it, which lacks one package, has one more, has an older version of one, and has another license for one. Japanese interface.</span></li>
+  </ul>
+</section>
+</body>
+</html>
