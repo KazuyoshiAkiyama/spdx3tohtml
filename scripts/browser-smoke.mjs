@@ -2400,10 +2400,10 @@ async function goToParent(page, name) {
   await settle(page);
   const title = () => page.locator('[data-role="popup-title"]').textContent();
   const child = await title();
-  const up = page.locator('[data-role="popup-parent"]');
-  if ((await up.count()) === 0) return fail(`the file ${child} offers no Go to parent`);
-  const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent }));
-  if (facts.label !== 'Go to parent' || !facts.title.startsWith('Go to parent:') || facts.text !== '') fail(`the Go to parent icon is ${JSON.stringify(facts)}`);
+  const up = page.locator('[data-role="popup-jump"]');
+  if ((await up.count()) === 0) return fail(`the file ${child} offers no jump`);
+  const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent, first: button.nextElementSibling?.querySelector('option')?.textContent }));
+  if (facts.label !== 'Go to the chosen parent or child' || !facts.title.startsWith('Go to the chosen parent or child:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the jump icon is ${JSON.stringify(facts)}`);
   await up.click();
   await settle(page);
   const parent = await title();

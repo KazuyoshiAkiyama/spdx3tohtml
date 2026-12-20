@@ -31,7 +31,7 @@ import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
-import { NO_NODE_ACTIONS, nodeActionsKey, nodeControls, relativesFor, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
+import { NO_NODE_ACTIONS, jumpControl, nodeActionsKey, nodeControls, relativesFor, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -2416,7 +2416,7 @@ function renderPopup(
   const owner = host.ownerDocument;
   if (externalId) {
     const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
-    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS, relatives));
+    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS));
     host.append(card);
     return;
   }
@@ -2424,6 +2424,7 @@ function renderPopup(
   const cardModel = popupCard(doc, index);
   if (!cardModel) return;
   const card = popupShell(owner, cardModel.title, cardModel.type, familyColor(owner, cardModel.family));
+  card.append(...jumpControl(owner, lang, 'popup', relatives, handlers.relative));
   appendLines(card, cardModel.core, 'popup-core');
   appendLines(card, cardModel.creation, 'popup-creation');
   if (cardModel.relations.length > 0) {
@@ -2438,7 +2439,7 @@ function renderPopup(
     card.append(list);
   }
   appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index, actions, relatives));
+  card.append(popupActions(owner, lang, handlers, index, actions));
   host.append(card);
 }
 
@@ -2478,14 +2479,13 @@ function popupActions(
   handlers: PopupHandlers,
   index: number | null,
   nodeActions: NodeActions,
-  relatives: Relatives,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => handlers.drill(index));
-    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, relatives, handlers), drill);
+    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, handlers), drill);
     const onTable = handlers.table;
     if (onTable) {
       const table = button(owner, text(lang, 'showInTable'), 'action');
@@ -2545,7 +2545,7 @@ function renderInspector(
   wholeCopy.dataset['role'] = 'copy-element';
   bindCopy(wholeCopy, () => copyFragment(doc, [index], false).text, text(lang, 'copiedElement', { name: nodeLabel(obj) }));
   const copyRow = el(owner, 'div', { className: 'inspector-actions' });
-  copyRow.append(wholeCopy);
+  copyRow.append(wholeCopy, ...(handlers.graph ? jumpControl(owner, lang, 'inspector', relatives, handlers.graph.relative) : []));
   section.append(copyRow);
   const relations = popupCard(doc, index)?.relations ?? [];
   if (relations.length > 0) {
@@ -2570,7 +2570,7 @@ function renderInspector(
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => onGraph.drill());
     const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, relatives, onGraph), drill);
+    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, onGraph), drill);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {

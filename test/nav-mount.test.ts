@@ -635,29 +635,31 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(offered(), false);
   });
 
+  const choices = (page: ReturnType<typeof open>, where: 'popup' | 'inspector', arrow: string): string[] =>
+    [...page.root.querySelectorAll(`select[data-role="${where}-jump-choice"] option`)].map((option) => option.textContent ?? '').filter((entry) => entry.startsWith(arrow));
   const describes = { type: 'Relationship', spdxId: 'urn:describes-0', relationshipType: 'describes', from: 'urn:file-9-9', to: ['urn:pkg-0'] };
   it('goes to a parent that the depth hides, pins it as one Undo step, and Back selects the child again', () => {
     const page = open(largeGraph([describes]), '', { page: 'graph' });
     assert.equal(page.drawn().length, 71);
     page.pick('urn:pkg-3', 'node');
-    const up = page.find('button[data-role="popup-parent"]');
-    assert.equal(up.getAttribute('aria-label'), 'Go to parent');
-    assert.equal(up.getAttribute('title'), 'Go to parent: select an element that points at this one by a relationship, rootElement, or subject');
-    assert.equal(up.textContent, '');
-    assert.equal(page.root.querySelector('[data-role="popup-parent-choice"]') === null, true, 'one parent needs no choice');
-    page.click('button[data-role="popup-parent"]');
+    const jump = page.find('button[data-role="popup-jump"]');
+    assert.equal(jump.getAttribute('aria-label'), 'Go to the chosen parent or child');
+    assert.equal(jump.getAttribute('title'), 'Go to the chosen parent or child: a parent points at this element by a relationship, rootElement, or subject, and a child is one that this element points at');
+    assert.equal(jump.textContent, '');
+    assert.deepEqual(choices(page, 'popup', '↖︎'), ['↖︎ dependsOn: pkg-0'], 'one parent still gets the list');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'pkg-0');
     assert.equal(page.drawn().length, 71);
-    assert.deepEqual([...page.root.querySelectorAll('select[data-role="popup-parent-choice"] option')].map((option) => option.textContent), ['↖︎ describes: file-9-9', '↖︎ rootElement: doc']);
+    assert.deepEqual(choices(page, 'popup', '↖︎'), ['↖︎ describes: file-9-9', '↖︎ rootElement: doc']);
 
     assert.equal(shown(page, 'file-9-9'), false);
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'file-9-9');
     assert.equal(shown(page, 'file-9-9'), true);
     assert.equal(page.drawn().length, 72);
     assert.match(page.past.host.hash(), /el=urn%3Afile-9-9/);
 
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'pkg-9');
     assert.equal(page.find('button[data-role="popup-expand"]').textContent, 'Expand +19');
     page.click('button[data-role="popup-expand"]');
@@ -680,9 +682,9 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(shown(page, 'file-9-9'), true);
 
     page.click('button[data-lang="ja"]');
-    const japanese = page.find('#inspector button[data-role="inspector-parent"]');
-    assert.equal(japanese.getAttribute('aria-label'), '親へ移動');
-    assert.equal(japanese.getAttribute('title'), '親へ移動: 関係、rootElement、subject でこの要素を指している要素を選択する');
+    const japanese = page.find('#inspector button[data-role="inspector-jump"]');
+    assert.equal(japanese.getAttribute('aria-label'), '選んだ親または子へ移動');
+    assert.equal(page.find('#inspector select[data-role="inspector-jump-choice"]').getAttribute('aria-label'), '移動する親または子');
   });
 
   it('chooses one of several parents by its relationship and leaves a package scope that cuts the parent off, which Back restores', () => {
@@ -699,11 +701,11 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(page.scope(), 'Package: pkg-3×');
     const scoped = page.drawn();
     page.pick('urn:pkg-3', 'node');
-    const choice = page.find<HTMLSelectElement>('select[data-role="popup-parent-choice"]');
-    assert.equal(choice.getAttribute('aria-label'), 'Parent to go to');
-    assert.deepEqual([...choice.querySelectorAll('option')].map((option) => option.textContent), ['↖︎ dependsOn: pkg-0', '↖︎ describes: pkg-7', '↖︎ subject: note'], 'one entry for each element and type, and none for a relationship, a missing element, or the element itself');
+    const choice = page.find<HTMLSelectElement>('select[data-role="popup-jump-choice"]');
+    assert.equal(choice.getAttribute('aria-label'), 'Parent or child to go to');
+    assert.deepEqual(choices(page, 'popup', '↖︎'), ['↖︎ dependsOn: pkg-0', '↖︎ describes: pkg-7', '↖︎ subject: note'], 'one entry for each element and type, and none for a relationship, a missing element, or the element itself');
     page.pick('urn:pkg-0', 'node');
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'file-9-9');
     assert.equal(page.scope(), null);
     page.past.back();
@@ -712,10 +714,10 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.deepEqual(page.drawn(), scoped);
 
     page.pick('urn:pkg-3', 'node');
-    const again = page.find<HTMLSelectElement>('select[data-role="popup-parent-choice"]');
+    const again = page.find<HTMLSelectElement>('select[data-role="popup-jump-choice"]');
     again.querySelectorAll('option')[1]?.setAttribute('selected', '');
     page.fire(again, 'change');
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'pkg-7');
   });
 
@@ -723,10 +725,10 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     const page = open(largeGraph([describes]));
     openPackageGraph(page, 'pkg-3');
     page.pick('urn:pkg-3', 'node');
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'pkg-0');
     assert.equal(page.scope(), 'Package: pkg-3×');
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'file-9-9');
     assert.equal(page.scope(), null);
     page.click('button[data-role="mode-edit"]');
@@ -741,7 +743,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.click('button[data-role="popup-expand"]');
     assert.equal(page.drawn().length, 91);
     page.pick('urn:pkg-0', 'node');
-    page.click('button[data-role="popup-parent"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'file-9-9');
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
@@ -752,12 +754,12 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     const page = open(largeGraph([{ ...describes, from: 'urn:file-7-1', to: ['urn:file-3-4'] }]), '#scope=urn%3Apkg-3&tab=files');
     page.search('file-3-4');
     page.choose('file-3-4');
-    const choice = page.find<HTMLSelectElement>('#inspector select[data-role="inspector-parent-choice"]');
+    const choice = page.find<HTMLSelectElement>('#inspector select[data-role="inspector-jump-choice"]');
     const other = [...choice.options].find((option) => option.textContent === '↖︎ describes: file-7-1');
     assert.ok(other);
     other.setAttribute('selected', '');
     page.fire(choice, 'change');
-    page.click('#inspector button[data-role="inspector-parent"]');
+    page.click('#inspector button[data-role="inspector-jump"]');
     assert.equal(page.screen().inspected, 'file-7-1');
     assert.doesNotMatch(page.past.host.hash(), /scope=/);
     page.click('button[data-role="mode-edit"]');
@@ -770,25 +772,23 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
   it('goes to a child by its icon, or by the choice of several children, outside the drawn depth, as one Undo step', () => {
     const page = open(largeGraph([{ type: 'Annotation', spdxId: 'urn:note', name: 'note', annotationType: 'other', subject: 'urn:pkg-9' }]), '', { page: 'graph' });
     page.pick('urn:note', 'node');
-    const down = page.find('button[data-role="popup-child"]');
-    assert.equal(down.getAttribute('aria-label'), 'Go to child');
-    assert.equal(page.root.querySelector('[data-role="popup-child-choice"]'), null, 'one child needs no choice');
-    page.click('button[data-role="popup-child"]');
+    assert.deepEqual(choices(page, 'popup', ''), ['↘︎ subject: pkg-9'], 'one child still gets the list');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'pkg-9');
     assert.equal(shown(page, 'file-9-3'), false);
-    const choice = page.find<HTMLSelectElement>('select[data-role="popup-child-choice"]');
-    assert.equal(choice.getAttribute('aria-label'), 'Child to go to');
-    assert.deepEqual([...choice.options].slice(0, 2).map((option) => option.textContent), ['↘︎ contains: file-9-0', '↘︎ contains: file-9-1']);
-    choice.options[3]?.setAttribute('selected', '');
+    const choice = page.find<HTMLSelectElement>('select[data-role="popup-jump-choice"]');
+    assert.deepEqual([...choice.querySelectorAll('optgroup')].map((group) => group.label), ['Parents', 'Children'], 'parents and children share one list');
+    assert.deepEqual(choices(page, 'popup', '↘︎').slice(0, 2), ['↘︎ contains: file-9-0', '↘︎ contains: file-9-1']);
+    [...choice.options].find((option) => option.textContent === '↘︎ contains: file-9-3')?.setAttribute('selected', '');
     page.fire(choice, 'change');
-    page.click('button[data-role="popup-child"]');
+    page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'file-9-3');
     assert.equal(shown(page, 'file-9-3'), true);
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
     assert.equal(shown(page, 'file-9-3'), false, 'Undo takes the pin of the child away');
     page.click('button[data-lang="ja"]');
-    assert.equal(page.find('#inspector button[data-role="inspector-child"]').getAttribute('aria-label'), '子へ移動');
+    assert.deepEqual([...page.root.querySelectorAll<HTMLOptGroupElement>('#inspector optgroup')].map((group) => group.label), ['親', '子']);
   });
 
   it('lists at most 50 parents and says how many more there are, in English and Japanese', () => {
@@ -797,7 +797,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.tab('files');
     page.search('file-1-1');
     page.choose('file-1-1');
-    const options = (): string[] => [...page.root.querySelectorAll<HTMLOptionElement>('#inspector select[data-role="inspector-parent-choice"] option')].map((option) => `${option.disabled ? 'disabled ' : ''}${option.textContent}`);
+    const options = (): string[] => [...page.root.querySelectorAll<HTMLOptionElement>('#inspector select[data-role="inspector-jump-choice"] option')].map((option) => `${option.disabled ? 'disabled ' : ''}${option.textContent}`);
     assert.equal(options().length, 51);
     assert.deepEqual(options().slice(0, 2), ['↖︎ contains: pkg-1', '↖︎ dependsOn: pkg-0']);
     assert.equal(options().at(-1), 'disabled 11 more are not listed. The Relationships tab lists the relationships.');
@@ -810,8 +810,9 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.tab('files');
     page.search('file-3-4');
     page.choose('file-3-4');
+    assert.deepEqual(choices(page, 'inspector', ''), ['↖︎ contains: pkg-3']);
     const before = page.past.entries.length;
-    page.click('#inspector button[data-role="inspector-parent"]');
+    page.click('#inspector button[data-role="inspector-jump"]');
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: 'pkg-3' });
     assert.equal(page.root.querySelector('tbody tr[aria-selected="true"] td[data-column="name"]')?.textContent, 'pkg-3');
     assert.equal(page.past.entries.length, before + 1);

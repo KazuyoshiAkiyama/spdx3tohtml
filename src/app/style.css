@@ -328,7 +328,7 @@ header input[type="search"] {
   color: var(--muted);
 }
 
-.graph-stage {
+.graph-stage, .table-page {
   position: relative;
   display: flex;
   flex: 1;
@@ -556,22 +556,30 @@ header input[type="search"] {
   padding-left: 1.1rem;
 }
 
-.popup-actions {
+.popup-actions, .inspector-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 8px;
+  align-items: center;
+}
+
+.popup-actions {
+  justify-content: flex-end;
   position: sticky;
   bottom: 0;
   background: var(--panel);
   padding-top: 8px;
 }
 
-.inspector-actions {
+.node-jump {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
   gap: 8px;
-  align-items: center;
+}
+
+.node-jump .node-choice {
+  flex: 1;
 }
 
 .node-choice {
@@ -1283,14 +1291,6 @@ header > .tool[data-role="header-collapse"] {
 }
 
 .table-host { display: flex; flex-direction: column; }
-
-.table-page {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
 
 .tab-bar {
   display: flex;

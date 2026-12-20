@@ -5,7 +5,7 @@ import { nodeLabel, relativesOf, type Kin, type Relative } from '../model/presen
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
 import { text } from './i18n.ts';
-import { iconButton, type IconName } from './icons.ts';
+import { iconButton } from './icons.ts';
 
 const RELATIVE_LIST_CAP = 50;
 
@@ -30,7 +30,10 @@ export function nodeActionsKey(actions: NodeActions): { badge: number; links: st
 
 const relativesByRoot = new WeakMap<JsonObject, Map<string, RelativeList>>();
 
+const NO_RELATIVES: Relatives = { parent: { listed: [], total: 0 }, child: { listed: [], total: 0 } };
+
 export function relativesFor(doc: SpdxDocument, index: number | null): Relatives {
+  if (index === null) return NO_RELATIVES;
   const cache = relativesByRoot.get(doc.root) ?? new Map<string, RelativeList>();
   relativesByRoot.set(doc.root, cache);
   const graph = graphOf(doc);
@@ -38,7 +41,7 @@ export function relativesFor(doc: SpdxDocument, index: number | null): Relatives
     const key = `${kin} ${index}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const found = index === null ? [] : relativesOf(doc, index, kin);
+    const found = relativesOf(doc, index, kin);
     const made = {
       listed: found.slice(0, RELATIVE_LIST_CAP).map((relative) => {
         const obj = graph[relative.index];
@@ -59,22 +62,15 @@ export interface NodeHandlers {
 }
 
 const ROLES = {
-  popup: { expand: 'popup-expand', collapse: 'popup-collapse', parent: 'popup-parent', child: 'popup-child' },
-  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', parent: 'inspector-parent', child: 'inspector-child' },
+  popup: { expand: 'popup-expand', collapse: 'popup-collapse', jump: 'popup-jump' },
+  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', jump: 'inspector-jump' },
 } as const;
 
-const KIN_COPY = {
-  parent: { icon: 'parent', label: 'goParent', hint: 'goParentHint', choice: 'parentChoice', option: 'parentOption' },
-  child: { icon: 'child', label: 'goChild', hint: 'goChildHint', choice: 'childChoice', option: 'childOption' },
-} as const;
-
-export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, relatives: Relatives, on: NodeHandlers): HTMLElement[] {
+export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, on: NodeHandlers): HTMLElement[] {
   const role = ROLES[where];
   return [
     ...expandControls(owner, lang, role.expand, actions, (link) => on.expand(index, link)),
-    ...(actions.expanded ? iconAction(owner, 'minus', text(lang, 'collapse'), text(lang, 'collapseHint'), role.collapse, () => on.collapse(index)) : []),
-    ...relativeControls(owner, lang, 'parent', role.parent, relatives.parent, on.relative),
-    ...relativeControls(owner, lang, 'child', role.child, relatives.child, on.relative),
+    ...(actions.expanded ? [collapseControl(owner, lang, role.collapse, () => on.collapse(index))] : []),
   ];
 }
 
@@ -112,46 +108,45 @@ function expandControls(
   return [expand, choice];
 }
 
-function relativeControls(owner: Document, lang: Lang, kin: Kin, role: string, relatives: RelativeList, onRelative: (index: number) => void): HTMLElement[] {
-  const first = relatives.listed[0];
-  if (!first) return [];
-  const copy = KIN_COPY[kin];
-  const more = relatives.total - relatives.listed.length;
-  const choice = relatives.total < 2 ? undefined : {
-    label: text(lang, copy.choice),
-    options: relatives.listed.map((relative) => text(lang, copy.option, { type: relative.type, name: relative.name })),
-    ...(more > 0 ? { note: text(lang, 'relativesMore', { count: more }) } : {}),
-  };
-  return iconAction(owner, copy.icon, text(lang, copy.label), text(lang, copy.hint), role, (place) => onRelative((relatives.listed[place] ?? first).index), choice);
-}
-
-interface Choice {
-  label: string;
-  options: readonly string[];
-  note?: string;
-}
-
-function iconAction(owner: Document, name: IconName, label: string, hint: string, role: string, act: (place: number) => void, choice?: Choice): HTMLElement[] {
-  const made = iconButton(owner, name, label, hint);
+function collapseControl(owner: Document, lang: Lang, role: string, onCollapse: () => void): HTMLElement {
+  const made = iconButton(owner, 'minus', text(lang, 'collapse'), text(lang, 'collapseHint'));
   made.classList.add('action');
   made.dataset['role'] = role;
-  if (!choice) {
-    made.addEventListener('click', () => act(0));
-    return [made];
-  }
+  made.addEventListener('click', onCollapse);
+  return made;
+}
+
+const KIN_GROUP = { parent: { label: 'parentGroup', option: 'parentOption' }, child: { label: 'childGroup', option: 'childOption' } } as const;
+
+export function jumpControl(owner: Document, lang: Lang, where: keyof typeof ROLES, relatives: Relatives, onRelative: (index: number) => void): HTMLElement[] {
+  const role = ROLES[where].jump;
+  const first = relatives.parent.listed[0] ?? relatives.child.listed[0];
+  if (!first) return [];
   const select = el(owner, 'select', { className: 'node-choice' });
   select.dataset['role'] = `${role}-choice`;
-  select.setAttribute('aria-label', choice.label);
-  choice.options.forEach((entry, place) => {
-    const option = el(owner, 'option', { text: entry });
-    option.value = String(place);
-    select.append(option);
-  });
-  if (choice.note !== undefined) {
-    const note = el(owner, 'option', { text: choice.note });
-    note.disabled = true;
-    select.append(note);
+  select.setAttribute('aria-label', text(lang, 'jumpChoice'));
+  for (const kin of ['parent', 'child'] as const) {
+    const { listed: kinListed, total } = relatives[kin];
+    if (kinListed.length === 0) continue;
+    const group = el(owner, 'optgroup');
+    group.label = text(lang, KIN_GROUP[kin].label);
+    for (const relative of kinListed) {
+      const option = el(owner, 'option', { text: text(lang, KIN_GROUP[kin].option, { type: relative.type, name: relative.name }) });
+      option.value = String(relative.index);
+      group.append(option);
+    }
+    if (total > kinListed.length) {
+      const note = el(owner, 'option', { text: text(lang, 'relativesMore', { count: total - kinListed.length }) });
+      note.disabled = true;
+      group.append(note);
+    }
+    select.append(group);
   }
-  made.addEventListener('click', () => act(Number(select.value)));
-  return [made, select];
+  const jump = iconButton(owner, 'jump', text(lang, 'jump'), text(lang, 'jumpHint'));
+  jump.classList.add('action');
+  jump.dataset['role'] = role;
+  jump.addEventListener('click', () => onRelative(Number(select.value || first.index)));
+  const line = el(owner, 'div', { className: 'node-jump' });
+  line.append(jump, select);
+  return [line];
 }
