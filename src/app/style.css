@@ -1557,11 +1557,11 @@ span.change-mark { padding: 0 8px 0 6px; border-radius: 4px; line-height: 1.5; }
 
 .cell-change > * { flex: none; }
 
-.cell-change > button { display: flex; flex: 0 1 auto; gap: 4px; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; }
+[data-role="cell-overflow"] { display: flex; flex: 0 1 auto; align-items: start; gap: 6px; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; }
 
-.cell-change > button .cell-text { min-width: 0; text-decoration: underline; }
+.cell-change > button .cell-text { text-decoration: underline; }
 
-.cell-change .cell-more { flex: none; }
+[data-role="cell-overflow"] .cell-more { flex: none; }
 
 .tabulator-row[data-change="removed"] .row-menu-open { visibility: hidden; }
 
@@ -1621,8 +1621,6 @@ ul:has(> li.patch-line) { padding-left: 0; }
   font-weight: 650;
   text-decoration: underline;
 }
-
-.cell-more { margin-left: 6px; }
 
 .row-menu-open {
   padding: 0 6px;

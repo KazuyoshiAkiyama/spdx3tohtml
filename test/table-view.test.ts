@@ -211,7 +211,7 @@ describe('table page', () => {
     const { cell, fire, find, root, document, inspected } = open();
     const hashes = cell('firmware', 'hashes').querySelector('button[data-role="cell-overflow"]');
     assert.ok(hashes);
-    assert.equal(hashes.textContent, `sha256: ${'a'.repeat(12)}…+1`);
+    assert.deepEqual([...hashes.children].map((part) => [part.className, part.textContent]), [['cell-text', `sha256: ${'a'.repeat(12)}…`], ['cell-more', '+1']]);
     fire(hashes, 'click');
     const popup = find('[data-role="cell-popup"]');
     assert.deepEqual([...popup.querySelectorAll('li')].map((item) => item.textContent), [`sha256: ${'a'.repeat(64)}`, `sha512: ${'b'.repeat(128)}`]);

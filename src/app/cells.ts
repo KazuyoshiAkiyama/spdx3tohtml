@@ -54,7 +54,11 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
     case 'overflow': {
       node.className = 'cell-overflow';
       if (cell.values.length === 0) return node;
-      const open = control(owner, 'cell-overflow', cell.first, actions.overflow);
+      const open = control(owner, 'cell-overflow', '', actions.overflow);
+      const brief = owner.createElement('span');
+      brief.className = 'cell-text';
+      brief.textContent = cell.first;
+      open.append(brief);
       open.title = cell.values.join('\n');
       if (cell.values.length > 1) {
         const more = owner.createElement('span');
