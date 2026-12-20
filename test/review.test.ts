@@ -7,11 +7,12 @@ import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
 import { text } from '../src/app/i18n.ts';
+import { relativesFor } from '../src/app/node-actions.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
-import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
 import {
@@ -55,6 +56,20 @@ describe('relatives', () => {
     assert.deepEqual(named(relativesOf(doc, at('urn:note'), 'child')), ['subject urn:a']);
     assert.deepEqual(named(relativesOf(doc, at('urn:b'), 'parent')), ['contains urn:a']);
     assert.deepEqual(named(relativesOf(doc, at('urn:a'), 'parent')), ['rootElement urn:doc', 'subject urn:note']);
+  });
+
+  it('builds the lists of an element once for a document and again for an edited one', () => {
+    const doc = documentOf([
+      { type: 'software_Package', spdxId: 'urn:a', name: 'a' },
+      { type: 'software_Package', spdxId: 'urn:b', name: 'b' },
+      { type: 'Relationship', spdxId: 'urn:r1', relationshipType: 'contains', from: 'urn:a', to: ['urn:b'] },
+    ]);
+    const first = relativesFor(doc, 0);
+    assert.equal(relativesFor(doc, 0).child, first.child);
+    assert.equal(relativesFor(doc, 0).parent, first.parent);
+    const edited = withGraph(doc, [...graphOf(doc), { type: 'Relationship', spdxId: 'urn:r2', relationshipType: 'dependsOn', from: 'urn:a', to: ['urn:b'] }]);
+    assert.deepEqual(relativesFor(edited, 0).child.listed.map((relative) => relative.type), ['contains', 'dependsOn']);
+    assert.deepEqual(first.child.listed.map((relative) => relative.type), ['contains']);
   });
 });
 

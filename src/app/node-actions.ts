@@ -1,5 +1,6 @@
 import { EXPANSION_CAP, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
 import { graphOf, type SpdxDocument } from '../model/document.ts';
+import type { JsonObject } from '../model/json.ts';
 import { nodeLabel, relativesOf, type Kin, type Relative } from '../model/presentation.ts';
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
@@ -27,17 +28,26 @@ export function nodeActionsKey(actions: NodeActions): { badge: number; links: st
   return { badge: actions.count, expanded: actions.expanded, links: actions.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
 }
 
+const relativesByRoot = new WeakMap<JsonObject, Map<string, RelativeList>>();
+
 export function relativesFor(doc: SpdxDocument, index: number | null): Relatives {
+  const cache = relativesByRoot.get(doc.root) ?? new Map<string, RelativeList>();
+  relativesByRoot.set(doc.root, cache);
   const graph = graphOf(doc);
   const list = (kin: Kin): RelativeList => {
+    const key = `${kin} ${index}`;
+    const cached = cache.get(key);
+    if (cached) return cached;
     const found = index === null ? [] : relativesOf(doc, index, kin);
-    return {
+    const made = {
       listed: found.slice(0, RELATIVE_LIST_CAP).map((relative) => {
         const obj = graph[relative.index];
         return { ...relative, name: obj ? nodeLabel(obj) : '' };
       }),
       total: found.length,
     };
+    cache.set(key, made);
+    return made;
   };
   return { parent: list('parent'), child: list('child') };
 }
