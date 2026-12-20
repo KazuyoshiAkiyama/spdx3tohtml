@@ -31,7 +31,7 @@ import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
-import { NO_NODE_ACTIONS, nodeActionsKey, nodeControls, parentList, type NodeActions, type NodeHandlers, type ParentList } from './node-actions.ts';
+import { NO_NODE_ACTIONS, nodeActionsKey, nodeControls, relativesFor, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -1522,7 +1522,7 @@ export function mount(options: MountOptions): Mounted {
     if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ block: 'nearest' });
   }
 
-  function renderGraph(api: GraphHosts, center: number | null, parents: ParentList): NodeActions {
+  function renderGraph(api: GraphHosts, center: number | null, relatives: Relatives): NodeActions {
     const current = state.lang;
     if (state.depthAuto) {
       state.depthAuto = false;
@@ -1543,7 +1543,7 @@ export function mount(options: MountOptions): Mounted {
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: screen.mode.kind };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, actions, parents, current, {
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, actions, relatives, current, {
       close() {
         setCard('none');
         state.externalId = null;
@@ -1557,7 +1557,7 @@ export function mount(options: MountOptions): Mounted {
       } : {}),
       expand,
       collapse,
-      parent: user(goToParent),
+      relative: user(goToRelative),
       ...(screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
@@ -1582,7 +1582,7 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
-  function goToParent(index: number): void {
+  function goToRelative(index: number): void {
     jumpTo({ graphIndex: index, field: null });
   }
 
@@ -1637,12 +1637,12 @@ export function mount(options: MountOptions): Mounted {
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? user(returnFromJump) : null);
     const drawn = screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
-    const parents = parentList(state.doc, state.selected);
-    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, parents) : NO_NODE_ACTIONS;
+    const relatives = relativesFor(state.doc, state.selected);
+    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, parents, changes, licenseTexts, current, screen.mode.kind, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, relatives, changes, licenseTexts, current, screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) setValue(inspected, key, value);
       },
@@ -1667,7 +1667,7 @@ export function mount(options: MountOptions): Mounted {
           }),
           expand,
           collapse,
-          parent: user(goToParent),
+          relative: user(goToRelative),
         },
       } : {}),
       select: user((index: number) => select(index)),
@@ -2407,7 +2407,7 @@ function renderPopup(
   open: boolean,
   externalId: string | null,
   actions: NodeActions,
-  parents: ParentList,
+  relatives: Relatives,
   lang: Lang,
   handlers: PopupHandlers,
 ): void {
@@ -2416,7 +2416,7 @@ function renderPopup(
   const owner = host.ownerDocument;
   if (externalId) {
     const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
-    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS, parents));
+    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS, relatives));
     host.append(card);
     return;
   }
@@ -2438,7 +2438,7 @@ function renderPopup(
     card.append(list);
   }
   appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index, actions, parents));
+  card.append(popupActions(owner, lang, handlers, index, actions, relatives));
   host.append(card);
 }
 
@@ -2478,14 +2478,14 @@ function popupActions(
   handlers: PopupHandlers,
   index: number | null,
   nodeActions: NodeActions,
-  parents: ParentList,
+  relatives: Relatives,
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
   if (index !== null) {
     const drill = button(owner, text(lang, 'drillDown'), 'action');
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => handlers.drill(index));
-    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, parents, handlers), drill);
+    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, relatives, handlers), drill);
     const onTable = handlers.table;
     if (onTable) {
       const table = button(owner, text(lang, 'showInTable'), 'action');
@@ -2513,7 +2513,7 @@ function renderInspector(
   doc: SpdxDocument,
   index: number | null,
   nodeActions: NodeActions,
-  parents: ParentList,
+  relatives: Relatives,
   changes: readonly PatchLine[],
   licenseTexts: LicenseTexts | null,
   lang: Lang,
@@ -2570,7 +2570,7 @@ function renderInspector(
     drill.dataset['role'] = 'drill-down';
     drill.addEventListener('click', () => onGraph.drill());
     const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, parents, onGraph), drill);
+    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, relatives, onGraph), drill);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {

@@ -15,6 +15,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
 import {
+  relativesOf,
   graphElements,
   DEFAULT_EDGE_COLOR,
   DETAIL_SIDE_LIMIT,
@@ -36,6 +37,26 @@ const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAsser
 function documentOf(graph: unknown[]): SpdxDocument {
   return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
 }
+
+describe('relatives', () => {
+  it('lists the children as the mirror of the parents, once each, and none for itself, a missing element, or a relationship', () => {
+    const doc = parseDocument(JSON.stringify({ '@graph': [
+      { type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: ['urn:a'] },
+      { type: 'software_Package', spdxId: 'urn:a', name: 'a' },
+      { type: 'software_Package', spdxId: 'urn:b', name: 'b' },
+      { type: 'Relationship', spdxId: 'urn:r1', relationshipType: 'contains', from: 'urn:a', to: ['urn:b', 'urn:b', 'urn:a', 'urn:gone', 'urn:r1'] },
+      { type: 'Relationship', spdxId: 'urn:r2', relationshipType: 'contains', from: 'urn:a', to: ['urn:b'] },
+      { type: 'Annotation', spdxId: 'urn:note', subject: 'urn:a' },
+    ] }));
+    const at = (id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id);
+    const named = (list: { index: number; type: string }[]): string[] => list.map((relative) => `${relative.type} ${String(graphOf(doc)[relative.index]?.['spdxId'])}`);
+    assert.deepEqual(named(relativesOf(doc, at('urn:a'), 'child')), ['contains urn:b']);
+    assert.deepEqual(named(relativesOf(doc, at('urn:doc'), 'child')), ['rootElement urn:a']);
+    assert.deepEqual(named(relativesOf(doc, at('urn:note'), 'child')), ['subject urn:a']);
+    assert.deepEqual(named(relativesOf(doc, at('urn:b'), 'parent')), ['contains urn:a']);
+    assert.deepEqual(named(relativesOf(doc, at('urn:a'), 'parent')), ['rootElement urn:doc', 'subject urn:note']);
+  });
+});
 
 describe('repeated endpoints', () => {
   const doc = documentOf([

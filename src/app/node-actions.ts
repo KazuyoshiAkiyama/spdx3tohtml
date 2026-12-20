@@ -1,17 +1,19 @@
 import { EXPANSION_CAP, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
 import { graphOf, type SpdxDocument } from '../model/document.ts';
-import { nodeLabel, sourcesOf, type RelationSource } from '../model/presentation.ts';
+import { nodeLabel, relativesOf, type Kin, type Relative } from '../model/presentation.ts';
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
 import { text } from './i18n.ts';
 import { iconButton, type IconName } from './icons.ts';
 
-const PARENT_LIST_CAP = 50;
+const RELATIVE_LIST_CAP = 50;
 
-export interface ParentList {
-  listed: readonly (RelationSource & { name: string })[];
+export interface RelativeList {
+  listed: readonly (Relative & { name: string })[];
   total: number;
 }
+
+export type Relatives = Readonly<Record<Kin, RelativeList>>;
 
 export interface NodeActions {
   count: number;
@@ -25,35 +27,44 @@ export function nodeActionsKey(actions: NodeActions): { badge: number; links: st
   return { badge: actions.count, expanded: actions.expanded, links: actions.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
 }
 
-export function parentList(doc: SpdxDocument, index: number | null): ParentList {
-  const sources = index === null ? [] : sourcesOf(doc, index);
+export function relativesFor(doc: SpdxDocument, index: number | null): Relatives {
   const graph = graphOf(doc);
-  return {
-    listed: sources.slice(0, PARENT_LIST_CAP).map((source) => {
-      const obj = graph[source.index];
-      return { ...source, name: obj ? nodeLabel(obj) : '' };
-    }),
-    total: sources.length,
+  const list = (kin: Kin): RelativeList => {
+    const found = index === null ? [] : relativesOf(doc, index, kin);
+    return {
+      listed: found.slice(0, RELATIVE_LIST_CAP).map((relative) => {
+        const obj = graph[relative.index];
+        return { ...relative, name: obj ? nodeLabel(obj) : '' };
+      }),
+      total: found.length,
+    };
   };
+  return { parent: list('parent'), child: list('child') };
 }
 
 export interface NodeHandlers {
   expand(index: number, link: ExpansionLink | null): void;
   collapse(index: number): void;
-  parent(index: number): void;
+  relative(index: number): void;
 }
 
 const ROLES = {
-  popup: { expand: 'popup-expand', collapse: 'popup-collapse', parent: 'popup-parent' },
-  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', parent: 'inspector-parent' },
+  popup: { expand: 'popup-expand', collapse: 'popup-collapse', parent: 'popup-parent', child: 'popup-child' },
+  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', parent: 'inspector-parent', child: 'inspector-child' },
 } as const;
 
-export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, parents: ParentList, on: NodeHandlers): HTMLElement[] {
+const KIN_COPY = {
+  parent: { icon: 'parent', label: 'goParent', hint: 'goParentHint', choice: 'parentChoice', option: 'parentOption' },
+  child: { icon: 'child', label: 'goChild', hint: 'goChildHint', choice: 'childChoice', option: 'childOption' },
+} as const;
+
+export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, relatives: Relatives, on: NodeHandlers): HTMLElement[] {
   const role = ROLES[where];
   return [
     ...expandControls(owner, lang, role.expand, actions, (link) => on.expand(index, link)),
     ...(actions.expanded ? iconAction(owner, 'minus', text(lang, 'collapse'), text(lang, 'collapseHint'), role.collapse, () => on.collapse(index)) : []),
-    ...parentControls(owner, lang, role.parent, parents, (parent) => on.parent(parent)),
+    ...relativeControls(owner, lang, 'parent', role.parent, relatives.parent, on.relative),
+    ...relativeControls(owner, lang, 'child', role.child, relatives.child, on.relative),
   ];
 }
 
@@ -91,16 +102,17 @@ function expandControls(
   return [expand, choice];
 }
 
-function parentControls(owner: Document, lang: Lang, role: string, parents: ParentList, onParent: (index: number) => void): HTMLElement[] {
-  const first = parents.listed[0];
+function relativeControls(owner: Document, lang: Lang, kin: Kin, role: string, relatives: RelativeList, onRelative: (index: number) => void): HTMLElement[] {
+  const first = relatives.listed[0];
   if (!first) return [];
-  const more = parents.total - parents.listed.length;
-  const choice = parents.total < 2 ? undefined : {
-    label: text(lang, 'parentChoice'),
-    options: parents.listed.map((source) => text(lang, 'parentOption', { type: source.type, name: source.name })),
-    ...(more > 0 ? { note: text(lang, 'parentMore', { count: more }) } : {}),
+  const copy = KIN_COPY[kin];
+  const more = relatives.total - relatives.listed.length;
+  const choice = relatives.total < 2 ? undefined : {
+    label: text(lang, copy.choice),
+    options: relatives.listed.map((relative) => text(lang, copy.option, { type: relative.type, name: relative.name })),
+    ...(more > 0 ? { note: text(lang, 'relativesMore', { count: more }) } : {}),
   };
-  return iconAction(owner, 'parent', text(lang, 'goParent'), text(lang, 'goParentHint'), role, (place) => onParent((parents.listed[place] ?? first).index), choice);
+  return iconAction(owner, copy.icon, text(lang, copy.label), text(lang, copy.hint), role, (place) => onRelative((relatives.listed[place] ?? first).index), choice);
 }
 
 interface Choice {

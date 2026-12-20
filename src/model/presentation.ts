@@ -949,26 +949,34 @@ function relationsOf(graph: DocumentIndex, id: string): { type: string; from: st
   });
 }
 
-export interface RelationSource {
+export interface Relative {
   index: number;
   type: string;
 }
 
-export function sourcesOf(doc: SpdxDocument, position: number): RelationSource[] {
+export type Kin = 'parent' | 'child';
+
+export function relativesOf(doc: SpdxDocument, position: number, kin: Kin): Relative[] {
   const graph = documentIndex(doc);
   const obj = graph.graph[position];
   const id = obj ? elementId(obj) : undefined;
-  if (id === undefined) return [];
+  if (!obj || id === undefined) return [];
   const seen = new Set<string>();
-  const take = (index: number | undefined, type: string): RelationSource[] => {
-    const source = index === undefined ? undefined : graph.graph[index];
+  const take = (index: number | undefined, type: string): Relative[] => {
+    const relative = index === undefined ? undefined : graph.graph[index];
     const key = `${index} ${type}`;
-    if (index === undefined || !source || index === position || isRelationship(source) || seen.has(key)) return [];
+    if (index === undefined || !relative || index === position || isRelationship(relative) || seen.has(key)) return [];
     seen.add(key);
     return [{ index, type }];
   };
-  const related = relationsOf(graph, id).flatMap((link) => (link.to.includes(id) ? link.from.flatMap((from) => take(graph.byId.get(from)?.[0], link.type)) : []));
-  const linked = (graph.referrersById.get(id) ?? []).flatMap((ref) => (HUMAN_LINK_KEYS.some((key) => key === ref.key) && refIds(graph.graph[ref.index]?.[ref.key]).includes(id) ? take(ref.index, ref.key) : []));
+  const takeId = (ref: string, type: string): Relative[] => take(graph.byId.get(ref)?.[0], type);
+  if (kin === 'parent') {
+    const related = relationsOf(graph, id).flatMap((link) => (link.to.includes(id) ? link.from.flatMap((from) => takeId(from, link.type)) : []));
+    const linked = (graph.referrersById.get(id) ?? []).flatMap((ref) => (HUMAN_LINK_KEYS.some((key) => key === ref.key) && refIds(graph.graph[ref.index]?.[ref.key]).includes(id) ? take(ref.index, ref.key) : []));
+    return [...related, ...linked];
+  }
+  const related = relationsOf(graph, id).flatMap((link) => (link.from.includes(id) ? link.to.flatMap((to) => takeId(to, link.type)) : []));
+  const linked = HUMAN_LINK_KEYS.flatMap((key) => refIds(obj[key]).flatMap((ref) => takeId(ref, key)));
   return [...related, ...linked];
 }
 

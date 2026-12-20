@@ -25,6 +25,7 @@ export const ICON = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   parent: 'M12 20V5M6 11l6-6 6 6',
+  child: 'M12 4v15M6 13l6 6 6-6',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
 } as const;
 
