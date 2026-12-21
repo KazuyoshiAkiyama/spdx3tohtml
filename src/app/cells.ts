@@ -1,5 +1,6 @@
 import type { Lang } from '../html/page.ts';
-import { cellText, showsIdentifier, type Cell } from '../model/tables.ts';
+import { cellText, showsIdentifier } from '../model/tables.ts';
+import type { Cell } from '../model/property-cells.ts';
 import { patchText, type Basis, type ChangeKind, type PatchLine } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { text, type CopyKey } from './i18n.ts';

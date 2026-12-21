@@ -1,7 +1,8 @@
 import { diffDocuments, type Change, type Detail, type DocumentDiff, type PatchLine, type Side } from './diff.ts';
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
-import { cellText, GRID_TABS, tabCounts, tableFacts, tabRows, type Cell, type GridTab, type PropertyKeys, type Row, type TabId, type TableLayout } from './tables.ts';
+import { cellText, GRID_TABS, tabCounts, tableFacts, tabRows, type GridTab, type PropertyKeys, type Row, type TabId, type TableLayout } from './tables.ts';
+import type { Cell } from './property-cells.ts';
 import type { VexStatement } from './vex.ts';
 
 export interface DiffBase {

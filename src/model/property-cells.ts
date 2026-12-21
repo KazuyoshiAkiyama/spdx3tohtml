@@ -1,10 +1,34 @@
 import { refIds } from './document.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import type { Cell, CellKind, CellSource } from './tables.ts';
+import type { Basis, ChangeKind, PatchLine } from './diff.ts';
+import type { VexStatus } from './vex.ts';
 
 const SUMMARY_FIELDS = 4;
 const SUMMARY_VALUE = 40;
+
+export interface Chip {
+  index: number | null;
+  id: string;
+  label: string;
+}
+
+export interface CellSource {
+  index: number;
+  key: string;
+}
+
+export type Cell =
+  | { kind: 'text'; text: string; whole?: string; identifier?: true; href?: string; source?: CellSource }
+  | { kind: 'number'; value: number; source?: CellSource }
+  | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
+  | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
+  | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
+  | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }
+  | { kind: 'jump'; text: string; identifier?: true; target?: number | null }
+  | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly (readonly PatchLine[])[] };
+
+export type CellKind = Cell['kind'];
 
 export type ChipCell = (ids: readonly string[], source: CellSource) => Cell;
 

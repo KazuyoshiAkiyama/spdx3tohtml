@@ -1,14 +1,14 @@
 import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
-import { patchText, type Basis, type ChangeKind, type PatchLine } from './diff.ts';
+import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel, nodeLabel } from './presentation.ts';
-import { propertyCell, propertyCellKind } from './property-cells.ts';
+import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './property-cells.ts';
 import { objectMatches, type Filter } from './query.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement, type VexStatus } from './vex.ts';
+import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
 import { webAddress } from './web-address.ts';
 
 export const TAB_IDS = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
@@ -34,32 +34,9 @@ export function offersDelete(tab: GridTab): boolean {
   return tab !== 'vulnerabilities';
 }
 
-export interface Chip {
-  index: number | null;
-  id: string;
-  label: string;
-}
-
-export interface CellSource {
-  index: number;
-  key: string;
-}
-
-export type Cell =
-  | { kind: 'text'; text: string; whole?: string; identifier?: true; href?: string; source?: CellSource }
-  | { kind: 'number'; value: number; source?: CellSource }
-  | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
-  | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
-  | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
-  | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }
-  | { kind: 'jump'; text: string; identifier?: true; target?: number | null }
-  | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly (readonly PatchLine[])[] };
-
 export function cellSource(cell: Cell | undefined): CellSource | undefined {
   return cell !== undefined && 'source' in cell ? cell.source : undefined;
 }
-
-export type CellKind = Cell['kind'];
 
 export type KnownColumnId =
   | 'name' | 'version' | 'supplier' | 'originator' | 'declared' | 'concluded' | 'purl' | 'cpe'
