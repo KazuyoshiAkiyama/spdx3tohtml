@@ -38,8 +38,8 @@ import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphV
 import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
 import { SHAPE_OUTLINE } from './shapes.ts';
-import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type Screen, type ScreenEvent } from './screen.ts';
-import type { GraphHosts, InteractionMode, PageName, ShellBus, ShellHandle } from './shell.ts';
+import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
+import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';

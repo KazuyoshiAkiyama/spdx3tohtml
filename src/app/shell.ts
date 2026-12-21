@@ -1,10 +1,8 @@
 import type { Lang } from '../html/page.ts';
 import type { CanvasKind } from '../model/presentation.ts';
 import type { TabId } from '../model/tables.ts';
-import type { Screen } from './screen.ts';
+import type { InteractionMode, PageName, Screen } from './screen.ts';
 
-export type InteractionMode = 'view' | 'edit';
-export type PageName = 'graph' | 'table';
 type LayoutName = 'dagre' | 'concentric';
 
 export interface ShellPatch {

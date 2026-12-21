@@ -1,6 +1,6 @@
 import { isJsonObject } from '../model/json.ts';
 import { activeColumns, GRID_TABS, TAB_IDS, type ColumnFilter, type ColumnFilters, type ColumnId, type GridTab, type TabId } from '../model/tables.ts';
-import type { PageName } from './shell.ts';
+import type { PageName } from './screen.ts';
 
 export interface Nav {
   readonly page: PageName;

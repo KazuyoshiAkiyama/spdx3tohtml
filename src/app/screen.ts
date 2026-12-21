@@ -1,5 +1,7 @@
 import type { TabId } from '../model/tables.ts';
-import type { InteractionMode, PageName } from './shell.ts';
+
+export type InteractionMode = 'view' | 'edit';
+export type PageName = 'graph' | 'table';
 
 type TablePage = { readonly kind: 'table' };
 type GraphPage = { readonly kind: 'graph'; readonly card: Card };
