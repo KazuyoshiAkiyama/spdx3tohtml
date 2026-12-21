@@ -1,3 +1,4 @@
+import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
@@ -43,6 +44,27 @@ export function propertyRefs(obj: JsonObject): PropertyRef[] {
 export function firstById(index: DocumentIndex, id: string): JsonObject | undefined {
   const position = index.byId.get(id)?.[0];
   return position === undefined ? undefined : index.graph[position];
+}
+
+export function verificationCodeFiles(index: DocumentIndex, packageId: string): JsonObject[] {
+  const seen = new Set<string>();
+  const files: JsonObject[] = [];
+  const holders = [packageId];
+  for (let next = 0; next < holders.length; next += 1) {
+    const holder = holders[next] ?? '';
+    for (const at of index.relationshipsById.get(holder) ?? []) {
+      const relationship = index.graph[at];
+      if (relationship?.['relationshipType'] !== 'contains' || !endpoints(relationship).from.includes(holder)) continue;
+      for (const id of endpoints(relationship).to) {
+        const target = firstById(index, id);
+        if (seen.has(id) || !target || !isKindOf(primaryType(target), 'software_File')) continue;
+        seen.add(id);
+        if (target['software_fileKind'] === 'directory') holders.push(id);
+        else files.push(target);
+      }
+    }
+  }
+  return files;
 }
 
 function buildIndex(graph: JsonObject[]): DocumentIndex {

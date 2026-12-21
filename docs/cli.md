@@ -274,6 +274,8 @@ spdx3tohtml rehash input.spdx3.json -o output.spdx3.json
 
 Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file. An output path that is the input file, or a symbolic link or a hard link to it, ends with exit code 1. It reads the whole input as one string, so it has the size limit and needs the memory that [Convert a large input](#convert-a-large-input) gives.
 
+A code covers every file that the package contains, including a file inside a directory of the package. It counts a file that contains files, such as a JAR file, as one file and does not cover the files inside it. It does not cover a file that a nested package contains, including a dataset package, or a file that only another element, such as an `Sbom`, contains. The **Package** column of the Files tab follows a wider rule, so it can show a package for a file that the code does not cover.
+
 | Option | What it does | Default |
 | --- | --- | --- |
 | `-o, --output <path>` | Output path. `-` writes the JSON to standard output. | Standard output |

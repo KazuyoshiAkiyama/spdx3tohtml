@@ -115,6 +115,54 @@ describe('spdx3tohtml rehash', () => {
     assert.equal(await readFile(join(cwd, 'in.spdx.json'), 'utf8'), source);
   });
 
+  it('counts the files inside a directory of the package', async () => {
+    const graph = [
+      pkg('urn:lib', 'lib', code(STALE)),
+      file('urn:a', 'a.c', A),
+      file('urn:dir', 'src', null, { software_fileKind: 'directory' }),
+      file('urn:b', 'src/b.c', B),
+      contains('urn:r1', 'urn:lib', ['urn:a', 'urn:dir']),
+      contains('urn:r2', 'urn:dir', ['urn:b']),
+    ];
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.equal(result.err, 'Recomputed 1 package verification code, 1 changed, 0 skipped\n');
+    assert.match(result.out, new RegExp(`"hashValue": "${CODE_AB}"`));
+  });
+
+  it('counts a file that contains files as one file, and follows no Sbom', async () => {
+    const graph = [
+      pkg('urn:lib', 'lib', code(STALE)),
+      file('urn:jar', 'lib.jar', A),
+      file('urn:class', 'Main.class', B),
+      { type: 'software_Sbom', spdxId: 'urn:bom', name: 'bom' },
+      file('urn:c', 'c.c', C),
+      contains('urn:r1', 'urn:lib', ['urn:jar', 'urn:bom']),
+      contains('urn:r2', 'urn:jar', ['urn:class']),
+      contains('urn:r3', 'urn:bom', ['urn:c']),
+    ];
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.match(result.out, new RegExp(`"hashValue": "${CODE_A}"`));
+  });
+
+  it('leaves out the files of a dataset package inside the package', async () => {
+    const graph = [
+      pkg('urn:lib', 'lib', code(STALE)),
+      { type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data' },
+      file('urn:a', 'a.c', A),
+      file('urn:b', 'b.csv', B),
+      contains('urn:r1', 'urn:lib', ['urn:a', 'urn:data']),
+      contains('urn:r2', 'urn:data', ['urn:b']),
+    ];
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.match(result.out, new RegExp(`"hashValue": "${CODE_A}"`));
+  });
+
+  it('computes the code of each package that shares one spdxId', async () => {
+    const graph = [pkg('urn:lib', 'lib', code(STALE)), pkg('urn:lib', 'lib', code(STALE)), file('urn:a', 'a.c', A), contains('urn:r1', 'urn:lib', ['urn:a'])];
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.equal(result.err, 'Recomputed 2 package verification codes, 2 changed, 0 skipped\n');
+  });
+
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
     assert.equal((await call(['rehash', 'missing.json'])).code, 2);
     const option = await call(['rehash', '--lang', 'ja', 'in.spdx.json']);

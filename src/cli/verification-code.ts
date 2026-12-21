@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isKindOf, primaryType } from '../model/classify.ts';
-import { elementId, endpoints, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
-import { documentIndex } from '../model/index.ts';
+import { elementId, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
+import { documentIndex, verificationCodeFiles } from '../model/index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/presentation.ts';
 
@@ -43,17 +43,7 @@ export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
     if (!methods.some((method) => isJsonObject(method) && method['type'] === 'PackageVerificationCode')) return obj;
     const label = nodeLabel(obj);
     const id = elementId(obj);
-    const files: JsonObject[] = [];
-    for (const at of id === undefined ? [] : index.relationshipsById.get(id) ?? []) {
-      const relationship = graph[at];
-      if (!relationship || relationship['relationshipType'] !== 'contains') continue;
-      const ends = endpoints(relationship);
-      if (!ends.from.includes(id ?? '')) continue;
-      for (const end of ends.to) {
-        const target = graph[index.byId.get(end)?.[0] ?? -1];
-        if (target && isKindOf(primaryType(target), 'software_File') && target['software_fileKind'] !== 'directory' && !files.includes(target)) files.push(target);
-      }
-    }
+    const files = id === undefined ? [] : verificationCodeFiles(index, id);
     let touched = false;
     const rewritten = methods.map((method): Json => {
       if (!isJsonObject(method) || method['type'] !== 'PackageVerificationCode') return method;
