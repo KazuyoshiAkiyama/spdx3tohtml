@@ -91,10 +91,6 @@ const PROFILE_NAMES = new Set<string>(PROFILES);
 
 const classes = new Map<string, readonly string[]>(CLASS_PARENTS);
 
-export function schemaClassNames(): string[] {
-  return [...classes.keys()].sort((left, right) => left.localeCompare(right, 'en'));
-}
-
 export interface ClassAssignment {
   name: string;
   profile: ProfileId;

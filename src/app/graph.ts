@@ -3,7 +3,7 @@ import Sigma from 'sigma';
 import { extremityArrow, layerDashed, layerPlain, pathCurved, pathLine, pathLoop } from 'sigma/rendering';
 import { levelOpacity, LABEL_DEPTH } from '../model/depth.ts';
 import type { GraphElements } from '../model/presentation.ts';
-import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelect } from './graph-binding.ts';
+import type { ConnectHooks, GraphAttach } from './graph-binding.ts';
 import type { MouseCoords } from 'sigma/types';
 import { indexesInRect, isClick, isDragPress, nearestNode, layoutPlace, nodeDrag, nodeUnder, PICK_PADDING, type DragEnd, type PlacedNode, type Point } from './hit.ts';
 import { chooseLabels, LABEL_EDGE, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank, type LabelSide } from './labels.ts';
@@ -879,5 +879,3 @@ function boxLayer(
     },
   };
 }
-
-export type { GraphBinding, GraphSelect };

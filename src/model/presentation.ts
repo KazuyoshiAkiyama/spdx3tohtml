@@ -5,7 +5,7 @@ import { documentIndex, firstById, propertyRefs, type DocumentIndex } from './in
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { HUMAN_LINK_KEYS, objectMatches, visibleGraph, type Filter } from './query.ts';
 
-export type { NodeTier, TypeFamily };
+export type { TypeFamily };
 export { nodeTier, primaryType, typeFamily };
 
 export const FAMILY_COLOR: Record<TypeFamily, string> = {

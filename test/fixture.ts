@@ -1,5 +1,4 @@
-import { brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
-import type { Packed } from '../src/html/packed.ts';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,10 +24,6 @@ export function defaultConfigText(): string {
 
 export function licenseTexts(): LicenseTexts {
   return JSON.parse(brotliDecompressSync(readFileSync(repoPath('src', 'cli', 'license-texts.json.br'))).toString());
-}
-
-export function packedSync(json: string): Packed {
-  return gzipSync(json).toString('base64') as Packed;
 }
 
 export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
