@@ -45,7 +45,7 @@ import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
-import { TOOL_VERSION } from './version.ts';
+import packageJson from '../../package.json' with { type: 'json' };
 import { patchLine, webLink } from './cells.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { webAddress } from '../model/web-address.ts';
@@ -770,7 +770,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function written(): { json: string; stamp: Stamp | null } {
-    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: TOOL_VERSION });
+    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: packageJson.version });
     return { json: serializeDocument(stamp?.document ?? state.doc), stamp };
   }
 
