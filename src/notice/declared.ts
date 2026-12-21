@@ -1,4 +1,15 @@
-import type { DataCredit, ThemeCredit } from './notices.ts';
+export interface ThemeCredit {
+  scheme: string;
+  notice: string;
+  license: string;
+  project: string;
+}
+
+export interface DataCredit {
+  name: string;
+  source: string;
+  license: string;
+}
 
 export interface InlinedPackage {
   name: string;

@@ -1,4 +1,4 @@
-import { ACCEPTED_LICENSES, BUILD_ONLY_LICENSES, THEME_INTRO, THEME_OUTRO } from './declared.ts';
+import { ACCEPTED_LICENSES, BUILD_ONLY_LICENSES, THEME_INTRO, THEME_OUTRO, type DataCredit, type ThemeCredit } from './declared.ts';
 
 export type NoticeBasis =
   | { kind: 'bundled' }
@@ -12,19 +12,6 @@ export interface PackageNotice {
   basis: NoticeBasis;
   text: string;
   preserved: readonly string[];
-}
-
-export interface ThemeCredit {
-  scheme: string;
-  notice: string;
-  license: string;
-  project: string;
-}
-
-export interface DataCredit {
-  name: string;
-  source: string;
-  license: string;
 }
 
 export interface Notices {
