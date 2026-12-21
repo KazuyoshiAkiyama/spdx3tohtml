@@ -195,7 +195,7 @@ describe('run', () => {
     syncBuiltinESMExports();
     t.after(() => { promises.readFile = real; syncBuiltinESMExports(); });
     const io = streams();
-    const code = await run([input, '--serve', '-p', '0'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false, signal: AbortSignal.abort() }, assets);
+    const code = await run([input, '--serve', '-p', '0'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false }, assets);
     assert.deepEqual([code, io.out(), io.err()], [3, '', 'Serving failed\n']);
     assert.match(embeddedJson(await real(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
   });
@@ -257,7 +257,7 @@ describe('language', () => {
 describe('run exit codes', () => {
   async function invoke(argv: string[], cwd: string, stdin: string[] = []): Promise<{ code: number; out: string; err: string }> {
     const io = streams();
-    const code = await run(argv, { stdin, stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false, signal: AbortSignal.abort() }, assets);
+    const code = await run(argv, { stdin, stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false }, assets);
     return { code, out: io.out(), err: io.err() };
   }
 
@@ -554,6 +554,21 @@ describe('built cli', () => {
     assert.equal(status, 0, stderr);
     assert.equal(stderr, '');
     assert.deepEqual(await readdir(temporary), []);
+  });
+
+  it('stops at SIGINT and SIGTERM while it waits for its input, exits with 130 and 143, and leaves no file', { skip: process.platform === 'win32' && 'POSIX signals only' }, async () => {
+    const { spawn } = await import('node:child_process');
+    for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
+      const cwd = tempDir('spdx3-signal-');
+      const child = spawn(process.execPath, [repoPath('dist', 'cli.js'), '-o', 'out.html'], { cwd, stdio: ['pipe', 'ignore', 'pipe'] });
+      let stderr = '';
+      child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+      const closed = new Promise<number | null>((resolve) => child.on('close', (status) => resolve(status)));
+      while ((await readdir(cwd)).length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+      child.kill(signal);
+      assert.deepEqual([await closed, stderr], [code, ''], signal);
+      assert.deepEqual(await readdir(cwd), [], signal);
+    }
   });
 
   it('embeds the AGL fixture without external references', async () => {

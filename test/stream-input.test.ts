@@ -25,8 +25,7 @@ async function convert(argv: string[], options: { stdin?: Iterable<Uint8Array> }
   let err = '';
   stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const signal = AbortSignal.abort();
-  const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false, signal }, assets);
+  const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false }, assets);
   return { code, out, err };
 }
 

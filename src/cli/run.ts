@@ -1,7 +1,9 @@
 import { constants } from 'node:buffer';
 import { createReadStream } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
+import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
+import { addAbortSignal, Readable } from 'node:stream';
 import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
@@ -148,6 +150,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     await output.commit();
   } catch (error) {
     await output.abort();
+    if (io.signal?.aborted) return stopped(io.signal);
     return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
   }
   warnInput(io, read.facts, 'the page', '');
@@ -250,13 +253,21 @@ function iconType(path: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-const inputSource = (io: CliIo, input: string | null): ChunkSource => input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 });
+// A signal destroys the input stream, so a read that waits for data ends at once.
+function inputSource(io: CliIo, input: string | null): ChunkSource {
+  const source = input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 });
+  return io.signal !== undefined && source instanceof Readable ? addAbortSignal(io.signal, source) : source;
+}
+
+// The reason of the signal is the name of the process signal, and a shell reports 128 plus its number.
+const stopped = (signal: AbortSignal): number => 128 + (osConstants.signals[signal.reason as NodeJS.Signals] ?? osConstants.signals.SIGINT);
 
 async function readDocument(io: CliIo, input: string | null, reader: string, holder: string, prefix: string): Promise<SpdxDocument | number> {
   let read: Whole;
   try {
     read = await readWhole(inputSource(io, input));
   } catch {
+    if (io.signal?.aborted) return stopped(io.signal);
     return fail(io, 2, `${prefix}Cannot read the input`);
   }
   if (read.kind === 'tooLarge') {

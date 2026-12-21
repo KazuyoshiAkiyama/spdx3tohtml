@@ -26,7 +26,7 @@ async function runInProcess(argv: string[], cwd: string, stdin: string[]): Promi
   let err = '';
   stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
   stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(argv, { stdin, stdout, stderr, cwd, stdinIsTTY: false, signal: AbortSignal.abort() }, assets);
+  const code = await run(argv, { stdin, stdout, stderr, cwd, stdinIsTTY: false }, assets);
   return { code, out, err };
 }
 
