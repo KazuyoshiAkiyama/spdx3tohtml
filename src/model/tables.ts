@@ -68,10 +68,6 @@ export function propertyKeyOf(id: PropertyColumnId): string {
   return id.slice(PROPERTY_PREFIX.length);
 }
 
-function propertyKeys(columns: readonly Column[]): readonly string[] {
-  return columns.flatMap(({ id }) => (isPropertyColumn(id) ? [propertyKeyOf(id)] : []));
-}
-
 export type ColumnLevel = 'required' | 'recommended' | 'optional';
 
 export const COLUMN_LEVELS: readonly ColumnLevel[] = ['required', 'recommended', 'optional'];
@@ -396,7 +392,7 @@ export type PropertyKeys = Readonly<Record<GridTab, readonly string[]>>;
 const NO_KEYS: PropertyKeys = { packages: [], vulnerabilities: [], files: [], licenses: [], relationships: [], other: [] };
 
 export function layoutPropertyKeys(layout: TableLayout): PropertyKeys {
-  const keysOf = (tab: GridTab): readonly string[] => propertyKeys(layout[tab].columns);
+  const keysOf = (tab: GridTab): readonly string[] => layout[tab].columns.flatMap(({ id }) => (isPropertyColumn(id) ? [propertyKeyOf(id)] : []));
   return { packages: keysOf('packages'), vulnerabilities: keysOf('vulnerabilities'), files: keysOf('files'), licenses: keysOf('licenses'), relationships: keysOf('relationships'), other: keysOf('other') };
 }
 

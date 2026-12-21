@@ -57,10 +57,6 @@ const CLASS_TYPES = new Map<string, readonly string[]>([
   ].map((name): [string, readonly string[]] => [name, ['hasAssessmentFor']]),
 ]);
 
-function relationshipClassTypes(cls: string): readonly string[] {
-  return CLASS_TYPES.get(cls) ?? RELATIONSHIP_TYPES;
-}
-
 export function relationshipRule(relationshipType: string): RelationshipRule {
   return NARROWED.get(relationshipType) ?? GENERAL;
 }
@@ -95,7 +91,7 @@ export function legalRelationshipTypes(doc: SpdxDocument, source: number, target
     const type = relationship['relationshipType'];
     if (typeof type === 'string' && ends.from.includes(fromId) && ends.to.includes(toId)) taken.add(type);
   }
-  const legal = relationshipClassTypes(cls).filter((type) => {
+  const legal = (CLASS_TYPES.get(cls) ?? RELATIONSHIP_TYPES).filter((type) => {
     if (taken.has(type)) return false;
     const rule = relationshipRule(type);
     return isOfClass(from, rule.from) && isOfClass(to, rule.to);
