@@ -24,8 +24,6 @@ const VERSION = packageJson.version;
 // MAX_STRING_LENGTH counts UTF-16 units, and N bytes of UTF-8 decode to at most N units.
 const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
 
-const pack = (json: string): Packed => gzipSync(json, { level: 6 }).toString('base64') as Packed;
-
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
 Options:
@@ -120,7 +118,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     if (typeof base === 'number') return base;
     const oldJson = serialize(io, base, prefix);
     if (typeof oldJson === 'number') return oldJson;
-    diff = { name: basename(parsed.diff), packedDocument: pack(oldJson) };
+    diff = { name: basename(parsed.diff), packedDocument: gzipSync(oldJson, { level: 6 }).toString('base64') as Packed };
   }
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
