@@ -2,14 +2,14 @@ import { classFields } from './catalog.ts';
 import type { SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex } from './index.ts';
 
-export const SUGGESTION_LIMIT = 100;
+const SUGGESTION_LIMIT = 100;
 
 export interface Suggestions {
   shown: readonly string[];
   more: number;
 }
 
-export function filterCandidates(values: readonly string[], query: string, limit: number = SUGGESTION_LIMIT): Suggestions {
+export function filterCandidates(values: readonly string[], query: string): Suggestions {
   const needle = query.trim().toLowerCase();
   let matched: readonly string[] = values;
   if (needle !== '') {
@@ -22,7 +22,7 @@ export function filterCandidates(values: readonly string[], query: string, limit
     }
     matched = [...starts, ...contains];
   }
-  const shown = matched.slice(0, Math.max(0, limit));
+  const shown = matched.slice(0, SUGGESTION_LIMIT);
   return { shown, more: matched.length - shown.length };
 }
 
@@ -31,7 +31,7 @@ export interface Candidate {
   count: number;
 }
 
-export const CANDIDATE_LENGTH_LIMIT = 200;
+const CANDIDATE_LENGTH_LIMIT = 200;
 
 const IDENTITY_KEYS = new Set(['spdxId', '@id']);
 const NONE: readonly Candidate[] = [];

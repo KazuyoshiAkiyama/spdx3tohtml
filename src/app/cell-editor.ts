@@ -2,7 +2,7 @@ import type { Lang } from '../html/page.ts';
 import { parseNumber, type CellEditor, type CellValue } from '../model/cell-edit.ts';
 import { attachCombobox, type Combobox } from './combobox.ts';
 
-export type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
+type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
 
 export interface CellEditorHandlers {
   lang: Lang;

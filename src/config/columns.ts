@@ -98,10 +98,11 @@ function spellings(keys: readonly string[]): string[] {
   return keys.map((key) => (keys.filter((other) => bareName(other) === bareName(key)).length > 1 ? key : bareName(key)));
 }
 
-export function resolveColumnName(tab: GridTab, name: string, path: string, keys: readonly string[] = [...tabProperties(tab).keys()]): ResolvedColumn {
+export function resolveColumnName(tab: GridTab, name: string, path: string): ResolvedColumn {
   const known = COLUMN_NAMES[tab].get(name);
   if (known !== undefined) return { id: known, kind: TAB_CELL_KINDS[tab][known] ?? 'text' };
   const bare = bareName(name);
+  const keys = [...tabProperties(tab).keys()];
   const sharing = keys.filter((key) => bareName(key) === bare);
   const chosen = sharing.length === 1 ? sharing[0] : sharing.find((key) => key === name);
   if (chosen === undefined && sharing.length > 1) {

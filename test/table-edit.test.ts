@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
-import { CANDIDATE_LENGTH_LIMIT } from '../src/model/suggest.ts';
 import { docOf, editorIn, open, openEditor, rel, SAMPLE, stored, undoDisabled } from './support/table-page.ts';
 
 describe('editing a cell in place', () => {
@@ -250,7 +249,7 @@ describe('editing a cell in place', () => {
       { type: 'software_Package', spdxId: 'urn:p2', name: 'second', comment: 'one line' },
       { type: 'software_Package', spdxId: 'urn:p3', name: 'third', comment: 'two\nlines' },
       { type: 'software_Package', spdxId: 'urn:p4', name: 'fourth', comment: '' },
-      { type: 'software_Package', spdxId: 'urn:p5', name: 'fifth', comment: 'x'.repeat(CANDIDATE_LENGTH_LIMIT + 1) },
+      { type: 'software_Package', spdxId: 'urn:p5', name: 'fifth', comment: 'x'.repeat(201) },
       { type: 'software_Package', spdxId: 'urn:p6', name: 'sixth', comment: 42 },
       { type: 'software_Package', spdxId: 'urn:p7', name: 'seventh', comment: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }] },
     ]), { mode: 'edit' });
