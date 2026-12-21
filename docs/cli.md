@@ -241,7 +241,7 @@ A file output is written to a temporary file with a random name in the folder of
 
 The rename has these effects:
 
-- A symbolic link as the output path is followed, so the link stays and the file that it names is replaced.
+- A symbolic link as the output path is followed, so the link stays and the file that it names is replaced. When that file does not exist yet, the command creates it.
 - The new file has the mode of the file that it replaces.
 - A hard link to the output file is broken. The other names keep the old content.
 - A write-protected output file is not replaced. The command ends with exit code 3 and `Cannot write the output` before it converts, and the file stays as it was.

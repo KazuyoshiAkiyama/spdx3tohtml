@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, createWriteStream, linkSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, createWriteStream, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
@@ -255,6 +255,18 @@ describe('the output', () => {
     assert.equal(readFileSync(real).equals(expected), true);
     assert.equal(statSync(real).mode & 0o777, 0o640);
     assert.deepEqual(readdirSync(directory).sort(), ['link.html', 'real.html']);
+  });
+
+  it('creates the file that a dangling symbolic link names, relative to the folder of the link, and keeps the link', { skip: posix }, async () => {
+    const expected = await expectedPage();
+    const directory = folder();
+    mkdirSync(join(directory, 'links'));
+    const link = join(directory, 'links', 'link.html');
+    symlinkSync('../real.html', link);
+    assert.equal((await convert([INPUT, '-o', link])).code, 0);
+    assert.equal(lstatSync(link).isSymbolicLink(), true);
+    assert.equal(readFileSync(join(directory, 'real.html')).equals(expected), true);
+    assert.deepEqual(readdirSync(directory).sort(), ['links', 'real.html']);
   });
 
   it('refuses an output path that is the input file, also through a symbolic or a hard link, before it writes anything', { skip: posix }, async () => {
