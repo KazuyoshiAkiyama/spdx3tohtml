@@ -253,14 +253,16 @@ function iconType(path: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-// A signal destroys the input stream, so a read that waits for data ends at once.
 function inputSource(io: CliIo, input: string | null): ChunkSource {
   const source = input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 });
   return io.signal !== undefined && source instanceof Readable ? addAbortSignal(io.signal, source) : source;
 }
 
-// The reason of the signal is the name of the process signal, and a shell reports 128 plus its number.
-const stopped = (signal: AbortSignal): number => 128 + (osConstants.signals[signal.reason as NodeJS.Signals] ?? osConstants.signals.SIGINT);
+// A shell reports a command that signal N stopped as exit code 128 + N. An abort that names no signal counts as Ctrl+C.
+function stopped({ reason }: AbortSignal): number {
+  const signals: Readonly<Record<string, number>> = osConstants.signals;
+  return 128 + (typeof reason === 'string' && Object.hasOwn(signals, reason) ? signals[reason] ?? 0 : osConstants.signals.SIGINT);
+}
 
 async function readDocument(io: CliIo, input: string | null, reader: string, holder: string, prefix: string): Promise<SpdxDocument | number> {
   let read: Whole;
@@ -369,7 +371,6 @@ async function serveUntilStop(signal: AbortSignal | undefined, close: () => Prom
   });
 }
 
-// The device and inode name the file, so a symbolic link and a hard link to it count as the same file.
 async function sameFile(left: string, right: string): Promise<boolean> {
   try {
     const [one, other] = await Promise.all([stat(left, { bigint: true }), stat(right, { bigint: true })]);
