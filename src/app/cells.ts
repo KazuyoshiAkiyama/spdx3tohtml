@@ -1,7 +1,8 @@
 import type { Lang } from '../html/page.ts';
 import { cellText, showsIdentifier } from '../model/tables.ts';
 import type { Cell } from '../model/cell.ts';
-import { patchText, type Basis, type ChangeKind, type PatchLine } from '../model/diff.ts';
+import type { Basis } from '../model/diff-match.ts';
+import { patchText, type ChangeKind, type PatchLine } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { text, type CopyKey } from './i18n.ts';
 

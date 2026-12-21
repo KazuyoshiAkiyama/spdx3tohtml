@@ -4,8 +4,6 @@ import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, pr
 import type { Json, JsonObject } from './json.ts';
 import { overriddenClaims, vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
-export type { Basis };
-
 export type Detail =
   | { kind: 'property'; key: string; before: readonly string[]; after: readonly string[] }
   | { kind: 'relationship'; change: 'added' | 'removed'; type: string; target: string }

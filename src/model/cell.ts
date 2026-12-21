@@ -1,7 +1,8 @@
 import { refIds } from './document.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import type { Basis, ChangeKind, PatchLine } from './diff.ts';
+import type { Basis } from './diff-match.ts';
+import type { ChangeKind, PatchLine } from './diff.ts';
 import type { VexStatus } from './vex.ts';
 
 const SUMMARY_FIELDS = 4;

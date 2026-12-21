@@ -2,7 +2,8 @@
 import { computed, getCurrentInstance, onMounted, ref, shallowRef } from 'vue';
 import { TAB_IDS, type TabId } from '../model/tables.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
-import { nodeShape, typeFamily } from '../model/presentation.ts';
+import { typeFamily } from '../model/classify.ts';
+import { nodeShape } from '../model/presentation.ts';
 import { shortcutsText, text, type CopyKey } from './i18n.ts';
 import { stopsOf } from './focus.ts';
 import { ICON } from './icons.ts';
