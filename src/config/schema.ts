@@ -1,6 +1,27 @@
-import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, GRID_TABS } from '../model/tables.ts';
+import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, GRID_TABS, type ColumnAlign, type ColumnLevel, type GridTab } from '../model/tables.ts';
 
 const COLUMN_ALIGNS = ['left', 'center', 'right'] as const;
+
+export interface ColumnSettings {
+  level?: ColumnLevel;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  align?: ColumnAlign;
+  help?: string;
+  monospace?: boolean;
+  wrap?: boolean;
+}
+
+export interface TableSettings {
+  pinned?: boolean;
+  columns: Record<string, ColumnSettings>;
+}
+
+export interface ColumnConfig {
+  version: 1;
+  tables: Partial<Record<GridTab, TableSettings>>;
+}
 
 export const COLUMN_WIDTH_RULES = [
   { setting: 'minWidth', relation: 'greater', bound: 'maxWidth' },

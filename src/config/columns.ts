@@ -1,28 +1,7 @@
-import { COLUMN_PROPERTY, GRID_TABS, propertyColumnId, propertyColumnKind, TAB_CELL_KINDS, tabProperties, type Column, type ColumnAlign, type ColumnId, type ConfigurableColumnId, type ColumnLevel, type GridTab, type KnownColumnId, type TableLayout, type TableSpec } from '../model/tables.ts';
+import { COLUMN_PROPERTY, GRID_TABS, propertyColumnId, propertyColumnKind, TAB_CELL_KINDS, tabProperties, type Column, type ColumnId, type ConfigurableColumnId, type GridTab, type KnownColumnId, type TableLayout, type TableSpec } from '../model/tables.ts';
 import type { CellKind } from '../model/property-cells.ts';
 import { DEFAULT_CONFIG } from './default-config.generated.ts';
-import { COLUMN_WIDTH_RULES } from './schema.ts';
-
-interface ColumnSettings {
-  level?: ColumnLevel;
-  width?: number;
-  minWidth?: number;
-  maxWidth?: number;
-  align?: ColumnAlign;
-  help?: string;
-  monospace?: boolean;
-  wrap?: boolean;
-}
-
-interface TableSettings {
-  pinned?: boolean;
-  columns: Record<string, ColumnSettings>;
-}
-
-export interface ColumnConfig {
-  version: 1;
-  tables: Partial<Record<GridTab, TableSettings>>;
-}
+import { COLUMN_WIDTH_RULES, type ColumnConfig, type ColumnSettings, type TableSettings } from './schema.ts';
 
 export class ConfigError extends Error {}
 

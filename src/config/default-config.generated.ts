@@ -1,4 +1,4 @@
-import type { ColumnConfig } from './columns.ts';
+import type { ColumnConfig } from './schema.ts';
 
 export const DEFAULT_CONFIG: ColumnConfig = {
   "version": 1,

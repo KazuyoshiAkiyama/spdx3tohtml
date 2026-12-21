@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
+import { resolveLayout } from '../src/config/columns.ts';
+import type { ColumnConfig } from '../src/config/schema.ts';
 import { parseDocument, serializeDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GridTab } from '../src/model/tables.ts';

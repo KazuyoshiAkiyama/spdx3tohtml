@@ -1,5 +1,6 @@
 import { CORE_SCHEMA, load } from 'js-yaml';
-import { ConfigError, resolveLayout, type ColumnConfig } from '../config/columns.ts';
+import { ConfigError, resolveLayout } from '../config/columns.ts';
+import type { ColumnConfig } from '../config/schema.ts';
 import { COLUMN_CONFIG_SCHEMA } from '../config/schema.ts';
 import validate from '../config/validate-config.generated.js';
 

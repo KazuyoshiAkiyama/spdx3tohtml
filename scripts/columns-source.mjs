@@ -9,7 +9,7 @@ const TABLES = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationshi
 
 export function renderDefaultConfig(yamlText) {
   const config = load(yamlText, { schema: CORE_SCHEMA });
-  return `import type { ColumnConfig } from './columns.ts';\n\nexport const DEFAULT_CONFIG: ColumnConfig = ${JSON.stringify(config, null, 2)};\n`;
+  return `import type { ColumnConfig } from './schema.ts';\n\nexport const DEFAULT_CONFIG: ColumnConfig = ${JSON.stringify(config, null, 2)};\n`;
 }
 
 export function renderConfigValidator() {

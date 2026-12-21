@@ -1,5 +1,6 @@
 import { DocumentError, parseDocument } from '../model/document.ts';
-import { ConfigError, resolveLayout, type ColumnConfig } from '../config/columns.ts';
+import { ConfigError, resolveLayout } from '../config/columns.ts';
+import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import { attachSigma } from './graph.ts';
