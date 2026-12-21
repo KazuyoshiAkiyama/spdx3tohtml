@@ -1,7 +1,7 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, GRID_TABS, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, TAB_IDS, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type GridTab, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
-import type { Cell, CellSource } from '../model/property-cells.ts';
+import type { Cell, CellSource } from '../model/cell.ts';
 import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor } from './cell-editor.ts';

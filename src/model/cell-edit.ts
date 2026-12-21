@@ -2,7 +2,7 @@ import { classFields } from './catalog.ts';
 import { isShownOnly, primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import { propertyCandidates, type Candidate } from './suggest.ts';
-import type { CellSource } from './property-cells.ts';
+import type { CellSource } from './cell.ts';
 
 export type CellEditor =
   | { kind: 'text'; value: string; candidates: readonly Candidate[] }

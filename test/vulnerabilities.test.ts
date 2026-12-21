@@ -4,7 +4,7 @@ import { parseOpenVex } from '../src/cli/openvex.ts';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { cellSource, cellText, filterRows, propertyColumnId, scopeIndex, shownRows, tabCounts, tabRows, TAB_IDS, wholeText, type Row } from '../src/model/tables.ts';
-import type { Cell } from '../src/model/property-cells.ts';
+import type { Cell } from '../src/model/cell.ts';
 import { NO_VEX } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
 

@@ -20,7 +20,7 @@ import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, ty
 import type { PatchLine } from '../model/diff.ts';
 import type { Clip } from '../model/tsv.ts';
 import { activeColumns, ADD_ROW, columnFacets, displayName, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type ColumnId, type GridTab, type PanelSection, type Row, type TabId, type TableLayout, type TableSort } from '../model/tables.ts';
-import type { CellSource } from '../model/property-cells.ts';
+import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';

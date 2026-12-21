@@ -5,7 +5,7 @@ import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from 
 import { documentIndex, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel, nodeLabel } from './presentation.ts';
-import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './property-cells.ts';
+import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
 import { objectMatches, type Filter } from './query.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
