@@ -109,6 +109,7 @@ header input[type="search"] {
 .unsaved {
   color: var(--warn);
   font-weight: 650;
+  white-space: nowrap;
 }
 
 .lang {
@@ -1217,7 +1218,8 @@ dialog menu {
   border-bottom: 1px solid var(--line);
 }
 
-.side-label {
+.side-label,
+.shell[data-header="folded"] [data-role="app-title"] {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1248,14 +1250,11 @@ header > .tool[data-role="header-collapse"] {
 .shell[data-header="folded"] header > :not([data-role="header-collapse"], h1, .unsaved) { display: none; }
 
 .shell[data-header="folded"] header h1 {
-  color: var(--muted);
-  font-size: 13px;
+  min-width: 0;
   font-weight: 400;
 }
 
 .shell[data-header="folded"] header > .tool[data-role="header-collapse"] {
-  order: -1;
-  margin-left: 0;
   min-height: 24px;
   padding: 0 6px;
 }
