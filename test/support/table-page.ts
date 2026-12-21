@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { parseDocument } from '../../src/model/document.ts';
+import { graphOf, parseDocument } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 import { mount, type MountOptions } from '../../src/app/mount.ts';
 import { noticesJson } from '../fixture.ts';
+
+export const docOf = (graph: unknown[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph });
 
 export function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -92,10 +94,32 @@ export const NESTED = JSON.stringify({
   ],
 });
 
+export function fire(target: EventTarget, type: string, key?: string): boolean {
+  const view = globalThis.document.defaultView;
+  if (!view) throw new Error('The document has no window');
+  const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
+  if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+export const editorIn = (holder: Element): HTMLInputElement | null => holder.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
+
+export function openEditor(cell: Element): HTMLInputElement | null {
+  fire(cell, 'click');
+  fire(cell, 'click');
+  fire(cell, 'dblclick');
+  return editorIn(cell);
+}
+
+type Page = ReturnType<typeof open>;
+
+export const stored = (page: Pick<Page, 'mounted'>, at: number, key: string): unknown => graphOf(page.mounted.getDocument())[at]?.[key];
+
+export const undoDisabled = (page: Pick<Page, 'find'>): boolean => page.find<HTMLButtonElement>('button[data-role="undo"]').disabled;
+
 export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   const document = globalThis.document;
-  const view = document.defaultView;
-  if (!view) throw new Error('The document has no window');
   document.documentElement.lang = 'en';
   document.body.replaceChildren();
   const root = document.createElement('div');
@@ -127,12 +151,9 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     assert.ok(found, selector);
     return found;
   };
-  const fire = (target: Element, type: string, key?: string): void => {
-    const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
-    if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
-    target.dispatchEvent(event);
+  const click = (selector: string): void => {
+    fire(find(selector), 'click');
   };
-  const click = (selector: string): void => fire(find(selector), 'click');
   const tab = (id: string): void => click(`button[data-role="tab"][data-tab="${id}"]`);
   const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
   const row = (name: string): HTMLElement => {

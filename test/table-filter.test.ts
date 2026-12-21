@@ -26,7 +26,7 @@ describe('column filters', () => {
       box.checked = on;
       fire(box, 'change');
     };
-    const apply = (): void => fire(find('[data-role="filter-popup"]'), 'submit');
+    const apply = (): boolean => fire(find('[data-role="filter-popup"]'), 'submit');
     const shown = (): string => find('[data-role="table-shown"]').textContent ?? '';
     return { ...page, funnel, popup, values, check, apply, shown };
   }

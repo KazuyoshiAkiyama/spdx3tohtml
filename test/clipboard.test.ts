@@ -10,6 +10,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { UUID, fixture, noticesJson } from './fixture.ts';
+import { docOf, stored, undoDisabled } from './support/table-page.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -225,16 +226,62 @@ describe('cell menu', () => {
     assert.equal(page.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
   });
 
-  it('puts a space for each line break of a paste as the cell editor does, and refuses a paste that changes nothing, with a message', async () => {
-    const lines = open('edit', 'table', { read: '2.\n5\nx\n' });
-    lines.fire(cellOf(lines, 'firmware', 'version'), 'contextmenu');
-    await lines.click('[data-role="menu-paste-cell"]');
-    assert.equal(version(lines), '2. 5 x');
+  it('puts a space for each line break of a paste, a leading one included, drops the trailing ones as the cell editor does, and refuses a paste that changes nothing, with a message', async () => {
+    for (const [read, kept] of [['a\r\nb\n', 'a b'], ['Acme\nCorp 2', 'Acme Corp 2'], ['2.\n5\nx\n', '2. 5 x'], ['\n\nx\r\r', '  x'], ['a\rb', 'a b'], ['a\n\nb', 'a  b'], ['a\r\n', 'a']]) {
+      const page = open('edit', 'table', { read });
+      page.fire(cellOf(page, 'firmware', 'version'), 'contextmenu');
+      await page.click('[data-role="menu-paste-cell"]');
+      assert.equal(version(page), kept, JSON.stringify(read));
+    }
     const same = open('edit', 'table', { read: '1.0' });
     same.fire(cellOf(same, 'firmware', 'version'), 'contextmenu');
     await same.click('[data-role="menu-paste-cell"]');
     assert.match(same.status(), /holds this value/);
     assert.equal(same.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
+  });
+
+  const pasteInto = async (read: string, source: string, layout: MountOptions['layout'], tab: string, column: string): Promise<ReturnType<typeof open>> => {
+    const page = open('edit', 'table', { source, read, layout });
+    page.fire(page.find(`button[data-role="tab"][data-tab="${tab}"]`), 'click');
+    page.fire(page.find(`tbody td[data-column="${column}"]`), 'contextmenu');
+    await page.click('[data-role="menu-paste-cell"]');
+    return page;
+  };
+  const NOT_A_NUMBER = 'The text is not a number that this cell takes.';
+  const ONLY_A_TAB = '\t';
+
+  it('pastes a number into a number cell as a number, and refuses text that is not one or only a tab, with a message', async () => {
+    const source = SAMPLE.replace('"relationshipType":"dependsOn"', '"relationshipType":"dependsOn","security_score":7.5');
+    const layout = resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, score: {} } } } });
+    const score = (page: ReturnType<typeof open>): unknown => stored(page, page.at('urn:r1'), 'security_score');
+    assert.equal(score(await pasteInto(' 8 ', source, layout, 'relationships', 'property:security_score')), 8);
+    for (const text of ['abc', ONLY_A_TAB]) {
+      const refused = await pasteInto(text, source, layout, 'relationships', 'property:security_score');
+      assert.equal(score(refused), 7.5);
+      assert.equal(refused.status(), NOT_A_NUMBER);
+      assert.equal(undoDisabled(refused), true);
+    }
+  });
+
+  const TYPED = docOf([
+    { type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data', dataset_datasetSize: 10 },
+    { type: 'expandedlicensing_ListedLicense', spdxId: 'urn:mit', name: 'MIT', simplelicensing_licenseText: 'MIT text', expandedlicensing_isOsiApproved: false },
+  ]);
+  const TYPED_LAYOUT = resolveLayout({ version: 1, tables: { other: { columns: { name: {}, datasetSize: {} } }, licenses: { columns: { name: {}, isOsiApproved: {} } } } });
+
+  it('refuses a fraction in an integer cell, with a message', async () => {
+    const fraction = await pasteInto('4.2', TYPED, TYPED_LAYOUT, 'other', 'property:dataset_datasetSize');
+    assert.equal(stored(fraction, 0, 'dataset_datasetSize'), 10);
+    assert.equal(fraction.status(), NOT_A_NUMBER);
+  });
+
+  it("reads a boolean word without its spaces and case, and refuses 'yes' with undo still disabled", async () => {
+    const osiApproved = async (read: string): Promise<ReturnType<typeof open>> => pasteInto(read, TYPED, TYPED_LAYOUT, 'licenses', 'property:expandedlicensing_isOsiApproved');
+    const word = await osiApproved(' TRUE ');
+    assert.equal(stored(word, 1, 'expandedlicensing_isOsiApproved'), true);
+    const other = await osiApproved('yes');
+    assert.equal(stored(other, 1, 'expandedlicensing_isOsiApproved'), false);
+    assert.equal(undoDisabled(other), true);
   });
 
   it('offers no Paste on a cell that the details panel edits, and no Copy on an empty cell', () => {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
-import { graphOf, parseDocument, serializeDocument } from '../src/model/document.ts';
+import { parseDocument, serializeDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GridTab } from '../src/model/tables.ts';
 import { noticesJson } from './fixture.ts';
+import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -15,6 +16,7 @@ const SOURCE = JSON.stringify({
     { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
     { type: 'Annotation', spdxId: 'urn:note', subject: 'urn:a', statement: 'checked' },
     { type: 'Relationship', spdxId: 'urn:r', from: 'urn:a', relationshipType: 'dependsOn', to: ['urn:b'], security_score: 7.5 },
+    { type: 'expandedlicensing_ListedLicense', spdxId: 'urn:mit', name: 'MIT', simplelicensing_licenseText: 'MIT text', expandedlicensing_isOsiApproved: true },
   ],
 });
 
@@ -22,7 +24,6 @@ const config = (tab: GridTab, columns: ColumnConfig['tables'][GridTab] & object)
 
 function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode'] = 'edit', text: string = SOURCE) {
   const document = globalThis.document;
-  const view = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = 'en';
   document.body.replaceChildren();
   const root = document.createElement('div');
@@ -44,11 +45,6 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
     assert.ok(found, selector);
     return found;
   };
-  const fire = (target: Element, type: string, key?: string): void => {
-    const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
-    if (key !== undefined) Object.defineProperty(event, 'key', { value: key });
-    target.dispatchEvent(event);
-  };
   const cell = (name: string, column: string): HTMLElement => {
     const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
     const found = row?.querySelector<HTMLElement>(`td[data-column="${column}"]`);
@@ -56,23 +52,18 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
     return found;
   };
   const names = (): string[] => [...root.querySelectorAll('tbody tr')].map((row) => row.querySelector('td[data-column="name"]')?.textContent ?? '');
-  const editorIn = (holder: HTMLElement): HTMLInputElement | null => holder.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
-  const begin = (name: string, column: string): void => {
-    fire(cell(name, column), 'click');
-    fire(cell(name, column), 'click');
-    fire(cell(name, column), 'dblclick');
-  };
-  return { root, source, mounted, find, fire, cell, names, editorIn, begin };
+  const begin = (name: string, column: string): HTMLInputElement | null => openEditor(cell(name, column));
+  return { root, source, mounted, find, fire, cell, names, begin };
 }
 
 const PACKAGES = config('packages', { columns: { name: {}, builtTime: { monospace: true }, attributionText: { wrap: true }, sourceInfo: {} } });
-const stored = (page: ReturnType<typeof open>, at: number, key: string): unknown => graphOf(page.mounted.getDocument())[at]?.[key];
 
 describe('a property column in the table', () => {
-  it('is headed with the full SPDX key, in the order of the file, and shows the value of each element', () => {
+  it('is headed with the full SPDX key and no level, in the order of the file, and shows the value of each element', () => {
     const page = open(PACKAGES, 'packages');
     assert.deepEqual([...page.root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column')), ['name', 'property:builtTime', 'property:software_attributionText', 'property:software_sourceInfo']);
     assert.equal(page.find('thead button[data-column="property:software_attributionText"]').textContent?.includes('software_attributionText'), true);
+    assert.equal(page.find('thead button[data-column="property:builtTime"]').closest('th')?.hasAttribute('data-level'), false);
     assert.equal(page.cell('alpha', 'property:builtTime').textContent, '2026-03-01T00:00:00Z');
     assert.equal(page.cell('gamma', 'property:builtTime').textContent, '');
     assert.equal(page.cell('alpha', 'property:software_attributionText').textContent, 'Thanks to A+1');
@@ -141,9 +132,27 @@ describe('a property column in the table', () => {
     assert.ok(page.root.querySelector('thead button[data-role="column-strip"]'));
   });
 
-  it('filters by the values of the column and searches its text', () => {
+  it('offers the elements a list of references names as filter values', () => {
+    const people = docOf([
+      { type: 'Person', spdxId: 'urn:ann', name: 'Ann' },
+      { type: 'software_File', spdxId: 'urn:a', name: 'a.c', originatedBy: ['urn:ann'] },
+      { type: 'software_File', spdxId: 'urn:b', name: 'b.c' },
+    ]);
+    const page = open(config('files', { columns: { name: {}, originatedBy: {} } }), 'files', 'edit', people);
+    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:originatedBy"]'), 'click');
+    assert.deepEqual([...page.root.querySelectorAll('[data-role="filter-values"] li')].map((item) => item.textContent), ['Ann1', '(blank)1']);
+  });
+
+  it('filters by the values of a text column, offers none for a list of text, and searches its text', () => {
     const page = open(PACKAGES, 'packages');
-    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:builtTime"]'), 'click');
+    const filter = (column: string): void => {
+      page.fire(page.find(`thead button[data-role="column-filter"][data-filter-column="${column}"]`), 'click');
+    };
+    filter('property:software_attributionText');
+    assert.equal(page.root.querySelector('[data-role="filter-values"]'), null);
+    filter('property:software_sourceInfo');
+    assert.ok(page.root.querySelector('[data-role="filter-values"]'));
+    filter('property:builtTime');
     assert.deepEqual([...page.root.querySelectorAll('[data-role="filter-values"] li')].map((item) => item.textContent), ['2025-01-01T00:00:00Z1', '2026-03-01T00:00:00Z1', '(blank)1']);
     const text = page.find<HTMLInputElement>('input[data-role="filter-contains"]');
     text.value = '2025';
@@ -157,18 +166,26 @@ describe('a property column in the table', () => {
     assert.deepEqual(page.names(), ['alpha']);
   });
 
+  it('offers filter values for an object column but none for a list of objects', () => {
+    const energy = docOf([{ type: 'ai_AIPackage', spdxId: 'urn:m', name: 'model', ai_energyConsumption: { type: 'ai_EnergyConsumption' }, software_contentIdentifier: [{ type: 'software_ContentIdentifier', software_contentIdentifierType: 'gitoid', software_contentIdentifierValue: 'abc' }] }]);
+    const page = open(config('packages', { columns: { name: {}, energyConsumption: {}, contentIdentifier: {} } }), 'packages', 'edit', energy);
+    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:ai_energyConsumption"]'), 'click');
+    assert.ok(page.root.querySelector('[data-role="filter-values"]'));
+    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:software_contentIdentifier"]'), 'click');
+    assert.ok(page.root.querySelector('[data-role="filter-popup"]'));
+    assert.equal(page.root.querySelector('[data-role="filter-values"]'), null);
+  });
+
   it('edits a scalar value in place, adds a missing one, and undoes it', () => {
     const page = open(PACKAGES, 'packages');
-    page.begin('alpha', 'property:software_sourceInfo');
-    const input = page.editorIn(page.cell('alpha', 'property:software_sourceInfo'));
+    const input = page.begin('alpha', 'property:software_sourceInfo');
     assert.ok(input);
     assert.equal(input.value, 'from the tarball');
     input.value = 'from git';
     page.fire(input, 'keydown', 'Enter');
     assert.equal(stored(page, 1, 'software_sourceInfo'), 'from git');
     assert.equal(page.cell('alpha', 'property:software_sourceInfo').textContent, 'from git');
-    page.begin('gamma', 'property:builtTime');
-    const added = page.editorIn(page.cell('gamma', 'property:builtTime'));
+    const added = page.begin('gamma', 'property:builtTime');
     assert.ok(added);
     added.value = '2027-01-01T00:00:00Z';
     page.fire(added, 'keydown', 'Enter');
@@ -177,11 +194,104 @@ describe('a property column in the table', () => {
     assert.equal(stored(page, 3, 'builtTime'), undefined);
   });
 
+  it('adds a missing value as text, with no candidates, for an element whose class the schema does not know', () => {
+    const custom = docOf([{ type: 'x_Custom', spdxId: 'urn:x', name: 'custom' }]);
+    const page = open(config('other', { columns: { name: {}, statement: {} } }), 'other', 'edit', custom);
+    const input = page.begin('custom', 'property:statement');
+    assert.ok(input);
+    assert.equal(input.value, '');
+    page.fire(input, 'focus');
+    assert.equal(page.root.querySelector('[data-role="combobox-list"]'), null);
+    input.value = 'noted';
+    page.fire(input, 'keydown', 'Enter');
+    assert.equal(stored(page, 0, 'statement'), 'noted');
+  });
+
+  it('edits a number as a number, writes a whole number and then a fraction, and commits nothing for the same number or for text that is not one', () => {
+    const scores = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships');
+    const score = (): HTMLElement => scores.find('tbody td[data-column="property:security_score"]');
+    const typed = (text: string): void => {
+      const input = openEditor(score());
+      assert.ok(input);
+      assert.notEqual(input.type, 'checkbox');
+      assert.equal(input.value, String(stored(scores, 5, 'security_score')));
+      input.value = text;
+      scores.fire(input, 'keydown', 'Enter');
+    };
+    typed('7.50');
+    assert.equal(undoDisabled(scores), true);
+    for (const refused of ['three', 'abc', '', '1e999']) {
+      typed(refused);
+      assert.equal(stored(scores, 5, 'security_score'), 7.5);
+      assert.equal(score().textContent, '7.5');
+    }
+    assert.equal(undoDisabled(scores), true);
+    typed('3');
+    typed('3.0');
+    scores.fire(scores.find('button[data-role="undo"]'), 'click');
+    assert.equal(stored(scores, 5, 'security_score'), 7.5);
+    assert.equal(undoDisabled(scores), true);
+    typed('4.5');
+    assert.equal(stored(scores, 5, 'security_score'), 4.5);
+    typed('8');
+    assert.equal(stored(scores, 5, 'security_score'), 8);
+    typed('4.5');
+    assert.equal(stored(scores, 5, 'security_score'), 4.5);
+  });
+
+  it('edits a boolean as a checkbox, and commits nothing for Enter on a box left unchecked', () => {
+    const licenses = open(config('licenses', { columns: { name: {}, isOsiApproved: {} } }), 'licenses');
+    const check = licenses.begin('MIT', 'property:expandedlicensing_isOsiApproved');
+    assert.ok(check);
+    assert.equal(check.type, 'checkbox');
+    assert.equal(check.checked, true);
+    licenses.fire(check, 'keydown', 'Enter');
+    assert.equal(undoDisabled(licenses), true);
+    const box = licenses.begin('MIT', 'property:expandedlicensing_isOsiApproved');
+    assert.ok(box);
+    box.checked = false;
+    licenses.fire(box, 'blur');
+    assert.equal(stored(licenses, 6, 'expandedlicensing_isOsiApproved'), false);
+    const unchecked = licenses.begin('MIT', 'property:expandedlicensing_isOsiApproved');
+    assert.ok(unchecked);
+    assert.equal(unchecked.checked, false);
+    licenses.fire(unchecked, 'keydown', 'Enter');
+    licenses.fire(licenses.find('button[data-role="undo"]'), 'click');
+    assert.equal(stored(licenses, 6, 'expandedlicensing_isOsiApproved'), true);
+    assert.equal(undoDisabled(licenses), true);
+  });
+
+  it('refuses a fraction in an integer property and ends the edit with the old cell, takes a negative whole number, and adds nothing for text that is not a number', () => {
+    const sized = docOf([{ type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data', dataset_datasetSize: 10 }, { type: 'dataset_DatasetPackage', spdxId: 'urn:none', name: 'unsized' }]);
+    const page = open(config('other', { columns: { name: {}, datasetSize: {} } }), 'other', 'edit', sized);
+    const typed = (name: string, text: string): void => {
+      const input = page.begin(name, 'property:dataset_datasetSize');
+      assert.ok(input);
+      input.value = text;
+      page.fire(input, 'keydown', 'Enter');
+    };
+    for (const [text, kept] of [['3.5', 10], ['12', 12], ['-3', -3]] as const) {
+      typed('data', text);
+      assert.equal(stored(page, 0, 'dataset_datasetSize'), kept);
+      assert.equal(page.cell('data', 'property:dataset_datasetSize').textContent, String(kept), text);
+    }
+    typed('unsized', 'x');
+    assert.equal(stored(page, 1, 'dataset_datasetSize'), undefined);
+    assert.equal(page.cell('unsized', 'property:dataset_datasetSize').querySelector('input'), null);
+  });
+
+  it('leaves null, and an object property that the element lacks, to the inspector', () => {
+    const odd = docOf([{ type: 'ai_AIPackage', spdxId: 'urn:p', name: 'one', builtTime: null }]);
+    const page = open(config('packages', { columns: { name: {}, builtTime: {}, energyConsumption: {} } }), 'packages', 'edit', odd);
+    for (const column of ['property:builtTime', 'property:ai_energyConsumption']) {
+      assert.equal(page.begin('one', column), null, column);
+    }
+  });
+
   it('leaves a list to the inspector, which shows the property under its key, and opens the folded side panel for a blank list', () => {
     const page = open(PACKAGES, 'packages');
     for (const name of ['alpha', 'beta']) {
-      page.begin(name, 'property:software_attributionText');
-      assert.equal(page.editorIn(page.cell(name, 'property:software_attributionText')), null, name);
+      assert.equal(page.begin(name, 'property:software_attributionText'), null, name);
       assert.ok(page.root.querySelector('#inspector textarea[data-key="software_attributionText"]'), name);
     }
     page.fire(page.find('button[data-role="side-collapse"]'), 'click');
@@ -192,8 +302,7 @@ describe('a property column in the table', () => {
 
   it('edits nothing when the page is not in edit mode', () => {
     const page = open(PACKAGES, 'packages', 'view');
-    page.begin('alpha', 'property:software_sourceInfo');
-    assert.equal(page.editorIn(page.cell('alpha', 'property:software_sourceInfo')), null);
+    assert.equal(page.begin('alpha', 'property:software_sourceInfo'), null);
     assert.equal(page.mounted.getDocument(), page.source);
   });
 

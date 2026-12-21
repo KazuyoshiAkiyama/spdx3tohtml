@@ -78,14 +78,18 @@ describe('the default column layout', () => {
 });
 
 describe('a table page with a layout', () => {
-  it('lists the columns in the order of the file and leaves out the others', () => {
-    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { packageVersion: {}, name: {}, spdxId: {} } } } }));
-    assert.deepEqual(heads(root), ['version', 'name', 'id']);
+  it('lists the columns in the order of the file, a property column among the known ones, and leaves out the others', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { packageVersion: {}, builtTime: {}, name: {}, spdxId: {} } } } }));
+    assert.deepEqual(heads(root), ['version', 'property:builtTime', 'name', 'id']);
+    const written = 'name attributionText builtTime limitation spdxId';
+    const between = open(resolveLayout({ version: 1, tables: { packages: { columns: Object.fromEntries(written.split(' ').map((name) => [name, {}])) } } }));
+    assert.deepEqual(heads(between), ['name', 'property:software_attributionText', 'property:builtTime', 'property:ai_limitation', 'id']);
   });
 
-  it('colors a column by its level and leaves a column without one uncolored', () => {
-    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'recommended' }, cpe: {} } } } }));
+  it('colors a column by its level, a property column included, and leaves a column without one uncolored', () => {
+    const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'recommended' }, cpe: {}, builtTime: { level: 'optional' } } } } }));
     assert.equal(head(root, 'name').closest('th')?.getAttribute('data-level'), 'recommended');
+    assert.equal(head(root, 'property:builtTime').closest('th')?.getAttribute('data-level'), 'optional');
     assert.equal(head(root, 'cpe').closest('th')?.hasAttribute('data-level'), false);
   });
 
@@ -121,6 +125,14 @@ describe('a table page with a layout', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { spdxId: {}, name: {}, cpe: {} } } } }));
     root.querySelector<HTMLElement>('[data-role="columns-open"]')?.click();
     assert.deepEqual([...root.querySelectorAll('input[data-role="column-toggle"]')].map((check) => check.getAttribute('data-column')), ['name', 'cpe']);
+  });
+
+  it('pins the first column unless the table says pinned: false, and keeps pinned: false with a property column', () => {
+    const pinned = (layout: TableLayout | undefined): string | null | undefined => open(layout).querySelector('table')?.getAttribute('data-pinned');
+    assert.equal(pinned(undefined), 'true');
+    assert.equal(pinned(resolveLayout({ version: 1, tables: { packages: { columns: { name: {} } } } })), 'true');
+    assert.equal(pinned(resolveLayout({ version: 1, tables: { packages: { pinned: false, columns: { name: {} } } } })), 'false');
+    assert.equal(pinned(resolveLayout({ version: 1, tables: { packages: { pinned: false, columns: { name: {}, attributionText: {} } } } })), 'false');
   });
 
   it('draws the other tabs as before', () => {

@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
+import { CORE_SCHEMA, load } from 'js-yaml';
 import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
 import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, GRID_TABS, tabOfClass, type TableLayout } from '../src/model/tables.ts';
@@ -47,13 +48,15 @@ function embedded(html: string): ColumnConfig | null {
 const PACKAGES = (columns: string): string => `version: 1\ntables:\n  packages:\n    columns:\n${columns}`;
 
 describe('--config', () => {
-  it('writes the page with the file embedded, and a page without the option has no such tag', async () => {
+  it('writes the page with the file embedded between the notices and the script, and a page without the option has no such tag', async () => {
     const plain = await convert([]);
     assert.equal(plain.code, 0);
     assert.equal(plain.out.includes('column-config'), false);
     const given = await convert(['--config', 'columns.yaml'], PACKAGES('      name: {level: required, width: 120}\n      cpe: {help: "Where it is"}\n'));
     assert.equal(given.code, 0, given.err);
     assert.deepEqual(embedded(given.out), { version: 1, tables: { packages: { columns: { name: { level: 'required', width: 120 }, cpe: { help: 'Where it is' } } } } });
+    const at = (tag: string): number => given.out.indexOf(tag);
+    assert.ok(at('id="license-notices"') < at('id="column-config"') && at('id="column-config"') < at('id="app-script"'));
   });
 
   it('gives the page the layout of the file', async () => {
@@ -103,9 +106,27 @@ describe('--config', () => {
     assert.equal(missing.out, '');
   });
 
+  const accepted: [label: string, yaml: string][] = [
+    ['a width equal to its minWidth', PACKAGES('      name: {width: 100, minWidth: 100}\n')],
+    ['a width equal to its maxWidth', PACKAGES('      name: {width: 200, maxWidth: 200}\n')],
+    ['a minWidth equal to the maxWidth', PACKAGES('      name: {minWidth: 120, maxWidth: 120}\n')],
+    ['a minWidth without a width', PACKAGES('      name: {minWidth: 500}\n')],
+    ['a width that is not a whole number', PACKAGES('      name: {width: 123.5}\n')],
+    ['a table that is not pinned', 'version: 1\ntables:\n  packages:\n    pinned: false\n    columns:\n      name: {}\n'],
+  ];
+  for (const [label, yaml] of accepted) {
+    it(`accepts ${label} and embeds it as written`, async () => {
+      const outcome = await convert(['--config', 'columns.yaml'], yaml);
+      assert.equal(outcome.code, 0, outcome.err);
+      assert.deepEqual(embedded(outcome.out), load(yaml, { schema: CORE_SCHEMA }));
+    });
+  }
+
   const rejected: [label: string, yaml: string, message: RegExp][] = [
     ['an unknown table', 'version: 1\ntables:\n  package:\n    columns:\n      name: {}\n', /^Config tables\.package: unknown table\. Known tables: packages, vulnerabilities, files, licenses, relationships, other$/m],
     ['the document tab, which has no columns', 'version: 1\ntables:\n  document:\n    columns:\n      name: {}\n', /^Config tables\.document: unknown table/m],
+    ['a name with several close columns, and suggests at most three', PACKAGES('      sourceInf: {}\n'), /^Config tables\.packages\.columns\.sourceInf: unknown column\. Did you mean [^,?]+(, [^,?]+){0,2}\? Known columns: /m],
+    ['a name with four close properties, and suggests the three closest', 'version: 1\ntables:\n  other:\n    columns:\n      buildTime: {}\n', /^Config tables\.other\.columns\.buildTime: unknown column\. Did you mean builtTime, buildType, buildEndTime\? Known columns: /m],
     ['an unknown column', PACKAGES('      nmae: {}\n'), /^Config tables\.packages\.columns\.nmae: unknown column\. Did you mean name\? Known columns: name, vex, spdxId, type, packageVersion, .*, dependencies, vulnerabilities\. Any SPDX 3\.0\.1 property of the elements in this table is also accepted$/m],
     ['builtDate, which is not an SPDX name, and suggests builtTime', PACKAGES('      builtDate: {}\n'), /^Config tables\.packages\.columns\.builtDate: unknown column\. Did you mean builtTime\? Known columns: name, vex, /m],
     ['releaseDate, which is not an SPDX name, and suggests releaseTime', PACKAGES('      releaseDate: {}\n'), /^Config tables\.packages\.columns\.releaseDate: unknown column\. Did you mean releaseTime\? Known columns: /m],
@@ -188,11 +209,12 @@ describe('pinned, monospace, wrap, minWidth and maxWidth', () => {
   });
 
   it('keeps monospace, wrap, minWidth and maxWidth on the column that sets them', async () => {
-    const layout = await given(PACKAGES('      name: {width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true}\n      cpe: {monospace: false, wrap: false}\n      notice: {}\n'));
+    const layout = await given(PACKAGES('      name: {width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true}\n      cpe: {monospace: false, wrap: false}\n      notice: {}\n      attributionText: {minWidth: 100, maxWidth: 400}\n'));
     assert.deepEqual(layout.packages.columns, [
       { id: 'name', kind: 'jump', width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true },
       { id: 'cpe', kind: 'text', monospace: false, wrap: false },
       { id: 'notice', kind: 'overflow' },
+      { id: 'property:software_attributionText', kind: 'overflow', minWidth: 100, maxWidth: 400 },
     ]);
   });
 

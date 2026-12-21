@@ -618,7 +618,7 @@ describe('row menu and package scope', () => {
 });
 
 describe('hiding a column from its heading', () => {
-  const menuOf = (page: ReturnType<typeof open>, column: string): void => page.fire(page.find(`thead button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
+  const menuOf = (page: ReturnType<typeof open>, column: string): boolean => page.fire(page.find(`thead button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
   const heads = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
   const strips = (page: ReturnType<typeof open>): HTMLButtonElement[] => [...page.root.querySelectorAll<HTMLButtonElement>('thead button[data-role="column-strip"]')];
 
