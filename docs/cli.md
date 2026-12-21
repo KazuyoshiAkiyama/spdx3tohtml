@@ -37,6 +37,8 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 
 An option that takes a value needs the value in the next argument. Without it, the command ends with exit code 1 and an error that names the option, such as `-o needs a value`. To give a value that starts with `-`, join it to the option with `=`, as in `--title=-x`.
 
+The output path cannot be the input file or a file that `--diff`, `--config`, `--vex`, or `--icon` names. A symbolic link or a hard link to such a file counts as the file. The command then ends with exit code 1 and writes nothing.
+
 ## Configure the columns of the tables
 
 ```sh
@@ -268,7 +270,7 @@ A whole read also fails when the indented form of the document passes 536,870,88
 spdx3tohtml rehash input.spdx3.json -o output.spdx3.json
 ```
 
-Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file. It reads the whole input as one string, so it has the size limit and needs the memory that [Convert a large input](#convert-a-large-input) gives.
+Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file. An output path that is the input file, or a symbolic link or a hard link to it, ends with exit code 1. It reads the whole input as one string, so it has the size limit and needs the memory that [Convert a large input](#convert-a-large-input) gives.
 
 | Option | What it does | Default |
 | --- | --- | --- |

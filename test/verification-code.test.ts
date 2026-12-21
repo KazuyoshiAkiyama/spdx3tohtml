@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { link, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
@@ -104,6 +104,15 @@ describe('spdx3tohtml rehash', () => {
     assert.equal(over.code, 1);
     assert.match(over.err, /The output path is the input file/);
     assert.equal(await readFile(join(over.cwd, 'in.spdx.json'), 'utf8'), source);
+  });
+
+  it('refuses an output path that is a hard link to the input and leaves the input as it was', async () => {
+    const cwd = tempDir('spdx3-code-');
+    await writeFile(join(cwd, 'in.spdx.json'), source);
+    await link(join(cwd, 'in.spdx.json'), join(cwd, 'out.json'));
+    const result = await call(['rehash', join(cwd, 'in.spdx.json'), '-o', join(cwd, 'out.json')]);
+    assert.deepEqual([result.code, result.err], [1, 'The output path is the input file\n']);
+    assert.equal(await readFile(join(cwd, 'in.spdx.json'), 'utf8'), source);
   });
 
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {

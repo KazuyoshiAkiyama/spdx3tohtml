@@ -1,6 +1,6 @@
 import { constants } from 'node:buffer';
 import { createReadStream } from 'node:fs';
-import { readFile, realpath, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
@@ -122,8 +122,11 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
-    if (parsed.input !== null && await samePath(resolveInput(io.cwd, parsed.input), destination)) return fail(io, 1, 'The output path is the input file');
-    if (parsed.diff !== null && await samePath(resolveInput(io.cwd, parsed.diff), destination)) return fail(io, 1, 'The output path is the file that --diff names');
+    if (parsed.input !== null && await sameFile(resolveInput(io.cwd, parsed.input), destination)) return fail(io, 1, 'The output path is the input file');
+    const named: [string, string | null][] = [['--diff', parsed.diff], ['--config', parsed.config], ['--icon', parsed.icon], ...parsed.vex.map((path): [string, string] => ['--vex', path])];
+    for (const [option, path] of named) {
+      if (path !== null && await sameFile(resolveInput(io.cwd, path), destination)) return fail(io, 1, `The output path is the file that ${option} names`);
+    }
   }
   let output;
   try {
@@ -319,7 +322,7 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
     io.stdout.write(json);
   } else {
     const destination = resolveInput(io.cwd, output);
-    if (input !== null && await samePath(resolveInput(io.cwd, input), destination)) {
+    if (input !== null && await sameFile(resolveInput(io.cwd, input), destination)) {
       return fail(io, 1, 'The output path is the input file');
     }
     try {
@@ -355,9 +358,11 @@ async function serveUntilStop(signal: AbortSignal | undefined, close: () => Prom
   });
 }
 
-async function samePath(left: string, right: string): Promise<boolean> {
+// The device and inode name the file, so a symbolic link and a hard link to it count as the same file.
+async function sameFile(left: string, right: string): Promise<boolean> {
   try {
-    return await realpath(left) === await realpath(right);
+    const [one, other] = await Promise.all([stat(left, { bigint: true }), stat(right, { bigint: true })]);
+    return one.dev === other.dev && one.ino === other.ino;
   } catch {
     return false;
   }

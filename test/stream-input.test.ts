@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, createWriteStream, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, createWriteStream, linkSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
@@ -257,18 +257,35 @@ describe('the output', () => {
     assert.deepEqual(readdirSync(directory).sort(), ['link.html', 'real.html']);
   });
 
-  it('refuses an output path that is the input file, also through a link, before it writes anything', { skip: posix }, async () => {
+  it('refuses an output path that is the input file, also through a symbolic or a hard link, before it writes anything', { skip: posix }, async () => {
     const directory = folder();
     const input = join(directory, 'in.json');
     const link = join(directory, 'link.html');
+    const hard = join(directory, 'hard.html');
     writeFileSync(input, readFileSync(INPUT));
     symlinkSync('in.json', link);
-    for (const output of [input, link]) {
+    linkSync(input, hard);
+    for (const output of [input, link, hard]) {
       const result = await convert([input, '-o', output]);
       assert.deepEqual([result.code, result.err], [1, 'The output path is the input file\n']);
     }
     assert.equal(readFileSync(input).equals(readFileSync(INPUT)), true);
-    assert.deepEqual(readdirSync(directory).sort(), ['in.json', 'link.html']);
+    assert.deepEqual(readdirSync(directory).sort(), ['hard.html', 'in.json', 'link.html']);
+  });
+
+  it('refuses an output path that is the file of --config, --vex, or --icon, and leaves that file as it was', async () => {
+    const directory = folder();
+    const files = { '--config': 'columns.yaml', '--vex': 'vex.json', '--icon': 'logo.svg' };
+    writeFileSync(join(directory, files['--config']), defaultConfigText());
+    writeFileSync(join(directory, files['--vex']), fixture('vex/vendor.openvex.json'));
+    writeFileSync(join(directory, files['--icon']), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const before = readdirSync(directory).map((name) => [name, readFileSync(join(directory, name), 'utf8')]);
+    for (const [option, name] of Object.entries(files)) {
+      const path = join(directory, name);
+      const result = await convert([INPUT, option, path, '-o', path]);
+      assert.deepEqual([result.code, result.err], [1, `The output path is the file that ${option} names\n`], option);
+    }
+    assert.deepEqual(readdirSync(directory).map((name) => [name, readFileSync(join(directory, name), 'utf8')]), before);
   });
 
   it('exits with 3, names the output, and keeps the old file when the folder of the output cannot be written', { skip: posix || process.getuid?.() === 0 && 'the root user can write to any folder' }, async () => {
