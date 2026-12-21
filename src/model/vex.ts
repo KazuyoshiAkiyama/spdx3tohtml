@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, type SpdxDocument } from './document.ts';
-import { documentIndex } from './index.ts';
-import { isJsonObject, type JsonObject } from './json.ts';
+import { documentIndex, identifiersOf, referenceOf } from './index.ts';
+import { isNode, type JsonObject } from './json.ts';
 
 const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
 
@@ -104,11 +104,6 @@ function str(obj: JsonObject, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-function identifiers(obj: JsonObject, type: string): string[] {
-  const value = obj['externalIdentifier'];
-  return (Array.isArray(value) ? value : []).flatMap((item) => (isJsonObject(item) && str(item, 'externalIdentifierType') === type && str(item, 'identifier') !== '' ? [str(item, 'identifier')] : []));
-}
-
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 
 interface Named {
@@ -178,7 +173,8 @@ interface Slot {
 }
 
 function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): VexFacts {
-  const { graph, byId, relationships } = documentIndex(doc);
+  const index = documentIndex(doc);
+  const { graph, byId, relationships } = index;
   const packages = new Map<string, number[]>();
   const vulnerabilities: Named[] = [];
   const slots: Slot[] = [];
@@ -195,14 +191,14 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   graph.forEach((obj, at) => {
     const type = primaryType(obj);
     if (isKindOf(type, 'software_Package')) {
-      for (const key of [str(obj, 'software_packageUrl'), ...identifiers(obj, 'packageUrl')].map(purlKey)) {
+      for (const key of [str(obj, 'software_packageUrl'), ...identifiersOf(index, obj['externalIdentifier'], ['packageUrl'])].map(purlKey)) {
         if (key === null) continue;
         const held = packages.get(key) ?? [];
         if (!held.includes(at)) packages.set(key, [...held, at]);
       }
     }
     if (!isKindOf(type, 'security_Vulnerability')) return;
-    const names = [str(obj, 'name'), ...identifiers(obj, 'cve')].filter((name) => name !== '');
+    const names = [str(obj, 'name'), ...identifiersOf(index, obj['externalIdentifier'], ['cve'])].filter((name) => name !== '');
     vulnerabilities.push({ at, names, cves: names.filter((name) => CVE.test(name)) });
     labels.set(at, names[0] ?? elementId(obj) ?? '');
   });
@@ -328,16 +324,46 @@ export interface UnmatchedProduct {
 export function unmatchedProducts(statements: readonly VexStatement[]): { add(obj: JsonObject): void; products(): UnmatchedProduct[] } {
   const named = new Set(statements.flatMap(({ products }) => products.flatMap(({ purls }) => purls.flatMap((purl) => purlKey(purl) ?? []))));
   const found = new Set<string>();
+  const matchedKeyById = new Map<string, string>();
+  // Millions of loose id strings would double the --vex memory, so full batches wait as JSON text.
+  const pendingBatches: string[] = [];
+  let pending: string[] = [];
+  const namedKey = (purl: string): string | null => {
+    const key = purlKey(purl);
+    return key !== null && named.has(key) ? key : null;
+  };
+  const identifierKey = (item: JsonObject): string | null => (str(item, 'externalIdentifierType') === 'packageUrl' ? namedKey(str(item, 'identifier')) : null);
+  const keep = (key: string | null | undefined): void => {
+    if (key) found.add(key);
+  };
   return {
     add(obj) {
-      if (named.size === 0 || !isKindOf(primaryType(obj), 'software_Package')) return;
-      for (const purl of [str(obj, 'software_packageUrl'), ...identifiers(obj, 'packageUrl')]) {
-        const key = purlKey(purl);
-        if (key !== null && named.has(key)) found.add(key);
+      if (named.size === 0) return;
+      const id = elementId(obj);
+      if (id !== undefined && !matchedKeyById.has(id) && obj['externalIdentifierType'] !== undefined) {
+        const key = identifierKey(obj);
+        if (key !== null) matchedKeyById.set(id, key);
+      }
+      if (!isKindOf(primaryType(obj), 'software_Package')) return;
+      keep(namedKey(str(obj, 'software_packageUrl')));
+      const value = obj['externalIdentifier'];
+      for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+        const reference = referenceOf(item);
+        if (reference === undefined) keep(isNode(item) ? identifierKey(item) : null);
+        else if (matchedKeyById.has(reference)) keep(matchedKeyById.get(reference));
+        else if (pending.push(reference) === 4096) {
+          pendingBatches.push(JSON.stringify(pending));
+          pending = [];
+        }
       }
     },
-    products: () => statements.flatMap(({ source, products }) => products
-      .filter(({ purls }) => !purls.some((purl) => found.has(purlKey(purl) ?? '')))
-      .map(({ label }) => ({ source, label }))),
+    products: () => {
+      for (const text of [...pendingBatches, JSON.stringify(pending)]) {
+        for (const reference of JSON.parse(text) as string[]) keep(matchedKeyById.get(reference));
+      }
+      return statements.flatMap(({ source, products }) => products
+        .filter(({ purls }) => !purls.some((purl) => found.has(purlKey(purl) ?? '')))
+        .map(({ label }) => ({ source, label })));
+    },
   };
 }

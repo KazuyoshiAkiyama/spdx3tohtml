@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isKindOf, primaryType } from '../model/classify.ts';
 import { elementId, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
-import { documentIndex, verificationCodeFiles } from '../model/index.ts';
+import { documentIndex, inlineOrReferencedNodes, referenceOf, verificationCodeFiles, type DocumentIndex } from '../model/index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/presentation.ts';
 
@@ -17,10 +17,9 @@ export interface Recomputed {
   skipped: readonly string[];
 }
 
-function sha1Of(file: JsonObject): string | null {
-  const methods = file['verifiedUsing'];
-  for (const method of Array.isArray(methods) ? methods : []) {
-    if (!isJsonObject(method) || method['type'] !== 'Hash' || method['algorithm'] !== 'sha1') continue;
+function sha1Of(index: DocumentIndex, file: JsonObject): string | null {
+  for (const method of inlineOrReferencedNodes(index, file['verifiedUsing'])) {
+    if (method['type'] !== 'Hash' || method['algorithm'] !== 'sha1') continue;
     const value = method['hashValue'];
     if (typeof value === 'string' && /^[0-9a-fA-F]{40}$/.test(value)) return value;
   }
@@ -39,13 +38,17 @@ export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
   let changed = 0;
   const next = graph.map((obj) => {
     const methods = obj['verifiedUsing'];
-    if (!isKindOf(primaryType(obj), 'software_Package') || !Array.isArray(methods)) return obj;
-    if (!methods.some((method) => isJsonObject(method) && method['type'] === 'PackageVerificationCode')) return obj;
+    if (!isKindOf(primaryType(obj), 'software_Package') || !inlineOrReferencedNodes(index, methods).some((method) => method['type'] === 'PackageVerificationCode')) return obj;
     const label = nodeLabel(obj);
     const id = elementId(obj);
     const files = id === undefined ? [] : verificationCodeFiles(index, id);
     let touched = false;
-    const rewritten = methods.map((method): Json => {
+    const rewritten = (Array.isArray(methods) ? methods : [methods ?? null]).map((method): Json => {
+      const reference = referenceOf(method);
+      if (reference !== undefined) {
+        if (inlineOrReferencedNodes(index, method)[0]?.['type'] === 'PackageVerificationCode') skipped.push(`${label}: the code is a reference to ${reference}, and only a code written in the package is computed`);
+        return method;
+      }
       if (!isJsonObject(method) || method['type'] !== 'PackageVerificationCode') return method;
       if (method['algorithm'] !== 'sha1') {
         skipped.push(`${label}: the code uses ${String(method['algorithm'])}, and only a sha1 code is computed`);
@@ -58,12 +61,12 @@ export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
         skipped.push(`${label}: the package contains no file to compute the code from`);
         return method;
       }
-      const lacking = counted.filter((file) => sha1Of(file) === null);
+      const lacking = counted.filter((file) => sha1Of(index, file) === null);
       if (lacking.length > 0) {
         skipped.push(`${label}: ${lacking.length} of ${counted.length} files have no SHA-1 hash, the first is ${nodeLabel(lacking[0] ?? obj)}`);
         return method;
       }
-      const value = verificationCode(counted.map((file) => sha1Of(file) ?? ''));
+      const value = verificationCode(counted.map((file) => sha1Of(index, file) ?? ''));
       recomputed += 1;
       if (method['hashValue'] === value) return method;
       changed += 1;
@@ -80,7 +83,7 @@ export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
     const copy = bareObject();
     for (const key of Object.keys(obj)) {
       const held = obj[key];
-      if (held !== undefined) copy[key] = key === 'verifiedUsing' ? rewritten : held;
+      if (held !== undefined) copy[key] = key !== 'verifiedUsing' ? held : Array.isArray(methods) ? rewritten : rewritten[0] ?? held;
     }
     return copy;
   });

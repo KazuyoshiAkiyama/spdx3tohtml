@@ -163,6 +163,35 @@ describe('spdx3tohtml rehash', () => {
     assert.equal(result.err, 'Recomputed 2 package verification codes, 2 changed, 0 skipped\n');
   });
 
+  it('skips with a warning a code written as a reference, and reads a file hash written as one', async () => {
+    const graph = [
+      pkg('urn:lib', 'lib', code(STALE)),
+      { type: 'software_Package', spdxId: 'urn:ref', name: 'ref', verifiedUsing: ['_:code'] },
+      { ...code(STALE), '@id': '_:code' },
+      { type: 'software_File', spdxId: 'urn:a', name: 'a.c', verifiedUsing: [{ '@id': '_:sha1' }] },
+      { type: 'Hash', '@id': '_:sha1', algorithm: 'sha1', hashValue: A },
+      contains('urn:r1', 'urn:lib', ['urn:a']),
+      contains('urn:r2', 'urn:ref', ['urn:a']),
+    ];
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.equal(result.err, 'Warning: skipped ref: the code is a reference to _:code, and only a code written in the package is computed\nRecomputed 1 package verification code, 1 changed, 1 skipped\n');
+    assert.match(result.out, new RegExp(`"hashValue": "${CODE_A}"`));
+  });
+
+  it('reads a verifiedUsing that holds one code or one reference without an array', async () => {
+    const graph = [
+      { type: 'software_Package', spdxId: 'urn:lib', name: 'lib', verifiedUsing: code(STALE) },
+      { type: 'software_Package', spdxId: 'urn:ref', name: 'ref', verifiedUsing: { '@id': '_:code' } },
+      { ...code(STALE), '@id': '_:code' },
+      file('urn:a', 'a.c', A),
+      contains('urn:r1', 'urn:lib', ['urn:a']),
+      contains('urn:r2', 'urn:ref', ['urn:a']),
+    ];
+    const result = await call(['rehash', '-o', '-'], [JSON.stringify({ '@graph': graph })], false);
+    assert.equal(result.err, 'Warning: skipped ref: the code is a reference to _:code, and only a code written in the package is computed\nRecomputed 1 package verification code, 1 changed, 1 skipped\n');
+    assert.deepEqual(JSON.parse(result.out)['@graph'][0].verifiedUsing, code(CODE_A));
+  });
+
   it('reports a missing input, a wrong option, and its own help as the command without a subcommand does', async () => {
     assert.equal((await call(['rehash', 'missing.json'])).code, 2);
     const option = await call(['rehash', '--lang', 'ja', 'in.spdx.json']);

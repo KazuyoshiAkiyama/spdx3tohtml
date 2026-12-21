@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
-import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { isJsonObject, isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 export interface PropertyRef {
@@ -65,6 +65,35 @@ export function verificationCodeFiles(index: DocumentIndex, packageId: string): 
     }
   }
   return files;
+}
+
+export interface NodeLookup {
+  graph: readonly JsonObject[];
+  byId: ReadonlyMap<string, readonly number[]>;
+}
+
+// JSON-LD writes a reference as a string or as an object that holds only `@id`.
+export function referenceOf(value: Json): string | undefined {
+  if (typeof value === 'string') return value;
+  return isNode(value) && Object.keys(value).length === 1 && typeof value['@id'] === 'string' ? value['@id'] : undefined;
+}
+
+// A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
+export function valueNode(lookup: NodeLookup, id: string): JsonObject | undefined {
+  const node = lookup.graph[lookup.byId.get(id)?.[0] ?? -1];
+  return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
+}
+
+export function inlineOrReferencedNodes(lookup: NodeLookup, value: Json | undefined): JsonObject[] {
+  return (Array.isArray(value) ? value : value === undefined ? [] : [value]).flatMap((item) => {
+    const id = referenceOf(item);
+    const node = id === undefined ? item : valueNode(lookup, id);
+    return isNode(node) ? [node] : [];
+  });
+}
+
+export function identifiersOf(lookup: NodeLookup, value: Json | undefined, types: readonly string[]): string[] {
+  return inlineOrReferencedNodes(lookup, value).flatMap(({ externalIdentifierType: type, identifier }) => (typeof type === 'string' && types.includes(type) && typeof identifier === 'string' && identifier !== '' ? [identifier] : []));
 }
 
 function buildIndex(graph: JsonObject[]): DocumentIndex {

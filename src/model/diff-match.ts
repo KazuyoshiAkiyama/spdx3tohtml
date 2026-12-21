@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex } from './index.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, referenceOf, valueNode } from './index.ts';
 import type { Json, JsonObject } from './json.ts';
 import { purlParts, type PurlParts } from './vex.ts';
 
@@ -41,36 +41,14 @@ function compared(source: Source, obj: JsonObject): boolean {
   return identified && !isRelationship(obj) && isKindOf(type, 'Element') && !isKindOf(type, 'SpdxDocument');
 }
 
-// JSON-LD writes a reference as a string or as an object that holds only `@id`.
-export function referenceOf(value: Json): string | undefined {
-  if (typeof value === 'string') return value;
-  return isObject(value) && Object.keys(value).length === 1 && typeof value['@id'] === 'string' ? value['@id'] : undefined;
-}
-
-// A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
-export function valueNode(source: Source, id: string): JsonObject | undefined {
-  const node = source.graph[source.byId.get(id)?.[0] ?? -1];
-  return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
-}
-
-function identifiersOf(source: Source, obj: JsonObject): JsonObject[] {
-  const known = obj['externalIdentifier'] ?? [];
-  return (Array.isArray(known) ? known : [known]).flatMap((value) => {
-    const id = referenceOf(value);
-    const item = id === undefined ? value : valueNode(source, id);
-    return isObject(item) ? [item] : [];
-  });
-}
-
 export function nameOf(source: Source, obj: JsonObject): string {
   const name = str(obj, 'simplelicensing_licenseExpression') || str(obj, 'name');
   if (name !== '') return name;
-  return identifiersOf(source, obj).map((item) => str(item, 'identifier')).find((id) => id !== '') ?? '';
+  return inlineOrReferencedNodes(source, obj['externalIdentifier']).map((item) => str(item, 'identifier')).find((id) => id !== '') ?? '';
 }
 
 function purls(source: Source, obj: JsonObject): string[] {
-  const named = identifiersOf(source, obj).filter((item) => str(item, 'externalIdentifierType') === 'packageUrl');
-  return [str(obj, 'software_packageUrl'), ...named.map((item) => str(item, 'identifier'))].filter((purl) => purl !== '');
+  return [str(obj, 'software_packageUrl'), ...identifiersOf(source, obj['externalIdentifier'], ['packageUrl'])].filter((purl) => purl !== '');
 }
 
 export type Canon = (value: Json) => string;

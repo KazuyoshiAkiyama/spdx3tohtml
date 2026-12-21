@@ -68,7 +68,7 @@ The product of a row of the Vulnerabilities tab opens the graph of the package, 
 
 The command matches a product to a package by package URL. It compares the type, the namespace, and the name in lower case, and the version as written. It ignores qualifiers and the subpath. A product without a version matches nothing.
 
-The package URL of a package comes from its `software_packageUrl` and from each `externalIdentifier` of the type `packageUrl`. A product that matches one of them matches the package. CPE names, hashes, and subcomponents are not read.
+The package URL of a package comes from its `software_packageUrl` and from each `externalIdentifier` of the type `packageUrl`. An `externalIdentifier` can stand in the package or in `@graph`, where the package names it by its `@id`. A product that matches one of them matches the package. CPE names, hashes, and subcomponents are not read.
 
 A statement joins a vulnerability of the document by its name, by its CVE identifier, or by an alias that an OpenVEX file gives. An alias counts for every statement, in whichever file it stands. For example, if one file says that `GHSA-aaaa` is an alias of `CVE-2026-0001`, a statement about either name goes to the same vulnerability. An alias never joins two CVE identifiers. A statement about an advisory whose aliases hold two CVE identifiers counts as a claim about each of them.
 
@@ -286,6 +286,7 @@ A code covers every file that the package contains, including a file inside a di
 - A file of the package has no SHA-1 hash.
 - The package contains no file.
 - The code of the package is not a `sha1` code.
+- The code is an object of `@graph` that the package names by its `@id`, not an object in the package.
 
 `rehash` does not change a `Hash`.
 

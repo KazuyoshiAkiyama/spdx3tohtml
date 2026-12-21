@@ -2,7 +2,7 @@ import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, type DocumentIndex } from './index.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel, nodeLabel } from './presentation.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
@@ -560,12 +560,10 @@ function chipsAt(index: DocumentIndex, positions: readonly number[]): Chip[] {
 
 const HASH_SHOWN = 12;
 
-function hashes(obj: JsonObject, at: number): Cell {
-  const value = obj['verifiedUsing'];
+function hashes(index: DocumentIndex, obj: JsonObject, at: number): Cell {
   const values: string[] = [];
   let brief = '';
-  for (const item of Array.isArray(value) ? value : []) {
-    if (!isJsonObject(item)) continue;
+  for (const item of inlineOrReferencedNodes(index, obj['verifiedUsing'])) {
     const hash = str(item, 'hashValue');
     if (hash === '') continue;
     const algorithm = str(item, 'algorithm');
@@ -588,17 +586,6 @@ function noticeTexts(obj: JsonObject): string[] {
   return [...strings(obj['software_copyrightText']), ...strings(obj['software_attributionText'])];
 }
 
-function identifiers(obj: JsonObject, types: readonly string[]): string[] {
-  const value = obj['externalIdentifier'];
-  const found: string[] = [];
-  for (const item of Array.isArray(value) ? value : []) {
-    if (!isJsonObject(item) || !types.includes(str(item, 'externalIdentifierType'))) continue;
-    const identifier = str(item, 'identifier');
-    if (identifier !== '') found.push(identifier);
-  }
-  return found;
-}
-
 function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, { badges, byProduct }: VexFacts): Row['cells'] {
   const own = facts.contents.get(at) ?? [];
   const notices = new Set<string>();
@@ -608,7 +595,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
   }
   const notice = [...notices];
   const depends = facts.dependencies.get(at) ?? [];
-  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiers(obj, ['packageUrl'])]);
+  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiersOf(index, obj['externalIdentifier'], ['packageUrl'])]);
   return {
     name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },
@@ -618,13 +605,13 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
     supplier: references(index, obj, at, 'suppliedBy'),
     originator: references(index, obj, at, 'originatedBy'),
     download: withAddress(property(obj, at, DOWNLOAD)),
-    hashes: hashes(obj, at),
+    hashes: hashes(index, obj, at),
     homePage: property(obj, at, 'software_homePage'),
     concluded: chips(index, facts.concluded.get(at) ?? []),
     declared: chips(index, facts.declared.get(at) ?? []),
     copyright: property(obj, at, 'software_copyrightText', firstLine),
     purl: text([...purl].join(', ')),
-    cpe: text(identifiers(obj, ['cpe22', 'cpe23']).join(', ')),
+    cpe: text(identifiersOf(index, obj['externalIdentifier'], ['cpe22', 'cpe23']).join(', ')),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
     purpose: purpose(obj, at),
     files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
@@ -654,7 +641,7 @@ function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at:
     package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },
     fromFile: references(index, obj, at, 'software_snippetFromFile'),
     contentType: property(obj, at, 'contentType'),
-    hashes: hashes(obj, at),
+    hashes: hashes(index, obj, at),
     concluded: chips(index, facts.concluded.get(at) ?? []),
     declared: chips(index, facts.declared.get(at) ?? []),
     copyright: property(obj, at, 'software_copyrightText', firstLine),

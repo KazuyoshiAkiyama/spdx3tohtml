@@ -1,6 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
-import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, referenceOf, sourceOf, valueNode, type Basis, type Edge, type Source } from './diff-match.ts';
+import { referenceOf, valueNode } from './index.ts';
+import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type Basis, type Edge, type Source } from './diff-match.ts';
 import type { Json, JsonObject } from './json.ts';
 import { overriddenClaims, vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 

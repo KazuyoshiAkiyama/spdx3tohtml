@@ -87,6 +87,19 @@ describe('--vex', () => {
     ].join('\n'));
   });
 
+  it('matches a package whose package URL is an identifier written as a reference, also one later in @graph behind many other references', async () => {
+    const others = Array.from({ length: 5000 }, (_, i) => ({ type: 'software_Package', spdxId: `urn:other${i}`, name: 'other', externalIdentifier: [`_:other${i}`] }));
+    writeFileSync(join(cwd, 'ref.json'), JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'urn:alpha', name: 'alpha', externalIdentifier: ['_:purl'] },
+      ...others,
+      { type: 'ExternalIdentifier', '@id': '_:purl', externalIdentifierType: 'packageUrl', identifier: 'pkg:npm/alpha@1.0.0' },
+    ] }));
+    writeFileSync(join(cwd, 'alpha.json'), openvex({ statements: [{ ...STATEMENT, status: 'fixed' }] }));
+    const result = await convert(['ref.json', '--vex', 'alpha.json']);
+    assert.equal(result.code, 0);
+    assert.equal(result.err, '');
+  });
+
   it('keeps a warning on one line when the product holds a control character', async () => {
     writeFileSync(join(cwd, 'control.json'), openvex({ statements: [{ vulnerability: { name: 'V' }, status: 'fixed', products: [{ '@id': 'pkg:npm/x@1\nWarning: \u001b[31m' }] }] }));
     const result = await convert(['in.json', '--vex', 'control.json']);
