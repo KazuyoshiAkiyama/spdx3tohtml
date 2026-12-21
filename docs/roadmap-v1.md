@@ -62,7 +62,7 @@ This release is complete. A page can show the columns that a job needs, and a re
 - [config-reference.yaml](config-reference.yaml) is the generated reference, with a comment on every setting. [config.md](config.md) holds the rules.
 - [examples/licence-review.yaml](../examples/licence-review.yaml) is a configuration for a license review.
 
-**Checks.** `test/column-config.test.ts` and `test/property-column.test.ts` cover the settings, the errors, and the property columns. `test/config-reference.test.ts` compares the reference and the default layout with the committed files, so a change of a default shows in the diff of a commit.
+**Checks.** `test/column-config.test.ts`, `test/column-layout.test.ts` and `test/property-column.test.ts` cover the settings, the errors, the layout of a table page, and the property columns. `test/config-reference.test.ts` compares the reference and the default layout with the committed files, so a change of a default shows in the diff of a commit.
 
 ### Hiding a column from its heading
 

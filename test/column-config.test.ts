@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { CORE_SCHEMA, load } from 'js-yaml';
-import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveColumnName, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
+import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveLayout, type ColumnConfig } from '../src/config/columns.ts';
 import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, GRID_TABS, tabOfClass, type TableLayout } from '../src/model/tables.ts';
-import { run } from '../src/cli/run.ts';
 import { renderPage } from '../src/html/page.ts';
 import type { Packed } from '../src/html/packed.ts';
+import { run } from '../src/cli/run.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
@@ -45,6 +45,14 @@ function embedded(html: string): ColumnConfig | null {
   return found?.[1] === undefined ? null : (JSON.parse(found[1]) as ColumnConfig);
 }
 
+async function given(yaml: string): Promise<ColumnConfig> {
+  const outcome = await convert(['--config', 'columns.yaml'], yaml);
+  assert.equal(outcome.code, 0, outcome.err);
+  const config = embedded(outcome.out);
+  assert.ok(config);
+  return config;
+}
+
 const PACKAGES = (columns: string): string => `version: 1\ntables:\n  packages:\n    columns:\n${columns}`;
 
 describe('--config', () => {
@@ -52,19 +60,23 @@ describe('--config', () => {
     const plain = await convert([]);
     assert.equal(plain.code, 0);
     assert.equal(plain.out.includes('column-config'), false);
-    const given = await convert(['--config', 'columns.yaml'], PACKAGES('      name: {level: required, width: 120}\n      cpe: {help: "Where it is"}\n'));
-    assert.equal(given.code, 0, given.err);
-    assert.deepEqual(embedded(given.out), { version: 1, tables: { packages: { columns: { name: { level: 'required', width: 120 }, cpe: { help: 'Where it is' } } } } });
-    const at = (tag: string): number => given.out.indexOf(tag);
+    const written = await convert(['--config', 'columns.yaml'], PACKAGES('      name: {level: required, width: 120}\n      cpe: {help: "Where it is"}\n'));
+    assert.equal(written.code, 0, written.err);
+    assert.deepEqual(embedded(written.out), { version: 1, tables: { packages: { columns: { name: { level: 'required', width: 120 }, cpe: { help: 'Where it is' } } } } });
+    const at = (tag: string): number => written.out.indexOf(tag);
     assert.ok(at('id="license-notices"') < at('id="column-config"') && at('id="column-config"') < at('id="app-script"'));
   });
 
-  it('gives the page the layout of the file', async () => {
-    const given = await convert(['--config', 'columns.yaml'], PACKAGES('      spdxId: {level: optional}\n      name: {width: 99}\n'));
-    const config = embedded(given.out);
-    assert.ok(config);
-    const layout = resolveLayout(config);
-    assert.deepEqual(layout.packages.columns.map((column) => [column.id, column.level, column.width]), [['id', 'optional', undefined], ['name', undefined, 99]]);
+  it('gives the page the layout of the file, with the cell kind of each property column and no level where the file gives none, even for a property the schema requires', async () => {
+    const other = '  other:\n    columns:\n      name: {}\n      subject: {}\n      rootElement: {}\n      statement: {}\n      annotationType: {}\n';
+    const layout = resolveLayout(await given(PACKAGES('      spdxId: {level: optional}\n      builtTime: {}\n      name: {width: 99}\n      limitation: {}\n      contentIdentifier: {}\n      energyConsumption: {}\n') + other));
+    assert.deepEqual(layout.packages.columns.map((column) => [column.id, column.kind, column.level, column.width]), [
+      ['id', 'text', 'optional', undefined], ['property:builtTime', 'text', undefined, undefined], ['name', 'jump', undefined, 99],
+      ['property:ai_limitation', 'text', undefined, undefined], ['property:software_contentIdentifier', 'overflow', undefined, undefined], ['property:ai_energyConsumption', 'text', undefined, undefined],
+    ]);
+    assert.deepEqual(layout.other.columns.map((column) => [column.id, column.kind, column.level]), [
+      ['name', 'text', undefined], ['property:subject', 'chips', undefined], ['property:rootElement', 'chips', undefined], ['property:statement', 'text', undefined], ['property:annotationType', 'text', undefined],
+    ]);
     assert.equal(layout.files, DEFAULT_LAYOUT.files);
   });
 
@@ -82,13 +94,12 @@ describe('--config', () => {
       assert.ok(names.length > 5, tab);
       return [tab, { columns: Object.fromEntries(names.map((name) => [name, {}])) }];
     }));
-    const given = await convert(['--config', 'columns.yaml'], JSON.stringify({ version: 1, tables }));
-    assert.equal(given.code, 0, given.err);
+    await given(JSON.stringify({ version: 1, tables }));
   });
 
   it('keeps the order of the file', async () => {
-    const given = await convert(['--config', 'columns.yaml'], PACKAGES('      spdxId: {}\n      name: {}\n      cpe: {}\n'));
-    assert.deepEqual(Object.keys(embedded(given.out)?.tables.packages?.columns ?? {}), ['spdxId', 'name', 'cpe']);
+    const config = await given(PACKAGES('      spdxId: {}\n      name: {}\n      cpe: {}\n'));
+    assert.deepEqual(Object.keys(config.tables.packages?.columns ?? {}), ['spdxId', 'name', 'cpe']);
   });
 
   it('reads yes as text and rejects on as a level, as the YAML 1.2 core schema does', async () => {
@@ -106,19 +117,21 @@ describe('--config', () => {
     assert.equal(missing.out, '');
   });
 
-  const accepted: [label: string, yaml: string][] = [
-    ['a width equal to its minWidth', PACKAGES('      name: {width: 100, minWidth: 100}\n')],
-    ['a width equal to its maxWidth', PACKAGES('      name: {width: 200, maxWidth: 200}\n')],
-    ['a minWidth equal to the maxWidth', PACKAGES('      name: {minWidth: 120, maxWidth: 120}\n')],
-    ['a minWidth without a width', PACKAGES('      name: {minWidth: 500}\n')],
-    ['a width that is not a whole number', PACKAGES('      name: {width: 123.5}\n')],
-    ['a table that is not pinned', 'version: 1\ntables:\n  packages:\n    pinned: false\n    columns:\n      name: {}\n'],
+  const accepted: [label: string, yaml: string, widths: (number | undefined)[]][] = [
+    ['a width equal to its minWidth', PACKAGES('      name: {width: 100, minWidth: 100}\n'), [100, 100, undefined]],
+    ['a width equal to its maxWidth', PACKAGES('      name: {width: 200, maxWidth: 200}\n'), [200, undefined, 200]],
+    ['a minWidth equal to the maxWidth', PACKAGES('      name: {minWidth: 120, maxWidth: 120}\n'), [undefined, 120, 120]],
+    ['a minWidth without a width', PACKAGES('      name: {minWidth: 500}\n'), [undefined, 500, undefined]],
+    ['a maxWidth without a width', PACKAGES('      name: {maxWidth: 40}\n'), [undefined, undefined, 40]],
+    ['widths that are not whole numbers', PACKAGES('      name: {width: 123.5, minWidth: 10.25, maxWidth: 999.75}\n'), [123.5, 10.25, 999.75]],
+    ['a table that is not pinned', 'version: 1\ntables:\n  packages:\n    pinned: false\n    columns:\n      name: {}\n', [undefined, undefined, undefined]],
   ];
-  for (const [label, yaml] of accepted) {
-    it(`accepts ${label} and embeds it as written`, async () => {
-      const outcome = await convert(['--config', 'columns.yaml'], yaml);
-      assert.equal(outcome.code, 0, outcome.err);
-      assert.deepEqual(embedded(outcome.out), load(yaml, { schema: CORE_SCHEMA }));
+  for (const [label, yaml, widths] of accepted) {
+    it(`accepts ${label}, embeds it as written, and gives the column those widths`, async () => {
+      const config = await given(yaml);
+      assert.deepEqual(config, load(yaml, { schema: CORE_SCHEMA }));
+      const [column] = resolveLayout(config).packages.columns;
+      assert.deepEqual([column?.width, column?.minWidth, column?.maxWidth], widths);
     });
   }
 
@@ -185,127 +198,15 @@ describe('--config', () => {
       assert.equal(outcome.out, '');
     });
   }
-});
 
-describe('pinned, monospace, wrap, minWidth and maxWidth', () => {
-  const given = async (yaml: string): Promise<TableLayout> => {
-    const outcome = await convert(['--config', 'columns.yaml'], yaml);
-    assert.equal(outcome.code, 0, outcome.err);
-    const config = embedded(outcome.out);
-    assert.ok(config);
-    return resolveLayout(config);
-  };
-
-  it('pins the first column of a table unless the table says pinned: false', async () => {
-    assert.equal((await given(PACKAGES('      name: {}\n'))).packages.pinned, true);
-    assert.equal((await given('version: 1\ntables:\n  packages:\n    pinned: true\n    columns:\n      name: {}\n')).packages.pinned, true);
-    assert.equal((await given('version: 1\ntables:\n  packages:\n    pinned: false\n    columns:\n      name: {}\n')).packages.pinned, false);
-  });
-
-  it('does not inherit pinned from the default for a table the file names', async () => {
-    const layout = resolveLayout({ version: 1, tables: { files: { columns: { name: {} } } } }, { ...DEFAULT_LAYOUT, files: { pinned: false, columns: [] } });
-    assert.equal(layout.files.pinned, true);
-    assert.equal(layout.packages.pinned, DEFAULT_LAYOUT.packages.pinned);
-  });
-
-  it('keeps monospace, wrap, minWidth and maxWidth on the column that sets them', async () => {
-    const layout = await given(PACKAGES('      name: {width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true}\n      cpe: {monospace: false, wrap: false}\n      notice: {}\n      attributionText: {minWidth: 100, maxWidth: 400}\n'));
+  it('keeps every setting on the column that sets it, a property column included', async () => {
+    const layout = resolveLayout(await given(PACKAGES('      name: {width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true}\n      cpe: {monospace: false, wrap: false}\n      notice: {}\n      attributionText: {level: optional, width: 300, minWidth: 100, maxWidth: 400, align: right, help: Notices, monospace: true, wrap: true}\n')));
     assert.deepEqual(layout.packages.columns, [
       { id: 'name', kind: 'jump', width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true },
       { id: 'cpe', kind: 'text', monospace: false, wrap: false },
       { id: 'notice', kind: 'overflow' },
-      { id: 'property:software_attributionText', kind: 'overflow', minWidth: 100, maxWidth: 400 },
+      { id: 'property:software_attributionText', kind: 'overflow', level: 'optional', width: 300, minWidth: 100, maxWidth: 400, align: 'right', help: 'Notices', monospace: true, wrap: true },
     ]);
-  });
-
-  it('accepts a width on a bound and a minWidth equal to the maxWidth', async () => {
-    const layout = await given(PACKAGES('      name: {width: 100, minWidth: 100}\n      cpe: {width: 200, maxWidth: 200}\n      notice: {minWidth: 120, maxWidth: 120}\n'));
-    assert.deepEqual(layout.packages.columns.map((column) => [column.width, column.minWidth, column.maxWidth]), [[100, 100, undefined], [200, undefined, 200], [undefined, 120, 120]]);
-  });
-
-  it('accepts a minWidth or a maxWidth without a width', async () => {
-    const layout = await given(PACKAGES('      name: {minWidth: 500}\n      cpe: {maxWidth: 40}\n'));
-    assert.deepEqual(layout.packages.columns.map((column) => [column.width, column.minWidth, column.maxWidth]), [[undefined, 500, undefined], [undefined, undefined, 40]]);
-  });
-
-  it('does not change a number it was given', async () => {
-    const layout = await given(PACKAGES('      name: {width: 123.5, minWidth: 10.25, maxWidth: 999.75}\n'));
-    assert.deepEqual(layout.packages.columns.map((column) => [column.width, column.minWidth, column.maxWidth]), [[123.5, 10.25, 999.75]]);
-  });
-
-  it('puts the packages, files, licenses, relationships and other tables of the default config on the pinned first column', () => {
-    for (const tab of GRID_TABS) assert.equal(DEFAULT_LAYOUT[tab].pinned, true, tab);
-  });
-});
-
-describe('property columns', () => {
-  const layoutOf = (columns: string): TableLayout => resolveLayout({ version: 1, tables: { packages: { columns: Object.fromEntries(columns.split(' ').map((name) => [name, {}])) } } });
-
-  it('shows any property that an element of the table can carry as a column, between the known ones and in the order written', () => {
-    const { columns } = layoutOf('name attributionText builtTime limitation spdxId').packages;
-    assert.deepEqual(columns.map((column) => [column.id, column.kind]), [
-      ['name', 'jump'], ['property:software_attributionText', 'overflow'], ['property:builtTime', 'text'], ['property:ai_limitation', 'text'], ['id', 'text'],
-    ]);
-  });
-
-  it('gives each value kind the cell kind its column is drawn with', () => {
-    const kinds = (tab: 'packages' | 'other', names: string[]): Record<string, string> =>
-      Object.fromEntries(resolveLayout({ version: 1, tables: { [tab]: { columns: Object.fromEntries(names.map((name) => [name, {}])) } } })[tab].columns.map((column) => [column.id, column.kind]));
-    assert.deepEqual(kinds('packages', ['builtTime', 'attributionText', 'contentIdentifier', 'energyConsumption']), {
-      'property:builtTime': 'text',
-      'property:software_attributionText': 'overflow',
-      'property:software_contentIdentifier': 'overflow',
-      'property:ai_energyConsumption': 'text',
-    });
-    assert.deepEqual(kinds('other', ['subject', 'rootElement', 'statement']), {
-      'property:subject': 'chips',
-      'property:rootElement': 'chips',
-      'property:statement': 'text',
-    });
-  });
-
-  it('applies every setting of a column to a property column and keeps pinned and the other tables as they are', () => {
-    const layout = resolveLayout({ version: 1, tables: { packages: { pinned: false, columns: { name: {}, attributionText: { level: 'optional', width: 300, minWidth: 100, maxWidth: 400, align: 'right', help: 'Notices', monospace: true, wrap: true } } } } });
-    assert.deepEqual(layout.packages.columns[1], { id: 'property:software_attributionText', kind: 'overflow', level: 'optional', width: 300, minWidth: 100, maxWidth: 400, align: 'right', help: 'Notices', monospace: true, wrap: true });
-    assert.equal(layout.packages.pinned, false);
-    assert.equal(layout.files, DEFAULT_LAYOUT.files);
-  });
-
-  it('leaves the level unset when the file gives none, whatever the schema says', () => {
-    const layout = resolveLayout({ version: 1, tables: { other: { columns: { name: {}, annotationType: {} } } } });
-    assert.equal(layout.other.columns[1]?.id, 'property:annotationType');
-    assert.equal(layout.other.columns[1]?.level, undefined);
-  });
-
-  it('accepts a property on the tab of every class that can carry it', () => {
-    assert.equal(resolveLayout({ version: 1, tables: { licenses: { columns: { name: {}, isOsiApproved: {} } } } }).licenses.columns[1]?.id, 'property:expandedlicensing_isOsiApproved');
-    assert.equal(resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, completeness: {} } } } }).relationships.columns[1]?.id, 'property:completeness');
-  });
-
-  it('asks for the prefixed spelling, and accepts only that one, when two properties share a bare name', () => {
-    const keys = ['core_foo', 'software_foo', 'bar'];
-    assert.throws(() => resolveColumnName('packages', 'foo', 'p', keys), { message: 'p: ambiguous column. Several properties of this table are called foo. Write one of core_foo, software_foo' });
-    assert.throws(() => resolveColumnName('packages', 'ai_foo', 'p', keys), /Write one of core_foo, software_foo/);
-    assert.equal(resolveColumnName('packages', 'software_foo', 'p', keys).id, 'property:software_foo');
-    assert.equal(resolveColumnName('packages', 'bar', 'p', keys).id, 'property:bar');
-  });
-
-  it('offers at most three close names and none that are far away', () => {
-    const message = (name: string): string => {
-      try {
-        resolveColumnName('packages', name, 'p');
-      } catch (error) {
-        return String(error instanceof Error ? error.message : error);
-      }
-      return '';
-    };
-    assert.match(message('buildTime'), /Did you mean builtTime\?/);
-    assert.match(message('nmae'), /Did you mean name\?/);
-    for (const name of ['sourceInf', 'verifiedUsin', 'ddescription', 'standardNam']) {
-      const hint = /Did you mean ([^?]*)\?/.exec(message(name))?.[1];
-      assert.ok(hint !== undefined && hint.split(', ').length <= 3, name);
-    }
-    assert.doesNotMatch(message('qqqqqqqq'), /Did you mean/);
   });
 });
 
@@ -319,10 +220,7 @@ describe('--print-default-config', () => {
   });
 
   it('prints a file that --config accepts and that gives the default layout', async () => {
-    const given = await convert(['--config', 'columns.yaml'], defaultConfigText());
-    assert.equal(given.code, 0, given.err);
-    const config = embedded(given.out);
-    assert.ok(config);
+    const config = await given(defaultConfigText());
     const EMPTY = { pinned: true, columns: [] };
     const nothing: TableLayout = { packages: EMPTY, vulnerabilities: EMPTY, files: EMPTY, licenses: EMPTY, relationships: EMPTY, other: EMPTY };
     assert.deepEqual(resolveLayout(config, nothing), DEFAULT_LAYOUT);
@@ -349,10 +247,5 @@ describe('the page template', () => {
 </body>
 </html>
 `);
-  });
-
-  it('adds the column configuration between the notices and the script, escaped for a script', () => {
-    const html = renderPage({ title: 'T', css: '', js: 'j();', packedDocument: '' as Packed, notices: '{}', columns: '{"help":"</script>"}' });
-    assert.ok(html.includes('<script type="application/json" id="license-notices">{}</script>\n<script type="application/json" id="column-config">{"help":"\\u003c/script\\u003e"}</script>\n<script id="app-script">'));
   });
 });
