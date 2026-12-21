@@ -1,13 +1,13 @@
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
-export interface NamingObject {
+interface NamingObject {
   type: string;
   name: string;
   keys: readonly string[];
 }
 
-export interface CascadeQuestion {
+interface CascadeQuestion {
   name: string;
   referrers: readonly NamingObject[];
   consequence(lang: Lang): string;
@@ -21,7 +21,7 @@ export interface CascadeDialog {
   apply(): void;
 }
 
-export const CASCADE_LIST_LIMIT = 20;
+const CASCADE_LIST_LIMIT = 20;
 
 function push(owner: Document, role: string, kind: 'action' | 'primary' = 'action'): HTMLButtonElement {
   const button = owner.createElement('button');
@@ -107,7 +107,7 @@ export interface RootCandidate {
   name: string;
 }
 
-export interface RootQuestion {
+interface RootQuestion {
   name: string;
   candidates: readonly RootCandidate[];
   answer(ids: readonly string[]): void;

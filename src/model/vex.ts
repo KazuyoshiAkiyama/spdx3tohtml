@@ -3,7 +3,7 @@ import { elementId, endpoints, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { isJsonObject, type JsonObject } from './json.ts';
 
-export const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
+const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
 
 export type VexStatus = (typeof VEX_STATUSES)[number];
 
@@ -47,14 +47,14 @@ export function purlKey(purl: string): string | null {
   return parts === null || parts.version === '' ? null : `${parts.path}@${parts.version}`;
 }
 
-export interface Claim {
+interface Claim {
   source: string | null;
   status: VexStatus;
   justification: string;
   details: readonly string[];
 }
 
-export type Product = { kind: 'element'; index: number } | { kind: 'outside'; id: string } | { kind: 'unmatched'; label: string };
+type Product = { kind: 'element'; index: number } | { kind: 'outside'; id: string } | { kind: 'unmatched'; label: string };
 
 export interface Finding {
   key: string;

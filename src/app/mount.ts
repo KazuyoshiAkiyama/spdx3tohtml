@@ -108,7 +108,7 @@ type Validation =
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
 
-export interface Schedule {
+interface Schedule {
   soon(task: () => void): void;
   afterPaint(task: () => void): void;
 }

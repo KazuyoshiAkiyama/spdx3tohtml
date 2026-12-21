@@ -91,7 +91,7 @@ export function propertyKeyOf(id: PropertyColumnId): string {
   return id.slice(PROPERTY_PREFIX.length);
 }
 
-export function propertyKeys(columns: readonly Column[]): readonly string[] {
+function propertyKeys(columns: readonly Column[]): readonly string[] {
   return columns.flatMap(({ id }) => (isPropertyColumn(id) ? [propertyKeyOf(id)] : []));
 }
 
@@ -410,7 +410,7 @@ export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNot
   return notes;
 }
 
-export function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<number> {
+function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   return new Set([scope, ...(tableFacts(doc).contents.get(scope) ?? [])]);
 }
 
@@ -876,7 +876,7 @@ export function offersValues(column: Column): boolean {
   return column.kind !== 'overflow' && !TEXT_ONLY.has(column.id);
 }
 
-export function filterValues(cell: Cell | undefined): readonly string[] {
+function filterValues(cell: Cell | undefined): readonly string[] {
   if (cell?.kind === 'chips') {
     const labels = cell.unowned ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
     return labels.length > 0 ? labels : [''];

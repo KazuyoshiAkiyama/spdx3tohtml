@@ -27,7 +27,7 @@ export const PROFILE_TITLE: Record<MajorProfile, string> = {
   security: 'Security',
 };
 
-export const INDIVIDUAL_ONLY_CLASSES: readonly string[] = ['IndividualElement', 'expandedlicensing_IndividualLicensingInfo'];
+const INDIVIDUAL_ONLY_CLASSES: readonly string[] = ['IndividualElement', 'expandedlicensing_IndividualLicensingInfo'];
 
 const INDIVIDUALS: readonly (readonly [string, readonly string[]])[] = [
   ['Element', ['NoAssertionElement', 'NoneElement']],
@@ -108,7 +108,7 @@ export function profileFields(type: string): readonly ClassField[] {
   return classFields(type).filter((field) => !GENERIC_OWNERS.has(field.owner));
 }
 
-export const TODO_TEXT = 'TODO';
+const TODO_TEXT = 'TODO';
 export const TODO_IRI = 'urn:spdx:spdx3tohtml:todo';
 
 const STRING_PLACEHOLDER: Readonly<Record<string, string>> = {

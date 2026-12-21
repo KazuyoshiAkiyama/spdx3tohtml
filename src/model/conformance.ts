@@ -6,7 +6,7 @@ import { CLASS_PARENTS, CLASS_PROPERTIES } from './schema-facts.generated.ts';
 
 // The cardinality that the SPDX 3 model sets on a property a class inherits,
 // which the JSON Schema does not carry.
-export interface ModelBound {
+interface ModelBound {
   key: string;
   minCount: number;
   maxCount?: number;
@@ -40,7 +40,7 @@ function lineage(name: string): string[] {
   return ordered;
 }
 
-export function modelBounds(cls: string): readonly ModelBound[] {
+function modelBounds(cls: string): readonly ModelBound[] {
   const known = boundCache.get(cls);
   if (known) return known;
   const merged = new Map<string, ModelBound>();
@@ -98,7 +98,7 @@ export function countOf(value: Json | undefined): number {
   return Array.isArray(value) ? value.length : 1;
 }
 
-export function objectModelIssues(obj: JsonObject, graphIndex: number, holder?: string): ModelIssue[] {
+function objectModelIssues(obj: JsonObject, graphIndex: number, holder?: string): ModelIssue[] {
   const cls = primaryType(obj);
   const issues: ModelIssue[] = [];
   for (const bound of modelBounds(cls)) {

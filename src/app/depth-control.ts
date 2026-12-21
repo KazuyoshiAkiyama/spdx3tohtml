@@ -1,9 +1,9 @@
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
-export const DEPTH_STEPS_MAX = 7;
+const DEPTH_STEPS_MAX = 7;
 
-export interface DepthModel {
+interface DepthModel {
   max: number;
   limit: number | null;
   value?: number | null;
@@ -20,7 +20,7 @@ export interface DepthHandlers {
   end?(): void;
 }
 
-export const DEPTH_NUDGE = 0.25;
+const DEPTH_NUDGE = 0.25;
 
 export interface DepthControl {
   update(model: DepthModel, lang: Lang): void;
@@ -28,7 +28,7 @@ export interface DepthControl {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-export function depthSteps(max: number): (number | null)[] {
+function depthSteps(max: number): (number | null)[] {
   const numbered = Math.max(0, Math.min(max - 1, DEPTH_STEPS_MAX));
   const steps: (number | null)[] = [];
   for (let depth = 1; depth <= numbered; depth += 1) steps.push(depth);
@@ -36,13 +36,13 @@ export function depthSteps(max: number): (number | null)[] {
   return steps;
 }
 
-export function thumbPlace(steps: readonly (number | null)[], limit: number | null): number {
+function thumbPlace(steps: readonly (number | null)[], limit: number | null): number {
   if (limit === null) return steps.length - 1;
   const numbered = steps.length - 1;
   return Math.max(0, Math.min(numbered - 1, limit - 1));
 }
 
-export function valueAtPlace(steps: readonly (number | null)[], max: number, place: number): number {
+function valueAtPlace(steps: readonly (number | null)[], max: number, place: number): number {
   const last = steps.length - 1;
   const top = Math.max(1, max);
   if (last <= 0) return top;
@@ -51,7 +51,7 @@ export function valueAtPlace(steps: readonly (number | null)[], max: number, pla
   return last + (at - (last - 1)) * (top - last);
 }
 
-export function placeOfValue(steps: readonly (number | null)[], max: number, value: number | null): number {
+function placeOfValue(steps: readonly (number | null)[], max: number, value: number | null): number {
   const last = steps.length - 1;
   const top = Math.max(1, max);
   if (last <= 0 || value === null || value >= top) return Math.max(0, last);
@@ -59,7 +59,7 @@ export function placeOfValue(steps: readonly (number | null)[], max: number, val
   return last - 1 + (value - last) / (top - last);
 }
 
-export function depthValueText(lang: Lang, model: DepthModel): string {
+function depthValueText(lang: Lang, model: DepthModel): string {
   if (model.limit === null) return text(lang, 'depthAll');
   return text(lang, 'depthValue', { depth: model.limit, max: model.max });
 }

@@ -124,7 +124,7 @@ function channels(color: string): number[] {
   return [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
 }
 
-export function mix(color: string, base: string, share: number): string {
+function mix(color: string, base: string, share: number): string {
   const over = channels(color);
   const under = channels(base);
   return `#${over.map((value, at) => Math.round(value * share + (under[at] ?? 0) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;

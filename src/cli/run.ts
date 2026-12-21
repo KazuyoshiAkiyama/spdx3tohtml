@@ -19,14 +19,14 @@ import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts, type PageInput } from './stream.ts';
 
-export const VERSION = packageJson.version;
+const VERSION = packageJson.version;
 
 // MAX_STRING_LENGTH counts UTF-16 units, and N bytes of UTF-8 decode to at most N units.
 const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
 
 const pack = (json: string): Packed => gzipSync(json, { level: 6 }).toString('base64') as Packed;
 
-export const HELP = `Usage: spdx3tohtml [input file] [options]
+const HELP = `Usage: spdx3tohtml [input file] [options]
 
 Options:
   -o, --output <path>   Output path. - writes to stdout. The default replaces a .json or .jsonld suffix with .html in the current directory. Standard input writes spdx3tohtml.html
@@ -61,7 +61,7 @@ function themeLines(): string {
   return lines.join(',\n');
 }
 
-export const RECOMPUTE_HELP = `Usage: spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [options]
+const RECOMPUTE_HELP = `Usage: spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [options]
 
 Reads an SPDX 3 JSON-LD document and computes again every PackageVerificationCode
 that a package carries in verifiedUsing, from the SHA-1 hashes of the files that

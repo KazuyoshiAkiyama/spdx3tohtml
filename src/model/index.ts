@@ -7,7 +7,7 @@ export interface PropertyRef {
   id: string;
 }
 
-export interface Referrer {
+interface Referrer {
   index: number;
   key: string;
 }

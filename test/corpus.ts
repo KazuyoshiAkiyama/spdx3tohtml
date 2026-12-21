@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import { repoPath } from './fixture.ts';
 
-export type Expected = { exit: 2 } | { exit: 0; schema: number; model: number };
+type Expected = { exit: 2 } | { exit: 0; schema: number; model: number };
 
 export interface Sample {
   file: string;

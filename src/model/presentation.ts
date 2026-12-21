@@ -6,7 +6,7 @@ import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { HUMAN_LINK_KEYS, objectMatches, visibleGraph, type Filter } from './query.ts';
 
 export type { TypeFamily };
-export { nodeTier, primaryType, typeFamily };
+export { primaryType, typeFamily };
 
 export const FAMILY_COLOR: Record<TypeFamily, string> = {
   software: '#2f6f4e',
@@ -49,7 +49,7 @@ export interface GraphNodeData {
   key: string;
 }
 
-export interface GraphEdgeData {
+interface GraphEdgeData {
   id: string;
   source: string;
   target: string;
@@ -90,7 +90,7 @@ export function nodeShape(type: string): NodeShape {
   return SHAPE_BY_TIER[nodeTier(type)];
 }
 
-export function nodeSize(type: string, degree: number): number {
+function nodeSize(type: string, degree: number): number {
   const band = SIZE_BY_TIER[nodeTier(type)];
   const clamped = Math.min(10, Math.max(0, degree));
   return Math.round(band.min + ((band.max - band.min) * clamped) / 10);
@@ -103,7 +103,7 @@ export function tierSize(type: string): number {
 
 export const DEFAULT_EDGE_COLOR = '#607089';
 
-export const EDGE_COLOR: Readonly<Record<string, string>> = {
+const EDGE_COLOR: Readonly<Record<string, string>> = {
   contains: '#2a9d8f',
   hasAddedFile: '#1a6f64',
   hasDeletedFile: '#4ec4b0',
@@ -241,7 +241,7 @@ const PROVENANCE_RELATIONSHIPS = new Set([
   'usesTool',
 ]);
 
-export function edgeKind(relationshipType: string): EdgeKind {
+function edgeKind(relationshipType: string): EdgeKind {
   if (PROVENANCE_RELATIONSHIPS.has(relationshipType)) return 'provenance';
   return 'structure';
 }
@@ -595,7 +595,7 @@ export interface PopupLine {
   title: string;
 }
 
-export interface PopupRelation {
+interface PopupRelation {
   direction: 'in' | 'out';
   type: string;
   count: number;
@@ -999,12 +999,12 @@ function formatPopupValue(value: Json): string {
   return JSON.stringify(value);
 }
 
-export interface DetailNode {
+interface DetailNode {
   index: number;
   side: DetailSide;
 }
 
-export interface DetailLink {
+interface DetailLink {
   index?: number;
   source: number;
   target: number;

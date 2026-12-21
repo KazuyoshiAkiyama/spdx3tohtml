@@ -1,7 +1,7 @@
 import type { JsonObject } from './json.ts';
 import { CLASS_PARENTS } from './schema-facts.generated.ts';
 
-export const PROFILES = [
+const PROFILES = [
   'ai',
   'build',
   'core',
@@ -38,7 +38,7 @@ export type NodeTier =
   | 'relationship'
   | 'record';
 
-export const PROFILE_FAMILY: Record<ProfileId, TypeFamily> = {
+const PROFILE_FAMILY: Record<ProfileId, TypeFamily> = {
   ai: 'ai',
   build: 'build',
   core: 'core',
@@ -50,7 +50,7 @@ export const PROFILE_FAMILY: Record<ProfileId, TypeFamily> = {
   software: 'software',
 };
 
-export const PROFILE_DEFAULT_TIER: Record<ProfileId, NodeTier> = {
+const PROFILE_DEFAULT_TIER: Record<ProfileId, NodeTier> = {
   ai: 'record',
   build: 'build',
   core: 'record',

@@ -75,7 +75,7 @@ const LEVEL_LABEL = {
   optional: 'levelOptional',
 } as const satisfies Record<ColumnLevel, CopyKey>;
 
-export function columnTitle(lang: Lang, column: ColumnId): string {
+function columnTitle(lang: Lang, column: ColumnId): string {
   if (isPropertyColumn(column)) return propertyKeyOf(column);
   return (column === 'change' ? undefined : COLUMN_PROPERTY[column]) ?? text(lang, COLUMN_LABEL[column]);
 }
@@ -124,9 +124,9 @@ export interface TablePageModel {
   diff: { oldName: string; counts: Readonly<Record<MarkedChange, number>> } | null;
 }
 
-export const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
+const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
 
-export type MarkedChange = (typeof MARKED_CHANGES)[number];
+type MarkedChange = (typeof MARKED_CHANGES)[number];
 
 const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
 

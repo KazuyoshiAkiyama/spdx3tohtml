@@ -9,7 +9,7 @@ import { iconButton } from './icons.ts';
 
 const RELATIVE_LIST_CAP = 50;
 
-export interface RelativeList {
+interface RelativeList {
   listed: readonly (Relative & { name: string })[];
   total: number;
 }

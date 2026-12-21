@@ -301,7 +301,7 @@ function relationshipObject(
   return obj;
 }
 
-export type AssignmentDirection = 'out' | 'in';
+type AssignmentDirection = 'out' | 'in';
 
 export interface AssignmentRequest {
   selected: readonly number[];

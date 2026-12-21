@@ -4,8 +4,8 @@ import type { Views } from '../app/screen.ts';
 import type { Lang } from '../html/page.ts';
 import { isThemeName, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 
-export const DEFAULT_TITLE = 'spdx3tohtml';
-export const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
+const DEFAULT_TITLE = 'spdx3tohtml';
+const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
 
 export const RECOMPUTE_COMMAND = 'rehash';
 

@@ -6,7 +6,7 @@ import { documentIndex } from '../src/model/index.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
 
-export const NOW = '2026-01-01T00:00:00Z';
+const NOW = '2026-01-01T00:00:00Z';
 
 export interface Random {
   next(): number;

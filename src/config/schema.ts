@@ -1,6 +1,6 @@
 import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, GRID_TABS } from '../model/tables.ts';
 
-export const COLUMN_ALIGNS = ['left', 'center', 'right'] as const;
+const COLUMN_ALIGNS = ['left', 'center', 'right'] as const;
 
 export const COLUMN_WIDTH_RULES = [
   { setting: 'minWidth', relation: 'greater', bound: 'maxWidth' },

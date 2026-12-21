@@ -5,7 +5,7 @@ import type { Screen } from './screen.ts';
 
 export type InteractionMode = 'view' | 'edit';
 export type PageName = 'graph' | 'table';
-export type LayoutName = 'dagre' | 'concentric';
+type LayoutName = 'dagre' | 'concentric';
 
 export interface ShellPatch {
   counts: string;

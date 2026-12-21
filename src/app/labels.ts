@@ -3,8 +3,8 @@
 
 export const LABEL_SIZE = 12;
 // The gap between a node and its label, which is Sigma's default.
-export const LABEL_MARGIN = 5;
-export const LABEL_PADDING = 2;
+const LABEL_MARGIN = 5;
+const LABEL_PADDING = 2;
 export const LABEL_GAP = 3;
 export const LABEL_EDGE = 4;
 
@@ -75,7 +75,7 @@ export function boxesCollide(left: LabelBox, right: LabelBox, gap = 0): boolean 
   return left.left < right.right + gap && right.left < left.right + gap && left.top < right.bottom + gap && right.top < left.bottom + gap;
 }
 
-export function comparePriority(left: LabelCandidate, right: LabelCandidate): number {
+function comparePriority(left: LabelCandidate, right: LabelCandidate): number {
   return left.rank - right.rank
     || left.depth - right.depth
     || right.degree - left.degree

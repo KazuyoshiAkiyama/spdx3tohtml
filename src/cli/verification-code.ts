@@ -5,7 +5,7 @@ import { documentIndex } from '../model/index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/presentation.ts';
 
-export function verificationCode(fileSha1: readonly string[]): string {
+function verificationCode(fileSha1: readonly string[]): string {
   const sorted = fileSha1.map((value) => value.toLowerCase()).sort();
   return createHash('sha1').update(sorted.join(''), 'ascii').digest('hex');
 }

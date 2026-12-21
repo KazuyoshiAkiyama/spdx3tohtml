@@ -7,7 +7,7 @@ export interface Filter {
   type: string;
 }
 
-export interface GraphEdgeRef {
+interface GraphEdgeRef {
   index: number;
   source: number;
   target: number;
@@ -20,7 +20,7 @@ export function objectMatches(obj: JsonObject, filter: Filter): boolean {
   return containsText(obj, needle);
 }
 
-export interface GraphLinkRef {
+interface GraphLinkRef {
   key: string;
   source: number;
   target: number;

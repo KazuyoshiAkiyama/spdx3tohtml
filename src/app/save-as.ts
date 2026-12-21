@@ -1,7 +1,7 @@
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
-export interface SaveTarget {
+interface SaveTarget {
   name: string;
   write(content: string): Promise<void>;
 }
@@ -58,7 +58,7 @@ export function browserHost(view: Window): SaveHost {
   };
 }
 
-export type SavedKind = 'other' | 'same';
+type SavedKind = 'other' | 'same';
 
 export interface SavedDialog {
   dialog: HTMLDialogElement;

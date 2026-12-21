@@ -1,6 +1,6 @@
 import { COLUMN_PROPERTY, type GridTab, type KnownColumnId } from '../model/tables.ts';
 
-export const COLUMN_DESCRIPTION = {
+const COLUMN_DESCRIPTION = {
   name: 'The name of the element, or its identifier when it has none.',
   version: 'The version of the package.',
   supplier: 'The agent that supplied the element, as a chip that opens the agent.',

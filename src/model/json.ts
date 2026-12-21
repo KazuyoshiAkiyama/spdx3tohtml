@@ -17,7 +17,7 @@ export function isJsonObject(value: unknown): value is JsonObject {
   return true;
 }
 
-export function isJson(value: unknown): value is Json {
+function isJson(value: unknown): value is Json {
   if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     return true;
   }
@@ -42,7 +42,7 @@ export function cloneJson(value: Json): Json {
   return value;
 }
 
-export function cloneObject(value: JsonObject): JsonObject {
+function cloneObject(value: JsonObject): JsonObject {
   const copy = bareObject();
   for (const key of Object.keys(value)) {
     const child = value[key];

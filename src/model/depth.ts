@@ -65,7 +65,7 @@ export const LABEL_DEPTH = 2;
 
 const DEPTH_FACTORS = [1, 1, 0.85, 0.72, 0.62, 0.55] as const;
 
-export function depthFactor(depth: number): number {
+function depthFactor(depth: number): number {
   const level = Math.max(0, Math.min(DEPTH_FACTORS.length - 1, Math.trunc(depth)));
   return DEPTH_FACTORS[level] ?? 1;
 }
@@ -82,19 +82,19 @@ export function withDepth(elements: GraphElements, info: DepthInfo): GraphElemen
 export const SCENE_BUDGET = 1000;
 export const EXPANSION_CAP = 100;
 
-export interface DepthSplit {
+interface DepthSplit {
   whole: number;
   fraction: number;
   frontier: number;
 }
 
-export function splitDepth(value: number): DepthSplit {
+function splitDepth(value: number): DepthSplit {
   const whole = Math.floor(value);
   const fraction = value - whole;
   return { whole, fraction, frontier: fraction > 0 ? whole + 1 : whole };
 }
 
-export const GHOST_FADE_GAMMA = 2.2;
+const GHOST_FADE_GAMMA = 2.2;
 
 export function wholeIfNear(value: number): number {
   const near = Math.round(value);
@@ -124,7 +124,7 @@ export interface CollapsedLink extends ExpansionLink {
   count: number;
 }
 
-export function linkKey(id: string, link: ExpansionLink): string {
+function linkKey(id: string, link: ExpansionLink): string {
   return `${id}\u0000${link.direction}\u0000${link.type}`;
 }
 

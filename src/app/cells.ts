@@ -245,7 +245,7 @@ export function showEnd(node: HTMLElement): void {
 
 const FINDINGS_SHOWN = 3;
 
-export const JUMP_EDGE = 3;
+const JUMP_EDGE = 3;
 
 // A click from the keyboard has no position, so it counts as on the text.
 function onLinkText(event: Event, link: HTMLElement): boolean {

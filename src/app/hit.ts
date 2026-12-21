@@ -9,8 +9,8 @@ export interface PlacedNode extends Point {
   radius: number;
 }
 
-export const CLICK_TOLERANCE = 4;
-export const NODE_REACH = 24;
+const CLICK_TOLERANCE = 4;
+const NODE_REACH = 24;
 export const PICK_PADDING = 6;
 
 export function isClick(from: Point, to: Point): boolean {

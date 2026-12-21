@@ -7,7 +7,7 @@ import { CLASS_PROPERTIES } from './schema-facts.generated.ts';
 
 export const MEMBER_KEYS: ReadonlySet<string> = new Set(['element', 'rootElement']);
 
-export function documentAt(graph: readonly JsonObject[]): number {
+function documentAt(graph: readonly JsonObject[]): number {
   return graph.findIndex((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
 }
 
@@ -54,7 +54,7 @@ const CONFORMANCE_NAME: Record<ProfileId, string> = {
   software: 'software',
 };
 
-export function conformanceOf(obj: JsonObject): string | undefined {
+function conformanceOf(obj: JsonObject): string | undefined {
   const profile = classAssignment(primaryType(obj))?.profile;
   return profile === undefined ? undefined : CONFORMANCE_NAME[profile];
 }

@@ -22,7 +22,7 @@ export interface GridSpec {
   scrollLeft: number;
 }
 
-export const STRIP_WIDTH = 6;
+const STRIP_WIDTH = 6;
 
 export interface GridRow {
   key: string;
@@ -50,7 +50,7 @@ export interface GridHandlers<R extends GridRow> {
   text(row: R, column: string): string;
 }
 
-export interface GridModel<R extends GridRow> {
+interface GridModel<R extends GridRow> {
   rows: readonly R[];
   selected: number | null;
   // The key of the one row to mark, where several rows share an element or a row has none.

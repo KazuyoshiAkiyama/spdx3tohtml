@@ -146,7 +146,7 @@ function hierarchy(elements: GraphElements, direction: FlowDirection): Map<strin
   return positions;
 }
 
-export function rankCapacity(nodeCount: number, direction: FlowDirection): number {
+function rankCapacity(nodeCount: number, direction: FlowDirection): number {
   return Math.max(RANK_MIN, Math.ceil(Math.sqrt(direction === 'LR' ? nodeCount * 2 : nodeCount / 2.5)));
 }
 

@@ -2,7 +2,7 @@ import { COLUMN_PROPERTY, GRID_TABS, propertyColumnId, propertyColumnKind, TAB_C
 import { DEFAULT_CONFIG } from './default-config.generated.ts';
 import { COLUMN_WIDTH_RULES } from './schema.ts';
 
-export interface ColumnSettings {
+interface ColumnSettings {
   level?: ColumnLevel;
   width?: number;
   minWidth?: number;
@@ -13,7 +13,7 @@ export interface ColumnSettings {
   wrap?: boolean;
 }
 
-export interface TableSettings {
+interface TableSettings {
   pinned?: boolean;
   columns: Record<string, ColumnSettings>;
 }
@@ -31,7 +31,7 @@ function bareName(name: string): string {
   return name.replace(PROFILE_PREFIX, '');
 }
 
-export function externalName(id: KnownColumnId): string {
+function externalName(id: KnownColumnId): string {
   const property = COLUMN_PROPERTY[id];
   return property === undefined ? id : bareName(property);
 }

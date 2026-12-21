@@ -29,7 +29,7 @@ const NARROWED = new Map<string, RelationshipRule>([
   ...rules(['serializedInArtifact'], 'SpdxDocument', 'Artifact'),
 ]);
 
-export const COMMON_RELATIONSHIP_TYPES: readonly string[] = [
+const COMMON_RELATIONSHIP_TYPES: readonly string[] = [
   'contains',
   'dependsOn',
   'hasDeclaredLicense',
@@ -57,7 +57,7 @@ const CLASS_TYPES = new Map<string, readonly string[]>([
   ].map((name): [string, readonly string[]] => [name, ['hasAssessmentFor']]),
 ]);
 
-export function relationshipClassTypes(cls: string): readonly string[] {
+function relationshipClassTypes(cls: string): readonly string[] {
   return CLASS_TYPES.get(cls) ?? RELATIONSHIP_TYPES;
 }
 
