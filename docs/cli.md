@@ -35,6 +35,8 @@ The input is a JSON object, the root, with an array `@graph` of objects. Each ke
 | `-h, --help` | Print usage and exit. | |
 | `-v, --version` | Print the version and exit. | |
 
+An option that takes a value needs the value in the next argument. Without it, the command ends with exit code 1 and an error that names the option, such as `-o needs a value`. To give a value that starts with `-`, join it to the option with `=`, as in `--title=-x`.
+
 ## Configure the columns of the tables
 
 ```sh
