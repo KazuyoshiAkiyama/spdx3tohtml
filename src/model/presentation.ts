@@ -1,7 +1,7 @@
 import { profileFields } from './catalog.ts';
 import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, firstById, propertyRefs, type DocumentIndex } from './index.ts';
+import { documentIndex, firstById, propertyRefs, referenceOf, valueNode, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { HUMAN_LINK_KEYS, objectMatches, visibleGraph, type Filter } from './query.ts';
 
@@ -730,10 +730,10 @@ function coreLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   lines.push(...licenseLines(graph, obj));
   pushString(lines, obj, 'software_copyrightText');
   pushString(lines, obj, 'copyrightText');
-  lines.push(...checksumLines(obj, 'verifiedUsing'));
-  lines.push(...checksumLines(obj, 'checksums'));
-  lines.push(...identifierLines(obj, 'externalIdentifier'));
-  lines.push(...identifierLines(obj, 'externalIdentifiers'));
+  lines.push(...checksumLines(graph, obj, 'verifiedUsing'));
+  lines.push(...checksumLines(graph, obj, 'checksums'));
+  lines.push(...identifierLines(graph, obj, 'externalIdentifier'));
+  lines.push(...identifierLines(graph, obj, 'externalIdentifiers'));
   const fields = profileFields(primaryType(obj));
   const references = new Set(fields.filter((field) => field.kind === 'ref').map((field) => field.key));
   const derived = fields.map((field) => field.key).filter((key) => !CORE_KEYS_SHOWN_FIRST.has(key) && !CORE_KEY_ORDER.includes(key));
@@ -832,15 +832,16 @@ function licenseLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   return lines;
 }
 
-function checksumLines(obj: JsonObject, key: string): PopupLine[] {
+function dereferenced(graph: DocumentIndex, value: Json): Json {
+  const id = referenceOf(value);
+  return (id === undefined ? undefined : valueNode(graph, id)) ?? value;
+}
+
+function checksumLines(graph: DocumentIndex, obj: JsonObject, key: string): PopupLine[] {
   const value = obj[key];
   if (value === undefined) return [];
-  if (!Array.isArray(value)) {
-    const text = formatPopupValue(value);
-    return [line(key, text)];
-  }
   const lines: PopupLine[] = [];
-  for (const item of value) {
+  for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
     if (!isJsonObject(item)) {
       const text = formatPopupValue(item);
       lines.push(line(key, text));
@@ -866,15 +867,11 @@ function hashValue(item: JsonObject): string | undefined {
   return undefined;
 }
 
-function identifierLines(obj: JsonObject, key: string): PopupLine[] {
+function identifierLines(graph: DocumentIndex, obj: JsonObject, key: string): PopupLine[] {
   const value = obj[key];
   if (value === undefined) return [];
-  if (!Array.isArray(value)) {
-    const text = formatPopupValue(value);
-    return [line(key, text)];
-  }
   const lines: PopupLine[] = [];
-  for (const item of value) {
+  for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
     if (!isJsonObject(item)) {
       const text = formatPopupValue(item);
       lines.push(line(key, text));

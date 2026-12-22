@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/cli/openvex.ts';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { popupCard } from '../src/model/presentation.ts';
 import { cellSource, cellText, filterRows, propertyColumnId, scopeIndex, shownRows, tabCounts, tabRows, TAB_IDS, wholeText, type Row } from '../src/model/tables.ts';
 import type { Cell } from '../src/model/cell.ts';
 import { NO_VEX } from '../src/model/vex.ts';
@@ -183,6 +184,7 @@ describe('the VEX column of the Packages tab', () => {
     const statements = parseOpenVex(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-1001' }, products: [{ '@id': 'pkg:npm/lib@2.0' }], status: 'fixed' }] }), 'v.json');
     const [lib] = tabRows(referring, 'packages', null, [], statements);
     assert.deepEqual([cellText(lib?.cells.purl), cellText(lib?.cells.hashes), cellText(lib?.cells.vex)], ['pkg:npm/lib@2.0', 'sha256: ab', 'fixed 1']);
+    assert.deepEqual(popupCard(referring, 0)?.core.filter(({ key }) => key !== 'spdxId').map(({ text }) => text), ['sha256: ab', 'packageUrl: pkg:npm/lib@2.0']);
   });
 
   it('reads an external identifier of the non-SPDX type purl as a package URL', () => {
