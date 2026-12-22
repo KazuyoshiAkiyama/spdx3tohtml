@@ -1,12 +1,12 @@
 # The parts format
 
-This document describes how a page of spdx3tohtml holds a document: in parts, each compressed on its own. A browser cannot read a string longer than 536,870,888 characters in Chromium, and the indented JSON of a large SBOM passes that. The page therefore never holds the document as one string. The code is in `src/parts/`, which imports nothing else from the project.
+This document describes how an HTML page holds a JSON-LD document in parts, each compressed on its own. A browser has a limit on the length of one string, 536,870,888 characters in Chromium, and the JSON of a large SBOM can be longer. A page in this format never holds the document as one string, so a reader can read it part by part. The code is in `src/parts/`, which imports nothing else from the project.
 
-This is version 1 of the format.
+This is version 1 of the format. The first part of this document is the format itself. [In spdx3tohtml](#in-spdx3tohtml) gives the choices that spdx3tohtml makes in it.
 
-## Scripts on the page
+## Scripts on a page
 
-A document is one root script and any number of part scripts. Every part script comes before the root script of its document.
+A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids. A document is one root script and any number of part scripts. Every part script comes before the root script of its document.
 
 ```html
 <script type="application/octet-stream" class="spdx-chunk" data-doc="main" data-group="files"
@@ -14,57 +14,69 @@ A document is one root script and any number of part scripts. Every part script 
 <script type="application/json" id="spdx-root" data-version="1" data-count="107566">{"@context":…,"@graph":[]}</script>
 ```
 
-| Attribute | Element | Value |
+| Attribute | Script | Value |
 | --- | --- | --- |
-| `data-doc` | part | `main` for the document of the page, `base` for the older document of `--diff`. |
+| `data-doc` | part | The name of the document of the part. |
 | `data-group` | part | The group of the elements of the part. See [Groups](#groups). |
 | `data-count` | part | The number of elements in the part. |
-| `data-json` | part | The length of the JSON text of the part, in UTF-16 units, before compression. |
+| `data-json` | part | The length of the body of the part, in UTF-16 units, before compression. A reader can estimate the memory of the document from it before it decodes a part. |
 | `data-encoding` | part | `gzip+base64`, the only encoding of version 1. |
-| `id` | root | `spdx-root` for `main`, `diff-base` for `base`. |
-| `data-name` | root | Only on `diff-base`: the file name of the older document. |
+| `id` | root | The id that the page gives the root of the document. |
 | `data-version` | root | The version of the format, `1`. |
 | `data-count` | root | The number of elements of the document, the sum of `data-count` over its parts. |
+
+A page can give a root script more attributes. A reader ignores the attributes that it does not know. The values of all attributes are escaped for HTML: `&`, `<`, `>` and `"` are written as `&amp;`, `&lt;`, `&gt;` and `&quot;`.
 
 The root script holds the root object of the document as compact JSON, with `"@graph": []` at the place of `@graph`. The other keys of the root keep their order. The text is escaped for a script element: `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes.
 
 ## The body of a part
 
-The compressed text of a part is a compact JSON array:
+The body of a part is a compact JSON array:
 
 ```json
 [[0,3,1,5],{"type":"software_File",…},{…},{…},{…}]
 ```
 
-The first item is the list of gaps. The order key of the first element is its gap. The order key of each next element is the key before it plus its gap. The other items are the elements, in the order of their keys. The array has one gap for each element.
+The first item is the list of gaps. The key of the first element is its gap. The key of each next element is the key before it plus its gap. The other items are the elements, in the order of their keys. The array has one gap for each element.
 
-## Order keys and input order
+## Keys
 
-The order key of an element is its place in `@graph`. Keys rise in the order of the input. Version 1 writers give the keys 0 to n − 1. A reader accepts any keys that rise, so that a later writer can leave gaps.
+The key of an element is its place in `@graph`, from 0. The keys of all the parts of a document together are each number from 0 to n − 1 once, where n is `data-count` of the root script. Inside a part the keys rise, so every gap after the first is at least 1. The parts can come in any order on the page.
 
-The parts of one group appear on the page in key order. Parts of different groups can come in any order between each other. A reader restores the input order with a merge: it takes the parts of each group in page order, joins their keys and elements, and then takes again and again the element with the lowest next key across the groups.
+Gaps take less space than the keys themselves: for the AGL SBOM the parts are 242 KB smaller in gzip, 3.7 %.
 
 ## Groups
 
-A group is a name that the writer chooses for each element. spdx3tohtml uses the table tab that shows the element: `packages`, `vulnerabilities`, `files`, `licenses`, `relationships` or `other`. A reader does not need to know the names. It only keeps the elements of one group together.
+A group is a name that the writer chooses for each element, so that the elements of one group share their parts. A reader that reads every part does not need the groups. A reader that wants only some elements can read only the parts of their groups.
 
 ## Size of a part
 
-A writer keeps one open batch for each group. It adds each element as compact JSON and closes the batch once its JSON passes 3,300,000 characters. A part therefore always ends at the end of an element, and one large element makes a larger part. At the end of the input, the writer closes every open batch.
+A writer keeps one open batch for each group. It adds each element as compact JSON and closes the batch once its JSON reaches a size that the writer chooses. A part therefore always ends at the end of an element, and one element larger than that size makes a part of its own. At the end of the input, the writer closes every open batch.
 
 ## Encoding
 
-`gzip+base64` is the gzip of the UTF-8 bytes of the body, written in base64. The command compresses at level 9. A page that writes parts again, with Save HTML or Save as, uses the gzip of the browser, whose bytes differ, so a saved page is not byte-identical to the page that the command wrote. Its parts hold the same JSON.
+`gzip+base64` is the gzip of the UTF-8 bytes of the body, written in base64. Any level of compression gives a valid part, so two writers can write different bytes for the same body.
 
 ## What a reader must do
 
-1. Read `data-version` of the root script. If it is not a version that the reader knows, refuse the page.
-2. For each part script of the document, in page order, check `data-encoding`, decode the base64, decompress the gzip, and parse the JSON. A text that is not valid in any of these steps makes the document damaged.
-3. Check the body: an array whose first item is an array of safe integers with one entry for each element, and elements that are JSON objects.
-4. Restore the input order with the merge of [Order keys and input order](#order-keys-and-input-order). Keys that do not rise make the document damaged.
-5. Check that the number of elements equals `data-count` of the root script. A part that is missing makes the document incomplete.
-6. Put the elements into `@graph` of the root object.
+1. Find the root script of the document by its `id`. If it is missing, refuse the document.
+2. Check `data-version` of the root script before it decodes any part. If it is not a version that the reader knows, refuse the document.
+3. For each part script of the document, check `data-encoding` and `data-count`, decode the base64, decompress the gzip, and parse the JSON. A text that is not valid in any of these steps makes the document damaged.
+4. Check the body: an array whose first item is an array of integers with one entry for each element, elements that are JSON objects, and as many elements as `data-count` of the part.
+5. Put each element at its key. A key below 0, a key of n or more, and a key that came before make the document damaged.
+6. Check that every key from 0 to n − 1 has an element. A part that is missing makes the document incomplete.
+7. Put the elements into `@graph` of the root object.
 
-spdx3tohtml removes each part script once it has read it, so that its text does not stay in memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has the root script but no parts. Step 5 refuses it with `The embedded document is incomplete or damaged`. Save HTML and Save as of the page write the parts again.
+## In spdx3tohtml
 
-Before step 2, spdx3tohtml estimates the memory of the document as 3 bytes for each character of `data-json` and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.
+A page of spdx3tohtml holds the document of the page under the name `main`, with the root id `spdx-root`. The older document of `--diff` has the name `base` and the root id `diff-base`, and its root script has one more attribute, `data-name`, the file name of that document.
+
+The groups are the table tabs that show the elements: `packages`, `vulnerabilities`, `files`, `licenses`, `relationships` and `other`. The page reads every part when it opens and does not use the groups yet. They are there so that a later page can read only the parts of one tab.
+
+The writer closes a batch once its JSON reaches 3,300,000 characters, so every part but the last of each group holds at least that much. This is about 256 KB of gzip for the AGL SBOM. In the study of a page that reads parts on demand (`.audit/browser-stream/study.md`, sections 7 and 8), this size and a part 4 times larger tied for the lowest cost of a full pass, and the smaller one reads 4 times less JSON for one screen. A part of 64 KB of gzip was faster on large documents but slower on the small sbom-tool and Yocto documents.
+
+The command compresses at gzip level 9. Save HTML and Save as of the page write the parts again with the gzip of the browser, whose bytes differ, so a saved page is not byte-identical to the page that the command wrote. Its parts hold the same JSON.
+
+The page removes each part script once it has read it, so that its text does not stay in memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has the root script but no parts, and the page refuses it with `The parts of the document are incomplete or damaged`. Save HTML and Save as write the parts again.
+
+Before it decodes a part, the page estimates the memory of the document as 3 bytes for each character of `data-json`, and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.

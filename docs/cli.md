@@ -203,15 +203,15 @@ The option removes the other view from the page. It does not remove data. The pa
 
 ## The page is compressed
 
-The page stores the document, and the older document of `--diff`, in parts. A part holds the elements of one table tab, up to about 3.3 million characters of JSON, compressed with gzip and written in base64. [The parts format](parts-format.md) describes them. The page reads the parts one by one when it opens, and shows `Reading part 3 of 40…` while it reads. It then puts the elements back in the order of the input.
+The page stores the document, and the older document of `--diff`, in parts. A part holds elements of one table tab, compressed with gzip and written in base64. Each part but the last of its tab holds at least 3.3 million characters of JSON. [The parts format](parts-format.md) describes them. The page reads the parts one by one when it opens, and shows `Reading part 3 of 40…` while it reads. It then puts the elements back in the order of the input.
 
 Save HTML and Save as write the parts again. Their parts hold the same JSON as the command's, but the browser compresses them with its own gzip, so a saved page is not byte-identical to the page that the command wrote, also without an edit. Save JSON-LD writes the document as indented JSON, the same bytes as earlier versions, in pieces, so it needs no string as long as the document.
 
-The page removes each part once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no parts and shows `Cannot read the input: The embedded document is incomplete or damaged`. Use Save HTML or Save as.
+The page removes each part once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no parts and shows `Cannot read the input: The parts of the document are incomplete or damaged`. Use Save HTML or Save as.
 
 A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB.
 
-The page needs a browser that has `DecompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. An older browser shows `Cannot read the input: This browser cannot decompress the embedded data. Open the page in a newer browser` in place of the page.
+The page needs a browser that has `DecompressionStream` and `CompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. An older browser shows `Cannot read the input: A part is not valid gzip+base64` in place of the page.
 
 ## Convert a large input
 

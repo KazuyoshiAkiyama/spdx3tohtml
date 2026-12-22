@@ -132,7 +132,7 @@ An adversarial review of the change found two defects. Both were reproduced befo
 
 The round ran every browser check in Chromium. Safari and WebKit were not available, so nothing in this report was measured on them.
 
-`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed.
+`scripts/browser-smoke.mjs` decodes `#spdx-data` in the page, so it drives every page, and every page is compressed. Since 2026-12-22 a page holds its document in parts ([the parts format](parts-format.md)), and the script reads them through `readParts` of `src/parts/`.
 
 ## Open questions
 
@@ -175,4 +175,4 @@ A sort with no permutation would also change what the page shows. The rows follo
 
 JSON-LD 1.1 says arrays are unordered by default, so the reordered file is the same document. However, `git diff` shows 8,561 of the 11,334 lines of rich-sample as changed. A total canonical order exists: type, name, identifier, and then the canonical JSON of the element.
 
-A page needs `DecompressionStream`: Chrome and Edge 80, Firefox 113, or Safari 16.4, by the browser compatibility data of MDN. A browser without it shows a message in the page that says it cannot decompress the embedded data. The page carries no decoder of its own, because those versions are from 2023 or earlier and a decoder in JavaScript would add to every page.
+A page needs `DecompressionStream`: Chrome and Edge 80, Firefox 113, or Safari 16.4, by the browser compatibility data of MDN. A browser without it shows a message in the page that says it cannot decompress the embedded data. Since 2026-12-22 that message is gone, and such a browser shows that a part is not valid gzip+base64. The page carries no decoder of its own, because those versions are from 2023 or earlier and a decoder in JavaScript would add to every page.
