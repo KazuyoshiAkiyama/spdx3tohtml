@@ -5,14 +5,15 @@ import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { stringLimit } from '../model/document.ts';
+import { graphOf, stringLimit, type SpdxDocument } from '../model/document.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
 import { NESTING_LIMIT, rootKeyProblem, TOO_DEEP } from './whole-text.ts';
-import { documentPart, documentRoot, partGroup, renderPageAround, type PageInput } from '../html/page.ts';
-import { partWriter } from '../parts/index.ts';
+import { documentPart, documentRoot, pageHead, pageTail, partGroup, type PageInput } from '../html/page.ts';
+import type { DocumentRole } from '../html/documents.ts';
+import { partWriter, writeParts, type PackedPart } from '../parts/index.ts';
 import { gzipBase64Level9 } from '../parts/node.ts';
 
 export class StreamError extends Error {}
@@ -273,7 +274,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
 const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
   new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
-export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; chunkCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; chunkCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(input.source, facts));
@@ -281,12 +282,12 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
   const root = bareObject();
+  const emit = (role: DocumentRole) => (part: PackedPart) => put(sink, documentPart(role, part));
+  const fromWriting = <T>(work: Promise<T>): Promise<T> => work.catch((error: unknown) => { throw error instanceof RangeError ? rangeFault() : error; });
   try {
-    const [head, tail] = renderPageAround(page);
-    // A read stream with no 'error' listener throws; the first next() starts the loop of decodeChunks, which adds one, before any await.
+    await put(sink, pageHead(page));
+    const writer = partWriter(partGroup, gzipBase64Level9, emit('main'), input.chunkCharacters);
     let next = await items.next();
-    await put(sink, head);
-    const writer = partWriter(partGroup, gzipBase64Level9, (part) => put(sink, documentPart('main', part)), input.chunkCharacters);
     for (; !next.done; next = await items.next()) {
       const item = next.value;
       if (item.kind === 'entry') root[item.key] = item.value;
@@ -294,24 +295,30 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
       else {
         collector?.add(item.value);
         fromInput(() => unmatched.add(item.value));
-        await writer.add(item.value).catch((error: unknown) => { throw error instanceof RangeError ? rangeFault() : error; });
+        await fromWriting(writer.add(item.value));
       }
     }
-    if (next.value !== null) {
-      // A root too large for one string fails as that, before the problem that the scan found.
-      fromInput(() => JSON.stringify(root));
-      throw new StreamError(next.value);
-    }
-    const count = await writer.end();
+    const count = await fromWriting(writer.end());
+    const mainRoot = fromInput(() => documentRoot('main', { root }, count));
+    if (next.value !== null) throw new StreamError(next.value);
+    await put(sink, mainRoot);
+    if (input.diff !== undefined) await writeBase(input.diff, emit('base'), sink);
     const texts = collector?.texts() ?? null;
-    const [again, after] = texts === null ? [head, tail] : renderPageAround({ ...page, licenseTexts: JSON.stringify(texts) });
-    if (again !== head) throw new Error('The page before the document changed with the license texts');
-    sink.end(`${fromInput(() => documentRoot('main', root, count))}${after}`);
+    sink.end(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
     await finished(sink);
   } finally {
     await reader.close();
   }
   return { facts, unmatched: unmatched.products() };
+}
+
+async function writeBase({ name, document }: { name: string; document: SpdxDocument }, emit: (part: PackedPart) => Promise<void>, sink: NodeJS.WritableStream): Promise<void> {
+  try {
+    const count = await writeParts(graphOf(document), partGroup, gzipBase64Level9, emit);
+    await put(sink, documentRoot('base', document, count, name));
+  } catch (error) {
+    throw error instanceof RangeError ? new StreamError(`${oneLine(name)}: An element of @graph is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
+  }
 }
 
 export interface Output {

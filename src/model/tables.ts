@@ -187,14 +187,11 @@ export function tabOfClass(type: string): GridTab {
   return 'other';
 }
 
-export function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
-  if (isRelationship(obj)) return 'relationships';
-  const type = primaryType(obj);
-  if (firstDocument && isKindOf(type, 'SpdxDocument')) return 'document';
-  return tabOfClass(type);
-}
-
 export const gridTabFor = (obj: JsonObject): GridTab => (isRelationship(obj) ? 'relationships' : tabOfClass(primaryType(obj)));
+
+export function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
+  return firstDocument && !isRelationship(obj) && isKindOf(primaryType(obj), 'SpdxDocument') ? 'document' : gridTabFor(obj);
+}
 
 const propertiesByTab = new Map<GridTab, ReadonlyMap<string, PropertyFact>>();
 

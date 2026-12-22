@@ -5,10 +5,8 @@ import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
 import packageJson from '../../package.json' with { type: 'json' };
-import { DocumentError, graphOf, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
-import { partGroup, type PageInput } from '../html/page.ts';
-import { writeParts, type PackedPart } from '../parts/index.ts';
-import { gzipBase64Level9 } from '../parts/node.ts';
+import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
+import type { PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
@@ -117,15 +115,13 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
 
   const extras = await loadExtras(io, parsed);
   if (typeof extras === 'number') return extras;
-  let diff: PageInput['diff'];
+  let diff: { name: string; document: SpdxDocument } | undefined;
   if (parsed.diff !== null) {
     if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
     const prefix = `${oneLine(basename(parsed.diff))}: `;
     const base = await readDocument(io, parsed.diff, '--diff', 'the page', prefix);
     if (typeof base === 'number') return base;
-    const chunks: PackedPart[] = [];
-    const count = await writeParts(graphOf(base), partGroup, gzipBase64Level9, (chunk) => chunks.push(chunk));
-    diff = { name: basename(parsed.diff), document: { chunks, root: base.root, count } };
+    diff = { name: basename(parsed.diff), document: base };
   }
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
@@ -144,7 +140,8 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   try {
     read = await streamPage({
       source: inputSource(io, parsed.input),
-      page: { ...pageInput(parsed, assets, extras), ...(diff === undefined ? {} : { diff }) },
+      page: pageInput(parsed, assets, extras),
+      ...(diff === undefined ? {} : { diff }),
       list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
       sink: output.sink,
@@ -261,7 +258,8 @@ function iconType(path: string): string | null {
 }
 
 function inputSource(io: CliIo, input: string | null): ChunkSource {
-  const source = input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 });
+  // The iteration of the stream reports an error of the file, which with no listener would end the process before it starts.
+  const source = input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 }).on('error', () => {});
   return io.signal !== undefined && source instanceof Readable ? addAbortSignal(io.signal, source) : source;
 }
 

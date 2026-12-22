@@ -8,7 +8,7 @@ import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveLayout } from '../src/config/colum
 import type { ColumnConfig } from '../src/config/schema.ts';
 import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, GRID_TABS, tabOfClass, type TableLayout } from '../src/model/tables.ts';
-import { renderPageAround } from '../src/html/page.ts';
+import { pageHead, pageTail } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -229,7 +229,8 @@ describe('--print-default-config', () => {
 
 describe('the page template', () => {
   it('is the same as before for a page without a column configuration', () => {
-    const html = renderPageAround({ title: 'T', css: 'c{}', js: 'j();', notices: '{"n":1}' }).join('PARTS');
+    const input = { title: 'T', css: 'c{}', js: 'j();', notices: '{"n":1}' };
+    const html = `${pageHead(input)}PARTS${pageTail(input)}`;
     assert.equal(html, `<!DOCTYPE html>
 <html lang="en">
 <head>
