@@ -8,7 +8,7 @@ import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { stringLimit } from '../model/document.ts';
-import { bareObject, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
+import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
@@ -184,8 +184,6 @@ class Reader {
   }
 }
 
-const isShallowObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
-
 async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item, string | null> {
   let inexact = 0;
   const options = { onInexactNumber: () => { inexact += 1; } };
@@ -216,7 +214,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
       const element = await value(2);
       if (keep) {
         facts.inexactNumbers += inexact;
-        if (!isShallowObject(element)) problem ??= 'Each element of @graph must be an object';
+        if (!isNode(element)) problem ??= 'Each element of @graph must be an object';
         else if (problem === null) yield { kind: 'element', value: element };
       }
       const c = await reader.peek();

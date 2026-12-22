@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode } from './index.ts';
-import type { Json, JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { purlParts, type PurlParts } from './vex.ts';
 
 export type Basis = 'spdxId' | 'packageUrl' | 'name' | 'content' | 'root';
@@ -20,10 +20,6 @@ export interface Source {
 function str(obj: JsonObject | undefined, key: string): string {
   const value = obj?.[key];
   return typeof value === 'string' ? value : '';
-}
-
-export function isObject(value: Json | undefined): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function sourceOf(doc: SpdxDocument): Source {
@@ -72,7 +68,7 @@ function canonOf(source: Source, sameAs: (id: string) => string | null): Canon {
     }
     // JSON-LD arrays have no order.
     if (Array.isArray(value)) return value.length === 1 && value[0] !== undefined ? canon(value[0]) : `[${value.map(canon).sort().join(',')}]`;
-    if (!isObject(value)) return JSON.stringify(value);
+    if (!isNode(value)) return JSON.stringify(value);
     const isElement = isKindOf(primaryType(value), 'Element');
     const keys = Object.keys(value).filter((key) => !NOT_COMPARED.has(key) || (isElement && key !== 'creationInfo' && !str(value, key).startsWith('_:'))).sort();
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canon(value[key] ?? null)}`).join(',')}}`;
@@ -141,7 +137,7 @@ function incident(source: Source, edges: readonly Edge[]): ReadonlyMap<number, r
     if (typeof value === 'string') {
       add(value, { incoming: true, type, other: owner });
     } else if (Array.isArray(value)) for (const item of value) addPropertyLinks(item, type, owner);
-    else if (isObject(value)) for (const item of Object.values(value)) addPropertyLinks(item, type, owner);
+    else if (isNode(value)) for (const item of Object.values(value)) addPropertyLinks(item, type, owner);
   };
   for (const obj of source.graph) {
     if (!compared(source, obj)) continue;

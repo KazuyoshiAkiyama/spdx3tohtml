@@ -1,8 +1,8 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
 import { referenceOf, valueNode } from './index.ts';
-import { groupBy, isObject, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type Basis, type Edge, type Source } from './diff-match.ts';
-import type { Json, JsonObject } from './json.ts';
+import { groupBy, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type Basis, type Edge, type Source } from './diff-match.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { overriddenClaims, vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
 export type Detail =
@@ -100,7 +100,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
       const node = nesting < MAX_NESTING ? valueNode(source, id) : undefined;
       return node ? shown(source, node, nesting + 1) : label(source, id);
     }
-    if (!isObject(value)) return JSON.stringify(value);
+    if (!isNode(value)) return JSON.stringify(value);
     return Object.keys(value).filter((key) => key !== 'type' && !NOT_COMPARED.has(key)).map((key) => items(value[key]).map((item) => shown(source, item, nesting)).join(', ')).join(' ');
   };
   const raw = (value: Json): string => referenceOf(value) ?? JSON.stringify(value);
