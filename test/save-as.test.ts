@@ -128,7 +128,7 @@ describe('saving an edited document', () => {
     return { root: embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
   };
 
-  it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
+  it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', { todo: 'the save notice gives the identifier in a sentence of its own' }, async () => {
     const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);
     const notice = find('[data-role="save-notice"]');
     click('header button[data-role="save-as"]');
@@ -161,7 +161,7 @@ describe('saving an edited document', () => {
     assert.deepEqual(pkg?.['verifiedUsing'], [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }]);
     assert.equal(JSON.stringify(mounted.getDocument().root), held);
     assert.equal(notice.hidden, false);
-    assert.match(notice.textContent ?? '', /Saved as an edited document: its creation information is new, created now with spdx3tohtml, and its identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml rehash /);
+    assert.match(notice.textContent ?? '', /Saved as an edited document with new creation information, created now with spdx3tohtml\. The document identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml rehash /);
     click('button[data-lang="ja"]');
     assert.match(notice.textContent ?? '', /編集済みのドキュメントとして保存しました。.*urn:doc\.edited.*ハッシュと検証コードは.*rehash/);
     click('button[data-lang="en"]');
@@ -239,12 +239,40 @@ describe('saving an edited document', () => {
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '3.0');
   });
 
-  it('keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it', async () => {
+  it('gives an element created in a document that has no SpdxDocument new creation information, and says that the identifier does not change', { todo: 'stampEdited returns null without an SpdxDocument' }, async () => {
     const source = sourceWith((items) => { items.splice(items.findIndex((obj) => obj['type'] === 'SpdxDocument'), 1); });
-    const graph = (await saved(source)).root['@graph'];
+    const { click, settle, picks, find } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
+    click('button[data-role="mode-edit"]');
+    click('[data-role="palette-type"][data-type="software_File"]');
+    click('header button[data-role="save-as"]');
+    await settle();
+    const graph = embedded(picks[0]?.written)['@graph'];
+    const file = graph.find((obj) => obj['type'] === 'software_File');
+    const info = byId(graph, String(file?.['creationInfo']));
+    assert.equal(info?.['created'], '2027-01-02T03:04:05Z');
+    assert.deepEqual(['urn:ann', 'urn:p'].map((id) => byId(graph, id)?.['creationInfo']), ['_:info', '_:info']);
+    const written = parseDocument(JSON.stringify(embedded(picks[0]?.written)));
+    assert.deepEqual([...validateDocument(written), ...checkModelConformance(written)], []);
+    assert.match(find('[data-role="save-notice"]').textContent ?? '', /with new creation information, created now with spdx3tohtml\. The document has no SpdxDocument element, so its identifier does not change, and only the elements created in this page take the new creation information\./);
+  });
+
+  it('keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it', { todo: 'the save notice says nothing without an SpdxDocument' }, async () => {
+    const source = sourceWith((items) => { items.splice(items.findIndex((obj) => obj['type'] === 'SpdxDocument'), 1); });
+    const { root, notice } = await saved(source);
+    const graph = root['@graph'];
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '2.0');
     const ids = (items: Record<string, unknown>[]): unknown[] => items.map((obj) => obj['spdxId'] ?? obj['@id']);
     assert.deepEqual(ids(graph), ids(source['@graph']));
+    assert.match(notice, /^Saved as an edited document\. It has no SpdxDocument element and no element created in this page, so its identifier and its creation information do not change\./);
+  });
+
+  it('gives an SpdxDocument without spdxId new creation information and leaves it without an identifier', { todo: 'stampEdited returns null for an SpdxDocument without spdxId' }, async () => {
+    const { root, notice } = await saved(sourceWith((items) => { delete byId(items, 'urn:doc')?.['spdxId']; }));
+    const graph = root['@graph'];
+    const document = graph.find((obj) => obj['type'] === 'SpdxDocument');
+    assert.equal(document?.['spdxId'], undefined);
+    assert.equal(byId(graph, String(document?.['creationInfo']))?.['created'], '2027-01-02T03:04:05Z');
+    assert.match(notice, /created now with spdx3tohtml\. The SpdxDocument element has no spdxId, so the document identifier does not change\./);
   });
 
   it('points an element that was created in the page at the new creation information', async () => {
@@ -381,10 +409,39 @@ describe('saving an edited document', () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it('points an element renamed in the inspector at the new creation information', async () => {
-    const graph = (await saved(sourceWith(), [['spdxId', 'urn:q']])).root['@graph'];
-    assert.equal(byId(graph, 'urn:q')?.['creationInfo'], '_:spdx3tohtmlCreationInfo');
-    assert.equal(byId(graph, 'urn:ann')?.['creationInfo'], '_:info');
+  it('moves every reference to an element renamed in the inspector, keeps its creation information, and counts the moved references', { todo: 'a change of spdxId moves no reference' }, async () => {
+    const { root, notice } = await saved(sourceWith((graph) => {
+      (byId(graph, 'urn:ann') ?? {})['comment'] = 'urn:p';
+      graph.push(
+        { type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:ann', relationshipType: 'other', to: ['urn:p'] },
+        { type: 'Annotation', spdxId: 'urn:note', creationInfo: '_:info', annotationType: 'review', subject: 'urn:p', statement: 'ok' },
+      );
+    }), [['spdxId', 'urn:q']]);
+    const graph = root['@graph'];
+    assert.equal(byId(graph, 'urn:q')?.['creationInfo'], '_:info');
+    assert.deepEqual([byId(graph, 'urn:doc.edited')?.['rootElement'], byId(graph, 'urn:r')?.['to'], byId(graph, 'urn:note')?.['subject']], [['urn:q'], ['urn:q'], 'urn:q']);
+    assert.equal(byId(graph, 'urn:ann')?.['comment'], 'urn:p');
+    assert.match(notice, /References to a changed spdxId or @id: 3\./);
+  });
+
+  it('moves every reference to an element whose @id changed in the inspector', { todo: 'a change of @id moves no reference' }, async () => {
+    const { root } = await saved(sourceWith((graph) => {
+      const pkg = byId(graph, 'urn:p') ?? {};
+      delete pkg['spdxId'];
+      pkg['@id'] = 'urn:p';
+      graph.push({ type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:ann', relationshipType: 'other', to: ['urn:p'] });
+    }), [['@id', 'urn:q']]);
+    const graph = root['@graph'];
+    assert.deepEqual([byId(graph, 'urn:doc.edited')?.['rootElement'], byId(graph, 'urn:r')?.['to']], [['urn:q'], ['urn:q']]);
+  });
+
+  it('leaves a value that equals the identifier of the SpdxDocument as it is when the save renames the document', { todo: 'stampEdited renames every string that equals the identifier' }, async () => {
+    const graph = (await saved(sourceWith((items) => {
+      Object.assign(byId(items, 'urn:ann') ?? {}, { name: 'urn:doc', externalRef: [{ type: 'ExternalRef', externalRefType: 'other', locator: ['urn:doc'] }] });
+      (byId(items, 'urn:p') ?? {})['software_homePage'] = 'urn:doc';
+    }))).root['@graph'];
+    assert.ok(byId(graph, 'urn:doc.edited'));
+    assert.deepEqual([byId(graph, 'urn:ann')?.['name'], byId(graph, 'urn:ann')?.['externalRef'], byId(graph, 'urn:p')?.['software_homePage']], ['urn:doc', [{ type: 'ExternalRef', externalRefType: 'other', locator: ['urn:doc'] }], 'urn:doc']);
   });
 
   it('asks for spdx3tohtml rehash when only a package holds a verification code', async () => {
