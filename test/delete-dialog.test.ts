@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
-import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
-import { noticesJson } from './fixture.ts';
+import { noticesJson, indented } from './fixture.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -80,7 +80,7 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     click,
     confirms,
     at,
-    written: (): string => serializeDocument(mounted.getDocument()),
+    written: (): string => indented(mounted.getDocument()),
     remove(id: string): void {
       onSelect(at(id), 'node');
       click('button[data-role="delete-object"]');
@@ -106,7 +106,7 @@ describe('the dialog of a delete that other objects name', () => {
     page.remove('urn:b');
     assert.equal(page.dialog.open, true);
     assert.deepEqual(page.confirms, []);
-    assert.equal(page.written(), serializeDocument(source));
+    assert.equal(page.written(), indented(source));
     assert.equal(page.find('dialog[data-role="cascade-dialog"] h2').textContent, 'Delete beta');
     assert.equal(
       page.find('[data-role="cascade-text"]').textContent,
@@ -118,7 +118,7 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(page.find('button[data-role="cascade-keep"]').textContent, 'Delete and leave the references');
     page.click('button[data-role="cascade-cancel"]');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.written(), serializeDocument(source));
+    assert.equal(page.written(), indented(source));
     assert.equal(page.find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
   });
 
@@ -128,14 +128,14 @@ describe('the dialog of a delete that other objects name', () => {
     page.remove('urn:b');
     page.click('button[data-role="cascade-all"]');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.written(), serializeDocument(removeElementCascade(source, 4, true).document));
+    assert.equal(page.written(), indented(removeElementCascade(source, 4, true).document));
     assert.deepEqual(graphOf(parseDocument(page.written())).map((obj) => obj['spdxId'] ?? obj['@id']), ['_:info', 'urn:agent', 'urn:doc', 'urn:a']);
     assert.equal(
       page.status(),
       'Deleted beta. Also deleted 2 objects that named it. Removed 1 relationships and changed 0. Took it out of the element and rootElement lists of 1 collections.',
     );
     page.click('button[data-role="undo"]');
-    assert.equal(page.written(), serializeDocument(source));
+    assert.equal(page.written(), indented(source));
     assert.equal(page.find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
     page.click('button[data-role="redo"]');
     assert.equal(page.at('urn:n2'), -1);
@@ -147,14 +147,14 @@ describe('the dialog of a delete that other objects name', () => {
     page.remove('urn:b');
     page.click('button[data-role="cascade-keep"]');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.written(), serializeDocument(removeElementCascade(source, 4).document));
+    assert.equal(page.written(), indented(removeElementCascade(source, 4).document));
     assert.equal(graphOf(parseDocument(page.written()))[page.at('urn:n')]?.['subject'], 'urn:b');
     assert.equal(
       page.status(),
       'Deleted beta. Removed 1 relationships and changed 0. Took it out of the element and rootElement lists of 1 collections. 1 properties of other objects name it and stay as they are.',
     );
     page.click('button[data-role="undo"]');
-    assert.equal(page.written(), serializeDocument(source));
+    assert.equal(page.written(), indented(source));
   });
 
   it('stays closed when no other object names the object in a property', () => {
@@ -170,7 +170,7 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(page.at('urn:n2'), -1);
     const declined = open(source, () => false);
     declined.remove('urn:a');
-    assert.equal(declined.written(), serializeDocument(source));
+    assert.equal(declined.written(), indented(source));
   });
 
   it('asks about a CreationInfo as about any other object', () => {
@@ -185,7 +185,7 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(page.dialog.open, true);
     assert.deepEqual(page.items(), ['Person Ann creationInfo', 'software_Package alpha creationInfo']);
     page.click('button[data-role="cascade-all"]');
-    assert.equal(page.written(), serializeDocument(removeElementCascade(source, 0, true).document));
+    assert.equal(page.written(), indented(removeElementCascade(source, 0, true).document));
     assert.equal(page.at('urn:agent'), -1);
     assert.equal(page.at('urn:a'), -1);
     assert.equal(page.at('urn:r'), -1);

@@ -3,13 +3,14 @@ import { it } from 'node:test';
 import { TODO_IRI } from '../../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../../src/model/classify.ts';
 import { checkModelConformance } from '../../src/model/conformance.ts';
-import { elementId, graphOf, parseDocument, refIds, serializeDocument, withGraph, type SpdxDocument } from '../../src/model/document.ts';
+import { elementId, graphOf, parseDocument, refIds, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import type { Json, JsonObject } from '../../src/model/json.ts';
 import { REFERENCE_KEYS } from '../../src/model/schema-facts.generated.ts';
 import { stampEdited } from '../../src/model/stamp.ts';
 import { validateDocument } from '../../src/model/validate.ts';
 import { isFetched, isValid, SAMPLES, sampleText, type Sample } from '../corpus.ts';
 import { countOf, makeRandom, nextEdit, type Applied } from '../random-edits.ts';
+import { indented } from '../fixture.ts';
 
 const STEPS = 20;
 export const SAVED_AT = new Date('2026-02-03T04:05:06Z');
@@ -177,7 +178,7 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
     doc = document;
   }
   const stamp = stampEdited(base, doc, { now: SAVED_AT, version: '1.0.0', renames: new Map() });
-  const text = serializeDocument(stamp?.document ?? doc);
+  const text = indented(stamp?.document ?? doc);
   if (found.length === 0) found.push(...problems({ base, intended: doc, after: parseDocument(text), touched: new Set(), by: 'save' }).map((line) => `after save: ${line}`));
   return { log, names, text, found };
 }

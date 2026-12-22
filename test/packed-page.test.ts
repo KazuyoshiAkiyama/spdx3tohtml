@@ -9,10 +9,10 @@ import { streamPage } from '../src/cli/stream.ts';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
 import { savedPage } from '../src/html/page.ts';
-import { DocumentError, indentedPieces, parseDocument, serializeDocument } from '../src/model/document.ts';
+import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
-import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath, indented } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
@@ -102,7 +102,7 @@ describe('the page', () => {
     const page = await convert(['rich.json']);
     assert.deepEqual(new Set([...page.matchAll(PART)].map((match) => match[1])), new Set(['main']));
     assert.equal(page.includes('id="spdx-data"'), false);
-    assert.equal(embeddedJson(page), serializeDocument(parseDocument(RICH)));
+    assert.equal(embeddedJson(page), indented(parseDocument(RICH)));
   });
 
   it('holds the JSON of the parts that the page writes for the same document', async () => {
@@ -114,7 +114,7 @@ describe('the page', () => {
   it('holds the older document of --diff in parts too', async () => {
     const page = await convert(['new.json', '--diff', 'old.json']);
     assert.deepEqual(new Set([...page.matchAll(PART)].map((match) => match[1])), new Set(['main', 'base']));
-    assert.deepEqual([embeddedJson(page), embeddedJson(page, 'base')], [serializeDocument(parseDocument(AFTER)), serializeDocument(parseDocument(BEFORE))]);
+    assert.deepEqual([embeddedJson(page), embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
   });
 
   it('says that it is loading, then which part it reads, until the document is read, in the language of the page', async () => {
@@ -145,7 +145,7 @@ describe('the page', () => {
       click('save-json');
       click('save-html');
     }, 2);
-    assert.equal(json, serializeDocument(parseDocument(RICH)));
+    assert.equal(json, indented(parseDocument(RICH)));
     assert.match(saved ?? '', /<p role="status">/);
     assert.equal(embeddedJson(saved ?? ''), json);
   });
@@ -204,9 +204,10 @@ describe('the page', () => {
 });
 
 describe('Save JSON-LD', () => {
+  const wholeText = (doc: SpdxDocument): string => `${JSON.stringify(doc.root, null, 2)}\n`;
   const pieces = (source: string): string[] => {
     const doc = parseDocument(source, { onInexactNumber: () => {} });
-    return [[...indentedPieces(doc)].join(''), serializeDocument(doc)];
+    return [indented(doc), wholeText(doc)];
   };
 
   it('writes in pieces the bytes of the whole indented JSON that it wrote before, for every document that a page holds', () => {
@@ -226,7 +227,7 @@ describe('Save JSON-LD', () => {
     doc = removeElementCascade(doc, 2, true).document;
     const stamp = stampEdited(initial, doc, { now: new Date(0), version: '0.0.0', renames: new Map() });
     assert.ok(stamp);
-    for (const each of [doc, stamp.document]) assert.equal([...indentedPieces(each)].join('') === serializeDocument(each), true);
+    for (const each of [doc, stamp.document]) assert.equal(indented(each) === wholeText(each), true);
   });
 
   it('never meets an element of @graph that is not an object, which no page holds', () => {
@@ -269,7 +270,7 @@ describe('Save HTML', () => {
       page.click('save-json');
       page.click('save-html');
     }, 2);
-    assert.equal(json, serializeDocument(parseDocument(RICH)));
+    assert.equal(json, indented(parseDocument(RICH)));
     assert.equal(embeddedJson(html ?? ''), json);
   });
 
@@ -277,6 +278,6 @@ describe('Save HTML', () => {
     const page = open();
     page.click('save-as');
     await until(() => page.picks.length > 0);
-    assert.equal(embeddedJson(page.picks[0] ?? ''), serializeDocument(parseDocument(RICH)));
+    assert.equal(embeddedJson(page.picks[0] ?? ''), indented(parseDocument(RICH)));
   });
 });

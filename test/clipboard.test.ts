@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkModelConformance } from '../src/model/conformance.ts';
-import { elementId, graphOf, parseDocument, serializeDocument } from '../src/model/document.ts';
+import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
@@ -9,7 +9,7 @@ import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { resolveLayout } from '../src/config/columns.ts';
-import { UUID, fixture, noticesJson } from './fixture.ts';
+import { UUID, fixture, noticesJson, indented } from './fixture.ts';
 import { docOf, stored, undoDisabled } from './support/table-page.ts';
 
 const SAMPLE = JSON.stringify({
@@ -639,7 +639,7 @@ describe('graph copy and paste', () => {
     const page = open('edit', 'graph', { source: fixture('agl-base-files.spdx.json'), read: rich.board.written[0] ?? '' });
     await page.click('[data-role="graph-paste"]');
     assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that the target lacks were removed. 9 items were left out: read-only, a document, or an object that needs an element the target lacks.');
-    const saved = parseDocument(serializeDocument(page.mounted.getDocument()));
+    const saved = parseDocument(indented(page.mounted.getDocument()));
     assert.deepEqual([...validateDocument(saved), ...checkModelConformance(saved)], []);
   });
 });

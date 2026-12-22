@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { renameElement } from '../src/model/edit.ts';
+import { renameElement, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
@@ -129,6 +129,15 @@ describe('saving an edited document', () => {
     await settle();
     return { root: embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
   };
+
+  it('compares a document whose indented JSON is longer than one string can be', () => {
+    const deep = `${'['.repeat(400)}${Array(700_000).fill(0).join(',')}${']'.repeat(400)}`;
+    const text = `{"@graph":[{"type":"software_Package","spdxId":"urn:deep","name":"a","deep":${deep}}]}`;
+    const initial = parseDocument(text);
+    const stamp = { now: new Date(0), version: '0.0.0', renames: new Map() };
+    assert.equal(stampEdited(initial, parseDocument(text), stamp), null);
+    assert.notEqual(stampEdited(initial, setProperty(initial, 0, 'name', 'b'), stamp), null);
+  });
 
   it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
     const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);

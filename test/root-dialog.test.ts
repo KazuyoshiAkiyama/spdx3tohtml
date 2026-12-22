@@ -3,9 +3,9 @@ import { describe, it } from 'node:test';
 import { ROOT_LIST_LIMIT } from '../src/app/delete-dialog.ts';
 import { mount } from '../src/app/mount.ts';
 import { checkModelConformance } from '../src/model/conformance.ts';
-import { graphOf, parseDocument, serializeDocument, type SpdxDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
-import { noticesJson } from './fixture.ts';
+import { noticesJson, indented } from './fixture.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -72,7 +72,7 @@ function open(source: SpdxDocument) {
   return {
     find,
     click: (selector: string): void => fire(selector, 'click'),
-    written: (): string => serializeDocument(mounted.getDocument()),
+    written: (): string => indented(mounted.getDocument()),
     document: (): SpdxDocument => mounted.getDocument(),
     roots: (id: string): unknown => JSON.parse(JSON.stringify(graph()[at(id)]?.['rootElement'])),
     remove(id: string): void {
@@ -103,7 +103,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     const source = sample();
     const page = open(source);
     page.remove('urn:a');
-    assert.equal(page.written(), serializeDocument(removeElementCascade(source, 3).document));
+    assert.equal(page.written(), indented(removeElementCascade(source, 3).document));
     assert.equal(page.dialog.open, true);
     assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, 'Choose the root elements');
     assert.equal(
@@ -144,7 +144,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), deleted);
     page.click('button[data-role="undo"]');
-    assert.equal(page.written(), serializeDocument(source));
+    assert.equal(page.written(), indented(source));
     assert.equal(page.undo.disabled, true);
     assert.equal(page.dialog.open, false);
   });
@@ -169,7 +169,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
       'Bundle urn:bundle: rootElement is missing (the model requires at least 1)',
     ]);
     page.click('button[data-role="undo"]');
-    assert.equal(page.written(), serializeDocument(source));
+    assert.equal(page.written(), indented(source));
     assert.equal(page.undo.disabled, true);
   });
 

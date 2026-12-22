@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
-import { parseDocument, serializeDocument } from '../src/model/document.ts';
+import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GridTab } from '../src/model/tables.ts';
-import { noticesJson } from './fixture.ts';
+import { noticesJson, indented } from './fixture.ts';
 import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
 
 const SOURCE = JSON.stringify({
@@ -312,6 +312,6 @@ describe('a property column in the table', () => {
     page.fire(page.find('thead button[data-column="property:builtTime"]'), 'click');
     page.fire(page.find('thead button[data-column="property:software_sourceInfo"]').parentElement as Element, 'contextmenu');
     page.fire(page.find('button[data-role="column-menu-hide"]'), 'click');
-    assert.equal(serializeDocument(page.mounted.getDocument()), serializeDocument(parseDocument(SOURCE)));
+    assert.equal(indented(page.mounted.getDocument()), indented(parseDocument(SOURCE)));
   });
 });

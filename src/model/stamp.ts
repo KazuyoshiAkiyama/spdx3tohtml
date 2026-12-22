@@ -1,5 +1,5 @@
 import { isKindOf, primaryType } from './classify.ts';
-import { elementId, graphOf, serializeDocument, withGraph, type SpdxDocument } from './document.ts';
+import { elementId, graphOf, rootJson, withGraph, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { followIds, withKey } from './integrity.ts';
 import { bareObject, isJsonObject, type JsonObject } from './json.ts';
@@ -28,7 +28,9 @@ export interface Stamp {
 }
 
 export function sameDocument(initial: SpdxDocument, current: SpdxDocument): boolean {
-  return initial === current || serializeDocument(initial) === serializeDocument(current);
+  if (initial === current) return true;
+  const [before, after] = [graphOf(initial), graphOf(current)];
+  return before.length === after.length && rootJson(initial, []) === rootJson(current, []) && before.every((obj, at) => obj === after[at] || JSON.stringify(obj) === JSON.stringify(after[at]));
 }
 
 function free(wanted: string, taken: Set<string>, bump: (name: string, attempt: number) => string): string {

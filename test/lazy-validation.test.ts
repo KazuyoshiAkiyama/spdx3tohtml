@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { serializeDocument } from '../src/model/document.ts';
 import { openPage, packagesSource } from './support/validating-page.ts';
+import { indented } from './fixture.ts';
 
 describe('a page that validates after it is shown', () => {
   const PACKAGES = 3000;
@@ -63,7 +63,7 @@ describe('a page that validates after it is shown', () => {
 
   it('saves the same document before the validation ends, and says that the result was not known', async (t) => {
     const page = openPage(SOURCE, t);
-    assert.equal(await save(page), serializeDocument(page.doc));
+    assert.equal(await save(page), indented(page.doc));
     assert.match(page.find('[data-role="save-notice-text"]').textContent ?? '', /saved before the validation finished/);
     page.run(page.soon);
     await Promise.resolve();
@@ -73,7 +73,7 @@ describe('a page that validates after it is shown', () => {
   it('says nothing of the validation when it saves after the validation ends', async (t) => {
     const page = openPage(SOURCE, t);
     page.run(page.soon);
-    assert.equal(await save(page), serializeDocument(page.doc));
+    assert.equal(await save(page), indented(page.doc));
     assert.doesNotMatch(page.find('[data-role="save-notice-text"]').textContent ?? '', /saved before the validation finished/);
     assert.equal(page.find('[data-role="save-notice"]').hidden, true);
   });

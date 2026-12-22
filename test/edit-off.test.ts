@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseDocument, serializeDocument } from '../src/model/document.ts';
+import { parseDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
+import { embeddedJson, noticesJson, compressionsSettled, indented } from './fixture.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -280,7 +280,7 @@ describe('a view-only page', () => {
       proto.click = click;
     }
     const [json, html] = await Promise.all(blobs.map((blob) => blob.text()));
-    assert.equal(json, serializeDocument(page.source));
+    assert.equal(json, indented(page.source));
     assert.equal(JSON.stringify(JSON.parse(json ?? '')), JSON.stringify(JSON.parse(SOURCE)));
     assert.match(html ?? '', /<div id="app" data-edit="off"><p role="status">/);
     assert.equal(page.find('[data-role="save-notice"]').hidden, true);

@@ -1,6 +1,6 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
 import { PACKED_ENCODING, packText, PARTS_VERSION, writeChunks, type PackedChunk } from '../parts/index.ts';
-import { graphOf, skeleton, type SpdxDocument } from '../model/document.ts';
+import { graphOf, rootJson, type SpdxDocument } from '../model/document.ts';
 import { gridTabFor } from '../model/tables.ts';
 import type { JsonObject } from '../model/json.ts';
 
@@ -42,7 +42,7 @@ export const chunkScript = (role: DocumentRole, chunk: PackedChunk): string =>
   `<script type="application/octet-stream" class="spdx-chunk" data-doc="${role}" data-group="${chunk.group}" data-count="${chunk.count}" data-json="${chunk.json}" data-encoding="${PACKED_ENCODING}">${chunk.data}</script>\n`;
 
 export const rootScript = (role: DocumentRole, root: JsonObject, count: number, name = ''): string =>
-  `<script type="application/json" id="${ROOT_ID[role]}"${role === 'base' ? ` data-name="${escapeHtmlText(name)}"` : ''} data-version="${PARTS_VERSION}" data-count="${count}">${escapeJsonForScript(JSON.stringify(skeleton(root, [])))}</script>`;
+  `<script type="application/json" id="${ROOT_ID[role]}"${role === 'base' ? ` data-name="${escapeHtmlText(name)}"` : ''} data-version="${PARTS_VERSION}" data-count="${count}">${escapeJsonForScript(rootJson({ root }, []))}</script>`;
 
 const chunkedScripts = (role: DocumentRole, data: ChunkedData, name?: string): string =>
   `${data.chunks.map((chunk) => chunkScript(role, chunk)).join('')}${rootScript(role, data.root, data.count, name)}`;

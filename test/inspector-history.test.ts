@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { elementId, graphOf, parseDocument, serializeDocument } from '../src/model/document.ts';
+import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
-import { noticesJson } from './fixture.ts';
+import { noticesJson, indented } from './fixture.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -53,7 +53,7 @@ function open() {
     field.value = value;
     fire(field, 'change');
   };
-  const saved = (): string => serializeDocument(mounted.getDocument());
+  const saved = (): string => indented(mounted.getDocument());
   const element = (id: string): Record<string, unknown> | undefined => graphOf(mounted.getDocument()).find((obj) => elementId(obj) === id);
   const disabled = (role: 'undo' | 'redo'): boolean => find<HTMLButtonElement>(`header button[data-role="${role}"]`).disabled;
   click('button[data-role="mode-edit"]');

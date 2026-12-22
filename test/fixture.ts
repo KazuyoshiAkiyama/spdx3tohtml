@@ -1,7 +1,7 @@
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
 import { assembleChunks, parseChunk } from '../src/parts/index.ts';
-import { indentedPieces, parseDocument, rehydrateObject, withGraph } from '../src/model/document.ts';
+import { indentedPieces, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { isNode, type Json, type JsonObject } from '../src/model/json.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,6 +30,8 @@ export function licenseTexts(): LicenseTexts {
 }
 
 export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+
+export const indented = (doc: SpdxDocument): string => [...indentedPieces(doc)].join('');
 
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
