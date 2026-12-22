@@ -1,7 +1,8 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
-import { PACKED_ENCODING, packText, PARTS_VERSION, writeChunks, type PackedChunk } from '../parts/index.ts';
+import { gzipBase64, partScript, rootScript, writeParts, type PackedPart } from '../parts/index.ts';
 import { graphOf, rootJson, type SpdxDocument } from '../model/document.ts';
 import { gridTabFor } from '../model/tables.ts';
+import { DOCUMENTS, type DocumentRole } from './documents.ts';
 import type { JsonObject } from '../model/json.ts';
 
 export const CONTENT_SECURITY_POLICY =
@@ -9,10 +10,8 @@ export const CONTENT_SECURITY_POLICY =
 
 export type Lang = 'en' | 'ja';
 
-export type DocumentRole = 'main' | 'base';
-
 export interface ChunkedData {
-  chunks: readonly PackedChunk[];
+  chunks: readonly PackedPart[];
   root: JsonObject;
   count: number;
 }
@@ -34,18 +33,16 @@ export interface PageInput {
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-export const ROOT_ID: Record<DocumentRole, string> = { main: 'spdx-root', base: 'diff-base' };
+// The policy of the groups of the parts: the table tab of an element.
+export const partGroup = gridTabFor;
 
-export const chunkSelector = (role: DocumentRole): string => `script.spdx-chunk[data-doc="${role}"]`;
+export const documentPart = (role: DocumentRole, part: PackedPart): string => partScript(DOCUMENTS[role].doc, part);
 
-export const chunkScript = (role: DocumentRole, chunk: PackedChunk): string =>
-  `<script type="application/octet-stream" class="spdx-chunk" data-doc="${role}" data-group="${chunk.group}" data-count="${chunk.count}" data-json="${chunk.json}" data-encoding="${PACKED_ENCODING}">${chunk.data}</script>\n`;
-
-export const rootScript = (role: DocumentRole, root: JsonObject, count: number, name = ''): string =>
-  `<script type="application/json" id="${ROOT_ID[role]}"${role === 'base' ? ` data-name="${escapeHtmlText(name)}"` : ''} data-version="${PARTS_VERSION}" data-count="${count}">${escapeJsonForScript(rootJson({ root }, []))}</script>`;
+export const documentRoot = (role: DocumentRole, root: JsonObject, count: number, name?: string): string =>
+  rootScript(DOCUMENTS[role].rootId, rootJson({ root }, []), count, name === undefined ? {} : { 'data-name': name });
 
 const chunkedScripts = (role: DocumentRole, data: ChunkedData, name?: string): string =>
-  `${data.chunks.map((chunk) => chunkScript(role, chunk)).join('')}${rootScript(role, data.root, data.count, name)}`;
+  `${data.chunks.map((chunk) => documentPart(role, chunk)).join('')}${documentRoot(role, data.root, data.count, name)}`;
 
 export function renderPageAround(input: PageInput): [string, string] {
   const lang = input.lang ?? 'en';
@@ -73,7 +70,7 @@ export function renderPageAround(input: PageInput): [string, string] {
 
 export async function savedPage(input: Omit<PageInput, 'diff'>, saved: SpdxDocument): Promise<string[]> {
   const [head, tail] = renderPageAround(input);
-  const chunks: PackedChunk[] = [];
-  const count = await writeChunks(graphOf(saved), gridTabFor, packText, (chunk) => chunks.push(chunk));
-  return [head, chunkedScripts('main', { chunks, root: saved.root, count }), tail];
+  const scripts: string[] = [];
+  const count = await writeParts(graphOf(saved), partGroup, gzipBase64, (part) => scripts.push(documentPart('main', part)));
+  return [head, ...scripts, documentRoot('main', saved.root, count), tail];
 }

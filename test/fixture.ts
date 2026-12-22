@@ -1,6 +1,7 @@
-import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { brotliDecompressSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
-import { assembleChunks, parseChunk } from '../src/parts/index.ts';
+import { pageParts, readParts } from '../src/parts/index.ts';
+import { DOCUMENTS, type DocumentRole } from '../src/html/documents.ts';
 import { indentedPieces, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { isNode, type Json, type JsonObject } from '../src/model/json.ts';
 import { readFileSync } from 'node:fs';
@@ -35,17 +36,11 @@ export const indented = (doc: SpdxDocument): string => [...indentedPieces(doc)].
 
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
-// The ids of src/html/page.ts, which this helper does not import, so that a test of the model does not import the page.
-const ROOT_ID = { main: 'spdx-root', base: 'diff-base' };
-
-export function embeddedJson(html: string, role: 'main' | 'base' = 'main'): string {
-  const root = new RegExp(`<script type="application/json" id="${ROOT_ID[role]}"[^>]* data-version="(\\d+)" data-count="(\\d+)">([^<]*)</script>`).exec(html);
-  if (!root) throw new Error(`the page has no #${ROOT_ID[role]}`);
+export async function embeddedJson(html: string, role: DocumentRole = 'main'): Promise<string> {
+  const { root, parts } = pageParts(html, DOCUMENTS[role].doc, DOCUMENTS[role].rootId);
   const element = (value: unknown): JsonObject | undefined => (isNode(value as Json) ? rehydrateObject(value as JsonObject) : undefined);
-  const chunks = [...html.matchAll(new RegExp(`<script type="application/octet-stream" class="spdx-chunk" data-doc="${role}" data-group="([^"]*)"[^>]*>([^<]*)</script>`, 'g'))]
-    .map(([, group = '', data = '']) => ({ group, chunk: parseChunk(gunzipSync(Buffer.from(data, 'base64')).toString(), element) }));
-  const graph = assembleChunks(chunks, { version: Number(root[1]), count: Number(root[2]) });
-  return [...indentedPieces(withGraph(parseDocument(root[3] ?? ''), graph))].join('');
+  const read = await readParts(root, parts, element);
+  return indented(withGraph(parseDocument(read.root), read.elements));
 }
 
 let compressing = 0;

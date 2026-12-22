@@ -39,14 +39,14 @@ describe('--diff', () => {
     const { code, out, err } = await convert(['new.json', '--diff', 'old "1" <x>.json', '-o', '-']);
     assert.deepEqual([code, err], [0, '']);
     assert.equal(parseHTML(out).document.querySelector('#diff-base')?.getAttribute('data-name'), 'old "1" <x>.json');
-    assert.deepEqual(JSON.parse(embeddedJson(out, 'base')), JSON.parse(BEFORE));
-    assert.deepEqual(JSON.parse(embeddedJson(out)), JSON.parse(AFTER));
+    assert.deepEqual(JSON.parse(await embeddedJson(out, 'base')), JSON.parse(BEFORE));
+    assert.deepEqual(JSON.parse(await embeddedJson(out)), JSON.parse(AFTER));
   });
 
   it('reads the new document from standard input', async () => {
     const { code, out } = await convert(['--diff', 'old "1" <x>.json', '-o', '-'], [AFTER]);
     assert.equal(code, 0);
-    assert.deepEqual(JSON.parse(embeddedJson(out)), JSON.parse(AFTER));
+    assert.deepEqual(JSON.parse(await embeddedJson(out)), JSON.parse(AFTER));
   });
 
   it('names the old file in its errors and warnings', async () => {

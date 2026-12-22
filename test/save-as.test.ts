@@ -101,8 +101,8 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
 
 type Root = { '@graph': Record<string, unknown>[]; [key: string]: unknown };
 
-function embedded(html: string | null | undefined): Root {
-  return JSON.parse(embeddedJson(html ?? ''));
+async function embedded(html: string | null | undefined): Promise<Root> {
+  return JSON.parse(await embeddedJson(html ?? ''));
 }
 
 function downloads(owner: Document): { names: string[]; restore(): void } {
@@ -127,7 +127,7 @@ describe('saving an edited document', () => {
     for (const [key, value] of edits) edit(value, key);
     click('header button[data-role="save-as"]');
     await settle();
-    return { root: embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
+    return { root: await embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
   };
 
   it('compares a document whose indented JSON is longer than one string can be', () => {
@@ -145,7 +145,7 @@ describe('saving an edited document', () => {
     click('header button[data-role="save-as"]');
     await settle();
     dialog.close();
-    assert.equal(JSON.stringify(embedded(picks[0]?.written), null, 2), JSON.stringify(JSON.parse(SOURCE), null, 2));
+    assert.equal(JSON.stringify(await embedded(picks[0]?.written), null, 2), JSON.stringify(JSON.parse(SOURCE), null, 2));
     assert.equal(notice.hidden, true);
 
     edit('2.0');
@@ -153,7 +153,7 @@ describe('saving an edited document', () => {
     click('header button[data-role="save-as"]');
     await settle();
     dialog.close();
-    const graph = embedded(picks[1]?.written)['@graph'];
+    const graph = (await embedded(picks[1]?.written))['@graph'];
     const document = byId(graph, 'urn:doc.edited');
     assert.ok(document);
     assert.equal(byId(graph, 'urn:doc'), undefined);
@@ -198,7 +198,7 @@ describe('saving an edited document', () => {
     assert.equal(find('[data-role="save-notice"]').hidden, true);
     click('button[data-role="redo"]');
     assert.equal(await save(), changed);
-    assert.ok(embedded(picks.at(-1)?.written)['@graph'].some((obj) => obj['spdxId'] === 'urn:doc.edited'));
+    assert.ok((await embedded(picks.at(-1)?.written))['@graph'].some((obj) => obj['spdxId'] === 'urn:doc.edited'));
   });
 
   it('restates an edited document in Save JSON-LD and Save HTML too, and leaves an unedited one as it was read', async () => {
@@ -221,12 +221,12 @@ describe('saving an edited document', () => {
       URL.createObjectURL = create;
       seen.restore();
     }
-    return Promise.all(blobs.map((blob) => blob.text())).then(([plain, json, html]) => {
+    return Promise.all(blobs.map((blob) => blob.text())).then(async ([plain, json, html]) => {
       assert.equal(plain, `${JSON.stringify(JSON.parse(SOURCE), null, 2)}\n`);
       const saved = JSON.parse(json ?? '') as { '@graph': Record<string, unknown>[] };
       assert.ok(byId(saved['@graph'], 'urn:doc.edited'));
       assert.equal(saved['@graph'].length, 7);
-      assert.ok(byId(embedded(html)['@graph'], 'urn:doc.edited'));
+      assert.ok(byId((await embedded(html))['@graph'], 'urn:doc.edited'));
     });
   });
 
@@ -238,13 +238,13 @@ describe('saving an edited document', () => {
     await first.settle();
     const page = first.picks.at(-1)?.written ?? '';
     assert.match(page, /<html lang="ja">/);
-    const second = open('/work/report.edited.html', 'file:', (name) => name, undefined, JSON.stringify(embedded(page)));
+    const second = open('/work/report.edited.html', 'file:', (name) => name, undefined, JSON.stringify(await embedded(page)));
     assert.equal(second.find('[data-role="unsaved"]').hidden, true);
     assert.equal(byId(second.mounted.getDocument().root['@graph'] as Record<string, unknown>[], 'urn:p')?.['software_packageVersion'], '2.0');
     second.edit('3.0');
     second.click('header button[data-role="save-as"]');
     await second.settle();
-    const graph = embedded(second.picks.at(-1)?.written)['@graph'];
+    const graph = (await embedded(second.picks.at(-1)?.written))['@graph'];
     assert.ok(byId(graph, 'urn:doc.edited-2'));
     assert.equal(byId(graph, 'urn:doc.edited'), undefined);
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '3.0');
@@ -257,12 +257,12 @@ describe('saving an edited document', () => {
     click('[data-role="palette-type"][data-type="software_File"]');
     click('header button[data-role="save-as"]');
     await settle();
-    const graph = embedded(picks[0]?.written)['@graph'];
+    const graph = (await embedded(picks[0]?.written))['@graph'];
     const file = graph.find((obj) => obj['type'] === 'software_File');
     const info = byId(graph, String(file?.['creationInfo']));
     assert.equal(info?.['created'], '2027-01-02T03:04:05Z');
     assert.deepEqual(['urn:ann', 'urn:p'].map((id) => byId(graph, id)?.['creationInfo']), ['_:info', '_:info']);
-    const written = parseDocument(JSON.stringify(embedded(picks[0]?.written)));
+    const written = parseDocument(JSON.stringify(await embedded(picks[0]?.written)));
     assert.deepEqual([...validateDocument(written), ...checkModelConformance(written)], []);
     assert.match(find('[data-role="save-notice"]').textContent ?? '', /with new creation information, created now with spdx3tohtml\. The document has no SpdxDocument element, so its identifier does not change, and only the elements created in this page take the new creation information\./);
   });
@@ -302,7 +302,7 @@ describe('saving an edited document', () => {
     click('header button[data-role="save-as"]');
     await settle();
     dialog.close();
-    const graph = embedded(picks[0]?.written)['@graph'];
+    const graph = (await embedded(picks[0]?.written))['@graph'];
     const saved = byId(graph, String(file['spdxId']));
     assert.equal(saved?.['creationInfo'], byId(graph, 'urn:doc.edited')?.['creationInfo']);
     assert.notEqual(saved?.['creationInfo'], '_:info');
@@ -330,7 +330,7 @@ describe('saving an edited document', () => {
     click('[data-role="palette-type"][data-type="software_File"]');
     click('header button[data-role="save-as"]');
     await settle();
-    const unlisted = embedded(picks[0]?.written)['@graph'];
+    const unlisted = (await embedded(picks[0]?.written))['@graph'];
     assert.ok(unlisted.some((obj) => obj['type'] === 'software_File'));
     const holder = byId(unlisted, 'urn:doc.edited');
     assert.ok(holder);
@@ -477,7 +477,7 @@ describe('saving an edited document', () => {
     click('header button[data-role="save-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['report.html']);
-    assert.equal(JSON.stringify(embedded(picks[0]?.written)), JSON.stringify(JSON.parse(SOURCE)));
+    assert.equal(JSON.stringify(await embedded(picks[0]?.written)), JSON.stringify(JSON.parse(SOURCE)));
   });
 
   it('gives a document with no CreationInfo a new one with specVersion 3.0.1, and says nothing of hashes', async () => {
@@ -554,7 +554,7 @@ describe('Save as', () => {
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html']);
     assert.match(picks[0]?.written ?? '', /^<!doctype html>/i);
-    assert.match(embeddedJson(picks[0]?.written ?? ''), /"software_packageVersion": ?"1\.0"/);
+    assert.match(await embeddedJson(picks[0]?.written ?? ''), /"software_packageVersion": ?"1\.0"/);
     dialog.close();
     edit('2.0');
     click('header button[data-role="save-as"]');
@@ -563,7 +563,7 @@ describe('Save as', () => {
     click('header button[data-role="save-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html', 'My report.edited.html', 'My report.edited.html']);
-    assert.match(embeddedJson(picks[2]?.written ?? ''), /"software_packageVersion": ?"2\.0"/);
+    assert.match(await embeddedJson(picks[2]?.written ?? ''), /"software_packageVersion": ?"2\.0"/);
   });
 
   it('takes the next number from a file that is already an edited one, and the title where the location names no HTML file', async () => {

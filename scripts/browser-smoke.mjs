@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { gunzipSync } from 'node:zlib';
-import { assembleChunks, parseChunk } from '../src/parts/index.ts';
+import { pageParts, readParts } from '../src/parts/index.ts';
+import { DOCUMENTS } from '../src/html/documents.ts';
 
 let chromium;
 let axeSource;
@@ -83,14 +83,10 @@ function trackPending() {
   window.addEventListener('wheel', () => { window.smoke.wheels += 1; }, { capture: true, passive: true });
 }
 
-// The page removes its parts once it reads them, so the document comes from the file.
-function embeddedDocument() {
-  const html = readFileSync(target, 'utf8');
-  const root = /<script type="application\/json" id="spdx-root" data-version="(\d+)" data-count="(\d+)">([^<]*)<\/script>/.exec(html);
-  if (!root) throw new Error(`${target} has no #spdx-root`);
-  const chunks = [...html.matchAll(/<script type="application\/octet-stream" class="spdx-chunk" data-doc="main" data-group="([^"]*)"[^>]*>([^<]*)<\/script>/g)]
-    .map(([, group, data]) => ({ group, chunk: parseChunk(gunzipSync(Buffer.from(data, 'base64')).toString(), (value) => value) }));
-  return { ...JSON.parse(root[3]), '@graph': assembleChunks(chunks, { version: Number(root[1]), count: Number(root[2]) }) };
+async function documentInFile() {
+  const { root, parts } = pageParts(readFileSync(target, 'utf8'), DOCUMENTS.main.doc, DOCUMENTS.main.rootId);
+  const read = await readParts(root, parts, (value) => value);
+  return { ...JSON.parse(read.root), '@graph': read.elements };
 }
 
 async function settle(page) {
@@ -134,7 +130,7 @@ async function interactions(page, name) {
   await page.click('[data-role="bulk"]');
   await settle(page);
   const offered = await page.locator('[data-role="bulk-target"] option').count();
-  const total = (embeddedDocument())['@graph'].length;
+  const total = (await documentInFile())['@graph'].length;
   if (offered >= total) fail(`the box selected nothing: ${offered} targets offered for ${total} objects`);
   await page.click('[data-role="bulk-apply"]');
   await settle(page);
@@ -345,7 +341,7 @@ async function focusReturn(page, name) {
     await back(grid, `the paste dialog closes by ${close}`);
   }
 
-  const graph = (embeddedDocument())['@graph'];
+  const graph = (await documentInFile())['@graph'];
   const creator = graph.find((obj) => obj.type === 'CreationInfo')?.createdBy?.[0];
   const creatorName = graph.find((obj) => obj.spdxId === creator)?.name;
   const rowNamed = async (wanted) => {
@@ -1520,7 +1516,7 @@ async function tablePage(page, name, shotPrefix) {
   await toolbar(page, name, ['menu', 'page-table', 'page-graph', 'mode-view', 'mode-edit', 'undo', 'redo', 'save-json', 'save-html']);
   await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
 
-  const payload = JSON.stringify(embeddedDocument());
+  const payload = JSON.stringify(await documentInFile());
   const tableFacts = await page.evaluate((payload) => {
     const text = document.querySelector('.tabulator')?.textContent ?? '';
     return {
@@ -1641,7 +1637,7 @@ async function tablePage(page, name, shotPrefix) {
     chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
     counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
   }));
-  jump.total = (embeddedDocument())['@graph'].length;
+  jump.total = (await documentInFile())['@graph'].length;
   console.log(name, 'graph jump:', JSON.stringify(jump));
   if (jump.page !== 'graph') fail('the package name did not open the graph page');
   if (!jump.chip || !jump.chip.includes(picked ?? '\u0000')) fail(`the graph is not scoped to ${picked}: ${jump.chip}`);
@@ -1829,7 +1825,7 @@ async function jump(page, name, shotPrefix) {
     await page.click('[data-role="menu-validation"]');
     await settle(page);
   };
-  const graph = (embeddedDocument())['@graph'];
+  const graph = (await documentInFile())['@graph'];
   const nameless = (type) => graph.findIndex((item) => item.type === type && item.name === undefined);
   const targets = [
     { list: 'schema-issues', starts: `/@graph/${nameless('software_Package')} `, index: nameless('software_Package') },

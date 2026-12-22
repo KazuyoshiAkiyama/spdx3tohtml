@@ -47,7 +47,7 @@ describe('a conversion of each document of fixtures/ with --vex', () => {
       }
       assert.equal(result.code, 0, label);
       assert.match(result.err, /^(Warning: (vendor|distributor)\.openvex\.json: [^\n]+ matches no package\n)*$/, label);
-      assert.equal(embeddedJson(result.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
+      assert.equal(await embeddedJson(result.out) === indentedByJsonParse(readFileSync(path)), true, `${label}: the document differs from JSON.parse`);
     }
   });
 });

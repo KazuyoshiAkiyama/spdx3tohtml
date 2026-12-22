@@ -3,12 +3,12 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
-import { gunzipSync } from 'node:zlib';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/cli/stream.ts';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
 import { savedPage } from '../src/html/page.ts';
+import { attributesOf, gzipBase64, PART_SCRIPT } from '../src/parts/index.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
@@ -20,9 +20,9 @@ const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notice
 const RICH = fixture('rich-sample.spdx.json');
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
-const PART = /<script type="application\/octet-stream" class="spdx-chunk" data-doc="(\w+)" data-group="(\w+)" data-count="\d+" data-json="\d+" data-encoding="gzip\+base64">([^<]*)<\/script>/g;
-// The JSON of each part, which the command and the page compress with different levels.
-const partTexts = (html: string): string[] => [...html.matchAll(PART)].map(([, doc, group, data = '']) => `${doc} ${group} ${gunzipSync(Buffer.from(data, 'base64')).toString()}`);
+const partsOf = (html: string): { doc: string | undefined; group: string | undefined; data: string }[] =>
+  [...html.matchAll(PART_SCRIPT)].map(([, attributes = '', data = '']) => ({ doc: attributesOf(attributes)['data-doc'], group: attributesOf(attributes)['data-group'], data }));
+const decompressed = (html: string): Promise<string[]> => Promise.all(partsOf(html).map(async ({ doc, group, data }) => `${doc} ${group} ${await gzipBase64.unpack(data)}`));
 
 let cwd = '';
 before(() => {
@@ -100,21 +100,21 @@ async function opened(html: string, name: string): Promise<{ app: HTMLElement | 
 describe('the page', () => {
   it('holds the document in parts of gzip in base64, one group of each tab', async () => {
     const page = await convert(['rich.json']);
-    assert.deepEqual(new Set([...page.matchAll(PART)].map((match) => match[1])), new Set(['main']));
+    assert.deepEqual(new Set(partsOf(page).map((part) => part.doc)), new Set(['main']));
     assert.equal(page.includes('id="spdx-data"'), false);
-    assert.equal(embeddedJson(page), indented(parseDocument(RICH)));
+    assert.equal(await embeddedJson(page), indented(parseDocument(RICH)));
   });
 
   it('holds the JSON of the parts that the page writes for the same document', async () => {
     const page = await convert(['rich.json']);
     const saved = (await savedPage({ title: 'rich', css: '', js: '', notices: '' }, parseDocument(RICH))).join('');
-    assert.deepEqual(partTexts(page), partTexts(saved));
+    assert.deepEqual(await decompressed(page), await decompressed(saved));
   });
 
   it('holds the older document of --diff in parts too', async () => {
     const page = await convert(['new.json', '--diff', 'old.json']);
-    assert.deepEqual(new Set([...page.matchAll(PART)].map((match) => match[1])), new Set(['main', 'base']));
-    assert.deepEqual([embeddedJson(page), embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
+    assert.deepEqual(new Set(partsOf(page).map((part) => part.doc)), new Set(['main', 'base']));
+    assert.deepEqual([await embeddedJson(page), await embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
   });
 
   it('says that it is loading, then which part it reads, until the document is read, in the language of the page', async () => {
@@ -135,7 +135,7 @@ describe('the page', () => {
 
   it('reads parts of each tab, removes them, and Save JSON-LD and Save HTML write the document in input order', async () => {
     const html = await written(RICH, { chunkCharacters: 4000 });
-    const groups = [...html.matchAll(PART)].map((match) => match[2]);
+    const groups = partsOf(html).map((part) => part.group);
     assert.ok(groups.length > 10 && new Set(groups).size >= 5, groups.join(' '));
     const { app } = await opened(html, 'order');
     assert.ok(app?.querySelector('header'), app?.textContent ?? '');
@@ -147,29 +147,18 @@ describe('the page', () => {
     }, 2);
     assert.equal(json, indented(parseDocument(RICH)));
     assert.match(saved ?? '', /<p role="status">/);
-    assert.equal(embeddedJson(saved ?? ''), json);
+    assert.equal(await embeddedJson(saved ?? ''), json);
   });
 
   it('says that it cannot read a document that lost a part, as a page saved from the browser after it read its parts', async () => {
     const html = await written(RICH, { chunkCharacters: 4000 });
     const { app } = await opened(html.replace(/<script type="application\/octet-stream" class="spdx-chunk"[^>]*>[^<]*<\/script>\n/, ''), 'lost');
-    assert.equal(app?.textContent, 'Cannot read the input: The embedded document is incomplete or damaged');
+    assert.equal(app?.textContent, 'Cannot read the input: The parts of the document are incomplete or damaged');
   });
 
   it('says that it cannot read parts of another version', async () => {
     const { app } = await opened((await written(RICH)).replace('data-version="1"', 'data-version="2"'), 'version');
-    assert.equal(app?.textContent, 'Cannot read the input: The embedded document has parts of version 2, and this page reads version 1');
-  });
-
-  it('says that a browser without DecompressionStream cannot open it', async () => {
-    const removed = Object.getOwnPropertyDescriptor(globalThis, 'DecompressionStream');
-    delete (globalThis as { DecompressionStream?: unknown }).DecompressionStream;
-    try {
-      const { app } = await opened(await convert(['rich.json']), 'old-browser');
-      assert.equal(app?.textContent, 'Cannot read the input: This browser cannot decompress the embedded data. Open the page in a newer browser');
-    } finally {
-      if (removed) Object.defineProperty(globalThis, 'DecompressionStream', removed);
-    }
+    assert.equal(app?.textContent, 'Cannot read the input: The document has parts of version 2, and this reader reads version 1');
   });
 
   it('says that a part is damaged or has an encoding that it cannot read', async () => {
@@ -181,9 +170,9 @@ describe('the page', () => {
       shown.push((await opened(replaced(encoding, data), name)).app?.textContent ?? '');
     }
     assert.deepEqual(shown, [
-      'Cannot read the input: The embedded data is not valid gzip+base64',
-      'Cannot read the input: The embedded data is not valid gzip+base64',
-      'Cannot read the input: The embedded data has an unknown encoding: br',
+      'Cannot read the input: A part is not valid gzip+base64',
+      'Cannot read the input: A part is not valid gzip+base64',
+      'Cannot read the input: A part has an unknown encoding: br',
     ]);
   });
 
@@ -271,13 +260,13 @@ describe('Save HTML', () => {
       page.click('save-html');
     }, 2);
     assert.equal(json, indented(parseDocument(RICH)));
-    assert.equal(embeddedJson(html ?? ''), json);
+    assert.equal(await embeddedJson(html ?? ''), json);
   });
 
   it('writes the page of Save as', async () => {
     const page = open();
     page.click('save-as');
     await until(() => page.picks.length > 0);
-    assert.equal(embeddedJson(page.picks[0] ?? ''), indented(parseDocument(RICH)));
+    assert.equal(await embeddedJson(page.picks[0] ?? ''), indented(parseDocument(RICH)));
   });
 });

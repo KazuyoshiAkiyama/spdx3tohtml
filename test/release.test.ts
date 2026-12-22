@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { after, describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
+import { gzipBase64, partScript, rootScript, writeParts, type Codec } from '../src/parts/index.ts';
+import { gzipBase64Level9 } from '../src/parts/node.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
 import type { Ceiling } from '../scripts/check-ceilings.mjs';
 import { tempDir } from './support/temp.ts';
@@ -148,13 +149,16 @@ describe('scripts/compare-pages.mjs', () => {
     assert.match(stdout, /^the pages differ at offset \d+ .*\n {2}a: .*x<script/);
   });
 
-  it('compares the embedded documents decoded, whether a page holds them as JSON or as gzip in base64', () => {
-    const json = '{"name":"a</script>\u2028&","path":"\\\\u003c"}';
-    const plain = (id: string, text: string): string => `<script type="application/ld+json" id="${id}">${text.replace('<', '\\u003c').replace('>', '\\u003e').replace('\u2028', '\\u2028').replace('&', '\\u0026')}</script>`;
-    const packed = (id: string, text: string): string => `<script type="application/octet-stream" id="${id}" data-encoding="gzip+base64">${gzipSync(text).toString('base64')}</script>`;
-    assert.equal(compare(page('', '', plain('spdx-data', json)), page('', '', packed('spdx-data', json))).status, 0);
-    assert.equal(compare(page('', '', packed('diff-base" data-name="old.json', json)), page('', '', plain('diff-base" data-name="old.json', json))).status, 0);
-    const differ = compare(page('', '', plain('spdx-data', json)), page('', '', packed('spdx-data', '{"name":"b"}')));
+  it('compares the documents as the elements of their parts, whichever compressor wrote them', async () => {
+    const holding = async (elements: object[], codec: Codec): Promise<string> => {
+      let scripts = '';
+      const count = await writeParts(elements, () => 'all', codec, (part) => { scripts += partScript('main', part); });
+      return `${scripts}${rootScript('spdx-root', '{"@graph":[]}', count)}`;
+    };
+    const one = { name: 'a</script>\u2028&' };
+    const two = { name: 'b' };
+    assert.equal(compare(page('', '', await holding([one, two], gzipBase64)), page('', '', await holding([one, two], gzipBase64Level9))).status, 0);
+    const differ = compare(page('', '', await holding([one, two], gzipBase64)), page('', '', await holding([two, one], gzipBase64)));
     assert.equal(differ.status, 1);
     assert.match(differ.stdout, /differ/);
   });

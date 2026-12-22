@@ -113,7 +113,7 @@ describe('run', () => {
     }, assets), 0);
     const html = await readFile(join(cwd, 'pkg.html'), 'utf8');
     assert.equal(html.includes('"</script>"'), false);
-    const embedded = JSON.parse(embeddedJson(html)) as { '@graph': { name: string }[] };
+    const embedded = JSON.parse(await embeddedJson(html)) as { '@graph': { name: string }[] };
     assert.equal(embedded['@graph'][0]?.name, '</script>');
     assert.match(html, /<html lang="en">/);
     assert.match(html, /<title>Pkg &lt;1&gt;<\/title>/);
@@ -172,7 +172,7 @@ describe('run', () => {
       assert.equal(ok.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY);
       const body = await ok.text();
       assert.equal(body, await readFile(join(cwd, 'doc.html'), 'utf8'));
-      assert.match(embeddedJson(body), /urn:p/);
+      assert.match(await embeddedJson(body), /urn:p/);
       const missing = await fetch(new URL('/missing', url));
       assert.equal(missing.status, 404);
       const index = await fetch(new URL('/index.html', url));
@@ -197,7 +197,7 @@ describe('run', () => {
     const io = streams();
     const code = await run([input, '--serve', '-p', '0'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: false }, assets);
     assert.deepEqual([code, io.out(), io.err()], [3, '', 'Serving failed\n']);
-    assert.match(embeddedJson(await real(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
+    assert.match(await embeddedJson(await real(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
   });
 });
 
@@ -228,7 +228,7 @@ describe('language', () => {
       cwd,
       stdinIsTTY: false,
     }, assets), 0);
-    assert.equal(embeddedJson(html), embeddedJson(english.out()));
+    assert.equal(await embeddedJson(html), await embeddedJson(english.out()));
 
     const invalid = streams();
     assert.equal(await run(['--lang', 'fr'], {
@@ -280,7 +280,7 @@ describe('run exit codes', () => {
     await writeFile(join(cwd, 'doc.jsonld'), graphText);
     const result = await invoke(['doc.jsonld'], cwd);
     assert.equal(result.code, 0);
-    assert.match(embeddedJson(await readFile(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
+    assert.match(await embeddedJson(await readFile(join(cwd, 'doc.html'), 'utf8')), /urn:p/);
     await assert.rejects(stat(join(cwd, 'doc.jsonld.html')));
   });
 
@@ -531,7 +531,7 @@ describe('run warnings', () => {
     const bytes = Buffer.concat([Buffer.from('{"@graph":[{"name":"'), Buffer.from([0xc3, 0x28]), Buffer.from('"}]}')]);
     const result = await convert(bytes);
     assert.equal(result.code, 0);
-    assert.match(embeddedJson(result.out), /\uFFFD\(/);
+    assert.match(await embeddedJson(result.out), /\uFFFD\(/);
     assert.match(result.err, /^Warning: the input held invalid UTF-8/);
     assert.equal(result.err.trimEnd().split('\n').length, 1);
   });
@@ -543,7 +543,7 @@ describe('run warnings', () => {
     const code = await run(['bad.json'], { stdin: [], stdout: io.stdout, stderr: io.stderr, cwd, stdinIsTTY: true }, assets);
     assert.equal(code, 0);
     assert.match(io.err(), /invalid UTF-8/);
-    assert.match(embeddedJson(await readFile(join(cwd, 'bad.json'.replace('.json', '.html')), 'utf8')), /\uFFFD/);
+    assert.match(await embeddedJson(await readFile(join(cwd, 'bad.json'.replace('.json', '.html')), 'utf8')), /\uFFFD/);
 
     const clean = await convert(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"@graph":[]}')]));
     assert.equal(clean.code, 0);
@@ -620,7 +620,7 @@ describe('built cli', () => {
     assert.equal(result.status, 0, result.stderr);
     const html = await readFile(output, 'utf8');
     assert.equal(/\s(?:src|href)\s*=\s*["']https?:/i.test(html), false);
-    const embedded = JSON.parse(embeddedJson(html)) as { '@graph': unknown[]; '@context': string };
+    const embedded = JSON.parse(await embeddedJson(html)) as { '@graph': unknown[]; '@context': string };
     const original = JSON.parse(await readFile(repoPath('fixtures', 'agl-base-files.spdx.json'), 'utf8')) as {
       '@graph': unknown[];
       '@context': string;

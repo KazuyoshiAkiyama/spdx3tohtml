@@ -176,7 +176,7 @@ describe('the details of a license', () => {
     assert.equal(await save('save-json'), `${JSON.stringify(JSON.parse(doc), null, 2)}\n`);
     const html = await save('save-html');
     assert.match(html, /<script type="application\/json" id="license-texts">/);
-    const data = embeddedJson(html);
+    const data = await embeddedJson(html);
     assert.equal(data.includes('Permission is hereby granted'), false);
   });
 });

@@ -5,17 +5,15 @@ import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
 import { stringLimit } from '../model/document.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
 import { NESTING_LIMIT, rootKeyProblem, TOO_DEEP } from './whole-text.ts';
-import { chunkScript, renderPageAround, rootScript, type PageInput } from '../html/page.ts';
-import { chunkWriter } from '../parts/index.ts';
-import { gridTabFor } from '../model/tables.ts';
+import { documentPart, documentRoot, partGroup, renderPageAround, type PageInput } from '../html/page.ts';
+import { partWriter } from '../parts/index.ts';
+import { gzipBase64Level9 } from '../parts/node.ts';
 
 export class StreamError extends Error {}
 
@@ -275,10 +273,6 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
 const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
   new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
-const gzipText = promisify(gzip);
-
-export const gzipPart = async (text: string): Promise<string> => (await gzipText(text, { level: 9 })).toString('base64');
-
 export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; chunkCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
@@ -292,7 +286,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
     // A read stream with no 'error' listener throws; the first next() starts the loop of decodeChunks, which adds one, before any await.
     let next = await items.next();
     await put(sink, head);
-    const writer = chunkWriter(gridTabFor, gzipPart, (chunk) => put(sink, chunkScript('main', chunk)), input.chunkCharacters);
+    const writer = partWriter(partGroup, gzipBase64Level9, (part) => put(sink, documentPart('main', part)), input.chunkCharacters);
     for (; !next.done; next = await items.next()) {
       const item = next.value;
       if (item.kind === 'entry') root[item.key] = item.value;
@@ -312,7 +306,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
     const texts = collector?.texts() ?? null;
     const [again, after] = texts === null ? [head, tail] : renderPageAround({ ...page, licenseTexts: JSON.stringify(texts) });
     if (again !== head) throw new Error('The page before the document changed with the license texts');
-    sink.end(`${fromInput(() => rootScript('main', root, count))}${after}`);
+    sink.end(`${fromInput(() => documentRoot('main', root, count))}${after}`);
     await finished(sink);
   } finally {
     await reader.close();

@@ -32,13 +32,13 @@ export function describeDocuments(samples: readonly Sample[]): void {
       const run = spawnSync(process.execPath, [CLI, repoPath(sample.file), '--lang', 'en', '-o', out], { encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS });
       return { code: run.status, stderr: run.stderr, out };
     };
-    const embedded = (sample: Sample, index: number): string => {
+    const embedded = async (sample: Sample, index: number): Promise<string> => {
       let text = generated.get(sample.file);
       if (text === undefined) {
         const run = generate(sample, index);
         assert.equal(run.code, 0, run.stderr);
         assert.doesNotMatch(run.stderr, /cannot be carried exactly|invalid UTF-8/);
-        text = embeddedJson(readFileSync(run.out, 'utf8'));
+        text = await embeddedJson(readFileSync(run.out, 'utf8'));
         generated.set(sample.file, text);
       }
       return text;
@@ -87,7 +87,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
     samples.forEach((sample, index) => {
       const expected = sample.expect;
       describe(sample.file, () => {
-        it('ends as the manifest says', (t) => {
+        it('ends as the manifest says', async (t) => {
           if (!presentOrSkip(sample, t)) return;
           if (expected.exit === 2) {
             const run = generate(sample, index);
@@ -96,23 +96,23 @@ export function describeDocuments(samples: readonly Sample[]): void {
             assert.equal(existsSync(run.out), false);
             return;
           }
-          const doc = parseDocument(embedded(sample, index));
+          const doc = parseDocument(await embedded(sample, index));
           assert.equal(validateDocument(doc).length, expected.schema, 'schema issues');
           assert.equal(checkModelConformance(doc).length, expected.model, 'model issues');
         });
 
         if (expected.exit !== 0) return;
 
-        it('gives the issues of the whole when it is validated in parts', (t) => {
+        it('gives the issues of the whole when it is validated in parts', async (t) => {
           if (!presentOrSkip(sample, t)) return;
-          const text = embedded(sample, index);
+          const text = await embedded(sample, index);
           const whole = validateDocument(parseDocument(text));
           for (const chunk of [1, 2, 64]) assert.deepEqual(drain(validating(parseDocument(text), chunk)), whole, `in parts of ${chunk}`);
         });
 
-        it('comes up in the table and in the graph without a console error or warning', (t) => {
+        it('comes up in the table and in the graph without a console error or warning', async (t) => {
           if (!presentOrSkip(sample, t)) return;
-          const text = embedded(sample, index);
+          const text = await embedded(sample, index);
           const seen: unknown[][] = [];
           const { error, warn } = console;
           console.error = (...args: unknown[]) => { seen.push(args); };
@@ -140,7 +140,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
         it('is saved as JSON-LD with the same meaning, again after it is read again', async (t) => {
           if (!presentOrSkip(sample, t)) return;
           const read = sampleText(sample);
-          const first = await saveJson(embedded(sample, index));
+          const first = await saveJson(await embedded(sample, index));
           assertSameMeaning(first, read);
           assertSameMeaning(await saveJson(first), read);
         });

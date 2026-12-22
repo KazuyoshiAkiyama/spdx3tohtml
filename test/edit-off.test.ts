@@ -129,7 +129,7 @@ function choose(page: Opened, name: string): void {
   page.row(name).dispatchEvent(new page.view.Event('click', { bubbles: true }));
 }
 
-function embedded(html: string | undefined): string {
+function embedded(html: string | undefined): Promise<string> {
   return embeddedJson(html ?? '');
 }
 
@@ -256,7 +256,7 @@ describe('a view-only page', () => {
     page.click('header button[data-role="save-as"]');
     await page.settle();
     assert.equal(page.picks.length, 1);
-    assert.equal(JSON.stringify(JSON.parse(embedded(page.picks[0]))), JSON.stringify(JSON.parse(SOURCE)));
+    assert.equal(JSON.stringify(JSON.parse(await embedded(page.picks[0]))), JSON.stringify(JSON.parse(SOURCE)));
     assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off"><p role="status">/);
   });
 

@@ -71,7 +71,7 @@ describe('a conversion of edge inputs', () => {
     it(`${name}: the page holds the JSON.parse form of the input, from a file and from one-byte chunks`, async () => {
       const file = await page(bytes, 'file');
       assert.equal(file.code, 0);
-      assert.equal(embeddedJson(file.out) === indentedByJsonParse(bytes), true);
+      assert.equal(await embeddedJson(file.out) === indentedByJsonParse(bytes), true);
       if (bytes.length > 100_000) return;
       const chunks = await page(bytes, 'one-byte chunks');
       assert.deepEqual([chunks.code, chunks.err, chunks.out === file.out], [0, file.err, true]);

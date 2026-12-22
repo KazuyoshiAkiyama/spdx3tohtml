@@ -19,7 +19,7 @@
   },
   "sources": [
     { "match": "fixtures/corpus/**", "categories": ["corpus", "stream"] },
-    { "match": "{package.json,package-lock.json,tsconfig.json,vite.config.ts,scripts/build.mjs,test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,catalog}.ts}", "categories": ["all"] },
+    { "match": "{package.json,package-lock.json,tsconfig.json,vite.config.ts,scripts/build.mjs,test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,catalog}.ts}", "categories": ["all"] },
     { "match": "src/model/validate*", "categories": ["validate", "model", "page"] },
     { "match": "src/model/{edit,integrity}.ts", "categories": ["edit", "model", "page"] },
     { "match": "src/model/{cell-edit,stamp,fragment,relationship-rules,suggest}.ts", "categories": ["edit", "page"] },
@@ -132,7 +132,8 @@
     "test/notices.test.ts": { "categories": ["release", "page", "cli"] },
     "test/openvex.test.ts": { "categories": ["vex"] },
     "test/packed-page.test.ts": { "categories": ["page", "cli"] },
-    "test/parts-boundary.test.ts": { "categories": ["release"], "reads": ["src/**", "scripts/**"] },
+    "test/parts-boundary.test.ts": { "categories": ["release"], "reads": ["src/**", "scripts/**", "test/parts.test.ts"] },
+    "test/parts.test.ts": { "categories": ["page", "cli"] },
     "test/property-column.test.ts": { "categories": ["table", "page"] },
     "test/release.test.ts": { "categories": ["release"], "reads": ["src/html/escape.ts"] },
     "test/reproducibility.test.ts": { "categories": ["cli", "release", "page"] },

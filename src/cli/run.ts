@@ -6,9 +6,9 @@ import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
 import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, graphOf, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
-import type { PageInput } from '../html/page.ts';
-import { writeChunks, type PackedChunk } from '../parts/index.ts';
-import { gridTabFor } from '../model/tables.ts';
+import { partGroup, type PageInput } from '../html/page.ts';
+import { writeParts, type PackedPart } from '../parts/index.ts';
+import { gzipBase64Level9 } from '../parts/node.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
@@ -20,7 +20,7 @@ import { rootKeyProblem, scanWholeText, TOO_DEEP } from './whole-text.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { gzipPart, openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts } from './stream.ts';
+import { openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts } from './stream.ts';
 
 const VERSION = packageJson.version;
 
@@ -123,8 +123,8 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     const prefix = `${oneLine(basename(parsed.diff))}: `;
     const base = await readDocument(io, parsed.diff, '--diff', 'the page', prefix);
     if (typeof base === 'number') return base;
-    const chunks: PackedChunk[] = [];
-    const count = await writeChunks(graphOf(base), gridTabFor, gzipPart, (chunk) => chunks.push(chunk));
+    const chunks: PackedPart[] = [];
+    const count = await writeParts(graphOf(base), partGroup, gzipBase64Level9, (chunk) => chunks.push(chunk));
     diff = { name: basename(parsed.diff), document: { chunks, root: base.root, count } };
   }
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
