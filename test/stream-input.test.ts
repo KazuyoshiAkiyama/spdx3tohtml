@@ -89,6 +89,7 @@ const NOT_JSON = 'The input is not JSON\n';
 const NOT_OBJECT_ROOT = 'The root must be an object\n';
 const NOT_ARRAY = '@graph must be an array\n';
 const NOT_OBJECTS = 'Each element of @graph must be an object\n';
+const TOO_DEEP = 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n';
 const ERRORS: Record<string, [string, string]> = {
   'an empty input': ['', NOT_JSON],
   'white space only': [' \n', NOT_JSON],
@@ -122,8 +123,8 @@ const ERRORS: Record<string, [string, string]> = {
   'a syntax error after a non-array @graph': ['{"@graph":5,"x":[}', NOT_JSON],
   'a syntax error in an element after a non-object element': ['{"@graph":[1,{"a":}]}', NOT_JSON],
   'a syntax error after a repeated root key': ['{"a":1,"a":2,"@graph":[],"x":}', NOT_JSON],
-  'a value too deep for JavaScript in a repeated root key after @graph': [`{"a":1,"@graph":[],"a":${'['.repeat(20000)}${']'.repeat(20000)}}`, NOT_JSON],
-  'a value too deep for JavaScript in a whole-number root key after @graph': [`{"@graph":[],"5":${'['.repeat(20000)}${']'.repeat(20000)}}`, NOT_JSON],
+  'a value too deep for JavaScript in a repeated root key after @graph': [`{"a":1,"@graph":[],"a":${'['.repeat(20000)}${']'.repeat(20000)}}`, TOO_DEEP],
+  'a value too deep for JavaScript in a whole-number root key after @graph': [`{"@graph":[],"5":${'['.repeat(20000)}${']'.repeat(20000)}}`, TOO_DEEP],
 };
 
 describe('an input that is wrong', () => {
@@ -186,6 +187,37 @@ describe('the strict root: a repeated root key and a root key that JavaScript wo
       assert.deepEqual([result.code, result.out, result.err], [2, '', err], argv.join(' '));
     }
     assert.equal(readdirSync(cwd).includes('never-served.html'), false);
+  });
+});
+
+describe('a value nested deeper than a page opens', () => {
+  const ROOT_GRAPH_AND_ELEMENT = 3;
+  const ROOT = 1;
+  const inElement = (levels: number): Buffer => bytesOf(DOC(`[{"x":${'['.repeat(levels - ROOT_GRAPH_AND_ELEMENT)}1${']'.repeat(levels - ROOT_GRAPH_AND_ELEMENT)}}]`));
+  const inRootValue = (levels: number): Buffer => bytesOf(DOC('[]', '', `,"x":${'['.repeat(levels - ROOT)}1${']'.repeat(levels - ROOT)}`));
+
+  it('reads 2000 levels and refuses 2001 with exit code 2 in the conversion, rehash, and --diff', async () => {
+    const good = write(Buffer.from(fixture('diff/before.spdx.json')));
+    for (const nested of [inElement, inRootValue]) {
+      const most = write(nested(2000));
+      const deep = write(nested(2001));
+      for (const [argv, code, err] of [
+        [[most, '-o', '-'], 0, ''],
+        [['rehash', most], 0, 'Recomputed 0 package verification codes, 0 changed, 0 skipped\n'],
+        [[good, '--diff', most, '-o', '-'], 0, ''],
+        [[deep, '-o', '-'], 2, TOO_DEEP],
+        [['rehash', deep], 2, TOO_DEEP],
+        [[good, '--diff', deep, '-o', '-'], 2, `${deep.split('/').at(-1)}: ${TOO_DEEP}`],
+      ] as const) {
+        const result = await convert([...argv]);
+        assert.deepEqual([result.code, result.err], [code, err], `${nested.name} ${argv.join(' ')}`);
+      }
+    }
+  });
+
+  it('does not count brackets inside a string, after an escaped quote or backslash', async () => {
+    const text = write(bytesOf(DOC(`[{"x":"\\\\","y":"\\"${'['.repeat(3000)}"}]`)));
+    for (const argv of [[text, '-o', '-'], ['rehash', text]]) assert.equal((await convert(argv)).code, 0, argv.join(' '));
   });
 });
 
@@ -436,11 +468,11 @@ describe('--vex: one warning for each product that matches no package, in statem
     for (const { name, vex, document, err } of cases) assert.equal(await agree(vex, document), err, name);
   });
 
-  it('refuses a value too deep for JavaScript in an identifier of a package as not JSON', async () => {
+  it('refuses a value too deep for JavaScript in an identifier of a package', async () => {
     const vex = vexOf(['CVE-2026-0001', 'pkg:npm/missing@1']);
     const bytes = bytesOf(`{"@graph":[{"type":"software_Package","externalIdentifier":[{"identifier":${'['.repeat(20000)}${']'.repeat(20000)}}]}]}`);
     const result = await page(bytes, 'file', ['--vex', vex]);
-    assert.deepEqual([result.code, result.err], [2, 'The input is not JSON\n']);
+    assert.deepEqual([result.code, result.err], [2, TOO_DEEP]);
   });
 
   it('matches a product to a package by the purl key, case and qualifiers included, whatever comes between', async () => {
