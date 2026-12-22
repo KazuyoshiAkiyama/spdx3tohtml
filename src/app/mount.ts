@@ -98,6 +98,7 @@ interface PageState {
   stamped: Omit<Stamp, 'document'> | null;
   unsaved: boolean;
   savedUnvalidated: boolean;
+  htmlUnsavable: boolean;
   graphFailed: boolean;
 }
 
@@ -201,6 +202,7 @@ export function mount(options: MountOptions): Mounted {
     stamped: null,
     unsaved: false,
     savedUnvalidated: false,
+    htmlUnsavable: false,
     graphFailed: false,
   };
   let screen = startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
@@ -799,7 +801,15 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
+  function htmlUnsavable(): boolean {
+    if (typeof CompressionStream !== 'undefined') return false;
+    state.htmlUnsavable = true;
+    render();
+    return true;
+  }
+
   async function saveAs(): Promise<void> {
+    if (htmlUnsavable()) return;
     const owner = options.root.ownerDocument;
     const held = state.doc;
     const { saved: edited, stamp } = written();
@@ -1236,6 +1246,7 @@ export function mount(options: MountOptions): Mounted {
       if (stamped.verified) parts.push(text(state.lang, 'savedVerification'));
     }
     if (state.savedUnvalidated && validation?.kind !== 'done') parts.push(text(state.lang, 'savedUnvalidated'));
+    if (state.htmlUnsavable) parts.push(text(state.lang, 'oldBrowser'));
     return parts.join(' ');
   }
 
@@ -1975,6 +1986,7 @@ export function mount(options: MountOptions): Mounted {
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
+      if (htmlUnsavable()) return;
       const held = state.doc;
       const { saved, stamp } = written();
       const name = `${fileStem(options.parts.title)}.html`;
@@ -2046,6 +2058,7 @@ export function mount(options: MountOptions): Mounted {
     dismissSaveNotice() {
       state.stamped = null;
       state.savedUnvalidated = false;
+      state.htmlUnsavable = false;
       render();
     },
   };

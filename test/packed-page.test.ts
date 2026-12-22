@@ -93,7 +93,7 @@ async function opened(html: string, name: string): Promise<{ app: HTMLElement | 
   Object.assign(globalThis, { WebGL2RenderingContext: {} });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
-  await until(() => Boolean(app?.querySelector('header')) || Boolean(app?.textContent?.startsWith('Cannot')));
+  await until(() => Boolean(app?.querySelector('header')) || !app?.querySelector('[role="status"]'));
   document.documentElement.lang = '';
   return { app, shown, status };
 }
@@ -187,6 +187,17 @@ describe('the page', () => {
     }
   });
 
+  it('says that it needs a newer browser in a browser without DecompressionStream', async () => {
+    const Decompression = globalThis.DecompressionStream;
+    Reflect.deleteProperty(globalThis, 'DecompressionStream');
+    try {
+      const { app } = await opened(await written(RICH), 'old-browser');
+      assert.equal(app?.textContent, 'This browser cannot open or save this page. Open it in a newer browser');
+    } finally {
+      globalThis.DecompressionStream = Decompression;
+    }
+  });
+
   it('has no option for its format', async () => {
     const { code, out } = await command(['rich.json', '--chunked']);
     assert.deepEqual([code, out], [1, '']);
@@ -262,6 +273,24 @@ describe('Save HTML', () => {
     }, 2);
     assert.equal(json, indented(parseDocument(RICH)));
     assert.equal(await embeddedJson(html ?? ''), json);
+  });
+
+  it('says that it needs a newer browser, and writes nothing, in a browser without CompressionStream', async () => {
+    const page = open();
+    const Compression = globalThis.CompressionStream;
+    Reflect.deleteProperty(globalThis, 'CompressionStream');
+    let written: string[];
+    try {
+      written = await downloads(() => {
+        page.click('save-html');
+        page.click('save-as');
+      }, 0);
+    } finally {
+      globalThis.CompressionStream = Compression;
+    }
+    await until(() => page.root.querySelector('[data-role="save-notice-text"]')?.textContent !== '');
+    assert.deepEqual([written, page.picks], [[], []]);
+    assert.equal(page.root.querySelector('[data-role="save-notice-text"]')?.textContent, 'This browser cannot open or save this page. Open it in a newer browser');
   });
 
   it('writes the page of Save as', async () => {
