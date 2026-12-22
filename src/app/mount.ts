@@ -31,6 +31,7 @@ import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
+import { blobInBatches, download } from './download.ts';
 import { NO_NODE_ACTIONS, jumpControl, nodeActionsKey, nodeControls, relativesFor, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
@@ -58,7 +59,6 @@ const PROTECTED = new Set(['type', 'spdxId', '@id']);
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
 const SEARCH_DELAY = 200;
 const DEPTH_SETTLE_DELAY = 200;
-const REVOKE_DELAY = 1000;
 const HISTORY_LIMIT = 100;
 const TEXT_COLUMNS = 16;
 const TEXT_ROWS_LIMIT = 8;
@@ -789,7 +789,7 @@ export function mount(options: MountOptions): Mounted {
       ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
       ...(options.parts.licenseTexts === undefined ? {} : { licenseTexts: options.parts.licenseTexts }),
     }, saved);
-    return page.then((parts) => new Blob(parts, { type: 'text/html' }));
+    return page.then((parts) => blobInBatches(parts, 'text/html'));
   }
 
   function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
@@ -3347,33 +3347,6 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
     option.value = type;
     list.append(option);
   }
-}
-
-// Chromium holds the bytes of a Blob outside the JS heap, so the pieces go into it in batches.
-function blobInBatches(pieces: Iterable<string>, type: string): Blob {
-  let blob = new Blob([], { type });
-  let batch: string[] = [];
-  let size = 0;
-  for (const piece of pieces) {
-    batch.push(piece);
-    size += piece.length;
-    if (size < 16_000_000) continue;
-    blob = new Blob([blob, ...batch], { type });
-    batch = [];
-    size = 0;
-  }
-  return new Blob([blob, ...batch], { type });
-}
-
-function download(owner: Document, filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = el(owner, 'a');
-  anchor.href = url;
-  anchor.download = filename;
-  owner.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY);
 }
 
 function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefined {
