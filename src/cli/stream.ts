@@ -292,17 +292,17 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
       else {
         collector?.add(item.value);
         fromInput(() => unmatched.add(item.value));
-        await writing('', writer.add(item.value));
+        await writing('An element of @graph', writer.add(item.value));
       }
     }
-    await writing('', writer.end(root));
+    await writing('The root without @graph', writer.end(root));
     if (next.value !== null) throw new StreamError(next.value);
     if (input.diff !== undefined) {
       const { name, document } = input.diff;
       const prefix = `${oneLine(name)}: `;
       const base = spdxWriter('base', gzipBase64PackLevel9, write);
-      for (const element of graphOf(document)) await writing(prefix, base.add(element));
-      await writing(prefix, base.end(document.root, name));
+      for (const element of graphOf(document)) await writing(`${prefix}An element of @graph`, base.add(element));
+      await writing(`${prefix}The root without @graph`, base.end(document.root, name));
     }
     const texts = collector?.texts() ?? null;
     sink.end(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
@@ -313,8 +313,8 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   return { facts, unmatched: unmatched.products() };
 }
 
-const writing = (prefix: string, work: Promise<unknown>): Promise<unknown> => work.catch((error: unknown) => {
-  throw error instanceof RangeError ? new StreamError(`${prefix}An element of @graph is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
+const writing = (what: string, work: Promise<unknown>): Promise<unknown> => work.catch((error: unknown) => {
+  throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
 });
 
 export interface Output {
