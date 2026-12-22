@@ -1971,7 +1971,7 @@ export function mount(options: MountOptions): Mounted {
     },
     saveJson() {
       const { saved, stamp } = written();
-      download(doc, `${fileStem(options.parts.title)}.json`, new Blob([...indentedPieces(saved)], { type: 'application/ld+json' }));
+      download(doc, `${fileStem(options.parts.title)}.json`, blobOf(indentedPieces(saved), 'application/ld+json'));
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
@@ -3347,6 +3347,22 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
     option.value = type;
     list.append(option);
   }
+}
+
+// A Blob takes the pieces in batches, so that the heap never holds the whole text.
+function blobOf(pieces: Iterable<string>, type: string): Blob {
+  let blob = new Blob([], { type });
+  let batch: string[] = [];
+  let size = 0;
+  for (const piece of pieces) {
+    batch.push(piece);
+    size += piece.length;
+    if (size < 16_000_000) continue;
+    blob = new Blob([blob, ...batch], { type });
+    batch = [];
+    size = 0;
+  }
+  return new Blob([blob, ...batch], { type });
 }
 
 function download(owner: Document, filename: string, blob: Blob): void {
