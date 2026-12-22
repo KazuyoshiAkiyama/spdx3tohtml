@@ -24,7 +24,6 @@ const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
-// The peak JS heap per character of compact JSON measured 2.2 to 2.7 on AGL in Chromium 160.
 const HEAP_PER_JSON_CHARACTER = 3;
 
 const scriptsOf = (role: DocumentRole): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(partSelector(DOCUMENTS[role].doc))];
