@@ -178,7 +178,7 @@ node scripts/speed-gate.mjs --base ../main-build
 To open a page larger than any real sample, `scripts/gen-agl-scale.mjs` writes copies of a document with new ids to standard output, and the command reads them from standard input, so no large file is written. `--page` measures a page that exists, up to its first table rows:
 
 ```sh
-node scripts/gen-agl-scale.mjs fixtures/external/agl/*.json 16 | node dist/cli.js - -o /tmp/agl-16.html
+node scripts/gen-agl-scale.mjs fixtures/external/agl/*.json 16 | node dist/cli.js -o /tmp/agl-16.html
 node scripts/measure.mjs --runs 1 --page /tmp/agl-16.html
 ```
 
