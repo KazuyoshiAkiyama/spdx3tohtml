@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Writable } from 'node:stream';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { parseCli } from '../src/cli/args.ts';
@@ -183,6 +183,17 @@ describe('run', () => {
       controller.abort();
     }
     assert.equal(await pending, 0);
+  });
+
+  it('stops at a signal that comes while it reads the --diff base, with stdin input, exits with 130 and leaves no file', async () => {
+    const cwd = tempDir('spdx3-signal-diff-');
+    // The inexact number makes the base read write a warning, the moment this test chooses for the signal.
+    await writeFile(join(cwd, 'base.json'), '{"@context":"c","@graph":[{"type":"Person","spdxId":"urn:p","n":12345678901234567890}]}');
+    const controller = new AbortController();
+    const stderr = new Writable({ write(_chunk, _encoding, done) { controller.abort('SIGINT'); done(); } });
+    const code = await run(['--diff', 'base.json', '-o', 'out.html'], { stdin: new PassThrough(), stdout: new PassThrough(), stderr, cwd, stdinIsTTY: false, signal: controller.signal }, assets);
+    assert.equal(code, 130);
+    assert.deepEqual(await readdir(cwd), ['base.json']);
   });
 
   it('keeps the written page and reports a serve failure when it cannot read the page back to serve it', async (t) => {

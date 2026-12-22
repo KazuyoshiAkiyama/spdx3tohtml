@@ -258,9 +258,11 @@ function iconType(path: string): string | null {
 }
 
 function inputSource(io: CliIo, input: string | null): ChunkSource {
-  // Node.js throws an 'error' event that has no listener; the iteration still reports the error of the file.
-  const source = input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 }).on('error', () => {});
-  return io.signal !== undefined && source instanceof Readable ? addAbortSignal(io.signal, source) : source;
+  const source = input === null ? io.stdin : createReadStream(resolveInput(io.cwd, input), { highWaterMark: 1 << 20 });
+  if (!(source instanceof Readable)) return source;
+  // Node.js throws an 'error' event that has no listener; the iteration still reports the error, an abort included.
+  source.on('error', () => {});
+  return io.signal === undefined ? source : addAbortSignal(io.signal, source);
 }
 
 // Node.js reads a pending signal in the poll phase of the event loop, and only the second of two setImmediate callbacks is sure to come after one.
