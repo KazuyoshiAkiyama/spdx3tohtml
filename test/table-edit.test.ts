@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
+import { resolveLayout } from '../src/config/columns.ts';
 import { docOf, editorIn, open, openEditor, rel, SAMPLE, stored, undoDisabled } from './support/table-page.ts';
 
 describe('editing a cell in place', () => {
@@ -657,6 +658,26 @@ describe('editing a cell in place', () => {
     page.fire(field, 'blur');
     assert.equal(stored(page, 2, 'software_primaryPurpose'), 'firmware');
   });
+
+  const NOT_A_NUMBER = 'The text is not a number that this cell takes.';
+  for (const [typed, message] of [
+    ...['12345678901234567890', '1e-400', '0.30000000000000001'].map((number) => [number, `This property was not updated because the number ${number} cannot be stored exactly`] as const),
+    ['0x10', NOT_A_NUMBER],
+    ['abc', NOT_A_NUMBER],
+  ]) {
+    it(`keeps a number cell as it was for ${typed} and says why`, () => {
+      const scored = docOf([...EDITABLE_GRAPH.slice(0, 4), { ...rel('urn:r1', 'urn:fw', 'contains', ['urn:file']), security_score: 7.5 }]);
+      const page = open(scored, { mode: 'edit', layout: resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, score: {} } } } }) });
+      page.tab('relationships');
+      const input = openEditor(page.find('tbody td[data-column="property:security_score"]'));
+      assert.ok(input);
+      input.value = typed;
+      page.fire(input, 'keydown', 'Enter');
+      assert.equal(stored(page, 4, 'security_score'), 7.5);
+      assert.equal(undoDisabled(page), true);
+      assert.equal(page.find('[data-role="clip-status"]').textContent, message);
+    });
+  }
 
   it('opens no editor in View and shows the notice', () => {
     const page = open(EDITABLE);

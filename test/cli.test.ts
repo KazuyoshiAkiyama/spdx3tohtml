@@ -464,6 +464,12 @@ describe('run warnings', () => {
     assert.equal(result.err, '');
   });
 
+  it('counts a long decimal and a number that becomes 0 as inexact', async () => {
+    const result = await convert('{"@graph":[{"a":0.12345678901234567890123,"b":1e-400,"c":0.1}]}');
+    assert.equal(result.code, 0);
+    assert.match(result.err, /^Warning: 2 numbers in the input cannot be carried exactly/);
+  });
+
   it('counts the same inexact numbers as a reviver in random input', async () => {
     let seed = 11;
     const random = (below: number): number => {
@@ -475,7 +481,7 @@ describe('run warnings', () => {
     const digits = (count: number): string => Array.from({ length: count }, (_, at) => String(at === 0 ? 1 + random(9) : random(10))).join('');
     const sign = (): string => pick(['', '-']);
     const integer = (): string => digits(1 + random(22));
-    const fraction = (): string => pick(['', `.${digits(1 + random(3))}`]);
+    const fraction = (): string => pick(['', `.${digits(1 + random(20))}`]);
     const exponent = (): string => pick(['', '', `${pick(['e', 'E'])}${pick(['', '+', '-'])}${digits(1 + random(3))}`]);
     const number = (): string => `${sign()}${integer()}${fraction()}${exponent()}`;
     const value = (depth: number): string => {
@@ -488,10 +494,20 @@ describe('run warnings', () => {
     };
     const rounds = Array.from({ length: 400 }, (_, at) => [`{"n":${space()}${value(0)}${space()}}`, `"x${at}":${space()}${value(0)}`]);
     const text = `{${space()}"@graph"${space()}:${space()}[${rounds.map(([element]) => element).join(`${space()},${space()}`)}],${space()}${rounds.map(([, key]) => key).join(`,${space()}`)}${space()}}`;
+    const integerAndExponent = (literal: string): [bigint, bigint] => {
+      const [, whole = '', fraction = '', exponent = '0'] = /^(-?\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(literal) ?? [];
+      return [BigInt(whole.replace('-', '') + fraction) * (whole.startsWith('-') ? -1n : 1n), BigInt(exponent) - BigInt(fraction.length)];
+    };
+    const sameDecimal = (left: string, right: string): boolean => {
+      const [a, p] = integerAndExponent(left);
+      const [b, q] = integerAndExponent(right);
+      const low = p < q ? p : q;
+      return a * 10n ** (p - low) === b * 10n ** (q - low);
+    };
     let changed = 0;
     JSON.parse(text, (_key, parsed: unknown, context?: { source?: string }) => {
       const source = context?.source;
-      if (typeof parsed === 'number' && typeof source === 'string' && (!Number.isFinite(parsed) || (/^-?\d+$/.test(source) && BigInt(source) !== BigInt(parsed)))) changed += 1;
+      if (typeof parsed === 'number' && typeof source === 'string' && (!Number.isFinite(parsed) || !sameDecimal(source, String(parsed)))) changed += 1;
       return parsed;
     });
     assert.ok(changed > 20, `only ${changed} changed numbers were generated`);

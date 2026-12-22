@@ -263,6 +263,17 @@ describe('cell menu', () => {
     }
   });
 
+  for (const pasted of ['12345678901234567890', '1e-400', '0.30000000000000001']) {
+    it(`refuses ${pasted} in a number cell, which it cannot store exactly, with a message`, async () => {
+      const source = SAMPLE.replace('"relationshipType":"dependsOn"', '"relationshipType":"dependsOn","security_score":7.5');
+      const layout = resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, score: {} } } } });
+      const refused = await pasteInto(pasted, source, layout, 'relationships', 'property:security_score');
+      assert.equal(stored(refused, refused.at('urn:r1'), 'security_score'), 7.5);
+      assert.equal(refused.status(), `This property was not updated because the number ${pasted} cannot be stored exactly`);
+      assert.equal(undoDisabled(refused), true);
+    });
+  }
+
   const TYPED = docOf([
     { type: 'dataset_DatasetPackage', spdxId: 'urn:data', name: 'data', dataset_datasetSize: 10 },
     { type: 'expandedlicensing_ListedLicense', spdxId: 'urn:mit', name: 'MIT', simplelicensing_licenseText: 'MIT text', expandedlicensing_isOsiApproved: false },
@@ -430,6 +441,28 @@ describe('graph copy and paste', () => {
     assert.match(page.status(), /not a copy from spdx3tohtml/);
     assert.equal(page.mounted.getDocument(), before);
     assert.equal(find0(page).disabled, true);
+  });
+
+  it('refuses a copy that holds a number it cannot store exactly, names the number, and changes nothing', async () => {
+    const copy = JSON.stringify({ [CLIPBOARD_KEY]: { version: 1 }, '@graph': [{ type: 'software_Package', spdxId: 'urn:x', name: 'x', software_packageVersion: 'NUMBER' }] }).replace('"NUMBER"', '12345678901234567890');
+    const page = open('edit', 'graph', { read: copy });
+    const before = page.mounted.getDocument();
+    await page.click('[data-role="graph-paste"]');
+    assert.equal(page.status(), 'The copy holds the number 12345678901234567890, which cannot be stored exactly. Nothing was pasted.');
+    assert.equal(page.mounted.getDocument(), before);
+    assert.equal(find0(page).disabled, true);
+  });
+
+  it('checks the format of a paste before its numbers, and only the numbers of what it pastes', async () => {
+    const page = open('edit', 'graph');
+    const paste = async (text: string): Promise<string> => {
+      page.board.read = text.replace('"NUMBER"', '12345678901234567890');
+      await page.click('[data-role="graph-paste"]');
+      return page.status();
+    };
+    const lib = { type: 'software_Package', spdxId: 'urn:lib', name: 'library' };
+    assert.equal(await paste(JSON.stringify({ '@graph': [{ ...lib, x_n: 'NUMBER' }] })), 'The text is not a copy from spdx3tohtml. Nothing was pasted.');
+    assert.equal(await paste(clip([lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other', x_n: 'NUMBER' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 1 items were left out: read-only, a document, or an object that needs an element the target lacks.');
   });
 
   it('never pastes a Security element', async () => {

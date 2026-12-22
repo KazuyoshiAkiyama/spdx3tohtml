@@ -73,6 +73,59 @@ describe('a JSON field of the inspector', () => {
     });
   }
 
+  const addAsJson = (page: ReturnType<typeof open>, key: string, value: string): void => {
+    page.find<HTMLInputElement>('#inspector form.add-property input').value = key;
+    page.find<HTMLTextAreaElement>('#inspector form.add-property textarea').value = value;
+    page.find<HTMLInputElement>('#inspector form.add-property input[type="checkbox"]').checked = true;
+    page.fire(page.find('#inspector form.add-property'), 'submit');
+  };
+  const NOT_UPDATED = /This property was not updated because the number (\S+) cannot be stored exactly/;
+
+  it('adds no property as JSON with a number it cannot store exactly, and names the number', () => {
+    const page = open();
+    page.choose('library');
+    addAsJson(page, 'x_n', '[0.98765432109876543210]');
+    assert.equal(page.element('urn:lib')?.['x_n'], undefined);
+    assert.match(page.find('#inspector').textContent ?? '', /This property was not added because the number 0\.98765432109876543210 cannot be stored exactly/);
+  });
+
+  for (const typed of ['1e-400', '1e400']) {
+    it(`keeps the number field as it was for ${typed} and names the number`, () => {
+      const page = open();
+      page.choose('library');
+      addAsJson(page, 'x_n', '1.50');
+      assert.equal(page.element('urn:lib')?.['x_n'], 1.5);
+      const field = page.find<HTMLInputElement>('#inspector input[data-key="x_n"]');
+      field.value = typed;
+      page.fire(field, 'change');
+      assert.equal(page.element('urn:lib')?.['x_n'], 1.5);
+      assert.equal(NOT_UPDATED.exec(page.find('#inspector').textContent ?? '')?.[1], typed);
+    });
+  }
+
+  it('keeps the number field as it was for text that is not a number, says so, and drops the message when the field is emptied', () => {
+    const page = open();
+    page.choose('library');
+    addAsJson(page, 'x_n', '1.50');
+    const field = page.find<HTMLInputElement>('#inspector input[data-key="x_n"]');
+    field.value = '0x10';
+    page.fire(field, 'change');
+    assert.equal(page.element('urn:lib')?.['x_n'], 1.5);
+    assert.match(page.find('#inspector').textContent ?? '', /This property was not updated because the text is not a number/);
+    field.value = '';
+    page.fire(field, 'change');
+    assert.doesNotMatch(page.find('#inspector').textContent ?? '', /not updated/);
+  });
+
+  it('keeps a JSON field as it was for a number it cannot store exactly and names the number', () => {
+    const page = open();
+    page.choose('firmware');
+    const before = page.saved();
+    page.change('verifiedUsing', '[1, 12345678901234567890]');
+    assert.equal(page.saved(), before);
+    assert.equal(NOT_UPDATED.exec(page.find('#inspector').textContent ?? '')?.[1], '12345678901234567890');
+  });
+
   it('stores valid JSON as one step of undo, and clears the message', () => {
     const page = open();
     page.choose('firmware');
