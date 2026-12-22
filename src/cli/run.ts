@@ -264,7 +264,6 @@ function inputSource(io: CliIo, input: string | null): ChunkSource {
   return io.signal !== undefined && source instanceof Readable ? addAbortSignal(io.signal, source) : source;
 }
 
-// Every command checks the stop signal before it commits its output.
 // Node.js reads a pending signal in the poll phase of the event loop, and only the second of two setImmediate callbacks is sure to come after one.
 // A shell reports a command that signal N stopped as exit code 128 + N.
 async function stopped(io: CliIo): Promise<number | null> {
@@ -390,7 +389,7 @@ async function outputClash(io: CliIo, destination: string, input: string | null,
 async function sameFile(left: string, right: string): Promise<boolean> {
   try {
     const [one, other] = await Promise.all([stat(left, { bigint: true }), stat(right, { bigint: true })]);
-    // A file system without inode numbers reports 0 for every file.
+    // An inode number of 0 identifies no file, so the real paths decide.
     if (one.ino === 0n || other.ino === 0n) return await realpath(left) === await realpath(right);
     return one.dev === other.dev && one.ino === other.ino;
   } catch {
