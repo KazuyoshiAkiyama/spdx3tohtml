@@ -131,6 +131,7 @@ describe('saving an edited document', () => {
   };
 
   it('compares a document whose indented JSON is longer than one string can be', () => {
+    // Each of the 700,000 zeros is on a line indented 2 × 403 spaces: about 566 million characters, past the 536,870,888 of one V8 string.
     const deep = `${'['.repeat(400)}${Array(700_000).fill(0).join(',')}${']'.repeat(400)}`;
     const text = `{"@graph":[{"type":"software_Package","spdxId":"urn:deep","name":"a","deep":${deep}}]}`;
     const initial = parseDocument(text);

@@ -477,7 +477,7 @@ Out of scope:
 Exit criteria:
 
 - Every ceiling of 0.9.0 passes.
-- A page is byte-identical to the page of 0.9.0 outside the program, the stylesheet, and the encoding of its documents, by `scripts/compare-pages.mjs`, which compares the decoded documents.
+- A page is byte-identical to the page of 0.9.0 outside the program, the stylesheet, and the encoding of its documents, by the `scripts/compare-pages.mjs` of 0.10.0. Since pages hold their documents in parts, the root scripts differ from those of 0.9.0, and `compare-pages.mjs` compares two pages of the parts format: the page without its parts, and each document as the elements of its parts.
 - The report records each number with the command that measured it.
 
 ## 0.11.0: optimization, fixes, and the audit
