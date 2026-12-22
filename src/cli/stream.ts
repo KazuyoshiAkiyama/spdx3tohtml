@@ -299,9 +299,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
       }
     }
     const count = await fromWriting(writer.end());
-    const mainRoot = fromInput(() => documentRoot('main', { root }, count));
-    if (next.value !== null) throw new StreamError(next.value);
-    await put(sink, mainRoot);
+    await put(sink, rootUnlessProblem(root, count, next.value));
     if (input.diff !== undefined) await writeBase(input.diff, emit('base'), sink);
     const texts = collector?.texts() ?? null;
     sink.end(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
@@ -310,6 +308,13 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
     await reader.close();
   }
   return { facts, unmatched: unmatched.products() };
+}
+
+// A root too large for one string fails as that before the problem that the scan found.
+function rootUnlessProblem(root: JsonObject, count: number, problem: string | null): string {
+  const script = fromInput(() => documentRoot('main', { root }, count));
+  if (problem !== null) throw new StreamError(problem);
+  return script;
 }
 
 async function writeBase({ name, document }: { name: string; document: SpdxDocument }, emit: (part: PackedPart) => Promise<void>, sink: NodeJS.WritableStream): Promise<void> {

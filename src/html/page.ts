@@ -25,7 +25,6 @@ export interface PageInput {
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-// The policy of the groups of the parts: the table tab of an element.
 export const partGroup = gridTabFor;
 
 export const documentPart = (role: DocumentRole, part: PackedPart): string => partScript(DOCUMENTS[role].doc, part);

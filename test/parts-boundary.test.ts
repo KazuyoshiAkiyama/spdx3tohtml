@@ -6,8 +6,7 @@ import { repoPath } from './fixture.ts';
 
 const PARTS = 'src/parts/';
 const ENTRIES = new Set(['src/parts/index.ts', 'src/parts/node.ts']);
-// The only specifiers that are not relative which a file of src/parts may import.
-const ALLOWED: Readonly<Record<string, readonly string[]>> = { 'src/parts/node.ts': ['node:zlib'] };
+const ALLOWED_BARE_IMPORTS: Readonly<Record<string, readonly string[]>> = { 'src/parts/node.ts': ['node:zlib'] };
 const SPECIFIER = /(?:\bimport\s*\(\s*|\bfrom\s*|\bimport\s+)(['"])([^'"\n]+)\1/g;
 
 function* sources(folder: string): Generator<string> {
@@ -19,9 +18,8 @@ function* sources(folder: string): Generator<string> {
   }
 }
 
-// Each import of each file, as [importing file, specifier, imported file or null when it is not relative], paths from the repository root.
-function imports(folders: readonly string[]): [string, string, string | null][] {
-  const found: [string, string, string | null][] = [];
+function imports(folders: readonly string[]): [from: string, specifier: string, to: string | null][] {
+  const found: [from: string, specifier: string, to: string | null][] = [];
   for (const file of folders.flatMap((folder) => [...sources(repoPath(folder))])) {
     for (const [, , specifier = ''] of readFileSync(file, 'utf8').matchAll(SPECIFIER)) {
       found.push([relative(repoPath(), file), specifier, specifier.startsWith('.') ? relative(repoPath(), resolve(dirname(file), specifier)) : null]);
@@ -33,7 +31,7 @@ function imports(folders: readonly string[]): [string, string, string | null][] 
 function breaches(folders: readonly string[]): string[] {
   const inside = (path: string): boolean => path.startsWith(PARTS);
   return imports(folders).flatMap(([from, specifier, to]) => {
-    if (inside(from)) return (to === null ? ALLOWED[from]?.includes(specifier) : inside(to) && to !== 'src/parts/node.ts') ? [] : [`${from} imports ${specifier}`];
+    if (inside(from)) return (to === null ? ALLOWED_BARE_IMPORTS[from]?.includes(specifier) : inside(to) && to !== 'src/parts/node.ts') ? [] : [`${from} imports ${specifier}`];
     return to !== null && inside(to) && !ENTRIES.has(to) && from !== 'test/parts.test.ts' ? [`${from} imports ${specifier}`] : [];
   });
 }

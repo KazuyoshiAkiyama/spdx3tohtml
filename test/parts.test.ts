@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { pageParts, partScript, partWriter, readParts, rootScript, writeParts, gzipBase64, PartsError, type PackedPart, type PartInput } from '../src/parts/index.ts';
+import { partsInHtml, partScript, partWriter, readParts, rootScript, writeParts, gzipBase64, PartsError, type PackedPart, type RawPart } from '../src/parts/index.ts';
 import { gzipBase64Level9 } from '../src/parts/node.ts';
 
 const DAMAGED = new PartsError('The parts of the document are incomplete or damaged');
 const asObject = (value: unknown): object | undefined => (typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined);
 const root = (count: number) => ({ version: '1', count: String(count), json: '{"@graph":[]}' });
-const body = async (gaps: unknown, elements: unknown[], count = elements.length): Promise<PartInput> =>
+const body = async (gaps: unknown, elements: unknown[], count = elements.length): Promise<RawPart> =>
   ({ encoding: 'gzip+base64', count: String(count), data: await gzipBase64Level9.pack(JSON.stringify([gaps, ...elements])) });
-const input = (part: PackedPart): PartInput => ({ encoding: part.encoding, count: String(part.count), data: part.data });
+const input = (part: PackedPart): RawPart => ({ encoding: part.encoding, count: String(part.count), data: part.data });
 
 describe('the parts', () => {
   it('give back the elements in input order through the page, whichever codec packed them', async () => {
@@ -19,7 +19,7 @@ describe('the parts', () => {
       for (const element of elements) await writer.add(element);
       const count = await writer.end();
       html += rootScript('r', '{"x":"</script>","@graph":[]}', count, { 'data-name': 'a"<&>' });
-      const { root: found, parts } = pageParts(html, 'd', 'r');
+      const { root: found, parts } = partsInHtml(html, 'd', 'r');
       assert.ok(parts.length > 3);
       const read = await readParts(found, parts, asObject);
       assert.deepEqual(read, { root: '{"x":"\\u003c/script\\u003e","@graph":[]}', elements });
@@ -36,7 +36,7 @@ describe('the parts', () => {
   });
 
   it('refuse keys that are not 0 to n - 1, a part whose count differs, and a total that differs', async () => {
-    const cases: [string, PartInput[], number][] = [
+    const cases: [string, RawPart[], number][] = [
       ['duplicate', [await body([0, 0], [{}, {}])], 2],
       ['hole', [await body([0, 2], [{}, {}])], 3],
       ['beyond the count', [await body([0, 2], [{}, {}])], 2],
@@ -59,7 +59,7 @@ describe('the parts', () => {
 
   it('refuse another version and a missing root before they decode a part', async () => {
     let decoded = false;
-    const parts = function* (): Generator<PartInput> {
+    const parts = function* (): Generator<RawPart> {
       decoded = true;
       yield { encoding: 'gzip+base64', count: '0', data: '' };
     };

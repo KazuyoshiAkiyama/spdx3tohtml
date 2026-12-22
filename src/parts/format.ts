@@ -64,14 +64,13 @@ export async function writeParts<T>(elements: Iterable<T>, groupOf: (element: T)
   return writer.end();
 }
 
-// The attributes and texts of the scripts as a page holds them, not yet checked.
-export interface RootInput {
+export interface RawRoot {
   version: string | undefined;
   count: string | undefined;
   json: string;
 }
 
-export interface PartInput {
+export interface RawPart {
   encoding: string | undefined;
   count: string | undefined;
   data: string;
@@ -82,7 +81,7 @@ const countOf = (text: string | undefined): number => {
   return Number(text);
 };
 
-export async function readParts<T>(root: RootInput | null, parts: Iterable<PartInput>, asElement: (value: unknown) => T | undefined, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
+export async function readParts<T>(root: RawRoot | null, parts: Iterable<RawPart>, asElement: (value: unknown) => T | undefined, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
   if (root === null) throw new PartsError('The document has no root');
   if (root.version !== String(PARTS_VERSION)) throw new PartsError(`The document has parts of version ${root.version}, and this reader reads version ${PARTS_VERSION}`);
   const placed: (T | undefined)[] = new Array(countOf(root.count));
@@ -111,11 +110,12 @@ export async function readParts<T>(root: RootInput | null, parts: Iterable<PartI
 }
 
 function parsedBody(text: string): unknown[] {
+  let value: unknown;
   try {
-    const value: unknown = JSON.parse(text);
-    if (Array.isArray(value)) return value;
+    value = JSON.parse(text);
   } catch {
-    // A text that is not JSON is damaged like one that is not an array.
+    throw new PartsError(DAMAGED);
   }
-  throw new PartsError(DAMAGED);
+  if (!Array.isArray(value)) throw new PartsError(DAMAGED);
+  return value;
 }

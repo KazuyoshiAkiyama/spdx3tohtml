@@ -1,6 +1,6 @@
 import { brotliDecompressSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
-import { pageParts, readParts } from '../src/parts/index.ts';
+import { partsInHtml, readParts } from '../src/parts/index.ts';
 import { DOCUMENTS, type DocumentRole } from '../src/html/documents.ts';
 import { indentedPieces, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { isNode, type Json, type JsonObject } from '../src/model/json.ts';
@@ -37,7 +37,7 @@ export const indented = (doc: SpdxDocument): string => [...indentedPieces(doc)].
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 export async function embeddedJson(html: string, role: DocumentRole = 'main'): Promise<string> {
-  const { root, parts } = pageParts(html, DOCUMENTS[role].doc, DOCUMENTS[role].rootId);
+  const { root, parts } = partsInHtml(html, DOCUMENTS[role].doc, DOCUMENTS[role].rootId);
   const element = (value: unknown): JsonObject | undefined => (isNode(value as Json) ? rehydrateObject(value as JsonObject) : undefined);
   const read = await readParts(root, parts, element);
   return indented(withGraph(parseDocument(read.root), read.elements));

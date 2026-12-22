@@ -1971,7 +1971,7 @@ export function mount(options: MountOptions): Mounted {
     },
     saveJson() {
       const { saved, stamp } = written();
-      download(doc, `${fileStem(options.parts.title)}.json`, blobOf(indentedPieces(saved), 'application/ld+json'));
+      download(doc, `${fileStem(options.parts.title)}.json`, blobInBatches(indentedPieces(saved), 'application/ld+json'));
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
@@ -3349,8 +3349,8 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
   }
 }
 
-// A Blob takes the pieces in batches, so that the heap never holds the whole text.
-function blobOf(pieces: Iterable<string>, type: string): Blob {
+// Chromium holds the bytes of a Blob outside the JS heap, so the pieces go into it in batches.
+function blobInBatches(pieces: Iterable<string>, type: string): Blob {
   let blob = new Blob([], { type });
   let batch: string[] = [];
   let size = 0;

@@ -1,6 +1,6 @@
 import { DocumentError, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../model/document.ts';
 import { isNode, type Json, type JsonObject } from '../model/json.ts';
-import { PartsError, partSelector, readParts, type PartInput } from '../parts/index.ts';
+import { PartsError, partSelector, readParts, type RawPart } from '../parts/index.ts';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
@@ -40,7 +40,7 @@ function refuseTooLarge(scripts: readonly HTMLElement[]): void {
 
 const element = (value: unknown) => (isNode(value as Json) ? rehydrateObject(value as JsonObject) : undefined);
 
-function* droppedOnceRead(scripts: readonly HTMLElement[]): Generator<PartInput> {
+function* droppedOnceRead(scripts: readonly HTMLElement[]): Generator<RawPart> {
   for (const script of scripts) {
     yield { encoding: script.dataset['encoding'], count: script.dataset['count'], data: script.textContent };
     script.remove();

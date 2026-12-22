@@ -51,14 +51,13 @@ export function withGraph(doc: SpdxDocument, graph: JsonObject[]): SpdxDocument 
   return { root };
 }
 
-// The JSON of the root with graph at the place of @graph, so that no text holds the whole document.
 export function rootJson(doc: SpdxDocument, graph: Json, space?: number): string {
   return JSON.stringify(doc.root, function (this: unknown, key, value: unknown) {
     return this === doc.root && key === '@graph' ? graph : value;
   }, space);
 }
 
-// The indented JSON of the document in pieces, because Chromium holds at most 536,870,888 characters in one string.
+// In pieces, because V8 holds at most 536,870,888 characters in one string.
 export function* indentedPieces(doc: SpdxDocument): Generator<string> {
   const mark = `@graph ${Math.random()}`;
   const [before = '', after = ''] = rootJson(doc, mark, 2).split(JSON.stringify(mark));
