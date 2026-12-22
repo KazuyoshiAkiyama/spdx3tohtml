@@ -166,6 +166,22 @@ node scripts/measure.mjs --runs 7 --record docs/measurements.tsv --diff /tmp/lar
 
 2. Commit the new rows. Do not delete an old row.
 
+A change to the page must not make small documents slower. `scripts/speed-gate.mjs` checks this against a built checkout of main. It converts and opens 7 documents with each build in turn, 9 times by default, and fails a metric (`rows`, `usable`, `validated`, `heap`, `html`) when the median of the branch is more than 5 % and more than the larger interquartile range above the median of main. It prints the load average, because a loaded machine makes every run slower:
+
+```sh
+git worktree add --detach ../main-build main
+(cd ../main-build && npm ci && npm run build)
+npm run build
+node scripts/speed-gate.mjs --base ../main-build
+```
+
+To open a page larger than any real sample, `scripts/gen-agl-scale.mjs` writes copies of a document with new ids to standard output, and the command reads them from standard input, so no large file is written. `--page` measures a page that exists, up to its first table rows:
+
+```sh
+node scripts/gen-agl-scale.mjs fixtures/external/agl/*.json 16 | node dist/cli.js - -o /tmp/agl-16.html
+node scripts/measure.mjs --runs 1 --page /tmp/agl-16.html
+```
+
 CI measures the generated document, and a diff of its two editions, in the job `measure`. To record its numbers, copy the rows from the artifact `measurements` of the run, which needs a login. The job also writes them as annotations, without the header row, and the public API serves these without a login. The first command gives the `id` of the job `measure`:
 
 ```sh

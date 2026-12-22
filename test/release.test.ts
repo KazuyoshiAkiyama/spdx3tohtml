@@ -160,6 +160,23 @@ describe('scripts/compare-pages.mjs', () => {
   });
 });
 
+describe('scripts/gen-agl-scale.mjs', () => {
+  it('writes copies with new ids and one shared CreationInfo, its agent and its tool, and copy 0 is the input', () => {
+    const input = repoPath('fixtures/rich-sample.spdx.json');
+    const source = JSON.parse(readFileSync(input, 'utf8'));
+    const generate = (copies: string) => JSON.parse(spawnSync(process.execPath, [repoPath('scripts/gen-agl-scale.mjs'), input, copies], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout);
+    assert.deepEqual(generate('1'), source);
+    const graph: { type: string; spdxId?: string; '@id'?: string; createdBy?: string[]; createdUsing?: string[] }[] = generate('3')['@graph'];
+    const infos = graph.filter((obj) => obj.type === 'CreationInfo');
+    const shared = new Set(infos.flatMap((info) => [info['@id'], ...(info.createdBy ?? []), ...(info.createdUsing ?? [])]));
+    const ids = graph.map((obj) => obj.spdxId ?? obj['@id']);
+    assert.equal(infos.length, source['@graph'].filter((obj: { type: string }) => obj.type === 'CreationInfo').length);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.equal(graph.length, 3 * source['@graph'].length - 2 * ids.filter((id) => shared.has(id)).length);
+    assert.ok(ids.some((id) => id?.endsWith('-copy2')));
+  });
+});
+
 describe('scripts/ci-smoke.mjs', () => {
   it('runs every browser smoke of CI, the jump from a validation issue included', () => {
     const workflow = readFileSync(repoPath('.github/workflows/ci.yml'), 'utf8');
