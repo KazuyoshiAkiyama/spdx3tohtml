@@ -564,11 +564,31 @@ describe('built cli', () => {
       let stderr = '';
       child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
       const closed = new Promise<number | null>((resolve) => child.on('close', (status) => resolve(status)));
-      while ((await readdir(cwd)).length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+      const deadline = Date.now() + 10_000;
+      while ((await readdir(cwd)).length === 0) {
+        assert.ok(Date.now() < deadline, `${signal}: no temporary file within 10 s`);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
       child.kill(signal);
       assert.deepEqual([await closed, stderr], [code, ''], signal);
       assert.deepEqual(await readdir(cwd), [], signal);
     }
+  });
+
+  it('stops rehash at SIGTERM while it parses a large input, exits with 143, and writes no output', { skip: process.platform === 'win32' && 'POSIX signals only' }, async () => {
+    const { spawn, spawnSync } = await import('node:child_process');
+    const input = join(tempDir('spdx3-signal-in-'), 'large.json');
+    const made = spawnSync(process.execPath, [repoPath('scripts', 'gen-large-fixture.mjs'), input, '100000'], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    const cwd = tempDir('spdx3-signal-');
+    const child = spawn(process.execPath, [repoPath('dist', 'cli.js'), 'rehash', '-o', 'out.json'], { cwd, stdio: ['pipe', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+    const closed = new Promise<number | null>((resolve) => child.on('close', (status) => resolve(status)));
+    // The pipe holds at most 64 KiB, so once the input is written the command has read nearly all of it and parses for a while.
+    child.stdin.end(await readFile(input), () => child.kill('SIGTERM'));
+    assert.deepEqual([await closed, stderr], [143, '']);
+    assert.deepEqual(await readdir(cwd), []);
   });
 
   it('embeds the AGL fixture without external references', async () => {

@@ -1,6 +1,6 @@
 import { constants } from 'node:buffer';
 import { createReadStream } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
@@ -78,7 +78,11 @@ export interface CliIo {
   stderr: NodeJS.WritableStream;
   cwd: string;
   stdinIsTTY: boolean;
-  signal?: AbortSignal;
+  signal?: StopSignal;
+}
+
+interface StopSignal extends AbortSignal {
+  readonly reason: 'SIGINT' | 'SIGTERM';
 }
 
 type Assets = { css: string; js: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts };
@@ -124,11 +128,9 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
-    if (parsed.input !== null && await sameFile(resolveInput(io.cwd, parsed.input), destination)) return fail(io, 1, 'The output path is the input file');
     const named: [string, string | null][] = [['--diff', parsed.diff], ['--config', parsed.config], ['--icon', parsed.icon], ...parsed.vex.map((path): [string, string] => ['--vex', path])];
-    for (const [option, path] of named) {
-      if (path !== null && await sameFile(resolveInput(io.cwd, path), destination)) return fail(io, 1, `The output path is the file that ${option} names`);
-    }
+    const clash = await outputClash(io, destination, parsed.input, named);
+    if (clash !== null) return clash;
   }
   let output;
   try {
@@ -147,11 +149,15 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
       sink: output.sink,
     });
     if (parsed.serve) html = await readFile(output.temporary).catch(() => null);
+    const stop = await stopped(io);
+    if (stop !== null) {
+      await output.abort();
+      return stop;
+    }
     await output.commit();
   } catch (error) {
     await output.abort();
-    if (io.signal?.aborted) return stopped(io.signal);
-    return error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output');
+    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output'));
   }
   warnInput(io, read.facts, 'the page', '');
   warnUnmatched(io, read.unmatched);
@@ -258,10 +264,12 @@ function inputSource(io: CliIo, input: string | null): ChunkSource {
   return io.signal !== undefined && source instanceof Readable ? addAbortSignal(io.signal, source) : source;
 }
 
-// A shell reports a command that signal N stopped as exit code 128 + N. An abort that names no signal counts as Ctrl+C.
-function stopped({ reason }: AbortSignal): number {
-  const signals: Readonly<Record<string, number>> = osConstants.signals;
-  return 128 + (typeof reason === 'string' && Object.hasOwn(signals, reason) ? signals[reason] ?? 0 : osConstants.signals.SIGINT);
+// Every command checks the stop signal before it commits its output.
+// Node.js reads a pending signal in the poll phase of the event loop, and only the second of two setImmediate callbacks is sure to come after one.
+// A shell reports a command that signal N stopped as exit code 128 + N.
+async function stopped(io: CliIo): Promise<number | null> {
+  for (let turn = 0; turn < 2; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+  return io.signal?.aborted ? 128 + osConstants.signals[io.signal.reason] : null;
 }
 
 async function readDocument(io: CliIo, input: string | null, reader: string, holder: string, prefix: string): Promise<SpdxDocument | number> {
@@ -269,8 +277,7 @@ async function readDocument(io: CliIo, input: string | null, reader: string, hol
   try {
     read = await readWhole(inputSource(io, input));
   } catch {
-    if (io.signal?.aborted) return stopped(io.signal);
-    return fail(io, 2, `${prefix}Cannot read the input`);
+    return await stopped(io) ?? fail(io, 2, `${prefix}Cannot read the input`);
   }
   if (read.kind === 'tooLarge') {
     return fail(io, 2, `${prefix}The input is too large for ${reader}. It has at least ${read.atLeast} bytes, and ${reader} reads at most ${WHOLE_UP_TO} bytes, because it holds the whole document as one string`);
@@ -331,13 +338,14 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   const result = recomputeVerificationCodes(document);
   const json = serialize(io, result.document, '');
   if (typeof json === 'number') return json;
-  if (output === null) {
+  const destination = output === null ? null : resolveInput(io.cwd, output);
+  const clash = destination === null ? null : await outputClash(io, destination, input, []);
+  if (clash !== null) return clash;
+  const stop = await stopped(io);
+  if (stop !== null) return stop;
+  if (destination === null) {
     io.stdout.write(json);
   } else {
-    const destination = resolveInput(io.cwd, output);
-    if (input !== null && await sameFile(resolveInput(io.cwd, input), destination)) {
-      return fail(io, 1, 'The output path is the input file');
-    }
     try {
       await writeFile(destination, json);
     } catch {
@@ -371,9 +379,19 @@ async function serveUntilStop(signal: AbortSignal | undefined, close: () => Prom
   });
 }
 
+async function outputClash(io: CliIo, destination: string, input: string | null, named: readonly [string, string | null][]): Promise<number | null> {
+  if (input !== null && await sameFile(resolveInput(io.cwd, input), destination)) return fail(io, 1, 'The output path is the input file');
+  for (const [option, path] of named) {
+    if (path !== null && await sameFile(resolveInput(io.cwd, path), destination)) return fail(io, 1, `The output path is the file that ${option} names`);
+  }
+  return null;
+}
+
 async function sameFile(left: string, right: string): Promise<boolean> {
   try {
     const [one, other] = await Promise.all([stat(left, { bigint: true }), stat(right, { bigint: true })]);
+    // A file system without inode numbers reports 0 for every file.
+    if (one.ino === 0n || other.ino === 0n) return await realpath(left) === await realpath(right);
     return one.dev === other.dev && one.ino === other.ino;
   } catch {
     return false;

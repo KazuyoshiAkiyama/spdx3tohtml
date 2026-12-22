@@ -239,7 +239,7 @@ The conversion has these limits:
 
 A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
 
-Ctrl+C, which sends SIGINT, and SIGTERM stop a conversion and `rehash`, also while they wait for standard input. The command removes its temporary file, writes no output, and ends with exit code 130 for SIGINT and 143 for SIGTERM. An old output file stays as it was. With `--serve`, either signal stops the server after the page is written, and the command ends with exit code 0.
+SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 130 for SIGINT or 143 for SIGTERM. An old output file stays as it was. `rehash` ends after it parses the input, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
 
 The rename has these effects:
 
@@ -294,7 +294,7 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | 0 | Success. |
 | 1 | The arguments are wrong. |
 | 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
-| 3 | Writing or serving failed. For example, the output path is a folder, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
-| 130 | Ctrl+C, which sends SIGINT, stopped the command before it finished. Nothing is written. |
+| 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
+| 130 | SIGINT stopped the command before it wrote the output. |
 | 134 | Node.js ran out of memory and aborted. `rehash` and the older document of `--diff` need memory of about 10 times their size: see [Convert a large input](#convert-a-large-input). |
-| 143 | SIGTERM stopped the command before it finished. Nothing is written. |
+| 143 | SIGTERM stopped the command before it wrote the output. |

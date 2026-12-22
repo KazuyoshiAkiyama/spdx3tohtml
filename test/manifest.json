@@ -93,7 +93,7 @@
     "test/cell-edit.test.ts": { "categories": ["edit", "model", "page"] },
     "test/cli-contract.heavy.test.ts": { "categories": ["cli", "page"] },
     "test/cli-contract.test.ts": { "categories": ["cli", "page"], "reads": [] },
-    "test/cli.test.ts": { "categories": ["cli", "page"], "reads": [] },
+    "test/cli.test.ts": { "categories": ["cli", "page"], "reads": ["scripts/gen-large-fixture.mjs"] },
     "test/clipboard.test.ts": { "categories": ["table", "page"] },
     "test/column-config.test.ts": { "categories": ["config", "cli", "page"] },
     "test/column-layout.test.ts": { "categories": ["table", "config", "page"] },
