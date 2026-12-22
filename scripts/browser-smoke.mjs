@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { partsInHtml, readParts } from '../src/parts/index.ts';
-import { DOCUMENTS } from '../src/html/documents.ts';
+import { ROOT_ID } from '../src/html/documents.ts';
 
 let chromium;
 let axeSource;
@@ -84,7 +84,7 @@ function trackPending() {
 }
 
 async function documentInFile() {
-  const { root, parts } = partsInHtml(readFileSync(target, 'utf8'), DOCUMENTS.main.doc, DOCUMENTS.main.rootId);
+  const { root, parts } = partsInHtml(readFileSync(target, 'utf8'), 'main', ROOT_ID.main);
   const read = await readParts(root, parts, (value) => value);
   return { ...JSON.parse(read.root), '@graph': read.elements };
 }

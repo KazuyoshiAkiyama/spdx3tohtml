@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
-import { gzipBase64, partScript, rootScript, writeParts, type Codec } from '../src/parts/index.ts';
+import { gzipBase64, partScript, partWriter, rootScript, type Codec } from '../src/parts/index.ts';
 import { gzipBase64Level9 } from '../src/parts/node.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
 import type { Ceiling } from '../scripts/check-ceilings.mjs';
@@ -152,7 +152,9 @@ describe('scripts/compare-pages.mjs', () => {
   it('compares the documents as the elements of their parts, whichever compressor wrote them', async () => {
     const holding = async (elements: object[], codec: Codec): Promise<string> => {
       let scripts = '';
-      const count = await writeParts(elements, () => 'all', codec, (part) => { scripts += partScript('main', part); });
+      const writer = partWriter(() => 'all', codec, (part) => { scripts += partScript('main', part); });
+      for (const element of elements) await writer.add(element);
+      const count = await writer.end();
       return `${scripts}${rootScript('spdx-root', '{"@graph":[]}', count)}`;
     };
     const one = { name: 'a</script>\u2028&' };

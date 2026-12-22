@@ -1,3 +1,4 @@
-export { PART_CHARACTERS, PARTS_VERSION, PartsError, partWriter, readParts, writeParts, type PackedPart, type RawPart, type PartWriter, type RawRoot } from './format.ts';
+export { PART_CHARACTERS, PARTS_VERSION, PartsError, partWriter, readParts, type JsonElement, type PackedPart, type PartWriter, type RawPart, type RawRoot } from './format.ts';
 export { gzipBase64, type Codec } from './codec.ts';
-export { attributesOf, PART_SCRIPT, partsInHtml, partScript, partSelector, rootScript } from './embed.ts';
+export { partsInHtml, partScript, rootScript } from './embed.ts';
+export { partsInDocument, type PartsInDocument } from './dom.ts';

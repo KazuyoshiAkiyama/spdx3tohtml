@@ -11,9 +11,7 @@ import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
 import { NESTING_LIMIT, rootKeyProblem, TOO_DEEP } from './whole-text.ts';
-import { documentPart, documentRoot, pageHead, pageTail, partGroup, type PageInput } from '../html/page.ts';
-import type { DocumentRole } from '../html/documents.ts';
-import { partWriter, writeParts, type PackedPart } from '../parts/index.ts';
+import { documentWriter, pageHead, pageTail, type PageInput } from '../html/page.ts';
 import { gzipBase64Level9 } from '../parts/node.ts';
 
 export class StreamError extends Error {}
@@ -282,11 +280,10 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
   const root = bareObject();
-  const emit = (role: DocumentRole) => (part: PackedPart) => put(sink, documentPart(role, part));
-  const fromWriting = <T>(work: Promise<T>): Promise<T> => work.catch((error: unknown) => { throw error instanceof RangeError ? rangeFault() : error; });
+  const write = (text: string): Promise<void> => put(sink, text);
   try {
     await put(sink, pageHead(page));
-    const writer = partWriter(partGroup, gzipBase64Level9, emit('main'), input.partCharacters);
+    const writer = documentWriter('main', gzipBase64Level9, write, input.partCharacters);
     let next = await items.next();
     for (; !next.done; next = await items.next()) {
       const item = next.value;
@@ -295,12 +292,18 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
       else {
         collector?.add(item.value);
         fromInput(() => unmatched.add(item.value));
-        await fromWriting(writer.add(item.value));
+        await writing('', writer.add(item.value));
       }
     }
-    const count = await fromWriting(writer.end());
-    await put(sink, rootUnlessProblem(root, count, next.value));
-    if (input.diff !== undefined) await writeBase(input.diff, emit('base'), sink);
+    await writing('', writer.end({ root }));
+    if (next.value !== null) throw new StreamError(next.value);
+    if (input.diff !== undefined) {
+      const { name, document } = input.diff;
+      const prefix = `${oneLine(name)}: `;
+      const base = documentWriter('base', gzipBase64Level9, write);
+      for (const element of graphOf(document)) await writing(prefix, base.add(element));
+      await writing(prefix, base.end(document, name));
+    }
     const texts = collector?.texts() ?? null;
     sink.end(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
     await finished(sink);
@@ -310,21 +313,9 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   return { facts, unmatched: unmatched.products() };
 }
 
-// A root too large for one string fails as that before the problem that the scan found.
-function rootUnlessProblem(root: JsonObject, count: number, problem: string | null): string {
-  const script = fromInput(() => documentRoot('main', { root }, count));
-  if (problem !== null) throw new StreamError(problem);
-  return script;
-}
-
-async function writeBase({ name, document }: { name: string; document: SpdxDocument }, emit: (part: PackedPart) => Promise<void>, sink: NodeJS.WritableStream): Promise<void> {
-  try {
-    const count = await writeParts(graphOf(document), partGroup, gzipBase64Level9, emit);
-    await put(sink, documentRoot('base', document, count, name));
-  } catch (error) {
-    throw error instanceof RangeError ? new StreamError(`${oneLine(name)}: An element of @graph is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
-  }
-}
+const writing = (prefix: string, work: Promise<void>): Promise<void> => work.catch((error: unknown) => {
+  throw error instanceof RangeError ? new StreamError(`${prefix}An element of @graph is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
+});
 
 export interface Output {
   sink: NodeJS.WritableStream;

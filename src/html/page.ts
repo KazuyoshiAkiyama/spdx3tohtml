@@ -1,8 +1,9 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
-import { gzipBase64, partScript, rootScript, writeParts, type PackedPart } from '../parts/index.ts';
+import { gzipBase64, partScript, partWriter, rootScript, type Codec } from '../parts/index.ts';
 import { graphOf, rootJson, type SpdxDocument } from '../model/document.ts';
+import type { JsonObject } from '../model/json.ts';
 import { gridTabFor } from '../model/tables.ts';
-import { DOCUMENTS, type DocumentRole } from './documents.ts';
+import { ROOT_ID, type DocumentRole } from './documents.ts';
 
 export const CONTENT_SECURITY_POLICY =
   "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
@@ -25,12 +26,15 @@ export interface PageInput {
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-export const partGroup = gridTabFor;
-
-export const documentPart = (role: DocumentRole, part: PackedPart): string => partScript(DOCUMENTS[role].doc, part);
-
-export const documentRoot = (role: DocumentRole, doc: SpdxDocument, count: number, name?: string): string =>
-  rootScript(DOCUMENTS[role].rootId, rootJson(doc, []), count, name === undefined ? {} : { 'data-name': name });
+export function documentWriter(role: DocumentRole, codec: Codec, put: (text: string) => unknown, partCharacters?: number): { add(element: JsonObject): Promise<void>; end(document: SpdxDocument, name?: string): Promise<void> } {
+  const writer = partWriter(gridTabFor, codec, (part) => put(partScript(role, part)), partCharacters);
+  return {
+    add: (element) => writer.add(element),
+    async end(document, name) {
+      await put(rootScript(ROOT_ID[role], rootJson(document, []), await writer.end(), name === undefined ? {} : { 'data-name': name }));
+    },
+  };
+}
 
 export function pageHead(input: PageInput): string {
   const lang = input.lang ?? 'en';
@@ -59,6 +63,8 @@ export function pageTail(input: PageInput): string {
 
 export async function savedPage(input: PageInput, saved: SpdxDocument): Promise<string[]> {
   const scripts: string[] = [];
-  const count = await writeParts(graphOf(saved), partGroup, gzipBase64, (part) => scripts.push(documentPart('main', part)));
-  return [pageHead(input), ...scripts, documentRoot('main', saved, count), pageTail(input)];
+  const writer = documentWriter('main', gzipBase64, (text) => scripts.push(text));
+  for (const element of graphOf(saved)) await writer.add(element);
+  await writer.end(saved);
+  return [pageHead(input), ...scripts, pageTail(input)];
 }

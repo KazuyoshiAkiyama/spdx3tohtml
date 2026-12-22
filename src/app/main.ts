@@ -1,12 +1,12 @@
 import { DocumentError, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../model/document.ts';
-import { isNode, type Json, type JsonObject } from '../model/json.ts';
-import { PartsError, partSelector, readParts, type RawPart } from '../parts/index.ts';
+import type { JsonObject } from '../model/json.ts';
+import { PartsError, partsInDocument, readParts, type PartsInDocument } from '../parts/index.ts';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import type { Lang } from '../html/page.ts';
-import { DOCUMENTS, type DocumentRole } from '../html/documents.ts';
+import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
@@ -17,54 +17,40 @@ const notices = document.getElementById('license-notices')?.textContent ?? '';
 const columns = document.getElementById('column-config')?.textContent ?? '';
 const vex = document.getElementById('vex-statements')?.textContent ?? '';
 const licenseTexts = document.getElementById('license-texts')?.textContent ?? '';
-const old = document.getElementById(DOCUMENTS.base.rootId);
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
 const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
-const HEAP_PER_JSON_CHARACTER = 3;
-
-const scriptsOf = (role: DocumentRole): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(partSelector(DOCUMENTS[role].doc))];
+const inDocument = (role: DocumentRole): PartsInDocument => partsInDocument(document, role, ROOT_ID[role]);
 
 // A tab that runs out of JS heap crashes, which no script can catch, so the page refuses a document before it reads it.
 // Only Chromium tells the limit.
-function refuseTooLarge(scripts: readonly HTMLElement[]): void {
+function refuseTooLarge(needed: number): void {
   const heapLimit = (performance as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit;
-  const needed = scripts.reduce((sum, script) => sum + Number(script.dataset['json'] ?? 0), 0) * HEAP_PER_JSON_CHARACTER;
   if (heapLimit === undefined || needed <= heapLimit) return;
   const mb = (bytes: number): number => Math.ceil(bytes / 1e6);
   throw new DocumentError(`The document is too large to open. It needs about ${mb(needed)} MB of memory, and this browser gives a page ${mb(heapLimit)} MB`);
 }
 
-const element = (value: unknown) => (isNode(value as Json) ? rehydrateObject(value as JsonObject) : undefined);
-
-function* droppedOnceRead(scripts: readonly HTMLElement[]): Generator<RawPart> {
-  for (const script of scripts) {
-    yield { encoding: script.dataset['encoding'], count: script.dataset['count'], data: script.textContent };
-    script.remove();
-  }
-}
-
-async function read(role: DocumentRole, scripts: readonly HTMLElement[], onPart: () => void): Promise<SpdxDocument> {
-  const root = document.getElementById(DOCUMENTS[role].rootId);
-  const found = await readParts(root && { version: root.dataset['version'], count: root.dataset['count'], json: root.textContent }, droppedOnceRead(scripts), element, onPart);
-  return withGraph(parseDocument(found.root), found.elements);
+async function read(found: PartsInDocument, onPart: () => void): Promise<SpdxDocument> {
+  const { root, elements } = await readParts(found.root, found.parts, (value) => rehydrateObject(value as JsonObject), onPart);
+  return withGraph(parseDocument(root), elements);
 }
 
 async function documents(app: HTMLElement, lang: Lang): Promise<[SpdxDocument, SpdxDocument | null]> {
-  const main = scriptsOf('main');
-  const base = scriptsOf('base');
-  refuseTooLarge([...main, ...base]);
+  const main = inDocument('main');
+  const base = inDocument('base');
+  refuseTooLarge(main.estimatedHeap + base.estimatedHeap);
   const status = app.querySelector('[role="status"]');
-  const total = main.length + base.length;
+  const total = main.partCount + base.partCount;
   let done = 0;
   const onPart = (): void => {
     done += 1;
     if (status) status.textContent = text(lang, 'readingPart', { done, total });
   };
-  return [await read('main', main, onPart), old ? await read('base', base, onPart) : null];
+  return [await read(main, onPart), base.root === null ? null : await read(base, onPart)];
 }
 
 async function start(root: HTMLElement): Promise<void> {
@@ -78,7 +64,7 @@ async function start(root: HTMLElement): Promise<void> {
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
-      ...(old && oldData !== null ? { diff: { name: old.dataset['name'] ?? '', doc: oldData } } : {}),
+      ...(oldData === null ? {} : { diff: { name: document.getElementById(ROOT_ID.base)?.getAttribute('data-name') ?? '', doc: oldData } }),
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
       attachGraph: attachSigma,

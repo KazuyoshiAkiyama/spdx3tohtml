@@ -8,7 +8,8 @@ import { streamPage } from '../src/cli/stream.ts';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
 import { savedPage } from '../src/html/page.ts';
-import { attributesOf, gzipBase64, PART_SCRIPT } from '../src/parts/index.ts';
+import { gzipBase64, partsInHtml } from '../src/parts/index.ts';
+import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
@@ -20,8 +21,8 @@ const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notice
 const RICH = fixture('rich-sample.spdx.json');
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
-const partsOf = (html: string): { doc: string | undefined; group: string | undefined; data: string }[] =>
-  [...html.matchAll(PART_SCRIPT)].map(([, attributes = '', data = '']) => ({ doc: attributesOf(attributes)['data-doc'], group: attributesOf(attributes)['data-group'], data }));
+const partsOf = (html: string): { doc: string; group: string | undefined; data: string }[] =>
+  (['main', 'base'] as const).flatMap((doc) => partsInHtml(html, doc, ROOT_ID[doc]).parts.map(({ group, data }) => ({ doc, group, data })));
 const decompressed = (html: string): Promise<string[]> => Promise.all(partsOf(html).map(async ({ doc, group, data }) => `${doc} ${group} ${await gzipBase64.unpack(data)}`));
 
 let cwd = '';

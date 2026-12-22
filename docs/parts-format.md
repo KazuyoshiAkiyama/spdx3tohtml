@@ -6,7 +6,7 @@ This is version 1 of the format. The first part of this document is the format i
 
 ## Scripts on a page
 
-A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids. A document is one root script and any number of part scripts. Every part script comes before the root script of its document.
+A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids, each made of the characters `A`–`Z`, `a`–`z`, `0`–`9`, `_` and `-`, so that an attribute and a CSS selector carry it as it is. A document is one root script and any number of part scripts. Every part script comes before the root script of its document.
 
 ```html
 <script type="application/octet-stream" class="jsonld-part" data-doc="main" data-group="files"
@@ -18,16 +18,18 @@ A page can hold more than one document. Each document has a name, and a root scr
 | --- | --- | --- |
 | `data-doc` | part | The name of the document of the part. |
 | `data-group` | part | The group of the elements of the part. See [Groups](#groups). |
-| `data-count` | part | The number of elements in the part. |
+| `data-count` | part | The number of elements in the part, in decimal digits. |
 | `data-json` | part | The length of the body of the part, in UTF-16 units, before compression. A reader can estimate the memory of the document from it before it decodes a part. |
 | `data-encoding` | part | `gzip+base64`, the only encoding of version 1. |
 | `id` | root | The id that the page gives the root of the document. |
 | `data-version` | root | The version of the format, `1`. |
-| `data-count` | root | The number of elements of the document, the sum of `data-count` over its parts. |
+| `data-count` | root | The number of elements of the document, the sum of `data-count` over its parts, in decimal digits. It is at most 2<sup>32</sup> − 1, the length limit of a JavaScript array. |
 
-A page can give a root script more attributes. A reader ignores the attributes that it does not know. The values of all attributes are escaped for HTML: `&`, `<`, `>` and `"` are written as `&amp;`, `&lt;`, `&gt;` and `&quot;`.
+A page can give a root script more attributes, each named `data-` and not `data-version` or `data-count`. A reader ignores the attributes that it does not know. The values of all attributes are escaped for HTML: `&`, `<`, `>` and `"` are written as `&amp;`, `&lt;`, `&gt;` and `&quot;`.
 
-The root script holds the root object of the document as compact JSON, with `"@graph": []` at the place of `@graph`. The other keys of the root keep their order. The text is escaped for a script element: `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes.
+The format is the scripts and the attributes that an HTML parser finds, not the bytes of their tags, so a reader of a page from any writer uses an HTML parser. `partsInHtml` in `src/parts/` reads without one, and reads only the tags exactly as `partScript` and `rootScript` write them: a check of a page that this code wrote needs no parser, and the format keeps one definition.
+
+The root script holds the root object of the document as compact JSON, with `"@graph": []` at the place of `@graph`. The other keys of the root keep their order. The text is escaped for a script element: `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes. A root that has no `@graph` is the whole document: its root script holds it as it is, with `data-count` 0, and it has no parts.
 
 ## The body of a part
 
@@ -55,7 +57,9 @@ A writer keeps one open batch for each group. It adds each element as compact JS
 
 ## Encoding
 
-`gzip+base64` is the gzip of the UTF-8 bytes of the body, written in base64. Any level of compression gives a valid part, so two writers can write different bytes for the same body.
+`gzip+base64` is the gzip of the UTF-8 bytes of the body, written in the standard base64 of RFC 4648, section 4, with padding. Any level of compression gives a valid part, so two writers can write different bytes for the same body.
+
+A part script holds the text of its encoding as it is, so an encoding gives only text without `<`, which a script element holds as it is. In `src/parts/`, the `pack` of a `Codec` keeps to that.
 
 ## What a reader must do
 
@@ -63,9 +67,24 @@ A writer keeps one open batch for each group. It adds each element as compact JS
 2. Check `data-version` of the root script before it decodes any part. If it is not a version that the reader knows, refuse the document.
 3. For each part script of the document, check `data-encoding` and `data-count`, decode the base64, decompress the gzip, and parse the JSON. A text that is not valid in any of these steps makes the document damaged.
 4. Check the body: an array whose first item is an array of integers with one entry for each element, elements that are JSON objects, and as many elements as `data-count` of the part.
-5. Put each element at its key. A key below 0, a key of n or more, and a key that came before make the document damaged.
+5. Put each element at its key. A gap after the first that is below 1, a key below 0, a key of n or more, and a key that came before make the document damaged.
 6. Check that every key from 0 to n − 1 has an element. A part that is missing makes the document incomplete.
 7. Put the elements into `@graph` of the root object.
+
+## The code
+
+`src/parts/index.ts` is the entry of the code for a browser and for Node.js. `src/parts/node.ts` adds `gzipBase64Level9`, which compresses with `node:zlib` at level 9.
+
+| Export | What it does |
+| --- | --- |
+| `partWriter(groupOf, codec, emit, partCharacters?)` | Takes elements one at a time with `add`, and gives each part to `emit` as a `PackedPart`. `end` writes the open batches and gives the number of elements. |
+| `partScript(doc, part)`, `rootScript(id, json, count, extra?)` | Write the scripts of a document. |
+| `partsInDocument(document, doc, rootId)` | Finds the root and the parts of a document in a DOM `Document`, the number of parts, and the estimated memory of the document. Each part removes its script once read. |
+| `partsInHtml(html, doc, rootId)` | Finds the same in the text of a page that `partScript` and `rootScript` wrote. |
+| `readParts(root, parts, asElement, onPart?)` | Checks and decodes the parts, and gives the JSON of the root and the elements in the order of their keys. `asElement` maps each element, which is already checked to be a JSON object. |
+| `gzipBase64`, `Codec` | The encoding of version 1 with the compression of the platform, and the shape of an encoding. |
+| `PartsError` | The error of every check. |
+| `PARTS_VERSION`, `PART_CHARACTERS` | The version that the code writes and reads, and the size at which the writer closes a batch. |
 
 ## In spdx3tohtml
 

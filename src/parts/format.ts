@@ -1,5 +1,3 @@
-// The parts format of docs/parts-format.md.
-
 import { gzipBase64, type Codec } from './codec.ts';
 
 export const PARTS_VERSION = 1;
@@ -58,12 +56,6 @@ export function partWriter<T>(groupOf: (element: T) => string, codec: Codec, emi
   };
 }
 
-export async function writeParts<T>(elements: Iterable<T>, groupOf: (element: T) => string, codec: Codec, emit: (part: PackedPart) => unknown): Promise<number> {
-  const writer = partWriter(groupOf, codec, emit);
-  for (const element of elements) await writer.add(element);
-  return writer.end();
-}
-
 export interface RawRoot {
   version: string | undefined;
   count: string | undefined;
@@ -71,17 +63,23 @@ export interface RawRoot {
 }
 
 export interface RawPart {
+  group: string | undefined;
   encoding: string | undefined;
   count: string | undefined;
   data: string;
 }
 
+// An array holds at most 2^32 - 1 items.
 const countOf = (text: string | undefined): number => {
-  if (text === undefined || !/^\d+$/.test(text)) throw new PartsError(DAMAGED);
+  if (text === undefined || !/^\d+$/.test(text) || Number(text) > 2 ** 32 - 1) throw new PartsError(DAMAGED);
   return Number(text);
 };
 
-export async function readParts<T>(root: RawRoot | null, parts: Iterable<RawPart>, asElement: (value: unknown) => T | undefined, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
+export type JsonElement = { readonly [key: string]: unknown };
+
+const isElement = (value: unknown): value is JsonElement => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export async function readParts<T>(root: RawRoot | null, parts: Iterable<RawPart>, asElement: (value: JsonElement) => T, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
   if (root === null) throw new PartsError('The document has no root');
   if (root.version !== String(PARTS_VERSION)) throw new PartsError(`The document has parts of version ${root.version}, and this reader reads version ${PARTS_VERSION}`);
   const placed: (T | undefined)[] = new Array(countOf(root.count));
@@ -97,10 +95,9 @@ export async function readParts<T>(root: RawRoot | null, parts: Iterable<RawPart
     let key = 0;
     for (const [at, item] of elements.entries()) {
       const gap: unknown = gaps[at];
-      const element = asElement(item);
       key += Number(gap);
-      if (!Number.isSafeInteger(gap) || element === undefined || !(key >= 0 && key < placed.length) || placed[key] !== undefined) throw new PartsError(DAMAGED);
-      placed[key] = element;
+      if (!Number.isSafeInteger(gap) || (at > 0 && Number(gap) < 1) || !isElement(item) || !(key >= 0 && key < placed.length) || placed[key] !== undefined) throw new PartsError(DAMAGED);
+      placed[key] = asElement(item);
       filled += 1;
     }
     onPart?.();

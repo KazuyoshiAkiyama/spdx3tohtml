@@ -1,16 +1,15 @@
 // Usage: node scripts/compare-pages.mjs <a.html> <b.html>
-// Exit 0 when the pages are identical outside the program (<script id="app-script">), the stylesheet (<style>) and the parts, and their documents hold the same elements, else 1.
 import { readFileSync } from 'node:fs';
-import { PART_SCRIPT, partsInHtml, readParts } from '../src/parts/index.ts';
-import { DOCUMENTS } from '../src/html/documents.ts';
+import { partsInHtml, readParts } from '../src/parts/index.ts';
+import { ROOT_ID } from '../src/html/documents.ts';
 
 async function comparable(html) {
   const documents = [];
-  for (const { doc, rootId } of Object.values(DOCUMENTS)) {
+  for (const [doc, rootId] of Object.entries(ROOT_ID)) {
     const { root, parts } = partsInHtml(html, doc, rootId);
     if (root !== null) documents.push(JSON.stringify((await readParts(root, parts, (value) => value)).elements));
   }
-  const page = html.replace(PART_SCRIPT, '').replace(/(<script id="app-script">)[\s\S]*?(<\/script>)/, '$1$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
+  const page = html.replace(/<script type="application\/octet-stream" class="jsonld-part"[^>]*>[^<]*<\/script>\n/g, '').replace(/(<script id="app-script">)[\s\S]*?(<\/script>)/, '$1$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
   return [page, ...documents].join('\n');
 }
 
