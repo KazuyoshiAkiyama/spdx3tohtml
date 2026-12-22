@@ -7,7 +7,7 @@ const COLUMN_DESCRIPTION = {
   originator: 'The agents that originated the package, as chips.',
   declared: 'The licenses that the upstream declares, as chips. The page builds them from the hasDeclaredLicense relationships of the element.',
   concluded: 'The licenses that the project concluded, as chips. The page builds them from the hasConcludedLicense relationships of the element.',
-  purl: 'The package URL, from the property or from an external identifier of type packageUrl.',
+  purl: 'The package URL, from the property or from an external identifier of type packageUrl or purl.',
   cpe: 'The CPE 2.2 and 2.3 identifiers from the external identifiers of the package.',
   notice: 'The copyright and attribution texts of the package and of what it contains: the first line and a count, with the full list in a popup.',
   download: 'Where the package was downloaded from.',

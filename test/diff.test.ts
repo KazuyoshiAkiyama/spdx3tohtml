@@ -113,6 +113,11 @@ describe('the diff of the fixture pair', () => {
     assert.deepEqual(details(diffDocuments(build('old', 'a'), doc, NO_VEX), doc, 'b'), ['- name: a', '+ name: b']);
   });
 
+  it('matches by an external identifier of the non-SPDX type purl', () => {
+    const build = (run: string, name: string): SpdxDocument => docOf(pkg(`urn:${run}`, name, { externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'purl', identifier: 'pkg:npm/a@1' }] }));
+    assert.deepEqual(outcome(build('old', 'a'), build('new', 'b')).changed, ['b (packageUrl)']);
+  });
+
   it('marks a vulnerability when a new assessment is overridden by the one that was there', () => {
     const assess = (spdxId: string, type: string, relationshipType: string): JsonObject => ({ ...link(spdxId, 'urn:v', relationshipType, 'urn:p'), type });
     const build = (...more: JsonObject[]): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-1' }, ...more, assess('urn:fixed', 'security_VexFixedVulnAssessmentRelationship', 'fixedIn'));

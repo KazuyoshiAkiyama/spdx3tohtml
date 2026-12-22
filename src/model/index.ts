@@ -92,6 +92,9 @@ export function inlineOrReferencedNodes(lookup: NodeLookup, value: Json | undefi
   });
 }
 
+// Some tools, such as sbom-tool, write the non-SPDX type purl for a package URL.
+export const PACKAGE_URL_TYPES: readonly string[] = ['packageUrl', 'purl'];
+
 export function identifiersOf(lookup: NodeLookup, value: Json | undefined, types: readonly string[]): string[] {
   return inlineOrReferencedNodes(lookup, value).flatMap(({ externalIdentifierType: type, identifier }) => (typeof type === 'string' && types.includes(type) && typeof identifier === 'string' && identifier !== '' ? [identifier] : []));
 }

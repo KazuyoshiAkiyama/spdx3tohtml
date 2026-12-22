@@ -100,6 +100,18 @@ describe('--vex', () => {
     assert.equal(result.err, '');
   });
 
+  it('matches an identifier of the type purl, written inline or as a reference to an earlier node', async () => {
+    writeFileSync(join(cwd, 'purl.json'), JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'urn:alpha', name: 'alpha', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'purl', identifier: 'pkg:npm/alpha@1.0.0' }] },
+      { type: 'ExternalIdentifier', '@id': '_:beta', externalIdentifierType: 'purl', identifier: 'pkg:npm/beta@1.0.0' },
+      { type: 'software_Package', spdxId: 'urn:beta', name: 'beta', externalIdentifier: '_:beta' },
+    ] }));
+    writeFileSync(join(cwd, 'purl-vex.json'), openvex({ statements: [{ ...STATEMENT, status: 'fixed', products: [{ '@id': 'pkg:npm/alpha@1.0.0' }, { '@id': 'pkg:npm/beta@1.0.0' }] }] }));
+    const result = await convert(['purl.json', '--vex', 'purl-vex.json']);
+    assert.equal(result.code, 0);
+    assert.equal(result.err, '');
+  });
+
   it('keeps a warning on one line when the product holds a control character', async () => {
     writeFileSync(join(cwd, 'control.json'), openvex({ statements: [{ vulnerability: { name: 'V' }, status: 'fixed', products: [{ '@id': 'pkg:npm/x@1\nWarning: \u001b[31m' }] }] }));
     const result = await convert(['in.json', '--vex', 'control.json']);

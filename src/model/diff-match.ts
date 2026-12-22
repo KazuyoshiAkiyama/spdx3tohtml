@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, identifiersOf, inlineOrReferencedNodes, referenceOf, valueNode } from './index.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode } from './index.ts';
 import type { Json, JsonObject } from './json.ts';
 import { purlParts, type PurlParts } from './vex.ts';
 
@@ -48,7 +48,7 @@ export function nameOf(source: Source, obj: JsonObject): string {
 }
 
 function purls(source: Source, obj: JsonObject): string[] {
-  return [str(obj, 'software_packageUrl'), ...identifiersOf(source, obj['externalIdentifier'], ['packageUrl'])].filter((purl) => purl !== '');
+  return [str(obj, 'software_packageUrl'), ...identifiersOf(source, obj['externalIdentifier'], PACKAGE_URL_TYPES)].filter((purl) => purl !== '');
 }
 
 export type Canon = (value: Json) => string;

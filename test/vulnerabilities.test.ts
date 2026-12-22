@@ -185,6 +185,15 @@ describe('the VEX column of the Packages tab', () => {
     assert.deepEqual([cellText(lib?.cells.purl), cellText(lib?.cells.hashes), cellText(lib?.cells.vex)], ['pkg:npm/lib@2.0', 'sha256: ab', 'fixed 1']);
   });
 
+  it('reads an external identifier of the non-SPDX type purl as a package URL', () => {
+    const purlTyped = parseDocument(JSON.stringify({ '@graph': [
+      { type: 'software_Package', spdxId: 'urn:lib', name: 'lib', externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'purl', identifier: 'pkg:npm/lib@2.0' }] },
+    ] }));
+    const statements = parseOpenVex(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-1001' }, products: [{ '@id': 'pkg:npm/lib@2.0' }], status: 'fixed' }] }), 'v.json');
+    const [lib] = tabRows(purlTyped, 'packages', null, [], statements);
+    assert.deepEqual([cellText(lib?.cells.purl), cellText(lib?.cells.vex)], ['pkg:npm/lib@2.0', 'fixed 1']);
+  });
+
   it('is no column of the default layout, and a configuration can name it', () => {
     assert.equal(DEFAULT_LAYOUT.packages.columns.some((column) => column.id === 'vex'), false);
     const configured = resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, vex: {} } } } });

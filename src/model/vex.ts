@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, type SpdxDocument } from './document.ts';
-import { documentIndex, identifiersOf, referenceOf } from './index.ts';
+import { documentIndex, identifiersOf, PACKAGE_URL_TYPES, referenceOf } from './index.ts';
 import { isNode, type JsonObject } from './json.ts';
 
 const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
@@ -191,7 +191,7 @@ function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): Ve
   graph.forEach((obj, at) => {
     const type = primaryType(obj);
     if (isKindOf(type, 'software_Package')) {
-      for (const key of [str(obj, 'software_packageUrl'), ...identifiersOf(index, obj['externalIdentifier'], ['packageUrl'])].map(purlKey)) {
+      for (const key of [str(obj, 'software_packageUrl'), ...identifiersOf(index, obj['externalIdentifier'], PACKAGE_URL_TYPES)].map(purlKey)) {
         if (key === null) continue;
         const held = packages.get(key) ?? [];
         if (!held.includes(at)) packages.set(key, [...held, at]);
@@ -332,7 +332,7 @@ export function unmatchedProducts(statements: readonly VexStatement[]): { add(ob
     const key = purlKey(purl);
     return key !== null && named.has(key) ? key : null;
   };
-  const identifierKey = (item: JsonObject): string | null => (str(item, 'externalIdentifierType') === 'packageUrl' ? namedKey(str(item, 'identifier')) : null);
+  const identifierKey = (item: JsonObject): string | null => (PACKAGE_URL_TYPES.includes(str(item, 'externalIdentifierType')) ? namedKey(str(item, 'identifier')) : null);
   const keep = (key: string | null | undefined): void => {
     if (key) found.add(key);
   };

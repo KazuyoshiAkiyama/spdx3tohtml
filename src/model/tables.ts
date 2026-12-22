@@ -2,7 +2,7 @@ import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, identifiersOf, inlineOrReferencedNodes, type DocumentIndex } from './index.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel, nodeLabel } from './presentation.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
@@ -595,7 +595,7 @@ function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, 
   }
   const notice = [...notices];
   const depends = facts.dependencies.get(at) ?? [];
-  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiersOf(index, obj['externalIdentifier'], ['packageUrl'])]);
+  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiersOf(index, obj['externalIdentifier'], PACKAGE_URL_TYPES)]);
   return {
     name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },

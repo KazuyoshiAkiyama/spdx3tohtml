@@ -100,7 +100,7 @@ tables:
       # shows all of it. SPDX property: software_copyrightText.
       copyrightText: {level: required, width: 260}
       # The package URL, from the property or from an external identifier of
-      # type packageUrl. SPDX property: software_packageUrl.
+      # type packageUrl or purl. SPDX property: software_packageUrl.
       packageUrl: {level: recommended, width: 240, monospace: true}
       # The CPE 2.2 and 2.3 identifiers from the external identifiers of the
       # package. Derived by the page; it has no SPDX property.
