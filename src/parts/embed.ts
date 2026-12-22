@@ -32,7 +32,6 @@ function attributesOf(text: string): Record<string, string> {
   return named;
 }
 
-// Reads only the scripts that partScript and rootScript write; a page from another writer needs an HTML parser.
 export function partsInHtml(html: string, doc: string, rootId: string): { root: RawRoot | null; parts: RawPart[] } {
   checkedName(doc);
   checkedName(rootId);

@@ -23,7 +23,6 @@ export interface PartsInDocument {
 
 const valueOf = (script: ScriptLike, name: string): string | undefined => script.getAttribute(name) ?? undefined;
 
-// Each part removes its script, and lets go of it, once read, so that the text of the part does not stay in memory.
 export function partsInDocument(document: DocumentLike, doc: string, rootId: string): PartsInDocument {
   const root = document.getElementById(rootId);
   const scripts = [...document.querySelectorAll(partSelector(doc))];

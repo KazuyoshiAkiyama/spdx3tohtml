@@ -69,9 +69,10 @@ export interface RawPart {
   data: string;
 }
 
-// An array holds at most 2^32 - 1 items.
+const MAX_ARRAY_LENGTH = 2 ** 32 - 1;
+
 const countOf = (text: string | undefined): number => {
-  if (text === undefined || !/^\d+$/.test(text) || Number(text) > 2 ** 32 - 1) throw new PartsError(DAMAGED);
+  if (text === undefined || !/^\d+$/.test(text) || Number(text) > MAX_ARRAY_LENGTH) throw new PartsError(DAMAGED);
   return Number(text);
 };
 

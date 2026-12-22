@@ -187,11 +187,11 @@ describe('run', () => {
 
   it('stops at a signal that comes while it reads the --diff base, with stdin input, exits with 130 and leaves no file', async () => {
     const cwd = tempDir('spdx3-signal-diff-');
-    // The inexact number makes the base read write a warning, the moment this test chooses for the signal.
-    await writeFile(join(cwd, 'base.json'), '{"@context":"c","@graph":[{"type":"Person","spdxId":"urn:p","n":12345678901234567890}]}');
+    const inexactNumber = '12345678901234567890';
+    await writeFile(join(cwd, 'base.json'), `{"@context":"c","@graph":[{"type":"Person","spdxId":"urn:p","n":${inexactNumber}}]}`);
     const controller = new AbortController();
-    const stderr = new Writable({ write(_chunk, _encoding, done) { controller.abort('SIGINT'); done(); } });
-    const code = await run(['--diff', 'base.json', '-o', 'out.html'], { stdin: new PassThrough(), stdout: new PassThrough(), stderr, cwd, stdinIsTTY: false, signal: controller.signal }, assets);
+    const signalAtFirstWarning = new Writable({ write(_chunk, _encoding, done) { controller.abort('SIGINT'); done(); } });
+    const code = await run(['--diff', 'base.json', '-o', 'out.html'], { stdin: new PassThrough(), stdout: new PassThrough(), stderr: signalAtFirstWarning, cwd, stdinIsTTY: false, signal: controller.signal }, assets);
     assert.equal(code, 130);
     assert.deepEqual(await readdir(cwd), ['base.json']);
   });
