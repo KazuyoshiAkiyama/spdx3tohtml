@@ -84,8 +84,7 @@ function trackPending() {
 }
 
 async function documentInFile() {
-  const { root, parts } = partsInHtml(readFileSync(target, 'utf8'), 'main', ROOT_ID.main);
-  const read = await readParts(root, parts, (value) => value);
+  const read = await readParts(partsInHtml(readFileSync(target, 'utf8'), 'main', ROOT_ID.main), (value) => value);
   return { ...JSON.parse(read.root), '@graph': read.elements };
 }
 

@@ -1,15 +1,15 @@
 // Usage: node scripts/compare-pages.mjs <a.html> <b.html>
 import { readFileSync } from 'node:fs';
-import { partsInHtml, readParts } from '../src/parts/index.ts';
+import { partsInHtml, readParts, withoutParts } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 
 async function comparable(html) {
   const documents = [];
   for (const [doc, rootId] of Object.entries(ROOT_ID)) {
-    const { root, parts } = partsInHtml(html, doc, rootId);
-    if (root !== null) documents.push(JSON.stringify((await readParts(root, parts, (value) => value)).elements));
+    const found = partsInHtml(html, doc, rootId);
+    if (found.root !== null) documents.push(JSON.stringify((await readParts(found, (value) => value)).elements));
   }
-  const page = html.replace(/<script type="application\/octet-stream" class="jsonld-part"[^>]*>[^<]*<\/script>\n/g, '').replace(/(<script id="app-script">)[\s\S]*?(<\/script>)/, '$1$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
+  const page = withoutParts(html).replace(/(<script id="app-script">)[\s\S]*?(<\/script>)/, '$1$2').replace(/(<style>)[\s\S]*?(<\/style>)/, '$1$2');
   return [page, ...documents].join('\n');
 }
 

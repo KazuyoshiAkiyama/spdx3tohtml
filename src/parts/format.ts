@@ -11,9 +11,16 @@ export class PartsError extends Error {
 
 export const DAMAGED = 'The parts of the document are incomplete or damaged';
 
+export type Json = null | boolean | number | string | Json[] | JsonObject;
+
+export interface JsonObject {
+  [key: string]: Json;
+}
+
 export interface RawRoot {
   version: string | undefined;
   count: string | undefined;
+  attributes: Record<string, string>;
   json: string;
 }
 
@@ -24,6 +31,18 @@ export interface RawPart {
   data: string;
 }
 
+export interface FoundParts {
+  root: RawRoot | null;
+  parts: Iterable<RawPart>;
+}
+
+export const rawRoot = (named: Readonly<Record<string, string>>, json: string): RawRoot => ({
+  version: named['data-version'],
+  count: named['data-count'],
+  attributes: Object.fromEntries(Object.entries(named).filter(([name]) => name.startsWith('data-') && name !== 'data-version' && name !== 'data-count')),
+  json,
+});
+
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1;
 
 const countOf = (text: string | undefined): number => {
@@ -31,11 +50,9 @@ const countOf = (text: string | undefined): number => {
   return Number(text);
 };
 
-export type JsonElement = { readonly [key: string]: unknown };
+const isElement = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isElement = (value: unknown): value is JsonElement => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-export async function readParts<T>(root: RawRoot | null, parts: Iterable<RawPart>, asElement: (value: JsonElement) => T, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
+export async function readParts<T>({ root, parts }: FoundParts, asElement: (value: JsonObject) => T, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
   if (root === null) throw new PartsError('The document has no root');
   if (root.version !== String(PARTS_VERSION)) throw new PartsError(`The document has parts of version ${root.version}, and this reader reads version ${PARTS_VERSION}`);
   const placed: (T | undefined)[] = new Array(countOf(root.count));

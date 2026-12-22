@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { documentWriter, gzipBase64Pack, partsInDocument, partsInHtml, readParts, PartsError, type Pack, type RawPart } from '../src/parts/index.ts';
+import { documentWriter, gzipBase64Pack, partsInHtml, readParts, PartsError, takePartsFromDocument, type Pack, type RawPart } from '../src/parts/index.ts';
 import { gzipBase64PackLevel9 } from '../src/parts/node.ts';
 
 const DAMAGED = new PartsError('The parts of the document are incomplete or damaged');
 const asObject = (value: object): object => value;
-const root = (count: number) => ({ version: '1', count: String(count), json: '{"@graph":[]}' });
+const root = (count: number) => ({ version: '1', count: String(count), attributes: {}, json: '{"@graph":[]}' });
 const body = async (gaps: unknown, elements: unknown[], count = elements.length): Promise<RawPart> =>
   ({ group: 'g', encoding: 'gzip+base64', count: String(count), data: await gzipBase64PackLevel9(JSON.stringify([gaps, ...elements])) });
 
@@ -23,11 +23,11 @@ describe('the parts', () => {
     const elements = Array.from({ length: 50 }, (_, at) => ({ at, group: 'abc'.charAt(at % 3), text: 'x'.repeat(at) }));
     for (const pack of [gzipBase64Pack, gzipBase64PackLevel9]) {
       const { html, count } = await written(elements, { groupOf: (element) => element.group, pack, partCharacters: 200, root: { x: '</script>', '@graph': elements }, extra: { 'data-name': 'a"<&>' } });
-      const { root: found, parts } = partsInHtml(html, 'd', 'r');
-      assert.ok(parts.length > 3);
+      const found = partsInHtml(html, 'd', 'r');
+      assert.ok(found.parts.length > 3);
       assert.equal(count, elements.length);
-      const read = await readParts(found, parts, asObject);
-      assert.deepEqual(read, { root: '{"x":"\\u003c/script\\u003e","@graph":[]}', elements });
+      assert.deepEqual(await readParts(found, asObject), { root: '{"x":"\\u003c/script\\u003e","@graph":[]}', elements });
+      assert.deepEqual(found.root?.attributes, { 'data-name': 'a"<&>' });
       assert.match(html, / data-name="a&quot;&lt;&amp;&gt;"/);
       assert.ok(html.lastIndexOf('class="jsonld-part"') < html.indexOf(' id="r"'));
     }
@@ -57,10 +57,10 @@ describe('the parts', () => {
       ['a count that is not a number', [{ ...await body([0], [{}]), count: '1e0' }], 1],
       ['a count past the length of an array', [{ ...await body([0], [{}]), count: '4294967296' }], 1],
     ];
-    for (const [name, parts, count] of cases) await assert.rejects(readParts(root(count), parts, asObject), DAMAGED, name);
-    await assert.rejects(readParts({ ...root(1), count: undefined }, [await body([0], [{}])], asObject), DAMAGED);
-    await assert.rejects(readParts({ ...root(1), count: '4294967296' }, [await body([0], [{}])], asObject), DAMAGED);
-    assert.deepEqual((await readParts(root(3), [await body([1], [{ b: 1 }]), await body([0, 2], [{ a: 1 }, { c: 1 }])], asObject)).elements, [{ a: 1 }, { b: 1 }, { c: 1 }]);
+    for (const [name, parts, count] of cases) await assert.rejects(readParts({ root: root(count), parts }, asObject), DAMAGED, name);
+    await assert.rejects(readParts({ root: { ...root(1), count: undefined }, parts: [await body([0], [{}])] }, asObject), DAMAGED);
+    await assert.rejects(readParts({ root: { ...root(1), count: '4294967296' }, parts: [await body([0], [{}])] }, asObject), DAMAGED);
+    assert.deepEqual((await readParts({ root: root(3), parts: [await body([1], [{ b: 1 }]), await body([0, 2], [{ a: 1 }, { c: 1 }])] }, asObject)).elements, [{ a: 1 }, { b: 1 }, { c: 1 }]);
   });
 
   it('refuse another version and a missing root before they decode a part', async () => {
@@ -69,26 +69,26 @@ describe('the parts', () => {
       decoded = true;
       yield { group: 'g', encoding: 'gzip+base64', count: '0', data: '' };
     };
-    await assert.rejects(readParts({ ...root(0), version: '2' }, parts(), asObject), new PartsError('The document has parts of version 2, and this reader reads version 1'));
-    await assert.rejects(readParts(null, parts(), asObject), new PartsError('The document has no root'));
+    await assert.rejects(readParts({ root: { ...root(0), version: '2' }, parts: parts() }, asObject), new PartsError('The document has parts of version 2, and this reader reads version 1'));
+    await assert.rejects(readParts({ root: null, parts: parts() }, asObject), new PartsError('The document has no root'));
     assert.equal(decoded, false);
   });
 
   it('refuse broken base64, broken gzip and an unknown encoding', async () => {
     const valid = await body([0], [{}]);
     const invalid = new PartsError('A part is not valid gzip+base64');
-    await assert.rejects(readParts(root(1), [{ ...valid, data: 'not*base64' }], asObject), invalid);
-    await assert.rejects(readParts(root(1), [{ ...valid, data: valid.data.slice(0, 20) }], asObject), invalid);
-    await assert.rejects(readParts(root(1), [{ ...valid, data: btoa('not gzip') }], asObject), invalid);
-    await assert.rejects(readParts(root(1), [{ ...valid, encoding: 'br' }], asObject), new PartsError('A part has an unknown encoding: br'));
-    await assert.rejects(readParts(root(1), [{ ...valid, encoding: undefined }], asObject), new PartsError('A part has an unknown encoding: undefined'));
+    await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, data: 'not*base64' }] }, asObject), invalid);
+    await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, data: valid.data.slice(0, 20) }] }, asObject), invalid);
+    await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, data: btoa('not gzip') }] }, asObject), invalid);
+    await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, encoding: 'br' }] }, asObject), new PartsError('A part has an unknown encoding: br'));
+    await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, encoding: undefined }] }, asObject), new PartsError('A part has an unknown encoding: undefined'));
   });
 
   it('count the elements that they write, and write none for none', async () => {
     const { html, count } = await written([]);
-    const { root: found, parts } = partsInHtml(html, 'd', 'r');
-    assert.deepEqual([count, parts], [0, []]);
-    assert.deepEqual((await readParts(found, parts, asObject)).elements, []);
+    const found = partsInHtml(html, 'd', 'r');
+    assert.deepEqual([count, found.parts], [0, []]);
+    assert.deepEqual((await readParts(found, asObject)).elements, []);
   });
 
   it('are found in a page by the name of their document and the id of its root, among other scripts', async () => {
@@ -99,7 +99,7 @@ describe('the parts', () => {
     const one = partsInHtml(html, 'one', 'root-one');
     const two = partsInHtml(html, 'two', 'root-two');
     assert.deepEqual([one.parts.map((part) => part.group), two.parts.map((part) => part.group)], [['one'], ['two']]);
-    assert.deepEqual([(await readParts(one.root, one.parts, asObject)).elements, (await readParts(two.root, two.parts, asObject)).elements], [[{ a: 1 }, { b: 2 }], [{ c: 3 }]]);
+    assert.deepEqual([(await readParts(one, asObject)).elements, (await readParts(two, asObject)).elements], [[{ a: 1 }, { b: 2 }], [{ c: 3 }]]);
     assert.deepEqual(partsInHtml(html, 'one', 'root-two').root?.count, '1');
     assert.equal(partsInHtml(html, 'three', 'root-three').root, null);
   });
@@ -110,21 +110,22 @@ describe('the parts', () => {
       await assert.rejects(written([], { rootId: name }), PartsError, name);
       assert.throws(() => partsInHtml('', name, 'r'), PartsError, name);
       assert.throws(() => partsInHtml('', 'd', name), PartsError, name);
-      assert.throws(() => partsInDocument({ getElementById: () => null, querySelectorAll: () => [] }, name, 'r'), PartsError, name);
+      assert.throws(() => takePartsFromDocument({ getElementById: () => null, querySelectorAll: () => [] }, name, 'r'), PartsError, name);
     }
     for (const name of ['data-version', 'data-count', 'id', 'data-a"b']) await assert.rejects(written([], { extra: { [name]: 'x' } }), PartsError, name);
   });
 
   it('are read from a document object, which loses each part script once the reader has its text', async () => {
     const elements = Array.from({ length: 20 }, (_, at) => ({ at, text: 'x'.repeat(at) }));
-    const { html } = await written(elements, { groupOf: (element) => String(element.at % 2), partCharacters: 50 });
+    const { html } = await written(elements, { groupOf: (element) => String(element.at % 2), partCharacters: 50, extra: { 'data-name': 'n' } });
     const { document } = parseHTML(`<!DOCTYPE html><html><body>${html}</body></html>`);
     const scripts = [...document.querySelectorAll('script.jsonld-part')];
-    const found = partsInDocument(document, 'd', 'r');
+    const found = takePartsFromDocument(document, 'd', 'r');
     assert.ok(scripts.length > 2);
     assert.equal(found.partCount, scripts.length);
-    assert.equal(found.estimatedHeap, 3 * scripts.reduce((sum, script) => sum + Number(script.getAttribute('data-json')), 0));
-    assert.deepEqual(await readParts(found.root, found.parts, asObject), { root: '{"@graph":[]}', elements });
+    assert.equal(found.jsonCharacters, scripts.reduce((sum, script) => sum + Number(script.getAttribute('data-json')), 0));
+    assert.deepEqual(found.root?.attributes, { 'data-name': 'n' });
+    assert.deepEqual(await readParts(found, asObject), { root: '{"@graph":[]}', elements });
     assert.equal(document.querySelectorAll('script.jsonld-part').length, 0);
   });
 });

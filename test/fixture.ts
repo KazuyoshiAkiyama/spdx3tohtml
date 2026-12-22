@@ -3,7 +3,6 @@ import type { LicenseTexts } from '../src/model/license-texts.ts';
 import { partsInHtml, readParts } from '../src/parts/index.ts';
 import { ROOT_ID, type DocumentRole } from '../src/html/documents.ts';
 import { indentedPieces, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../src/model/document.ts';
-import type { JsonObject } from '../src/model/json.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,8 +36,7 @@ export const indented = (doc: SpdxDocument): string => [...indentedPieces(doc)].
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
 export async function embeddedJson(html: string, role: DocumentRole = 'main'): Promise<string> {
-  const { root, parts } = partsInHtml(html, role, ROOT_ID[role]);
-  const read = await readParts(root, parts, (value) => rehydrateObject(value as JsonObject));
+  const read = await readParts(partsInHtml(html, role, ROOT_ID[role]), rehydrateObject);
   return indented(withGraph(parseDocument(read.root), read.elements));
 }
 

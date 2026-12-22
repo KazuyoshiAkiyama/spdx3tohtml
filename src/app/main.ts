@@ -1,6 +1,5 @@
 import { DocumentError, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../model/document.ts';
-import type { JsonObject } from '../model/json.ts';
-import { PartsError, partsInDocument, readParts, type PartsInDocument } from '../parts/index.ts';
+import { PartsError, readParts, takePartsFromDocument, type PartsInDocument } from '../parts/index.ts';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
@@ -23,11 +22,14 @@ const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
-const inDocument = (role: DocumentRole): PartsInDocument => partsInDocument(document, role, ROOT_ID[role]);
+const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
+
+const HEAP_PER_JSON_CHARACTER = 3;
 
 // A tab that runs out of JS heap crashes, which no script can catch, so the page refuses a document before it reads it.
 // Only Chromium tells the limit.
-function refuseTooLarge(needed: number): void {
+function refuseTooLarge(jsonCharacters: number): void {
+  const needed = jsonCharacters * HEAP_PER_JSON_CHARACTER;
   const heapLimit = (performance as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit;
   if (heapLimit === undefined || needed <= heapLimit) return;
   const mb = (bytes: number): number => Math.ceil(bytes / 1e6);
@@ -35,14 +37,14 @@ function refuseTooLarge(needed: number): void {
 }
 
 async function read(found: PartsInDocument, onPart: () => void): Promise<SpdxDocument> {
-  const { root, elements } = await readParts(found.root, found.parts, (value) => rehydrateObject(value as JsonObject), onPart);
+  const { root, elements } = await readParts(found, rehydrateObject, onPart);
   return withGraph(parseDocument(root), elements);
 }
 
-async function documents(app: HTMLElement, lang: Lang): Promise<[SpdxDocument, SpdxDocument | null]> {
-  const main = inDocument('main');
-  const base = inDocument('base');
-  refuseTooLarge(main.estimatedHeap + base.estimatedHeap);
+async function documents(app: HTMLElement, lang: Lang): Promise<[SpdxDocument, { name: string; doc: SpdxDocument } | null]> {
+  const main = takeParts('main');
+  const base = takeParts('base');
+  refuseTooLarge(main.jsonCharacters + base.jsonCharacters);
   const status = app.querySelector('[role="status"]');
   const total = main.partCount + base.partCount;
   let done = 0;
@@ -50,7 +52,7 @@ async function documents(app: HTMLElement, lang: Lang): Promise<[SpdxDocument, S
     done += 1;
     if (status) status.textContent = text(lang, 'readingPart', { done, total });
   };
-  return [await read(main, onPart), base.root === null ? null : await read(base, onPart)];
+  return [await read(main, onPart), base.root === null ? null : { name: base.root.attributes['data-name'] ?? '', doc: await read(base, onPart) }];
 }
 
 async function start(root: HTMLElement): Promise<void> {
@@ -60,7 +62,7 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   try {
-    const [data, oldData] = await documents(root, lang);
+    const [data, diff] = await documents(root, lang);
     mount({
       root,
       document: data,
@@ -68,7 +70,7 @@ async function start(root: HTMLElement): Promise<void> {
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
-      ...(oldData === null ? {} : { diff: { name: document.getElementById(ROOT_ID.base)?.getAttribute('data-name') ?? '', doc: oldData } }),
+      ...(diff === null ? {} : { diff }),
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
       attachGraph: attachSigma,

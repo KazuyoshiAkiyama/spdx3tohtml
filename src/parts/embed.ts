@@ -1,5 +1,5 @@
 import { ENCODING, type Pack } from './codec.ts';
-import { PARTS_VERSION, PartsError, type RawPart, type RawRoot } from './format.ts';
+import { PARTS_VERSION, PartsError, rawRoot, type RawPart, type RawRoot } from './format.ts';
 
 const HTML_ESCAPE: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const JSON_ESCAPE: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\u003e', '&': '\\u0026', '\u2028': '\\u2028', '\u2029': '\\u2029' };
@@ -84,6 +84,8 @@ function attributesOf(text: string): Record<string, string> {
   return named;
 }
 
+export const withoutParts = (html: string): string => html.replace(new RegExp(`${PART_SCRIPT.source}\\n?`, 'g'), '');
+
 export function partsInHtml(html: string, doc: string, rootId: string): { root: RawRoot | null; parts: RawPart[] } {
   checkedName(doc);
   checkedName(rootId);
@@ -91,7 +93,7 @@ export function partsInHtml(html: string, doc: string, rootId: string): { root: 
   const root = roots.find(({ named }) => named['id'] === rootId);
   const parts = [...html.matchAll(PART_SCRIPT)].map(([, attributes = '', data = '']) => ({ named: attributesOf(attributes), data })).filter(({ named }) => named['data-doc'] === doc);
   return {
-    root: root === undefined ? null : { version: root.named['data-version'], count: root.named['data-count'], json: root.json },
+    root: root === undefined ? null : rawRoot(root.named, root.json),
     parts: parts.map(({ named, data }) => ({ group: named['data-group'], encoding: named['data-encoding'], count: named['data-count'], data })),
   };
 }

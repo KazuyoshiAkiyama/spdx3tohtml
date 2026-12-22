@@ -27,7 +27,7 @@ A page can hold more than one document. Each document has a name, and a root scr
 
 A page can give a root script more attributes, each named `data-` and not `data-version` or `data-count`. A reader ignores the attributes that it does not know. The values of all attributes are escaped for HTML: `&`, `<`, `>` and `"` are written as `&amp;`, `&lt;`, `&gt;` and `&quot;`.
 
-The format is the scripts and the attributes that an HTML parser finds, not the bytes of their tags, so a reader of a page from any writer uses an HTML parser. `partsInHtml` in `src/parts/` reads without one, and reads only the tags exactly as `partScript` and `rootScript` write them: a check of a page that this code wrote needs no parser, and the format keeps one definition.
+The format is the scripts and the attributes that an HTML parser finds, not the bytes of their tags, so a reader of a page from any writer uses an HTML parser. `partsInHtml` in `src/parts/` reads without one, and reads only the tags exactly as `documentWriter` writes them: a check of a page that this code wrote needs no parser, and the format keeps one definition.
 
 The root script holds the root object of the document as compact JSON, with `"@graph": []` at the place of `@graph`. The other keys of the root keep their order. The text is escaped for a script element: `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes. A root that has no `@graph` is the whole document: its root script holds it as it is, with `data-count` 0, and it has no parts.
 
@@ -78,12 +78,14 @@ A part script holds the text of its encoding as it is, so an encoding gives only
 | Export | What it does |
 | --- | --- |
 | `documentWriter({ doc, rootId, groupOf, pack, put, partCharacters? })` | Takes elements one at a time with `add`, and gives the text of each part script to `put`. `end(root, extra?)` writes the open batches, then the root script of `root` with `"@graph": []` and the attributes `extra`, and gives the number of elements. `partCharacters` is the size at which a batch closes, 3,300,000 by default. |
-| `partsInDocument(document, doc, rootId)` | Finds the root and the parts of a document in a DOM `Document`, the number of parts, and the estimated memory of the document. Each part removes its script once read. |
-| `partsInHtml(html, doc, rootId)` | Finds the same in the text of a page that `partScript` and `rootScript` wrote. |
-| `readParts(root, parts, asElement, onPart?)` | Checks and decodes the parts, and gives the JSON of the root and the elements in the order of their keys. `asElement` maps each element, which is already checked to be a JSON object. |
+| `takePartsFromDocument(document, doc, rootId)` | Finds the root and the parts of a document in a DOM `Document`, with the number of parts and `jsonCharacters`, the sum of `data-json` over the parts. The parts can be read once: each part removes its script as it is read. |
+| `partsInHtml(html, doc, rootId)` | Finds the root and the parts in the text of a page that `documentWriter` wrote. |
+| `withoutParts(html)` | Gives the text of such a page without its part scripts. |
+| `readParts(found, asElement, onPart?)` | Checks and decodes the parts that a finder found, and gives the JSON of the root and the elements in the order of their keys. `asElement` maps each element, which is already checked to be a `JsonObject`. |
 | `gzipBase64Pack`, `Pack` | The `pack` of `documentWriter` that compresses with the `CompressionStream` of the platform, and the type of a `pack`: a function from the body of a part to its `gzip+base64` text. |
 | `PartsError` | The error of every check. |
-| `PARTS_VERSION` | The version that the code writes and reads. |
+
+A finder gives the root as a `RawRoot`, whose `attributes` are the `data-` attributes of the root script other than `data-version` and `data-count`. The types in these signatures are exported too: `DocumentWriter`, `FoundParts`, `PartsInDocument`, `RawRoot`, `RawPart`, `Json` and `JsonObject`.
 
 ## In spdx3tohtml
 
@@ -97,4 +99,4 @@ The command compresses at gzip level 9. Save HTML and Save as of the page write 
 
 The page removes each part script once it has read it, so that its text does not stay in memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has the root script but no parts, and the page refuses it with `The parts of the document are incomplete or damaged`. Save HTML and Save as write the parts again.
 
-Before it decodes a part, the page estimates the memory of the document as 3 bytes for each character of `data-json`, and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.
+Before it decodes a part, the page estimates the memory of the document as 3 bytes for each character of `data-json`, from `jsonCharacters`,, and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.

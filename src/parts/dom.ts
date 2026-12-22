@@ -1,10 +1,9 @@
 import { partSelector } from './embed.ts';
-import type { RawPart, RawRoot } from './format.ts';
-
-const HEAP_PER_JSON_CHARACTER = 3;
+import { rawRoot, type FoundParts, type RawPart } from './format.ts';
 
 interface ScriptLike {
   getAttribute(name: string): string | null;
+  getAttributeNames(): string[];
   readonly textContent: string | null;
   remove(): void;
 }
@@ -14,27 +13,25 @@ interface DocumentLike {
   querySelectorAll(selector: string): Iterable<ScriptLike>;
 }
 
-export interface PartsInDocument {
-  root: RawRoot | null;
-  parts: Iterable<RawPart>;
+export interface PartsInDocument extends FoundParts {
   partCount: number;
-  estimatedHeap: number;
+  jsonCharacters: number;
 }
 
 const valueOf = (script: ScriptLike, name: string): string | undefined => script.getAttribute(name) ?? undefined;
 
-export function partsInDocument(document: DocumentLike, doc: string, rootId: string): PartsInDocument {
+export function takePartsFromDocument(document: DocumentLike, doc: string, rootId: string): PartsInDocument {
   const root = document.getElementById(rootId);
   const scripts = [...document.querySelectorAll(partSelector(doc))];
   return {
-    root: root && { version: valueOf(root, 'data-version'), count: valueOf(root, 'data-count'), json: root.textContent ?? '' },
-    parts: (function* () {
+    root: root && rawRoot(Object.fromEntries(root.getAttributeNames().map((name) => [name, root.getAttribute(name) ?? ''])), root.textContent ?? ''),
+    parts: (function* (): Generator<RawPart> {
       for (let script = scripts.shift(); script !== undefined; script = scripts.shift()) {
         yield { group: valueOf(script, 'data-group'), encoding: valueOf(script, 'data-encoding'), count: valueOf(script, 'data-count'), data: script.textContent ?? '' };
         script.remove();
       }
     })(),
     partCount: scripts.length,
-    estimatedHeap: scripts.reduce((sum, script) => sum + Number(valueOf(script, 'data-json') ?? 0), 0) * HEAP_PER_JSON_CHARACTER,
+    jsonCharacters: scripts.reduce((sum, script) => sum + Number(valueOf(script, 'data-json') ?? 0), 0),
   };
 }

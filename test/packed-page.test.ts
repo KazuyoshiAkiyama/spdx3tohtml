@@ -117,6 +117,8 @@ describe('the page', () => {
     const page = await convert(['new.json', '--diff', 'old.json']);
     assert.deepEqual(new Set(partsOf(page).map((part) => part.doc)), new Set(['main', 'base']));
     assert.deepEqual([await embeddedJson(page), await embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
+    const { app } = await opened(page, 'diff');
+    assert.match(app?.textContent ?? '', /old\.json/);
   });
 
   it('says that it is loading, then which part it reads, until the document is read, in the language of the page', async () => {
