@@ -57,7 +57,7 @@ async function documents(app: HTMLElement, lang: Lang): Promise<[SpdxDocument, {
 
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
-  if (typeof DecompressionStream === 'undefined') {
+  if (typeof DecompressionStream === 'undefined' || typeof CompressionStream === 'undefined') {
     root.textContent = text(lang, 'oldBrowser');
     return;
   }
