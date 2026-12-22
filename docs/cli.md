@@ -235,6 +235,7 @@ A large input takes about 40 % more time than in 0.11.0, because the command wri
 The conversion has these limits:
 
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
+- The root without `@graph` must fit in one string. A larger root is an error with exit code 2 and `The root without @graph is too large to write as one string. A string holds at most 536870888 characters`. For the older document of `--diff`, the error starts with its file name and a colon, as in `old.json: The root without @graph is too large to write as one string`.
 - It writes its warnings after the page. When a check or the write fails, it writes no warning.
 - It reads a value nested up to 2,000 levels deep, with the root object as level 1. A deeper value is an error with exit code 2 and `A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read`. In Chromium, the deepest page that opened had 2,613 to 2,903 levels, and 2,498 to 2,517 with `--diff`, so the limit leaves a margin of about 500 levels.
 - When more than one thing is wrong, it reports the first error that it meets. The order of the checks can change between versions.

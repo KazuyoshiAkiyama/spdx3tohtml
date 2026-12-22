@@ -31,7 +31,7 @@ before(() => {
   cwd = tempDir('spdx3-packed-');
   writeFileSync(join(cwd, 'rich.json'), RICH);
   writeFileSync(join(cwd, 'new.json'), AFTER);
-  writeFileSync(join(cwd, 'old.json'), BEFORE);
+  writeFileSync(join(cwd, 'old &"<>.json'), BEFORE);
 });
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
@@ -113,12 +113,12 @@ describe('the page', () => {
     assert.deepEqual(await decompressed(page), await decompressed(saved));
   });
 
-  it('holds the older document of --diff in parts too', async () => {
-    const page = await convert(['new.json', '--diff', 'old.json']);
+  it('holds the older document of --diff in parts too, and its file name intact', async () => {
+    const page = await convert(['new.json', '--diff', 'old &"<>.json']);
     assert.deepEqual(new Set(partsOf(page).map((part) => part.doc)), new Set(['main', 'base']));
     assert.deepEqual([await embeddedJson(page), await embeddedJson(page, 'base')], [indented(parseDocument(AFTER)), indented(parseDocument(BEFORE))]);
     const { app } = await opened(page, 'diff');
-    assert.match(app?.textContent ?? '', /old\.json/);
+    assert.ok(app?.textContent?.includes('old &"<>.json'), app?.textContent ?? '');
   });
 
   it('says that it is loading, then which part it reads, until the document is read, in the language of the page', async () => {
