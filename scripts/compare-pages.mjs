@@ -1,4 +1,3 @@
-// Usage: node scripts/compare-pages.mjs <a.html> <b.html>
 import { readFileSync } from 'node:fs';
 import { partsInHtml, readParts, withoutParts } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';

@@ -26,8 +26,7 @@ const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument
 
 const HEAP_PER_JSON_CHARACTER = 3;
 
-// A tab that runs out of JS heap crashes, which no script can catch, so the page refuses a document before it reads it.
-// Only Chromium tells the limit.
+// A tab that runs out of JS heap crashes, which no script can catch. Only Chromium tells the limit.
 function refuseTooLarge(jsonCharacters: number): void {
   const needed = jsonCharacters * HEAP_PER_JSON_CHARACTER;
   const heapLimit = (performance as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit;
