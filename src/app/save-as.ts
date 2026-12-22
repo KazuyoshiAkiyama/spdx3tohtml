@@ -3,7 +3,7 @@ import { text } from './i18n.ts';
 
 interface SaveTarget {
   name: string;
-  write(content: string): Promise<void>;
+  write(content: Blob): Promise<void>;
 }
 
 export interface SaveHost {

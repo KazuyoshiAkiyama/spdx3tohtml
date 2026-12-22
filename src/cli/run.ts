@@ -4,10 +4,11 @@ import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import { gzipSync } from 'node:zlib';
 import packageJson from '../../package.json' with { type: 'json' };
-import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
-import type { Packed } from '../html/packed.ts';
+import { DocumentError, graphOf, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
+import type { PageInput } from '../html/page.ts';
+import { writeChunks, type PackedChunk } from '../parts/index.ts';
+import { gridTabFor } from '../model/tables.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
@@ -19,7 +20,7 @@ import { rootKeyProblem, scanWholeText, TOO_DEEP } from './whole-text.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts, type PageInput } from './stream.ts';
+import { gzipPart, openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts } from './stream.ts';
 
 const VERSION = packageJson.version;
 
@@ -116,15 +117,15 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
 
   const extras = await loadExtras(io, parsed);
   if (typeof extras === 'number') return extras;
-  let diff: { name: string; packedDocument: Packed } | null = null;
+  let diff: PageInput['diff'];
   if (parsed.diff !== null) {
     if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
     const prefix = `${oneLine(basename(parsed.diff))}: `;
     const base = await readDocument(io, parsed.diff, '--diff', 'the page', prefix);
     if (typeof base === 'number') return base;
-    const oldJson = serialize(io, base, prefix);
-    if (typeof oldJson === 'number') return oldJson;
-    diff = { name: basename(parsed.diff), packedDocument: gzipSync(oldJson, { level: 6 }).toString('base64') as Packed };
+    const chunks: PackedChunk[] = [];
+    const count = await writeChunks(graphOf(base), gridTabFor, gzipPart, (chunk) => chunks.push(chunk));
+    diff = { name: basename(parsed.diff), document: { chunks, root: base.root, count } };
   }
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
@@ -143,7 +144,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   try {
     read = await streamPage({
       source: inputSource(io, parsed.input),
-      page: { ...pageInput(parsed, assets, extras), ...(diff === null ? {} : { diff }) },
+      page: { ...pageInput(parsed, assets, extras), ...(diff === undefined ? {} : { diff }) },
       list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
       sink: output.sink,
@@ -226,7 +227,7 @@ async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> 
   return { icon, columns, vex };
 }
 
-function pageInput(parsed: Convert, assets: Assets, { icon, columns, vex }: Extras): PageInput {
+function pageInput(parsed: Convert, assets: Assets, { icon, columns, vex }: Extras): Omit<PageInput, 'licenseTexts'> {
   return {
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,

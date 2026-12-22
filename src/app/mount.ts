@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import { assignRelationships, changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, renameElement, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
-import { elementId, graphOf, isRelatable, isRelationship, refIds, serializeDocument, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, refIds, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { isKindOf, isShownOnly, isShownOnlyClass, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
@@ -24,8 +24,7 @@ import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking, relationshipTypeValues, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
-import { renderPage, type Lang } from '../html/page.ts';
-import { packText, type Packed } from '../html/packed.ts';
+import { savedPage, type Lang } from '../html/page.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
@@ -771,17 +770,16 @@ export function mount(options: MountOptions): Mounted {
     noteDirty();
   }
 
-  function written(): { json: string; stamp: Stamp | null } {
+  function written(): { saved: SpdxDocument; stamp: Stamp | null } {
     const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: packageJson.version, renames: state.renames });
-    return { json: serializeDocument(stamp?.document ?? state.doc), stamp };
+    return { saved: stamp?.document ?? state.doc, stamp };
   }
 
-  function pageHtml(packedDocument: Packed): string {
-    return renderPage({
+  function pageBlob(saved: SpdxDocument): Promise<Blob> {
+    const page = savedPage({
       title: options.parts.title,
       css: options.parts.css,
       js: options.parts.js,
-      packedDocument,
       notices: options.parts.notices,
       lang: state.lang,
       ...(options.parts.icon ? { icon: options.parts.icon } : {}),
@@ -790,7 +788,8 @@ export function mount(options: MountOptions): Mounted {
       ...(options.parts.columns === undefined ? {} : { columns: options.parts.columns }),
       ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
       ...(options.parts.licenseTexts === undefined ? {} : { licenseTexts: options.parts.licenseTexts }),
-    });
+    }, saved);
+    return page.then((parts) => new Blob(parts, { type: 'text/html' }));
   }
 
   function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
@@ -803,9 +802,9 @@ export function mount(options: MountOptions): Mounted {
   async function saveAs(): Promise<void> {
     const owner = options.root.ownerDocument;
     const held = state.doc;
-    const { json, stamp } = written();
+    const { saved: edited, stamp } = written();
     // The picker opens before the compression ends, while the click still counts as a user activation.
-    const page = packText(json).then(pageHtml);
+    const page = pageBlob(edited);
     const current = locationFileName(host.location.pathname);
     const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), !sameDocument(options.document, held))}.html`;
     let saved = name;
@@ -818,15 +817,15 @@ export function mount(options: MountOptions): Mounted {
         saved = target.name;
         picked = true;
       } catch {
-        download(owner, name, await page, 'text/html');
+        download(owner, name, await page);
       }
-    } else download(owner, name, await page, 'text/html');
+    } else download(owner, name, await page);
     const html = await page;
     noteSaved(held, stamp);
     const same = picked && saved === current;
     savedDialog?.ask(same ? 'same' : 'other', saved, () => {
       if (same && host.location.protocol === 'file:') host.location.reload();
-      else host.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })));
+      else host.open(URL.createObjectURL(html));
     });
   }
 
@@ -1971,16 +1970,16 @@ export function mount(options: MountOptions): Mounted {
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
     saveJson() {
-      const { json, stamp } = written();
-      download(doc, `${fileStem(options.parts.title)}.json`, json, 'application/ld+json');
+      const { saved, stamp } = written();
+      download(doc, `${fileStem(options.parts.title)}.json`, new Blob([...indentedPieces(saved)], { type: 'application/ld+json' }));
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
       const held = state.doc;
-      const { json, stamp } = written();
+      const { saved, stamp } = written();
       const name = `${fileStem(options.parts.title)}.html`;
-      void packText(json).then((data) => {
-        download(doc, name, pageHtml(data), 'text/html');
+      void pageBlob(saved).then((page) => {
+        download(doc, name, page);
         noteSaved(held, stamp);
       });
     },
@@ -3350,8 +3349,7 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
   }
 }
 
-function download(owner: Document, filename: string, content: string, type: string): void {
-  const blob = new Blob([content], { type });
+function download(owner: Document, filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = el(owner, 'a');
   anchor.href = url;

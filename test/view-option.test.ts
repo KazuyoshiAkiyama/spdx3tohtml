@@ -104,7 +104,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},
-      pick: async () => ({ name: 'report.html', write: async (content: string) => void picks.push(content) }),
+      pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
     attachGraph: (_container, _elements, _layout, onSelect) => {
       attached += 1;
@@ -244,11 +244,11 @@ describe('a page written with --view table', () => {
     const page = open({ view: 'table', edit: false });
     page.click('header button[data-role="save-as"]');
     await page.settle();
-    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="table"><\/div>/);
+    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="table"><p role="status">/);
     const editable = open({ view: 'table' });
     editable.click('header button[data-role="save-as"]');
     await editable.settle();
-    assert.match(editable.picks[0] ?? '', /<div id="app" data-view="table"><\/div>/);
+    assert.match(editable.picks[0] ?? '', /<div id="app" data-view="table"><p role="status">/);
   });
 });
 
@@ -319,7 +319,7 @@ describe('a page written with --view graph', () => {
     const page = open({ view: 'graph', edit: false });
     page.click('header button[data-role="save-as"]');
     await page.settle();
-    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="graph"><\/div>/);
+    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="graph"><p role="status">/);
   });
 });
 

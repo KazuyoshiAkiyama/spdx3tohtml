@@ -4,23 +4,23 @@ import { constants as fsConstants, createWriteStream } from 'node:fs';
 import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
-import { createGzip } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { stringLimit } from '../model/document.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
 import { NESTING_LIMIT, rootKeyProblem, TOO_DEEP } from './whole-text.ts';
-import { renderPage } from '../html/page.ts';
-import type { Packed } from '../html/packed.ts';
+import { chunkScript, renderPageAround, rootScript, type PageInput } from '../html/page.ts';
+import { chunkWriter } from '../parts/index.ts';
+import { gridTabFor } from '../model/tables.ts';
 
 export class StreamError extends Error {}
 
 const NOT_JSON = 'The input is not JSON';
 const NOT_ARRAY = '@graph must be an array';
-const BATCH = 1 << 16;
 
 export type InputFacts = { replaced: boolean; inexactNumbers: number };
 
@@ -272,103 +272,47 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   return rootKeyProblem(keys) ?? problem;
 }
 
-// The base64 of the bytes in pieces whose length is a multiple of 3, so the pieces join to the base64 of the whole.
-class Base64 extends Transform {
-  private rest = Buffer.alloc(0);
-
-  override _transform(chunk: Buffer, _encoding: BufferEncoding, done: TransformCallback): void {
-    const all = this.rest.length === 0 ? chunk : Buffer.concat([this.rest, chunk]);
-    const whole = all.length - (all.length % 3);
-    this.rest = Buffer.from(all.subarray(whole));
-    done(null, whole === 0 ? undefined : all.toString('base64', 0, whole));
-  }
-
-  override _flush(done: TransformCallback): void {
-    done(null, this.rest.length === 0 ? undefined : this.rest.toString('base64'));
-  }
-}
-
 const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
   new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
-export type PageInput = Omit<Parameters<typeof renderPage>[0], 'packedDocument' | 'licenseTexts'>;
+const gzipText = promisify(gzip);
 
-function renderAround(page: PageInput, licenseTexts: string | null): [string, string] {
-  const packedMark = randomUUID() as Packed;
-  const [head, tail, ...more] = renderPage({ ...page, packedDocument: packedMark, ...(licenseTexts === null ? {} : { licenseTexts }) }).split(packedMark);
-  if (head === undefined || tail === undefined || more.length > 0) throw new Error('The page must hold the packed document once');
-  return [head, tail];
-}
+export const gzipPart = async (text: string): Promise<string> => (await gzipText(text, { level: 9 })).toString('base64');
 
-export async function streamPage(input: { source: ChunkSource; page: PageInput; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; chunkCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(input.source, facts));
   const items = scanRoot(reader, facts);
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
-  const skeleton = bareObject();
-  const graphMark = randomUUID();
-  const marker = JSON.stringify(graphMark);
-  const splitSkeleton = (): [string, string] => {
-    const text = fromInput(() => JSON.stringify(skeleton, null, 2));
-    const at = text.indexOf(marker);
-    return [text.slice(0, at), text.slice(at + marker.length)];
-  };
-  const keepEntry = (item: Item): void => {
-    if (item.kind === 'entry') skeleton[item.key] = item.value;
-  };
-  const assertSerializable = (): void => {
-    splitSkeleton();
-  };
-  const finish = (problem: string | null): void => {
-    if (problem === null) return;
-    assertSerializable();
-    throw new StreamError(problem);
-  };
-
-  async function* pieces(before: string): AsyncGenerator<string> {
-    let batch = `${before}[`;
-    let first = true;
+  const root = bareObject();
+  try {
+    const [head, tail] = renderPageAround(page);
+    // A read stream with no 'error' listener throws; the first next() starts the loop of decodeChunks, which adds one, before any await.
     let next = await items.next();
+    await put(sink, head);
+    const writer = chunkWriter(gridTabFor, gzipPart, (chunk) => put(sink, chunkScript('main', chunk)), input.chunkCharacters);
     for (; !next.done; next = await items.next()) {
       const item = next.value;
-      if (item.kind !== 'element') {
-        keepEntry(item);
-        continue;
-      }
-      collector?.add(item.value);
-      fromInput(() => unmatched.add(item.value));
-      const element = item.value;
-      batch = fromInput(() => `${batch}${first ? '' : ','}\n    ${JSON.stringify(element, null, 2).replaceAll('\n', '\n    ')}`);
-      first = false;
-      if (batch.length >= BATCH) {
-        yield batch;
-        batch = '';
+      if (item.kind === 'entry') root[item.key] = item.value;
+      else if (item.kind === 'graph') root['@graph'] = [];
+      else {
+        collector?.add(item.value);
+        fromInput(() => unmatched.add(item.value));
+        await writer.add(item.value).catch((error: unknown) => { throw error instanceof RangeError ? rangeFault() : error; });
       }
     }
-    finish(next.value);
-    const [again, after] = splitSkeleton();
-    if (again !== before) throw new Error('The text before @graph changed after it was written');
-    yield `${batch}${first ? ']' : '\n  ]'}${after}\n`;
-  }
-
-  try {
-    let next = await items.next();
-    for (; !next.done && next.value.kind !== 'graph'; next = await items.next()) keepEntry(next.value);
-    if (next.done) {
-      finish(next.value);
-      throw new Error('The scan ended without @graph, and it returns a problem then');
+    if (next.value !== null) {
+      // A root too large for one string fails as that, before the problem that the scan found.
+      fromInput(() => JSON.stringify(root));
+      throw new StreamError(next.value);
     }
-    skeleton['@graph'] = graphMark;
-    const [before] = splitSkeleton();
-    const [head, tail] = renderAround(page, null);
-    await put(sink, head);
-    await pipeline(Readable.from(pieces(before)), createGzip({ level: 6, chunkSize: 1 << 18 }), new Base64(), sink, { end: false });
+    const count = await writer.end();
     const texts = collector?.texts() ?? null;
-    const [again, after] = texts === null ? [head, tail] : renderAround(page, JSON.stringify(texts));
-    if (again !== head) throw new Error('The page before the packed document changed with the license texts');
-    sink.end(after);
+    const [again, after] = texts === null ? [head, tail] : renderPageAround({ ...page, licenseTexts: JSON.stringify(texts) });
+    if (again !== head) throw new Error('The page before the document changed with the license texts');
+    sink.end(`${fromInput(() => rootScript('main', root, count))}${after}`);
     await finished(sink);
   } finally {
     await reader.close();

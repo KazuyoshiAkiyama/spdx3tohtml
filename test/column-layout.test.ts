@@ -41,7 +41,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},
-      pick: async () => ({ name: 'report.html', write: async (content: string) => void picks.push(content) }),
+      pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
     searchDelay: 0,
     confirm: () => false,

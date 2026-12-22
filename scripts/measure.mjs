@@ -42,6 +42,7 @@ if ((positionals.length === 0) === (values.page === undefined) || !(Number.isInt
   process.exit(2);
 }
 const cli = resolve(values.cli ?? join(root, 'dist', 'cli.js'));
+const mode = values.page === undefined ? 'convert' : 'page';
 
 const built = statSync(cli).mtimeMs;
 const tree = dirname(dirname(cli));
@@ -126,7 +127,6 @@ async function renderer(browser) {
   return Math.max(...processes.filter(({ type }) => type === 'renderer').map(({ id }) => kibOf(`/proc/${id}/status`, 'VmHWM') / 1024));
 }
 
-// packages is null for --page: the run stops at the first rows.
 async function open(html, packages) {
   const browser = await chromium.launch();
   try {
@@ -148,7 +148,7 @@ async function open(html, packages) {
     const refused = page.waitForFunction(() => document.getElementById('app')?.textContent.startsWith('Cannot read the input') && document.getElementById('app').textContent, null, { polling: 250 }).then(async (text) => { throw new Error(await text.jsonValue()); });
     refused.catch(() => {});
     await Promise.race([reached('rows'), refused]);
-    if (packages === null) {
+    if (mode === 'page') {
       const session = await page.context().newCDPSession(page);
       await session.send('HeapProfiler.collectGarbage');
       const heap = (await session.send('Runtime.getHeapUsage')).usedSize / MIB;
@@ -188,21 +188,21 @@ const shown = (value) => (value >= 100 ? value.toFixed(0) : value.toFixed(1));
 const scratch = mkdtempSync(join(tmpdir(), 'spdx3tohtml-measure-'));
 const rows = [];
 try {
-  for (const path of values.page === undefined ? positionals : [values.page]) {
+  for (const path of mode === 'page' ? [values.page] : positionals) {
     const input = resolve(path);
-    const graph = values.page === undefined ? JSON.parse(readFileSync(input, 'utf8'))['@graph'] : null;
+    const graph = mode === 'page' ? null : JSON.parse(readFileSync(input, 'utf8'))['@graph'];
     const packages = graph?.filter((obj) => tabFor(obj, false) === 'packages').length ?? null;
     const label = `${basename(path)}${values.diff ? ` --diff ${basename(values.diff)}` : ''}${values.option.map((option) => ` ${option}`).join('')}`;
     const samples = [];
     let browser = '';
     for (let run = 0; run < runs; run += 1) {
-      const html = graph === null ? input : join(scratch, `${run}.html`);
-      const converted = graph === null ? { html: statSync(input).size / MIB } : await convert(input, html);
+      const html = mode === 'page' ? input : join(scratch, `${run}.html`);
+      const converted = mode === 'page' ? { html: statSync(input).size / MIB } : await convert(input, html);
       const opened = await open(html, packages);
-      if (graph !== null) rmSync(html);
+      if (mode === 'convert') rmSync(html);
       browser = opened.chromium;
       samples.push({ ...converted, ...opened.result });
-      if (values.samples) appendFileSync(values.samples, `${JSON.stringify({ document: label, cli, run, ...samples.at(-1) })}\n`);
+      if (values.samples) appendFileSync(values.samples, `${JSON.stringify({ document: label, path: input, cli, run, ...samples.at(-1) })}\n`);
       console.error(basename(path), `run ${run + 1}/${runs}`, JSON.stringify(samples.at(-1), (_key, value) => (typeof value === 'number' ? Math.round(value * 10) / 10 : value)));
     }
     for (const [metric, unit] of Object.entries(UNIT)) {

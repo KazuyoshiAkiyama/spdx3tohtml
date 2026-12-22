@@ -194,6 +194,8 @@ export function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
   return tabOfClass(type);
 }
 
+export const gridTabFor = (obj: JsonObject): GridTab => (isRelationship(obj) ? 'relationships' : tabOfClass(primaryType(obj)));
+
 const propertiesByTab = new Map<GridTab, ReadonlyMap<string, PropertyFact>>();
 
 export function tabProperties(tab: GridTab): ReadonlyMap<string, PropertyFact> {

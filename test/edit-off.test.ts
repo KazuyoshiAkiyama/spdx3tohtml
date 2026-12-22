@@ -78,7 +78,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},
-      pick: async () => ({ name: 'report.html', write: async (content: string) => void picks.push(content) }),
+      pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
     attachGraph: (_container, _elements, _layout, onSelect, _box, _wheel, connect) => {
       select = onSelect;
@@ -257,7 +257,7 @@ describe('a view-only page', () => {
     await page.settle();
     assert.equal(page.picks.length, 1);
     assert.equal(JSON.stringify(JSON.parse(embedded(page.picks[0]))), JSON.stringify(JSON.parse(SOURCE)));
-    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off"><\/div>/);
+    assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off"><p role="status">/);
   });
 
   it('marks the HTML that Save HTML writes as view-only and leaves the stamp off', async () => {
@@ -282,7 +282,7 @@ describe('a view-only page', () => {
     const [json, html] = await Promise.all(blobs.map((blob) => blob.text()));
     assert.equal(json, serializeDocument(page.source));
     assert.equal(JSON.stringify(JSON.parse(json ?? '')), JSON.stringify(JSON.parse(SOURCE)));
-    assert.match(html ?? '', /<div id="app" data-edit="off"><\/div>/);
+    assert.match(html ?? '', /<div id="app" data-edit="off"><p role="status">/);
     assert.equal(page.find('[data-role="save-notice"]').hidden, true);
   });
 

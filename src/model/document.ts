@@ -55,6 +55,28 @@ export function serializeDocument(doc: SpdxDocument): string {
   return `${JSON.stringify(doc.root, null, 2)}\n`;
 }
 
+// The text of serializeDocument in pieces, because Chromium holds at most 536,870,888 characters in one string.
+export function* indentedPieces(doc: SpdxDocument): Generator<string> {
+  const mark = `@graph ${Math.random()}`;
+  const [before = '', after = ''] = JSON.stringify(skeleton(doc.root, mark), null, 2).split(JSON.stringify(mark));
+  let piece = `${before}[`;
+  let first = true;
+  for (const obj of graphOf(doc)) {
+    piece += `${first ? '' : ','}\n    ${JSON.stringify(obj, null, 2).replaceAll('\n', '\n    ')}`;
+    first = false;
+    if (piece.length < 1 << 16) continue;
+    yield piece;
+    piece = '';
+  }
+  yield `${piece}${first ? ']' : '\n  ]'}${after}\n`;
+}
+
+export function skeleton(root: JsonObject, graph: Json): JsonObject {
+  const copy = bareObject();
+  for (const key of Object.keys(root)) copy[key] = key === '@graph' ? graph : root[key] ?? null;
+  return copy;
+}
+
 export const isStackOverflow = (error: RangeError): boolean => error.message.includes('call stack');
 
 export const stringLimit = (characters: number): string => `A string holds at most ${characters} characters`;
@@ -116,7 +138,7 @@ function isRelationshipName(value: Json | undefined): boolean {
   return typeof value === 'string' && (value === 'Relationship' || value.endsWith('Relationship'));
 }
 
-function rehydrateObject(value: JsonObject): JsonObject {
+export function rehydrateObject(value: JsonObject): JsonObject {
   const copy = bareObject();
   for (const key of Object.keys(value)) {
     const child = value[key];

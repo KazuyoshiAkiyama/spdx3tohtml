@@ -203,32 +203,34 @@ The option removes the other view from the page. It does not remove data. The pa
 
 ## The page is compressed
 
-The page stores the document, and the older document of `--diff`, as gzip in base64. It decompresses them when it opens. Save HTML and Save as write a compressed page again. Save JSON-LD writes the document as JSON.
+The page stores the document, and the older document of `--diff`, in parts. A part holds the elements of one table tab, up to about 3.3 million characters of JSON, compressed with gzip and written in base64. [The parts format](parts-format.md) describes them. The page reads the parts one by one when it opens, and shows `Reading part 3 of 40…` while it reads. It then puts the elements back in the order of the input.
 
-A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB. Compression takes the command about 0.33 s for that document, and decompression takes the page about 0.15 s.
+Save HTML and Save as write the parts again. Their parts hold the same JSON as the command's, but the browser compresses them with its own gzip, so a saved page is not byte-identical to the page that the command wrote, also without an edit. Save JSON-LD writes the document as indented JSON, the same bytes as earlier versions, in pieces, so it needs no string as long as the document.
+
+The page removes each part once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no parts and shows `Cannot read the input: The embedded document is incomplete or damaged`. Use Save HTML or Save as.
+
+A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB.
 
 The page needs a browser that has `DecompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. An older browser shows `Cannot read the input: This browser cannot decompress the embedded data. Open the page in a newer browser` in place of the page.
 
 ## Convert a large input
 
-The command reads the input in parts and packs the document while it reads, so no step holds the document or the page as one string. A file and standard input take the same path, and there is no option. An input of 2.5 GB with 3.3 million elements (the AGL SBOM 31 times) took 27 s and about 300 MiB of memory from a file. The page was 284 MB.
+The command reads the input in parts and writes the parts of the page while it reads, so no step holds the document or the page as one string. A file and standard input take the same path, and there is no option.
 
-The browser still reads the document of the page as one string, with the same limit of 536,870,888 characters. In Chromium 160, the page of 461 MB of AGL input opens and shows the table in about 6 s. The page of 466 MB of AGL input has a document of 537,327,747 characters, so it does not open. In place of the page it shows this message, with the size of the document and the length at which the browser stopped:
+The page reads the document part by part, so its size is not bound by the longest string of the browser, 536,870,888 characters in Chromium, as it was in earlier versions. There the page of 466 MB of AGL input did not open. The page still holds the whole document in memory. In Chromium 160, the page of the AGL SBOM 14 times (1,505,912 elements, a page of 125 MB) showed its first rows in 15 s, with a peak of 2.6 GB of JS heap.
 
-```text
-Cannot read the input: The document is too large to open. It has 537327747 characters, and this browser stopped after 536841050 characters
-```
+Before it reads the parts, the page estimates the memory of the document at 3 bytes for each character of JSON. Chromium tells a page how much JS heap it may use, and the page refuses a document that needs more, because a tab that runs out of memory crashes. It then shows `Cannot read the input: The document is too large to open. It needs about <n> MB of memory, and this browser gives a page <m> MB`, with the two sizes. In Chromium 160 the AGL SBOM 16 times (1,720,994 elements) was refused in 0.9 s. Firefox and Safari tell a page no such limit, so they try to open any document.
 
-These are the times and the peak memory of the command for some inputs. Each is the median of 8 runs, and of 2 runs for the input of 331 MB. They were measured on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0. The earlier version read an input under 256 MiB whole.
+These are the times and the peak memory of the command for some inputs, for version 0.11.0, which wrote the document as one packed string, and for this version. Each is the median of 8 runs, and of 2 runs for the input of 337 MB. They were measured on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0.
 
-| Input | Earlier version | This version |
+| Input | 0.11.0 | This version |
 | --- | --- | --- |
-| `fixtures/agl-base-files.spdx.json`, 17 kB | 68 ms, 86 MiB | 74 ms, 88 MiB |
-| A generated document of 10,000 elements, 2.8 MB | 158 ms, 142 MiB | 180 ms, 143 MiB |
-| The AGL SBOM, 83 MB | 1.39 s, 822 MiB | 1.06 s, 288 MiB |
-| The AGL SBOM 4 times, 331 MB, from standard input | 3.7 s, 616 MiB | 3.5 s, 247 MiB |
+| `fixtures/agl-base-files.spdx.json`, 17 kB | 72 ms, 85 MiB | 73 ms, 85 MiB |
+| A generated document of 10,000 elements, 2.8 MB | 174 ms, 142 MiB | 189 ms, 153 MiB |
+| The AGL SBOM, 83 MB | 1.15 s, 286 MiB | 1.58 s, 315 MiB |
+| The AGL SBOM 4 times by `scripts/gen-agl-scale.mjs`, 337 MB, from standard input | 4.1 s, 370 MiB | 5.9 s, 531 MiB |
 
-A small input takes up to about 20 ms more, because the command parses and indents each element of `@graph` on its own. A large input takes less time and much less memory.
+A large input takes about 40 % more time than in 0.11.0, because the command writes each element again as compact JSON for its part and compresses the parts at gzip level 9. The level makes the page about 5 % smaller, 10.9 MB in place of 11.4 MB for the AGL SBOM.
 
 The conversion has these limits:
 
@@ -264,7 +266,7 @@ A whole read needs memory of about 10 times the input. For 452 MB of AGL input, 
 NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
 ```
 
-A whole read also fails when the indented form of the document passes 536,870,888 characters. It ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB. For `--diff`, the error starts with the name of the older document. A whole read has the same limit of 2,000 levels and the same error as the conversion.
+`rehash` also fails when the indented form of the document passes 536,870,888 characters. It ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB. The older document of `--diff` is written in parts, so it has no such limit. A whole read has the same limit of 2,000 levels and the same error as the conversion.
 
 ## Recompute the package verification codes
 

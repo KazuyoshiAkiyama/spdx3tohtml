@@ -8,8 +8,7 @@ import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveLayout } from '../src/config/colum
 import type { ColumnConfig } from '../src/config/schema.ts';
 import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, GRID_TABS, tabOfClass, type TableLayout } from '../src/model/tables.ts';
-import { renderPage } from '../src/html/page.ts';
-import type { Packed } from '../src/html/packed.ts';
+import { renderPageAround } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
@@ -230,7 +229,7 @@ describe('--print-default-config', () => {
 
 describe('the page template', () => {
   it('is the same as before for a page without a column configuration', () => {
-    const html = renderPage({ title: 'T', css: 'c{}', js: 'j();', packedDocument: 'PACKED' as Packed, notices: '{"n":1}' });
+    const html = renderPageAround({ title: 'T', css: 'c{}', js: 'j();', notices: '{"n":1}' }).join('PARTS');
     assert.equal(html, `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -241,8 +240,8 @@ describe('the page template', () => {
 <style>c{}</style>
 </head>
 <body>
-<div id="app"></div>
-<script type="application/octet-stream" id="spdx-data" data-encoding="gzip+base64">PACKED</script>
+<div id="app"><p role="status">Loading the document…</p></div>
+PARTS
 <script type="application/json" id="license-notices">{"n":1}</script>
 <script id="app-script">j();</script>
 </body>

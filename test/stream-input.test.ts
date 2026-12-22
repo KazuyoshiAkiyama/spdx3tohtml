@@ -241,12 +241,12 @@ describe('a document whose indented JSON one string cannot hold', () => {
     assert.deepEqual([result.code, result.out, result.err], [2, '', TOO_LARGE]);
   });
 
-  it('names the older document of --diff', async (t) => {
+  it('does not bound the older document of --diff, which the page holds in parts', async (t) => {
     overflowIndentedJsonWith(t, '/diff/before/');
     const old = join(cwd, 'older-large.json');
     writeFileSync(old, OLD);
     const result = await convert([write(NEW), '--diff', old, '-o', '-']);
-    assert.deepEqual([result.code, result.out, result.err], [2, '', `older-large.json: ${TOO_LARGE}`]);
+    assert.deepEqual([result.code, result.err], [0, '']);
   });
 });
 

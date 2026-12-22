@@ -15,7 +15,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Start every browser recipe from a freshly loaded file. The page keeps no state between loads.
 - Select by `data-role` and by the listed attributes. Visible text follows the language switch, and the header buttons are icons.
 - The graph is a canvas. Reach a node through `labelBoxes()` on `#graph`, or through a table row and Show in graph.
-- Read the document from `#spdx-data`, decoded as `SKILL.md` shows, to check that an edit reached the data.
+- Read the document from an HTML file, decoded as `SKILL.md` shows, to check that an edit reached the data.
 - Keep a script written for a run in `VERIFY_DIR`. Do not add a harness to the repository for one proof.
 
 ## Proof and skip reporting
@@ -23,7 +23,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Capture the user action and the resulting state, not only the final screen.
 - A browser proof includes a screenshot, and the values read from the DOM that the recipe names.
 - A command proof includes the arguments, standard output, standard error, and the exit code.
-- An edit proof includes a second view of the stored value: `#spdx-data` of the saved HTML, or the downloaded JSON-LD.
+- An edit proof includes a second view of the stored value: the document of the saved HTML, or the downloaded JSON-LD.
 - Record the feature file and the sub-feature ID with every artifact.
 - Report an entry point that could not be reached with the attempted step and the unmet precondition. Do not report it as verified through another path.
 

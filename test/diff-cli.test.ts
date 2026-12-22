@@ -39,7 +39,7 @@ describe('--diff', () => {
     const { code, out, err } = await convert(['new.json', '--diff', 'old "1" <x>.json', '-o', '-']);
     assert.deepEqual([code, err], [0, '']);
     assert.equal(parseHTML(out).document.querySelector('#diff-base')?.getAttribute('data-name'), 'old "1" <x>.json');
-    assert.deepEqual(JSON.parse(embeddedJson(out, 'diff-base')), JSON.parse(BEFORE));
+    assert.deepEqual(JSON.parse(embeddedJson(out, 'base')), JSON.parse(BEFORE));
     assert.deepEqual(JSON.parse(embeddedJson(out)), JSON.parse(AFTER));
   });
 

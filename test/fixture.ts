@@ -1,5 +1,8 @@
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import type { LicenseTexts } from '../src/model/license-texts.ts';
+import { assembleChunks, parseChunk } from '../src/parts/index.ts';
+import { indentedPieces, parseDocument, rehydrateObject, withGraph } from '../src/model/document.ts';
+import { isNode, type Json, type JsonObject } from '../src/model/json.ts';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,10 +33,17 @@ export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 
 export const indentedByJsonParse = (bytes: Uint8Array): string => `${JSON.stringify(JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/, '')), null, 2)}\n`;
 
-export function embeddedJson(html: string, id = 'spdx-data'): string {
-  const found = new RegExp(`<script type="application/octet-stream" id="${id}"[^>]* data-encoding="gzip\\+base64">([^<]*)</script>`).exec(html);
-  if (!found) throw new Error(`the page has no packed #${id}`);
-  return gunzipSync(Buffer.from(found[1] ?? '', 'base64')).toString();
+// The ids of src/html/page.ts, which this helper does not import, so that a test of the model does not import the page.
+const ROOT_ID = { main: 'spdx-root', base: 'diff-base' };
+
+export function embeddedJson(html: string, role: 'main' | 'base' = 'main'): string {
+  const root = new RegExp(`<script type="application/json" id="${ROOT_ID[role]}"[^>]* data-version="(\\d+)" data-count="(\\d+)">([^<]*)</script>`).exec(html);
+  if (!root) throw new Error(`the page has no #${ROOT_ID[role]}`);
+  const element = (value: unknown): JsonObject | undefined => (isNode(value as Json) ? rehydrateObject(value as JsonObject) : undefined);
+  const chunks = [...html.matchAll(new RegExp(`<script type="application/octet-stream" class="spdx-chunk" data-doc="${role}" data-group="([^"]*)"[^>]*>([^<]*)</script>`, 'g'))]
+    .map(([, group = '', data = '']) => ({ group, chunk: parseChunk(gunzipSync(Buffer.from(data, 'base64')).toString(), element) }));
+  const graph = assembleChunks(chunks, { version: Number(root[1]), count: Number(root[2]) });
+  return [...indentedPieces(withGraph(parseDocument(root[3] ?? ''), graph))].join('');
 }
 
 let compressing = 0;

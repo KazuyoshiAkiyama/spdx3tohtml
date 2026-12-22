@@ -1,11 +1,10 @@
 // Compares the page speed of this checkout with a base checkout, such as main, on small and real documents.
 // Usage: node scripts/speed-gate.mjs --base <checkout> [--runs <n>] [--samples <file.jsonl>] [document.json]...
-// Both checkouts must be built. Each run converts and opens every document once with each build, in alternating order,
-// with scripts/measure.mjs of this checkout, so both builds meet the same load.
+// Both checkouts must be built. --samples keeps the runs in a file, which the gate empties first.
 // A metric fails when the median of this checkout is above the median of the base by more than 5 %
 // and by more than the larger interquartile range of the two. The exit code is 1 when one fails.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,6 +44,7 @@ try {
   if (documents.includes(large)) node(join(root, 'scripts', 'gen-large-fixture.mjs'), large, '10000');
   const missing = documents.find((path) => !existsSync(path));
   if (missing !== undefined) throw new Error(`${missing} is missing: run node scripts/fetch-samples.mjs`);
+  writeFileSync(samples, '');
   console.log(`load average before: ${load()}`);
   for (let run = 0; run < runs; run += 1) {
     for (const document of documents) {
@@ -65,14 +65,14 @@ try {
   };
   let failed = 0;
   console.log(['document', 'metric', 'base median', 'branch median', 'change', 'larger IQR', 'verdict'].join('\t'));
-  for (const document of documents.map((path) => basename(path))) {
+  for (const document of documents) {
     for (const metric of METRICS) {
-      const of = (side) => quartiles(rows.filter((row) => row.document === document && row.cli === builds[side]).map((row) => row[metric]));
+      const of = (side) => quartiles(rows.filter((row) => row.path === document && row.cli === builds[side]).map((row) => row[metric]));
       const base = of('base');
       const branch = of('branch');
       const slower = branch.median > base.median * 1.05 && branch.median - base.median > Math.max(base.iqr, branch.iqr);
       if (slower) failed += 1;
-      console.log([document, metric, base.median.toFixed(1), branch.median.toFixed(1), `${((branch.median / base.median - 1) * 100).toFixed(1)} %`, Math.max(base.iqr, branch.iqr).toFixed(1), slower ? 'FAIL' : 'pass'].join('\t'));
+      console.log([basename(document), metric, base.median.toFixed(1), branch.median.toFixed(1), `${((branch.median / base.median - 1) * 100).toFixed(1)} %`, Math.max(base.iqr, branch.iqr).toFixed(1), slower ? 'FAIL' : 'pass'].join('\t'));
     }
   }
   console.log(`load average after: ${load()}`);

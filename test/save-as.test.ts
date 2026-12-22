@@ -43,7 +43,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
         const pick: Picked = { proposed, written: null };
         picks.push(pick);
         const name = choose(proposed);
-        return name === null ? null : { name, write: async (content) => { pick.written = content; } };
+        return name === null ? null : { name, write: async (content) => { pick.written = await content.text(); } };
       },
     } : {}),
   };

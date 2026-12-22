@@ -2,7 +2,6 @@
 // Usage: node scripts/gen-agl-scale.mjs <input.json> <copies> | node dist/cli.js -o <page.html>
 // Copy 0 is the input. Copy k > 0 appends -copy<k> to every spdxId and @id and to every string equal to one of them.
 // Each CreationInfo and the agents and tools that it names stay single and shared, as one producer writes them.
-// The output goes out in pieces as the pipe takes them, so 223 copies of AGL (18.6 GB of JSON) need no file.
 import { readFileSync } from 'node:fs';
 
 const [input, count] = process.argv.slice(2);
@@ -12,7 +11,10 @@ if (input === undefined || !(Number.isInteger(copies) && copies >= 1)) {
   process.exit(2);
 }
 
-const root = JSON.parse(readFileSync(input, 'utf8').replace(/^\uFEFF/, ''));
+const ID_END = '\uE000';
+const text = readFileSync(input, 'utf8').replace(/^\uFEFF/, '');
+if (text.includes(ID_END) || text.includes('\\ue000') || text.includes('\\uE000')) throw new Error(`the input holds ${JSON.stringify(ID_END)}, which marks an id here`);
+const root = JSON.parse(text);
 const graph = root['@graph'];
 const idOf = (obj) => obj.spdxId ?? obj['@id'];
 const shared = new Set();
@@ -23,13 +25,10 @@ for (const obj of graph) {
 }
 const renamed = new Set(graph.map(idOf).filter((id) => typeof id === 'string' && !shared.has(id)));
 
-// A renamed id ends in a mark, so the text of a copy is the parts of the element joined with the suffix of the copy.
-const MARK = '\uE000';
-const templates = graph.map((obj) => {
-  const text = JSON.stringify(obj, (_key, value) => (typeof value === 'string' && renamed.has(value) ? `${value}${MARK}` : value));
-  return { parts: text.split(MARK), shared: shared.has(obj) || shared.has(idOf(obj)) };
+const partsAroundIds = graph.map((obj) => {
+  const text = JSON.stringify(obj, (_key, value) => (typeof value === 'string' && renamed.has(value) ? `${value}${ID_END}` : value));
+  return { parts: text.split(ID_END), shared: shared.has(obj) || shared.has(idOf(obj)) };
 });
-if (graph.some((obj) => JSON.stringify(obj).includes(MARK))) throw new Error(`the input holds ${JSON.stringify(MARK)}, which marks an id here`);
 
 const GRAPH = '"@graph-mark"';
 const [head, tail] = JSON.stringify({ ...root, '@graph': '@graph-mark' }).split(GRAPH);
@@ -41,7 +40,7 @@ let batch = `${head}[`;
 let first = true;
 for (let copy = 0; copy < copies; copy += 1) {
   const suffix = copy === 0 ? '' : `-copy${copy}`;
-  for (const { parts, shared: single } of templates) {
+  for (const { parts, shared: single } of partsAroundIds) {
     if (single && copy > 0) continue;
     batch += `${first ? '' : ','}${parts.join(suffix)}`;
     first = false;

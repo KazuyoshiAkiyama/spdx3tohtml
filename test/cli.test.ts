@@ -241,7 +241,7 @@ describe('language', () => {
     assert.match(invalid.err(), /ja or en/);
   });
 
-  it('writes the same page in both languages apart from the lang attribute', async () => {
+  it('writes the same page in both languages apart from the lang attribute and the loading text', async () => {
     const payload = JSON.stringify({ '@context': 'c', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'Ada' }] });
     const page = async (lang: string): Promise<string> => {
       const io = streams();
@@ -250,7 +250,7 @@ describe('language', () => {
     };
     const english = await page('en');
     assert.match(english, /<html lang="en">/);
-    assert.equal(await page('ja'), english.replace('lang="en"', 'lang="ja"'));
+    assert.equal(await page('ja'), english.replace('lang="en"', 'lang="ja"').replace('Loading the document…', '文書を読み込んでいます…'));
   });
 });
 
@@ -376,7 +376,7 @@ describe('--edit off', () => {
   it('marks the app element only when --edit off is given', async () => {
     const marked = await convert(['--edit', 'off']);
     const plain = await convert([]);
-    assert.match(marked, /<div id="app" data-edit="off"><\/div>/);
+    assert.match(marked, /<div id="app" data-edit="off"><p role="status">/);
     assert.equal(plain.includes('data-edit'), false);
     assert.equal(marked.replace(' data-edit="off"', ''), plain);
   });
@@ -413,13 +413,13 @@ describe('--view', () => {
     assert.equal(plain.includes('data-view'), false);
     for (const view of ['table', 'graph']) {
       const marked = await convert(['--view', view]);
-      assert.match(marked, new RegExp(`<div id="app" data-view="${view}"></div>`));
+      assert.match(marked, new RegExp(`<div id="app" data-view="${view}"><p role="status">`));
       assert.equal(marked.replace(` data-view="${view}"`, ''), plain);
     }
   });
 
   it('marks the app element with --edit off and --view together', async () => {
-    assert.match(await convert(['--edit', 'off', '--view', 'table']), /<div id="app" data-edit="off" data-view="table"><\/div>/);
+    assert.match(await convert(['--edit', 'off', '--view', 'table']), /<div id="app" data-edit="off" data-view="table"><p role="status">/);
   });
 
   it('rejects an invalid --view with exit 1 and no page', async () => {
