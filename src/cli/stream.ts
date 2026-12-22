@@ -7,12 +7,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { Readable, Transform, type TransformCallback } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { isStackOverflow, stringLimit } from '../model/document.ts';
+import { stringLimit } from '../model/document.ts';
 import { bareObject, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
-import { rootKeyProblem } from './root-keys.ts';
+import { NESTING_LIMIT, rootKeyProblem, TOO_DEEP } from './whole-text.ts';
 import { renderPage } from '../html/page.ts';
 import type { Packed } from '../html/packed.ts';
 
@@ -24,13 +24,13 @@ const BATCH = 1 << 16;
 
 export type InputFacts = { replaced: boolean; inexactNumbers: number };
 
-const rangeFault = (error: RangeError): StreamError => isStackOverflow(error) ? new StreamError(NOT_JSON) : new StreamError(`An element of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
+const rangeFault = (): StreamError => new StreamError(`An element of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
 
 function fromInput<T>(work: () => T): T {
   try {
     return work();
   } catch (error) {
-    throw error instanceof RangeError ? rangeFault(error) : error;
+    throw error instanceof RangeError ? rangeFault() : error;
   }
 }
 
@@ -128,7 +128,7 @@ class Reader {
     this.at += 1;
   }
 
-  async cutValueText(): Promise<string> {
+  async cutValueText(maxDepth: number): Promise<string> {
     const parts: string[] = [];
     let depth = 0;
     let inString = false;
@@ -164,8 +164,10 @@ class Reader {
               }
             }
           } else if (c === 34) inString = true;
-          else if (c === 123 || c === 91) depth += 1;
-          else if (c === 125 || c === 93) {
+          else if (c === 123 || c === 91) {
+            depth += 1;
+            if (depth > maxDepth) throw new StreamError(TOO_DEEP);
+          } else if (c === 125 || c === 93) {
             depth -= 1;
             if (depth === 0) {
               i += 1;
@@ -192,12 +194,12 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
     try {
       return parseJsonText(text, options);
     } catch (error) {
-      throw error instanceof RangeError ? rangeFault(error) : new StreamError(NOT_JSON);
+      throw error instanceof RangeError ? rangeFault() : new StreamError(NOT_JSON);
     }
   };
-  const value = async (): Promise<Json> => {
+  const value = async (levelsAbove: number): Promise<Json> => {
     if (await reader.peek() === END) throw new StreamError(NOT_JSON);
-    return parse(await reader.cutValueText());
+    return parse(await reader.cutValueText(NESTING_LIMIT - levelsAbove));
   };
   let problem: string | null = null;
   const inexactOfRootValue = new Map<string, number>();
@@ -211,7 +213,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
       return;
     }
     for (;;) {
-      const element = await value();
+      const element = await value(2);
       if (keep) {
         facts.inexactNumbers += inexact;
         if (!isShallowObject(element)) problem ??= 'Each element of @graph must be an object';
@@ -226,7 +228,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
 
   let c = await reader.peek();
   if (c !== 123) {
-    await value();
+    await value(0);
     if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
     throw new StreamError('The root must be an object');
   }
@@ -238,12 +240,12 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   } else {
     for (;;) {
       if (c !== 34) throw new StreamError(NOT_JSON);
-      const key = String(parse(await reader.cutValueText()));
+      const key = String(parse(await reader.cutValueText(0)));
       if (await reader.peek() !== 58) throw new StreamError(NOT_JSON);
       reader.take();
       keys.push(key);
       if (key !== '@graph') {
-        const entry = await value();
+        const entry = await value(1);
         inexactOfRootValue.set(key, inexact);
         yield { kind: 'entry', key, value: entry };
       } else {
@@ -251,7 +253,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
         seenGraph = true;
         if (await reader.peek() === 91) yield* scanGraph(keep);
         else {
-          await value();
+          await value(1);
           if (keep) problem ??= NOT_ARRAY;
         }
       }

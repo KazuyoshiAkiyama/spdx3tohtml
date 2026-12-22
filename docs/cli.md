@@ -234,7 +234,7 @@ The conversion has these limits:
 
 - One element of `@graph` must fit in one string. A larger element is an error with exit code 2.
 - It writes its warnings after the page. When a check or the write fails, it writes no warning.
-- It reads a value nested up to about 4,000 levels deep. A deeper value is an error with exit code 2 and `The input is not JSON`.
+- It reads a value nested up to 2,000 levels deep, with the root object as level 1. A deeper value is an error with exit code 2 and `A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read`. In Chromium, the deepest page that opened had 2,613 to 2,903 levels, and 2,498 to 2,517 with `--diff`, so the limit leaves a margin of about 500 levels.
 - When more than one thing is wrong, it reports the first error that it meets. The order of the checks can change between versions.
 
 A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
@@ -264,7 +264,7 @@ A whole read needs memory of about 10 times the input. For 452 MB of AGL input, 
 NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
 ```
 
-A whole read also fails when the indented form of the document passes 536,870,888 characters. It ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB. For `--diff`, the error starts with the name of the older document. A value nested more than about 2,500 levels deep makes a whole read fail with exit code 2 and `The input is not JSON`, or with exit code 3 and `Maximum call stack size exceeded`.
+A whole read also fails when the indented form of the document passes 536,870,888 characters. It ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB. For `--diff`, the error starts with the name of the older document. A whole read has the same limit of 2,000 levels and the same error as the conversion.
 
 ## Recompute the package verification codes
 
@@ -293,7 +293,7 @@ Use `rehash` after an edit in the page changed the files of a package. It comput
 | --- | --- |
 | 0 | Success. |
 | 1 | The arguments are wrong. |
-| 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, or `@graph` is not an array of objects. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
+| 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, `@graph` is not an array of objects, or a value is nested more than 2,000 levels deep. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
 | 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
 | 134 | Node.js ran out of memory and aborted. `rehash` and the older document of `--diff` need memory of about 10 times their size: see [Convert a large input](#convert-a-large-input). |

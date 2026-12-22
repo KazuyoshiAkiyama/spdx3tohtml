@@ -15,7 +15,7 @@ import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
 import { oneLine } from './one-line.ts';
 import { parseOpenVex, VexError } from './openvex.ts';
-import { rootKeyProblemOf } from './root-keys.ts';
+import { rootKeyProblem, scanWholeText, TOO_DEEP } from './whole-text.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
@@ -300,6 +300,8 @@ async function readWhole(source: ChunkSource): Promise<Whole> {
 
 function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string): SpdxDocument | number {
   const decoded = decodeInput(bytes);
+  const scan = scanWholeText(decoded.text);
+  if (scan.tooDeep) return fail(io, 2, `${prefix}${TOO_DEEP}`);
 
   let document;
   let inexactNumbers = 0;
@@ -307,9 +309,9 @@ function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string
     document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
   } catch (error) {
     if (!(error instanceof DocumentError)) return fail(io, 2, `${prefix}The input is not JSON`);
-    return fail(io, 2, `${prefix}${(isObjectText(decoded.text) ? rootKeyProblemOf(decoded.text) : null) ?? error.message}`);
+    return fail(io, 2, `${prefix}${(isObjectText(decoded.text) ? rootKeyProblem(scan.rootKeys) : null) ?? error.message}`);
   }
-  const problem = rootKeyProblemOf(decoded.text);
+  const problem = rootKeyProblem(scan.rootKeys);
   if (problem !== null) return fail(io, 2, `${prefix}${problem}`);
   warnInput(io, { replaced: decoded.replaced, inexactNumbers }, holder, prefix);
   return document;

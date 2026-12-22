@@ -12,7 +12,13 @@ export function rootKeyProblem(keys: readonly string[]): string | null {
   return `The key ${oneLine(JSON.stringify(Object.keys(parsed)[at]))} of the root is a whole number, so JavaScript lists it before ${oneLine(JSON.stringify(keys[at]))}. Put the whole-number keys of the root first, in ascending order`;
 }
 
-export function rootKeyProblemOf(text: string): string | null {
+// docs/cli.md gives the Chromium measurements behind this limit.
+export const NESTING_LIMIT = 2000;
+export const TOO_DEEP = `A value in the input is nested more than ${NESTING_LIMIT} levels deep. At most ${NESTING_LIMIT} levels can be read`;
+
+export type WholeText = { tooDeep: true } | { tooDeep: false; rootKeys: readonly string[] };
+
+export function scanWholeText(text: string): WholeText {
   const keys: string[] = [];
   let depth = 0;
   let isKey = false;
@@ -20,22 +26,33 @@ export function rootKeyProblemOf(text: string): string | null {
     const c = text.charCodeAt(at);
     if (c === 34) {
       const end = stringEnd(text, at);
-      if (isKey) keys.push(String(JSON.parse(text.slice(at, end))));
+      if (end === null) break;
+      if (isKey) keys.push(decodedKeyOrLiteral(text.slice(at, end)));
       isKey = false;
       at = end - 1;
     } else if (c === 123 || c === 91) {
       depth += 1;
+      if (depth > NESTING_LIMIT) return { tooDeep: true };
       isKey = depth === 1;
     } else if (c === 125 || c === 93) depth -= 1;
     else if (c === 44) isKey = depth === 1;
   }
-  return rootKeyProblem(keys);
+  return { tooDeep: false, rootKeys: keys };
 }
 
-function stringEnd(text: string, open: number): number {
-  for (let at = text.indexOf('"', open + 1); ; at = text.indexOf('"', at + 1)) {
+function decodedKeyOrLiteral(literal: string): string {
+  try {
+    return String(JSON.parse(literal));
+  } catch {
+    return literal;
+  }
+}
+
+function stringEnd(text: string, open: number): number | null {
+  for (let at = text.indexOf('"', open + 1); at > 0; at = text.indexOf('"', at + 1)) {
     let backslashes = 0;
     while (text.charCodeAt(at - 1 - backslashes) === 92) backslashes += 1;
     if (backslashes % 2 === 0) return at + 1;
   }
+  return null;
 }
