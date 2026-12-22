@@ -60,27 +60,7 @@ const RECOMPUTE_OPTIONS = {
 
 export function parseCli(argv: string[]): ParsedCli {
   if (argv[0] === RECOMPUTE_COMMAND) return parseRecompute(argv.slice(1));
-  let parsed: {
-    values: {
-      output?: string;
-      title?: string;
-      lang: string;
-      icon?: string;
-      theme: string;
-      edit: string;
-      'license-texts': string;
-      view: string;
-      config?: string;
-      vex?: string[];
-      diff?: string;
-      'print-default-config': boolean;
-      serve: boolean;
-      port: string;
-      help: boolean;
-      version: boolean;
-    };
-    positionals: string[];
-  };
+  let parsed;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: CONVERT_OPTIONS });
   } catch (error) {
@@ -131,7 +111,7 @@ export function parseCli(argv: string[]): ParsedCli {
 }
 
 function parseRecompute(argv: string[]): ParsedCli {
-  let parsed: { values: { output?: string; help: boolean }; positionals: string[] };
+  let parsed;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: RECOMPUTE_OPTIONS });
   } catch (error) {
@@ -149,10 +129,15 @@ function argumentError(error: unknown, argv: string[], options: ParseArgsOptions
   const { tokens } = parseArgs({ args: argv, allowPositionals: true, strict: false, tokens: true, options });
   for (const token of tokens) {
     if (token.kind !== 'option' || options[token.name]?.type !== 'string' || token.inlineValue === true) continue;
-    if (token.value === undefined) return `${token.rawName} needs a value`;
+    if (token.value === undefined || isOption(token.value, options)) return `${token.rawName} needs a value`;
     if (token.value.length > 1 && token.value.startsWith('-')) return `${token.rawName} needs a value. To give a value that starts with -, write --${token.name}=${token.value}`;
   }
   return error.message;
+}
+
+function isOption(arg: string, options: ParseArgsOptionsConfig): boolean {
+  const name = arg.split('=')[0];
+  return arg === '--' || Object.entries(options).some(([long, { short }]) => name === `--${long}` || short !== undefined && arg === `-${short}`);
 }
 
 export function outputPath(cwd: string, input: string | null, output: string | null): string | null {
