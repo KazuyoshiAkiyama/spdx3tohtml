@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { constants } from 'node:buffer';
 import { describe, it } from 'node:test';
 import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
@@ -131,8 +132,11 @@ describe('saving an edited document', () => {
   };
 
   it('compares a document whose indented JSON is longer than one string can be', () => {
-    // Each of the 700,000 zeros is on a line indented 2 × 403 spaces: about 566 million characters, past the 536,870,888 of one V8 string.
-    const deep = `${'['.repeat(400)}${Array(700_000).fill(0).join(',')}${']'.repeat(400)}`;
+    const DEPTH = 400;
+    const ZEROS = 700_000;
+    const zeroLevel = DEPTH + ['root', '@graph', 'element'].length;
+    assert.ok(ZEROS * (2 * zeroLevel + '0,\n'.length) > constants.MAX_STRING_LENGTH);
+    const deep = `${'['.repeat(DEPTH)}${Array(ZEROS).fill(0).join(',')}${']'.repeat(DEPTH)}`;
     const text = `{"@graph":[{"type":"software_Package","spdxId":"urn:deep","name":"a","deep":${deep}}]}`;
     const initial = parseDocument(text);
     const stamp = { now: new Date(0), version: '0.0.0', renames: new Map() };
