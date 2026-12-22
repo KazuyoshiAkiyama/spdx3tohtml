@@ -3,19 +3,18 @@ import { statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 
-const MEASURED = [
-  { file: 'app.js', measured: 1785055, at: '0.7.0' },
-  { file: 'app.css', measured: 58370, at: '0.7.0' },
-  { file: 'license-texts.json.br', measured: 386715, at: '0.9.0' },
-];
 const MARGIN = 0.05;
+const LIMITS = [
+  { file: 'app.js', limit: 1880000, why: 'set by the owner on 2026-12-22 for the fixes of the bug hunt' },
+  { file: 'app.css', limit: Math.floor(58370 * (1 + MARGIN)), why: 'the size at 0.7.0 with a margin of 5%' },
+  { file: 'license-texts.json.br', limit: Math.floor(386715 * (1 + MARGIN)), why: 'the size at 0.9.0 with a margin of 5%' },
+];
 
 describe('the size of the largest files of the package', () => {
-  for (const { file, measured, at } of MEASURED) {
-    const limit = Math.floor(measured * (1 + MARGIN));
+  for (const { file, limit, why } of LIMITS) {
     it(`keeps dist/${file} within ${limit} bytes`, () => {
       const { size } = statSync(repoPath('dist', file));
-      assert.ok(size <= limit, `dist/${file} is ${size} bytes, ${size - limit} over the limit of ${limit}. The limit is the size at ${at} with a margin of 5%. Make the file smaller, or ask the owner (open question 23 of docs/roadmap-v1.md).`);
+      assert.ok(size <= limit, `dist/${file} is ${size} bytes, ${size - limit} over the limit of ${limit}. The limit is ${why}. Make the file smaller, or ask the owner (open question 23 of docs/roadmap-v1.md).`);
     });
   }
 });
