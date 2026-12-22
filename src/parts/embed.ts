@@ -6,14 +6,14 @@ const JSON_ESCAPE: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\
 const attribute = (name: string, value: string | number): string => ` ${name}="${String(value).replace(/[&<>"]/g, (char) => HTML_ESCAPE[char] ?? char)}"`;
 
 export const partScript = (doc: string, part: PackedPart): string =>
-  `<script type="application/octet-stream" class="spdx-chunk"${attribute('data-doc', doc)}${attribute('data-group', part.group)}${attribute('data-count', part.count)}${attribute('data-json', part.json)}${attribute('data-encoding', part.encoding)}>${part.data}</script>\n`;
+  `<script type="application/octet-stream" class="jsonld-part"${attribute('data-doc', doc)}${attribute('data-group', part.group)}${attribute('data-count', part.count)}${attribute('data-json', part.json)}${attribute('data-encoding', part.encoding)}>${part.data}</script>\n`;
 
 export const rootScript = (id: string, jsonWithEmptyGraph: string, count: number, extra: Readonly<Record<string, string>> = {}): string =>
   `<script type="application/json"${attribute('id', id)}${Object.entries(extra).map(([name, value]) => attribute(name, value)).join('')}${attribute('data-version', PARTS_VERSION)}${attribute('data-count', count)}>${jsonWithEmptyGraph.replace(/[<>&\u2028\u2029]/g, (char) => JSON_ESCAPE[char] ?? char)}</script>`;
 
-export const partSelector = (doc: string): string => `script.spdx-chunk[data-doc="${doc}"]`;
+export const partSelector = (doc: string): string => `script.jsonld-part[data-doc="${doc}"]`;
 
-export const PART_SCRIPT = /<script type="application\/octet-stream" class="spdx-chunk"((?: [\w-]+="[^"]*")*)>([^<]*)<\/script>/g;
+export const PART_SCRIPT = /<script type="application\/octet-stream" class="jsonld-part"((?: [\w-]+="[^"]*")*)>([^<]*)<\/script>/g;
 
 const ROOT_SCRIPT = /<script type="application\/json"((?: [\w-]+="[^"]*")*)>([^<]*)<\/script>/g;
 

@@ -73,11 +73,11 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
   return Promise.all(blobs.map((blob) => blob.text()));
 }
 
-async function written(json: string, options: { chunkCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
+async function written(json: string, options: { partCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
   const sink = new PassThrough();
   let out = '';
   sink.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], sink, ...(options.chunkCharacters ? { chunkCharacters: options.chunkCharacters } : {}) });
+  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], sink, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
   return out;
 }
 
@@ -118,11 +118,11 @@ describe('the page', () => {
   });
 
   it('says that it is loading, then which part it reads, until the document is read, in the language of the page', async () => {
-    const english = await written(RICH, { chunkCharacters: 4000 });
-    const japanese = await written(RICH, { chunkCharacters: 4000, lang: 'ja' });
+    const english = await written(RICH, { partCharacters: 4000 });
+    const japanese = await written(RICH, { partCharacters: 4000, lang: 'ja' });
     const status = (html: string): string | undefined => parseHTML(html).document.querySelector('#app [role="status"]')?.textContent;
     assert.deepEqual([status(english), status(japanese)], ['Loading the document…', '文書を読み込んでいます…']);
-    const parts = english.match(/class="spdx-chunk"/g)?.length ?? 0;
+    const parts = english.match(/class="jsonld-part"/g)?.length ?? 0;
     assert.ok(parts > 10);
     const numbers = Array.from({ length: parts }, (_, at) => at + 1);
     for (const [html, lang, line] of [[english, 'en', (k: number) => `Reading part ${k} of ${parts}…`], [japanese, 'ja', (k: number) => `${parts} 個中 ${k} 個目の部分を読み込んでいます…`]] as const) {
@@ -134,12 +134,12 @@ describe('the page', () => {
   });
 
   it('reads parts of each tab, removes them, and Save JSON-LD and Save HTML write the document in input order', async () => {
-    const html = await written(RICH, { chunkCharacters: 4000 });
+    const html = await written(RICH, { partCharacters: 4000 });
     const groups = partsOf(html).map((part) => part.group);
     assert.ok(groups.length > 10 && new Set(groups).size >= 5, groups.join(' '));
     const { app } = await opened(html, 'order');
     assert.ok(app?.querySelector('header'), app?.textContent ?? '');
-    assert.equal(document.querySelectorAll('script.spdx-chunk').length, 0);
+    assert.equal(document.querySelectorAll('script.jsonld-part').length, 0);
     const click = (role: string): void => void app?.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new Event('click', { bubbles: true }));
     const [json, saved] = await downloads(() => {
       click('save-json');
@@ -151,8 +151,8 @@ describe('the page', () => {
   });
 
   it('says that it cannot read a document that lost a part, as a page saved from the browser after it read its parts', async () => {
-    const html = await written(RICH, { chunkCharacters: 4000 });
-    const { app } = await opened(html.replace(/<script type="application\/octet-stream" class="spdx-chunk"[^>]*>[^<]*<\/script>\n/, ''), 'lost');
+    const html = await written(RICH, { partCharacters: 4000 });
+    const { app } = await opened(html.replace(/<script type="application\/octet-stream" class="jsonld-part"[^>]*>[^<]*<\/script>\n/, ''), 'lost');
     assert.equal(app?.textContent, 'Cannot read the input: The parts of the document are incomplete or damaged');
   });
 
@@ -163,7 +163,7 @@ describe('the page', () => {
 
   it('says that a part is damaged or has an encoding that it cannot read', async () => {
     const page = await convert(['rich.json']);
-    const first = /(<script type="application\/octet-stream" class="spdx-chunk"[^>]*) data-encoding="gzip\+base64">([^<]*)</.exec(page);
+    const first = /(<script type="application\/octet-stream" class="jsonld-part"[^>]*) data-encoding="gzip\+base64">([^<]*)</.exec(page);
     const replaced = (encoding: string, data: string): string => page.replace(first?.[0] ?? '', `${first?.[1]} data-encoding="${encoding}">${data}<`);
     const shown: string[] = [];
     for (const [name, encoding, data] of [['damaged', 'gzip+base64', 'not*base64'], ['truncated', 'gzip+base64', (first?.[2] ?? '').slice(0, 200)], ['brotli', 'br', '']] as const) {

@@ -274,7 +274,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
 const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
   new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
-export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; chunkCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(input.source, facts));
@@ -286,7 +286,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   const fromWriting = <T>(work: Promise<T>): Promise<T> => work.catch((error: unknown) => { throw error instanceof RangeError ? rangeFault() : error; });
   try {
     await put(sink, pageHead(page));
-    const writer = partWriter(partGroup, gzipBase64Level9, emit('main'), input.chunkCharacters);
+    const writer = partWriter(partGroup, gzipBase64Level9, emit('main'), input.partCharacters);
     let next = await items.next();
     for (; !next.done; next = await items.next()) {
       const item = next.value;

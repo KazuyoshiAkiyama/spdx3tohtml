@@ -9,7 +9,7 @@ This is version 1 of the format. The first part of this document is the format i
 A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids. A document is one root script and any number of part scripts. Every part script comes before the root script of its document.
 
 ```html
-<script type="application/octet-stream" class="spdx-chunk" data-doc="main" data-group="files"
+<script type="application/octet-stream" class="jsonld-part" data-doc="main" data-group="files"
         data-count="4021" data-json="3301234" data-encoding="gzip+base64">H4sI…</script>
 <script type="application/json" id="spdx-root" data-version="1" data-count="107566">{"@context":…,"@graph":[]}</script>
 ```
