@@ -56,8 +56,8 @@ describe('toHtmlTable', () => {
 });
 
 describe('clipOf', () => {
-  it('copies one cell as its text alone, with no HTML', () => {
-    assert.deepEqual(clipOf([['a\nb']]), { text: '"a\nb"', count: 1 });
+  it('copies one cell as its exact text, quotes, a tab and a CRLF included, with no HTML', () => {
+    assert.deepEqual(clipOf([['2.0 "beta"\ta\r\nb']]), { text: '2.0 "beta"\ta\r\nb', count: 1 });
   });
 
   it('copies two cells or more as TSV and an HTML table, and counts the cells', () => {

@@ -25,7 +25,6 @@ export interface Clip {
 }
 
 export function clipOf(lines: readonly (readonly string[])[]): Clip {
-  const text = toTsv(lines);
   const count = lines.reduce((sum, line) => sum + line.length, 0);
-  return count > 1 ? { text, html: toHtmlTable(lines), count } : { text, count };
+  return count > 1 ? { text: toTsv(lines), html: toHtmlTable(lines), count } : { text: lines.flat().join(''), count };
 }

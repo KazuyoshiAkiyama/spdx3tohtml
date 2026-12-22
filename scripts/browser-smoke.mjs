@@ -1058,10 +1058,10 @@ async function copyOfCutCopyright(page, name) {
     await settle(page);
     const shown = await cell.innerText();
     await page.keyboard.press('Control+C');
-    const copied = parseTsv(await pasted(page));
+    const copied = await pasted(page);
     console.log(name, 'copy of a cut copyright:', JSON.stringify({ shown, copied }));
     if (shown.includes('second line')) fail('the copyright cell shows more than its first line, so the copy check proves nothing');
-    if (JSON.stringify(copied) !== JSON.stringify([[wanted]])) fail(`the copy of a copyright of two lines is ${JSON.stringify(copied)}`);
+    if (copied !== wanted) fail(`the copy of a copyright of two lines is ${JSON.stringify(copied)}`);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     try {
       await cell.click();
