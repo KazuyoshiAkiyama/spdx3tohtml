@@ -4,7 +4,7 @@ import { countOf, requiredCount } from './conformance.ts';
 import { created, creationInfoValue, mintSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
 import { ELEMENT_REFERENCE_KEYS, NODE_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
-import { bareObject, cloneJson, isJsonObject, parseJsonValue, type Json, type JsonObject } from './json.ts';
+import { bareObject, cloneJson, isJsonObject, parseJsonText, type Json, type JsonObject } from './json.ts';
 
 export const CLIPBOARD_KEY = 'spdx3tohtmlClipboard';
 
@@ -81,7 +81,7 @@ export function copyFragment(doc: SpdxDocument, indexes: readonly number[], only
   };
 }
 
-export type PasteRefusal = 'format' | 'empty' | 'readonly';
+export type PasteRefusal = { refused: 'format' | 'empty' | 'readonly' } | { refused: 'number'; number: string };
 
 export interface Pasted {
   document: SpdxDocument;
@@ -92,10 +92,11 @@ export interface Pasted {
   added: number[];
 }
 
-export function pasteFragment(doc: SpdxDocument, source: string, newId: () => string = () => mintSpdxId(doc)): Pasted | { refused: PasteRefusal } {
+export function pasteFragment(doc: SpdxDocument, source: string, newId: () => string = () => mintSpdxId(doc)): Pasted | PasteRefusal {
+  const inexact = new Map<object, string>();
   let root: Json;
   try {
-    root = parseJsonValue(source);
+    root = parseJsonText(source, { onInexactNumber: (number, holder) => { if (!inexact.has(holder)) inexact.set(holder, number); } });
   } catch {
     return { refused: 'format' };
   }
@@ -197,6 +198,20 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
       blankIds(copy, used);
       grew = true;
     }
+  }
+  const inexactIn = (value: Json): string | undefined => {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const own = inexact.get(value);
+    if (own !== undefined) return own;
+    for (const child of Object.values(value)) {
+      const found = inexactIn(child);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  for (const obj of [...elements.filter((obj) => !leftOut.has(String(obj['spdxId']))), ...kept]) {
+    const number = inexactIn(obj);
+    if (number !== undefined) return { refused: 'number', number };
   }
   const added = [...kept].map((blank) => blankCopies.get(blank)).filter((blank): blank is JsonObject => blank !== undefined);
   const graph = graphOf(doc);

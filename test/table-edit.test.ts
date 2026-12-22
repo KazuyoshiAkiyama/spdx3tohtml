@@ -679,6 +679,17 @@ describe('editing a cell in place', () => {
     });
   }
 
+  it('says nothing when an integer cell that holds a fraction is left untouched', () => {
+    const doc = docOf([{ type: 'dataset_DatasetPackage', spdxId: 'urn:d', name: 'ds', dataset_datasetType: ['text'], dataset_datasetSize: 1.5 }]);
+    const page = open(doc, { mode: 'edit', layout: resolveLayout({ version: 1, tables: { other: { columns: { name: {}, datasetSize: {} } } } }) });
+    page.tab('other');
+    const input = openEditor(page.find('tbody td[data-column="property:dataset_datasetSize"]'));
+    assert.ok(input);
+    page.fire(input, 'keydown', 'Enter');
+    assert.equal(stored(page, 0, 'dataset_datasetSize'), 1.5);
+    assert.equal(page.find('[data-role="clip-status"]').textContent, '');
+  });
+
   it('opens no editor in View and shows the notice', () => {
     const page = open(EDITABLE);
     page.fire(page.cell('firmware', 'version'), 'dblclick');

@@ -1,4 +1,4 @@
-import { bareObject, isJsonObject, type Json, type JsonObject } from './json.ts';
+import { bareObject, isJsonObject, parseJsonText, type Json, type JsonObject, type ParseOptions } from './json.ts';
 
 export class DocumentError extends Error {
   constructor(message: string) {
@@ -13,16 +13,11 @@ export interface SpdxDocument {
 
 const graphs = new WeakMap<JsonObject, JsonObject[]>();
 
-export interface ParseOptions {
-  onInexactNumber?: (source: string) => void;
-}
-
 export function parseDocument(text: string, options: ParseOptions = {}): SpdxDocument {
   let value: unknown;
   try {
     const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
-    const report = options.onInexactNumber;
-    value = report && MAY_BE_INEXACT.test(source) ? JSON.parse(source, inexactNumberReviver(report)) : JSON.parse(source);
+    value = parseJsonText(source, options);
   } catch {
     throw new DocumentError('The input is not JSON');
   }
@@ -40,11 +35,6 @@ export function parseDocument(text: string, options: ParseOptions = {}): SpdxDoc
   }
   graphs.set(root, objects);
   return { root };
-}
-
-export function parseJsonText(source: string, options: ParseOptions): Json {
-  const report = options.onInexactNumber;
-  return report && MAY_BE_INEXACT.test(source) ? JSON.parse(source, inexactNumberReviver(report)) : JSON.parse(source);
 }
 
 export function withGraph(doc: SpdxDocument, graph: JsonObject[]): SpdxDocument {
@@ -120,25 +110,6 @@ export function refIds(value: Json | undefined): string[] {
     }
   }
   return ids;
-}
-
-type Reviver = (this: unknown, key: string, value: unknown, context?: { source?: string }) => unknown;
-
-function inexactNumberReviver(report: (source: string) => void): Reviver {
-  return (_key, value, context) => {
-    const source = context?.source;
-    if (typeof value === 'number' && typeof source === 'string' && !carriesExactly(value, source)) report(source);
-    return value;
-  };
-}
-
-// Any reviver slows JSON.parse down, so it runs only when a number token could fail carriesExactly: an integer of 16 or more digits or a number with an exponent.
-const MAY_BE_INEXACT = /(?:^|[:,[])[ \t\n\r]*-?(?:\d{16,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d+(?:\.\d+)?[eE][+-]?\d+)[ \t\n\r]*(?:[,}\]]|$)/;
-
-function carriesExactly(value: number, source: string): boolean {
-  if (!Number.isFinite(value)) return false;
-  if (!/^-?\d+$/.test(source)) return true;
-  return BigInt(source) === BigInt(value);
 }
 
 function isRelationshipName(value: Json | undefined): boolean {

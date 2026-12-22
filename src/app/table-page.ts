@@ -4,7 +4,7 @@ import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_P
 import type { Cell, CellSource } from '../model/cell.ts';
 import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
-import { openCellEditor } from './cell-editor.ts';
+import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
@@ -310,8 +310,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const pasted = await handlers.paste();
     if (pasted === null || !model) return;
     const lang = model.lang;
-    const value = pastedValue(editor, pasted);
-    if (value === null) return handlers.notify(text(lang, editor.kind === 'number' ? 'cellPasteNumber' : 'cellPasteBoolean'));
+    const parsed = pastedValue(editor, pasted);
+    if (parsed.kind !== 'value') return handlers.notify(refusalText(lang, parsed));
+    const { value } = parsed;
     if (value === editor.value) return handlers.notify(text(lang, 'cellPasteSame'));
     if (model.selected !== source.index) handlers.select(source.index);
     body.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
@@ -664,6 +665,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       label,
       listHost: floating,
       commit: (value) => handlers.edit(source, value),
+      notify: handlers.notify,
     });
   }
 

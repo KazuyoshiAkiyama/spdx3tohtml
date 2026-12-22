@@ -3,6 +3,7 @@ import { isShownOnly, primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import { propertyCandidates, type Candidate } from './suggest.ts';
 import type { CellSource } from './cell.ts';
+import { carriesExactly, isDecimal } from './json.ts';
 
 export type CellEditor =
   | { kind: 'text'; value: string; candidates: readonly Candidate[] }
@@ -39,24 +40,31 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   }
 }
 
-export function parseNumber(text: string, integer: boolean): number | null {
+type NumberRefusal = { kind: 'inexact'; number: string } | { kind: 'notNumber' };
+export type ParsedNumber = { kind: 'value'; value: number } | { kind: 'empty' } | NumberRefusal;
+export type ParsedCell = { kind: 'value'; value: CellValue } | NumberRefusal | { kind: 'notBoolean' };
+
+export function parseNumber(text: string, integer: boolean): ParsedNumber {
   const trimmed = text.trim();
-  if (trimmed === '') return null;
+  if (trimmed === '') return { kind: 'empty' };
+  if (!isDecimal(trimmed)) return { kind: 'notNumber' };
   const value = Number(trimmed);
-  if (!Number.isFinite(value) || (integer && !Number.isInteger(value))) return null;
-  return value;
+  if (!carriesExactly(value, trimmed)) return { kind: 'inexact', number: trimmed };
+  return integer && !Number.isInteger(value) ? { kind: 'notNumber' } : { kind: 'value', value };
 }
 
 // The text a cell editor holds after the same paste in Chromium: trailing line breaks go, and each other one becomes a space.
-export function pastedValue(editor: Exclude<CellEditor, { kind: 'inspector' }>, text: string): CellValue | null {
+export function pastedValue(editor: Exclude<CellEditor, { kind: 'inspector' }>, text: string): ParsedCell {
   switch (editor.kind) {
     case 'text':
-      return text.replace(/[\r\n]+$/, '').replace(/\r\n|[\r\n]/g, ' ');
-    case 'number':
-      return parseNumber(text, editor.integer);
+      return { kind: 'value', value: text.replace(/[\r\n]+$/, '').replace(/\r\n|[\r\n]/g, ' ') };
+    case 'number': {
+      const parsed = parseNumber(text, editor.integer);
+      return parsed.kind === 'empty' ? { kind: 'notNumber' } : parsed;
+    }
     case 'boolean': {
       const word = text.trim().toLowerCase();
-      return word === 'true' ? true : word === 'false' ? false : null;
+      return word === 'true' || word === 'false' ? { kind: 'value', value: word === 'true' } : { kind: 'notBoolean' };
     }
     default: {
       const exhaustive: never = editor;

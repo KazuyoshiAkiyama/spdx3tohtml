@@ -4,9 +4,9 @@ import { elementId, graphOf, isRelatable, isRelationship, refIds, serializeDocum
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { isKindOf, isShownOnly, isShownOnlyClass, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
-import { cellEditor } from '../model/cell-edit.ts';
+import { cellEditor, parseNumber } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
-import { parseJsonValue, type Json, type JsonObject } from '../model/json.ts';
+import { parseExactJson, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, graphElements, individualLabel, legendEntries, nodeLabel, nodeShape, popupCard, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
@@ -1511,7 +1511,7 @@ export function mount(options: MountOptions): Mounted {
     }
     const result = pasteFragment(state.doc, pasted);
     if ('refused' in result) {
-      clip.notify(text(state.lang, result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
+      clip.notify(result.refused === 'number' ? text(state.lang, 'clipRefusedNumber', { number: result.number }) : text(state.lang, result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
       return;
     }
     edited(result.document);
@@ -2782,17 +2782,20 @@ function editorFor(
     return wrap;
   }
   if (typeof value === 'number') {
+    const wrap = el(owner, 'div');
     const input = el(owner, 'input');
-    input.type = 'number';
-    input.step = 'any';
+    // A text field, because a number field of Chromium hands the page no text for 1e400.
+    input.type = 'text';
     input.value = String(value);
     input.dataset['key'] = key;
+    const error = el(owner, 'p', { className: 'warn' });
     input.addEventListener('change', () => {
-      if (input.value.trim() === '') return;
-      const next = Number(input.value);
-      if (Number.isFinite(next)) onChange(next);
+      const next = parseNumber(input.value, false);
+      error.textContent = next.kind === 'notNumber' ? text(lang, 'notNumberNotUpdated') : next.kind === 'inexact' ? text(lang, 'numberNotUpdated', { number: next.number }) : '';
+      if (next.kind === 'value') onChange(next.value);
     });
-    return input;
+    wrap.append(input, error);
+    return wrap;
   }
   if (typeof value === 'boolean') {
     const input = el(owner, 'input');
@@ -2808,11 +2811,12 @@ function editorFor(
   area.dataset['key'] = key;
   const error = el(owner, 'p', { className: 'warn' });
   area.addEventListener('change', () => {
-    try {
-      onChange(parseJsonValue(area.value));
+    const parsed = parseExactJson(area.value);
+    if (parsed.kind === 'notJson') error.textContent = text(lang, 'jsonNotUpdated');
+    else if (parsed.kind === 'inexact') error.textContent = text(lang, 'numberNotUpdated', { number: parsed.number });
+    else {
+      onChange(parsed.value);
       error.textContent = '';
-    } catch {
-      error.textContent = text(lang, 'jsonNotUpdated');
     }
   });
   wrap.append(area, error);
@@ -2880,11 +2884,10 @@ function addPropertyForm(
       return;
     }
     if (asJson.checked) {
-      try {
-        onAdd(key, parseJsonValue(value.value));
-      } catch {
-        error.textContent = text(lang, 'jsonNotAdded');
-      }
+      const parsed = parseExactJson(value.value);
+      if (parsed.kind === 'notJson') error.textContent = text(lang, 'jsonNotAdded');
+      else if (parsed.kind === 'inexact') error.textContent = text(lang, 'numberNotAdded', { number: parsed.number });
+      else onAdd(key, parsed.value);
       return;
     }
     onAdd(key, value.value);

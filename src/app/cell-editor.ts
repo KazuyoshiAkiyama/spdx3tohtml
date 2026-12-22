@@ -1,5 +1,6 @@
 import type { Lang } from '../html/page.ts';
-import { parseNumber, type CellEditor, type CellValue } from '../model/cell-edit.ts';
+import { parseNumber, type CellEditor, type CellValue, type ParsedCell } from '../model/cell-edit.ts';
+import { text } from './i18n.ts';
 import { attachCombobox, type Combobox } from './combobox.ts';
 
 type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
@@ -9,6 +10,12 @@ export interface CellEditorHandlers {
   label: string;
   listHost: HTMLElement;
   commit(value: CellValue): void;
+  notify(message: string): void;
+}
+
+export function refusalText(lang: Lang, refusal: Exclude<ParsedCell, { kind: 'value' }>): string {
+  if (refusal.kind === 'inexact') return text(lang, 'numberNotUpdated', { number: refusal.number });
+  return text(lang, refusal.kind === 'notNumber' ? 'cellPasteNumber' : 'cellPasteBoolean');
 }
 
 export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handlers: CellEditorHandlers): void {
@@ -27,16 +34,17 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     if (editor.kind === 'number') input.inputMode = editor.integer ? 'numeric' : 'decimal';
   }
 
-  const changed = (): CellValue | null => {
+  const changed = (): ParsedCell | null => {
     switch (editor.kind) {
       case 'text':
-        return input.value === editor.value ? null : input.value;
+        return input.value === editor.value ? null : { kind: 'value', value: input.value };
       case 'number': {
-        const value = parseNumber(input.value, editor.integer);
-        return value === editor.value ? null : value;
+        if (input.value === String(editor.value ?? '')) return null;
+        const parsed = parseNumber(input.value, editor.integer);
+        return parsed.kind === 'empty' || (parsed.kind === 'value' && parsed.value === editor.value) ? null : parsed;
       }
       case 'boolean':
-        return input.checked === editor.value ? null : input.checked;
+        return input.checked === editor.value ? null : { kind: 'value', value: input.checked };
       default: {
         const exhaustive: never = editor;
         return exhaustive;
@@ -55,7 +63,8 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     cell.classList.remove('cell-editing');
     cell.replaceChildren(...shown);
     if (refocus) back?.focus({ preventScroll: true });
-    if (value !== null) handlers.commit(value);
+    if (value?.kind === 'value') handlers.commit(value.value);
+    else if (value) handlers.notify(refusalText(handlers.lang, value));
   };
 
   if (editor.kind === 'text' && editor.candidates.length > 0) {
