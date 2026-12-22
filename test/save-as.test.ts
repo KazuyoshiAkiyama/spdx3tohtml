@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { checkModelConformance } from '../src/model/conformance.ts';
-import { parseDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument } from '../src/model/document.ts';
+import { renameElement } from '../src/model/edit.ts';
+import { stampEdited } from '../src/model/stamp.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
@@ -128,7 +130,7 @@ describe('saving an edited document', () => {
     return { root: embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
   };
 
-  it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', { todo: 'the save notice gives the identifier in a sentence of its own' }, async () => {
+  it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
     const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);
     const notice = find('[data-role="save-notice"]');
     click('header button[data-role="save-as"]');
@@ -239,7 +241,7 @@ describe('saving an edited document', () => {
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '3.0');
   });
 
-  it('gives an element created in a document that has no SpdxDocument new creation information, and says that the identifier does not change', { todo: 'stampEdited returns null without an SpdxDocument' }, async () => {
+  it('gives an element created in a document that has no SpdxDocument new creation information, and says that the identifier does not change', async () => {
     const source = sourceWith((items) => { items.splice(items.findIndex((obj) => obj['type'] === 'SpdxDocument'), 1); });
     const { click, settle, picks, find } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
     click('button[data-role="mode-edit"]');
@@ -256,7 +258,7 @@ describe('saving an edited document', () => {
     assert.match(find('[data-role="save-notice"]').textContent ?? '', /with new creation information, created now with spdx3tohtml\. The document has no SpdxDocument element, so its identifier does not change, and only the elements created in this page take the new creation information\./);
   });
 
-  it('keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it', { todo: 'the save notice says nothing without an SpdxDocument' }, async () => {
+  it('keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it', async () => {
     const source = sourceWith((items) => { items.splice(items.findIndex((obj) => obj['type'] === 'SpdxDocument'), 1); });
     const { root, notice } = await saved(source);
     const graph = root['@graph'];
@@ -266,7 +268,7 @@ describe('saving an edited document', () => {
     assert.match(notice, /^Saved as an edited document\. It has no SpdxDocument element and no element created in this page, so its identifier and its creation information do not change\./);
   });
 
-  it('gives an SpdxDocument without spdxId new creation information and leaves it without an identifier', { todo: 'stampEdited returns null for an SpdxDocument without spdxId' }, async () => {
+  it('gives an SpdxDocument without spdxId new creation information and leaves it without an identifier', async () => {
     const { root, notice } = await saved(sourceWith((items) => { delete byId(items, 'urn:doc')?.['spdxId']; }));
     const graph = root['@graph'];
     const document = graph.find((obj) => obj['type'] === 'SpdxDocument');
@@ -409,7 +411,7 @@ describe('saving an edited document', () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it('moves every reference to an element renamed in the inspector, keeps its creation information, and counts the moved references', { todo: 'a change of spdxId moves no reference' }, async () => {
+  it('moves every reference to an element renamed in the inspector, keeps its creation information, and counts the moved references', async () => {
     const { root, notice } = await saved(sourceWith((graph) => {
       (byId(graph, 'urn:ann') ?? {})['comment'] = 'urn:p';
       graph.push(
@@ -424,7 +426,7 @@ describe('saving an edited document', () => {
     assert.match(notice, /References to a changed spdxId or @id: 3\./);
   });
 
-  it('moves every reference to an element whose @id changed in the inspector', { todo: 'a change of @id moves no reference' }, async () => {
+  it('moves every reference to an element whose @id changed in the inspector', async () => {
     const { root } = await saved(sourceWith((graph) => {
       const pkg = byId(graph, 'urn:p') ?? {};
       delete pkg['spdxId'];
@@ -435,7 +437,14 @@ describe('saving an edited document', () => {
     assert.deepEqual([byId(graph, 'urn:doc.edited')?.['rootElement'], byId(graph, 'urn:r')?.['to']], [['urn:q'], ['urn:q']]);
   });
 
-  it('leaves a value that equals the identifier of the SpdxDocument as it is when the save renames the document', { todo: 'stampEdited renames every string that equals the identifier' }, async () => {
+  it('points every element at a CreationInfo whose @id changed', () => {
+    const read = parseDocument(SOURCE);
+    const { document, renames } = renameElement(read, graphOf(read).findIndex((obj) => obj['@id'] === '_:info'), '@id', '_:mine', new Map());
+    const graph = graphOf(stampEdited(read, document, { now: new Date('2027-01-02T03:04:05Z'), version: '1.0.0', renames })?.document ?? document);
+    assert.deepEqual(['urn:ann', 'urn:p'].map((id) => byId(graph, id)?.['creationInfo']), ['_:mine', '_:mine']);
+  });
+
+  it('leaves a value that equals the identifier of the SpdxDocument as it is when the save renames the document', async () => {
     const graph = (await saved(sourceWith((items) => {
       Object.assign(byId(items, 'urn:ann') ?? {}, { name: 'urn:doc', externalRef: [{ type: 'ExternalRef', externalRefType: 'other', locator: ['urn:doc'] }] });
       (byId(items, 'urn:p') ?? {})['software_homePage'] = 'urn:doc';

@@ -121,7 +121,7 @@ export function problems({ base, intended, after, touched, by }: Check): string[
       const current = next[at];
       if (!current) return;
       const isDocument = isKindOf(primaryType(old), 'SpdxDocument');
-      const restamped = by === 'save' && (isDocument || !inBase.has(id)) && renamable.size > 0;
+      const restamped = by === 'save' && (isDocument || !inBase.has(id));
       const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(restamped ? ['creationInfo'] : [])];
       const rest = (obj: JsonObject): JsonObject => Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key)));
       if (canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
@@ -176,7 +176,7 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
     found.push(...problems({ base, intended: intendedOf(doc, edit.applied), after: document, touched: new Set(touched), by: edit.name === 'delete' ? 'delete' : 'edit' }));
     doc = document;
   }
-  const stamp = stampEdited(base, doc, { now: SAVED_AT, version: '1.0.0' });
+  const stamp = stampEdited(base, doc, { now: SAVED_AT, version: '1.0.0', renames: new Map() });
   const text = serializeDocument(stamp?.document ?? doc);
   if (found.length === 0) found.push(...problems({ base, intended: doc, after: parseDocument(text), touched: new Set(), by: 'save' }).map((line) => `after save: ${line}`));
   return { log, names, text, found };

@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { elementId, graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, deleteImpact, removeElement, setProperty } from '../src/model/edit.ts';
-import { stampEdited } from '../src/model/stamp.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { fixture } from './fixture.ts';
 import { EDITS } from './random-edits.ts';
-import { editProperty, FIRST, intendedOf, problems, runCase, SAVED_AT } from './support/edit-property.ts';
+import { editProperty, FIRST, intendedOf, problems, runCase } from './support/edit-property.ts';
 
 editProperty([1, 2], 'test/edit-property.test.ts');
 
@@ -60,13 +59,4 @@ it('edit property: a delete of the SpdxDocument names the references that its im
   const mapped = setProperty(base, graphOf(base).findIndex((obj) => obj['type'] === 'software_Package'), 'suppliedBy', 'https://example.org/outside');
   const at = graphOf(mapped).findIndex((obj) => obj['type'] === 'SpdxDocument');
   assert.ok(deleteImpact(mapped, at).properties > 0);
-});
-
-it('edit property: a save renames references to the SpdxDocument and leaves equal text in other properties alone', { todo: 'stampEdited renames every string that equals the identifier' }, () => {
-  const id = 'https://example.org/sbom.json';
-  const read = parseDocument(fixture('corpus/synthetic/unusual-values.json').replaceAll('urn:corpus:doc', id));
-  const at = graphOf(read).findIndex((obj) => obj['spdxId'] === 'urn:corpus:a');
-  const doc = setProperty(read, at, 'comment', id);
-  const saved = stampEdited(read, doc, { now: SAVED_AT, version: '1.0.0' })?.document ?? doc;
-  assert.equal(graphOf(saved)[at]?.['comment'], id);
 });

@@ -3,7 +3,7 @@ import { classAssignment, isKindOf, primaryType, type ProfileId } from './classi
 import { elementId, graphOf, withGraph, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from './json.ts';
-import { CLASS_PROPERTIES } from './schema-facts.generated.ts';
+import { CLASS_PROPERTIES, REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 export const MEMBER_KEYS: ReadonlySet<string> = new Set(['element', 'rootElement']);
 
@@ -78,10 +78,34 @@ export const ELEMENT_REFERENCE_KEYS: ReadonlySet<string> = new Set(
   CLASS_PROPERTIES.flatMap(([, facts]) => facts.filter((fact) => fact.kind === 'ref').map((fact) => fact.key)),
 );
 
+export const NODE_REFERENCE_KEYS: ReadonlySet<string> = new Set(REFERENCE_KEYS);
+
 export function referenceIds(key: string, value: Json | undefined): string[] {
   if (!ELEMENT_REFERENCE_KEYS.has(key)) return [];
   const items = Array.isArray(value) ? value : [value];
   return items.filter((item): item is string => typeof item === 'string');
+}
+
+export function followIds(doc: SpdxDocument, names: ReadonlyMap<string, string>): SpdxDocument {
+  const follow = (value: Json, reference: boolean): Json => {
+    if (typeof value === 'string') return (reference ? names.get(value) : undefined) ?? value;
+    if (Array.isArray(value)) {
+      const items = value.map((item) => follow(item, reference));
+      return items.some((item, at) => item !== value[at]) ? items : value;
+    }
+    if (!isJsonObject(value)) return value;
+    let copy: JsonObject | undefined;
+    for (const key of Object.keys(value)) {
+      const child = value[key];
+      if (child === undefined) continue;
+      const next = follow(child, NODE_REFERENCE_KEYS.has(key));
+      if (next !== child) copy = withKey(copy ?? value, key, next);
+    }
+    return copy ?? value;
+  };
+  const graph = graphOf(doc);
+  const next = graph.map((obj) => follow(obj, false) as JsonObject);
+  return next.some((obj, at) => obj !== graph[at]) ? withGraph(doc, next) : doc;
 }
 
 const INDIVIDUAL_NAMES: ReadonlySet<string> = new Set([

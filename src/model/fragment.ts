@@ -3,15 +3,10 @@ import { isKindOf, isShownOnly, primaryType } from './classify.ts';
 import { countOf, requiredCount } from './conformance.ts';
 import { created, creationInfoValue, mintSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
-import { ELEMENT_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
+import { ELEMENT_REFERENCE_KEYS, NODE_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, parseJsonValue, type Json, type JsonObject } from './json.ts';
-import { CLASS_PROPERTIES } from './schema-facts.generated.ts';
 
 export const CLIPBOARD_KEY = 'spdx3tohtmlClipboard';
-
-const NODE_KEYS: ReadonlySet<string> = new Set(
-  CLASS_PROPERTIES.flatMap(([, facts]) => facts.filter((fact) => fact.kind === 'ref' || fact.kind === 'object').map((fact) => fact.key)),
-);
 
 export interface Copied {
   text: string;
@@ -145,7 +140,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   const rewrite = (value: Json, key: string): Json | undefined => {
     if (typeof value === 'string') {
       if (key === 'spdxId' || key === '@id') return minted.get(value) ?? renamed.get(value) ?? value;
-      if (!NODE_KEYS.has(key)) return value;
+      if (!NODE_REFERENCE_KEYS.has(key)) return value;
       return renamed.get(value) ?? (ELEMENT_REFERENCE_KEYS.has(key) ? reference(value) : value);
     }
     if (Array.isArray(value)) {

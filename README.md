@@ -77,7 +77,7 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 
 A page written with `--edit off` has no Edit mode and no undo. A reader can still browse, validate, and save the document.
 
-An edited document is saved with a new identity: a new CreationInfo, and a document identifier that ends with `.edited`. Hashes and verification codes are saved as they were read. `spdx3tohtml rehash` computes the package verification codes again.
+An edited document is saved with a new identity: a new CreationInfo, and a document identifier that ends with `.edited`. Only references to the document and its SBOMs take the new identifiers. Other values stay as they are, even when they equal an identifier. An element created in the page takes the new CreationInfo. In a document without an `SpdxDocument` element, no identifier changes, and the save adds a new CreationInfo only when the page created an element. When you change the `spdxId` or `@id` of an element, every reference to the former value moves to the new value, unless another object still has the former value. The element keeps its CreationInfo. The message after the save gives the number of references to a changed identifier. Hashes and verification codes are saved as they were read. `spdx3tohtml rehash` computes the package verification codes again.
 
 ## Examples
 

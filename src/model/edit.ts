@@ -2,8 +2,9 @@ import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationsh
 import { requiredSkeleton } from './catalog.ts';
 import { CREATABLE_SECURITY_CLASS, isKindOf, isShownOnly, isShownOnlyClass, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
-import { declareProfiles, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
+import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
+import type { Renames } from './stamp.ts';
 
 export type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
@@ -47,6 +48,19 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   const before = referenceIds(key, current[key]);
   const arisen = referenceIds(key, value).filter((id) => !before.includes(id));
   return mapExternal(withGraph(doc, copied), arisen);
+}
+
+export function renameElement(doc: SpdxDocument, index: number, key: 'spdxId' | '@id', id: string, renames: Renames): { document: SpdxDocument; renames: Renames } {
+  const former = graphOf(doc)[index]?.[key];
+  const changed = setProperty(doc, index, key, id);
+  if (typeof former !== 'string' || former === id) return { document: changed, renames };
+  const stillCarried = (documentIndex(doc).byId.get(former) ?? []).some((at) => at !== index);
+  const document = stillCarried ? changed : followIds(changed, new Map([[former, id]]));
+  const origin = renames.get(former) ?? former;
+  const next = new Map(renames);
+  next.delete(former);
+  if (origin !== id) next.set(id, origin);
+  return { document, renames: next };
 }
 
 // An element can also stand inline in a property of another one.

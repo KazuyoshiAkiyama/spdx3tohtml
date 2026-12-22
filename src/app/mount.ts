@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { assignRelationships, changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
+import { assignRelationships, changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, EditError, removeElementCascade, removeProperty, renameElement, setProperty, type AssignmentResult, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, refIds, serializeDocument, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { isKindOf, isShownOnly, isShownOnlyClass, primaryType, typeFamily } from '../model/classify.ts';
@@ -12,7 +12,7 @@ import { detailElements, edgeColor, graphElements, individualLabel, legendEntrie
 import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
-import { sameDocument, stampEdited, TOOL_NAME, type Stamp } from '../model/stamp.ts';
+import { sameDocument, stampEdited, TOOL_NAME, type Renames, type Stamp } from '../model/stamp.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
 import { listedText, type LicenseTexts, type ListedText } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
@@ -93,9 +93,10 @@ interface PageState {
   boxSelect: boolean;
   canvas: CanvasKind;
   picked: number[];
+  renames: Renames;
   externalId: string | null;
   report: Report | null;
-  stamped: { id: string; verified: boolean } | null;
+  stamped: Omit<Stamp, 'document'> | null;
   unsaved: boolean;
   savedUnvalidated: boolean;
   graphFailed: boolean;
@@ -122,7 +123,7 @@ function freshShown(scope: string | null, selected: number | null): GraphShown {
   return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, trail: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
 }
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId'> & { card: Card };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
 export interface PageParts {
   title: string;
@@ -195,6 +196,7 @@ export function mount(options: MountOptions): Mounted {
     boxSelect: false,
     canvas: 'human',
     picked: [],
+    renames: new Map(),
     externalId: null,
     report: null,
     stamped: null,
@@ -341,8 +343,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, card: cardWanted(screen) };
+    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames } = state;
+    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(screen) };
   }
 
   function record(): void {
@@ -770,7 +772,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function written(): { json: string; stamp: Stamp | null } {
-    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: packageJson.version });
+    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: packageJson.version, renames: state.renames });
     return { json: serializeDocument(stamp?.document ?? state.doc), stamp };
   }
 
@@ -794,7 +796,7 @@ export function mount(options: MountOptions): Mounted {
   function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
     rememberSave(saved);
     state.savedUnvalidated = validation?.kind !== 'done';
-    state.stamped = stamp ? { id: stamp.documentId, verified: stamp.verified } : null;
+    state.stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
     render();
   }
 
@@ -1223,7 +1225,17 @@ export function mount(options: MountOptions): Mounted {
   function stampedText(): string {
     const stamped = state.stamped;
     const parts: string[] = [];
-    if (stamped) parts.push(`${text(state.lang, 'savedStamped', { tool: TOOL_NAME, id: stamped.id })}${stamped.verified ? ` ${text(state.lang, 'savedVerification')}` : ''}`);
+    if (stamped) {
+      if (stamped.newInfo === 'none') parts.push(text(state.lang, 'savedUnstamped'));
+      else {
+        parts.push(text(state.lang, 'savedStamped', { tool: TOOL_NAME }));
+        if (stamped.newInfo === 'created') parts.push(text(state.lang, 'savedNoDocument'));
+        else if (stamped.documentId === null) parts.push(text(state.lang, 'savedNoIdentifier'));
+        else parts.push(text(state.lang, 'savedIdentifier', { id: stamped.documentId }));
+      }
+      if (stamped.references > 0) parts.push(text(state.lang, 'savedMoved', { count: stamped.references }));
+      if (stamped.verified) parts.push(text(state.lang, 'savedVerification'));
+    }
     if (state.savedUnvalidated && validation?.kind !== 'done') parts.push(text(state.lang, 'savedUnvalidated'));
     return parts.join(' ');
   }
@@ -1437,15 +1449,19 @@ export function mount(options: MountOptions): Mounted {
       render();
       return;
     }
-    applyProperty(index, setProperty(state.doc, index, key, value));
+    if ((key === 'spdxId' || key === '@id') && typeof value === 'string') {
+      const renamed = renameElement(state.doc, index, key, value, state.renames);
+      applyProperty(index, renamed.document, renamed.renames);
+    } else applyProperty(index, setProperty(state.doc, index, key, value));
   }
 
-  function applyProperty(index: number, next: SpdxDocument): void {
+  function applyProperty(index: number, next: SpdxDocument, renames = state.renames): void {
     if (changesShownOnly(state.doc, next, index)) {
       refuseShownOnly();
       return;
     }
     edited(next);
+    state.renames = renames;
     render();
   }
 

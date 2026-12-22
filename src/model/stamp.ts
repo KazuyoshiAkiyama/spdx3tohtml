@@ -1,20 +1,30 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, serializeDocument, withGraph, type SpdxDocument } from './document.ts';
-import { bareObject, isJsonObject, type Json, type JsonObject } from './json.ts';
+import { documentIndex } from './index.ts';
+import { followIds, withKey } from './integrity.ts';
+import { bareObject, isJsonObject, type JsonObject } from './json.ts';
 import { saveStem } from './save-name.ts';
 
 export const TOOL_NAME = 'spdx3tohtml';
 
+const FALLBACK_SPEC_VERSION = '3.0.1';
+
+type PageId = string;
+type FileId = string;
+export type Renames = ReadonlyMap<PageId, FileId>;
+
 export interface StampInput {
   now: Date;
   version: string;
+  renames: Renames;
 }
 
 export interface Stamp {
   document: SpdxDocument;
-  formerId: string;
-  documentId: string;
+  newInfo: 'document' | 'created' | 'none';
+  documentId: string | null;
   verified: boolean;
+  references: number;
 }
 
 export function sameDocument(initial: SpdxDocument, current: SpdxDocument): boolean {
@@ -36,77 +46,76 @@ function addedId(wanted: string, taken: Set<string>): string {
   return free(wanted, taken, (_name, attempt) => `${wanted}-${attempt}`);
 }
 
-function renamed(value: Json, names: ReadonlyMap<string, string>): Json {
-  if (typeof value === 'string') return names.get(value) ?? value;
-  if (Array.isArray(value)) return value.map((item) => renamed(item, names));
-  if (!isJsonObject(value)) return value;
-  const copy = bareObject();
-  for (const key of Object.keys(value)) {
-    const child = value[key];
-    if (child !== undefined) copy[key] = renamed(child, names);
-  }
-  return copy;
-}
-
-function specVersionOf(graph: readonly JsonObject[], holder: JsonObject): string {
-  const named = holder['creationInfo'];
+function specVersionOf(graph: readonly JsonObject[], holder: JsonObject | undefined): string {
+  const named = holder?.['creationInfo'];
   const info = isJsonObject(named) ? named : graph.find((obj) => typeof named === 'string' && obj['@id'] === named);
   const version = info?.['specVersion'];
-  return typeof version === 'string' && version !== '' ? version : '3.0.1';
+  return typeof version === 'string' && version !== '' ? version : FALLBACK_SPEC_VERSION;
+}
+
+function referencesTo(doc: SpdxDocument, ids: Iterable<string>): number {
+  const index = documentIndex(doc);
+  let count = 0;
+  for (const id of ids) count += (index.referrersById.get(id)?.length ?? 0) + (index.relationshipsById.get(id)?.length ?? 0);
+  return count;
 }
 
 export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input: StampInput): Stamp | null {
   if (sameDocument(initial, current)) return null;
   const graph = graphOf(current);
   const documentAt = graph.findIndex((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
-  const former = graph[documentAt];
-  const formerId = former ? elementId(former) : undefined;
-  if (!former || formerId === undefined) return null;
+  const holder = graph[documentAt];
+  const formerId = holder && elementId(holder);
+  const verified = graph.some((obj) => obj['verifiedUsing'] !== undefined);
+  const references = input.renames.size === 0 ? 0 : referencesTo(current, input.renames.keys());
+
+  const known = new Set<string>();
+  for (const obj of graphOf(initial)) {
+    const id = elementId(obj);
+    if (id !== undefined) known.add(id);
+  }
+  const originOf = (id: string): string => input.renames.get(id) ?? id;
+  const takesInfo = (obj: JsonObject, at: number): boolean => at === documentAt || (typeof obj['spdxId'] === 'string' && !known.has(originOf(obj['spdxId'])));
+  if (!holder && !graph.some(takesInfo)) return { document: current, newInfo: 'none', documentId: null, verified, references };
 
   const taken = new Set<string>();
   for (const obj of graph) {
     const id = elementId(obj);
     if (id !== undefined) taken.add(id);
   }
-  const known = new Set<string>();
-  for (const obj of graphOf(initial)) {
-    const id = elementId(obj);
-    if (id !== undefined) known.add(id);
-  }
   const names = new Map<string, string>();
-  graph.forEach((obj, at) => {
-    const id = elementId(obj);
-    if (id === undefined || names.has(id)) return;
-    if (at === documentAt || isKindOf(primaryType(obj), 'software_Sbom')) names.set(id, editedId(id, taken));
-  });
-  const documentId = names.get(formerId) ?? formerId;
+  if (holder) {
+    graph.forEach((obj, at) => {
+      const id = elementId(obj);
+      if (id === undefined || names.has(id)) return;
+      if (at === documentAt || isKindOf(primaryType(obj), 'software_Sbom')) names.set(id, editedId(id, taken));
+    });
+  }
+  const documentId = formerId === undefined ? null : names.get(formerId) ?? formerId;
+  const created = input.now.toISOString().replace(/\.\d+Z$/, 'Z');
+  const base = documentId ?? `urn:spdx:${TOOL_NAME}:edit:${created}`;
   const infoId = addedId('_:spdx3tohtmlCreationInfo', taken);
-  const agentId = addedId(`${documentId}-${TOOL_NAME}-agent`, taken);
-  const toolId = addedId(`${documentId}-${TOOL_NAME}-tool`, taken);
+  const agentId = addedId(`${base}-${TOOL_NAME}-agent`, taken);
+  const toolId = addedId(`${base}-${TOOL_NAME}-tool`, taken);
 
-  const next = graph.map((obj, at) => {
+  const stampedGraph = graphOf(followIds(withGraph(current, graph.map((obj, at) => {
     const id = elementId(obj);
-    const created = typeof obj['spdxId'] === 'string' && id !== undefined && !known.has(id);
-    const copy = bareObject();
-    for (const key of Object.keys(obj)) {
-      const value = obj[key];
-      if (value === undefined) continue;
-      copy[key] = (at === documentAt || created) && key === 'creationInfo' ? infoId : renamed(value, names);
-    }
-    if (at === documentAt || created) copy['creationInfo'] = infoId;
+    const name = id === undefined ? undefined : names.get(id);
+    let copy = takesInfo(obj, at) ? withKey(obj, 'creationInfo', infoId) : obj;
+    if (name !== undefined) copy = withKey(copy, typeof obj['spdxId'] === 'string' ? 'spdxId' : '@id', name);
     return copy;
-  });
+  })), names)).slice();
 
   const info = bareObject();
   info['type'] = 'CreationInfo';
   info['@id'] = infoId;
-  info['created'] = input.now.toISOString().replace(/\.\d+Z$/, 'Z');
+  info['created'] = created;
   // createdBy takes an Agent, and a Tool is not one, so the tool is written
   // as both.
   info['createdBy'] = [agentId];
   info['createdUsing'] = [toolId];
-  info['specVersion'] = specVersionOf(graph, former);
-  info['comment'] = `Edited with ${TOOL_NAME} ${input.version}. Original document: ${formerId}`;
+  info['specVersion'] = specVersionOf(graph, holder ?? graph.find((obj) => obj['creationInfo'] !== undefined));
+  info['comment'] = `Edited with ${TOOL_NAME} ${input.version}.${formerId === undefined ? '' : ` Original document: ${originOf(formerId)}`}`;
   const agent = bareObject();
   agent['type'] = 'SoftwareAgent';
   agent['spdxId'] = agentId;
@@ -118,10 +127,9 @@ export function stampEdited(initial: SpdxDocument, current: SpdxDocument, input:
   tool['creationInfo'] = infoId;
   tool['name'] = `${TOOL_NAME} ${input.version}`;
 
-  const stamped = next[documentAt];
+  const stamped = stampedGraph[documentAt];
   const listed = stamped?.['element'];
-  if (stamped && Array.isArray(listed)) stamped['element'] = [...listed, agentId, toolId];
+  if (stamped && Array.isArray(listed)) stampedGraph[documentAt] = withKey(stamped, 'element', [...listed, agentId, toolId]);
 
-  const verified = graph.some((obj) => obj['verifiedUsing'] !== undefined);
-  return { document: withGraph(current, [...next, info, agent, tool]), formerId, documentId, verified };
+  return { document: withGraph(current, [...stampedGraph, info, agent, tool]), newInfo: holder ? 'document' : 'created', documentId, verified, references };
 }
