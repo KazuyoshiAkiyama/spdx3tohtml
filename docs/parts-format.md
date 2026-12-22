@@ -6,7 +6,7 @@ This is version 1 of the format. The first part of this document is the format i
 
 ## Scripts on a page
 
-A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids, each made of the characters `A`–`Z`, `a`–`z`, `0`–`9`, `_` and `-`, so that an attribute and a CSS selector carry it as it is. A document is one root script and any number of part scripts. Every part script comes before the root script of its document.
+A page can hold more than one document. Each document has a name, and a root script with an `id`. The page chooses the names and the ids, each made of the characters `A`–`Z`, `a`–`z`, `0`–`9`, `_` and `-`, so that an attribute and a CSS selector carry it as it is. A document is one root script and any number of part scripts. Every part script comes before the root script of its document. The writer in `src/parts/` writes the root last, so a page that it wrote keeps this order.
 
 ```html
 <script type="application/octet-stream" class="jsonld-part" data-doc="main" data-group="files"
@@ -59,7 +59,7 @@ A writer keeps one open batch for each group. It adds each element as compact JS
 
 `gzip+base64` is the gzip of the UTF-8 bytes of the body, written in the standard base64 of RFC 4648, section 4, with padding. Any level of compression gives a valid part, so two writers can write different bytes for the same body.
 
-A part script holds the text of its encoding as it is, so an encoding gives only text without `<`, which a script element holds as it is. In `src/parts/`, the `pack` of a `Codec` keeps to that.
+A part script holds the text of its encoding as it is, so an encoding gives only text without `<`, which a script element holds as it is.
 
 ## What a reader must do
 
@@ -73,18 +73,17 @@ A part script holds the text of its encoding as it is, so an encoding gives only
 
 ## The code
 
-`src/parts/index.ts` is the entry of the code for a browser and for Node.js. `src/parts/node.ts` adds `gzipBase64Level9`, which compresses with `node:zlib` at level 9.
+`src/parts/index.ts` is the entry of the code for a browser and for Node.js. `src/parts/node.ts` adds `gzipBase64PackLevel9`, which compresses with `node:zlib` at level 9.
 
 | Export | What it does |
 | --- | --- |
-| `partWriter(groupOf, codec, emit, partCharacters?)` | Takes elements one at a time with `add`, and gives each part to `emit` as a `PackedPart`. `end` writes the open batches and gives the number of elements. |
-| `partScript(doc, part)`, `rootScript(id, json, count, extra?)` | Write the scripts of a document. |
+| `documentWriter({ doc, rootId, groupOf, pack, put, partCharacters? })` | Takes elements one at a time with `add`, and gives the text of each part script to `put`. `end(root, extra?)` writes the open batches, then the root script of `root` with `"@graph": []` and the attributes `extra`, and gives the number of elements. `partCharacters` is the size at which a batch closes, 3,300,000 by default. |
 | `partsInDocument(document, doc, rootId)` | Finds the root and the parts of a document in a DOM `Document`, the number of parts, and the estimated memory of the document. Each part removes its script once read. |
 | `partsInHtml(html, doc, rootId)` | Finds the same in the text of a page that `partScript` and `rootScript` wrote. |
 | `readParts(root, parts, asElement, onPart?)` | Checks and decodes the parts, and gives the JSON of the root and the elements in the order of their keys. `asElement` maps each element, which is already checked to be a JSON object. |
-| `gzipBase64`, `Codec` | The encoding of version 1 with the compression of the platform, and the shape of an encoding. |
+| `gzipBase64Pack`, `Pack` | The `pack` of `documentWriter` that compresses with the `CompressionStream` of the platform, and the type of a `pack`: a function from the body of a part to its `gzip+base64` text. |
 | `PartsError` | The error of every check. |
-| `PARTS_VERSION`, `PART_CHARACTERS` | The version that the code writes and reads, and the size at which the writer closes a batch. |
+| `PARTS_VERSION` | The version that the code writes and reads. |
 
 ## In spdx3tohtml
 

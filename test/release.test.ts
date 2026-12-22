@@ -4,8 +4,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
-import { gzipBase64, partScript, partWriter, rootScript, type Codec } from '../src/parts/index.ts';
-import { gzipBase64Level9 } from '../src/parts/node.ts';
+import { documentWriter, gzipBase64Pack, type Pack } from '../src/parts/index.ts';
+import { gzipBase64PackLevel9 } from '../src/parts/node.ts';
 import { smokeSteps } from '../scripts/ci-smoke.mjs';
 import type { Ceiling } from '../scripts/check-ceilings.mjs';
 import { tempDir } from './support/temp.ts';
@@ -150,17 +150,17 @@ describe('scripts/compare-pages.mjs', () => {
   });
 
   it('compares the documents as the elements of their parts, whichever compressor wrote them', async () => {
-    const holding = async (elements: object[], codec: Codec): Promise<string> => {
+    const holding = async (elements: object[], pack: Pack): Promise<string> => {
       let scripts = '';
-      const writer = partWriter(() => 'all', codec, (part) => { scripts += partScript('main', part); });
+      const writer = documentWriter({ doc: 'main', rootId: 'spdx-root', groupOf: () => 'all', pack, put: (text) => { scripts += text; } });
       for (const element of elements) await writer.add(element);
-      const count = await writer.end();
-      return `${scripts}${rootScript('spdx-root', '{"@graph":[]}', count)}`;
+      await writer.end({ '@graph': elements });
+      return scripts;
     };
     const one = { name: 'a</script>\u2028&' };
     const two = { name: 'b' };
-    assert.equal(compare(page('', '', await holding([one, two], gzipBase64)), page('', '', await holding([one, two], gzipBase64Level9))).status, 0);
-    const differ = compare(page('', '', await holding([one, two], gzipBase64)), page('', '', await holding([two, one], gzipBase64)));
+    assert.equal(compare(page('', '', await holding([one, two], gzipBase64Pack)), page('', '', await holding([one, two], gzipBase64PackLevel9))).status, 0);
+    const differ = compare(page('', '', await holding([one, two], gzipBase64Pack)), page('', '', await holding([two, one], gzipBase64Pack)));
     assert.equal(differ.status, 1);
     assert.match(differ.stdout, /differ/);
   });

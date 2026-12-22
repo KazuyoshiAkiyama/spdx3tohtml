@@ -1,6 +1,6 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
-import { gzipBase64, partScript, partWriter, rootScript, type Codec } from '../parts/index.ts';
-import { graphOf, rootJson, type SpdxDocument } from '../model/document.ts';
+import { documentWriter, gzipBase64Pack, type Pack } from '../parts/index.ts';
+import { graphOf, type SpdxDocument } from '../model/document.ts';
 import type { JsonObject } from '../model/json.ts';
 import { gridTabFor } from '../model/tables.ts';
 import { ROOT_ID, type DocumentRole } from './documents.ts';
@@ -26,14 +26,9 @@ export interface PageInput {
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-export function documentWriter(role: DocumentRole, codec: Codec, put: (text: string) => unknown, partCharacters?: number): { add(element: JsonObject): Promise<void>; end(document: SpdxDocument, name?: string): Promise<void> } {
-  const writer = partWriter(gridTabFor, codec, (part) => put(partScript(role, part)), partCharacters);
-  return {
-    add: (element) => writer.add(element),
-    async end(document, name) {
-      await put(rootScript(ROOT_ID[role], rootJson(document, []), await writer.end(), name === undefined ? {} : { 'data-name': name }));
-    },
-  };
+export function spdxWriter(role: DocumentRole, pack: Pack, put: (text: string) => unknown, partCharacters?: number): { add(element: JsonObject): Promise<void>; end(root: JsonObject, name?: string): Promise<number> } {
+  const writer = documentWriter({ doc: role, rootId: ROOT_ID[role], groupOf: gridTabFor, pack, put, partCharacters });
+  return { add: writer.add, end: (root, name) => writer.end(root, name === undefined ? {} : { 'data-name': name }) };
 }
 
 export function pageHead(input: PageInput): string {
@@ -63,8 +58,8 @@ export function pageTail(input: PageInput): string {
 
 export async function savedPage(input: PageInput, saved: SpdxDocument): Promise<string[]> {
   const scripts: string[] = [];
-  const writer = documentWriter('main', gzipBase64, (text) => scripts.push(text));
+  const writer = spdxWriter('main', gzipBase64Pack, (text) => scripts.push(text));
   for (const element of graphOf(saved)) await writer.add(element);
-  await writer.end(saved);
+  await writer.end(saved.root);
   return [pageHead(input), ...scripts, pageTail(input)];
 }

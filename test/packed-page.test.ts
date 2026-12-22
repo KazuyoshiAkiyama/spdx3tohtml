@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/cli/stream.ts';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
 import { savedPage } from '../src/html/page.ts';
-import { gzipBase64, partsInHtml } from '../src/parts/index.ts';
+import { partsInHtml } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
@@ -23,7 +24,7 @@ const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 const partsOf = (html: string): { doc: string; group: string | undefined; data: string }[] =>
   (['main', 'base'] as const).flatMap((doc) => partsInHtml(html, doc, ROOT_ID[doc]).parts.map(({ group, data }) => ({ doc, group, data })));
-const decompressed = (html: string): Promise<string[]> => Promise.all(partsOf(html).map(async ({ doc, group, data }) => `${doc} ${group} ${await gzipBase64.unpack(data)}`));
+const decompressed = (html: string): Promise<string[]> => Promise.all(partsOf(html).map(async ({ doc, group, data }) => `${doc} ${group} ${gunzipSync(Buffer.from(data, 'base64')).toString()}`));
 
 let cwd = '';
 before(() => {

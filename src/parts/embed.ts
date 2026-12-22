@@ -1,7 +1,10 @@
-import { PARTS_VERSION, PartsError, type PackedPart, type RawPart, type RawRoot } from './format.ts';
+import { ENCODING, type Pack } from './codec.ts';
+import { PARTS_VERSION, PartsError, type RawPart, type RawRoot } from './format.ts';
 
 const HTML_ESCAPE: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const JSON_ESCAPE: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\u003e', '&': '\\u0026', '\u2028': '\\u2028', '\u2029': '\\u2029' };
+
+const PART_CHARACTERS = 3_300_000;
 
 const attribute = (name: string, value: string | number): string => ` ${name}="${String(value).replace(/[&<>"]/g, (char) => HTML_ESCAPE[char] ?? char)}"`;
 
@@ -10,14 +13,63 @@ function checkedName(name: string): string {
   return name;
 }
 
-export const partScript = (doc: string, part: PackedPart): string =>
-  `<script type="application/octet-stream" class="jsonld-part"${attribute('data-doc', checkedName(doc))}${attribute('data-group', part.group)}${attribute('data-count', part.count)}${attribute('data-json', part.json)}${attribute('data-encoding', part.encoding)}>${part.data}</script>\n`;
+interface PackedPart {
+  group: string;
+  count: number;
+  json: number;
+  data: string;
+}
 
-export function rootScript(id: string, jsonWithEmptyGraph: string, count: number, extra: Readonly<Record<string, string>> = {}): string {
+const partScript = (doc: string, part: PackedPart): string =>
+  `<script type="application/octet-stream" class="jsonld-part"${attribute('data-doc', doc)}${attribute('data-group', part.group)}${attribute('data-count', part.count)}${attribute('data-json', part.json)}${attribute('data-encoding', ENCODING)}>${part.data}</script>\n`;
+
+function rootScript(id: string, root: object, count: number, extra: Readonly<Record<string, string>>): string {
   for (const name of Object.keys(extra)) {
     if (!/^data-[\w-]+$/.test(name) || name === 'data-version' || name === 'data-count') throw new PartsError(`A root script cannot have the attribute ${name}`);
   }
-  return `<script type="application/json"${attribute('id', checkedName(id))}${Object.entries(extra).map(([name, value]) => attribute(name, value)).join('')}${attribute('data-version', PARTS_VERSION)}${attribute('data-count', count)}>${jsonWithEmptyGraph.replace(/[<>&\u2028\u2029]/g, (char) => JSON_ESCAPE[char] ?? char)}</script>`;
+  const json = JSON.stringify(root, function (this: unknown, key, value: unknown) {
+    return this === root && key === '@graph' ? [] : value;
+  });
+  return `<script type="application/json"${attribute('id', id)}${Object.entries(extra).map(([name, value]) => attribute(name, value)).join('')}${attribute('data-version', PARTS_VERSION)}${attribute('data-count', count)}>${json.replace(/[<>&\u2028\u2029]/g, (char) => JSON_ESCAPE[char] ?? char)}</script>`;
+}
+
+export interface DocumentWriter<T> {
+  add(element: T): Promise<void>;
+  end(root: object, extra?: Readonly<Record<string, string>>): Promise<number>;
+}
+
+export function documentWriter<T>(options: { doc: string; rootId: string; groupOf: (element: T) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number }): DocumentWriter<T> {
+  const { groupOf, pack, put, partCharacters = PART_CHARACTERS } = options;
+  const doc = checkedName(options.doc);
+  const rootId = checkedName(options.rootId);
+  const open = new Map<string, { keys: number[]; texts: string[]; size: number }>();
+  let key = 0;
+  const flush = async (group: string, batch: { keys: number[]; texts: string[] }): Promise<void> => {
+    const gaps = batch.keys.map((at, index) => at - (batch.keys[index - 1] ?? 0));
+    const text = `[${JSON.stringify(gaps)},${batch.texts.join(',')}]`;
+    await put(partScript(doc, { group, count: batch.keys.length, json: text.length, data: await pack(text) }));
+  };
+  return {
+    async add(element) {
+      const group = groupOf(element);
+      const batch = open.get(group) ?? { keys: [], texts: [], size: 0 };
+      open.set(group, batch);
+      const text = JSON.stringify(element);
+      batch.keys.push(key);
+      key += 1;
+      batch.texts.push(text);
+      batch.size += text.length + 1;
+      if (batch.size < partCharacters) return;
+      open.delete(group);
+      await flush(group, batch);
+    },
+    async end(root, extra = {}) {
+      for (const [group, batch] of open) await flush(group, batch);
+      open.clear();
+      await put(rootScript(rootId, root, key, extra));
+      return key;
+    },
+  };
 }
 
 export const partSelector = (doc: string): string => `script.jsonld-part[data-doc="${checkedName(doc)}"]`;
