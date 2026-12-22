@@ -1,5 +1,5 @@
 import { DocumentError, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../model/document.ts';
-import { PartsError, readParts, takePartsFromDocument, type PartsInDocument } from '../parts/index.ts';
+import { PartsError, readParts, takePartsFromDocument, type FoundParts, type PartsInDocument } from '../parts/index.ts';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
@@ -35,7 +35,7 @@ function refuseTooLarge(jsonCharacters: number): void {
   throw new DocumentError(`The document is too large to open. It needs about ${mb(needed)} MB of memory, and this browser gives a page ${mb(heapLimit)} MB`);
 }
 
-async function read(found: PartsInDocument, onPart: () => void): Promise<SpdxDocument> {
+async function read(found: FoundParts, onPart: () => void): Promise<SpdxDocument> {
   const { root, elements } = await readParts(found, rehydrateObject, onPart);
   return withGraph(parseDocument(root), elements);
 }

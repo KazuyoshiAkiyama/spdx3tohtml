@@ -43,6 +43,13 @@ export const rawRoot = (named: Readonly<Record<string, string>>, json: string): 
   json,
 });
 
+export const rawPart = (named: Readonly<Record<string, string>>, data: string): RawPart => ({
+  group: named['data-group'],
+  encoding: named['data-encoding'],
+  count: named['data-count'],
+  data,
+});
+
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1;
 
 const countOf = (text: string | undefined): number => {

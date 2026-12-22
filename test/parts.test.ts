@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { documentWriter, gzipBase64Pack, partsInHtml, readParts, PartsError, takePartsFromDocument, type Pack, type RawPart } from '../src/parts/index.ts';
+import { documentWriter, gzipBase64Pack, partsInHtml, readParts, PartsError, takePartsFromDocument, type JsonObject, type Pack, type RawPart } from '../src/parts/index.ts';
 import { gzipBase64PackLevel9 } from '../src/parts/node.ts';
 
 const DAMAGED = new PartsError('The parts of the document are incomplete or damaged');
@@ -10,7 +10,7 @@ const root = (count: number) => ({ version: '1', count: String(count), attribute
 const body = async (gaps: unknown, elements: unknown[], count = elements.length): Promise<RawPart> =>
   ({ group: 'g', encoding: 'gzip+base64', count: String(count), data: await gzipBase64PackLevel9(JSON.stringify([gaps, ...elements])) });
 
-async function written<T>(elements: readonly T[], options: { doc?: string; rootId?: string; groupOf?: (element: T) => string; pack?: Pack; partCharacters?: number; root?: object; extra?: Record<string, string> } = {}): Promise<{ html: string; count: number }> {
+async function written(elements: JsonObject[], options: { doc?: string; rootId?: string; groupOf?: (element: JsonObject) => string; pack?: Pack; partCharacters?: number; root?: JsonObject; extra?: Record<string, string> } = {}): Promise<{ html: string; count: number }> {
   let html = '';
   const writer = documentWriter({ doc: options.doc ?? 'd', rootId: options.rootId ?? 'r', groupOf: options.groupOf ?? (() => 'g'), pack: options.pack ?? gzipBase64PackLevel9, put: (text) => { html += text; }, partCharacters: options.partCharacters });
   for (const element of elements) await writer.add(element);
@@ -22,7 +22,7 @@ describe('the parts', () => {
   it('give back the elements in input order through the page, whichever pack wrote them, with the root after every part', async () => {
     const elements = Array.from({ length: 50 }, (_, at) => ({ at, group: 'abc'.charAt(at % 3), text: 'x'.repeat(at) }));
     for (const pack of [gzipBase64Pack, gzipBase64PackLevel9]) {
-      const { html, count } = await written(elements, { groupOf: (element) => element.group, pack, partCharacters: 200, root: { x: '</script>', '@graph': elements }, extra: { 'data-name': 'a"<&>' } });
+      const { html, count } = await written(elements, { groupOf: (element) => String(element['group']), pack, partCharacters: 200, root: { x: '</script>', '@graph': elements }, extra: { 'data-name': 'a"<&>' } });
       const found = partsInHtml(html, 'd', 'r');
       assert.ok(found.parts.length > 3);
       assert.equal(count, elements.length);
@@ -93,7 +93,7 @@ describe('the parts', () => {
 
   it('are found in a page by the name of their document and the id of its root, among other scripts', async () => {
     let html = '<script type="application/json" id="config">{"a":1}</script>\n';
-    for (const [doc, id, elements] of [['one', 'root-one', [{ a: 1 }, { b: 2 }]], ['two', 'root-two', [{ c: 3 }]]] as [string, string, object[]][]) {
+    for (const [doc, id, elements] of [['one', 'root-one', [{ a: 1 }, { b: 2 }]], ['two', 'root-two', [{ c: 3 }]]] as [string, string, JsonObject[]][]) {
       html += `${(await written(elements, { doc, rootId: id, groupOf: () => doc })).html}\n<script type="application/json" id="after-${doc}">[]</script>\n`;
     }
     const one = partsInHtml(html, 'one', 'root-one');
@@ -117,7 +117,7 @@ describe('the parts', () => {
 
   it('are read from a document object, which loses each part script once the reader has its text', async () => {
     const elements = Array.from({ length: 20 }, (_, at) => ({ at, text: 'x'.repeat(at) }));
-    const { html } = await written(elements, { groupOf: (element) => String(element.at % 2), partCharacters: 50, extra: { 'data-name': 'n' } });
+    const { html } = await written(elements, { groupOf: (element) => String(Number(element['at']) % 2), partCharacters: 50, extra: { 'data-name': 'n' } });
     const { document } = parseHTML(`<!DOCTYPE html><html><body>${html}</body></html>`);
     const scripts = [...document.querySelectorAll('script.jsonld-part')];
     const found = takePartsFromDocument(document, 'd', 'r');

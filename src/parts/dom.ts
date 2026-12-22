@@ -1,5 +1,5 @@
 import { partSelector } from './embed.ts';
-import { rawRoot, type FoundParts, type RawPart } from './format.ts';
+import { rawPart, rawRoot, type FoundParts, type RawPart } from './format.ts';
 
 interface ScriptLike {
   getAttribute(name: string): string | null;
@@ -18,20 +18,20 @@ export interface PartsInDocument extends FoundParts {
   jsonCharacters: number;
 }
 
-const valueOf = (script: ScriptLike, name: string): string | undefined => script.getAttribute(name) ?? undefined;
+const attributesOf = (script: ScriptLike): Record<string, string> => Object.fromEntries(script.getAttributeNames().map((name) => [name, script.getAttribute(name) ?? '']));
 
 export function takePartsFromDocument(document: DocumentLike, doc: string, rootId: string): PartsInDocument {
   const root = document.getElementById(rootId);
   const scripts = [...document.querySelectorAll(partSelector(doc))];
   return {
-    root: root && rawRoot(Object.fromEntries(root.getAttributeNames().map((name) => [name, root.getAttribute(name) ?? ''])), root.textContent ?? ''),
+    root: root && rawRoot(attributesOf(root), root.textContent ?? ''),
     parts: (function* (): Generator<RawPart> {
       for (let script = scripts.shift(); script !== undefined; script = scripts.shift()) {
-        yield { group: valueOf(script, 'data-group'), encoding: valueOf(script, 'data-encoding'), count: valueOf(script, 'data-count'), data: script.textContent ?? '' };
+        yield rawPart(attributesOf(script), script.textContent ?? '');
         script.remove();
       }
     })(),
     partCount: scripts.length,
-    jsonCharacters: scripts.reduce((sum, script) => sum + Number(valueOf(script, 'data-json') ?? 0), 0),
+    jsonCharacters: scripts.reduce((sum, script) => sum + Number(script.getAttribute('data-json') ?? 0), 0),
   };
 }

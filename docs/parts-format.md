@@ -99,4 +99,4 @@ The command compresses at gzip level 9. Save HTML and Save as of the page write 
 
 The page removes each part script once it has read it, so that its text does not stay in memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has the root script but no parts, and the page refuses it with `The parts of the document are incomplete or damaged`. Save HTML and Save as write the parts again.
 
-Before it decodes a part, the page estimates the memory of the document as 3 bytes for each character of `data-json`, from `jsonCharacters`,, and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.
+Before it decodes a part, the page estimates the memory of the document as 3 bytes for each character of `data-json`, from `jsonCharacters`, and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.

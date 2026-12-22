@@ -1,7 +1,6 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
-import { documentWriter, gzipBase64Pack, type Pack } from '../parts/index.ts';
+import { documentWriter, gzipBase64Pack, type DocumentWriter, type Pack } from '../parts/index.ts';
 import { graphOf, type SpdxDocument } from '../model/document.ts';
-import type { JsonObject } from '../model/json.ts';
 import { gridTabFor } from '../model/tables.ts';
 import { ROOT_ID, type DocumentRole } from './documents.ts';
 
@@ -26,10 +25,8 @@ export interface PageInput {
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-export function spdxWriter(role: DocumentRole, pack: Pack, put: (text: string) => unknown, partCharacters?: number): { add(element: JsonObject): Promise<void>; end(root: JsonObject, name?: string): Promise<number> } {
-  const writer = documentWriter({ doc: role, rootId: ROOT_ID[role], groupOf: gridTabFor, pack, put, partCharacters });
-  return { add: writer.add, end: (root, name) => writer.end(root, name === undefined ? {} : { 'data-name': name }) };
-}
+export const spdxWriter = (role: DocumentRole, pack: Pack, put: (text: string) => unknown, partCharacters?: number): DocumentWriter =>
+  documentWriter({ doc: role, rootId: ROOT_ID[role], groupOf: gridTabFor, pack, put, partCharacters });
 
 export function pageHead(input: PageInput): string {
   const lang = input.lang ?? 'en';

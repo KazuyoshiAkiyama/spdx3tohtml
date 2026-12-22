@@ -1,5 +1,5 @@
 import { ENCODING, type Pack } from './codec.ts';
-import { PARTS_VERSION, PartsError, rawRoot, type RawPart, type RawRoot } from './format.ts';
+import { PARTS_VERSION, PartsError, rawPart, rawRoot, type FoundParts, type JsonObject, type RawPart } from './format.ts';
 
 const HTML_ESCAPE: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const JSON_ESCAPE: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\u003e', '&': '\\u0026', '\u2028': '\\u2028', '\u2029': '\\u2029' };
@@ -23,7 +23,7 @@ interface PackedPart {
 const partScript = (doc: string, part: PackedPart): string =>
   `<script type="application/octet-stream" class="jsonld-part"${attribute('data-doc', doc)}${attribute('data-group', part.group)}${attribute('data-count', part.count)}${attribute('data-json', part.json)}${attribute('data-encoding', ENCODING)}>${part.data}</script>\n`;
 
-function rootScript(id: string, root: object, count: number, extra: Readonly<Record<string, string>>): string {
+function rootScript(id: string, root: JsonObject, count: number, extra: Readonly<Record<string, string>>): string {
   for (const name of Object.keys(extra)) {
     if (!/^data-[\w-]+$/.test(name) || name === 'data-version' || name === 'data-count') throw new PartsError(`A root script cannot have the attribute ${name}`);
   }
@@ -33,12 +33,12 @@ function rootScript(id: string, root: object, count: number, extra: Readonly<Rec
   return `<script type="application/json"${attribute('id', id)}${Object.entries(extra).map(([name, value]) => attribute(name, value)).join('')}${attribute('data-version', PARTS_VERSION)}${attribute('data-count', count)}>${json.replace(/[<>&\u2028\u2029]/g, (char) => JSON_ESCAPE[char] ?? char)}</script>`;
 }
 
-export interface DocumentWriter<T> {
-  add(element: T): Promise<void>;
-  end(root: object, extra?: Readonly<Record<string, string>>): Promise<number>;
+export interface DocumentWriter {
+  add(element: JsonObject): Promise<void>;
+  end(root: JsonObject, extra?: Readonly<Record<string, string>>): Promise<number>;
 }
 
-export function documentWriter<T>(options: { doc: string; rootId: string; groupOf: (element: T) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number }): DocumentWriter<T> {
+export function documentWriter(options: { doc: string; rootId: string; groupOf: (element: JsonObject) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number }): DocumentWriter {
   const { groupOf, pack, put, partCharacters = PART_CHARACTERS } = options;
   const doc = checkedName(options.doc);
   const rootId = checkedName(options.rootId);
@@ -86,7 +86,7 @@ function attributesOf(text: string): Record<string, string> {
 
 export const withoutParts = (html: string): string => html.replace(new RegExp(`${PART_SCRIPT.source}\\n?`, 'g'), '');
 
-export function partsInHtml(html: string, doc: string, rootId: string): { root: RawRoot | null; parts: RawPart[] } {
+export function partsInHtml(html: string, doc: string, rootId: string): FoundParts & { parts: RawPart[] } {
   checkedName(doc);
   checkedName(rootId);
   const roots = [...html.matchAll(ROOT_SCRIPT)].map(([, attributes = '', json = '']) => ({ named: attributesOf(attributes), json }));
@@ -94,6 +94,6 @@ export function partsInHtml(html: string, doc: string, rootId: string): { root: 
   const parts = [...html.matchAll(PART_SCRIPT)].map(([, attributes = '', data = '']) => ({ named: attributesOf(attributes), data })).filter(({ named }) => named['data-doc'] === doc);
   return {
     root: root === undefined ? null : rawRoot(root.named, root.json),
-    parts: parts.map(({ named, data }) => ({ group: named['data-group'], encoding: named['data-encoding'], count: named['data-count'], data })),
+    parts: parts.map(({ named, data }) => rawPart(named, data)),
   };
 }
