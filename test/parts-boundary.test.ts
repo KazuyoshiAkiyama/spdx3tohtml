@@ -32,7 +32,7 @@ function breaches(folders: readonly string[]): string[] {
   const inside = (path: string): boolean => path.startsWith(PARTS);
   return imports(folders).flatMap(([from, specifier, to]) => {
     if (inside(from)) return (to === null ? ALLOWED_BARE_IMPORTS[from]?.includes(specifier) : inside(to) && to !== 'src/parts/node.ts') ? [] : [`${from} imports ${specifier}`];
-    return to !== null && inside(to) && !ENTRIES.has(to) && from !== 'test/parts.test.ts' ? [`${from} imports ${specifier}`] : [];
+    return to !== null && inside(to) && !ENTRIES.has(to) ? [`${from} imports ${specifier}`] : [];
   });
 }
 
