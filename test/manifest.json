@@ -19,7 +19,7 @@
   },
   "sources": [
     { "match": "fixtures/corpus/**", "categories": ["corpus", "stream"] },
-    { "match": "{package.json,package-lock.json,tsconfig.json,vite.config.ts,scripts/build.mjs,test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,catalog,digest,facts,tabs}.ts}", "categories": ["all"] },
+    { "match": "{package.json,package-lock.json,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,catalog,digest,facts,tabs}.ts}", "categories": ["all"] },
     { "match": "src/model/validate*", "categories": ["validate", "model", "page"] },
     { "match": "src/model/{edit,integrity}.ts", "categories": ["edit", "model", "page"] },
     { "match": "src/model/{cell-edit,stamp,fragment,relationship-rules,suggest}.ts", "categories": ["edit", "page"] },

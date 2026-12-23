@@ -86,9 +86,9 @@ describe('test/manifest.json', () => {
     assert.deepEqual(select(manifest, ['package.json'], false, exists).tests, light);
     assert.deepEqual(select(manifest, ['package.json'], true, exists).tests, Object.keys(manifest.tests).sort());
     assert.deepEqual(select(manifest, ['test/tsv.test.ts'], false, exists), {
-      reasons: [{ file: 'test/tsv.test.ts', category: 'itself', test: 'test/tsv.test.ts' }, { file: 'any change', category: 'drift', test: MANIFEST_TEST }],
+      reasons: [{ file: 'test/tsv.test.ts', category: 'reads', test: 'test/bundle.test.ts' }, { file: 'test/tsv.test.ts', category: 'itself', test: 'test/tsv.test.ts' }, { file: 'any change', category: 'drift', test: MANIFEST_TEST }],
       unmapped: [],
-      tests: [MANIFEST_TEST, 'test/tsv.test.ts'],
+      tests: ['test/bundle.test.ts', MANIFEST_TEST, 'test/tsv.test.ts'],
     });
     assert.ok(select(manifest, ['src/cli/stream.ts'], false, exists).tests.includes('test/view.test.ts'), 'view.test.ts reads every file of src');
     assert.ok(select(manifest, ['src/cli/args.ts'], false, exists).tests.includes('test/examples.test.ts'), 'examples.test.ts runs the command');

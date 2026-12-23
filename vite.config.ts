@@ -1,8 +1,8 @@
 import vue from '@vitejs/plugin-vue';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import * as esbuild from 'esbuild';
 import { defineConfig, type Plugin } from 'vite';
+import { bundle } from './scripts/bundle.ts';
 import { PART_WORKER_FILE, PART_WORKER_MODULE } from './src/app/part-worker-asset.ts';
 import { collectNotices } from './src/notice/collect.ts';
 
@@ -42,9 +42,9 @@ function inlinePartWorkerPlugin(): Plugin {
   return {
     name: 'spdx3tohtml-inline-part-worker',
     resolveId: (id) => (id === PART_WORKER_MODULE ? `\0${PART_WORKER_MODULE}` : undefined),
-    async load(id) {
+    load(id) {
       if (id !== `\0${PART_WORKER_MODULE}`) return undefined;
-      const built = await esbuild.build({ entryPoints: ['src/app/worker-entry.ts'], bundle: true, minify: true, format: 'iife', target: 'es2022', write: false, metafile: true, legalComments: 'none', logLevel: 'warning' });
+      const built = bundle({ entryPoints: ['src/app/worker-entry.ts'], bundle: true, minify: true, format: 'iife', target: 'es2022', write: false, metafile: true, legalComments: 'none', logLevel: 'warning' });
       code = built.outputFiles[0]?.text ?? '';
       for (const input of Object.keys(built.metafile.inputs)) this.addWatchFile(resolve(input));
       return `export default ${JSON.stringify(code)};`;

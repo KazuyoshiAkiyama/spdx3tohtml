@@ -1,10 +1,10 @@
 import { chmodSync, copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import * as esbuild from 'esbuild';
 import { COMMAND_NOT_BUNDLED } from '../src/notice/declared.ts';
 import { collectNotices } from '../src/notice/collect.ts';
+import { bundle } from './bundle.ts';
 
-const { metafile } = await esbuild.build({
+const { metafile } = bundle({
   entryPoints: ['src/cli/main.ts'],
   bundle: true,
   format: 'esm',
