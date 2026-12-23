@@ -83,9 +83,13 @@ A part script holds the text of its encoding as it is, so an encoding gives only
 | `withoutParts(html)` | Gives the text of such a page without its part scripts. |
 | `readParts(found, asElement, onPart?)` | Checks and decodes the parts that a finder found, and gives the JSON of the root and the elements in the order of their keys. `asElement` maps each element, which is already checked to be a `JsonObject`. |
 | `gzipBase64Pack`, `Pack` | The `pack` of `documentWriter` that compresses with the `CompressionStream` of the platform, and the type of a `pack`: a function from the body of a part to its `gzip+base64` text. |
+| `partPool(source, size)` | Starts Web Workers from the script `source`, at most `size`, the first at once and the others when work waits. `run(part, count, task, { text?, signal? })` gives a part, as its base64 text or its gzip bytes, to a free worker, and answers with the keys of its elements, the gzip bytes when the part was base64, the decoded UTF-8 text when `text` is set, and the result of `task`. `inflate(bytes)` decompresses gzip bytes in a worker. |
+| `servePartWorker(handle, transfer)` | The side of a worker. It decodes, decompresses and checks a part, steps 3 and 4 above, and gives its keys and elements to `handle` with the task. `transfer` names the buffers of the result to move, not copy, to the page. |
+| `openStore({ found, pool, task, asElement, elements, reader })` | Checks the root, reads every part through the pool, two for each worker at a time, and does steps 5 and 6 over the whole document. `reader(count)` gives the function that takes each part: its keys, the result of `task`, and, with `elements`, its elements parsed on the main thread. The store keeps the gzip bytes of each part. `hold(parts)` reads the parts that are not in memory again and keeps them until `release()`. Parts that no hold keeps leave memory, oldest first, past 85 million characters of JSON. |
+| `gzipped(bytes)` | Compresses bytes with the gzip of the platform. |
 | `PartsError` | The error of every check. |
 
-A finder gives the root as a `RawRoot`, whose `attributes` are the `data-` attributes of the root script other than `data-version` and `data-count`. The types in these signatures are exported too: `DocumentWriter`, `FoundParts`, `PartsInDocument`, `RawRoot`, `RawPart`, `Json` and `JsonObject`.
+A finder gives the root as a `RawRoot`, whose `attributes` are the `data-` attributes of the root script other than `data-version` and `data-count`. The types in these signatures are exported too: `DocumentWriter`, `FoundParts`, `PartsInDocument`, `PartPool`, `PartStore`, `Hold`, `RawRoot`, `RawPart`, `Json` and `JsonObject`.
 
 ## In spdx3tohtml
 
@@ -99,4 +103,4 @@ The command compresses at gzip level 9. Save HTML and Save as of the page write 
 
 The page removes each part script once it has read it, so that its text does not stay in memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has the root script but no parts, and the page refuses it with `The parts of the document are incomplete or damaged`. Save HTML and Save as write the parts again.
 
-Before it decodes a part, the page estimates the memory of the document as 3 bytes for each character of `data-json`, from `jsonCharacters`, and refuses a document that would pass the JS heap of the page. Only Chromium tells a page its heap limit.
+The page reads every part in a pool of workers. Each worker gives the page the facts of its part: the tab, type, id and links of each element and the labels of the part. Before it decodes a part, the page estimates the memory of the whole document as 3 bytes for each character of `data-json`, from `jsonCharacters`. A document within the JS heap of the page also gets the whole array of elements, parsed on the main thread from the text that the worker decoded. A larger document keeps only the store and the facts. Only Chromium tells a page its heap limit.
