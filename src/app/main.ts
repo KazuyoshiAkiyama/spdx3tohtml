@@ -59,7 +59,7 @@ async function start(root: HTMLElement): Promise<void> {
     const data = await readLegacy(mainParts, onPart);
     const diff = base.root === null ? undefined : { name: base.root.attributes['data-name'] ?? '', doc: await readLegacy(baseParts, onPart) };
     const schedule = { soon: (task: () => void) => setTimeout(task, 0), afterPaint: (task: () => void) => requestAnimationFrame(() => setTimeout(task, 0)) };
-    mount({
+    const mounted = mount({
       root,
       document: data,
       parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
@@ -71,9 +71,11 @@ async function start(root: HTMLElement): Promise<void> {
       schedule,
       attachGraph: attachSigma,
     });
-    // The facts wait for the first view, so that the workers do not slow the opening of a small document.
-    schedule.afterPaint(() => {
-      void Promise.all([openDocument(mainParts, pool, data, () => {}), diff && openDocument(baseParts, pool, diff.doc, () => {})]);
+    // The facts wait for the first view and its validation, so that the workers do not slow the opening of a small document.
+    void mounted.validated.then(() => {
+      schedule.afterPaint(() => {
+        Promise.all([openDocument(mainParts, pool, data, () => {}), diff && openDocument(baseParts, pool, diff.doc, () => {})]).catch((error: unknown) => console.error(error));
+      });
     });
   } catch (error) {
     const detail = error instanceof DocumentError || error instanceof PartsError || error instanceof ConfigError ? `: ${error.message}` : '';
