@@ -154,6 +154,11 @@ export interface Related {
   security: VexFacts;
 }
 
+export interface RowContext extends Related {
+  within: ReadonlySet<number> | null;
+  scope: number | null;
+}
+
 export interface TableFacts {
   tabOf: readonly TabId[];
   counts: Readonly<Record<TabId, number>>;
@@ -409,18 +414,19 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   const facts = tableFacts(doc);
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
   if (tab === 'vulnerabilities') return vulnerabilityRows(doc, index, facts, within, keys, vex);
-  const related = { facts, security: vexFacts(doc, vex) };
+  const context = { facts, security: vexFacts(doc, vex), within, scope };
   const held = tab === 'relationships' ? index.relationships : facts.tabOf.flatMap((of, at) => (of === tab ? [at] : []));
   const order = tab === 'other' ? otherOrder(Uint32Array.from(held), (at) => primaryType(index.graph[at] ?? {})) : held;
-  return [...order].flatMap((at) => rowsOf(index, related, tab, at, keys, within, scope));
+  return [...order].flatMap((at) => rowsOf(index, tab, at, keys, context));
 }
 
-export function rowsOf(lookup: NodeLookup, related: Related | null, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], within: ReadonlySet<number> | null, scope: number | null): Row[] {
+export function rowsOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], context: RowContext | null): Row[] {
   const obj = lookup.at(at);
+  const within = context?.within ?? null;
   if (obj === undefined || (tab === 'files' && within !== null && !within.has(at))) return [];
   const own = propertyCells(lookup, tab, obj, at, keys);
   if (tab === 'relationships') return relationshipRows(lookup, obj, at, within, own);
-  return [{ key: String(at), index: at, cells: { ...cellsFor(tab, lookup, related, obj, at), ...own }, marked: at === scope }];
+  return [{ key: String(at), index: at, cells: { ...cellsFor(tab, lookup, context, obj, at), ...own }, marked: at === context?.scope }];
 }
 
 function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lookup: NodeLookup, related: Related | null, obj: JsonObject, at: number): Row['cells'] {

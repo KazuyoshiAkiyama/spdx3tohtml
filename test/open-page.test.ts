@@ -122,7 +122,7 @@ describe('a page that opens its parts in workers', () => {
       const rows = tabRows(RICH, tab, null);
       assert.ok(rows.length > 0, tab);
       const whole = new Set(rows.flatMap((row) => Object.keys(row.cells)));
-      const own = new Set(rows.flatMap((row) => rowsOf(index, null, tab, row.index ?? -1, [], null, null).flatMap((held) => Object.keys(held.cells))));
+      const own = new Set(rows.flatMap((row) => rowsOf(index, tab, row.index ?? -1, [], null).flatMap((held) => Object.keys(held.cells))));
       assert.deepEqual([...whole].filter((id) => !own.has(id)).sort(), [...WHOLE_DOCUMENT_COLUMNS[tab]].sort(), tab);
     }
   });
