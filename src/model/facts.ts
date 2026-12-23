@@ -1,8 +1,8 @@
 import { coder, FROM, hashId, NO_ID, TO, TYPE_CODES, type PartDigest } from './digest.ts';
 import { TAB_IDS, type TabId } from './tabs.ts';
 
-// The position of an id that the document does not define, and of an empty slot of idTable.
 export const NO_POSITION = -1;
+const EMPTY_SLOT = -1;
 
 export interface CsrByPosition {
   start: Uint32Array;
@@ -31,8 +31,8 @@ const tableSize = (count: number): number => 2 ** Math.ceil(Math.log2(Math.max(2
 function matching(facts: Pick<Facts, 'idHash' | 'idTable'>, low: number, high: number, found: number[] | null): number {
   const mask = facts.idTable.length - 1;
   for (let slot = low & mask; ; slot = (slot + 1) & mask) {
-    const position = facts.idTable[slot] ?? NO_POSITION;
-    if (position === NO_POSITION) return NO_POSITION;
+    const position = facts.idTable[slot] ?? EMPTY_SLOT;
+    if (position === EMPTY_SLOT) return NO_POSITION;
     if (facts.idHash[position * 2] !== low || facts.idHash[position * 2 + 1] !== high) continue;
     if (found === null) return position;
     found.push(position);
@@ -72,13 +72,13 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
       pending.push({ keys, digest });
     },
     done() {
-      const idTable = new Int32Array(tableSize(count)).fill(NO_POSITION);
+      const idTable = new Int32Array(tableSize(count)).fill(EMPTY_SLOT);
       const mask = idTable.length - 1;
       for (let position = 0; position < count; position += 1) {
         const low = idHash[position * 2] ?? NO_ID;
         if (low === NO_ID) continue;
         let slot = low & mask;
-        while ((idTable[slot] ?? NO_POSITION) !== NO_POSITION) slot = (slot + 1) & mask;
+        while ((idTable[slot] ?? EMPTY_SLOT) !== EMPTY_SLOT) slot = (slot + 1) & mask;
         idTable[slot] = position;
       }
       const lookup = { idHash, idTable };

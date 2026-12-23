@@ -37,7 +37,6 @@ export interface StoreOptions<Task, Result> {
   cacheCharacters: number;
 }
 
-// So that a worker never waits for the main thread.
 const PARTS_IN_FLIGHT_PER_WORKER = 2;
 
 // The count sizes the arrays of a reader, so a damaged count must fail before they are allocated.
@@ -86,8 +85,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
   const pins = new Map<number, number>();
   let characters = 0;
 
-  // The map keeps its insertion order, so a reinsertion makes it least recently used first.
-  function touch(part: number, parsed: ParsedPart): void {
+  function markNewest(part: number, parsed: ParsedPart): void {
     cache.delete(part);
     cache.set(part, parsed);
   }
@@ -126,7 +124,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
 
   function parsed(part: number): ParsedPart | undefined {
     const found = cache.get(part);
-    if (found !== undefined) touch(part, found);
+    if (found !== undefined) markNewest(part, found);
     return found;
   }
 

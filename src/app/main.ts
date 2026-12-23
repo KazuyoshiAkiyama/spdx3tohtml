@@ -45,8 +45,8 @@ async function start(root: HTMLElement): Promise<void> {
     const main = takeParts('main');
     const base = takeParts('base');
     const large = !fitsHeap(main.jsonCharacters + base.jsonCharacters);
-    // A large page reads only main: it shows no comparison yet.
-    const total = main.partCount + (large ? 0 : base.partCount);
+    const baseParts = large ? 0 : base.partCount;
+    const total = main.partCount + baseParts;
     const status = root.querySelector('[role="status"]');
     let done = 0;
     const onPart = (): void => {
@@ -58,7 +58,6 @@ async function start(root: HTMLElement): Promise<void> {
       try {
         await mountLarge(root, await openDocument(main, pool, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null });
       } finally {
-        // No view of the large page reads a part after it mounts.
         pool.close();
       }
       return;

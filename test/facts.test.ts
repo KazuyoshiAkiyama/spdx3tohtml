@@ -6,8 +6,9 @@ import type { JsonObject } from '../src/model/json.ts';
 
 const pkg = (id: string): JsonObject => ({ type: 'software_Package', spdxId: id, name: id });
 
-// Each part is a list of [position, element], so a part can hold positions out of order with the others.
-function factsOf(parts: [number, JsonObject][][]): Facts {
+type PositionedPart = [position: number, element: JsonObject][];
+
+function factsOf(parts: PositionedPart[]): Facts {
   const builder = factsBuilder(parts.flat().length);
   parts.forEach((part, at) => builder.add(at, Uint32Array.from(part.map(([position]) => position)), digestPart(part.map(([, obj]) => obj))));
   return builder.done();

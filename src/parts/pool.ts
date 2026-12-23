@@ -1,7 +1,6 @@
 import { PartsError } from './format.ts';
 import type { PartReply, PartRequest } from './worker.ts';
 
-// The pool cannot start or keep its workers, as when a Content-Security-Policy forbids them.
 export class WorkerError extends Error {
   constructor(message: string) {
     super(message);

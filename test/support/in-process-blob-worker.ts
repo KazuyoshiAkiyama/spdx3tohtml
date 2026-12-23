@@ -1,6 +1,5 @@
 import { resolveObjectURL } from 'node:buffer';
 
-// Stands in for Worker: runs the source of a blob URL with its own globalThis, and structured-clones each message.
 export class InProcessBlobWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onmessageerror: (() => void) | null = null;

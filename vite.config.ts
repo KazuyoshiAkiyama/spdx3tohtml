@@ -37,7 +37,7 @@ function noticesPlugin(): Plugin {
 
 const PART_WORKER = 'virtual:part-worker';
 
-// Save HTML copies app.js, so the worker's bundle goes inside it. dist/part-worker.js is a copy for the size budget and the tests.
+// dist/part-worker.js is a copy for the size budget and the tests.
 function inlinePartWorkerPlugin(): Plugin {
   let code = '';
   return {

@@ -21,7 +21,6 @@ const LINK_KEY = new Map(LINK_KEYS.map((key, at) => [key, at]));
 export const FROM = LINK_KEY.get('from') ?? 0;
 export const TO = LINK_KEY.get('to') ?? 0;
 
-// No hash has this low word, so it marks an element without an id.
 export const NO_ID = 0;
 
 // cyrb53, keeping all 64 bits.
