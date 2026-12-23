@@ -246,6 +246,8 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
+      // Tabulator's range keys would also move the active cell, and its scroll to that cell draws the rows anew, which drops the focus.
+      event.stopPropagation();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
       if (next instanceof HTMLElement) walkTo(next);
       else handlers.walkPast(event.key === 'ArrowDown' ? 1 : -1);
