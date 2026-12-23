@@ -1,12 +1,12 @@
 import { createApp } from 'vue';
 import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty, type DeleteImpact } from '../model/edit.ts';
-import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, refIds, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
-import { isKindOf, isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
+import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor, parseNumber } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
-import { parseExactJson, type Json, type JsonObject } from '../model/json.ts';
+import { parseExactJson, type Json } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { detailElements, edgeColor, graphElements, individualLabel, legendEntries, nodeShape, popupCard, shortenId, typeLegend, type CanvasKind, type GraphElements, type PopupLine } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
@@ -45,7 +45,7 @@ import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
 import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { buildCascadeDialog, buildRootDialog, type CascadeDialog, type RootCandidate, type RootDialog } from './delete-dialog.ts';
+import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, referenceWarning, rootCandidates, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import packageJson from '../../package.json' with { type: 'json' };
@@ -2325,44 +2325,6 @@ function reportText(report: Report | null, lang: Lang): string {
   if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
   if (report.rootless > 0) parts.push(text(lang, 'deletedRootless', { rootless: report.rootless }));
   return parts.join(' ');
-}
-
-// The model does not let an SpdxDocument be a root.
-function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
-  const found = documentIndex(doc);
-  const candidates: RootCandidate[] = [];
-  for (const id of new Set(refIds(collection['element']))) {
-    const place = found.byId.get(id)?.[0];
-    const member = place === undefined ? undefined : found.graph[place];
-    if (!member) {
-      candidates.push({ id, type: '', name: id });
-      continue;
-    }
-    const type = primaryType(member);
-    if (!isKindOf(type, 'SpdxDocument')) candidates.push({ id, type, name: nodeLabel(member) });
-  }
-  return candidates;
-}
-
-function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
-  const parts = [text(lang, 'deleteCascade', { name, removed: impact.removed, changed: impact.changed })];
-  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
-  if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
-  return parts.join(' ');
-}
-
-function consequenceText(impact: DeleteImpact, lang: Lang): string {
-  const parts: string[] = [];
-  if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
-  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
-  return parts.join(' ');
-}
-
-function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
-  const impact = deleteImpact(doc, index);
-  const parts = [consequenceText(impact, lang)];
-  if (impact.properties > 0) parts.push(text(lang, 'propertiesAsk', { properties: impact.properties }));
-  return parts.filter((part) => part !== '').join(' ');
 }
 
 interface PaneKey {

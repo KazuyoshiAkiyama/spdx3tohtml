@@ -1,3 +1,9 @@
+import { deleteImpact, type DeleteImpact } from '../model/edit.ts';
+import { refIds, type SpdxDocument } from '../model/document.ts';
+import { isKindOf, primaryType } from '../model/classify.ts';
+import { documentIndex } from '../model/index.ts';
+import type { JsonObject } from '../model/json.ts';
+import { nodeLabel } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
@@ -214,4 +220,42 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
     },
     apply,
   };
+}
+
+// The model does not let an SpdxDocument be a root.
+export function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
+  const found = documentIndex(doc);
+  const candidates: RootCandidate[] = [];
+  for (const id of new Set(refIds(collection['element']))) {
+    const place = found.byId.get(id)?.[0];
+    const member = place === undefined ? undefined : found.graph[place];
+    if (!member) {
+      candidates.push({ id, type: '', name: id });
+      continue;
+    }
+    const type = primaryType(member);
+    if (!isKindOf(type, 'SpdxDocument')) candidates.push({ id, type, name: nodeLabel(member) });
+  }
+  return candidates;
+}
+
+export function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
+  const parts = [text(lang, 'deleteCascade', { name, removed: impact.removed, changed: impact.changed })];
+  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
+  if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
+  return parts.join(' ');
+}
+
+export function consequenceText(impact: DeleteImpact, lang: Lang): string {
+  const parts: string[] = [];
+  if (impact.removed + impact.changed > 0) parts.push(text(lang, 'deleteConsequence', { removed: impact.removed, changed: impact.changed }));
+  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
+  return parts.join(' ');
+}
+
+export function referenceWarning(doc: SpdxDocument, index: number, lang: Lang): string {
+  const impact = deleteImpact(doc, index);
+  const parts = [consequenceText(impact, lang)];
+  if (impact.properties > 0) parts.push(text(lang, 'propertiesAsk', { properties: impact.properties }));
+  return parts.filter((part) => part !== '').join(' ');
 }
