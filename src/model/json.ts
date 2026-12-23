@@ -1,8 +1,6 @@
-export type Json = null | boolean | number | string | Json[] | JsonObject;
+import type { Json, JsonObject } from '../parts/index.ts';
 
-export interface JsonObject {
-  [key: string]: Json;
-}
+export type { Json, JsonObject };
 
 export function bareObject(): JsonObject {
   const value: JsonObject = Object.create(null);

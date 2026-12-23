@@ -11,7 +11,6 @@ export class PartsError extends Error {
 
 export const DAMAGED = 'The parts of the document are incomplete or damaged';
 
-// A copy of src/model/json.ts, so that src/parts imports nothing outside it.
 export type Json = null | boolean | number | string | Json[] | JsonObject;
 
 export interface JsonObject {
@@ -82,7 +81,7 @@ export const notEncoded = (): never => {
   throw new PartsError(`A part is not valid ${ENCODING}`);
 };
 
-// Every gap after the first is at least 1, so keys rise and elementAt can binary-search them.
+// elementAt binary-searches the keys, so they must rise.
 export function checkedPart(text: string, count: number): CheckedPart {
   const [gaps, ...elements] = parsedBody(text);
   if (!Array.isArray(gaps) || gaps.length !== elements.length || elements.length !== count) throw new PartsError(DAMAGED);
@@ -97,7 +96,6 @@ export function checkedPart(text: string, count: number): CheckedPart {
   return { keys, elements: elements as JsonObject[] };
 }
 
-// Marks the keys of a part in a bitmap of the whole document, and throws when one is out of range or taken.
 export function placeKeys(keys: Uint32Array, taken: Uint8Array, count: number): void {
   for (const key of keys) {
     const bit = 1 << (key & 7);
