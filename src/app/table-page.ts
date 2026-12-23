@@ -170,7 +170,7 @@ export interface TablePage {
 }
 
 export function panelView(owner: Document, lang: Lang, sections: readonly PanelSection[], at: number | null, select: (index: number) => void): HTMLElement {
-  const panel = el(owner, 'div', { className: 'document-panel', role: 'document-panel' });
+  const panel = el(owner, 'div', { className: 'document-panel', dataRole: 'document-panel' });
   for (const section of sections) {
     const part = el(owner, 'section');
     part.dataset['section'] = section.id;
@@ -210,7 +210,7 @@ interface TabBar {
 }
 
 function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void): TabBar {
-  const tabs = el(owner, 'div', { className: 'tab-bar', role: 'tabs' });
+  const tabs = el(owner, 'div', { className: 'tab-bar', dataRole: 'tabs' });
   tabs.setAttribute('role', 'tablist');
   const buttons = TAB_IDS.map((id) => {
     const tab = action(owner, 'tab', '', () => select(id), 'tab');
@@ -358,11 +358,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const { index } = row;
     if (!model || index === null) return;
     const lang = model.lang;
-    const menu = el(owner, 'div', { className: 'row-menu', role: 'row-menu' });
+    const menu = el(owner, 'div', { className: 'row-menu', dataRole: 'row-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'rowMenu'));
-    const item = (role: string, key: CopyKey, act: (index: number) => void, mark?: IconName, vars?: Readonly<Record<string, number>>): void => {
-      const entry = action(owner, role, text(lang, key, vars), () => {
+    const item = (dataRole: string, key: CopyKey, act: (index: number) => void, mark?: IconName, vars?: Readonly<Record<string, number>>): void => {
+      const entry = action(owner, dataRole, text(lang, key, vars), () => {
         close();
         act(index);
       }, '');
@@ -413,7 +413,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openPopup(row: Row, column: ColumnId, cell: Extract<Cell, { kind: 'overflow' | 'change' }>): void {
     if (!model) return;
     const lang = model.lang;
-    const popup = el(owner, 'div', { className: 'cell-popup', role: 'cell-popup' });
+    const popup = el(owner, 'div', { className: 'cell-popup', dataRole: 'cell-popup' });
     popup.setAttribute('role', 'dialog');
     const title = el(owner, 'h3', { text: columnTitle(lang, column) });
     const name = el(owner, 'p', { className: 'cell-popup-row', text: cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id) });
@@ -449,7 +449,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const current = model.filters[column];
     const facets = offersValues(definition) ? model.facets(column) : [];
     const checked = new Set(facets.map((facet) => facet.value).filter((value) => !current?.values || current.values.includes(value)));
-    const box = el(owner, 'form', { className: 'filter-popup', role: 'filter-popup' });
+    const box = el(owner, 'form', { className: 'filter-popup', dataRole: 'filter-popup' });
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', text(lang, 'filterColumn', { column: columnTitle(lang, column) }));
     box.dataset['column'] = column;
@@ -463,14 +463,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - top - 8)}px`;
     }
     const title = el(owner, 'h3', { text: columnTitle(lang, column) });
-    const contains = el(owner, 'input', { role: 'filter-contains' });
+    const contains = el(owner, 'input', { dataRole: 'filter-contains' });
     contains.type = 'search';
     contains.value = current?.contains ?? '';
     contains.placeholder = text(lang, 'filterContains');
     contains.setAttribute('aria-label', text(lang, 'filterContains'));
     box.append(title, contains);
 
-    const all = el(owner, 'input', { role: 'filter-all' });
+    const all = el(owner, 'input', { dataRole: 'filter-all' });
     all.type = 'checkbox';
     const entries: { value: string; item: HTMLElement; check: HTMLInputElement }[] = [];
     const syncAll = (): void => {
@@ -491,12 +491,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         for (const entry of entries) entry.check.checked = all.checked;
         syncAll();
       });
-      const list = el(owner, 'ul', { className: 'filter-values', role: 'filter-values' });
+      const list = el(owner, 'ul', { className: 'filter-values', dataRole: 'filter-values' });
       const number = new Intl.NumberFormat(lang);
       for (const facet of facets.slice(0, FACET_LIMIT)) {
         const item = el(owner, 'li');
         const label = el(owner, 'label', { className: 'check' });
-        const check = el(owner, 'input', { role: 'filter-value' });
+        const check = el(owner, 'input', { dataRole: 'filter-value' });
         check.type = 'checkbox';
         check.dataset['value'] = facet.value;
         check.checked = checked.has(facet.value);
@@ -518,7 +518,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       }
       box.append(allLabel, list);
       if (facets.length > FACET_LIMIT) {
-        const more = el(owner, 'p', { className: 'filter-more', role: 'filter-more', text: text(lang, 'filterMore', { count: facets.length - FACET_LIMIT }) });
+        const more = el(owner, 'p', { className: 'filter-more', dataRole: 'filter-more', text: text(lang, 'filterMore', { count: facets.length - FACET_LIMIT }) });
         box.append(more);
       }
       syncAll();
@@ -530,7 +530,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       close();
       handlers.filter(column, filter);
     };
-    const apply = el(owner, 'button', { className: 'primary', role: 'filter-apply' });
+    const apply = el(owner, 'button', { className: 'primary', dataRole: 'filter-apply' });
     apply.type = 'submit';
     apply.textContent = text(lang, 'filterApply');
     const clear = action(owner, 'filter-clear', text(lang, 'filterClear'), () => finish(null));
@@ -580,7 +580,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openColumnMenu(tab: GridTab, column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
     if (!model) return;
     const lang = model.lang;
-    const menu = el(owner, 'div', { className: 'row-menu', role: 'column-menu' });
+    const menu = el(owner, 'div', { className: 'row-menu', dataRole: 'column-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'columnMenu', { column: columnTitle(lang, column) }));
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
@@ -618,7 +618,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openPicker(tab: GridTab, anchor: HTMLElement): void {
     if (!model) return;
     const lang = model.lang;
-    const box = el(owner, 'div', { className: 'filter-popup column-picker', role: 'column-picker' });
+    const box = el(owner, 'div', { className: 'filter-popup column-picker', dataRole: 'column-picker' });
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', text(lang, 'columnsPick'));
     const at = anchor.getBoundingClientRect();
@@ -631,12 +631,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - at.bottom - 8)}px`;
     }
     const title = el(owner, 'h3', { text: text(lang, 'columnsPick') });
-    const list = el(owner, 'ul', { className: 'filter-values', role: 'column-list' });
+    const list = el(owner, 'ul', { className: 'filter-values', dataRole: 'column-list' });
     const checks: HTMLInputElement[] = [];
     layout[tab].columns.slice(1).forEach((column) => {
       const item = el(owner, 'li');
       const label = el(owner, 'label', { className: 'check' });
-      const check = el(owner, 'input', { role: 'column-toggle' });
+      const check = el(owner, 'input', { dataRole: 'column-toggle' });
       check.type = 'checkbox';
       check.dataset['column'] = column.id;
       check.checked = !hidden[tab].has(column.id);
@@ -649,7 +649,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       list.append(item);
       checks.push(check);
     });
-    const legend = el(owner, 'p', { className: 'column-legend', role: 'column-legend' });
+    const legend = el(owner, 'p', { className: 'column-legend', dataRole: 'column-legend' });
     for (const level of COLUMN_LEVELS) {
       const entry = el(owner, 'span');
       entry.dataset['level'] = level;

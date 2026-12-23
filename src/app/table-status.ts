@@ -23,7 +23,7 @@ export interface ScopeName {
 }
 
 export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
-  const chip = el(owner, 'span', { className: 'scope-chip', role: 'scope-chip' });
+  const chip = el(owner, 'span', { className: 'scope-chip', dataRole: 'scope-chip' });
   const label = el(owner, 'span', { text: text(lang, scope.package ? 'scopeLabel' : 'scopeLabelElement', { name: scope.name }) });
   const clear = action(owner, 'scope-clear', '×', onClear, 'scope-clear');
   const hint = text(lang, scope.package ? 'clearScope' : 'clearScopeElement');
@@ -42,7 +42,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: TableP
   const status = el(owner, 'div', { className: 'table-status' });
   const statusLead = el(owner, 'span', { className: 'table-status-part' });
   const statusTrail = el(owner, 'span', { className: 'table-status-part' });
-  const search = el(owner, 'input', { className: 'table-search', role: 'table-search' });
+  const search = el(owner, 'input', { className: 'table-search', dataRole: 'table-search' });
   search.type = 'search';
   search.addEventListener('input', (event) => {
     if ('isComposing' in event && event.isComposing === true) return;
@@ -71,10 +71,10 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: TableP
     else if (pager.element.nextSibling !== statusTrail) statusTrail.before(pager.element);
     if (next.tab === 'document') return;
     pager.draw(next.lang, next.rows);
-    const shown = el(owner, 'p', { role: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
+    const shown = el(owner, 'p', { dataRole: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
     statusLead.append(shown);
     if (typeof read === 'string') {
-      const note = el(owner, 'span', { role: `table-${read}`, text: text(next.lang, READ_NOTE[read]) });
+      const note = el(owner, 'span', { dataRole: `table-${read}`, text: text(next.lang, READ_NOTE[read]) });
       statusLead.append(note);
     }
     if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
@@ -98,14 +98,14 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: TableP
     }
     const hidden = columns.hiddenOf(tab).size;
     if (hidden === 0) return;
-    const count = el(owner, 'span', { className: 'columns-hidden', role: 'columns-hidden', text: text(next.lang, 'columnsHidden', { count: hidden }) });
+    const count = el(owner, 'span', { className: 'columns-hidden', dataRole: 'columns-hidden', text: text(next.lang, 'columnsHidden', { count: hidden }) });
     statusTrail.append(count);
   }
 
   function changeSwitch(next: TablePageModel, diff: NonNullable<TablePageModel['diff']>): HTMLElement {
-    const group = el(owner, 'span', { className: 'change-switch', role: 'change-switch' });
+    const group = el(owner, 'span', { className: 'change-switch', dataRole: 'change-switch' });
     group.setAttribute('role', 'group');
-    const base = el(owner, 'span', { className: 'diff-base', role: 'diff-base', text: text(next.lang, 'comparedWith', { name: diff.oldName }) });
+    const base = el(owner, 'span', { className: 'diff-base', dataRole: 'diff-base', text: text(next.lang, 'comparedWith', { name: diff.oldName }) });
     base.title = base.textContent;
     group.setAttribute('aria-label', base.textContent);
     group.append(base);

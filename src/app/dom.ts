@@ -1,11 +1,11 @@
 export function el<K extends keyof HTMLElementTagNameMap>(
   owner: Document,
   tag: K,
-  props?: { text?: string; className?: string; role?: string },
+  props?: { text?: string; className?: string; dataRole?: string },
 ): HTMLElementTagNameMap[K] {
   const node = owner.createElement(tag);
   if (props?.className) node.className = props.className;
-  if (props?.role) node.dataset['role'] = props.role;
+  if (props?.dataRole) node.dataset['role'] = props.dataRole;
   if (props?.text !== undefined) node.textContent = props.text;
   return node;
 }
@@ -16,8 +16,8 @@ export function button(owner: Document, label: string, className = ''): HTMLButt
   return node;
 }
 
-export function action(owner: Document, role: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
-  const made = el(owner, 'button', { text: label, className, role });
+export function action(owner: Document, dataRole: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
+  const made = el(owner, 'button', { text: label, className, dataRole });
   made.type = 'button';
   made.addEventListener('click', act);
   return made;
