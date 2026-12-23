@@ -317,7 +317,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
-  let edge: { step: 1 | -1; column: string | undefined } | null = null;
+  let arrowTurnEdge: { step: 1 | -1; column: string | undefined } | null = null;
   const pager = tablePager(owner, (turned) => {
     if (!model) return;
     if (turned) dismiss();
@@ -867,8 +867,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         else handlers.select(row.index, how);
       },
       walkPast(step, column) {
-        edge = { step, column };
-        if (!model || !pager.turnBy(model.rows, step)) edge = null;
+        arrowTurnEdge = { step, column };
+        if (!model || !pager.turnBy(model.rows, step)) arrowTurnEdge = null;
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
@@ -942,10 +942,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       stripTitles,
       menuLabel: text(next.lang, 'rowMenu'),
     });
-    // The edge of an arrow turn is for the draw that brings its rows, while the focus is still the grid's.
-    if (read === 'reading' || !edge) return;
-    const { step, column } = edge;
-    edge = null;
+    if (read === 'reading' || !arrowTurnEdge) return;
+    const { step, column } = arrowTurnEdge;
+    arrowTurnEdge = null;
     const target = step === 1 ? rows[0] : rows.at(-1);
     if (target && focusIsFree(body)) made.reveal(target.key, true, column);
   }
@@ -956,7 +955,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       const relabeled = before?.lang !== next.lang;
       if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) {
         dismiss();
-        edge = null;
+        arrowTurnEdge = null;
       }
       if (resetsPage(before, next)) pager.reset();
       model = next;

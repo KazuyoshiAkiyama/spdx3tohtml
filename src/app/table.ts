@@ -588,7 +588,6 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     return () => handlers.menu(row, { x: box.left, y: box.bottom }, column);
   }
 
-  // The rendered window of the virtual renderer ends before the page does.
   function neighbourOf(row: TabulatorRow, step: 1 | -1): TabulatorRow | undefined {
     const rows = table.getRows();
     return rows[rows.indexOf(row) + step];

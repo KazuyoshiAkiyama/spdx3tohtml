@@ -225,7 +225,7 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual([keys().at(-1), focused], [lastOfFirst, lastOfFirst]);
   });
 
-  // linkedom's focus() never moves activeElement, so the spy does.
+  // linkedom has no activeElement and its focus() only fires a focus event, so the spy stands in for both.
   async function turnBackFromSecondPage(failTurn: boolean): Promise<{ root: HTMLElement; focused: () => Element; restore: () => void }> {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
     let failures = 0;
