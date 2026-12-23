@@ -25,17 +25,20 @@ const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
-let attachSigma: GraphAttach | undefined;
-
-// A script element added at run time runs at once, under script-src 'unsafe-inline' alone.
-function runGraphScript(): GraphAttach {
-  const script = document.createElement('script');
-  script.textContent = graph;
-  document.head.append(script);
-  return (window as unknown as Record<typeof GRAPH_SCRIPT.global, { attachSigma: GraphAttach }>)[GRAPH_SCRIPT.global].attachSigma;
+declare global {
+  // globalThis[GRAPH_SCRIPT.global] below compiles only while this name is GRAPH_SCRIPT.global
+  var Spdx3ToHtmlGraph: typeof import('./graph.ts') | undefined;
 }
 
-const attachGraph: GraphAttach = (...args) => (attachSigma ??= runGraphScript())(...args);
+// A script element added at run time runs at once, under script-src 'unsafe-inline' alone.
+const attachGraph: GraphAttach = (...args) => {
+  if (!globalThis[GRAPH_SCRIPT.global]) {
+    const script = document.createElement('script');
+    script.textContent = graph;
+    document.head.append(script);
+  }
+  return globalThis[GRAPH_SCRIPT.global]!.attachSigma(...args);
+};
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
 
