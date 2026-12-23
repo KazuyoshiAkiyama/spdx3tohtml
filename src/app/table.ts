@@ -1,7 +1,36 @@
 import { arrowStops } from './focus.ts';
 import { clipOf } from '../model/tsv.ts';
 import { icon } from './icons.ts';
-import { TabulatorFull, type TabulatorCell, type TabulatorRow } from 'tabulator-tables';
+import {
+  AccessorModule,
+  ClipboardModule,
+  ColumnCalcsModule,
+  EditModule,
+  FilterModule,
+  FormatModule,
+  FrozenColumnsModule,
+  FrozenRowsModule,
+  GroupRowsModule,
+  HtmlTableImportModule,
+  InteractionModule,
+  KeybindingsModule,
+  MenuModule,
+  MutatorModule,
+  PopupModule,
+  ResizeColumnsModule,
+  ResizeTableModule,
+  SelectRangeModule,
+  SelectRowModule,
+  SortModule,
+  TooltipModule,
+  ValidateModule,
+  Tabulator,
+  type TabulatorCell,
+  type TabulatorRow,
+} from 'tabulator-tables';
+
+// The modules of TabulatorFull less those that act only on an option this table never sets, in its order, which is the order they start in.
+Tabulator.registerModule([AccessorModule, ClipboardModule, ColumnCalcsModule, EditModule, FilterModule, FormatModule, FrozenColumnsModule, FrozenRowsModule, GroupRowsModule, HtmlTableImportModule, InteractionModule, KeybindingsModule, MenuModule, MutatorModule, PopupModule, ResizeColumnsModule, ResizeTableModule, SelectRangeModule, SelectRowModule, SortModule, TooltipModule, ValidateModule]);
 
 export interface GridColumn {
   id: string;
@@ -292,7 +321,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const key = row.getData().key;
     return typeof key === 'string' ? byKey.get(key) : undefined;
   };
-  const table = new TabulatorFull(host, {
+  const table = new Tabulator(host, {
     index: 'key',
     height: '100%',
     layout: 'fitData',

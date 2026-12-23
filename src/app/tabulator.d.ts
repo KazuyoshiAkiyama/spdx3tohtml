@@ -22,7 +22,31 @@ declare module 'tabulator-tables' {
     setBounds(start: TabulatorCell, end: TabulatorCell): void;
   }
 
-  export class TabulatorFull {
+  export const AccessorModule: unknown;
+  export const ClipboardModule: unknown;
+  export const ColumnCalcsModule: unknown;
+  export const EditModule: unknown;
+  export const FilterModule: unknown;
+  export const FormatModule: unknown;
+  export const FrozenColumnsModule: unknown;
+  export const FrozenRowsModule: unknown;
+  export const GroupRowsModule: unknown;
+  export const HtmlTableImportModule: unknown;
+  export const InteractionModule: unknown;
+  export const KeybindingsModule: unknown;
+  export const MenuModule: unknown;
+  export const MutatorModule: unknown;
+  export const PopupModule: unknown;
+  export const ResizeColumnsModule: unknown;
+  export const ResizeTableModule: unknown;
+  export const SelectRangeModule: unknown;
+  export const SelectRowModule: unknown;
+  export const SortModule: unknown;
+  export const TooltipModule: unknown;
+  export const ValidateModule: unknown;
+
+  export class Tabulator {
+    static registerModule(modules: unknown[]): void;
     constructor(host: HTMLElement, options: Record<string, unknown>);
     setData(data: unknown[]): unknown;
     on(event: string, callback: (event: unknown, row: TabulatorRow) => void): void;
