@@ -2,6 +2,7 @@ import { classFields, IN_SCOPE_CLASSES, MAJOR_PROFILES, PROFILE_TITLE } from './
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
+import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
@@ -238,7 +239,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     const obj = graph[at];
     if (!obj) continue;
     const ends = endpoints(obj);
-    counts.relationships += Math.max(1, ends.from.length) * Math.max(1, ends.to.length);
+    counts.relationships += relationshipRowsOf(obj);
     const type = obj['relationshipType'];
     const sources = resolved(index, ends.from);
     const targets = resolved(index, ends.to);

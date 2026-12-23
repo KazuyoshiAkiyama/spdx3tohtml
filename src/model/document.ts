@@ -157,8 +157,7 @@ export interface StoredDocument {
   facts: Facts;
 }
 
-// undefined when no hold keeps the part of the position.
-export function elementAt(doc: StoredDocument, position: number): JsonObject | undefined {
+export function heldElementAt(doc: StoredDocument, position: number): JsonObject | undefined {
   const parsed = doc.store.parsed(doc.facts.partOf[position] ?? -1);
   if (parsed === undefined) return undefined;
   let low = 0;
@@ -177,15 +176,15 @@ const RESOLVED_ROUNDS = 32;
 
 export type ReadElement = (position: number) => JsonObject | undefined;
 
-// render reads through read. It runs again after every part that it missed is held, until it misses none.
-export async function resolved<T>(doc: StoredDocument, render: (read: ReadElement) => T): Promise<{ value: T; hold: Hold }> {
+// render runs again after the parts that it missed are held, at most RESOLVED_ROUNDS times.
+export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: ReadElement) => T): Promise<{ value: T; hold: Hold }> {
   const holds: Hold[] = [];
   const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };
   try {
     for (let round = 0; round < RESOLVED_ROUNDS; round += 1) {
       const missed = new Set<number>();
       const value = render((position) => {
-        const found = elementAt(doc, position);
+        const found = heldElementAt(doc, position);
         if (found === undefined) missed.add(doc.facts.partOf[position] ?? -1);
         return found;
       });

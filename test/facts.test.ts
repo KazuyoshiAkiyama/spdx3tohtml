@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { digestPart, FROM, TO } from '../src/model/digest.ts';
-import { factsBuilder, NO_POSITION, positionsOf, relationshipRows, type Facts } from '../src/model/facts.ts';
+import { digestPart } from '../src/model/digest.ts';
+import { factsBuilder, positionsOf, relationshipRowCount, type Facts } from '../src/model/facts.ts';
 import type { JsonObject } from '../src/model/json.ts';
 
 const pkg = (id: string): JsonObject => ({ type: 'software_Package', spdxId: id, name: id });
@@ -14,18 +14,12 @@ function factsOf(parts: PositionedPart[]): Facts {
   return builder.done();
 }
 
-const targets = (facts: Facts, position: number): { key: number; target: number }[] =>
-  Array.from({ length: (facts.links.start[position + 1] ?? 0) - (facts.links.start[position] ?? 0) }, (_, at) => {
-    const link = (facts.links.start[position] ?? 0) + at;
-    return { key: facts.links.key[link] ?? -1, target: facts.links.target[link] ?? -2 };
-  });
-
 describe('the facts of a document read in parts', () => {
-  it('resolves a reference to an element of a later part, and gives an id that the document does not define no position', () => {
-    const relationship = { type: 'Relationship', spdxId: 'r', relationshipType: 'contains', from: 'a', to: ['b', 'missing'] };
-    const facts = factsOf([[[0, relationship]], [[1, pkg('a')], [2, pkg('b')]]]);
-    assert.deepEqual(targets(facts, 0), [{ key: FROM, target: 1 }, { key: TO, target: 2 }, { key: TO, target: NO_POSITION }]);
-    assert.equal(relationshipRows(facts), 2);
+  it('counts a row for each pair of ends of a relationship, in input order across parts, and finds no position for an id the document does not define', () => {
+    const relationship = (id: string, to: string[]): JsonObject => ({ type: 'Relationship', spdxId: id, relationshipType: 'contains', from: 'a', to });
+    const facts = factsOf([[[3, relationship('r2', [])]], [[0, relationship('r1', ['b', 'missing'])], [1, pkg('a')], [2, pkg('b')]]]);
+    assert.deepEqual([...facts.relationshipRowEnds], [2, 3]);
+    assert.equal(relationshipRowCount(facts), 3);
     assert.deepEqual(positionsOf(facts, 'missing'), []);
   });
 

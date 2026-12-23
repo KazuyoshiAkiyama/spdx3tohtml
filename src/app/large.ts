@@ -1,5 +1,5 @@
-import { elementAt, elementId, resolved, type StoredDocument } from '../model/document.ts';
-import { positionsOf, relationshipRows } from '../model/facts.ts';
+import { elementId, renderUntilHeld, type StoredDocument } from '../model/document.ts';
+import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
 import { panelOf, type PanelSection } from '../model/tables.ts';
 import { TAB_IDS, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
@@ -7,14 +7,8 @@ import { text } from './i18n.ts';
 import { panelView, tabBar, tabPanel } from './table-page.ts';
 
 async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]> {
-  const typeCounts = new Map<string, number>();
-  const perCode = new Float64Array(doc.facts.typeNames.length);
-  for (const code of doc.facts.type) perCode[code] = (perCode[code] ?? 0) + 1;
-  doc.facts.typeNames.forEach((name, code) => {
-    if (perCode[code]) typeCounts.set(name, perCode[code]);
-  });
   const at = doc.facts.tabRows.document[0];
-  const { value, hold } = await resolved(doc, (read) => panelOf({
+  const { value, hold } = await renderUntilHeld(doc, (read) => panelOf({
     root: doc.root,
     document: at === undefined ? undefined : read(at),
     firstById(id) {
@@ -24,7 +18,7 @@ async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]
       }
       return undefined;
     },
-    typeCounts,
+    typeCounts: typeCounts(doc.facts),
   }));
   hold.release();
   return value;
@@ -33,7 +27,7 @@ async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]
 export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean }): Promise<void> {
   const { lang } = options;
   const owner = root.ownerDocument;
-  const counts: Partial<Record<TabId, number>> = { ...Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])), relationships: relationshipRows(doc.facts), vulnerabilities: undefined };
+  const counts: Partial<Record<TabId, number>> = { ...Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])), relationships: relationshipRowCount(doc.facts), vulnerabilities: undefined };
   const panel = await storedPanel(doc).catch((error: unknown) => {
     console.error(error);
     return null;

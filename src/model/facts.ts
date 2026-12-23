@@ -1,14 +1,7 @@
-import { coder, FROM, hashId, NO_ID, TO, TYPE_CODES, type PartDigest } from './digest.ts';
+import { coder, hashId, NO_ID, OVERFLOW_CODE, TYPE_CODES, type PartDigest } from './digest.ts';
 import { TAB_IDS, type TabId } from './tabs.ts';
 
-export const NO_POSITION = -1;
 const EMPTY_SLOT = -1;
-
-export interface CsrByPosition {
-  start: Uint32Array;
-  target: Int32Array;
-  key: Uint8Array;
-}
 
 // Indexed by the position of the element in @graph, idHash by twice it.
 export interface Facts {
@@ -17,9 +10,10 @@ export interface Facts {
   type: Uint16Array;
   typeNames: readonly string[];
   tabRows: Readonly<Record<TabId, Uint32Array>>;
+  // The row after the last row of each relationship of tabRows.relationships on its tab.
+  relationshipRowEnds: Float64Array;
   idHash: Uint32Array;
   idTable: Int32Array;
-  links: CsrByPosition;
 }
 
 const DOCUMENT = TAB_IDS.indexOf('document');
@@ -27,26 +21,34 @@ const OTHER = TAB_IDS.indexOf('other');
 
 const tableSize = (count: number): number => 2 ** Math.ceil(Math.log2(Math.max(2, count * 2)));
 
-// Linear probing from the low word, so the positions of one hash come in input order.
-function matching(facts: Pick<Facts, 'idHash' | 'idTable'>, low: number, high: number, found: number[] | null): number {
-  const mask = facts.idTable.length - 1;
-  for (let slot = low & mask; ; slot = (slot + 1) & mask) {
-    const position = facts.idTable[slot] ?? EMPTY_SLOT;
-    if (position === EMPTY_SLOT) return NO_POSITION;
-    if (facts.idHash[position * 2] !== low || facts.idHash[position * 2 + 1] !== high) continue;
-    if (found === null) return position;
-    found.push(position);
-  }
-}
+const hashIs = (idHash: Uint32Array, position: number, low: number, high: number): boolean => idHash[position * 2] === low && idHash[position * 2 + 1] === high;
 
 const scratch = new Uint32Array(2);
 
+// Linear probing from the low word, so the positions of one hash come in input order.
 // The caller compares the id when it reads the element: two ids can share a hash.
 export function positionsOf(facts: Pick<Facts, 'idHash' | 'idTable'>, id: string): number[] {
   hashId(id, scratch, 0);
+  const [low = NO_ID, high = 0] = scratch;
+  const mask = facts.idTable.length - 1;
   const found: number[] = [];
-  matching(facts, scratch[0] ?? 0, scratch[1] ?? 0, found);
-  return found;
+  for (let slot = low & mask; ; slot = (slot + 1) & mask) {
+    const position = facts.idTable[slot] ?? EMPTY_SLOT;
+    if (position === EMPTY_SLOT) return found;
+    if (hashIs(facts.idHash, position, low, high)) found.push(position);
+  }
+}
+
+export const relationshipRowCount = (facts: Facts): number => facts.relationshipRowEnds.at(-1) ?? 0;
+
+export function typeCounts(facts: Facts): Map<string, number> {
+  const perCode = new Float64Array(facts.typeNames.length);
+  for (const code of facts.type) perCode[code] = (perCode[code] ?? 0) + 1;
+  const counts = new Map<string, number>();
+  facts.typeNames.forEach((name, code) => {
+    if (perCode[code]) counts.set(name, perCode[code]);
+  });
+  return counts;
 }
 
 export function factsBuilder(count: number): { add(part: number, keys: Uint32Array, digest: PartDigest): void; done(): Facts } {
@@ -54,22 +56,20 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
   const type = new Uint16Array(count);
   const tab = new Uint8Array(count);
   const idHash = new Uint32Array(count * 2);
-  const start = new Uint32Array(count + 1);
+  const relationshipRows = new Uint32Array(count);
   const types = coder(TYPE_CODES);
-  const pending: { keys: Uint32Array; digest: PartDigest }[] = [];
 
   return {
     add(part, keys, digest) {
-      const codes = digest.typeNames.map(types.code);
+      const codes = digest.partTypeNames.map(types.code);
       keys.forEach((position, at) => {
         partOf[position] = part;
-        type[position] = codes[digest.type[at] ?? 0] ?? 0;
+        type[position] = codes[digest.type[at] ?? OVERFLOW_CODE] ?? OVERFLOW_CODE;
         tab[position] = digest.tab[at] ?? OTHER;
         idHash[position * 2] = digest.idHash[at * 2] ?? NO_ID;
         idHash[position * 2 + 1] = digest.idHash[at * 2 + 1] ?? 0;
-        start[position + 1] = digest.linkCount[at] ?? 0;
+        relationshipRows[position] = digest.relationshipRows[at] ?? 0;
       });
-      pending.push({ keys, digest });
     },
     done() {
       const idTable = new Int32Array(tableSize(count)).fill(EMPTY_SLOT);
@@ -81,22 +81,11 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
         while ((idTable[slot] ?? EMPTY_SLOT) !== EMPTY_SLOT) slot = (slot + 1) & mask;
         idTable[slot] = position;
       }
-      const lookup = { idHash, idTable };
-      for (let position = 0; position < count; position += 1) start[position + 1] = (start[position + 1] ?? 0) + (start[position] ?? 0);
-      const total = start[count] ?? 0;
-      const links: CsrByPosition = { start, target: new Int32Array(total), key: new Uint8Array(total) };
-      for (const { keys, digest } of pending.splice(0)) {
-        let link = 0;
-        keys.forEach((position, at) => {
-          let into = start[position] ?? 0;
-          for (let end = link + (digest.linkCount[at] ?? 0); link < end; link += 1, into += 1) {
-            links.key[into] = digest.linkKey[link] ?? 0;
-            links.target[into] = matching(lookup, digest.linkHash[link * 2] ?? 0, digest.linkHash[link * 2 + 1] ?? 0, null);
-          }
-        });
-      }
       demoteLaterDocuments(tab);
-      return { count, partOf, type, typeNames: types.names, tabRows: tabRowsOf(tab), idHash, idTable, links };
+      const tabRows = tabRowsOf(tab);
+      let rows = 0;
+      const relationshipRowEnds = Float64Array.from(tabRows.relationships, (position) => (rows += relationshipRows[position] ?? 0));
+      return { count, partOf, type, typeNames: types.names, tabRows, relationshipRowEnds, idHash, idTable };
     },
   };
 }
@@ -118,19 +107,6 @@ function tabRowsOf(tab: Uint8Array): Record<TabId, Uint32Array> {
     const into = rows[code];
     if (into) into[row] = position;
   });
-  return Object.fromEntries(TAB_IDS.map((id, code) => [id, rows[code] ?? new Uint32Array()])) as Record<TabId, Uint32Array>;
-}
-
-export function relationshipRows(facts: Facts): number {
-  let rows = 0;
-  for (const position of facts.tabRows.relationships) {
-    let from = 0;
-    let to = 0;
-    for (let link = facts.links.start[position] ?? 0; link < (facts.links.start[position + 1] ?? 0); link += 1) {
-      if (facts.links.key[link] === FROM) from += 1;
-      else if (facts.links.key[link] === TO) to += 1;
-    }
-    rows += Math.max(1, from) * Math.max(1, to);
-  }
-  return rows;
+  const of = (id: TabId): Uint32Array => rows[TAB_IDS.indexOf(id)] ?? new Uint32Array();
+  return { packages: of('packages'), vulnerabilities: of('vulnerabilities'), files: of('files'), licenses: of('licenses'), relationships: of('relationships'), document: of('document'), other: of('other') };
 }

@@ -1,25 +1,15 @@
 import { primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship } from './document.ts';
-import { propertyRefs } from './index.ts';
 import type { JsonObject } from './json.ts';
-import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 import { TAB_IDS, tabFor } from './tabs.ts';
 
-// The type codes are local to the part.
 export interface PartDigest {
   tab: Uint8Array;
   type: Uint16Array;
-  typeNames: string[];
+  partTypeNames: string[];
   idHash: Uint32Array;
-  linkCount: Uint32Array;
-  linkKey: Uint8Array;
-  linkHash: Uint32Array;
+  relationshipRows: Uint32Array;
 }
-
-export const LINK_KEYS: readonly string[] = REFERENCE_KEYS;
-const LINK_KEY = new Map(LINK_KEYS.map((key, at) => [key, at]));
-export const FROM = LINK_KEY.get('from') ?? 0;
-export const TO = LINK_KEY.get('to') ?? 0;
 
 export const NO_ID = 0;
 
@@ -39,16 +29,18 @@ export function hashId(id: string, into: Uint32Array, at: number): void {
   into[at + 1] = h2 >>> 0;
 }
 
-// Code 0 is '', and names past limit share it.
+// The code of '' and of every name past the limit.
+export const OVERFLOW_CODE = 0;
+
 export function coder(limit: number): { names: string[]; code(name: string): number } {
   const names = [''];
-  const known = new Map([['', 0]]);
+  const known = new Map([['', OVERFLOW_CODE]]);
   return {
     names,
     code(name) {
       let code = known.get(name);
       if (code === undefined) {
-        if (names.length >= limit) return 0;
+        if (names.length >= limit) return OVERFLOW_CODE;
         code = names.push(name) - 1;
         known.set(name, code);
       }
@@ -59,15 +51,11 @@ export function coder(limit: number): { names: string[]; code(name: string): num
 
 export const TYPE_CODES = 0x10000;
 
-export function linksOf(obj: JsonObject): { key: number; id: string }[] {
-  const links: { key: number; id: string }[] = [];
-  if (isRelationship(obj)) {
-    const ends = endpoints(obj);
-    for (const id of ends.from) links.push({ key: FROM, id });
-    for (const id of ends.to) links.push({ key: TO, id });
-  }
-  for (const ref of propertyRefs(obj)) links.push({ key: LINK_KEY.get(ref.key) ?? 0, id: ref.id });
-  return links;
+// The rows of a relationship on its tab, one for each pair of ends.
+export function relationshipRowsOf(obj: JsonObject): number {
+  if (!isRelationship(obj)) return 0;
+  const ends = endpoints(obj);
+  return Math.max(1, ends.from.length) * Math.max(1, ends.to.length);
 }
 
 export function digestPart(elements: readonly JsonObject[]): PartDigest {
@@ -75,26 +63,17 @@ export function digestPart(elements: readonly JsonObject[]): PartDigest {
   const tab = new Uint8Array(count);
   const type = new Uint16Array(count);
   const idHash = new Uint32Array(count * 2);
-  const linkCount = new Uint32Array(count);
+  const relationshipRows = new Uint32Array(count);
   const types = coder(TYPE_CODES);
-  const keys: number[] = [];
-  const ids: string[] = [];
   elements.forEach((obj, at) => {
     tab[at] = TAB_IDS.indexOf(tabFor(obj, true));
     type[at] = types.code(primaryType(obj));
     const id = elementId(obj);
     if (id !== undefined) hashId(id, idHash, at * 2);
-    const links = linksOf(obj);
-    linkCount[at] = links.length;
-    for (const link of links) {
-      keys.push(link.key);
-      ids.push(link.id);
-    }
+    relationshipRows[at] = relationshipRowsOf(obj);
   });
-  const linkHash = new Uint32Array(ids.length * 2);
-  ids.forEach((id, at) => hashId(id, linkHash, at * 2));
-  return { tab, type, typeNames: types.names, idHash, linkCount, linkKey: Uint8Array.from(keys), linkHash };
+  return { tab, type, partTypeNames: types.names, idHash, relationshipRows };
 }
 
 export const digestBuffers = (digest: PartDigest): ArrayBuffer[] =>
-  [digest.tab, digest.type, digest.idHash, digest.linkCount, digest.linkKey, digest.linkHash].map((array) => array.buffer as ArrayBuffer);
+  [digest.tab, digest.type, digest.idHash, digest.relationshipRows].map((array) => array.buffer as ArrayBuffer);
