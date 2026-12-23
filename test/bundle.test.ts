@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
@@ -22,5 +23,10 @@ describe('app bundle', () => {
     assert.match(css, /\.tabulator-row\b/);
     const names = (await readdir(repoPath('dist'))).sort((left, right) => left.localeCompare(right, 'en'));
     assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', 'license-texts.json.br', 'notices.json', PART_WORKER_FILE]);
+  });
+
+  it('loads esbuild only in scripts/bundle.ts, which leaves no esbuild process behind', () => {
+    const files = ['vite.config.ts', ...['scripts', 'test'].flatMap((dir) => readdirSync(repoPath(dir)).filter((name) => /\.m?[jt]s$/.test(name)).map((name) => `${dir}/${name}`))];
+    assert.deepEqual(files.filter((file) => /['"]esbuild['"]/.test(readFileSync(repoPath(file), 'utf8'))), ['scripts/bundle.ts']);
   });
 });
