@@ -452,6 +452,9 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     else row.getElement().removeAttribute('aria-selected');
   }
 
+  // Every rangeAdded and rangeChanged clears it. Tabulator sends rangeChanged within setBounds, so Select column sets it after its setBounds.
+  let wholeColumn = false;
+
   function copied(): string[][] | null {
     const [range] = table.getRanges();
     if (!range) return null;
@@ -708,7 +711,6 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (cell) cell.getElement().append(handle);
     else handle.remove();
   }
-  let wholeColumn = false;
   for (const event of ['rangeAdded', 'rangeChanged']) {
     table.on(event, nameActiveCell);
     table.on(event, placeHandle);
