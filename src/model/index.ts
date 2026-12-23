@@ -14,7 +14,13 @@ interface Referrer {
 }
 
 export interface NodeLookup {
-  firstNode(id: string): JsonObject | undefined;
+  at(position: number): JsonObject | undefined;
+  first(id: string): number | undefined;
+}
+
+export function firstNode(lookup: NodeLookup, id: string): JsonObject | undefined {
+  const position = lookup.first(id);
+  return position === undefined ? undefined : lookup.at(position);
 }
 
 export interface DocumentIndex extends NodeLookup {
@@ -79,7 +85,7 @@ export function referenceOf(value: Json): string | undefined {
 
 // A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
 export function valueNode(lookup: NodeLookup, id: string): JsonObject | undefined {
-  const node = lookup.firstNode(id);
+  const node = firstNode(lookup, id);
   return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
 }
 
@@ -123,7 +129,7 @@ function buildIndex(graph: JsonObject[]): DocumentIndex {
     }
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, firstNode: (id) => graph[byId.get(id)?.[0] ?? -1], relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
+  return { graph, byId, at: (position) => graph[position], first: (id) => byId.get(id)?.[0], relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
 }
 
 function countValues(obj: JsonObject, valuesByKey: Map<string, Map<string, number>>): void {

@@ -8,7 +8,8 @@ import { panelView } from '../src/app/table-page.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { savedPage, spdxWriter } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
-import { documentPanel, ownRows, tabCounts, tabRows, WHOLE_DOCUMENT_COLUMNS } from '../src/model/tables.ts';
+import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/rows.ts';
+import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { open } from './support/table-page.ts';
@@ -42,7 +43,7 @@ async function pageOf(doc: SpdxDocument, partCharacters: number): Promise<string
 
 const SHOWN_TABS = ['packages', 'files', 'licenses', 'relationships', 'other'] as const;
 
-const ownColumns = (tab: (typeof SHOWN_TABS)[number]): string[] => DEFAULT_LAYOUT[tab].columns.map((column) => column.id).filter((id) => !WHOLE_DOCUMENT_COLUMNS[tab].some((related) => related === id));
+const ownColumns = (tab: (typeof SHOWN_TABS)[number]): string[] => DEFAULT_LAYOUT[tab].columns.map((column) => column.id).filter((id) => !needsWholeDocument(tab, id));
 
 // The cells of the shown page, as test/support/table-page.ts reads them, once its rows are read.
 async function tableIn(root: HTMLElement, tab: string, columns: readonly string[]): Promise<string[][]> {
@@ -91,12 +92,11 @@ describe('a page that opens its parts in workers', () => {
 
   it('leaves out exactly the columns that need the relationships of the whole document', () => {
     const index = documentIndex(RICH);
-    const lookup = { at: (position: number) => index.graph[position], first: (id: string) => index.byId.get(id)?.[0], firstNode: index.firstNode };
     for (const tab of SHOWN_TABS) {
       const rows = tabRows(RICH, tab, null);
       assert.ok(rows.length > 0, tab);
       const whole = new Set(rows.flatMap((row) => Object.keys(row.cells)));
-      const own = new Set(rows.flatMap((row) => ownRows(lookup, tab, row.index ?? -1, []).flatMap((held) => Object.keys(held.cells))));
+      const own = new Set(rows.flatMap((row) => rowsOf(index, null, tab, row.index ?? -1, [], null, null).flatMap((held) => Object.keys(held.cells))));
       assert.deepEqual([...whole].filter((id) => !own.has(id)).sort(), [...WHOLE_DOCUMENT_COLUMNS[tab]].sort(), tab);
     }
   });

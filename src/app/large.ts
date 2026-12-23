@@ -1,6 +1,8 @@
 import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } from '../model/document.ts';
 import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
-import { layoutPropertyKeys, otherOrder, ownRows, panelOf, WHOLE_DOCUMENT_COLUMNS, type PanelSection, type Row, type RowLookup, type TableLayout, type TableSpec } from '../model/tables.ts';
+import type { NodeLookup } from '../model/index.ts';
+import { needsWholeDocument, otherOrder } from '../model/rows.ts';
+import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { copyClip, copyText } from './clipboard.ts';
@@ -12,18 +14,13 @@ type StoredTab = Exclude<GridTab, 'vulnerabilities'>;
 
 type PageState = 'reading' | 'read' | 'failed';
 
-function storedLookup(doc: StoredDocument, read: ReadElement): RowLookup {
-  const first = (id: string): number | undefined => positionsOf(doc.facts, id).find((position) => {
-    const obj = read(position);
-    return obj !== undefined && elementId(obj) === id;
-  });
+function storedLookup(doc: StoredDocument, read: ReadElement): NodeLookup {
   return {
     at: read,
-    first,
-    firstNode(id) {
-      const position = first(id);
-      return position === undefined ? undefined : read(position);
-    },
+    first: (id) => positionsOf(doc.facts, id).find((position) => {
+      const obj = read(position);
+      return obj !== undefined && elementId(obj) === id;
+    }),
   };
 }
 
@@ -39,12 +36,12 @@ function firstRelationshipEndingAfter(ends: Float64Array, row: number): number {
 
 function rowsBetween(doc: StoredDocument, tab: StoredTab, order: Uint32Array, keys: readonly string[], start: number, end: number, read: ReadElement): Row[] {
   const lookup = storedLookup(doc, read);
-  if (tab !== 'relationships') return [...order.subarray(start, end)].flatMap((position) => ownRows(lookup, tab, position, keys));
+  if (tab !== 'relationships') return [...order.subarray(start, end)].flatMap((position) => rowsOf(lookup, null, tab, position, keys, null, null));
   const ends = doc.facts.relationshipRowEnds;
   const rows: Row[] = [];
   for (let at = firstRelationshipEndingAfter(ends, start); at < ends.length && (ends[at - 1] ?? 0) < end; at += 1) {
     const first = ends[at - 1] ?? 0;
-    rows.push(...ownRows(lookup, tab, order[at] ?? 0, keys).slice(Math.max(0, start - first), end - first));
+    rows.push(...rowsOf(lookup, null, tab, order[at] ?? 0, keys, null, null).slice(Math.max(0, start - first), end - first));
   }
   return rows;
 }
@@ -91,19 +88,7 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
 
 async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]> {
   const at = doc.facts.tabRows.document[0];
-  const { value, hold } = await renderUntilHeld(doc, (read) => {
-    const lookup = storedLookup(doc, read);
-    return panelOf({
-      root: doc.root,
-      document: at === undefined ? undefined : read(at),
-      firstById(id) {
-        const position = lookup.first(id);
-        const obj = position === undefined ? undefined : read(position);
-        return position === undefined || obj === undefined ? undefined : { at: position, obj };
-      },
-      typeCounts: typeCounts(doc.facts),
-    });
-  });
+  const { value, hold } = await renderUntilHeld(doc, (read) => panelOf({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.facts) }));
   hold.release();
   return value;
 }
@@ -114,7 +99,7 @@ const NO_FILTERS = {};
 export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout }): Promise<void> {
   const { lang } = options;
   const owner = root.ownerDocument;
-  const own = (tab: GridTab): TableSpec => ({ ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !WHOLE_DOCUMENT_COLUMNS[tab].some((id) => id === column.id)) });
+  const own = (tab: GridTab): TableSpec => ({ ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) });
   const layout: TableLayout = { packages: own('packages'), vulnerabilities: own('vulnerabilities'), files: own('files'), licenses: own('licenses'), relationships: own('relationships'), other: own('other') };
   const keys = layoutPropertyKeys(layout);
   // shortcut: no VEX past the heap guard, so no Vulnerabilities tab, until U8.
@@ -185,7 +170,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     const state = lists.get(tab)?.state ?? 'read';
     if (state !== 'read') shown.push(text(lang, state === 'reading' ? 'readingRows' : 'pageFailed'));
     shown.push(text(lang, 'scansTooLargeYet'));
-    const related = WHOLE_DOCUMENT_COLUMNS[tab].filter((id) => options.layout[tab].columns.some((column) => column.id === id));
+    const related = options.layout[tab].columns.filter((column) => needsWholeDocument(tab, column.id)).map((column) => column.id);
     if (related.length > 0) shown.push(text(lang, 'relatedTooLargeYet', { columns: related.map((id) => columnTitle(lang, id)).join(', ') }));
     return shown;
   }
