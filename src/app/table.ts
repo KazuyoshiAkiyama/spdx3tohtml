@@ -30,7 +30,6 @@ import {
 } from 'tabulator-tables';
 
 // The modules of TabulatorFull less those that act only on an option this table never sets, in its order, which is the order they start in.
-// An option of a module left out here does nothing.
 Tabulator.registerModule([AccessorModule, ClipboardModule, ColumnCalcsModule, EditModule, FilterModule, FormatModule, FrozenColumnsModule, FrozenRowsModule, GroupRowsModule, HtmlTableImportModule, InteractionModule, KeybindingsModule, MenuModule, MutatorModule, PopupModule, ResizeColumnsModule, ResizeTableModule, SelectRangeModule, SelectRowModule, SortModule, TooltipModule, ValidateModule]);
 
 export interface GridColumn {
@@ -442,7 +441,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     lit = keys;
   }
 
-  // Tabulator logs an error for a key it does not hold, such as a key of the page before a turn.
+  // Tabulator warns in the console for a key it does not hold, such as a key of the page before a turn.
   const shownRow = (key: unknown): TabulatorRow | false => typeof key === 'string' && byKey.has(key) && table.getRow(key);
 
   function flag(key: string, on: boolean): void {
@@ -452,7 +451,6 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     else row.getElement().removeAttribute('aria-selected');
   }
 
-  // Every rangeAdded and rangeChanged clears it. Tabulator sends rangeChanged within setBounds, so Select column sets it after its setBounds.
   let wholeColumn = false;
 
   function copied(): string[][] | null {
@@ -790,6 +788,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const [range] = table.getRanges();
       if (!first || !last || !range) return;
       range.setBounds(first, last);
+      // Tabulator fires rangeChanged inside setBounds, and that clears wholeColumn, so it is set after.
       wholeColumn = true;
       host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus();
     },

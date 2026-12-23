@@ -68,7 +68,7 @@ export function tablePager(owner: Document, changed: () => void): TablePager {
   return {
     element,
     rows,
-    // shortcut: a paged list reveals no row, as no view selects one past the heap guard yet (U4).
+    // shortcut: turnToRow finds no row in PagedRows, until U4 adds a view that selects a row past the heap guard.
     turnToRow(list, test) {
       const all = wholeRows(list);
       const at = all?.findIndex(test) ?? -1;
