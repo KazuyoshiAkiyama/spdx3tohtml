@@ -52,5 +52,10 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vue": "^3.5.47"
+  },
+  "overrides": {
+    "htmlparser2": {
+      "domutils": "^4.1.2"
+    }
   }
 }
