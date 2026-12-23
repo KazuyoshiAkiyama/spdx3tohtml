@@ -29,6 +29,7 @@ export interface RawPart {
   group: string | undefined;
   encoding: string | undefined;
   count: string | undefined;
+  json?: string | undefined;
   data: string;
 }
 
@@ -48,6 +49,7 @@ export const rawPart = (named: Readonly<Record<string, string>>, data: string): 
   group: named['data-group'],
   encoding: named['data-encoding'],
   count: named['data-count'],
+  json: named['data-json'],
   data,
 });
 
@@ -60,31 +62,67 @@ export const countOf = (text: string | undefined): number => {
 
 const isElement = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export async function readParts<T>({ root, parts }: FoundParts, asElement: (value: JsonObject) => T, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
+export interface CheckedPart {
+  keys: Uint32Array;
+  elements: JsonObject[];
+}
+
+export function checkedRoot(root: RawRoot | null): { json: string; count: number } {
   if (root === null) throw new PartsError('The document has no root');
   if (root.version !== String(PARTS_VERSION)) throw new PartsError(`The document has parts of version ${root.version}, and this reader reads version ${PARTS_VERSION}`);
-  const placed: (T | undefined)[] = new Array(countOf(root.count));
+  return { json: root.json, count: countOf(root.count) };
+}
+
+export function checkedEncoding(part: RawPart): string {
+  if (part.encoding !== ENCODING) throw new PartsError(`A part has an unknown encoding: ${part.encoding}`);
+  return part.data;
+}
+
+export const notEncoded = (): never => {
+  throw new PartsError(`A part is not valid ${ENCODING}`);
+};
+
+// Keys rise within a part, so a slot is a binary search over them.
+export function checkedPart(text: string, count: number): CheckedPart {
+  const [gaps, ...elements] = parsedBody(text);
+  if (!Array.isArray(gaps) || gaps.length !== elements.length || elements.length !== count) throw new PartsError(DAMAGED);
+  const keys = new Uint32Array(count);
+  let key = 0;
+  for (const [at, item] of elements.entries()) {
+    const gap: unknown = gaps[at];
+    key += Number(gap);
+    if (!Number.isSafeInteger(gap) || (at > 0 && Number(gap) < 1) || !isElement(item) || !(key >= 0 && key < MAX_ARRAY_LENGTH)) throw new PartsError(DAMAGED);
+    keys[at] = key;
+  }
+  return { keys, elements: elements as JsonObject[] };
+}
+
+// Marks the keys of a part in a bitmap of the whole document, and throws when one is out of range or taken.
+export function placeKeys(keys: Uint32Array, taken: Uint8Array, count: number): void {
+  for (const key of keys) {
+    const bit = 1 << (key & 7);
+    if (key >= count || (taken[key >> 3] ?? 0) & bit) throw new PartsError(DAMAGED);
+    taken[key >> 3] = (taken[key >> 3] ?? 0) | bit;
+  }
+}
+
+export async function readParts<T>({ root, parts }: FoundParts, asElement: (value: JsonObject) => T, onPart?: () => void): Promise<{ root: string; elements: T[] }> {
+  const { json, count } = checkedRoot(root);
+  const placed: T[] = new Array(count);
+  const taken = new Uint8Array(Math.ceil(count / 8));
   let filled = 0;
   for (const part of parts) {
-    if (part.encoding !== ENCODING) throw new PartsError(`A part has an unknown encoding: ${part.encoding}`);
-    const count = countOf(part.count);
-    const text = await unpack(part.data).catch(() => {
-      throw new PartsError(`A part is not valid ${ENCODING}`);
+    const text = await unpack(checkedEncoding(part)).catch(notEncoded);
+    const { keys, elements } = checkedPart(text, countOf(part.count));
+    placeKeys(keys, taken, count);
+    elements.forEach((element, at) => {
+      placed[keys[at] ?? 0] = asElement(element);
     });
-    const [gaps, ...elements] = parsedBody(text);
-    if (!Array.isArray(gaps) || gaps.length !== elements.length || elements.length !== count) throw new PartsError(DAMAGED);
-    let key = 0;
-    for (const [at, item] of elements.entries()) {
-      const gap: unknown = gaps[at];
-      key += Number(gap);
-      if (!Number.isSafeInteger(gap) || (at > 0 && Number(gap) < 1) || !isElement(item) || !(key >= 0 && key < placed.length) || placed[key] !== undefined) throw new PartsError(DAMAGED);
-      placed[key] = asElement(item);
-      filled += 1;
-    }
+    filled += elements.length;
     onPart?.();
   }
-  if (filled !== placed.length) throw new PartsError(DAMAGED);
-  return { root: root.json, elements: placed as T[] };
+  if (filled !== count) throw new PartsError(DAMAGED);
+  return { root: json, elements: placed };
 }
 
 function parsedBody(text: string): unknown[] {
