@@ -287,6 +287,58 @@ describe('table pages', () => {
     assert.match(root.querySelector('[data-role="table-shown"]')?.textContent ?? '', /Showing 2500 of 2500/);
   });
 
+  it('walks past the edge of a page with the arrow keys onto the next and the previous page', () => {
+    const { row, names, inspected } = open(MANY);
+    fire(row('p0999'), 'keydown', 'ArrowDown');
+    assert.deepEqual([names()[0], inspected()], ['p1000', 'p1000']);
+    fire(row('p1000'), 'keydown', 'ArrowUp');
+    assert.deepEqual([names()[0], inspected()], ['p0000', 'p0999']);
+  });
+
+  it('keeps the focus on the pager control that turned the page, and on the page field when that control ends', () => {
+    const { find, click, document } = open(MANY);
+    // The DOM of the tests has no focus: the focus is the last element that focus() was called on.
+    const { focus } = globalThis.HTMLElement.prototype;
+    let focused: HTMLElement | null = null;
+    globalThis.HTMLElement.prototype.focus = function spy(this: HTMLElement): void {
+      focused = this;
+    };
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : document.body) });
+    try {
+      const next = find<HTMLButtonElement>('button[data-role="page-next"]');
+      next.focus();
+      click('button[data-role="page-next"]');
+      assert.equal(document.activeElement, next);
+      click('button[data-role="page-next"]');
+      assert.equal(document.activeElement, find('input[data-role="page-number"]'));
+    } finally {
+      globalThis.HTMLElement.prototype.focus = focus;
+      Reflect.deleteProperty(document, 'activeElement');
+    }
+  });
+
+  it('keeps the page for a page field left empty or not a whole number', () => {
+    const { find, click, names } = open(MANY);
+    click('button[data-role="page-next"]');
+    const field = find<HTMLInputElement>('input[data-role="page-number"]');
+    for (const typed of ['', '1.5', '-1']) {
+      field.value = typed;
+      fire(field, 'change');
+      assert.deepEqual([names()[0], field.value], ['p1000', '2'], typed);
+    }
+  });
+
+  it('goes back to the first page on another tab and on a new query of the graph', () => {
+    const { click, names, tab, search } = open(MANY);
+    click('button[data-role="page-next"]');
+    tab('files');
+    tab('packages');
+    assert.equal(names()[0], 'p0000');
+    click('button[data-role="page-next"]');
+    search('p');
+    assert.equal(names()[0], 'p0000');
+  });
+
   it('shows no page field on a tab of at most 1,000 rows', () => {
     const { root } = open();
     assert.equal(root.querySelector('[data-role="table-pager"]'), null);

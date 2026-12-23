@@ -118,6 +118,15 @@ export const stored = (page: Pick<Page, 'mounted'>, at: number, key: string): un
 
 export const undoDisabled = (page: Pick<Page, 'find'>): boolean => page.find<HTMLButtonElement>('button[data-role="undo"]').disabled;
 
+// The cells of the shown rows as a reader sees them: the labels of chips, the whole text of a cut cell.
+export function tableOf(root: Element, columns: readonly string[]): string[][] {
+  return [...root.querySelectorAll('tbody tr')].map((item) => columns.map((column) => {
+    const held = item.querySelector(`td[data-column="${column}"]`);
+    const chips = [...(held?.querySelectorAll('.chip') ?? [])].map((chip) => chip.textContent);
+    return chips.length > 0 ? chips.join(', ') : held?.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held?.textContent ?? '';
+  }));
+}
+
 export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   const document = globalThis.document;
   document.documentElement.lang = 'en';
@@ -167,11 +176,7 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     return found;
   };
   const names = (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? '');
-  const table = (...columns: string[]): string[][] => rows().map((item) => columns.map((column) => {
-    const held = item.querySelector(`td[data-column="${column}"]`);
-    const chips = [...(held?.querySelectorAll('.chip') ?? [])].map((chip) => chip.textContent);
-    return chips.length > 0 ? chips.join(', ') : held?.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held?.textContent ?? '';
-  }));
+  const table = (...columns: string[]): string[][] => tableOf(root, columns);
   const counts = (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('button[data-role="tab"]')].map((button) => [button.getAttribute('data-tab') ?? '', button.querySelector('.tab-count')?.textContent ?? '']));
   const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
   const search = (value: string): void => {

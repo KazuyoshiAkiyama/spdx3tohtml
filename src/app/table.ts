@@ -40,6 +40,7 @@ export type SelectHow = 'press' | 'walk';
 
 export interface GridHandlers<R extends GridRow> {
   select(row: R, how: SelectHow): void;
+  walkPast(row: R, step: 1 | -1): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint, column?: string): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
@@ -216,7 +217,9 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
+      const row = current();
       if (next instanceof HTMLElement) walkTo(next);
+      else if (row) handlers.walkPast(row, event.key === 'ArrowDown' ? 1 : -1);
       return;
     }
     if (opensMenu(event)) {
@@ -605,7 +608,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     wanted = null;
     void Promise.resolve(table.scrollToRow(key, 'center', false)).then(() => {
       const row = focus ? table.getRow(key) : false;
-      if (row) row.getElement().focus();
+      if (row) walkTo(row.getElement());
     }).catch(() => undefined);
   }
 
@@ -840,7 +843,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     },
     reveal(key, focus = false) {
       const found = drawn.find((entry) => entry.row.key === key)?.element;
-      if (focus) found?.focus();
+      if (focus && found) walkTo(found);
       if (found && typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'center' });
     },
     redraw() {},

@@ -13,6 +13,8 @@ import { text, type CopyKey } from './i18n.ts';
 import { icon, iconButton, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
+import type { Filter } from '../model/query.ts';
+import { pageCount, tablePager, type RowList } from './table-pager.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
@@ -107,19 +109,14 @@ const DOUBLE_CLICK = 600;
 // A touch that lifts after a long press clicks where the finger was, so the menu starts below that point.
 const TOUCH_CLEARANCE = 12;
 
-export const PAGE_ROWS = 1000;
+export const VULNERABILITIES_ABSENT = null;
 
-// An array of rows, or rows that a document past the heap guard reads: slice gives null until they are read.
-export interface RowList {
-  readonly length: number;
-  slice(start: number, end: number): readonly Row[] | null;
-  findIndex(test: (row: Row) => boolean): number;
-}
+export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | typeof VULNERABILITIES_ABSENT }>;
 
 export interface TablePageModel {
   lang: Lang;
   tab: TabId;
-  counts: Readonly<Partial<Record<TabId, number>>>;
+  counts: TabCounts;
   rows: RowList;
   total: number;
   filters: ColumnFilters;
@@ -130,6 +127,7 @@ export interface TablePageModel {
   selected: number | null;
   entry: string | null;
   scope: ScopeName | null;
+  graphFilter: Filter;
   panel: readonly PanelSection[];
   document: number | null;
   diff: { oldName: string; counts: Readonly<Record<MarkedChange, number>> } | null;
@@ -246,7 +244,7 @@ export function tabPanel(owner: Document): HTMLElement {
 
 export interface TabBar {
   element: HTMLElement;
-  draw(lang: Lang, selected: TabId, counts: Partial<Record<TabId, number>>): void;
+  draw(lang: Lang, selected: TabId, counts: TabCounts): void;
 }
 
 export function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void): TabBar {
@@ -275,7 +273,7 @@ export function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) =
         if (id === selected) body.setAttribute('aria-labelledby', tab.id);
         label.textContent = text(lang, TAB_LABEL[id]);
         const shown = counts[id];
-        count.textContent = shown === undefined ? '' : number.format(shown);
+        count.textContent = shown === VULNERABILITIES_ABSENT ? '' : number.format(shown);
       }
     },
   };
@@ -283,6 +281,11 @@ export function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) =
 
 export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => id is ColumnId {
   return (tab, id): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
+}
+
+function resetsPage(before: TablePageModel | null, next: TablePageModel): boolean {
+  return before === null || before.tab !== next.tab || before.filters !== next.filters || before.search !== next.search || before.sort !== next.sort
+    || before.scope?.name !== next.scope?.name || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
 }
 
 export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
@@ -314,8 +317,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
-  const pageOf = new Map<TabId, number>();
-  let paged: { rows: RowList; page: number; shown: readonly Row[] } | null = null;
+  const pager = tablePager(owner, () => {
+    if (!model) return;
+    dismiss();
+    drawStatus(model);
+    drawGrid(model);
+  });
   const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   let carried = 0;
@@ -760,12 +767,19 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     search.title = text(next.lang, 'tableSearchHint');
     if (search.value !== next.search) search.value = next.search;
     if (next.scope !== null) statusLead.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
+    const paged = next.tab !== 'document' && pageCount(next.rows) > 1;
+    if (!paged) pager.element.remove();
+    else if (pager.element.nextSibling !== statusTrail) statusTrail.before(pager.element);
     if (next.tab === 'document') return;
-    const pages = pageCount(next.rows);
-    if (pages > 1) statusTrail.append(pager(next.lang, currentPage(next), pages));
+    pager.draw(next.lang, next.rows);
     const shown = node(owner, 'p', '', 'table-shown');
     shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
     statusLead.append(shown);
+    if (pager.rows(next.rows) === null) {
+      const reading = node(owner, 'span', '', 'table-reading');
+      reading.textContent = text(next.lang, 'readingRows');
+      statusLead.append(reading);
+    }
     if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
     if (activeColumns(next.filters).length > 0) {
       statusLead.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
@@ -816,63 +830,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     return group;
   }
 
-  const pageCount = (rows: RowList): number => Math.max(1, Math.ceil(rows.length / PAGE_ROWS));
-
-  const currentPage = (next: TablePageModel): number => Math.min(pageOf.get(next.tab) ?? 0, pageCount(next.rows) - 1);
-
-  function pageRows(next: TablePageModel): readonly Row[] {
-    const page = currentPage(next);
-    if (paged?.rows === next.rows && paged.page === page) return paged.shown;
-    const shown = next.rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
-    if (shown === null) return [];
-    paged = { rows: next.rows, page, shown };
-    return shown;
-  }
-
-  function turnTo(page: number): void {
-    if (!model) return;
-    pageOf.set(model.tab, Math.max(0, Math.min(page, pageCount(model.rows) - 1)));
-    dismiss();
-    drawStatus(model);
-    drawGrid(model);
-  }
-
-  function pager(lang: Lang, page: number, pages: number): HTMLElement {
-    const box = node(owner, 'span', 'table-pager', 'table-pager');
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', text(lang, 'pageLabel'));
-    const previous = action(owner, 'page-previous', '‹', () => turnTo(page - 1));
-    previous.setAttribute('aria-label', text(lang, 'pagePrevious'));
-    previous.title = text(lang, 'pagePrevious');
-    previous.disabled = page === 0;
-    const field = node(owner, 'input', 'page-number', 'page-number');
-    field.type = 'number';
-    field.min = '1';
-    field.max = String(pages);
-    field.value = String(page + 1);
-    field.setAttribute('aria-label', text(lang, 'pageLabel'));
-    field.addEventListener('change', () => {
-      const asked = Math.trunc(Number(field.value));
-      if (Number.isFinite(asked)) turnTo(asked - 1);
-    });
-    const of = node(owner, 'span', 'page-count');
-    of.textContent = text(lang, 'pageOf', { pages: new Intl.NumberFormat(lang).format(pages) });
-    const next = action(owner, 'page-next', '›', () => turnTo(page + 1));
-    next.setAttribute('aria-label', text(lang, 'pageNext'));
-    next.title = text(lang, 'pageNext');
-    next.disabled = page === pages - 1;
-    box.append(previous, field, of, next);
-    return box;
-  }
-
-  function turnToRow(test: (row: Row) => boolean): string | undefined {
-    if (!model) return undefined;
-    const at = model.rows.findIndex(test);
-    if (at < 0) return undefined;
-    if (Math.floor(at / PAGE_ROWS) !== currentPage(model)) turnTo(Math.floor(at / PAGE_ROWS));
-    return pageRows(model)[at % PAGE_ROWS]?.key;
-  }
-
   function drawPanel(next: TablePageModel): void {
     body.append(panelView(owner, next.lang, next.panel, next.document, handlers.select));
   }
@@ -906,6 +863,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       select(row, how) {
         if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row, how);
         else handlers.select(row.index, how);
+      },
+      walkPast(row, step) {
+        if (!model) return;
+        const shown = pager.rows(model.rows) ?? [];
+        if (row.key !== (step === 1 ? shown.at(-1) : shown[0])?.key || !pager.turnBy(model.rows, step)) return;
+        const turned = pager.rows(model.rows) ?? [];
+        const edge = step === 1 ? turned[0] : turned.at(-1);
+        if (edge) grid?.grid.reveal(edge.key, true);
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
@@ -964,7 +929,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
     }
     gridFor(next.tab).update({
-      rows: pageRows(next),
+      rows: pager.rows(next.rows) ?? [],
       selected: next.selected,
       entry: next.entry,
       sort: next.sort,
@@ -982,7 +947,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       const before = model;
       const relabeled = before?.lang !== next.lang;
       if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) dismiss();
-      if (before?.tab === next.tab && (before.filters !== next.filters || before.search !== next.search || before.sort !== next.sort || before.scope?.name !== next.scope?.name)) pageOf.delete(next.tab);
+      if (resetsPage(before, next)) pager.reset();
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
       drawStatus(next);
@@ -999,11 +964,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       drawGrid(next);
     },
     reveal(index) {
-      const key = turnToRow((row) => row.index === index);
-      if (key !== undefined) grid?.grid.reveal(key);
+      const row = model && pager.turnToRow(model.rows, (row) => row.index === index);
+      if (row) grid?.grid.reveal(row.key);
     },
     revealEntry(key) {
-      if (turnToRow((row) => row.key === key) !== undefined) grid?.grid.reveal(key, true);
+      if (model && pager.turnToRow(model.rows, (row) => row.key === key)) grid?.grid.reveal(key, true);
     },
     focusRoot(field) {
       [...body.querySelectorAll<HTMLElement>('[data-root-field]')].find((pair) => pair.dataset['rootField'] === field)?.focus();

@@ -2,17 +2,16 @@ import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } fro
 import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
 import type { NodeLookup } from '../model/index.ts';
 import { needsWholeDocument, otherOrder } from '../model/rows.ts';
-import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
-import { TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
+import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout } from '../model/tables.ts';
+import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { copyClip, copyText } from './clipboard.ts';
 import { text } from './i18n.ts';
 import { canMountTabulator } from './table.ts';
-import { columnTitle, createTablePage, type RowList, type TablePage, type TablePageModel } from './table-page.ts';
+import { columnTitle, createTablePage, VULNERABILITIES_ABSENT, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
+import type { RowList } from './table-pager.ts';
 
 type StoredTab = Exclude<GridTab, 'vulnerabilities'>;
-
-type PageState = 'reading' | 'read' | 'failed';
 
 function storedLookup(doc: StoredDocument, read: ReadElement): NodeLookup {
   return {
@@ -46,42 +45,65 @@ function rowsBetween(doc: StoredDocument, tab: StoredTab, order: Uint32Array, ke
   return rows;
 }
 
-function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[], onChange: () => void): RowList & { readonly state: PageState } {
+interface Range {
+  start: number;
+  end: number;
+}
+
+const sameRange = (range: Range | null, start: number, end: number): boolean => range?.start === start && range.end === end;
+
+// shortcut: a row past the heap guard is never revealed, because no view that selects one is there yet (U4).
+const findsNoRow = (): number => -1;
+
+interface HeldRows extends RowList {
+  readonly failed: boolean;
+  release(): void;
+}
+
+function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[], onChange: () => void): HeldRows {
   const { facts } = doc;
   const order = tab === 'other' ? otherOrder(facts.tabRows.other, (position) => facts.typeNames[facts.type[position] ?? 0] ?? '') : facts.tabRows[tab];
-  let shown: { start: number; end: number; rows: readonly Row[]; release(): void } | null = null;
-  let asked = '';
-  let state: PageState = 'read';
+  let held: (Range & { rows: readonly Row[]; hold: { release(): void } }) | null = null;
+  let asked: Range | null = null;
+  let failed: Range | null = null;
+  const release = (): void => {
+    held?.hold.release();
+    held = null;
+  };
   return {
-    get state() {
-      return state;
+    get failed() {
+      return failed !== null;
     },
     length: tab === 'relationships' ? relationshipRowCount(facts) : order.length,
-    // shortcut: a row past the heap guard is never revealed, because no view that selects one is there yet (U4).
-    findIndex: () => -1,
+    findIndex: findsNoRow,
     slice(start, end) {
-      if (shown?.start === start && shown.end === end) return shown.rows;
-      const wanted = `${start}:${end}`;
-      if (asked === wanted) return null;
-      asked = wanted;
-      state = 'reading';
-      // After the draw that asked for the rows.
-      queueMicrotask(onChange);
+      if (sameRange(failed, start, end)) return [];
+      if (sameRange(asked, start, end)) return null;
+      asked = null;
+      failed = null;
+      if (held !== null && sameRange(held, start, end)) return held.rows;
+      const range = { start, end };
+      asked = range;
       renderUntilHeld(doc, (read) => rowsBetween(doc, tab, order, keys, start, end, read)).then(({ value, hold }) => {
-        if (asked !== wanted) return hold.release();
-        shown?.release();
-        shown = { start, end, rows: value, release: () => hold.release() };
-        asked = '';
-        state = 'read';
+        if (asked !== range) return hold.release();
+        release();
+        held = { ...range, rows: value, hold };
+        asked = null;
         onChange();
       }, (error: unknown) => {
         console.error(error);
-        if (asked !== wanted) return;
-        asked = '';
-        state = 'failed';
+        if (asked !== range) return;
+        release();
+        asked = null;
+        failed = range;
         onChange();
       });
       return null;
+    },
+    release() {
+      release();
+      asked = null;
+      failed = null;
     },
   };
 }
@@ -95,15 +117,15 @@ async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]
 
 const NO_ROWS: RowList = [];
 const NO_FILTERS = {};
+const NO_GRAPH_FILTER = { query: '', type: '' };
 
 export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout }): Promise<void> {
   const { lang } = options;
   const owner = root.ownerDocument;
-  const own = (tab: GridTab): TableSpec => ({ ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) });
-  const layout: TableLayout = { packages: own('packages'), vulnerabilities: own('vulnerabilities'), files: own('files'), licenses: own('licenses'), relationships: own('relationships'), other: own('other') };
+  const layout = Object.fromEntries(GRID_TABS.map((tab) => [tab, { ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) }])) as unknown as TableLayout;
   const keys = layoutPropertyKeys(layout);
   // shortcut: no VEX past the heap guard, so no Vulnerabilities tab, until U8.
-  const counts: Partial<Record<TabId, number>> = { ...Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])), relationships: relationshipRowCount(doc.facts), vulnerabilities: undefined };
+  const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.facts), vulnerabilities: VULNERABILITIES_ABSENT };
   const panel = await storedPanel(doc).catch((error: unknown) => {
     console.error(error);
     return null;
@@ -119,8 +141,8 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   root.replaceChildren(view);
 
   let current: TabId = 'document';
-  const lists = new Map<StoredTab, ReturnType<typeof heldPageRows>>();
-  const rowsOf = (id: TabId): RowList => {
+  const lists = new Map<StoredTab, HeldRows>();
+  const rowListOf = (id: TabId): RowList => {
     if (id === 'document' || id === 'vulnerabilities') return NO_ROWS;
     const known = lists.get(id);
     if (known) return known;
@@ -135,6 +157,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   };
   const page: TablePage = createTablePage(host, canMountTabulator(owner.defaultView), layout, {
     tab(id) {
+      if (current !== id && current !== 'document' && current !== 'vulnerabilities') lists.get(current)?.release();
       current = id;
       draw();
     },
@@ -167,8 +190,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     const tab = current;
     if (tab === 'document') return panel === null ? [...shown, text(lang, 'panelFailed')] : shown;
     if (tab === 'vulnerabilities') return [...shown, text(lang, 'tooLargeYet')];
-    const state = lists.get(tab)?.state ?? 'read';
-    if (state !== 'read') shown.push(text(lang, state === 'reading' ? 'readingRows' : 'pageFailed'));
+    if (lists.get(tab)?.failed === true) shown.push(text(lang, 'pageFailed'));
     shown.push(text(lang, 'scansTooLargeYet'));
     const related = options.layout[tab].columns.filter((column) => needsWholeDocument(tab, column.id)).map((column) => column.id);
     if (related.length > 0) shown.push(text(lang, 'relatedTooLargeYet', { columns: related.map((id) => columnTitle(lang, id)).join(', ') }));
@@ -176,8 +198,8 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   }
 
   function model(): TablePageModel {
-    const rows = rowsOf(current);
-    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'inspector' }), sort: null, selected: null, entry: null, scope: null, panel: panel ?? [], document: null, diff: null };
+    const rows = rowListOf(current);
+    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'inspector' }), sort: null, selected: null, entry: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: null, diff: null };
   }
 
   function draw(): void {

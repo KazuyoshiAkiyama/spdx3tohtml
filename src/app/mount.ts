@@ -849,6 +849,7 @@ export function mount(options: MountOptions): Mounted {
       selected: state.selected,
       entry: shownEntry(),
       scope: scopeName(state.doc, scope),
+      graphFilter: { query: state.query, type: state.type },
       document: tableFacts(state.doc).document,
       diff: null,
     };

@@ -12,9 +12,9 @@ import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/rows.ts
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { JsonObject } from '../src/model/json.ts';
-import { open } from './support/table-page.ts';
+import { open, tableOf } from './support/table-page.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
-import { gzipBase64Pack, PartsError, takePartsFromDocument } from '../src/parts/index.ts';
+import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { freshPage } from './support/graph-page.ts';
@@ -45,20 +45,48 @@ const SHOWN_TABS = ['packages', 'files', 'licenses', 'relationships', 'other'] a
 
 const ownColumns = (tab: (typeof SHOWN_TABS)[number]): string[] => DEFAULT_LAYOUT[tab].columns.map((column) => column.id).filter((id) => !needsWholeDocument(tab, id));
 
-// The cells of the shown page, as test/support/table-page.ts reads them, once its rows are read.
 async function tableIn(root: HTMLElement, tab: string, columns: readonly string[]): Promise<string[][]> {
   if (root.querySelector(`[data-tab="${tab}"]`)?.getAttribute('aria-selected') !== 'true') root.querySelector<HTMLButtonElement>(`[data-tab="${tab}"]`)?.click();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  for (let wait = 0; /Reading the rows/.test(root.querySelector('.large-notice')?.textContent ?? ''); wait += 1) {
+  for (let wait = 0; root.querySelector('[data-role="table-reading"]') !== null; wait += 1) {
     assert.ok(wait < 200, 'the rows of the page are read');
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  return [...root.querySelectorAll('tbody tr')].map((row) => columns.map((column) => {
-    const held = row.querySelector(`td[data-column="${column}"]`);
-    const chips = [...(held?.querySelectorAll('.chip') ?? [])].map((chip) => chip.textContent);
-    return chips.length > 0 ? chips.join(', ') : held?.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held?.textContent ?? '';
-  }));
+  return tableOf(root, columns);
 }
+
+// A store whose cache holds only the parts that a hold keeps, so that every read of a page asks for its parts.
+function holdingStore(store: PartStore) {
+  const held = new Map<number, number>();
+  let asked = 0;
+  const holding: PartStore = {
+    parsed: (part) => (held.has(part) ? store.parsed(part) : undefined),
+    async hold(parts) {
+      asked += 1;
+      const taken = [...parts];
+      const inner = await store.hold(taken);
+      for (const part of taken) held.set(part, (held.get(part) ?? 0) + 1);
+      let released = false;
+      return {
+        release() {
+          if (released) return;
+          released = true;
+          for (const part of taken) {
+            const left = (held.get(part) ?? 0) - 1;
+            if (left > 0) held.set(part, left);
+            else held.delete(part);
+          }
+          inner.release();
+        },
+      };
+    },
+    close: () => store.close(),
+  };
+  return { store: holding, asked: () => asked, held: () => [...held.keys()].sort((left, right) => left - right) };
+}
+
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50));
+
+const MANY_ENDS = withGraph(RICH, [{ type: 'software_Package', spdxId: 'urn:a', name: 'a' }, ...['b', 'c', 'd'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })), ...Array.from({ length: 1000 }, (_, at): JsonObject => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:a', relationshipType: 'contains', to: at === 999 ? ['urn:b', 'urn:c', 'urn:d'] : ['urn:b'] }))]);
 
 const panelText = (doc: SpdxDocument): string | null => panelView(freshPage().root.ownerDocument, 'en', documentPanel(doc), null, () => {}).textContent;
 
@@ -102,19 +130,62 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('cuts the pages of a relationship with many ends between its rows', async () => {
-    const ends = (at: number): JsonObject => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:a', relationshipType: 'contains', to: at === 999 ? ['urn:b', 'urn:c', 'urn:d'] : ['urn:b'] });
-    const doc = withGraph(RICH, [{ type: 'software_Package', spdxId: 'urn:a', name: 'a' }, ...['b', 'c', 'd'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })), ...Array.from({ length: 1000 }, (_, at) => ends(at))]);
     const { root } = freshPage();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const firstPage = await tableIn(root, 'relationships', ['to']);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     const secondPage = await tableIn(root, 'relationships', ['to']);
-    const legacy = open(JSON.stringify(doc.root));
+    const legacy = open(JSON.stringify(MANY_ENDS.root));
     legacy.tab('relationships');
     const whole = legacy.table('to');
     legacy.click('button[data-role="page-next"]');
     assert.deepEqual([firstPage, secondPage], [whole, legacy.table('to')]);
     assert.deepEqual([firstPage.length, secondPage.slice(0, 2)], [1000, [['c'], ['d']]]);
+  });
+
+  it('keeps the parts of the shown page alone, after a quick turn there and back and after a turn to another tab', async () => {
+    const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
+    const holding = holdingStore(opened.store);
+    const { root } = freshPage();
+    await mountLarge(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    const firstPage = await tableIn(root, 'relationships', ['id']);
+    const firstParts = holding.held();
+    assert.ok(firstParts.length > 0);
+    root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
+    root.querySelector<HTMLButtonElement>('button[data-role="page-previous"]')?.click();
+    await settled();
+    assert.deepEqual([await tableIn(root, 'relationships', ['id']), holding.held()], [firstPage, firstParts]);
+    assert.equal(root.querySelector('[data-role="table-reading"]'), null);
+    root.querySelector<HTMLButtonElement>('[data-tab="document"]')?.click();
+    await settled();
+    assert.deepEqual(holding.held(), []);
+  });
+
+  it('reads a page that fails once, and says so until another page is shown', async () => {
+    const opened = await openDocument(partsOf(html), CACHE, () => {});
+    let asked = 0;
+    const failing: PartStore = {
+      parsed: () => undefined,
+      hold: () => {
+        asked += 1;
+        return new Promise((_, reject) => setTimeout(() => reject(new Error('lost')), 0));
+      },
+      close() {},
+    };
+    const { root } = freshPage();
+    const logged = console.error;
+    console.error = () => {};
+    try {
+      await mountLarge(root, { ...opened, store: failing }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+      const before = asked;
+      root.querySelector<HTMLButtonElement>('[data-tab="packages"]')?.click();
+      await settled();
+      assert.equal(asked - before, 1);
+      assert.match(root.querySelector('.large-notice')?.textContent ?? '', /The rows of this page cannot be read/);
+      assert.equal(root.querySelector('[data-role="table-reading"]'), null);
+    } finally {
+      console.error = logged;
+    }
   });
 
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
