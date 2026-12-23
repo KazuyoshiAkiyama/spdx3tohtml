@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { openDocument } from '../src/app/open.ts';
+import { openDocument, readLegacy } from '../src/app/open.ts';
 import { mountLarge } from '../src/app/large.ts';
 import { panelView } from '../src/app/table-page.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
@@ -33,12 +33,10 @@ const partsOf = (page: string) => takePartsFromDocument(parseHTML(page).document
 
 describe('a page that opens its parts in workers', () => {
   it('reads the elements that the page holds, and counts the rows of each tab as the table does', async () => {
-    const opened = await openDocument(partsOf(html), pool, true, () => {});
-    assert.ok(opened.legacy);
-    assert.deepEqual(graphOf(opened.legacy), graphOf(RICH));
+    assert.deepEqual(graphOf(await readLegacy(partsOf(html), () => {})), graphOf(RICH));
     const counts = tabCounts(RICH, null);
     const { root } = freshPage();
-    await mountLarge(root, await openDocument(partsOf(html), pool, false, () => {}), 'en');
+    await mountLarge(root, await openDocument(partsOf(html), pool, null, () => {}), 'en');
     const shown = Object.fromEntries([...root.querySelectorAll('[role="tab"]')].map((tab) => [tab.getAttribute('data-tab'), tab.querySelector('.tab-count')?.textContent ?? null]));
     assert.deepEqual(shown, Object.fromEntries(TAB_IDS.map((id) => [id, id === 'vulnerabilities' ? null : String(counts[id])])));
     const panel = root.querySelector('[data-role="document-panel"]')?.textContent;
@@ -50,6 +48,6 @@ describe('a page that opens its parts in workers', () => {
   it('refuses a damaged part that a worker reads', async () => {
     const damaged = html.replace(/(class="jsonld-part"[^>]*>)H4sI/, '$1H4sX');
     assert.notEqual(damaged, html);
-    await assert.rejects(openDocument(partsOf(damaged), pool, false, () => {}), (error) => error instanceof PartsError && /not valid gzip\+base64|damaged/.test(error.message));
+    await assert.rejects(openDocument(partsOf(damaged), pool, null, () => {}), (error) => error instanceof PartsError && /not valid gzip\+base64|damaged/.test(error.message));
   });
 });

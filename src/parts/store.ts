@@ -28,8 +28,6 @@ export interface StoreOptions<Task, Result> {
   pool: PartPool;
   task: Task;
   asElement(value: JsonObject): JsonObject;
-  // With elements, the store also parses each part on the main thread and hands over its elements.
-  elements: boolean;
   // The store calls reader once with the element count of the document, and its answer once for each part.
   reader(count: number): (part: number, read: PartRead<Result>) => void;
 }
@@ -37,14 +35,13 @@ export interface StoreOptions<Task, Result> {
 export interface PartRead<Result> {
   keys: Uint32Array;
   result: Result;
-  elements?: JsonObject[];
 }
 
 // Parsed JSON takes about 3 bytes of JS heap for each character of its text.
 export const HEAP_PER_JSON_CHARACTER = 3;
 const CACHE_CHARACTERS = 256_000_000 / HEAP_PER_JSON_CHARACTER;
 
-const parsedElements = (text: string, count: number, asElement: (value: JsonObject) => JsonObject): ParsedPart & { elements: JsonObject[] } => {
+const parsedElements = (text: string, count: number, asElement: (value: JsonObject) => JsonObject): ParsedPart => {
   const part = checkedPart(text, count);
   return { keys: part.keys, elements: part.elements.map(asElement) };
 };
@@ -61,13 +58,11 @@ export async function openStore<Task, Result>(options: StoreOptions<Task, Result
 
   async function read(part: number, data: string): Promise<void> {
     const info = parts[part] as PartInfo;
-    let elements: JsonObject[] | undefined;
-    const onText = options.elements ? (text: string) => void (elements = parsedElements(text, info.count, asElement).elements) : undefined;
-    const reply = await pool.run<Task, Result>(data, info.count, task, { onText, signal: failed.signal });
+    const reply = await pool.run<Task, Result>(data, info.count, task, failed.signal);
     placeKeys(reply.keys, taken, root.count);
     filled += reply.keys.length;
     info.bytes = reply.bytes ?? info.bytes;
-    onPart(part, { keys: reply.keys, result: reply.result, ...(elements ? { elements } : {}) });
+    onPart(part, { keys: reply.keys, result: reply.result });
   }
 
   try {

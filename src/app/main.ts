@@ -1,16 +1,15 @@
-import { DocumentError, type StoredDocument } from '../model/document.ts';
+import { DocumentError } from '../model/document.ts';
 import { HEAP_PER_JSON_CHARACTER, partPool, PartsError, takePartsFromDocument, type PartsInDocument } from '../parts/index.ts';
 import workerSource from 'virtual:part-worker';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
-import type { Lang } from '../html/page.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
 import { mountLarge } from './large.ts';
-import { openDocument, poolSize } from './open.ts';
+import { openDocument, poolSize, readLegacy } from './open.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
@@ -33,22 +32,6 @@ function fitsHeap(jsonCharacters: number): boolean {
   return heapLimit === undefined || jsonCharacters * HEAP_PER_JSON_CHARACTER <= heapLimit;
 }
 
-async function documents(app: HTMLElement, lang: Lang): Promise<[StoredDocument, { name: string; doc: StoredDocument } | null]> {
-  const main = takeParts('main');
-  const base = takeParts('base');
-  const whole = fitsHeap(main.jsonCharacters + base.jsonCharacters);
-  const status = app.querySelector('[role="status"]');
-  const total = main.partCount + base.partCount;
-  const pool = partPool(workerSource, poolSize(total, navigator.hardwareConcurrency || 1));
-  let done = 0;
-  const onPart = (): void => {
-    done += 1;
-    if (status) status.textContent = text(lang, 'readingPart', { done, total });
-  };
-  const read = (found: PartsInDocument): Promise<StoredDocument> => openDocument(found, pool, whole, onPart);
-  return [await read(main), base.root === null ? null : { name: base.root.attributes['data-name'] ?? '', doc: await read(base) }];
-}
-
 async function start(root: HTMLElement): Promise<void> {
   const lang = initialLang(document);
   if (typeof DecompressionStream === 'undefined' || typeof CompressionStream === 'undefined') {
@@ -56,13 +39,26 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   try {
-    const [stored, base] = await documents(root, lang);
-    const data = stored.legacy;
-    const diff = base === null ? undefined : base.doc.legacy && { name: base.name, doc: base.doc.legacy };
-    if (data === null || diff === null) {
-      await mountLarge(root, stored, lang);
+    const main = takeParts('main');
+    const base = takeParts('base');
+    const total = main.partCount + base.partCount;
+    const pool = partPool(workerSource, poolSize(total, navigator.hardwareConcurrency || 1));
+    const status = root.querySelector('[role="status"]');
+    let done = 0;
+    const onPart = (): void => {
+      done += 1;
+      if (status) status.textContent = text(lang, 'readingPart', { done, total });
+    };
+    if (!fitsHeap(main.jsonCharacters + base.jsonCharacters)) {
+      await mountLarge(root, await openDocument(main, pool, null, onPart), lang);
       return;
     }
+    // The workers read the parts again after the first view, so they need the parts kept.
+    const kept = (found: PartsInDocument): PartsInDocument => ({ ...found, parts: [...found.parts] });
+    const [mainParts, baseParts] = [kept(main), kept(base)];
+    const data = await readLegacy(mainParts, onPart);
+    const diff = base.root === null ? undefined : { name: base.root.attributes['data-name'] ?? '', doc: await readLegacy(baseParts, onPart) };
+    const schedule = { soon: (task: () => void) => setTimeout(task, 0), afterPaint: (task: () => void) => requestAnimationFrame(() => setTimeout(task, 0)) };
     mount({
       root,
       document: data,
@@ -72,8 +68,12 @@ async function start(root: HTMLElement): Promise<void> {
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(diff ? { diff } : {}),
       lang,
-      schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
+      schedule,
       attachGraph: attachSigma,
+    });
+    // The facts wait for the first view, so that the workers do not slow the opening of a small document.
+    schedule.afterPaint(() => {
+      void Promise.all([openDocument(mainParts, pool, data, () => {}), diff && openDocument(baseParts, pool, diff.doc, () => {})]);
     });
   } catch (error) {
     const detail = error instanceof DocumentError || error instanceof PartsError || error instanceof ConfigError ? `: ${error.message}` : '';
