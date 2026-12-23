@@ -2,6 +2,8 @@
 
 This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made the decisions in it on 2026-12-12. On 2026-12-13 the customization of the tables became 0.6.0, and each later release before 1.0.0 took the next number. On 2026-12-15 the owner made 0.10.0 a round that measures and compares ways to load large documents, so optimization, fuzzing, and the audit moved to 0.11.0. On 2026-12-17 the owner decided to release 0.11.0 with the work that was done by then. That work is not the whole plan of 0.11.0.
 
+On 2026-12-23 the owner decided to release 0.12.0 once the tables show their rows in pages. 0.12.0 had no plan of its own before that decision.
+
 A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
 
 | Release | Content |
@@ -11,10 +13,13 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.8.0](#080-validation-jump-and-accessibility) | Complete. The jump from a validation issue to its element, accessibility, and the path from a package to its vulnerabilities. |
 | [0.9.0](#090-diff-view-and-large-sboms) | Complete except one exit criterion of the diff view, which is [open question 42](#open-questions). The SBOM diff view, the license texts, the default columns, and support for large SBOMs. |
 | [0.10.0](#0100-exploration-of-large-documents) | Complete. The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, validation after the table is shown, and copy and paste. |
-| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of every input, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
+| [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
+| [0.12.0](#0120-the-page-in-parts-and-the-fixes-of-the-bug-hunt) | The page in parts, the tables in pages, the conversion that always streams, and the fixes of the bug hunt. The later units of the page in parts are not in it. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
+
+0.12.0 has no parts. Its section says what it delivers and what remains.
 
 Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
@@ -486,7 +491,7 @@ Optimization and the fuzz-and-fix period come first, in either order. The compat
 
 **Status.** Released on 2026-12-17 with a part of the plan. The owner decided to release the work that was done by then. No part meets all of its exit criteria, and [open question 46](#open-questions) asks where the unfinished parts go. [CHANGELOG.md](../CHANGELOG.md) lists what 0.11.0 contains.
 
-0.11.0 also ships work that the plan did not name. Every conversion streams its input, and `rehash` and the older document of `--diff` read an input of up to 536,870,888 bytes. The browser Back and Forward buttons move between screens. In Edit, you can add and delete rows and move a node of the graph. A handle extends a selected block of cells, and the row menu copies the block. The diff view writes changes as patch lines.
+0.11.0 also ships work that the plan did not name. An input of 256 MiB or more converts as a stream, and `rehash`, `--diff`, and `--serve` read an input of up to 536,870,888 bytes. The browser Back and Forward buttons move between screens. In Edit, you can add and delete rows and move a node of the graph. A handle extends a selected block of cells, and the row menu copies the block. The diff view writes changes as patch lines.
 
 The strict root and the new order of the `--vex` warnings are breaking changes, and the changelog names both. The tests have a light and a heavy tier, and `npm run test:changed` selects tests through `test/manifest.json`.
 
@@ -575,6 +580,33 @@ Exit criteria:
 Risks:
 
 - The audit is the last point at which a mistake in the command line can be corrected without a major release. The diff input of 0.9.0 is the newest option and has had the least use.
+
+## 0.12.0: the page in parts and the fixes of the bug hunt
+
+**Status.** Released on 2026-12-24. The owner decided on 2026-12-23 to release 0.12.0 once the tables show their rows in pages. 0.12.0 contains none of the unfinished parts of 0.11.0, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../CHANGELOG.md) lists what 0.12.0 contains.
+
+**Goal of the page in parts.** The owner set this goal on 2026-12-23. A page opens an SPDX 3 document of at least 1.5 GB of gzip in Chromium. Slow is acceptable, and there is no size cap. A small document never gets slower. The code has one path for every size of document, unless a strong reason needs two.
+
+0.12.0 delivers these parts of that goal:
+
+- Every page holds its documents in parts, as [the parts format](parts-format.md) describes, and every conversion streams its input.
+- The page reads a document within the heap guard as before, with every view. It reads a larger document in background threads and shows its tables and the Document tab. [Convert a large input](cli.md#convert-a-large-input) gives the limits and the measurements.
+- Every table shows 1,000 rows a page.
+- 13 of the 14 defects of the bug hunt of 2026-12-21 have fixes. The owner accepted the last one, an edited text that gets LF line breaks, as it is.
+- The page runs the code of the graph only when it first draws the graph. [Size limits](size-limits.md) derives the limits of the page bundles, and over a limit means cutting code.
+
+These later units of the page in parts remain. The owner has given them no release and no date. Each one makes a feature work on a document past the heap guard:
+
+- The details panel, the detail graph, the parents and children of an element, and the license texts.
+- Search, sort, filter, the values of a column filter, and the suggestions of the cell editor.
+- The graph.
+- Validation.
+- The VEX tab and the VEX badges.
+- Edit and save.
+- The comparison of `--diff`.
+- Last, the removal of the heap guard and of the second way of reading a document.
+
+1.0.0 is a separate, later release.
 
 ## 1.0.0: the compatibility declaration
 
@@ -671,4 +703,4 @@ Release automation:
 
 This question came after the release of 0.11.0.
 
-46. 0.11.0 was released on 2026-12-17 with a part of its plan. The fuzz-and-fix period and the compatibility audit did not run. The optimizations do not record each number before and after with its command, and the split of the graph preparation that question 44 decided was not done. Do these parts go into 0.11.x releases or into a 0.12.0? Step 1 of 1.0.0 asks that every exit criterion of every release passes on `main`, so the answer decides which release holds these exit criteria.
+46. 0.11.0 was released on 2026-12-17 with a part of its plan. The fuzz-and-fix period and the compatibility audit did not run. The optimizations do not record each number before and after with its command, and the split of the graph preparation that question 44 decided was not done. Do these parts go into 0.11.x releases or into a 0.12.0? 0.12.0 holds none of them. Step 1 of 1.0.0 asks that every exit criterion of every release passes on `main`, so the answer decides which release holds these exit criteria.
