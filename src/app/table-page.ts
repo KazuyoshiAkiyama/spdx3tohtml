@@ -18,7 +18,6 @@ import { action, el } from './dom.ts';
 import { tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
 import { tableStatus, type MarkedChange, type ScopeName } from './table-status.ts';
 
-export { scopeChip, type ScopeName } from './table-status.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',

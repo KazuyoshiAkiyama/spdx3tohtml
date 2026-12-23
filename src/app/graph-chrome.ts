@@ -10,7 +10,7 @@ import { icon } from './icons.ts';
 import { button, clear, el, selectedOption } from './dom.ts';
 import { NO_NODE_ACTIONS, jumpControl, nodeControls, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { shapeIcon } from './shapes.ts';
-import { scopeChip, type ScopeName } from './table-page.ts';
+import { scopeChip, type ScopeName } from './table-status.ts';
 
 interface ChooserModel {
   title: string;
