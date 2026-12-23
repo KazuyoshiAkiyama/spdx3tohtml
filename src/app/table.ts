@@ -439,8 +439,11 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     lit = keys;
   }
 
+  // Tabulator logs an error for a key it does not hold, such as a key of the page before a turn.
+  const shownRow = (key: unknown): TabulatorRow | false => typeof key === 'string' && byKey.has(key) && table.getRow(key);
+
   function flag(key: string, on: boolean): void {
-    const row = table.getRow(key);
+    const row = shownRow(key);
     if (!row) return;
     if (on) row.getElement().setAttribute('aria-selected', 'true');
     else row.getElement().removeAttribute('aria-selected');
@@ -520,8 +523,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     return () => {
       holder.scrollTop = scrollTop;
       holder.scrollLeft = scrollLeft;
-      const row = key === undefined ? false : table.getRow(key);
-      const cellRow = table.getRow(cellKey);
+      const row = shownRow(key);
+      const cellRow = shownRow(cellKey);
       const cell = cellRow && cellRow.getCell(field);
       if (cell) table.getRanges()[0]?.setBounds(cell, cell);
       holder.focus({ preventScroll: true });
