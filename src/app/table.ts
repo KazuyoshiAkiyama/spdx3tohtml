@@ -203,26 +203,25 @@ function columnOf(target: EventTarget | null): string | undefined {
   return field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : undefined;
 }
 
-// A row that takes the focus from an arrow key or a reveal selects as a walk, not as a press.
-interface Walk {
-  walking: boolean;
+interface FocusCause {
+  how: SelectHow;
 }
 
-function walkTo(walk: Walk, row: HTMLElement): void {
-  walk.walking = true;
+function walkTo(cause: FocusCause, row: HTMLElement): void {
+  cause.how = 'walk';
   try {
     row.focus();
   } finally {
-    walk.walking = false;
+    cause.how = 'press';
   }
 }
 
-function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>, walk: Walk, pastRendered: (step: 1 | -1) => void): void {
+function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>, cause: FocusCause, pastRendered: (step: 1 | -1) => void): void {
   let pressed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const choose = (): void => {
     const row = current();
-    if (row) handlers.select(row, walk.walking ? 'walk' : 'press');
+    if (row) handlers.select(row, cause.how);
   };
   const openMenu = (at: GridPoint, column?: string): void => {
     const row = current();
@@ -252,7 +251,7 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
       // Tabulator's range keys would also move the active cell, and its scroll to that cell draws the rows anew, which drops the focus.
       event.stopPropagation();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
-      if (next instanceof HTMLElement) walkTo(walk, next);
+      if (next instanceof HTMLElement) walkTo(cause, next);
       else pastRendered(event.key === 'ArrowDown' ? 1 : -1);
       return;
     }
@@ -313,7 +312,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let menuHead: HTMLElement | null = null;
   let lit: string[] = [];
   const wired = new WeakSet<HTMLElement>();
-  const walk: Walk = { walking: false };
+  const cause: FocusCause = { how: 'press' };
   let tabRow: HTMLElement | null = null;
   const shownColumns = new Set(columns.filter((column) => !column.collapsed).map((column) => column.id));
   const handle = owner.createElement('span');
@@ -354,7 +353,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (wired.has(element)) return;
       wired.add(element);
       element.dataset['key'] = String(row.getData().key);
-      wireRow(element, () => rowOf(row), handlers, walk, (step) => {
+      wireRow(element, () => rowOf(row), handlers, cause, (step) => {
         const next = neighbourOf(row, step);
         if (next) void focusRow(String(next.getData().key));
         else handlers.walkPast(step);
@@ -558,12 +557,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   async function focusRow(key: string): Promise<void> {
     const rendered = [...host.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((row) => row.dataset['key'] === key);
     if (rendered) {
-      walkTo(walk, rendered);
+      walkTo(cause, rendered);
       return;
     }
     await table.scrollToRow(key, 'center', false);
     const row = table.getRow(key);
-    if (row) walkTo(walk, row.getElement());
+    if (row) walkTo(cause, row.getElement());
   }
 
   host.addEventListener('keydown', (event) => {
@@ -665,7 +664,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (cell) {
         table.getRanges()[0]?.setBounds(cell, cell);
         host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
-      } else if (row) walkTo(walk, row.getElement());
+      } else if (row) walkTo(cause, row.getElement());
     }).catch(() => undefined);
   }
 
@@ -820,7 +819,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
 
 export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, columns, scrollLeft }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
-  const walk: Walk = { walking: false };
+  const cause: FocusCause = { how: 'press' };
   const strips = new Map<string, HTMLButtonElement>();
   const table = owner.createElement('table');
   table.dataset['pinned'] = String(pinned);
@@ -885,7 +884,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
       }
       element.tabIndex = 0;
-      wireRow(element, () => row, handlers, walk, (step) => handlers.walkPast(step));
+      wireRow(element, () => row, handlers, cause, (step) => handlers.walkPast(step));
       body.append(element);
       return { row, element };
     });
@@ -906,7 +905,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     },
     reveal(key, focus = false) {
       const found = drawn.find((entry) => entry.row.key === key)?.element;
-      if (focus && found) walkTo(walk, found);
+      if (focus && found) walkTo(cause, found);
       if (found && typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'center' });
     },
     redraw() {},

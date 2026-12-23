@@ -696,7 +696,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     });
   }
 
-  // The document tab shows no rows, so it reads none.
   const readPage = (next: TablePageModel): PageRows => (next.tab === 'document' ? [] : pager.rows(next.rows));
 
   function draw(next: TablePageModel): void {
