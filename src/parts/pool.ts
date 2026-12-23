@@ -2,11 +2,11 @@ import { PartsError } from './format.ts';
 import type { PartReply, PartRequest } from './worker.ts';
 
 export class WorkerError extends Error {
-  readonly started: boolean;
-  constructor(message: string, started: boolean) {
+  readonly answered: boolean;
+  constructor(message: string, answered: boolean) {
     super(message);
     this.name = 'WorkerError';
-    this.started = started;
+    this.answered = answered;
   }
 }
 

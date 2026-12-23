@@ -79,10 +79,10 @@ describe('the pool of the part workers', () => {
         setTimeout(() => this.onmessageerror?.());
       }
     }
-    for (const [Stand, message, started] of [[Unstartable, 'Refused to create a worker', false], [Failing, 'Script error', false], [Unreadable, 'A worker sent a reply that the page cannot read', true]] as const) {
+    for (const [Stand, message, answered] of [[Unstartable, 'Refused to create a worker', false], [Failing, 'Script error', false], [Unreadable, 'A worker sent a reply that the page cannot read', true]] as const) {
       Object.assign(globalThis, { Worker: Stand });
       const broken = partPool(workerSource, 1);
-      await assert.rejects(broken.run(partOf(page), 1, { kind: 'digest' }), (error) => error instanceof WorkerError && error.message === message && error.started === started, Stand.name);
+      await assert.rejects(broken.run(partOf(page), 1, { kind: 'digest' }), (error) => error instanceof WorkerError && error.message === message && error.answered === answered, Stand.name);
       broken.close();
     }
     Object.assign(globalThis, { Worker: InProcessBlobWorker });
