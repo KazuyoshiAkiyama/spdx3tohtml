@@ -39,7 +39,7 @@ export function hashId(id: string, into: Uint32Array, at: number): void {
   into[at + 1] = h2 >>> 0;
 }
 
-// Names past the size of their array share code 0, the empty name. The catalogue knows far fewer types, so such a type counts as Other either way.
+// Names past limit share code 0, the empty name, which the Document panel counts as Other.
 export function coder(names: string[], limit: number): (name: string) => number {
   const known = new Map(names.map((name, code) => [name, code]));
   return (name) => {

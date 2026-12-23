@@ -151,7 +151,7 @@ function rehydrate(value: Json): Json {
   return value;
 }
 
-// Every page reads its documents into a store of parts and the facts. A document within the heap guard also has legacy, the whole array, until U11.
+// legacy is the whole document, null for a document past the heap guard.
 export interface StoredDocument {
   root: JsonObject;
   store: PartStore;
@@ -189,7 +189,7 @@ export function elementAt(doc: StoredDocument, position: number): JsonObject {
 
 const RESOLVED_ROUNDS = 32;
 
-// render reads elements with elementAt. Each part it misses is held, and render runs again. A render that needs more parts is a scan.
+// render reads elements with elementAt. Each part it misses is held, and render runs again, up to RESOLVED_ROUNDS parts.
 export async function resolved<T>(doc: StoredDocument, render: () => T): Promise<{ value: T; hold: Hold }> {
   const holds: Hold[] = [];
   const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };

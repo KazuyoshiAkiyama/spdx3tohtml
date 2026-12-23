@@ -4,7 +4,7 @@ import type { PartDigest } from '../model/digest.ts';
 import { factsBuilder } from '../model/facts.ts';
 import type { DigestTask } from './worker-entry.ts';
 
-// Workers read every part. With legacy, the main thread also parses each part into the whole array of today's model.
+// Workers read every part. With legacy, the main thread also parses each part into the whole @graph.
 export async function openDocument(found: PartsInDocument, pool: PartPool, legacy: boolean, onPart: () => void): Promise<StoredDocument> {
   let facts = factsBuilder(0, 0);
   let placed: JsonObject[] = [];

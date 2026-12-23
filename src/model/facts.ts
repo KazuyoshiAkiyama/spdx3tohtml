@@ -8,7 +8,7 @@ export interface Links {
   key: Uint8Array;
 }
 
-// Every array is indexed by the position of the element in the input @graph. A target of -1 is an id that the document does not define.
+// partOf, type and kind are indexed by the position of the element in the input @graph, idHash by twice it. A link target of -1 is an id that the document does not define.
 export interface Facts {
   count: number;
   partOf: Uint32Array;
@@ -148,7 +148,6 @@ function tabRowsOf(tab: Uint8Array): Record<TabId, Uint32Array> {
   return Object.fromEntries(TAB_IDS.map((id, code) => [id, rows[code] ?? new Uint32Array()])) as Record<TabId, Uint32Array>;
 }
 
-// A relationship is one row for each pair of its ends, and at least one row.
 export function relationshipRows(facts: Facts): number {
   let rows = 0;
   for (const position of facts.tabRows.relationships) {

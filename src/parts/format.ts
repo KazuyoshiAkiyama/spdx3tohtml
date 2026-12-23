@@ -82,7 +82,7 @@ export const notEncoded = (): never => {
   throw new PartsError(`A part is not valid ${ENCODING}`);
 };
 
-// Keys rise within a part, so a slot is a binary search over them.
+// Every gap after the first is at least 1, so keys rise and elementAt can binary-search them.
 export function checkedPart(text: string, count: number): CheckedPart {
   const [gaps, ...elements] = parsedBody(text);
   if (!Array.isArray(gaps) || gaps.length !== elements.length || elements.length !== count) throw new PartsError(DAMAGED);

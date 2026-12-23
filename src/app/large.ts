@@ -32,7 +32,6 @@ function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]> {
   });
 }
 
-// Until each feature reads the store (U3 to U11), a document past the heap guard shows its tab counts and the Document panel, and every other view says that it is not available yet.
 export async function mountLarge(root: HTMLElement, doc: StoredDocument, lang: Lang): Promise<void> {
   const owner = root.ownerDocument;
   const number = new Intl.NumberFormat(lang);
