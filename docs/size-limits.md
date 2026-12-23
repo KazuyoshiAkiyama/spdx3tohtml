@@ -35,7 +35,9 @@ So the reference machine is defined in a *reference state*: the state in which t
 
 The page runs the app script and its style on the main thread before the first paint. Chromium compiles an inline script on the main thread (S4) and keeps no code cache for it (S3), so each load pays the whole cost. A task longer than 50 ms is a long task (S9). The check keeps the app script, the style and the text of the graph code within one long task on the reference machine.
 
-The graph code is sigma, graphology, dagre and the modules that draw the graph. It is not in the app script. The page carries it as `dist/graph.js` in a `<script type="text/plain" id="graph-script">` element, which the parser reads as text and does not run. The page runs that text in a new script element when the graph is first drawn: on the first opening of the Graph page, on a jump from the table to the graph, or at load on a page written with `--view graph`. At load the graph code costs only the parser time of its text, k(graph).
+The graph code is sigma, graphology, dagre and the modules that draw the graph. It is not in the app script. The page carries it as `dist/graph.js` in a `<script type="text/plain" id="graph-script">` element, which the parser reads as text and does not run. The page runs that text in a new script element when the graph is first drawn: on the first opening of the Graph page, on a jump from the table to the graph, or at load on a page written with `--view graph` or opened with `#page=graph`.
+
+At load the parser reads the text of the graph code, which costs k(graph). On a page that opens on the graph, the page also compiles and runs the graph code during load, but in a later task than the app script, because `start()` in `src/app/main.ts` waits for the parts first. That task falls outside the task that the check bounds.
 
 ### Measured inputs
 
@@ -55,7 +57,7 @@ Before the cut, measured at commit fb3ee5d, the ASCII build: `app.js` 1,810,217 
 
 Each run is `node scripts/size-cost.mjs app 21`, so n = 21 per run. The app script ran with no page error and drew the table rows in each run. No run had its probe inside the reference range, so no run measures the reference state directly. The style was measured once: 1.9 ms (1.7 to 2.3), probe 36.1 ms, a ratio of 0.0526, n = 21.
 
-After the cut, with the graph code in `graph.js`: `app.js` 1,309,726 bytes, `graph.js` 564,760 bytes, `app.css` unchanged. Measured on 2026-12-23 between 14:22 and 14:23 UTC, load average 2.8 to 3.2.
+After the cut, with the graph code in `graph.js`, measured at commit b883ebc: `app.js` 1,309,726 bytes, `graph.js` 564,760 bytes, `app.css` unchanged. Measured on 2026-12-23 between 14:22 and 14:23 UTC, load average 2.8 to 3.2.
 
 | Run | app script, median (q1 to q3) | probe, median (q1 to q3) | ratio |
 |---|---|---|---|
@@ -67,7 +69,7 @@ After the cut, with the graph code in `graph.js`: `app.js` 1,309,726 bytes, `gra
 | 6 | 40.6 ms (37.0 to 42.5) | 30.0 ms (28.0 to 32.5) | 1.353 |
 | 7 | 38.5 ms (37.3 to 39.8) | 29.4 ms (27.6 to 31.9) | 1.310 |
 
-The probe of these runs is near the reference state, 28.5 to 32.0 ms. The text of `graph.js` (`node scripts/size-cost.mjs graph 21`) took 2.6 ms (2.5 to 2.7), probe 29.1 ms, a ratio of 0.0893, n = 21. The style took 1.4 ms with a probe of 30.1 ms in the same session, a ratio of 0.0465. The check keeps the style ratio of fb3ee5d, 0.0526, because the style did not change and the larger figure is the stricter one.
+The probe of these runs is near the reference state, 28.5 to 32.0 ms. The text of `graph.js` (`node scripts/size-cost.mjs graph 21`) took 2.6 ms (2.5 to 2.7), probe 29.1 ms, a ratio of 0.0893, n = 21. The style took 1.4 ms with a probe of 30.1 ms in the same session, a ratio of 0.0465. The style did not change between the two sessions, so the check keeps the larger ratio, 0.0526 of fb3ee5d, by step 4 of [Measure the costs again](#measure-the-costs-again).
 
 Check of the ratio: the U3 page of the proposal took 62.6 ms with a probe of 31.0 ms there, a ratio of 2.019. Right after run 1 it took 75.1 ms (73.5 to 80.3, n = 21) which is 2.075 times the probe of run 1, 36.2 ms. The two states agree within 2.8%.
 
@@ -94,7 +96,7 @@ k(graph) = 2.768 ms / 564,760 B              = 4.902 ns/B
 t(css)   = 1.631 ms                          (as before)
 
 check  : 31.148 × S(app.js) + 26.559 × S(app.css) + 4.902 × S(graph.js) ≤ 50,000,000 ns
-today  : 40.80 + 1.63 + 2.77                 = 45.19 ms     4.81 ms under (3.65 to 5.15 ms over the range of the ratio)
+today  : 40.80 + 1.63 + 2.77                 = 45.19 ms     4.81 ms under (3.66 to 5.15 ms under across the range of the ratio)
 app.js limit at today's app.css and graph.js = (50,000,000 − 1,630,600 − 2,768,300) / 31.148 = 1,463,990 B, 154,264 B above today
 ```
 
@@ -107,7 +109,7 @@ The proposal measured 62.6 ms for the two-byte build of 5d7989e and 54.8 ms for 
 | Long task | 50 ms per task | S9 | cited | yes | the only cited figure that binds near the size of `app.js` |
 | Cost of the app script | k(js) | `size-cost.mjs app` | measured | yes, as the conversion | |
 | Cost of the style | k(css) | `size-cost.mjs style` | measured | yes, as the conversion | |
-| One-byte or two-byte source text | one character above U+00FF makes the whole script two-byte | `appascii` and `inline-pad2` of the proposal | measured | as the ASCII check | at 5d7989e the escaped script took 54.8 ms against 62.6 ms, for 13,948 more bytes. The step depends on the content, not the size, so it is a check and not a limit |
+| One-byte or two-byte source text | one character above U+00FF makes the whole script two-byte | `size-cost.mjs inline-pad2`, and the script of 5d7989e that the proposal escaped by hand | measured | as the ASCII check | at 5d7989e the escaped script took 54.8 ms against 62.6 ms, for 13,948 more bytes. The step depends on the content, not the size, so it is a check and not a limit |
 | V8 string length | 536,870,888 UTF-16 units | S1 | cited | no | 410 times the length of `app.js` |
 | Firefox and WebKit string length | 1,073,741,822 and 2,147,483,647 | S13 | cited | no | above V8 |
 | V8 large object, V8 page | 131,072 and 262,144 bytes | S2 | cited | no | no step was measured. `inline-pad1` at 131,008, 131,072 and 131,136 bytes took 0.8, 0.7 and 0.8 ms; at 262,080, 262,144 and 262,208 bytes, 1.4, 1.5 and 1.6 ms, with an interquartile range of 0.1 ms |
@@ -180,7 +182,7 @@ Measure again only when the build changes how Chromium holds the script, for exa
    node scripts/size-cost.mjs graph 21
    ```
 
-4. Divide the `median` of each line by its `probe` median. Run `app` at least 7 times and take the median ratio.
+4. Divide the `median` of each line by its `probe` median. Run `app` at least 7 times and take the median ratio. Run `style` and `graph` once each and take the ratio of that run. If a bundle has not changed since its last measurement, keep the larger of the old and the new ratio, because the larger ratio gives the stricter limit.
 5. Write each ratio, the size of the bundle that it was measured on, and the commit of that build into `COST` of `test/size-budget.test.ts`. The test multiplies each ratio by `REFERENCE_PROBE_NS`, 31.0 ms, the probe in the reference state. Write the new figures into this page.
 
 The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code`, `worker` and `split`, and `app4x`, `lcp` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
