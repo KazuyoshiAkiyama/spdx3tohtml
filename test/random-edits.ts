@@ -74,7 +74,7 @@ function some<T>(random: Random, items: readonly T[], most: number): T[] {
   return [...chosen];
 }
 
-// The same as rootCandidates in src/app/mount.ts, which is not exported.
+// The same as rootCandidates in src/app/delete-dialog.ts, which gives each candidate with its label.
 function rootCandidates(doc: SpdxDocument, collection: JsonObject): string[] {
   const found = documentIndex(doc);
   return [...new Set(refIds(collection['element']))].filter((id) => {

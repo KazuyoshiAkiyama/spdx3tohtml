@@ -36,7 +36,7 @@ import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
 import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
+import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { PROTECTED, renderInspector } from './inspector.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, rootCandidates, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
@@ -2133,31 +2133,4 @@ function isTextTarget(target: EventTarget | null): boolean {
   if (!target || !('tagName' in target) || typeof target.tagName !== 'string') return false;
   if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true;
   return 'isContentEditable' in target && target.isContentEditable === true;
-}
-
-function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {
-  const types = new Set<string>();
-  for (const obj of graphOf(doc)) {
-    const type = obj['type'];
-    if (typeof type === 'string') types.add(type);
-    if (Array.isArray(type)) {
-      for (const item of type) {
-        if (typeof item === 'string') types.add(item);
-      }
-    }
-  }
-  clear(select);
-  const owner = select.ownerDocument;
-  const all = el(owner, 'option', { text: text(lang, 'allTypes') });
-  all.value = '';
-  select.append(all);
-  const chosen = types.has(current) || current === '' ? current : '';
-  for (const type of [...types].sort((a, b) => a.localeCompare(b))) {
-    const option = el(owner, 'option', { text: type });
-    option.value = type;
-    option.selected = type === chosen;
-    select.append(option);
-  }
-  all.selected = chosen === '';
-  return chosen;
 }

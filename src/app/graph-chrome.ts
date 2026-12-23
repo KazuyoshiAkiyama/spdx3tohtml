@@ -333,3 +333,30 @@ function popupActions(
   actions.append(close);
   return actions;
 }
+
+export function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {
+  const types = new Set<string>();
+  for (const obj of graphOf(doc)) {
+    const type = obj['type'];
+    if (typeof type === 'string') types.add(type);
+    if (Array.isArray(type)) {
+      for (const item of type) {
+        if (typeof item === 'string') types.add(item);
+      }
+    }
+  }
+  clear(select);
+  const owner = select.ownerDocument;
+  const all = el(owner, 'option', { text: text(lang, 'allTypes') });
+  all.value = '';
+  select.append(all);
+  const chosen = types.has(current) || current === '' ? current : '';
+  for (const type of [...types].sort((a, b) => a.localeCompare(b))) {
+    const option = el(owner, 'option', { text: type });
+    option.value = type;
+    option.selected = type === chosen;
+    select.append(option);
+  }
+  all.selected = chosen === '';
+  return chosen;
+}
