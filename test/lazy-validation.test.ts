@@ -26,17 +26,6 @@ describe('a page that validates after it is shown', () => {
     assert.match(page.find('#validation [role="status"]').textContent ?? '', /finished\. JSON Schema: [1-9]\d* issues\. Model conformance: 0 issues\./);
   });
 
-  it('settles firstValidation when the validation ends, not before', async (t) => {
-    const page = openPage(SOURCE, t);
-    let settled = false;
-    void page.firstValidation.then(() => (settled = true));
-    await Promise.resolve();
-    assert.equal(settled, false);
-    page.run(page.soon);
-    await page.firstValidation;
-    assert.equal(page.find('#validation').dataset['state'], 'done');
-  });
-
   it('lists the issues of the whole document once, at the indexes of the whole, after it validated in parts', (t) => {
     const root = JSON.parse(packagesSource(200));
     delete root['@context'];

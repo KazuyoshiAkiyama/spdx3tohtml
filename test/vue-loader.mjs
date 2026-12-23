@@ -1,15 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { compileScript, parse } from '@vue/compiler-sfc';
 
 const PART_WORKER = 'virtual:part-worker';
+const PART_WORKER_BUNDLE = new URL('../dist/part-worker.js', import.meta.url);
 
-// Tests read the worker bundle from dist, so the build must run first.
+function partWorkerSource() {
+  if (!existsSync(PART_WORKER_BUNDLE)) throw new Error('dist/part-worker.js is missing: run vite build first');
+  return readFileSync(PART_WORKER_BUNDLE, 'utf8');
+}
+
 export const resolve = (specifier, context, nextResolve) => (specifier === PART_WORKER ? { url: PART_WORKER, shortCircuit: true } : nextResolve(specifier, context));
 
 export async function load(url, context, nextLoad) {
-  if (url === PART_WORKER) return { format: 'module', source: `export default ${JSON.stringify(readFileSync(new URL('../dist/part-worker.js', import.meta.url), 'utf8'))};`, shortCircuit: true };
+  if (url === PART_WORKER) return { format: 'module', source: `export default ${JSON.stringify(partWorkerSource())};`, shortCircuit: true };
   if (url.startsWith('file:') && url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
   if (!url.startsWith('file:') || !url.split('?')[0].endsWith('.vue')) return nextLoad(url, context);
   const filename = fileURLToPath(url);

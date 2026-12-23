@@ -37,11 +37,11 @@ function noticesPlugin(): Plugin {
 
 const PART_WORKER = 'virtual:part-worker';
 
-// The worker runs its own small bundle, inlined in app.js as a string, so that Save HTML copies it. dist/part-worker.js is a copy for the size budget and the tests.
-function partWorkerPlugin(): Plugin {
+// Save HTML copies app.js, so the worker's bundle goes inside it. dist/part-worker.js is a copy for the size budget and the tests.
+function inlinePartWorkerPlugin(): Plugin {
   let code = '';
   return {
-    name: 'spdx3tohtml-part-worker',
+    name: 'spdx3tohtml-inline-part-worker',
     resolveId: (id) => (id === PART_WORKER ? `\0${PART_WORKER}` : undefined),
     async load(id) {
       if (id !== `\0${PART_WORKER}`) return undefined;
@@ -57,7 +57,7 @@ function partWorkerPlugin(): Plugin {
 }
 
 export default defineConfig(({ command }) => {
-  const plugins = [vue(), noticesPlugin(), partWorkerPlugin()];
+  const plugins = [vue(), noticesPlugin(), inlinePartWorkerPlugin()];
   const define = {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
   };

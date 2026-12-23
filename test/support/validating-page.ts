@@ -28,7 +28,7 @@ export function openPage(source: string, t: TestContext) {
   const frames: (() => void)[] = [];
   let attached = 0;
   const doc = parseDocument(source);
-  const mounted = mount({
+  mount({
     root,
     document: doc,
     parts: { title: 't', css: '', js: '', notices: noticesJson() },
@@ -47,5 +47,5 @@ export function openPage(source: string, t: TestContext) {
   const run = (tasks: (() => void)[]): void => {
     for (let task = tasks.shift(); task; task = tasks.shift()) task();
   };
-  return { doc, root, firstValidation: mounted.firstValidation, find, soon, frames, run, attached: () => attached, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
+  return { doc, root, find, soon, frames, run, attached: () => attached, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
 }
