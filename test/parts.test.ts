@@ -128,4 +128,12 @@ describe('the parts', () => {
     assert.deepEqual(await readParts(found, asObject), { root: '{"@graph":[]}', elements });
     assert.equal(document.querySelectorAll('script.jsonld-part').length, 0);
   });
+
+  it('are damaged when a part script names no whole number of characters of JSON', async () => {
+    const { html } = await written([{ a: 1 }]);
+    for (const json of ['', 'x', '-1', '1.5']) {
+      const { document } = parseHTML(`<!DOCTYPE html><html><body>${html.replace(/data-json="\d+"/, `data-json="${json}"`)}</body></html>`);
+      assert.throws(() => takePartsFromDocument(document, 'd', 'r'), DAMAGED, json);
+    }
+  });
 });

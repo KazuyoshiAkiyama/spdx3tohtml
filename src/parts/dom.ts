@@ -1,5 +1,5 @@
 import { partSelector } from './embed.ts';
-import { rawPart, rawRoot, type FoundParts, type RawPart } from './format.ts';
+import { countOf, rawPart, rawRoot, type FoundParts, type RawPart } from './format.ts';
 
 interface ScriptLike {
   getAttribute(name: string): string | null;
@@ -32,6 +32,6 @@ export function takePartsFromDocument(document: DocumentLike, doc: string, rootI
       }
     })(),
     partCount: scripts.length,
-    jsonCharacters: scripts.reduce((sum, script) => sum + Number(script.getAttribute('data-json') ?? 0), 0),
+    jsonCharacters: scripts.reduce((sum, script) => sum + countOf(script.getAttribute('data-json') ?? undefined), 0),
   };
 }

@@ -11,6 +11,7 @@ export class PartsError extends Error {
 
 export const DAMAGED = 'The parts of the document are incomplete or damaged';
 
+// A copy of src/model/json.ts, so that src/parts imports nothing outside it.
 export type Json = null | boolean | number | string | Json[] | JsonObject;
 
 export interface JsonObject {
@@ -52,7 +53,7 @@ export const rawPart = (named: Readonly<Record<string, string>>, data: string): 
 
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1;
 
-const countOf = (text: string | undefined): number => {
+export const countOf = (text: string | undefined): number => {
   if (text === undefined || !/^\d+$/.test(text) || Number(text) > MAX_ARRAY_LENGTH) throw new PartsError(DAMAGED);
   return Number(text);
 };
