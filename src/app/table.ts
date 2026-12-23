@@ -53,6 +53,8 @@ export interface GridHandlers<R extends GridRow> {
 
 interface GridModel<R extends GridRow> {
   rows: readonly R[];
+  // Every row of the tab, when the page has them in memory, for a copy of Select column.
+  all: readonly R[] | null;
   selected: number | null;
   // The key of the one row to mark, where several rows share an element or a row has none.
   entry: string | null;
@@ -426,11 +428,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const id = field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : '';
       if (shownColumns.has(id)) ids.push(id);
     }
-    const lines: string[][] = [];
-    for (const row of range.getRows()) {
-      const source = rowOf(row);
-      if (source) lines.push(ids.map((id) => handlers.text(source, id)));
-    }
+    const sources = wholeColumn && pending?.all ? pending.all : range.getRows().flatMap((row) => rowOf(row) ?? []);
+    const lines = sources.map((source) => ids.map((id) => handlers.text(source, id)));
     return ids.length === 0 || lines.length === 0 ? null : lines;
   }
 
@@ -665,9 +664,13 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (cell) cell.getElement().append(handle);
     else handle.remove();
   }
+  let wholeColumn = false;
   for (const event of ['rangeAdded', 'rangeChanged']) {
     table.on(event, nameActiveCell);
     table.on(event, placeHandle);
+    table.on(event, () => {
+      wholeColumn = false;
+    });
   }
 
   function cellAt(x: number, y: number): TabulatorCell | undefined {
@@ -741,6 +744,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const [range] = table.getRanges();
       if (!first || !last || !range) return;
       range.setBounds(first, last);
+      wholeColumn = true;
       host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus();
     },
     rangeLinesAround(key, column) {

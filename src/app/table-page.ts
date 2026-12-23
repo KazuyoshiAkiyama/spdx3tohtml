@@ -930,6 +930,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     }
     gridFor(next.tab).update({
       rows: pager.rows(next.rows) ?? [],
+      all: Array.isArray(next.rows) ? next.rows : null,
       selected: next.selected,
       entry: next.entry,
       sort: next.sort,
