@@ -27,12 +27,13 @@ after(() => {
 
 const partsOf = (html: string) => takePartsFromDocument(parseHTML(html).document, 'main', ROOT_ID.main);
 const PART_JSON = (): number => Number(/class="jsonld-part"[^>]*data-json="(\d+)"/.exec(page)?.[1]);
-const stored = (html: string, cacheCharacters: number) => openStore({ found: partsOf(html), pool: partPool(workerSource, 2), task: { kind: 'digest' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
+const stored = (html: string, cacheCharacters: number, pool = partPool(workerSource, 2)) => openStore({ found: partsOf(html), pool, task: { kind: 'digest' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
 
 describe('the store of the parts', () => {
   it('keeps a held part, and lets parts that no hold keeps go, least recently used first', async () => {
-    const { store } = await stored(page, Math.floor(PART_JSON() * 2.5));
-    after(() => store.close());
+    const pool = partPool(workerSource, 2);
+    after(() => pool.close());
+    const { store } = await stored(page, Math.floor(PART_JSON() * 2.5), pool);
     const resident = (): number[] => ELEMENTS.flatMap((_, part) => (store.parsed(part) ? [part] : []));
     const first = await store.hold([0, 1, 2, 3]);
     assert.deepEqual(resident(), [0, 1, 2, 3]);

@@ -19,8 +19,6 @@ export interface Hold {
 export interface PartStore {
   parsed(part: number): ParsedPart | undefined;
   hold(parts: Iterable<number>): Promise<Hold>;
-  // A page keeps its store for its lifetime, so only the tests close one.
-  close(): void;
 }
 
 export interface StoreOptions<Task, Result> {
@@ -123,7 +121,6 @@ function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task
 
   return {
     parsed,
-    close: () => pool.close(),
     async hold(wanted) {
       const held = [...new Set(wanted)];
       for (const part of held) pins.set(part, (pins.get(part) ?? 0) + 1);

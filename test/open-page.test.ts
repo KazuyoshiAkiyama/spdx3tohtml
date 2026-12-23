@@ -78,7 +78,6 @@ function heldPartsOnlyStore(store: PartStore) {
         },
       };
     },
-    close: () => store.close(),
   };
   return { store: holding, asked: () => asked, held: () => [...held.keys()].sort((left, right) => left - right) };
 }
@@ -169,7 +168,6 @@ describe('a page that opens its parts in workers', () => {
         asked += 1;
         return new Promise((_, reject) => setTimeout(() => reject(new Error('lost')), 0));
       },
-      close() {},
     };
     const { root } = freshPage();
     const logged = console.error;
@@ -213,7 +211,7 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = (error: unknown) => void errors.push(error);
     try {
-      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')), close() {} } }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')) } }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     } finally {
       console.error = logged;
     }
