@@ -26,7 +26,6 @@ const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttrib
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
 declare global {
-  // globalThis[GRAPH_SCRIPT.global] below compiles only while this name is GRAPH_SCRIPT.global
   var Spdx3ToHtmlGraph: typeof import('./graph.ts') | undefined;
 }
 

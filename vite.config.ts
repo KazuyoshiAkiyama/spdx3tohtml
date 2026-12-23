@@ -71,7 +71,6 @@ function inlinePartWorkerPlugin(): Plugin {
   };
 }
 
-// The dev server rebuilds the graph script when one of its inputs changes, and reloads the page.
 function graphScriptPlugin(initial: Iife): Plugin {
   let graph = initial;
   return {
@@ -85,7 +84,7 @@ function graphScriptPlugin(initial: Iife): Plugin {
         try {
           graph = buildGraphScript();
         } catch {
-          // esbuild has logged the error; the server keeps the last graph script and runs on
+          // esbuild has already logged the error
           return;
         }
         server.ws.send({ type: 'full-reload' });

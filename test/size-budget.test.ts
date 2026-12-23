@@ -8,7 +8,6 @@ import { repoPath } from './fixture.ts';
 
 const LONG_TASK = { ns: 50_000_000, why: 'cited: the Long Tasks API, a task "whose duration exceeds 50ms"' };
 const REFERENCE_PROBE_NS = 31_000_000; // measured: the probe of scripts/size-cost.mjs in the reference state
-// measuredBytes is the size of the build that measuredAt names, not the current size
 const COST = {
   js: { file: 'app.js', ratio: 1.316, measuredBytes: 1_309_726, measuredAt: 'b883ebc', why: 'measured with the graph code out of app.js: the median ratio of seven runs of 21' },
   css: { file: 'app.css', ratio: 0.0526, measuredBytes: 61_395, measuredAt: 'fb3ee5d', why: 'measured in a run of 21' },
