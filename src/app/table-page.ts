@@ -10,12 +10,15 @@ import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsFree, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
-import { icon, iconButton, type IconName } from './icons.ts';
+import { icon, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
-import { button, el } from './dom.ts';
-import { pageCount, tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
+import { action, el } from './dom.ts';
+import { tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
+import { tableStatus, type MarkedChange, type ScopeName } from './table-status.ts';
+
+export { scopeChip, type ScopeName } from './table-status.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
@@ -132,14 +135,6 @@ export interface TablePageModel {
   diff: { oldName: string; counts: Readonly<Record<MarkedChange, number>> } | null;
 }
 
-const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
-
-type MarkedChange = (typeof MARKED_CHANGES)[number];
-
-const READ_NOTE = { reading: 'readingRows', failed: 'pageFailed' } as const satisfies Record<Extract<PageRows, string>, CopyKey>;
-
-const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
-
 export interface TablePageHandlers {
   tab(id: TabId): void;
   select(index: number, how?: SelectHow): void;
@@ -173,28 +168,6 @@ export interface TablePage {
   focusRoot(field: string): void;
   redraw(): void;
   dismiss(): boolean;
-}
-
-function action(owner: Document, role: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
-  const made = button(owner, label, className, role);
-  made.addEventListener('click', act);
-  return made;
-}
-
-export interface ScopeName {
-  name: string;
-  package: boolean;
-}
-
-export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
-  const chip = el(owner, 'span', { className: 'scope-chip', role: 'scope-chip' });
-  const label = el(owner, 'span', { text: text(lang, scope.package ? 'scopeLabel' : 'scopeLabelElement', { name: scope.name }) });
-  const clear = action(owner, 'scope-clear', '×', onClear, 'scope-clear');
-  const hint = text(lang, scope.package ? 'clearScope' : 'clearScopeElement');
-  clear.setAttribute('aria-label', hint);
-  clear.title = hint;
-  chip.append(label, clear);
-  return chip;
 }
 
 export function panelView(owner: Document, lang: Lang, sections: readonly PanelSection[], at: number | null, select: (index: number) => void): HTMLElement {
@@ -281,30 +254,9 @@ function resetsPage(before: TablePageModel | null, next: TablePageModel): boolea
 export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
   const owner = host.ownerDocument;
   const isColumn = columnCheck(layout);
-  const page = el(owner, 'div', { className: 'table-page' });
-  const status = el(owner, 'div', { className: 'table-status' });
-  const statusLead = el(owner, 'span', { className: 'table-status-part' });
-  const statusTrail = el(owner, 'span', { className: 'table-status-part' });
-  const search = el(owner, 'input', { className: 'table-search', role: 'table-search' });
-  search.type = 'search';
-  search.addEventListener('input', (event) => {
-    if ('isComposing' in event && event.isComposing === true) return;
-    handlers.search(search.value);
-  });
-  search.addEventListener('compositionend', () => handlers.search(search.value));
-  search.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || search.value === '') return;
-    event.stopPropagation();
-    search.value = '';
-    handlers.search('');
-  });
-  status.append(statusLead, search, statusTrail);
-  const body = tabPanel(owner);
-  const tabs = tabBar(owner, body, handlers.tab);
-  const floating = el(owner, 'div', { className: 'table-floating' });
-  page.append(tabs.element, status, body, floating);
-  host.append(page);
-
+  const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
+  const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
+  const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
   let arrowTurnEdge: { step: 1 | -1; column: string | undefined } | null = null;
@@ -313,10 +265,15 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     if (why === 'turn') dismiss();
     draw(model);
   });
-  const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
-  const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
+  const page = el(owner, 'div', { className: 'table-page' });
+  const status = tableStatus(owner, pager, handlers, { hiddenOf, pick: openPicker });
+  const body = tabPanel(owner);
+  const tabs = tabBar(owner, body, handlers.tab);
+  const floating = el(owner, 'div', { className: 'table-floating' });
+  page.append(tabs.element, status.element, body, floating);
+  host.append(page);
+
   let carried = 0;
-  const hiddenOf = (tab: GridTab): ReadonlySet<ColumnId> => hidden[tab];
   let closeFloating: (() => void) | null = null;
   let opener: (() => HTMLElement | null) | null = null;
 
@@ -342,7 +299,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const role = from instanceof HTMLElement ? from.dataset['role'] : undefined;
     const find = (): HTMLElement | null => {
       if (from instanceof HTMLElement && from.isConnected) return from;
-      return role === undefined ? null : status.querySelector<HTMLElement>(`[data-role="${role}"]`);
+      return role === undefined ? null : status.element.querySelector<HTMLElement>(`[data-role="${role}"]`);
     };
     const outside = (event: Event): void => {
       if (event.target instanceof Node && box.contains(event.target)) return;
@@ -744,76 +701,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   function draw(next: TablePageModel): void {
     const read = readPage(next);
-    drawStatus(next, read);
+    status.draw(next, read);
     drawGrid(next, read);
-  }
-
-  function drawStatus(next: TablePageModel, read: PageRows): void {
-    statusLead.replaceChildren();
-    statusTrail.replaceChildren();
-    search.hidden = next.tab === 'document';
-    search.placeholder = text(next.lang, 'tableSearch');
-    search.setAttribute('aria-label', text(next.lang, 'tableSearch'));
-    search.title = text(next.lang, 'tableSearchHint');
-    if (search.value !== next.search) search.value = next.search;
-    if (next.scope !== null) statusLead.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
-    const paged = next.tab !== 'document' && pageCount(next.rows) > 1;
-    if (!paged) pager.element.remove();
-    else if (pager.element.nextSibling !== statusTrail) statusTrail.before(pager.element);
-    if (next.tab === 'document') return;
-    pager.draw(next.lang, next.rows);
-    const shown = el(owner, 'p', { role: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
-    statusLead.append(shown);
-    if (typeof read === 'string') {
-      const note = el(owner, 'span', { role: `table-${read}`, text: text(next.lang, READ_NOTE[read]) });
-      statusLead.append(note);
-    }
-    if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
-    if (activeColumns(next.filters).length > 0) {
-      statusLead.append(action(owner, 'filters-clear', text(next.lang, 'clearFilters'), handlers.clearFilters, 'action filters-clear'));
-    }
-    const tab = next.tab;
-    const hint = text(next.lang, 'columnsPickHint');
-    const open = iconButton(owner, 'columns', hint);
-    open.classList.add('action', 'columns-open');
-    open.dataset['role'] = 'columns-open';
-    open.setAttribute('aria-haspopup', 'dialog');
-    open.addEventListener('click', () => openPicker(tab, open));
-    statusLead.append(open);
-    if (handlers.editing()) {
-      const add = iconButton(owner, 'plus', text(next.lang, 'addRow'));
-      add.classList.add('action');
-      add.dataset['role'] = 'table-add';
-      add.addEventListener('click', () => handlers.add(tab));
-      statusLead.append(add);
-    }
-    if (hidden[tab].size === 0) return;
-    const count = el(owner, 'span', { className: 'columns-hidden', role: 'columns-hidden', text: text(next.lang, 'columnsHidden', { count: hidden[tab].size }) });
-    statusTrail.append(count);
-  }
-
-  function changeSwitch(next: TablePageModel, diff: NonNullable<TablePageModel['diff']>): HTMLElement {
-    const group = el(owner, 'span', { className: 'change-switch', role: 'change-switch' });
-    group.setAttribute('role', 'group');
-    const base = el(owner, 'span', { className: 'diff-base', role: 'diff-base', text: text(next.lang, 'comparedWith', { name: diff.oldName }) });
-    base.title = base.textContent;
-    group.setAttribute('aria-label', base.textContent);
-    group.append(base);
-    const chosen = next.filters.change?.values ?? [];
-    const number = new Intl.NumberFormat(next.lang);
-    for (const change of MARKED_CHANGES) {
-      const on = chosen.includes(change);
-      const label = `${text(next.lang, CHANGE_LABEL[change])} ${number.format(diff.counts[change])}`;
-      const toggle = action(owner, CHANGE_ROLE[change], label, () => {
-        const values = on ? chosen.filter((value) => value !== change) : [...chosen, change];
-        handlers.filter('change', values.length === 0 ? null : { contains: next.filters.change?.contains ?? '', values });
-      }, 'action change-mark');
-      toggle.dataset['change'] = change;
-      toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
-      toggle.title = text(next.lang, 'changeToggle');
-      group.append(toggle);
-    }
-    return group;
   }
 
   function drawPanel(next: TablePageModel): void {
@@ -944,7 +833,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
       const read = readPage(next);
-      drawStatus(next, read);
+      status.draw(next, read);
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();
         grid = null;

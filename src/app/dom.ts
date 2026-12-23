@@ -16,6 +16,12 @@ export function button(owner: Document, label: string, className = '', role = ''
   return node;
 }
 
+export function action(owner: Document, role: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
+  const made = button(owner, label, className, role);
+  made.addEventListener('click', act);
+  return made;
+}
+
 export function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefined {
   return [...select.options].find((option) => option.selected);
 }
