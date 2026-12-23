@@ -40,7 +40,7 @@ export type SelectHow = 'press' | 'walk';
 
 export interface GridHandlers<R extends GridRow> {
   select(row: R, how: SelectHow): void;
-  walkPast(row: R, step: 1 | -1): void;
+  walkPast(row: R, step: 1 | -1, column?: string): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint, column?: string): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
@@ -69,7 +69,7 @@ interface GridModel<R extends GridRow> {
 
 export interface Grid<R extends GridRow> {
   update(model: GridModel<R>): void;
-  reveal(key: string, focus?: boolean): void;
+  reveal(key: string, focus?: boolean, column?: string): void;
   redraw(): void;
   focusHead(column: string): void;
   selectColumn(column: string): void;
@@ -276,7 +276,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   let pending: GridModel<R> | null = null;
   let shown: readonly R[] | null = null;
   let loading = false;
-  let wanted: { key: string; focus: boolean } | null = null;
+  let wanted: { key: string; focus: boolean; column: string | undefined } | null = null;
   let menuLabel = '';
   let menuHead: HTMLElement | null = null;
   let lit: string[] = [];
@@ -534,7 +534,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       void focusRow(key);
       return;
     }
-    const act = source && at ? cellAction(event, source, at) : undefined;
+    const act = source && at ? cellAction(event, source, at) ?? pastPage(event, source, at) : undefined;
     if (!act) return;
     event.preventDefault();
     event.stopPropagation();
@@ -547,6 +547,13 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!opensMenu(event)) return undefined;
     const box = cell.getElement().getBoundingClientRect();
     return () => handlers.menu(row, { x: box.left, y: box.bottom }, column);
+  }
+
+  function pastPage(event: KeyboardEvent, source: R, { row, column }: { row: TabulatorRow; column: string }): (() => void) | undefined {
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    const rows = table.getRows();
+    if (step === 0 || event.shiftKey || event.ctrlKey || event.metaKey || row !== (step === 1 ? rows.at(-1) : rows[0])) return undefined;
+    return () => handlers.walkPast(source, step, column);
   }
 
   host.addEventListener('focusin', (event) => {
@@ -603,11 +610,15 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
 
   function scroll(): void {
     if (wanted === null || loading || !byKey.has(wanted.key)) return;
-    const { key, focus } = wanted;
+    const { key, focus, column } = wanted;
     wanted = null;
     void Promise.resolve(table.scrollToRow(key, 'center', false)).then(() => {
       const row = focus ? table.getRow(key) : false;
-      if (row) walkTo(row.getElement());
+      const cell = row && column !== undefined ? row.getCell(`${FIELD_PREFIX}${column}`) : false;
+      if (cell) {
+        table.getRanges()[0]?.setBounds(cell, cell);
+        host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
+      } else if (row) walkTo(row.getElement());
     }).catch(() => undefined);
   }
 
@@ -726,8 +737,8 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       pending = model;
       if (ready) write();
     },
-    reveal(key, focus = false) {
-      wanted = { key, focus };
+    reveal(key, focus = false, column) {
+      wanted = { key, focus, column };
       if (ready) scroll();
     },
     redraw() {

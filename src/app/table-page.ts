@@ -864,13 +864,13 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row, how);
         else handlers.select(row.index, how);
       },
-      walkPast(row, step) {
+      walkPast(row, step, column) {
         if (!model) return;
         const shown = pager.rows(model.rows) ?? [];
         if (row.key !== (step === 1 ? shown.at(-1) : shown[0])?.key || !pager.turnBy(model.rows, step)) return;
         const turned = pager.rows(model.rows) ?? [];
         const edge = step === 1 ? turned[0] : turned.at(-1);
-        if (edge) grid?.grid.reveal(edge.key, true);
+        if (edge) grid?.grid.reveal(edge.key, true, column);
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
