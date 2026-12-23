@@ -11,7 +11,7 @@ import { relativesFor } from '../src/app/node-actions.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
-import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
+import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
@@ -364,14 +364,16 @@ describe('embedded source', () => {
     assert.match(CONTENT_SECURITY_POLICY, /form-action 'none'/);
   });
 
-  it('embeds a bundle that cannot leave its script element and still parses', async () => {
-    const bundle = await readFile(repoPath('dist/app.js'), 'utf8');
-    const embedded = escapeEmbeddedSource(bundle);
-    assert.equal(embedded.includes('<!--'), false);
-    assert.equal(/<\/script/i.test(embedded), false);
-    assert.doesNotThrow(() => new Script(embedded));
-    assert.equal(/\bset(?:Timeout|Interval)\(\s*["'`]/.test(bundle), false);
-  });
+  for (const file of ['app.js', GRAPH_SCRIPT.file]) {
+    it(`embeds ${file} so that it cannot leave its script element and still parses`, async () => {
+      const bundle = await readFile(repoPath('dist', file), 'utf8');
+      const embedded = escapeEmbeddedSource(bundle);
+      assert.equal(embedded.includes('<!--'), false);
+      assert.equal(/<\/script/i.test(embedded), false);
+      assert.doesNotThrow(() => new Script(embedded));
+      assert.equal(/\bset(?:Timeout|Interval)\(\s*["'`]/.test(bundle), false);
+    });
+  }
 });
 
 describe('input files', () => {
