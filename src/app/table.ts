@@ -214,7 +214,7 @@ function walkTo(row: HTMLElement): void {
   }
 }
 
-function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>): void {
+function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | undefined, handlers: GridHandlers<R>, pastRendered: (step: 1 | -1) => void): void {
   let pressed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const choose = (): void => {
@@ -250,7 +250,7 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
       event.stopPropagation();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
       if (next instanceof HTMLElement) walkTo(next);
-      else handlers.walkPast(event.key === 'ArrowDown' ? 1 : -1);
+      else pastRendered(event.key === 'ArrowDown' ? 1 : -1);
       return;
     }
     if (opensMenu(event)) {
@@ -350,7 +350,11 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (wired.has(element)) return;
       wired.add(element);
       element.dataset['key'] = String(row.getData().key);
-      wireRow(element, () => rowOf(row), handlers);
+      wireRow(element, () => rowOf(row), handlers, (step) => {
+        const next = neighbourOf(row, step);
+        if (next) void focusRow(String(next.getData().key));
+        else handlers.walkPast(step);
+      });
     },
     columns: [
       {
@@ -583,10 +587,15 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     return () => handlers.menu(row, { x: box.left, y: box.bottom }, column);
   }
 
+  // The rendered window of the virtual renderer ends before the page does.
+  function neighbourOf(row: TabulatorRow, step: 1 | -1): TabulatorRow | undefined {
+    const rows = table.getRows();
+    return rows[rows.indexOf(row) + step];
+  }
+
   function pastPage(event: KeyboardEvent, { row, column }: { row: TabulatorRow; column: string }): (() => void) | undefined {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    const rows = table.getRows();
-    if (step === 0 || event.shiftKey || event.ctrlKey || event.metaKey || row !== (step === 1 ? rows.at(-1) : rows[0])) return undefined;
+    if (step === 0 || event.shiftKey || event.ctrlKey || event.metaKey || neighbourOf(row, step)) return undefined;
     return () => handlers.walkPast(step, column);
   }
 
@@ -871,7 +880,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
       }
       element.tabIndex = 0;
-      wireRow(element, () => row, handlers);
+      wireRow(element, () => row, handlers, (step) => handlers.walkPast(step));
       body.append(element);
       return { row, element };
     });
