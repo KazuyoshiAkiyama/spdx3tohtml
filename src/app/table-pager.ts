@@ -5,18 +5,20 @@ import { text } from './i18n.ts';
 
 export const PAGE_ROWS = 1000;
 
-export type NotReadYet = null;
+export type PageRows = readonly Row[] | 'reading' | 'failed';
 
-// Past the heap guard, slice is NotReadYet until its parts are read, and the list calls its change callback then.
-export interface RowList {
+export interface PagedRows {
   readonly length: number;
-  slice(start: number, end: number): readonly Row[] | NotReadYet;
-  findIndex(test: (row: Row) => boolean): number;
+  slice(start: number, end: number, read: () => void): PageRows;
 }
+
+export type RowList = readonly Row[] | PagedRows;
+
+export const wholeRows = (list: RowList): readonly Row[] | null => (Array.isArray(list) ? list : null);
 
 export interface TablePager {
   readonly element: HTMLElement;
-  rows(list: RowList): readonly Row[] | NotReadYet;
+  rows(list: RowList): PageRows;
   turnToRow(list: RowList, test: (row: Row) => boolean): Row | undefined;
   turnBy(list: RowList, step: 1 | -1): boolean;
   reset(): void;
@@ -25,9 +27,9 @@ export interface TablePager {
 
 export const pageCount = (list: RowList): number => Math.max(1, Math.ceil(list.length / PAGE_ROWS));
 
-export function tablePager(owner: Document, turned: () => void): TablePager {
+export function tablePager(owner: Document, changed: () => void): TablePager {
   let page = 0;
-  let read: { list: RowList; page: number; rows: readonly Row[] } | null = null;
+  let cached: { list: readonly Row[]; page: number; rows: readonly Row[] } | null = null;
   const shownPage = (list: RowList): number => Math.min(page, pageCount(list) - 1);
   let current: RowList = [];
   const element = el(owner, 'span', { className: 'table-pager' });
@@ -46,7 +48,7 @@ export function tablePager(owner: Document, turned: () => void): TablePager {
 
   function turnTo(list: RowList, wanted: number): void {
     page = Math.max(0, Math.min(wanted, pageCount(list) - 1));
-    turned();
+    changed();
   }
   previous.addEventListener('click', () => turnTo(current, shownPage(current) - 1));
   next.addEventListener('click', () => turnTo(current, shownPage(current) + 1));
@@ -55,23 +57,24 @@ export function tablePager(owner: Document, turned: () => void): TablePager {
     else field.value = String(shownPage(current) + 1);
   });
 
-  function rows(list: RowList): readonly Row[] | NotReadYet {
+  function rows(list: RowList): PageRows {
     const at = shownPage(list);
-    if (read?.list === list && read.page === at) return read.rows;
-    const shown = list.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS);
-    // Only an array is kept: its slice is a new array on every call, and a held list's is not.
-    if (shown !== null && Array.isArray(list)) read = { list, page: at, rows: shown };
-    return shown;
+    const all = wholeRows(list);
+    if (!all) return list.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS, changed);
+    if (cached?.list !== all || cached.page !== at) cached = { list: all, page: at, rows: all.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS) };
+    return cached.rows;
   }
 
   return {
     element,
     rows,
+    // shortcut: a paged list reveals no row, as no view selects one past the heap guard yet (U4).
     turnToRow(list, test) {
-      const at = list.findIndex(test);
-      if (at < 0) return undefined;
+      const all = wholeRows(list);
+      const at = all?.findIndex(test) ?? -1;
+      if (!all || at < 0) return undefined;
       if (Math.floor(at / PAGE_ROWS) !== shownPage(list)) turnTo(list, Math.floor(at / PAGE_ROWS));
-      return rows(list)?.[at % PAGE_ROWS];
+      return all[at];
     },
     turnBy(list, step) {
       const at = shownPage(list) + step;

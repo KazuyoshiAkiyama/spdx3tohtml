@@ -178,8 +178,26 @@ describe('a page that opens its parts in workers', () => {
       root.querySelector<HTMLButtonElement>('[data-tab="packages"]')?.click();
       await settled();
       assert.equal(asked - before, 1);
-      assert.match(root.querySelector('.large-notice')?.textContent ?? '', /The rows of this page cannot be read/);
+      assert.match(root.querySelector('[data-role="table-failed"]')?.textContent ?? '', /The rows of this page cannot be read/);
       assert.equal(root.querySelector('[data-role="table-reading"]'), null);
+    } finally {
+      console.error = logged;
+    }
+  });
+
+  it('takes the notice that a page cannot be read away at the turn to another page', async () => {
+    const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {});
+    let failures = 1;
+    const failingOnce: PartStore = { ...opened.store, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : opened.store.hold(parts)) };
+    const { root } = freshPage();
+    const logged = console.error;
+    console.error = () => {};
+    try {
+      await mountLarge(root, { ...opened, store: failingOnce }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+      await tableIn(root, 'relationships', []);
+      assert.notEqual(root.querySelector('[data-role="table-failed"]'), null);
+      root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
+      assert.deepEqual([root.querySelector('[data-role="table-failed"]'), root.querySelector('[data-role="table-reading"]') !== null], [null, true]);
     } finally {
       console.error = logged;
     }

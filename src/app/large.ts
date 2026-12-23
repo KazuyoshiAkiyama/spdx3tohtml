@@ -9,7 +9,7 @@ import { copyClip, copyText } from './clipboard.ts';
 import { text } from './i18n.ts';
 import { canMountTabulator } from './table.ts';
 import { columnTitle, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
-import type { RowList } from './table-pager.ts';
+import type { PagedRows, RowList } from './table-pager.ts';
 
 type StoredTab = Exclude<GridTab, 'vulnerabilities'>;
 
@@ -52,15 +52,11 @@ interface Range {
 
 const sameRange = (range: Range | null, start: number, end: number): boolean => range?.start === start && range.end === end;
 
-// shortcut: a row past the heap guard is never revealed, because no view that selects one is there yet (U4).
-const findsNoRow = (): number => -1;
-
-interface HeldRows extends RowList {
-  readonly failed: boolean;
+interface HeldRows extends PagedRows {
   release(): void;
 }
 
-function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[], onChange: () => void): HeldRows {
+function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[]): HeldRows {
   const { facts } = doc;
   const order = tab === 'other' ? otherOrder(facts.tabRows.other, (position) => facts.typeNames[facts.type[position] ?? 0] ?? '') : facts.tabRows[tab];
   let held: (Range & { rows: readonly Row[]; hold: { release(): void } }) | null = null;
@@ -71,34 +67,30 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
     held = null;
   };
   return {
-    get failed() {
-      return failed !== null;
-    },
     length: tab === 'relationships' ? relationshipRowCount(facts) : order.length,
-    findIndex: findsNoRow,
-    slice(start, end) {
-      if (sameRange(failed, start, end)) return [];
-      if (sameRange(asked, start, end)) return null;
+    slice(start, end, read) {
+      if (sameRange(failed, start, end)) return 'failed';
+      if (sameRange(asked, start, end)) return 'reading';
       asked = null;
       failed = null;
       if (held !== null && sameRange(held, start, end)) return held.rows;
       const range = { start, end };
       asked = range;
-      renderUntilHeld(doc, (read) => rowsBetween(doc, tab, order, keys, start, end, read)).then(({ value, hold }) => {
+      renderUntilHeld(doc, (element) => rowsBetween(doc, tab, order, keys, start, end, element)).then(({ value, hold }) => {
         if (asked !== range) return hold.release();
         release();
         held = { ...range, rows: value, hold };
         asked = null;
-        onChange();
+        read();
       }, (error: unknown) => {
         console.error(error);
         if (asked !== range) return;
         release();
         asked = null;
         failed = range;
-        onChange();
+        read();
       });
-      return null;
+      return 'reading';
     },
     release() {
       release();
@@ -146,9 +138,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     if (id === 'document' || id === 'vulnerabilities') return NO_ROWS;
     const known = lists.get(id);
     if (known) return known;
-    const made = heldPageRows(doc, id, keys[id], () => {
-      if (id === current) draw();
-    });
+    const made = heldPageRows(doc, id, keys[id]);
     lists.set(id, made);
     return made;
   };
@@ -190,7 +180,6 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     const tab = current;
     if (tab === 'document') return panel === null ? [...shown, text(lang, 'panelFailed')] : shown;
     if (tab === 'vulnerabilities') return [...shown, text(lang, 'tooLargeYet')];
-    if (lists.get(tab)?.failed === true) shown.push(text(lang, 'pageFailed'));
     shown.push(text(lang, 'scansTooLargeYet'));
     const related = options.layout[tab].columns.filter((column) => needsWholeDocument(tab, column.id)).map((column) => column.id);
     if (related.length > 0) shown.push(text(lang, 'relatedTooLargeYet', { columns: related.map((id) => columnTitle(lang, id)).join(', ') }));

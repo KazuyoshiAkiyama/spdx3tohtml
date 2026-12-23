@@ -14,7 +14,7 @@ import { icon, iconButton, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
-import { pageCount, tablePager, type RowList } from './table-pager.ts';
+import { pageCount, tablePager, wholeRows, type RowList } from './table-pager.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
@@ -321,6 +321,10 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     drawStatus(model);
     drawGrid(model);
   });
+  const shownRows = (list: RowList): readonly Row[] => {
+    const read = pager.rows(list);
+    return typeof read === 'string' ? [] : read;
+  };
   const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   let carried = 0;
@@ -773,10 +777,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const shown = node(owner, 'p', '', 'table-shown');
     shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
     statusLead.append(shown);
-    if (pager.rows(next.rows) === null) {
-      const reading = node(owner, 'span', '', 'table-reading');
-      reading.textContent = text(next.lang, 'readingRows');
-      statusLead.append(reading);
+    const read = pager.rows(next.rows);
+    if (typeof read === 'string') {
+      const note = node(owner, 'span', '', `table-${read}`);
+      note.textContent = text(next.lang, read === 'reading' ? 'readingRows' : 'pageFailed');
+      statusLead.append(note);
     }
     if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
     if (activeColumns(next.filters).length > 0) {
@@ -864,9 +869,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       },
       walkPast(row, step, column) {
         if (!model) return;
-        const shown = pager.rows(model.rows) ?? [];
+        const shown = shownRows(model.rows);
         if (row.key !== (step === 1 ? shown.at(-1) : shown[0])?.key || !pager.turnBy(model.rows, step)) return;
-        const turned = pager.rows(model.rows) ?? [];
+        const turned = shownRows(model.rows);
         const edge = step === 1 ? turned[0] : turned.at(-1);
         if (edge) grid?.grid.reveal(edge.key, true, column);
       },
@@ -927,8 +932,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
     }
     gridFor(next.tab).update({
-      rows: pager.rows(next.rows) ?? [],
-      wholeColumnRows: Array.isArray(next.rows) ? next.rows : null,
+      rows: shownRows(next.rows),
+      wholeColumnRows: wholeRows(next.rows),
       selected: next.selected,
       entry: next.entry,
       sort: next.sort,
