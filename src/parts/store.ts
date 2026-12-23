@@ -60,11 +60,12 @@ export async function openStore<Task, Result>(options: StoreOptions<Task, Result
 
   async function read(part: number, data: string): Promise<void> {
     const info = parts[part] as PartInfo;
-    const reply = await pool.run<Task, Result>(data, info.count, task, { text: options.elements, signal: failed.signal });
+    let elements: JsonObject[] | undefined;
+    const onText = options.elements ? (text: string) => void (elements = parsedElements(text, info.count, asElement).elements) : undefined;
+    const reply = await pool.run<Task, Result>(data, info.count, task, { onText, signal: failed.signal });
     placeKeys(reply.keys, taken, root.count);
     filled += reply.keys.length;
     info.bytes = reply.bytes ?? info.bytes;
-    const elements = reply.text === undefined ? undefined : parsedElements(new TextDecoder().decode(reply.text), info.count, asElement).elements;
     onPart(part, { keys: reply.keys, result: reply.result, ...(elements ? { elements } : {}) });
   }
 

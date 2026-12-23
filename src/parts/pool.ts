@@ -2,14 +2,14 @@ import { PartsError } from './format.ts';
 import type { PartReply, PartRequest } from './worker.ts';
 
 export interface RunOptions {
-  text?: boolean;
+  // onText gets the JSON of the part before the task ends. What it throws fails the run.
+  onText?: ((text: string) => void) | undefined;
   signal?: AbortSignal | undefined;
 }
 
 export interface RunReply<Result> {
   keys: Uint32Array;
   bytes: Uint8Array<ArrayBuffer> | undefined;
-  text: Uint8Array<ArrayBuffer> | undefined;
   result: Result;
 }
 
@@ -22,6 +22,7 @@ export interface PartPool {
 interface Job {
   ask: PartRequest<unknown>;
   signal: AbortSignal | undefined;
+  text(text: string): void;
   settle(reply: PartReply<unknown>): void;
   fail(error: unknown): void;
 }
@@ -39,6 +40,7 @@ export function partPool(source: string, size: number): PartPool {
     started += 1;
     const worker = new Worker(url);
     worker.onmessage = ({ data }: MessageEvent<PartReply<unknown>>) => {
+      if (data.op === 'text') return busy.get(worker)?.text(data.text);
       busy.get(worker)?.settle(data);
       done(worker);
     };
@@ -74,11 +76,18 @@ export function partPool(source: string, size: number): PartPool {
     }
   }
 
-  function ask(question: PartRequest<unknown>, signal: AbortSignal | undefined): Promise<PartReply<unknown>> {
+  function ask(question: PartRequest<unknown>, signal: AbortSignal | undefined, onText?: (text: string) => void): Promise<PartReply<unknown>> {
     return new Promise((resolve, reject) => {
       const job: Job = {
         ask: question,
         signal,
+        text(text) {
+          try {
+            onText?.(text);
+          } catch (error) {
+            reject(error);
+          }
+        },
         settle: (reply) => (reply.op === 'error' ? reject(reply.parts ? new PartsError(reply.message) : new Error(reply.message)) : signal?.aborted ? reject(signal.reason) : resolve(reply)),
         fail: reject,
       };
@@ -91,9 +100,9 @@ export function partPool(source: string, size: number): PartPool {
   start();
   return {
     size,
-    async run<Task, Result>(part: string | Uint8Array<ArrayBuffer>, count: number, task: Task, { text = false, signal }: RunOptions = {}) {
-      const reply = (await ask({ op: 'run', part, count, task, text }, signal)) as Extract<PartReply<Result>, { op: 'run' }>;
-      return { keys: reply.keys, bytes: reply.bytes, text: reply.text, result: reply.result };
+    async run<Task, Result>(part: string | Uint8Array<ArrayBuffer>, count: number, task: Task, { onText, signal }: RunOptions = {}) {
+      const reply = (await ask({ op: 'run', part, count, task, text: onText !== undefined }, signal, onText)) as Extract<PartReply<Result>, { op: 'run' }>;
+      return { keys: reply.keys, bytes: reply.bytes, result: reply.result };
     },
     async inflate(bytes, signal) {
       const reply = (await ask({ op: 'inflate', bytes }, signal)) as Extract<PartReply<unknown>, { op: 'inflate' }>;
