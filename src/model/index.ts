@@ -13,9 +13,8 @@ interface Referrer {
   key: string;
 }
 
-// The first element of an id.
 export interface NodeLookup {
-  node(id: string): JsonObject | undefined;
+  firstNode(id: string): JsonObject | undefined;
 }
 
 export interface DocumentIndex extends NodeLookup {
@@ -80,7 +79,7 @@ export function referenceOf(value: Json): string | undefined {
 
 // A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
 export function valueNode(lookup: NodeLookup, id: string): JsonObject | undefined {
-  const node = lookup.node(id);
+  const node = lookup.firstNode(id);
   return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
 }
 
@@ -124,7 +123,7 @@ function buildIndex(graph: JsonObject[]): DocumentIndex {
     }
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, node: (id) => graph[byId.get(id)?.[0] ?? -1], relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
+  return { graph, byId, firstNode: (id) => graph[byId.get(id)?.[0] ?? -1], relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
 }
 
 function countValues(obj: JsonObject, valuesByKey: Map<string, Map<string, number>>): void {

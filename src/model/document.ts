@@ -176,7 +176,6 @@ const RESOLVED_ROUNDS = 32;
 
 export type ReadElement = (position: number) => JsonObject | undefined;
 
-// render runs again after the parts that it missed are held, at most RESOLVED_ROUNDS times.
 export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: ReadElement) => T): Promise<{ value: T; hold: Hold }> {
   const holds: Hold[] = [];
   const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };

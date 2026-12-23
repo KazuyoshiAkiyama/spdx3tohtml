@@ -148,16 +148,14 @@ export interface Row {
   removedElement?: JsonObject;
 }
 
-// The elements that the cells of a row read: the whole model, or the held parts of a document past the heap guard.
 export interface RowLookup extends NodeLookup {
   at(position: number): JsonObject | undefined;
   first(id: string): number | undefined;
 }
 
-const indexLookup = (index: DocumentIndex): RowLookup => ({ at: (position) => index.graph[position], first: (id) => first(index, id), node: index.node });
+const indexLookup = (index: DocumentIndex): RowLookup => ({ at: (position) => index.graph[position], first: (id) => first(index, id), firstNode: index.firstNode });
 
-// The columns whose cells need the relationships of the whole document.
-export const RELATED_COLUMNS: Readonly<Record<GridTab, readonly KnownColumnId[]>> = {
+export const WHOLE_DOCUMENT_COLUMNS: Readonly<Record<GridTab, readonly KnownColumnId[]>> = {
   packages: ['vex', 'concluded', 'declared', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
   files: ['package', 'concluded', 'declared'],
   licenses: ['usedBy'],
@@ -455,8 +453,6 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   return rows;
 }
 
-// The rows of one element of a document past the heap guard, none until its part is held. Their cells read
-// the element and the elements it names, and leave out the columns of RELATED_COLUMNS.
 export function ownRows(lookup: RowLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[]): Row[] {
   const obj = lookup.at(at);
   if (obj === undefined) return [];
@@ -465,7 +461,6 @@ export function ownRows(lookup: RowLookup, tab: Exclude<GridTab, 'vulnerabilitie
   return [{ key: String(at), index: at, cells: { ...cellsFor(tab, lookup, null, obj, at), ...own }, marked: false }];
 }
 
-// The order of the Other tab, from the type of each element.
 export function otherOrder(positions: Uint32Array, typeOf: (position: number) => string): Uint32Array {
   const ranks = new Map<string, number>();
   const rank = (position: number): number => {

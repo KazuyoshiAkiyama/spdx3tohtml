@@ -23,11 +23,11 @@ function str(obj: JsonObject | undefined, key: string): string {
 }
 
 export function sourceOf(doc: SpdxDocument): Source {
-  const { graph, byId, node } = documentIndex(doc);
+  const { graph, byId, firstNode } = documentIndex(doc);
   const document = graph.find((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
   const roots = refIds(document?.['rootElement']).flatMap((id) => byId.get(id)?.[0] ?? []);
   const [root] = roots;
-  return { doc, graph, byId, node, root: roots.length === 1 && root !== undefined && isKindOf(primaryType(graph[root] ?? {}), 'ElementCollection') ? root : null };
+  return { doc, graph, byId, firstNode, root: roots.length === 1 && root !== undefined && isKindOf(primaryType(graph[root] ?? {}), 'ElementCollection') ? root : null };
 }
 
 function compared(source: Source, obj: JsonObject): boolean {

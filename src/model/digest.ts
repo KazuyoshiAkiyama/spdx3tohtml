@@ -29,7 +29,6 @@ export function hashId(id: string, into: Uint32Array, at: number): void {
   into[at + 1] = h2 >>> 0;
 }
 
-// The code of '' and of every name past the limit.
 export const OVERFLOW_CODE = 0;
 
 export function coder(limit: number): { names: string[]; code(name: string): number } {
@@ -51,7 +50,6 @@ export function coder(limit: number): { names: string[]; code(name: string): num
 
 export const TYPE_CODES = 0x10000;
 
-// The rows of a relationship on its tab, one for each pair of ends.
 export function relationshipRowsOf(obj: JsonObject): number {
   if (!isRelationship(obj)) return 0;
   const ends = endpoints(obj);
