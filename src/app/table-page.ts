@@ -316,9 +316,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
   let edge: { step: 1 | -1; column: string | undefined } | null = null;
-  const pager = tablePager(owner, () => {
+  const pager = tablePager(owner, (turned) => {
     if (!model) return;
-    dismiss();
+    if (turned) dismiss();
     drawStatus(model);
     drawGrid(model);
   });
