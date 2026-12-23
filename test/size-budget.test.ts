@@ -10,7 +10,7 @@ const LONG_TASK = { ns: 50_000_000, why: 'cited: the Long Tasks API, a task "who
 const REFERENCE_PROBE_NS = 31_000_000; // measured: the probe of scripts/size-cost.mjs in the reference state
 const COST = {
   js: { file: 'app.js', ratio: 1.316, measuredBytes: 1_309_726, measuredAt: 'b883ebc', why: 'measured with the graph code out of app.js: the median ratio of seven runs of 21' },
-  css: { file: 'app.css', ratio: 0.0526, measuredBytes: 61_395, measuredAt: 'fb3ee5d', why: 'measured in a run of 21' },
+  css: { file: 'app.css', ratio: 0.0526, measuredBytes: 61_395, measuredAt: '662f03a with the vite.config.ts change of 3ed1528', why: 'measured in a run of 21' },
   graph: { file: 'graph.js', ratio: 0.0893, measuredBytes: 564_760, measuredAt: 'b883ebc', why: 'measured in a run of 21; the parser reads the text at load and does not run it' },
 };
 const nsPerByte = ({ ratio, measuredBytes }: typeof COST.js): number => (ratio * REFERENCE_PROBE_NS) / measuredBytes;

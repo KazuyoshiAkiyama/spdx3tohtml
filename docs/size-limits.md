@@ -43,7 +43,7 @@ At load the parser reads the text of the graph code, which costs k(graph). On a 
 
 `scripts/size-cost.mjs app` and `style` load a page of `fixtures/minimum-elements.spdx.json` in a new browser context for each run. They take `performance.now()` in an inline script before and after the element. Inline scripts run in parser order, so the difference holds the tokenization, the compilation and the run of that element. The timer resolution is 0.1 ms.
 
-Before the cut, measured at commit fb3ee5d, the ASCII build: `app.js` 1,810,217 bytes, `app.css` 61,395 bytes.
+Before the cut, measured at fb3ee5d, the ASCII build. fb3ee5d is on no branch: it is commit 662f03a with the `vite.config.ts` change of commit 3ed1528, and that pair builds the same files. Its sizes: `app.js` 1,810,217 bytes, `app.css` 61,395 bytes.
 
 | Run | app script, median (q1 to q3) | probe, median (q1 to q3) | ratio |
 |---|---|---|---|
@@ -71,7 +71,7 @@ After the cut, with the graph code in `graph.js`, measured at commit b883ebc: `a
 
 The probe of these runs is near the reference state, 28.5 to 32.0 ms. The text of `graph.js` (`node scripts/size-cost.mjs graph 21`) took 2.6 ms (2.5 to 2.7), probe 29.1 ms, a ratio of 0.0893, n = 21. The style took 1.4 ms with a probe of 30.1 ms in the same session, a ratio of 0.0465. The style did not change between the two sessions, so the check keeps the larger ratio, 0.0526 of fb3ee5d, by step 4 of [Measure the costs again](#measure-the-costs-again).
 
-Check of the ratio: the U3 page of the proposal took 62.6 ms with a probe of 31.0 ms there, a ratio of 2.019. Right after run 1 it took 75.1 ms (73.5 to 80.3, n = 21) which is 2.075 times the probe of run 1, 36.2 ms. The two states agree within 2.8%.
+Check of the ratio: the U3 page of the proposal took 62.6 ms with a probe of 31.0 ms there, a ratio of 2.019. Right after run 1 of the runs before the cut it took 75.1 ms (73.5 to 80.3, n = 21) which is 2.075 times the probe of run 1, 36.2 ms. The two states agree within 2.8%.
 
 ### Arithmetic
 
@@ -89,7 +89,7 @@ app.js limit at that app.css = (50,000,000 − 1,630,600) / 29.729 = 1,627,008 B
 After the cut. The cost per byte of `app.js` changed when the graph code left it, so k(js) is measured again by the same method:
 
 ```
-t(js)    = 1.316 × 31.0 ms                   = 40.80 ms     (ratio median of 7 runs; range 1.305 to 1.353 gives 40.45 to 41.95 ms)
+t(js)    = 1.316 × 31.0 ms                   = 40.80 ms     (ratio median of 7 runs; range 1.305 to 1.353 gives 40.46 to 41.95 ms)
 k(js)    = 40.80 ms / 1,309,726 B            = 31.148 ns/B
 t(graph) = 0.0893 × 31.0 ms                  = 2.768 ms
 k(graph) = 2.768 ms / 564,760 B              = 4.902 ns/B
