@@ -1,13 +1,12 @@
 import { PartsError } from './format.ts';
 import type { PartReply, PartRequest } from './worker.ts';
 
-// answered: a worker replied before the failure. A refusal of the Content Security Policy fails before any reply.
 export class WorkerError extends Error {
-  readonly answered: boolean;
-  constructor(message: string, answered: boolean) {
+  readonly started: boolean;
+  constructor(message: string, started: boolean) {
     super(message);
     this.name = 'WorkerError';
-    this.answered = answered;
+    this.started = started;
   }
 }
 

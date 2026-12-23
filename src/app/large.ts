@@ -1,7 +1,7 @@
 import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } from '../model/document.ts';
 import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
 import type { NodeLookup } from '../model/index.ts';
-import { needsWholeDocument, otherOrder } from '../model/rows.ts';
+import { needsWholeDocument, otherOrder } from '../model/tab-rules.ts';
 import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';

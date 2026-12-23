@@ -30,6 +30,7 @@ import {
 } from 'tabulator-tables';
 
 // The modules of TabulatorFull less those that act only on an option this table never sets, in its order, which is the order they start in.
+// An option of a module left out here does nothing.
 Tabulator.registerModule([AccessorModule, ClipboardModule, ColumnCalcsModule, EditModule, FilterModule, FormatModule, FrozenColumnsModule, FrozenRowsModule, GroupRowsModule, HtmlTableImportModule, InteractionModule, KeybindingsModule, MenuModule, MutatorModule, PopupModule, ResizeColumnsModule, ResizeTableModule, SelectRangeModule, SelectRowModule, SortModule, TooltipModule, ValidateModule]);
 
 export interface GridColumn {

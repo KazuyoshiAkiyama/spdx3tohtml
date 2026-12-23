@@ -8,7 +8,7 @@ import { panelView } from '../src/app/table-page.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { savedPage, spdxWriter } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
-import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/rows.ts';
+import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rules.ts';
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { JsonObject } from '../src/model/json.ts';

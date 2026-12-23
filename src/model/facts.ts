@@ -3,7 +3,6 @@ import { TAB_IDS, type TabId } from './tabs.ts';
 
 const EMPTY_SLOT = -1;
 
-// partOf and type are indexed by the position of the element in @graph, idHashPairs by twice it.
 export interface Facts {
   count: number;
   partOf: Uint32Array;

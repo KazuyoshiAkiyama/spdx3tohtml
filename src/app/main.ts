@@ -73,7 +73,7 @@ async function start(root: HTMLElement): Promise<void> {
     });
   } catch (error) {
     if (error instanceof WorkerError) {
-      root.textContent = text(lang, error.answered ? 'workerFailed' : 'workersCannotStart', { detail: error.message });
+      root.textContent = text(lang, error.started ? 'workerFailed' : 'workersCannotStart', { detail: error.message });
       return;
     }
     const detail = error instanceof DocumentError || error instanceof PartsError || error instanceof ConfigError ? `: ${error.message}` : '';

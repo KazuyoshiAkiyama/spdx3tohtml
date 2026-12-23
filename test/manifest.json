@@ -28,7 +28,7 @@
     { "match": "src/model/vex.ts", "categories": ["vex", "model", "page", "cli"] },
     { "match": "src/model/depth.ts", "categories": ["graph", "model", "page"] },
     { "match": "src/model/presentation.ts", "categories": ["graph", "model", "page", "cli"] },
-    { "match": "src/model/{query,tables,rows,cell,web-address}.ts", "categories": ["table", "model", "page", "cli"] },
+    { "match": "src/model/{query,tables,tab-rules,cell,web-address}.ts", "categories": ["table", "model", "page", "cli"] },
     { "match": "src/model/{scope,tsv,spdx2-fields}.ts", "categories": ["table", "page"] },
     { "match": "src/model/save-name.ts", "categories": ["save-and-shell", "edit", "page"] },
     { "match": "src/model/license-texts.ts", "categories": ["page", "cli", "release"] },

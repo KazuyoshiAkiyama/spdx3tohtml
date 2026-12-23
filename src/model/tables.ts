@@ -9,7 +9,7 @@ import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
 import { objectMatches, type Filter } from './query.ts';
-import { otherOrder } from './rows.ts';
+import { otherOrder } from './tab-rules.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
 import { webAddress } from './web-address.ts';
