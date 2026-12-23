@@ -181,7 +181,7 @@ Measure again only when the build changes how Chromium holds the script, for exa
    ```
 
 4. Divide the `median` of each line by its `probe` median. Run `app` at least 7 times and take the median ratio.
-5. Multiply each ratio by 31.0 ms, the probe in the reference state. Write the results and the sizes into `COST` of `test/size-budget.test.ts`, and the new figures into this page.
+5. Write each ratio, the size of the bundle that it was measured on, and the commit of that build into `COST` of `test/size-budget.test.ts`. The test multiplies each ratio by `REFERENCE_PROBE_NS`, 31.0 ms, the probe in the reference state. Write the new figures into this page.
 
 The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code`, `css`, `worker` and `split`, and `appparse`, `app4x`, `lcp`, `lcp4x` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
 
