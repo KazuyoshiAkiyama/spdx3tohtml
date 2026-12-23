@@ -56,27 +56,6 @@ export function firstById(index: DocumentIndex, id: string): JsonObject | undefi
   return position === undefined ? undefined : index.graph[position];
 }
 
-export function verificationCodeFiles(index: DocumentIndex, packageId: string): JsonObject[] {
-  const seen = new Set<string>();
-  const files: JsonObject[] = [];
-  const holders = [packageId];
-  for (let next = 0; next < holders.length; next += 1) {
-    const holder = holders[next] ?? '';
-    for (const at of index.relationshipsById.get(holder) ?? []) {
-      const relationship = index.graph[at];
-      if (relationship?.['relationshipType'] !== 'contains' || !endpoints(relationship).from.includes(holder)) continue;
-      for (const id of endpoints(relationship).to) {
-        const target = firstById(index, id);
-        if (seen.has(id) || !target || !isKindOf(primaryType(target), 'software_File')) continue;
-        seen.add(id);
-        if (target['software_fileKind'] === 'directory') holders.push(id);
-        else files.push(target);
-      }
-    }
-  }
-  return files;
-}
-
 // JSON-LD writes a reference as a string or as an object that holds only `@id`.
 export function referenceOf(value: Json): string | undefined {
   if (typeof value === 'string') return value;

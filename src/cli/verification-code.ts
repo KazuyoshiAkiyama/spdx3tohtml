@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isKindOf, primaryType } from '../model/classify.ts';
-import { elementId, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
-import { documentIndex, inlineOrReferencedNodes, referenceOf, verificationCodeFiles, type DocumentIndex } from '../model/index.ts';
+import { elementId, endpoints, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
+import { documentIndex, firstById, inlineOrReferencedNodes, referenceOf, type DocumentIndex } from '../model/index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/tabs.ts';
 
@@ -24,6 +24,27 @@ function sha1Of(index: DocumentIndex, file: JsonObject): string | null {
     if (typeof value === 'string' && /^[0-9a-fA-F]{40}$/.test(value)) return value;
   }
   return null;
+}
+
+function verificationCodeFiles(index: DocumentIndex, packageId: string): JsonObject[] {
+  const seen = new Set<string>();
+  const files: JsonObject[] = [];
+  const holders = [packageId];
+  for (let next = 0; next < holders.length; next += 1) {
+    const holder = holders[next] ?? '';
+    for (const at of index.relationshipsById.get(holder) ?? []) {
+      const relationship = index.graph[at];
+      if (relationship?.['relationshipType'] !== 'contains' || !endpoints(relationship).from.includes(holder)) continue;
+      for (const id of endpoints(relationship).to) {
+        const target = firstById(index, id);
+        if (seen.has(id) || !target || !isKindOf(primaryType(target), 'software_File')) continue;
+        seen.add(id);
+        if (target['software_fileKind'] === 'directory') holders.push(id);
+        else files.push(target);
+      }
+    }
+  }
+  return files;
 }
 
 function plainName(name: string): string {
