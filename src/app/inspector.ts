@@ -1,0 +1,407 @@
+import { graphOf, type SpdxDocument } from '../model/document.ts';
+import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
+import { documentIndex } from '../model/index.ts';
+import { parseNumber } from '../model/cell-edit.ts';
+import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
+import { parseExactJson, type Json } from '../model/json.ts';
+import { nodeShape, popupCard } from '../model/presentation.ts';
+import { nodeLabel } from '../model/tabs.ts';
+import { spdx2Field } from '../model/spdx2-fields.ts';
+import { listedText, type LicenseTexts, type ListedText } from '../model/license-texts.ts';
+import type { PatchLine } from '../model/diff.ts';
+import { licenseNotes, type LicenseNote } from '../model/tables.ts';
+import type { Lang } from '../html/page.ts';
+import { familyColor } from './theme.ts';
+import { text } from './i18n.ts';
+import { attachCombobox } from './combobox.ts';
+import { iconButton } from './icons.ts';
+import { button, clear, el } from './dom.ts';
+import { jumpControl, nodeControls, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
+import { emptyValue, profileFields, type ClassField } from '../model/catalog.ts';
+import { shapeIcon } from './shapes.ts';
+import type { Screen } from './screen.ts';
+import { referenceWarning } from './delete-dialog.ts';
+import { patchLine, webLink } from './cells.ts';
+import { webAddress } from '../model/web-address.ts';
+import { copyFragment } from '../model/fragment.ts';
+
+export const PROTECTED = new Set(['type', 'spdxId', '@id']);
+
+const TEXT_COLUMNS = 16;
+
+const TEXT_ROWS_LIMIT = 8;
+
+interface InspectorHandlers {
+  set(key: string, value: Json): void;
+  removeKey(key: string): void;
+  removeObject(): void;
+  attempt(): void;
+  copy(value: string, done: string): Promise<boolean>;
+  graph?: NodeHandlers & { drill(): void };
+  select(index: number): void;
+}
+
+export function renderInspector(
+  section: HTMLElement,
+  doc: SpdxDocument,
+  index: number | null,
+  nodeActions: NodeActions,
+  relatives: Relatives,
+  changes: readonly PatchLine[],
+  licenseTexts: LicenseTexts | null,
+  lang: Lang,
+  mode: Screen['mode']['kind'],
+  handlers: InspectorHandlers,
+): void {
+  clear(section);
+  const obj = index === null ? undefined : graphOf(doc)[index];
+  const shownOnly = obj !== undefined && isShownOnly(obj);
+  const editable = mode === 'edit' && !shownOnly;
+  const offersEdit = mode !== 'viewOnly' && !shownOnly;
+  section.dataset['editable'] = editable ? 'true' : 'false';
+  const owner = section.ownerDocument;
+  const heading = el(owner, 'h2', { text: text(lang, 'details') });
+  section.append(heading);
+  if (index === null || !obj) {
+    section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
+    return;
+  }
+  const typeName = primaryType(obj);
+  const badge = el(owner, 'p', { className: 'inspector-type' });
+  badge.dataset['role'] = 'inspector-type';
+  badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
+  section.append(badge);
+  const bindCopy = (click: HTMLButtonElement, value: () => string, done: string): void => {
+    click.addEventListener('click', () => void handlers.copy(value(), done));
+  };
+  const wholeCopy = iconButton(owner, 'copy', text(lang, 'copyElement'), text(lang, 'copyElementHint'));
+  wholeCopy.dataset['role'] = 'copy-element';
+  bindCopy(wholeCopy, () => copyFragment(doc, [index], false).text, text(lang, 'copiedElement', { name: nodeLabel(obj) }));
+  const copyRow = el(owner, 'div', { className: 'inspector-actions' });
+  copyRow.append(wholeCopy, ...(handlers.graph ? jumpControl(owner, lang, 'inspector', relatives, handlers.graph.relative) : []));
+  section.append(copyRow);
+  const relations = popupCard(doc, index)?.relations ?? [];
+  if (relations.length > 0) {
+    const list = el(owner, 'ul', { className: 'inspector-relations' });
+    list.dataset['role'] = 'inspector-relations';
+    for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
+    section.append(list);
+  }
+  if (changes.length > 0) {
+    const list = el(owner, 'ul');
+    for (const line of changes) list.append(patchLine(owner, line, 'li'));
+    const part = el(owner, 'div', { className: 'inspector-changes' });
+    part.dataset['role'] = 'inspector-changes';
+    part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
+    section.append(part);
+  }
+  const licenses = licenseNotes(doc, index);
+  if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));
+  const onGraph = handlers.graph;
+  if (onGraph) {
+    const drill = button(owner, text(lang, 'drillDown'), 'action');
+    drill.dataset['role'] = 'drill-down';
+    drill.addEventListener('click', () => onGraph.drill());
+    const actions = el(owner, 'div', { className: 'inspector-actions' });
+    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, onGraph), drill);
+    section.append(actions);
+  }
+  if (shownOnly && mode === 'edit') {
+    const note = el(owner, 'p', { text: text(lang, 'shown-only') });
+    note.dataset['role'] = 'shown-only';
+    section.append(note);
+  }
+  const warning = shownOnly ? '' : referenceWarning(doc, index, lang);
+  if (warning !== '') {
+    const note = el(owner, 'p', { text: warning, className: 'warn' });
+    note.dataset['role'] = 'reference-warning';
+    section.append(note);
+  }
+  for (const key of Object.keys(obj)) {
+    const value = obj[key];
+    if (value === undefined) continue;
+    const row = el(owner, 'div', { className: 'property' });
+    const label = el(owner, 'label', { text: key });
+    const former = spdx2Field(typeName, key);
+    if (former !== undefined) {
+      const note = el(owner, 'small', { text: text(lang, 'spdx2Field', { field: former }), className: 'property-spdx2' });
+      note.dataset['role'] = 'spdx2-field';
+      note.title = text(lang, 'spdx2FieldHint', { field: former });
+      label.append(note);
+    }
+    row.append(label);
+    const href = key === 'software_downloadLocation' && typeof value === 'string' ? webAddress(value) : null;
+    const taken = key === 'spdxId' || key === '@id'
+      ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
+      : undefined;
+    const fieldId = `field-${section.querySelectorAll('.property').length}`;
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
+    const field = editor.matches('input') ? editor : editor.querySelector('input, textarea');
+    if (field) field.id = fieldId;
+    label.setAttribute('for', fieldId);
+    if (!editable) lockEditor(editor, offersEdit ? handlers.attempt : () => {});
+    if (href !== null) {
+      const link = webLink(owner, href, typeof value === 'string' ? value : href);
+      link.dataset['key'] = key;
+      if (editable) editor.append(link);
+      row.append(editable ? editor : link);
+    } else row.append(editor);
+    const copy = iconButton(owner, 'copy', text(lang, 'copyProperty', { key }));
+    copy.dataset['role'] = 'copy-property';
+    copy.dataset['property'] = key;
+    bindCopy(copy, () => (typeof value === 'string' ? value : JSON.stringify(value, null, 2)), text(lang, 'copiedProperty', { key }));
+    row.append(copy);
+    if (offersEdit && !PROTECTED.has(key)) {
+      const remove = iconButton(owner, 'trash', `${text(lang, 'removeProperty')}: ${key}`);
+      remove.dataset['key'] = key;
+      remove.addEventListener('click', () => handlers.removeKey(key));
+      row.append(remove);
+    }
+    section.append(row);
+  }
+  const listed = listedText(licenseTexts, obj);
+  if (listed) section.append(listedTextPart(owner, listed, lang));
+  const absent = profileFields(typeName).filter((field) => !Object.hasOwn(obj, field.key));
+  if (editable && absent.length > 0) section.append(classFieldList(owner, lang, absent, (field) => handlers.set(field.key, emptyValue(field))));
+  if (!offersEdit) return;
+  section.append(addPropertyForm(owner, lang, (key) => Object.hasOwn(obj, key), (key, value) => handlers.set(key, value)));
+  const removeObject = button(owner, text(lang, 'removeObject'), 'action');
+  removeObject.dataset['role'] = 'delete-object';
+  removeObject.addEventListener('click', () => handlers.removeObject());
+  section.append(removeObject);
+}
+
+function listedTextPart(owner: Document, { license, version, text: content }: ListedText, lang: Lang): HTMLElement {
+  const title = text(lang, 'listedText', { license });
+  const part = el(owner, 'div', { className: 'listed-text' });
+  part.dataset['role'] = 'listed-text';
+  const source = el(owner, 'p', { text: text(lang, 'listedTextSource', { version }) });
+  source.dataset['role'] = 'listed-text-source';
+  const body = el(owner, 'pre', { text: content });
+  body.tabIndex = 0;
+  body.setAttribute('role', 'region');
+  body.setAttribute('aria-label', title);
+  part.append(el(owner, 'h3', { text: title }), source, body);
+  return part;
+}
+
+function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {
+  const list = el(owner, 'ul', { className: 'inspector-licenses' });
+  list.dataset['role'] = 'inspector-licenses';
+  for (const note of notes) {
+    const item = el(owner, 'li');
+    item.dataset['type'] = note.type;
+    const open = button(owner, `${note.type}: ${note.licenses.map((chip) => chip.label).join(', ')}`, 'chip');
+    open.dataset['role'] = 'license-relationship';
+    open.dataset['index'] = String(note.relationship);
+    open.title = text(lang, 'openLicenseRelationship');
+    open.addEventListener('click', () => onSelect(note.relationship));
+    item.append(open);
+    if (note.comment !== '') {
+      const comment = el(owner, 'p', { text: note.comment, className: 'inspector-license-comment' });
+      comment.dataset['role'] = 'license-comment';
+      item.append(comment);
+    }
+    list.append(item);
+  }
+  return list;
+}
+
+function lockEditor(editor: HTMLElement, onAttempt: () => void): void {
+  const fields = editor.matches('input, textarea') ? [editor] : [...editor.querySelectorAll<HTMLElement>('input, textarea')];
+  for (const field of fields) {
+    field.setAttribute('readonly', '');
+    field.setAttribute('aria-readonly', 'true');
+    field.addEventListener('beforeinput', (event) => {
+      event.preventDefault();
+      onAttempt();
+    });
+    field.addEventListener('keydown', (event: Event) => {
+      if (!('key' in event) || typeof event.key !== 'string') return;
+      const command = ('ctrlKey' in event && event.ctrlKey === true) || ('metaKey' in event && event.metaKey === true);
+      if ((event.key.length === 1 && !command) || event.key === 'Backspace' || event.key === 'Delete') onAttempt();
+    });
+    if (field.getAttribute('type') === 'checkbox') {
+      field.addEventListener('click', (event) => {
+        event.preventDefault();
+        onAttempt();
+      });
+    }
+  }
+}
+
+function editorFor(
+  owner: Document,
+  key: string,
+  value: Json,
+  lang: Lang,
+  onChange: (value: Json) => void,
+  taken?: (id: string) => boolean,
+  candidates: readonly Candidate[] = [],
+  vocabulary = false,
+): HTMLElement {
+  if (typeof value === 'string' && vocabulary && candidates.length > 0 && !value.includes('\n')) {
+    const wrap = el(owner, 'div', { className: 'combobox' });
+    const input = el(owner, 'input');
+    input.type = 'text';
+    input.value = value;
+    input.dataset['key'] = key;
+    let stored = value;
+    const commit = (): void => {
+      if (input.hasAttribute('readonly') || input.value === stored) return;
+      stored = input.value;
+      onChange(stored);
+    };
+    wrap.append(input);
+    attachCombobox(input, { lang, candidates }, {
+      enter: commit,
+      cancel() {
+        input.value = stored;
+      },
+    });
+    input.addEventListener('blur', commit);
+    return wrap;
+  }
+  if (typeof value === 'string') {
+    const wrap = el(owner, 'div');
+    const area = el(owner, 'textarea', { className: 'text-value' });
+    area.rows = textRows(value);
+    area.value = value;
+    area.dataset['key'] = key;
+    const error = el(owner, 'p', { className: 'warn' });
+    let stored = value;
+    const commit = (): void => {
+      if (area.value === stored) return;
+      if (PROTECTED.has(key) && area.value.trim() === '') {
+        error.textContent = text(lang, 'identifierEmpty');
+        area.value = value;
+        return;
+      }
+      if (taken?.(area.value)) {
+        error.textContent = text(lang, 'identifierTaken');
+        area.value = value;
+        return;
+      }
+      error.textContent = '';
+      stored = area.value;
+      onChange(stored);
+    };
+    area.addEventListener('change', commit);
+    wrap.append(area, error);
+    if (candidates.length > 0) attachCombobox(area, { lang, candidates, multiline: true }, { enter: commit, cancel() {} });
+    return wrap;
+  }
+  if (typeof value === 'number') {
+    const wrap = el(owner, 'div');
+    const input = el(owner, 'input');
+    // A text field, because a number field of Chromium hands the page no text for 1e400.
+    input.type = 'text';
+    input.value = String(value);
+    input.dataset['key'] = key;
+    const error = el(owner, 'p', { className: 'warn' });
+    input.addEventListener('change', () => {
+      const next = parseNumber(input.value, false);
+      error.textContent = next.kind === 'notNumber' ? text(lang, 'notNumberNotUpdated') : next.kind === 'inexact' ? text(lang, 'numberNotUpdated', { number: next.number }) : '';
+      if (next.kind === 'value') onChange(next.value);
+    });
+    wrap.append(input, error);
+    return wrap;
+  }
+  if (typeof value === 'boolean') {
+    const input = el(owner, 'input');
+    input.type = 'checkbox';
+    input.checked = value;
+    input.dataset['key'] = key;
+    input.addEventListener('change', () => onChange(input.checked));
+    return input;
+  }
+  const wrap = el(owner, 'div');
+  const area = el(owner, 'textarea');
+  area.value = JSON.stringify(value, null, 2);
+  area.dataset['key'] = key;
+  const error = el(owner, 'p', { className: 'warn' });
+  area.addEventListener('change', () => {
+    const parsed = parseExactJson(area.value);
+    if (parsed.kind === 'notJson') error.textContent = text(lang, 'jsonNotUpdated');
+    else if (parsed.kind === 'inexact') error.textContent = text(lang, 'numberNotUpdated', { number: parsed.number });
+    else {
+      onChange(parsed.value);
+      error.textContent = '';
+    }
+  });
+  wrap.append(area, error);
+  return wrap;
+}
+
+function textRows(value: string): number {
+  let rows = 0;
+  for (const part of value.split('\n')) rows += Math.max(1, Math.ceil(part.length / TEXT_COLUMNS));
+  return Math.min(TEXT_ROWS_LIMIT, rows);
+}
+
+function classFieldList(
+  owner: Document,
+  lang: Lang,
+  fields: readonly ClassField[],
+  onAdd: (field: ClassField) => void,
+): HTMLElement {
+  const box = el(owner, 'div', { className: 'class-fields' });
+  box.dataset['role'] = 'class-fields';
+  box.append(el(owner, 'p', { text: text(lang, 'classFields') }));
+  for (const field of fields) {
+    const add = button(owner, `+ ${field.key}`);
+    add.dataset['role'] = 'class-field';
+    add.dataset['key'] = field.key;
+    add.title = fieldHint(field);
+    add.addEventListener('click', () => onAdd(field));
+    box.append(add);
+  }
+  return box;
+}
+
+function fieldHint(field: ClassField): string {
+  const kind = field.of ?? (field.values ? field.values.join(' | ') : field.kind);
+  return `${field.owner}: ${kind}${field.many ? '[]' : ''}${field.required ? ' *' : ''}`;
+}
+
+function addPropertyForm(
+  owner: Document,
+  lang: Lang,
+  exists: (key: string) => boolean,
+  onAdd: (key: string, value: Json) => void,
+): HTMLElement {
+  const form = el(owner, 'form', { className: 'add-property' });
+  const name = el(owner, 'input');
+  name.placeholder = text(lang, 'propertyName');
+  name.setAttribute('aria-label', text(lang, 'propertyName'));
+  const value = el(owner, 'textarea', { className: 'text-value' });
+  value.rows = 1;
+  value.placeholder = text(lang, 'propertyValue');
+  value.setAttribute('aria-label', text(lang, 'propertyValue'));
+  const jsonLabel = el(owner, 'label');
+  const asJson = el(owner, 'input');
+  asJson.type = 'checkbox';
+  jsonLabel.append(asJson, owner.createTextNode(` ${text(lang, 'saveAsJson')}`));
+  const add = el(owner, 'button', { text: text(lang, 'addProperty'), className: 'action' });
+  add.type = 'submit';
+  const error = el(owner, 'p', { className: 'warn' });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const key = name.value.trim();
+    if (key === '') return;
+    if (exists(key)) {
+      error.textContent = text(lang, 'propertyExists');
+      return;
+    }
+    if (asJson.checked) {
+      const parsed = parseExactJson(value.value);
+      if (parsed.kind === 'notJson') error.textContent = text(lang, 'jsonNotAdded');
+      else if (parsed.kind === 'inexact') error.textContent = text(lang, 'numberNotAdded', { number: parsed.number });
+      else onAdd(key, parsed.value);
+      return;
+    }
+    onAdd(key, value.value);
+  });
+  form.append(name, value, jsonLabel, add, error);
+  return form;
+}
