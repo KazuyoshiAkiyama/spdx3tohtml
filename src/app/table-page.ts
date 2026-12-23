@@ -14,6 +14,7 @@ import { icon, iconButton, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
+import { button, el } from './dom.ts';
 import { pageCount, tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
 
 export const TAB_LABEL = {
@@ -174,17 +175,8 @@ export interface TablePage {
   dismiss(): boolean;
 }
 
-function node<K extends keyof HTMLElementTagNameMap>(owner: Document, tag: K, className = '', role = ''): HTMLElementTagNameMap[K] {
-  const made = owner.createElement(tag);
-  if (className !== '') made.className = className;
-  if (role !== '') made.dataset['role'] = role;
-  return made;
-}
-
 function action(owner: Document, role: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
-  const made = node(owner, 'button', className, role);
-  made.type = 'button';
-  made.textContent = label;
+  const made = button(owner, label, className, role);
   made.addEventListener('click', act);
   return made;
 }
@@ -195,9 +187,8 @@ export interface ScopeName {
 }
 
 export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
-  const chip = node(owner, 'span', 'scope-chip', 'scope-chip');
-  const label = node(owner, 'span');
-  label.textContent = text(lang, scope.package ? 'scopeLabel' : 'scopeLabelElement', { name: scope.name });
+  const chip = el(owner, 'span', { className: 'scope-chip', role: 'scope-chip' });
+  const label = el(owner, 'span', { text: text(lang, scope.package ? 'scopeLabel' : 'scopeLabelElement', { name: scope.name }) });
   const clear = action(owner, 'scope-clear', '×', onClear, 'scope-clear');
   const hint = text(lang, scope.package ? 'clearScope' : 'clearScopeElement');
   clear.setAttribute('aria-label', hint);
@@ -207,24 +198,23 @@ export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear
 }
 
 export function panelView(owner: Document, lang: Lang, sections: readonly PanelSection[], at: number | null, select: (index: number) => void): HTMLElement {
-  const panel = node(owner, 'div', 'document-panel', 'document-panel');
+  const panel = el(owner, 'div', { className: 'document-panel', role: 'document-panel' });
   for (const section of sections) {
-    const part = node(owner, 'section');
+    const part = el(owner, 'section');
     part.dataset['section'] = section.id;
-    const heading = node(owner, 'h3');
-    heading.textContent = text(lang, SECTION_LABEL[section.id]);
+    const heading = el(owner, 'h3', { text: text(lang, SECTION_LABEL[section.id]) });
     part.append(heading);
     if (section.id === 'document' && at !== null) part.append(action(owner, 'document-details', text(lang, 'details'), () => select(at)));
-    const list = node(owner, 'dl');
+    const list = el(owner, 'dl');
     for (const row of section.rows) {
-      const pair = node(owner, 'div');
+      const pair = el(owner, 'div');
       if (section.id === 'root') {
         pair.dataset['rootField'] = row.key;
         pair.tabIndex = -1;
       }
-      const key = node(owner, 'dt');
+      const key = el(owner, 'dt');
       key.textContent = row.key;
-      const value = node(owner, 'dd');
+      const value = el(owner, 'dd');
       value.append(drawFullCell(owner, row.cell, { lang, chip: select }));
       pair.append(key, value);
       list.append(pair);
@@ -236,7 +226,7 @@ export function panelView(owner: Document, lang: Lang, sections: readonly PanelS
 }
 
 function tabPanel(owner: Document): HTMLElement {
-  const body = node(owner, 'div', 'table-body');
+  const body = el(owner, 'div', { className: 'table-body' });
   body.id = 'table-panel';
   body.setAttribute('role', 'tabpanel');
   return body;
@@ -248,7 +238,7 @@ interface TabBar {
 }
 
 function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void): TabBar {
-  const tabs = node(owner, 'div', 'tab-bar', 'tabs');
+  const tabs = el(owner, 'div', { className: 'tab-bar', role: 'tabs' });
   tabs.setAttribute('role', 'tablist');
   const buttons = TAB_IDS.map((id) => {
     const tab = action(owner, 'tab', '', () => select(id), 'tab');
@@ -256,8 +246,8 @@ function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void)
     tab.id = `tab-${id}`;
     tab.setAttribute('aria-controls', body.id);
     tab.dataset['tab'] = id;
-    const label = node(owner, 'span');
-    const count = node(owner, 'span', 'tab-count');
+    const label = el(owner, 'span');
+    const count = el(owner, 'span', { className: 'tab-count' });
     tab.append(label, count);
     tabs.append(tab);
     return { id, tab, label, count };
@@ -291,11 +281,11 @@ function resetsPage(before: TablePageModel | null, next: TablePageModel): boolea
 export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
   const owner = host.ownerDocument;
   const isColumn = columnCheck(layout);
-  const page = node(owner, 'div', 'table-page');
-  const status = node(owner, 'div', 'table-status');
-  const statusLead = node(owner, 'span', 'table-status-part');
-  const statusTrail = node(owner, 'span', 'table-status-part');
-  const search = node(owner, 'input', 'table-search', 'table-search');
+  const page = el(owner, 'div', { className: 'table-page' });
+  const status = el(owner, 'div', { className: 'table-status' });
+  const statusLead = el(owner, 'span', { className: 'table-status-part' });
+  const statusTrail = el(owner, 'span', { className: 'table-status-part' });
+  const search = el(owner, 'input', { className: 'table-search', role: 'table-search' });
   search.type = 'search';
   search.addEventListener('input', (event) => {
     if ('isComposing' in event && event.isComposing === true) return;
@@ -311,7 +301,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   status.append(statusLead, search, statusTrail);
   const body = tabPanel(owner);
   const tabs = tabBar(owner, body, handlers.tab);
-  const floating = node(owner, 'div', 'table-floating');
+  const floating = el(owner, 'div', { className: 'table-floating' });
   page.append(tabs.element, status, body, floating);
   host.append(page);
 
@@ -413,7 +403,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const { index } = row;
     if (!model || index === null) return;
     const lang = model.lang;
-    const menu = node(owner, 'div', 'row-menu', 'row-menu');
+    const menu = el(owner, 'div', { className: 'row-menu', role: 'row-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'rowMenu'));
     const item = (role: string, key: CopyKey, act: (index: number) => void, mark?: IconName, vars?: Readonly<Record<string, number>>): void => {
@@ -468,19 +458,16 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openPopup(row: Row, column: ColumnId, cell: Extract<Cell, { kind: 'overflow' | 'change' }>): void {
     if (!model) return;
     const lang = model.lang;
-    const popup = node(owner, 'div', 'cell-popup', 'cell-popup');
+    const popup = el(owner, 'div', { className: 'cell-popup', role: 'cell-popup' });
     popup.setAttribute('role', 'dialog');
-    const title = node(owner, 'h3');
-    title.textContent = columnTitle(lang, column);
-    const name = node(owner, 'p', 'cell-popup-row');
-    name.textContent = cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id);
+    const title = el(owner, 'h3', { text: columnTitle(lang, column) });
+    const name = el(owner, 'p', { className: 'cell-popup-row', text: cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id) });
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
-    const list = node(owner, 'ul');
+    const list = el(owner, 'ul');
     if (cell.kind === 'change') for (const line of cell.details.flat()) list.append(patchLine(owner, line, 'li'));
     else {
       for (const value of cell.values) {
-        const entry = node(owner, 'li');
-        entry.textContent = value;
+        const entry = el(owner, 'li', { text: value });
         list.append(entry);
       }
     }
@@ -507,7 +494,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const current = model.filters[column];
     const facets = offersValues(definition) ? model.facets(column) : [];
     const checked = new Set(facets.map((facet) => facet.value).filter((value) => !current?.values || current.values.includes(value)));
-    const box = node(owner, 'form', 'filter-popup', 'filter-popup');
+    const box = el(owner, 'form', { className: 'filter-popup', role: 'filter-popup' });
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', text(lang, 'filterColumn', { column: columnTitle(lang, column) }));
     box.dataset['column'] = column;
@@ -520,16 +507,15 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       box.style.top = `${top}px`;
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - top - 8)}px`;
     }
-    const title = node(owner, 'h3');
-    title.textContent = columnTitle(lang, column);
-    const contains = node(owner, 'input', '', 'filter-contains');
+    const title = el(owner, 'h3', { text: columnTitle(lang, column) });
+    const contains = el(owner, 'input', { role: 'filter-contains' });
     contains.type = 'search';
     contains.value = current?.contains ?? '';
     contains.placeholder = text(lang, 'filterContains');
     contains.setAttribute('aria-label', text(lang, 'filterContains'));
     box.append(title, contains);
 
-    const all = node(owner, 'input', '', 'filter-all');
+    const all = el(owner, 'input', { role: 'filter-all' });
     all.type = 'checkbox';
     const entries: { value: string; item: HTMLElement; check: HTMLInputElement }[] = [];
     const syncAll = (): void => {
@@ -541,9 +527,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       for (const entry of entries) entry.item.hidden = needle !== '' && !entry.value.toLowerCase().includes(needle);
     };
     if (facets.length > 0) {
-      const allLabel = node(owner, 'label', 'check filter-all');
-      const allText = node(owner, 'span');
-      allText.textContent = text(lang, 'filterSelectAll');
+      const allLabel = el(owner, 'label', { className: 'check filter-all' });
+      const allText = el(owner, 'span', { text: text(lang, 'filterSelectAll') });
       allLabel.append(all, allText);
       all.addEventListener('change', () => {
         checked.clear();
@@ -551,12 +536,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         for (const entry of entries) entry.check.checked = all.checked;
         syncAll();
       });
-      const list = node(owner, 'ul', 'filter-values', 'filter-values');
+      const list = el(owner, 'ul', { className: 'filter-values', role: 'filter-values' });
       const number = new Intl.NumberFormat(lang);
       for (const facet of facets.slice(0, FACET_LIMIT)) {
-        const item = node(owner, 'li');
-        const label = node(owner, 'label', 'check');
-        const check = node(owner, 'input', '', 'filter-value');
+        const item = el(owner, 'li');
+        const label = el(owner, 'label', { className: 'check' });
+        const check = el(owner, 'input', { role: 'filter-value' });
         check.type = 'checkbox';
         check.dataset['value'] = facet.value;
         check.checked = checked.has(facet.value);
@@ -565,11 +550,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
           else checked.delete(facet.value);
           syncAll();
         });
-        const name = node(owner, 'span', facet.value === '' ? 'filter-name cell-muted' : 'filter-name');
+        const name = el(owner, 'span', { className: facet.value === '' ? 'filter-name cell-muted' : 'filter-name' });
         name.textContent = facet.value === '' ? text(lang, 'filterBlank') : column === 'change' ? text(lang, CHANGE_LABEL[facet.value as ChangeKind]) : facet.value;
         name.title = name.textContent;
         if (facet.identifier) showEnd(name);
-        const count = node(owner, 'span', 'tab-count');
+        const count = el(owner, 'span', { className: 'tab-count' });
         count.textContent = number.format(facet.count);
         label.append(check, name, count);
         item.append(label);
@@ -578,8 +563,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       }
       box.append(allLabel, list);
       if (facets.length > FACET_LIMIT) {
-        const more = node(owner, 'p', 'filter-more', 'filter-more');
-        more.textContent = text(lang, 'filterMore', { count: facets.length - FACET_LIMIT });
+        const more = el(owner, 'p', { className: 'filter-more', role: 'filter-more', text: text(lang, 'filterMore', { count: facets.length - FACET_LIMIT }) });
         box.append(more);
       }
       syncAll();
@@ -591,12 +575,12 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       close();
       handlers.filter(column, filter);
     };
-    const apply = node(owner, 'button', 'primary', 'filter-apply');
+    const apply = el(owner, 'button', { className: 'primary', role: 'filter-apply' });
     apply.type = 'submit';
     apply.textContent = text(lang, 'filterApply');
     const clear = action(owner, 'filter-clear', text(lang, 'filterClear'), () => finish(null));
     clear.disabled = !filterActive(current);
-    const buttons = node(owner, 'div', 'filter-actions');
+    const buttons = el(owner, 'div', { className: 'filter-actions' });
     buttons.append(apply, clear);
     box.append(buttons);
     box.addEventListener('submit', (event) => {
@@ -642,7 +626,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openColumnMenu(tab: GridTab, column: ColumnId, at: GridPoint, anchor: HTMLElement): void {
     if (!model) return;
     const lang = model.lang;
-    const menu = node(owner, 'div', 'row-menu', 'column-menu');
+    const menu = el(owner, 'div', { className: 'row-menu', role: 'column-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'columnMenu', { column: columnTitle(lang, column) }));
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
@@ -680,7 +664,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function openPicker(tab: GridTab, anchor: HTMLElement): void {
     if (!model) return;
     const lang = model.lang;
-    const box = node(owner, 'div', 'filter-popup column-picker', 'column-picker');
+    const box = el(owner, 'div', { className: 'filter-popup column-picker', role: 'column-picker' });
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', text(lang, 'columnsPick'));
     const at = anchor.getBoundingClientRect();
@@ -692,20 +676,18 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       box.style.top = `${at.bottom}px`;
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - at.bottom - 8)}px`;
     }
-    const title = node(owner, 'h3');
-    title.textContent = text(lang, 'columnsPick');
-    const list = node(owner, 'ul', 'filter-values', 'column-list');
+    const title = el(owner, 'h3', { text: text(lang, 'columnsPick') });
+    const list = el(owner, 'ul', { className: 'filter-values', role: 'column-list' });
     const checks: HTMLInputElement[] = [];
     layout[tab].columns.slice(1).forEach((column) => {
-      const item = node(owner, 'li');
-      const label = node(owner, 'label', 'check');
-      const check = node(owner, 'input', '', 'column-toggle');
+      const item = el(owner, 'li');
+      const label = el(owner, 'label', { className: 'check' });
+      const check = el(owner, 'input', { role: 'column-toggle' });
       check.type = 'checkbox';
       check.dataset['column'] = column.id;
       check.checked = !hidden[tab].has(column.id);
       check.addEventListener('change', () => applyColumns(tab, column.id, check.checked));
-      const name = node(owner, 'span', 'filter-name');
-      name.textContent = columnTitle(lang, column.id);
+      const name = el(owner, 'span', { className: 'filter-name', text: columnTitle(lang, column.id) });
       name.title = columnHint(lang, column);
       if (column.level) name.dataset['level'] = column.level;
       label.append(check, name);
@@ -713,9 +695,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       list.append(item);
       checks.push(check);
     });
-    const legend = node(owner, 'p', 'column-legend', 'column-legend');
+    const legend = el(owner, 'p', { className: 'column-legend', role: 'column-legend' });
     for (const level of COLUMN_LEVELS) {
-      const entry = node(owner, 'span');
+      const entry = el(owner, 'span');
       entry.dataset['level'] = level;
       entry.textContent = text(lang, LEVEL_LABEL[level]);
       legend.append(entry);
@@ -730,7 +712,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       rebuild(tab);
     });
     const done = action(owner, 'columns-close', text(lang, 'close'), close);
-    const buttons = node(owner, 'div', 'filter-actions');
+    const buttons = el(owner, 'div', { className: 'filter-actions' });
     buttons.append(all, done);
     box.append(title, list, legend, buttons);
     float(box, anchor);
@@ -773,13 +755,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     else if (pager.element.nextSibling !== statusTrail) statusTrail.before(pager.element);
     if (next.tab === 'document') return;
     pager.draw(next.lang, next.rows);
-    const shown = node(owner, 'p', '', 'table-shown');
-    shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
+    const shown = el(owner, 'p', { role: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
     statusLead.append(shown);
     const read = pager.rows(next.rows);
     if (typeof read === 'string') {
-      const note = node(owner, 'span', '', `table-${read}`);
-      note.textContent = text(next.lang, READ_NOTE[read]);
+      const note = el(owner, 'span', { role: `table-${read}`, text: text(next.lang, READ_NOTE[read]) });
       statusLead.append(note);
     }
     if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
@@ -802,16 +782,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       statusLead.append(add);
     }
     if (hidden[tab].size === 0) return;
-    const count = node(owner, 'span', 'columns-hidden', 'columns-hidden');
-    count.textContent = text(next.lang, 'columnsHidden', { count: hidden[tab].size });
+    const count = el(owner, 'span', { className: 'columns-hidden', role: 'columns-hidden', text: text(next.lang, 'columnsHidden', { count: hidden[tab].size }) });
     statusTrail.append(count);
   }
 
   function changeSwitch(next: TablePageModel, diff: NonNullable<TablePageModel['diff']>): HTMLElement {
-    const group = node(owner, 'span', 'change-switch', 'change-switch');
+    const group = el(owner, 'span', { className: 'change-switch', role: 'change-switch' });
     group.setAttribute('role', 'group');
-    const base = node(owner, 'span', 'diff-base', 'diff-base');
-    base.textContent = text(next.lang, 'comparedWith', { name: diff.oldName });
+    const base = el(owner, 'span', { className: 'diff-base', role: 'diff-base', text: text(next.lang, 'comparedWith', { name: diff.oldName }) });
     base.title = base.textContent;
     group.setAttribute('aria-label', base.textContent);
     group.append(base);
@@ -846,7 +824,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     if (grid?.tab === tab) return grid.grid;
     grid?.grid.destroy();
     body.replaceChildren();
-    const holder = node(owner, 'div', 'grid-host');
+    const holder = el(owner, 'div', { className: 'grid-host' });
     body.append(holder);
     const narrow = (owner.defaultView?.innerWidth ?? NARROW_SCREEN + 1) <= NARROW_SCREEN;
     const columns: GridColumn[] = visibleColumns(layout[tab].columns, hiddenOf(tab)).map((column, place) => ({
