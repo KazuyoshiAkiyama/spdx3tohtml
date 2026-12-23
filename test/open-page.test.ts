@@ -12,7 +12,7 @@ import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/rows.ts
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { JsonObject } from '../src/model/json.ts';
-import { open, tableOf } from './support/table-page.ts';
+import { open, shownCellTexts } from './support/table-page.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
@@ -51,11 +51,10 @@ async function tableIn(root: HTMLElement, tab: string, columns: readonly string[
     assert.ok(wait < 200, 'the rows of the page are read');
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  return tableOf(root, columns);
+  return shownCellTexts(root, columns);
 }
 
-// A store whose cache holds only the parts that a hold keeps, so that every read of a page asks for its parts.
-function holdingStore(store: PartStore) {
+function heldPartsOnlyStore(store: PartStore) {
   const held = new Map<number, number>();
   let asked = 0;
   const holding: PartStore = {
@@ -145,7 +144,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('keeps the parts of the shown page alone, after a quick turn there and back and after a turn to another tab', async () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
-    const holding = holdingStore(opened.store);
+    const holding = heldPartsOnlyStore(opened.store);
     const { root } = freshPage();
     await mountLarge(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const firstPage = await tableIn(root, 'relationships', ['id']);

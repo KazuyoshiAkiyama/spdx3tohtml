@@ -90,7 +90,8 @@ export function checkedPart(text: string, count: number): CheckedPart {
   for (const [at, item] of elements.entries()) {
     const gap: unknown = gaps[at];
     key += Number(gap);
-    if (!Number.isSafeInteger(gap) || (at > 0 && Number(gap) < 1) || !isElement(item) || !(key >= 0 && key < MAX_ARRAY_LENGTH)) throw new PartsError(DAMAGED);
+    const keyRises = at === 0 || Number(gap) >= 1;
+    if (!Number.isSafeInteger(gap) || !keyRises || !isElement(item) || !(key >= 0 && key < MAX_ARRAY_LENGTH)) throw new PartsError(DAMAGED);
     keys[at] = key;
   }
   return { keys, elements: elements as JsonObject[] };

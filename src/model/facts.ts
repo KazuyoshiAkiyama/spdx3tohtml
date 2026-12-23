@@ -3,7 +3,7 @@ import { TAB_IDS, type TabId } from './tabs.ts';
 
 const EMPTY_SLOT = -1;
 
-// partOf and type are indexed by the position of the element in @graph, idHash by twice it.
+// partOf and type are indexed by the position of the element in @graph, idHashPairs by twice it.
 export interface Facts {
   count: number;
   partOf: Uint32Array;
@@ -12,7 +12,7 @@ export interface Facts {
   tabRows: Readonly<Record<TabId, Uint32Array>>;
   // The row after the last row of each relationship of tabRows.relationships on its tab.
   relationshipRowEnds: Float64Array;
-  idHash: Uint32Array;
+  idHashPairs: Uint32Array;
   idTable: Int32Array;
 }
 
@@ -21,13 +21,13 @@ const OTHER = TAB_IDS.indexOf('other');
 
 const tableSize = (count: number): number => 2 ** Math.ceil(Math.log2(Math.max(2, count * 2)));
 
-const hashIs = (idHash: Uint32Array, position: number, low: number, high: number): boolean => idHash[position * 2] === low && idHash[position * 2 + 1] === high;
+const hashIs = (idHashPairs: Uint32Array, position: number, low: number, high: number): boolean => idHashPairs[position * 2] === low && idHashPairs[position * 2 + 1] === high;
 
 const scratch = new Uint32Array(2);
 
 // Linear probing from the low word, so the positions of one hash come in input order.
 // The caller compares the id when it reads the element: two ids can share a hash.
-export function positionsOf(facts: Pick<Facts, 'idHash' | 'idTable'>, id: string): number[] {
+export function positionsOf(facts: Pick<Facts, 'idHashPairs' | 'idTable'>, id: string): number[] {
   hashId(id, scratch, 0);
   const [low = NO_ID, high = 0] = scratch;
   const mask = facts.idTable.length - 1;
@@ -35,7 +35,7 @@ export function positionsOf(facts: Pick<Facts, 'idHash' | 'idTable'>, id: string
   for (let slot = low & mask; ; slot = (slot + 1) & mask) {
     const position = facts.idTable[slot] ?? EMPTY_SLOT;
     if (position === EMPTY_SLOT) return found;
-    if (hashIs(facts.idHash, position, low, high)) found.push(position);
+    if (hashIs(facts.idHashPairs, position, low, high)) found.push(position);
   }
 }
 
@@ -55,7 +55,7 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
   const partOf = new Uint32Array(count);
   const type = new Uint16Array(count);
   const tab = new Uint8Array(count);
-  const idHash = new Uint32Array(count * 2);
+  const idHashPairs = new Uint32Array(count * 2);
   const relationshipRows = new Uint32Array(count);
   const types = coder(TYPE_CODES);
 
@@ -66,8 +66,8 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
         partOf[position] = part;
         type[position] = codes[digest.type[at] ?? OVERFLOW_CODE] ?? OVERFLOW_CODE;
         tab[position] = digest.tab[at] ?? OTHER;
-        idHash[position * 2] = digest.idHash[at * 2] ?? NO_ID;
-        idHash[position * 2 + 1] = digest.idHash[at * 2 + 1] ?? 0;
+        idHashPairs[position * 2] = digest.idHashPairs[at * 2] ?? NO_ID;
+        idHashPairs[position * 2 + 1] = digest.idHashPairs[at * 2 + 1] ?? 0;
         relationshipRows[position] = digest.relationshipRows[at] ?? 0;
       });
     },
@@ -75,7 +75,7 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
       const idTable = new Int32Array(tableSize(count)).fill(EMPTY_SLOT);
       const mask = idTable.length - 1;
       for (let position = 0; position < count; position += 1) {
-        const low = idHash[position * 2] ?? NO_ID;
+        const low = idHashPairs[position * 2] ?? NO_ID;
         if (low === NO_ID) continue;
         let slot = low & mask;
         while ((idTable[slot] ?? EMPTY_SLOT) !== EMPTY_SLOT) slot = (slot + 1) & mask;
@@ -85,7 +85,7 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
       const tabRows = tabRowsOf(tab);
       let rows = 0;
       const relationshipRowEnds = Float64Array.from(tabRows.relationships, (position) => (rows += relationshipRows[position] ?? 0));
-      return { count, partOf, type, typeNames: types.names, tabRows, relationshipRowEnds, idHash, idTable };
+      return { count, partOf, type, typeNames: types.names, tabRows, relationshipRowEnds, idHashPairs, idTable };
     },
   };
 }

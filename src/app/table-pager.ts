@@ -7,7 +7,7 @@ export const PAGE_ROWS = 1000;
 
 export type NotReadYet = null;
 
-// An array of rows, or rows that a document past the heap guard reads: slice gives NotReadYet until they are read, then the list calls its change callback.
+// Past the heap guard, slice is NotReadYet until its parts are read, and the list calls its change callback then.
 export interface RowList {
   readonly length: number;
   slice(start: number, end: number): readonly Row[] | NotReadYet;
@@ -59,7 +59,7 @@ export function tablePager(owner: Document, turned: () => void): TablePager {
     const at = shownPage(list);
     if (read?.list === list && read.page === at) return read.rows;
     const shown = list.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS);
-    // A list past the heap guard keeps the page it holds, so only an array, whose slice is new each time, is kept here.
+    // Only an array is kept: its slice is a new array on every call, and a held list's is not.
     if (shown !== null && Array.isArray(list)) read = { list, page: at, rows: shown };
     return shown;
   }

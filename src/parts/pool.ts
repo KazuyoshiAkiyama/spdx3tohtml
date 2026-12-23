@@ -1,7 +1,7 @@
 import { PartsError } from './format.ts';
 import type { PartReply, PartRequest } from './worker.ts';
 
-// answered is false when no worker could start: Chromium reports a refusal of the Content Security Policy as an error before the first reply.
+// answered: a worker replied before the failure. A refusal of the Content Security Policy fails before any reply.
 export class WorkerError extends Error {
   readonly answered: boolean;
   constructor(message: string, answered: boolean) {

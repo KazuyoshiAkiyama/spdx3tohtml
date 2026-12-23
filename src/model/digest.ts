@@ -7,7 +7,7 @@ export interface PartDigest {
   tab: Uint8Array;
   type: Uint16Array;
   partTypeNames: string[];
-  idHash: Uint32Array;
+  idHashPairs: Uint32Array;
   relationshipRows: Uint32Array;
 }
 
@@ -60,18 +60,18 @@ export function digestPart(elements: readonly JsonObject[]): PartDigest {
   const count = elements.length;
   const tab = new Uint8Array(count);
   const type = new Uint16Array(count);
-  const idHash = new Uint32Array(count * 2);
+  const idHashPairs = new Uint32Array(count * 2);
   const relationshipRows = new Uint32Array(count);
   const types = coder(TYPE_CODES);
   elements.forEach((obj, at) => {
     tab[at] = TAB_IDS.indexOf(tabFor(obj, true));
     type[at] = types.code(primaryType(obj));
     const id = elementId(obj);
-    if (id !== undefined) hashId(id, idHash, at * 2);
+    if (id !== undefined) hashId(id, idHashPairs, at * 2);
     relationshipRows[at] = relationshipRowsOf(obj);
   });
-  return { tab, type, partTypeNames: types.names, idHash, relationshipRows };
+  return { tab, type, partTypeNames: types.names, idHashPairs, relationshipRows };
 }
 
 export const digestBuffers = (digest: PartDigest): ArrayBuffer[] =>
-  [digest.tab, digest.type, digest.idHash, digest.relationshipRows].map((array) => array.buffer as ArrayBuffer);
+  [digest.tab, digest.type, digest.idHashPairs, digest.relationshipRows].map((array) => array.buffer as ArrayBuffer);

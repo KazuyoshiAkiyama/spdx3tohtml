@@ -53,8 +53,7 @@ export interface GridHandlers<R extends GridRow> {
 
 interface GridModel<R extends GridRow> {
   rows: readonly R[];
-  // Every row of the tab, when the page has them in memory, for a copy of Select column.
-  all: readonly R[] | null;
+  wholeColumnRows: readonly R[] | null;
   selected: number | null;
   // The key of the one row to mark, where several rows share an element or a row has none.
   entry: string | null;
@@ -428,7 +427,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const id = field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : '';
       if (shownColumns.has(id)) ids.push(id);
     }
-    const sources = wholeColumn && pending?.all ? pending.all : range.getRows().flatMap((row) => rowOf(row) ?? []);
+    const sources = wholeColumn && pending?.wholeColumnRows ? pending.wholeColumnRows : range.getRows().flatMap((row) => rowOf(row) ?? []);
     const lines = sources.map((source) => ids.map((id) => handlers.text(source, id)));
     return ids.length === 0 || lines.length === 0 ? null : lines;
   }

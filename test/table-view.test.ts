@@ -297,7 +297,7 @@ describe('table pages', () => {
 
   it('keeps the focus on the pager control that turned the page, and on the page field when that control ends', () => {
     const { find, click, document } = open(MANY);
-    // The DOM of the tests has no focus: the focus is the last element that focus() was called on.
+    // linkedom's focus() only sends an event and never moves activeElement, so this spy tracks the focus.
     const { focus } = globalThis.HTMLElement.prototype;
     let focused: HTMLElement | null = null;
     globalThis.HTMLElement.prototype.focus = function spy(this: HTMLElement): void {
