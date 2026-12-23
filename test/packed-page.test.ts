@@ -200,7 +200,7 @@ describe('the page', () => {
       const { app, shown } = await opened(page, 'heap-diff');
       const parts = partsOf(page).filter((part) => part.doc === 'main').length;
       assert.deepEqual(shown, Array.from({ length: parts }, (_, at) => `Reading part ${at + 1} of ${parts}…`));
-      assert.match(app?.querySelector('.table-page [role="status"]')?.textContent ?? '', /^The comparison with the older document is not available yet/);
+      assert.match(app?.querySelector('.large-notice')?.textContent ?? '', /^The comparison with the older document is not available yet/);
     } finally {
       Reflect.deleteProperty(performance, 'memory');
     }

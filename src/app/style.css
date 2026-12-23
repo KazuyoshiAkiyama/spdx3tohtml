@@ -1293,8 +1293,6 @@ header > .tool[data-role="header-collapse"] {
 
 .large-view { display: flex; flex-direction: column; height: 100vh; }
 
-.large-notice { flex: none; margin: 0; }
-
 .tab-bar {
   display: flex;
   flex: none;
@@ -1348,9 +1346,9 @@ header > .tool[data-role="header-collapse"] {
 
 .table-status-part { display: contents; }
 
-.table-pager { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
+.table-pager { margin-left: auto; }
 
-.table-pager .page-number { width: 6em; }
+.page-number { width: 6em; }
 
 .table-search {
   flex: 0 1 15rem;

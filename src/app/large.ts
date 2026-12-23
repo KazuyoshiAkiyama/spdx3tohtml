@@ -123,7 +123,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     console.error(error);
     return null;
   });
-  const notice = owner.createElement('p');
+  const notice = owner.createElement('div');
   notice.className = 'table-status large-notice';
   notice.setAttribute('role', 'status');
   const host = owner.createElement('div');
