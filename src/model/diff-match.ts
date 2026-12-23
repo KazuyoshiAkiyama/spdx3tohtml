@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode } from './index.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode, type NodeLookup } from './index.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { purlParts, type PurlParts } from './vex.ts';
 
@@ -10,7 +10,7 @@ export const NOT_COMPARED = new Set(['spdxId', '@id', 'creationInfo']);
 // Blank nodes and relationships can name each other, and without a limit a small document takes minutes.
 export const MAX_NESTING = 6;
 
-export interface Source {
+export interface Source extends NodeLookup {
   doc: SpdxDocument;
   graph: readonly JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
@@ -23,11 +23,11 @@ function str(obj: JsonObject | undefined, key: string): string {
 }
 
 export function sourceOf(doc: SpdxDocument): Source {
-  const { graph, byId } = documentIndex(doc);
+  const { graph, byId, node } = documentIndex(doc);
   const document = graph.find((obj) => isKindOf(primaryType(obj), 'SpdxDocument'));
   const roots = refIds(document?.['rootElement']).flatMap((id) => byId.get(id)?.[0] ?? []);
   const [root] = roots;
-  return { doc, graph, byId, root: roots.length === 1 && root !== undefined && isKindOf(primaryType(graph[root] ?? {}), 'ElementCollection') ? root : null };
+  return { doc, graph, byId, node, root: roots.length === 1 && root !== undefined && isKindOf(primaryType(graph[root] ?? {}), 'ElementCollection') ? root : null };
 }
 
 function compared(source: Source, obj: JsonObject): boolean {

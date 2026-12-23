@@ -13,7 +13,12 @@ interface Referrer {
   key: string;
 }
 
-export interface DocumentIndex {
+// The first element of an id.
+export interface NodeLookup {
+  node(id: string): JsonObject | undefined;
+}
+
+export interface DocumentIndex extends NodeLookup {
   graph: JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
   relationships: readonly number[];
@@ -67,11 +72,6 @@ export function verificationCodeFiles(index: DocumentIndex, packageId: string): 
   return files;
 }
 
-export interface NodeLookup {
-  graph: readonly JsonObject[];
-  byId: ReadonlyMap<string, readonly number[]>;
-}
-
 // JSON-LD writes a reference as a string or as an object that holds only `@id`.
 export function referenceOf(value: Json): string | undefined {
   if (typeof value === 'string') return value;
@@ -80,7 +80,7 @@ export function referenceOf(value: Json): string | undefined {
 
 // A blank node has no identity outside its document, and a class such as ExternalIdentifier is a value of its element, also when it has an id.
 export function valueNode(lookup: NodeLookup, id: string): JsonObject | undefined {
-  const node = lookup.graph[lookup.byId.get(id)?.[0] ?? -1];
+  const node = lookup.node(id);
   return node && (id.startsWith('_:') || !isKindOf(primaryType(node), 'Element')) ? node : undefined;
 }
 
@@ -124,7 +124,7 @@ function buildIndex(graph: JsonObject[]): DocumentIndex {
     }
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
+  return { graph, byId, node: (id) => graph[byId.get(id)?.[0] ?? -1], relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
 }
 
 function countValues(obj: JsonObject, valuesByKey: Map<string, Map<string, number>>): void {

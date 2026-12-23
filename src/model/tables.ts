@@ -3,7 +3,7 @@ import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type 
 import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
-import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex } from './index.ts';
+import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
@@ -146,6 +146,29 @@ export interface Row {
   marked: boolean;
   change?: ChangeKind;
   removedElement?: JsonObject;
+}
+
+// The elements that the cells of a row read: the whole model, or the held parts of a document past the heap guard.
+export interface RowLookup extends NodeLookup {
+  at(position: number): JsonObject | undefined;
+  first(id: string): number | undefined;
+}
+
+const indexLookup = (index: DocumentIndex): RowLookup => ({ at: (position) => index.graph[position], first: (id) => first(index, id), node: index.node });
+
+// The columns whose cells need the relationships of the whole document.
+export const RELATED_COLUMNS: Readonly<Record<GridTab, readonly KnownColumnId[]>> = {
+  packages: ['vex', 'concluded', 'declared', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
+  files: ['package', 'concluded', 'declared'],
+  licenses: ['usedBy'],
+  vulnerabilities: [],
+  relationships: [],
+  other: [],
+};
+
+interface Related {
+  facts: TableFacts;
+  security: VexFacts;
 }
 
 export interface TableFacts {
@@ -355,7 +378,7 @@ export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNot
     const type = LICENSE_RELATIONSHIPS.find((name) => name === relationship['relationshipType']);
     const ends = endpoints(relationship);
     if (type === undefined || !ends.from.includes(id)) continue;
-    notes.push({ relationship: position, type, licenses: ends.to.map((end) => chipFor(index, end)), comment: str(relationship, 'comment') });
+    notes.push({ relationship: position, type, licenses: ends.to.map((end) => chipFor(indexLookup(index), end)), comment: str(relationship, 'comment') });
   }
   return notes;
 }
@@ -394,56 +417,78 @@ export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, k
   return built;
 }
 
-function propertyCells(index: DocumentIndex, tab: GridTab, obj: JsonObject, at: number, keys: readonly string[]): Row['cells'] {
+function propertyCells(lookup: RowLookup, tab: GridTab, obj: JsonObject, at: number, keys: readonly string[]): Row['cells'] {
   const facts = tabProperties(tab);
   return Object.fromEntries(keys.map((key) => {
-    const cell = propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(index, ids, source));
+    const cell = propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(lookup, ids, source));
     return [propertyColumnId(key), key === DOWNLOAD ? withAddress(cell) : cell];
   }));
 }
 
 function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
   const index = documentIndex(doc);
+  const lookup = indexLookup(index);
   const facts = tableFacts(doc);
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
   const rows: Row[] = [];
-  if (tab === 'vulnerabilities') return vulnerabilityRows(doc, index, facts, within, keys, vex);
+  if (tab === 'vulnerabilities') return vulnerabilityRows(doc, lookup, facts, within, keys, vex);
   if (tab === 'relationships') {
     for (const at of index.relationships) {
       const obj = index.graph[at];
-      if (obj) rows.push(...relationshipRows(index, obj, at, within, propertyCells(index, tab, obj, at, keys)));
+      if (obj) rows.push(...relationshipRows(lookup, obj, at, within, propertyCells(lookup, tab, obj, at, keys)));
     }
     return rows;
   }
-  const security = vexFacts(doc, vex);
+  const related = { facts, security: vexFacts(doc, vex) };
   facts.tabOf.forEach((held, at) => {
     const obj = index.graph[at];
     if (held !== tab || !obj) return;
     if (tab === 'files' && within !== null && !within.has(at)) return;
-    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, index, facts, obj, at, security), ...propertyCells(index, tab, obj, at, keys) }, marked: at === scope });
+    rows.push({ key: String(at), index: at, cells: { ...cellsFor(tab, lookup, related, obj, at), ...propertyCells(lookup, tab, obj, at, keys) }, marked: at === scope });
   });
   if (tab === 'other') {
-    const order = new Intl.Collator('en');
-    const rank = (row: Row): number => profileRank(index.graph[row.index ?? -1]);
+    const rank = (row: Row): number => profileRank(primaryType(index.graph[row.index ?? -1] ?? {}));
     rows.sort((left, right) => rank(left) - rank(right)
-      || order.compare(cellText(left.cells.type), cellText(right.cells.type))
+      || TYPE_ORDER.compare(cellText(left.cells.type), cellText(right.cells.type))
       || (left.index ?? 0) - (right.index ?? 0));
   }
   return rows;
 }
 
-function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, security: VexFacts): Row['cells'] {
+// The rows of one element of a document past the heap guard, none until its part is held. Their cells read
+// the element and the elements it names, and leave out the columns of RELATED_COLUMNS.
+export function ownRows(lookup: RowLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[]): Row[] {
+  const obj = lookup.at(at);
+  if (obj === undefined) return [];
+  const own = propertyCells(lookup, tab, obj, at, keys);
+  if (tab === 'relationships') return relationshipRows(lookup, obj, at, null, own);
+  return [{ key: String(at), index: at, cells: { ...cellsFor(tab, lookup, null, obj, at), ...own }, marked: false }];
+}
+
+// The order of the Other tab, from the type of each element.
+export function otherOrder(positions: Uint32Array, typeOf: (position: number) => string): Uint32Array {
+  const ranks = new Map<string, number>();
+  const rank = (position: number): number => {
+    const type = typeOf(position);
+    let known = ranks.get(type);
+    if (known === undefined) ranks.set(type, (known = profileRank(type)));
+    return known;
+  };
+  return positions.slice().sort((left, right) => rank(left) - rank(right) || TYPE_ORDER.compare(typeOf(left), typeOf(right)) || left - right);
+}
+
+function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lookup: RowLookup, related: Related | null, obj: JsonObject, at: number): Row['cells'] {
   switch (tab) {
     case 'packages':
-      return packageCells(index, facts, obj, at, security);
+      return packageCells(lookup, related, obj, at);
     case 'files':
-      return fileCells(index, facts, obj, at);
+      return fileCells(lookup, related, obj, at);
     case 'licenses':
       return {
+        ...(related && { usedBy: { kind: 'number', value: related.facts.licenseUsers.get(at) ?? 0 } }),
         name: { kind: 'jump', ...labelOf(obj, displayName(obj)) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
-        usedBy: { kind: 'number', value: facts.licenseUsers.get(at) ?? 0 },
         id: identifier(obj, at),
       };
     case 'other': {
@@ -507,35 +552,35 @@ function purpose(obj: JsonObject, at: number): Cell {
   return property(obj, at, 'software_primaryPurpose');
 }
 
-function chipFor(index: DocumentIndex, id: string): Chip {
-  const at = first(index, id);
-  const obj = at === undefined ? undefined : index.graph[at];
+function chipFor(lookup: RowLookup, id: string): Chip {
+  const at = lookup.first(id);
+  const obj = at === undefined ? undefined : lookup.at(at);
   if (at === undefined || !obj) return { index: null, id, label: individualLabel(id) ?? id };
   return { index: at, id, label: displayName(obj) };
 }
 
-function chips(index: DocumentIndex, ids: readonly string[], source?: CellSource): Cell {
-  const cell: Cell = { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(index, id)), unowned: false };
+function chips(lookup: RowLookup, ids: readonly string[], source?: CellSource): Cell {
+  const cell: Cell = { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(lookup, id)), unowned: false };
   return source ? { ...cell, source } : cell;
 }
 
-function references(index: DocumentIndex, obj: JsonObject, at: number, key: string): Cell {
-  return chips(index, refIds(obj[key]), { index: at, key });
+function references(lookup: RowLookup, obj: JsonObject, at: number, key: string): Cell {
+  return chips(lookup, refIds(obj[key]), { index: at, key });
 }
 
-function chipsAt(index: DocumentIndex, positions: readonly number[]): Chip[] {
+function chipsAt(lookup: RowLookup, positions: readonly number[]): Chip[] {
   return positions.flatMap((at) => {
-    const obj = index.graph[at];
+    const obj = lookup.at(at);
     return obj ? [{ index: at, id: elementId(obj) ?? '', label: displayName(obj) }] : [];
   });
 }
 
 const HASH_SHOWN = 12;
 
-function hashes(index: DocumentIndex, obj: JsonObject, at: number): Cell {
+function hashes(lookup: RowLookup, obj: JsonObject, at: number): Cell {
   const values: string[] = [];
   let brief = '';
-  for (const item of inlineOrReferencedNodes(index, obj['verifiedUsing'])) {
+  for (const item of inlineOrReferencedNodes(lookup, obj['verifiedUsing'])) {
     const hash = str(item, 'hashValue');
     if (hash === '') continue;
     const algorithm = str(item, 'algorithm');
@@ -558,37 +603,43 @@ function noticeTexts(obj: JsonObject): string[] {
   return [...strings(obj['software_copyrightText']), ...strings(obj['software_attributionText'])];
 }
 
-function packageCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number, { badges, byProduct }: VexFacts): Row['cells'] {
+function packageCells(lookup: RowLookup, related: Related | null, obj: JsonObject, at: number): Row['cells'] {
+  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiersOf(lookup, obj['externalIdentifier'], PACKAGE_URL_TYPES)]);
+  return {
+    ...(related && relatedPackageCells(lookup, related, obj, at)),
+    name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
+    id: identifier(obj, at),
+    type: text(primaryType(obj)),
+    version: property(obj, at, 'software_packageVersion'),
+    supplier: references(lookup, obj, at, 'suppliedBy'),
+    originator: references(lookup, obj, at, 'originatedBy'),
+    download: withAddress(property(obj, at, DOWNLOAD)),
+    hashes: hashes(lookup, obj, at),
+    homePage: property(obj, at, 'software_homePage'),
+    copyright: property(obj, at, 'software_copyrightText', firstLine),
+    purl: text([...purl].join(', ')),
+    cpe: text(identifiersOf(lookup, obj['externalIdentifier'], ['cpe22', 'cpe23']).join(', ')),
+    purpose: purpose(obj, at),
+  };
+}
+
+function relatedPackageCells(lookup: RowLookup, { facts, security: { badges, byProduct } }: Related, obj: JsonObject, at: number): Row['cells'] {
   const own = facts.contents.get(at) ?? [];
   const notices = new Set<string>();
-  for (const holder of [obj, ...own.map((member) => index.graph[member])]) {
+  for (const holder of [obj, ...own.map((member) => lookup.at(member))]) {
     if (!holder) continue;
     for (const value of noticeTexts(holder)) if (!NO_TEXT.has(value.trim())) notices.add(value);
   }
   const notice = [...notices];
   const depends = facts.dependencies.get(at) ?? [];
-  const purl = new Set([...strings(obj['software_packageUrl']), ...identifiersOf(index, obj['externalIdentifier'], PACKAGE_URL_TYPES)]);
   return {
-    name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },
-    id: identifier(obj, at),
-    type: text(primaryType(obj)),
-    version: property(obj, at, 'software_packageVersion'),
-    supplier: references(index, obj, at, 'suppliedBy'),
-    originator: references(index, obj, at, 'originatedBy'),
-    download: withAddress(property(obj, at, DOWNLOAD)),
-    hashes: hashes(index, obj, at),
-    homePage: property(obj, at, 'software_homePage'),
-    concluded: chips(index, facts.concluded.get(at) ?? []),
-    declared: chips(index, facts.declared.get(at) ?? []),
-    copyright: property(obj, at, 'software_copyrightText', firstLine),
-    purl: text([...purl].join(', ')),
-    cpe: text(identifiersOf(index, obj['externalIdentifier'], ['cpe22', 'cpe23']).join(', ')),
+    concluded: chips(lookup, facts.concluded.get(at) ?? []),
+    declared: chips(lookup, facts.declared.get(at) ?? []),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
-    purpose: purpose(obj, at),
     files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
-    dependencies: { kind: 'chips', chips: chipsAt(index, depends), unowned: false },
+    dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), unowned: false },
     vulnerabilities: {
       kind: 'findings',
       findings: (byProduct.get(at) ?? []).map(({ key, vulnerability, claims }) => {
@@ -603,28 +654,30 @@ function firstLine(value: string): string {
   return value.split(/\r?\n/, 1)[0] ?? '';
 }
 
-function fileCells(index: DocumentIndex, facts: TableFacts, obj: JsonObject, at: number): Row['cells'] {
+function fileCells(lookup: RowLookup, related: Related | null, obj: JsonObject, at: number): Row['cells'] {
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
-  const owners = facts.owners.get(at) ?? [];
+  const owners = related?.facts.owners.get(at) ?? [];
   return {
+    ...(related && {
+      package: { kind: 'chips', chips: chipsAt(lookup, owners), unowned: owners.length === 0 },
+      concluded: chips(lookup, related.facts.concluded.get(at) ?? []),
+      declared: chips(lookup, related.facts.declared.get(at) ?? []),
+    }),
     name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
     purpose: purpose(obj, at),
-    package: { kind: 'chips', chips: chipsAt(index, owners), unowned: owners.length === 0 },
-    fromFile: references(index, obj, at, 'software_snippetFromFile'),
+    fromFile: references(lookup, obj, at, 'software_snippetFromFile'),
     contentType: property(obj, at, 'contentType'),
-    hashes: hashes(index, obj, at),
-    concluded: chips(index, facts.concluded.get(at) ?? []),
-    declared: chips(index, facts.declared.get(at) ?? []),
+    hashes: hashes(lookup, obj, at),
     copyright: property(obj, at, 'software_copyrightText', firstLine),
     id: identifier(obj, at),
   };
 }
 
-function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, within: ReadonlySet<number> | null, generic: Row['cells']): Row[] {
+function relationshipRows(lookup: RowLookup, obj: JsonObject, at: number, within: ReadonlySet<number> | null, generic: Row['cells']): Row[] {
   const ends = endpoints(obj);
   const inScope = (id: string | undefined): boolean => {
-    const end = id === undefined ? undefined : first(index, id);
+    const end = id === undefined ? undefined : lookup.first(id);
     return end !== undefined && within !== null && within.has(end);
   };
   const shared = {
@@ -646,8 +699,8 @@ function relationshipRows(index: DocumentIndex, obj: JsonObject, at: number, wit
         index: at,
         cells: {
           ...shared,
-          from: chips(index, from === undefined ? [] : [from], { index: at, key: 'from' }),
-          to: chips(index, to === undefined ? [] : [to], { index: at, key: 'to' }),
+          from: chips(lookup, from === undefined ? [] : [from], { index: at, key: 'from' }),
+          to: chips(lookup, to === undefined ? [] : [to], { index: at, key: 'to' }),
         },
         marked: false,
       });
@@ -662,11 +715,11 @@ function withoutSource(cell: Cell): Cell {
   return rest;
 }
 
-function productCell(index: DocumentIndex, facts: TableFacts, product: Finding['product']): Cell {
+function productCell(lookup: RowLookup, facts: TableFacts, product: Finding['product']): Cell {
   if (product === null) return text('');
   if (product.kind === 'unmatched') return { kind: 'jump', text: product.label, target: null };
   if (product.kind === 'outside') return { kind: 'text', text: product.id, identifier: true };
-  const obj = index.graph[product.index];
+  const obj = lookup.at(product.index);
   if (!obj) return text('');
   const shown = labelOf(obj, displayName(obj));
   return SCOPE_TABS.has(facts.tabOf[product.index] ?? 'other') ? { kind: 'jump', ...shown, target: product.index } : { kind: 'text', ...shown };
@@ -676,15 +729,15 @@ function listCell(values: readonly string[], first = values[0] ?? ''): Cell {
   return { kind: 'overflow', first, values };
 }
 
-function vulnerabilityRows(doc: SpdxDocument, index: DocumentIndex, facts: TableFacts, within: ReadonlySet<number> | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
+function vulnerabilityRows(doc: SpdxDocument, lookup: RowLookup, facts: TableFacts, within: ReadonlySet<number> | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
   const rows: Row[] = [];
   for (const finding of vexFacts(doc, vex).findings) {
     const { product, element } = finding;
     if (within !== null && !(product?.kind === 'element' && within.has(product.index))) continue;
-    const obj = element === null ? undefined : index.graph[element];
+    const obj = element === null ? undefined : lookup.at(element);
     const last = finding.claims.at(-1);
     const overridden = overriddenClaims(finding);
-    const own = Object.fromEntries(Object.entries(propertyCells(index, 'vulnerabilities', obj ?? {}, element ?? -1, keys)).map(([id, cell]) => [id, cell && withoutSource(cell)]));
+    const own = Object.fromEntries(Object.entries(propertyCells(lookup, 'vulnerabilities', obj ?? {}, element ?? -1, keys)).map(([id, cell]) => [id, cell && withoutSource(cell)]));
     rows.push({
       key: finding.key,
       index: element,
@@ -693,7 +746,7 @@ function vulnerabilityRows(doc: SpdxDocument, index: DocumentIndex, facts: Table
         vulnerability: text(finding.vulnerability),
         status: { kind: 'statuses', statuses: last ? [{ status: last.status }] : [] },
         conflict: listCell(overridden, overridden.length === 0 ? '' : `⚠ ${overridden[0]}`),
-        product: productCell(index, facts, product),
+        product: productCell(lookup, facts, product),
         justification: text(last?.justification ?? ''),
         details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
         assessments: listCell(finding.assessments),
@@ -708,8 +761,10 @@ function vulnerabilityRows(doc: SpdxDocument, index: DocumentIndex, facts: Table
 
 const PROFILE_ORDER: readonly string[] = MAJOR_PROFILES;
 
-function profileRank(obj: JsonObject | undefined): number {
-  const profile = obj ? classAssignment(primaryType(obj))?.profile : undefined;
+const TYPE_ORDER = new Intl.Collator('en');
+
+function profileRank(type: string): number {
+  const profile = classAssignment(type)?.profile;
   const rank = profile === undefined ? -1 : PROFILE_ORDER.indexOf(profile);
   return rank < 0 ? PROFILE_ORDER.length : rank;
 }
