@@ -1,5 +1,5 @@
 import { partSelector } from './embed.ts';
-import { countOf, rawPart, rawRoot, type FoundParts, type RawPart } from './format.ts';
+import { checkedRoot, countOf, DAMAGED, PartsError, rawPart, rawRoot, type FoundParts, type RawPart } from './format.ts';
 
 interface ScriptLike {
   getAttribute(name: string): string | null;
@@ -38,4 +38,11 @@ export function takePartsFromDocument(document: DocumentLike, doc: string, rootI
     elementCount: sum(scripts, 'data-count'),
     jsonCharacters: sum(scripts, 'data-json'),
   };
+}
+
+// The count sizes the arrays of a reader, so a damaged count must fail before they are allocated.
+export function checkedElementCount(found: PartsInDocument): number {
+  const { count } = checkedRoot(found.root);
+  if (count !== found.elementCount) throw new PartsError(DAMAGED);
+  return count;
 }

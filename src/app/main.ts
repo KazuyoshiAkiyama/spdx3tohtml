@@ -1,6 +1,5 @@
 import { DocumentError } from '../model/document.ts';
-import { partPool, PartsError, takePartsFromDocument, WorkerError, type PartsInDocument } from '../parts/index.ts';
-import workerSource from 'virtual:part-worker';
+import { PartsError, takePartsFromDocument, WorkerError, type PartsInDocument } from '../parts/index.ts';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
@@ -9,7 +8,7 @@ import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
 import { mountLarge } from './large.ts';
-import { openDocument, poolSize, readLegacy } from './open.ts';
+import { openDocument, readLegacy } from './open.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
@@ -54,12 +53,7 @@ async function start(root: HTMLElement): Promise<void> {
       if (status) status.textContent = text(lang, 'readingPart', { done, total });
     };
     if (large) {
-      const pool = partPool(workerSource, poolSize(main.partCount, navigator.hardwareConcurrency || 1));
-      try {
-        await mountLarge(root, await openDocument(main, pool, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null });
-      } finally {
-        pool.close();
-      }
+      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null });
       return;
     }
     const data = await readLegacy(main, onPart);
@@ -78,7 +72,7 @@ async function start(root: HTMLElement): Promise<void> {
     });
   } catch (error) {
     if (error instanceof WorkerError) {
-      root.textContent = text(lang, 'workersFailed', { detail: error.message });
+      root.textContent = text(lang, error.started ? 'workerFailed' : 'workersCannotStart', { detail: error.message });
       return;
     }
     const detail = error instanceof DocumentError || error instanceof PartsError || error instanceof ConfigError ? `: ${error.message}` : '';

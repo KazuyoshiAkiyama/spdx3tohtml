@@ -1,5 +1,4 @@
-import { checkedEncoding, checkedPart, checkedRoot, countOf, DAMAGED, PartsError, placeKeys, type JsonObject } from './format.ts';
-import type { PartsInDocument } from './dom.ts';
+import { checkedEncoding, checkedPart, checkedRoot, countOf, DAMAGED, PartsError, placeKeys, type FoundParts, type JsonObject } from './format.ts';
 import type { PartPool } from './pool.ts';
 
 interface PartInfo {
@@ -20,45 +19,36 @@ export interface Hold {
 export interface PartStore {
   parsed(part: number): ParsedPart | undefined;
   hold(parts: Iterable<number>): Promise<Hold>;
-}
-
-export interface PartRead<Result> {
-  keys: Uint32Array;
-  result: Result;
+  close(): void;
 }
 
 export interface StoreOptions<Task, Result> {
-  found: PartsInDocument;
-  pool: PartPool;
+  found: FoundParts;
+  pool: PartPool<Task, Result>;
   task: Task;
   asElement(value: JsonObject): JsonObject;
-  onPart(part: number, read: PartRead<Result>): void;
+  onPart(part: number, read: { keys: Uint32Array; result: Result }): void;
   // Parts that no hold keeps leave memory, oldest first, past this many characters of JSON.
   cacheCharacters: number;
 }
 
 const PARTS_IN_FLIGHT_PER_WORKER = 2;
 
-// The count sizes the arrays of a reader, so a damaged count must fail before they are allocated.
-export function rootCount(found: PartsInDocument): number {
-  const { count } = checkedRoot(found.root);
-  if (count !== found.elementCount) throw new PartsError(DAMAGED);
-  return count;
-}
-
 export async function openStore<Task, Result>(options: StoreOptions<Task, Result>): Promise<{ root: string; store: PartStore }> {
   const { found, pool, task, onPart } = options;
-  const count = rootCount(found);
+  const { json, count } = checkedRoot(found.root);
   const taken = new Uint8Array(Math.ceil(count / 8));
   const parts: PartInfo[] = [];
   const failed = new AbortController();
   const reading = new Set<Promise<void>>();
+  let filled = 0;
 
   async function read(part: number, data: string): Promise<void> {
     const info = parts[part] as PartInfo;
-    const reply = await pool.run<Task, Result>(data, info.count, task, failed.signal);
+    const reply = await pool.run(data, info.count, task, failed.signal);
     placeKeys(reply.keys, taken, count);
-    info.bytes = reply.bytes ?? info.bytes;
+    filled += reply.keys.length;
+    info.bytes = reply.bytes;
     onPart(part, { keys: reply.keys, result: reply.result });
   }
 
@@ -71,15 +61,17 @@ export async function openStore<Task, Result>(options: StoreOptions<Task, Result
       if (reading.size >= pool.size * PARTS_IN_FLIGHT_PER_WORKER) await Promise.race(reading);
     }
     await Promise.all(reading);
+    if (filled !== count) throw new PartsError(DAMAGED);
   } catch (error) {
     failed.abort(error);
     await Promise.allSettled(reading);
+    pool.close();
     throw error;
   }
-  return { root: checkedRoot(found.root).json, store: partStore(parts, pool, options.asElement, options.cacheCharacters) };
+  return { root: json, store: partStore(parts, pool, options.asElement, options.cacheCharacters) };
 }
 
-function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value: JsonObject) => JsonObject, cacheCharacters: number): PartStore {
+function partStore<Task, Result>(parts: readonly PartInfo[], pool: PartPool<Task, Result>, asElement: (value: JsonObject) => JsonObject, cacheCharacters: number): PartStore {
   const cache = new Map<number, ParsedPart>();
   const loading = new Map<number, Promise<void>>();
   const pins = new Map<number, number>();
@@ -90,7 +82,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
     cache.set(part, parsed);
   }
 
-  function evict(): void {
+  function evictUnheldPastCharacters(): void {
     for (const part of cache.keys()) {
       if (characters <= cacheCharacters) return;
       if (pins.has(part)) continue;
@@ -119,7 +111,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
       if (left > 0) pins.set(part, left);
       else pins.delete(part);
     }
-    evict();
+    evictUnheldPastCharacters();
   }
 
   function parsed(part: number): ParsedPart | undefined {
@@ -130,6 +122,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
 
   return {
     parsed,
+    close: () => pool.close(),
     async hold(wanted) {
       const held = [...new Set(wanted)];
       for (const part of held) pins.set(part, (pins.get(part) ?? 0) + 1);
@@ -140,7 +133,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
         throw error;
       }
       for (const part of held) parsed(part);
-      evict();
+      evictUnheldPastCharacters();
       let released = false;
       return {
         release() {

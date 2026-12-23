@@ -3,11 +3,11 @@ import { checkedPart, notEncoded, PartsError, type CheckedPart } from './format.
 
 // A worker takes one request at a time, so a reply needs no id.
 export type PartRequest<Task> =
-  | { op: 'run'; part: string | Uint8Array<ArrayBuffer>; count: number; task: Task }
+  | { op: 'run'; part: string; count: number; task: Task }
   | { op: 'inflate'; bytes: Uint8Array<ArrayBuffer> };
 
 export type PartReply<Result> =
-  | { op: 'run'; keys: Uint32Array; bytes?: Uint8Array<ArrayBuffer>; result: Result }
+  | { op: 'run'; keys: Uint32Array; bytes: Uint8Array<ArrayBuffer>; result: Result }
   | { op: 'inflate'; text: Uint8Array<ArrayBuffer> }
   | { op: 'error'; message: string; parts: boolean };
 
@@ -33,13 +33,11 @@ export function servePartWorker<Task, Result>(handle: (part: CheckedPart, task: 
       const text = await inflate(request.bytes);
       return [{ op: 'inflate', text }, [text.buffer]];
     }
-    const encoded = typeof request.part === 'string';
-    const bytes = typeof request.part === 'string' ? decoded(request.part) : request.part;
+    const bytes = decoded(request.part);
     const text = new TextDecoder().decode(await inflate(bytes));
     const part = checkedPart(text, request.count);
     const result = await handle(part, request.task);
-    const reply: PartReply<Result> = { op: 'run', keys: part.keys, result, ...(encoded ? { bytes } : {}) };
-    return [reply, [part.keys.buffer, ...transfer(result), ...(encoded ? [bytes.buffer] : [])]];
+    return [{ op: 'run', keys: part.keys, bytes, result }, [part.keys.buffer, bytes.buffer, ...transfer(result)]];
   }
   scope.onmessage = ({ data }: MessageEvent<PartRequest<Task>>) => {
     answer(data).then(

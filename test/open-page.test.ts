@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { openDocument, readLegacy } from '../src/app/open.ts';
@@ -10,24 +9,20 @@ import { savedPage, spdxWriter } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { documentPanel, tabCounts } from '../src/model/tables.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
-import { gzipBase64Pack, partPool, PartsError, takePartsFromDocument, type PartPool } from '../src/parts/index.ts';
-import { fixture, repoPath } from './fixture.ts';
+import { gzipBase64Pack, PartsError, takePartsFromDocument } from '../src/parts/index.ts';
+import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { freshPage } from './support/graph-page.ts';
 
 const RICH = parseDocument(fixture('rich-sample.spdx.json'));
-const workerSource = readFileSync(repoPath('dist', 'part-worker.js'), 'utf8');
 const CACHE = 85_000_000;
-let pool: PartPool;
 let html = '';
 
 before(async () => {
   Object.assign(globalThis, { Worker: InProcessBlobWorker });
-  pool = partPool(workerSource, 2);
   html = (await savedPage({ title: 't', css: '', js: '', notices: '' }, RICH)).join('');
 });
 after(() => {
-  pool.close();
   Reflect.deleteProperty(globalThis, 'Worker');
 });
 
@@ -48,7 +43,7 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual(graphOf(await readLegacy(partsOf(html), () => {})), graphOf(RICH));
     const counts = tabCounts(RICH, null);
     const { root } = freshPage();
-    await mountLarge(root, await openDocument(partsOf(html), pool, CACHE, () => {}), { lang: 'en', diff: false });
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false });
     const shown = Object.fromEntries([...root.querySelectorAll('[role="tab"]')].map((tab) => [tab.getAttribute('data-tab'), tab.querySelector('.tab-count')?.textContent]));
     assert.deepEqual(shown, Object.fromEntries(TAB_IDS.map((id) => [id, id === 'vulnerabilities' ? '' : String(counts[id])])));
     assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(RICH));
@@ -58,7 +53,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
     const { root } = freshPage();
-    await mountLarge(root, await openDocument(partsOf(html), pool, CACHE, () => {}), { lang: 'en', diff: false });
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false });
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-role="tabs"] [role="tab"]')];
     assert.deepEqual(tabs.map((tab) => tab.getAttribute('tabindex')), TAB_IDS.map((id) => (id === 'document' ? '0' : '-1')));
   });
@@ -71,18 +66,18 @@ describe('a page that opens its parts in workers', () => {
     document['rootElement'] = packages.map((obj) => obj.spdxId);
     const doc = withGraph(RICH, [...graph, ...packages]);
     const { root } = freshPage();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), pool, CACHE, () => {}), { lang: 'en', diff: false });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false });
     assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(doc));
   });
 
   it('keeps the tab counts and says so when the Document panel cannot be read', async () => {
-    const opened = await openDocument(partsOf(html), pool, CACHE, () => {});
+    const opened = await openDocument(partsOf(html), CACHE, () => {});
     const { root } = freshPage();
     const errors: unknown[] = [];
     const logged = console.error;
     console.error = (error: unknown) => void errors.push(error);
     try {
-      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')) } }, { lang: 'en', diff: false });
+      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')), close() {} } }, { lang: 'en', diff: false });
     } finally {
       console.error = logged;
     }
@@ -95,12 +90,12 @@ describe('a page that opens its parts in workers', () => {
   it('refuses a damaged part that a worker reads', async () => {
     const damaged = html.replace(/(class="jsonld-part"[^>]*>)H4sI/, '$1H4sX');
     assert.notEqual(damaged, html);
-    await assert.rejects(openDocument(partsOf(damaged), pool, CACHE, () => {}), (error) => error instanceof PartsError && /not valid gzip\+base64|damaged/.test(error.message));
+    await assert.rejects(openDocument(partsOf(damaged), CACHE, () => {}), (error) => error instanceof PartsError && /not valid gzip\+base64|damaged/.test(error.message));
   });
 
   it('refuses a root whose count is not the sum of the counts of its parts', async () => {
     const wrong = html.replace(/(id="spdx-root"[^>]*data-count=")\d+/, '$1999999999');
     assert.notEqual(wrong, html);
-    await assert.rejects(openDocument(partsOf(wrong), pool, CACHE, () => {}), /incomplete or damaged/);
+    await assert.rejects(openDocument(partsOf(wrong), CACHE, () => {}), /incomplete or damaged/);
   });
 });

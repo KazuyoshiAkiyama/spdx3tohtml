@@ -4,18 +4,17 @@ import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { spdxWriter } from '../src/html/page.ts';
-import { gzipBase64Pack, openStore, partPool, PartsError, takePartsFromDocument, WorkerError, type JsonObject, type PartPool } from '../src/parts/index.ts';
+import { gzipBase64Pack, openStore, partPool, PartsError, takePartsFromDocument, WorkerError, type JsonObject } from '../src/parts/index.ts';
+import { PART_WORKER_FILE } from '../src/app/part-worker-asset.ts';
 import { repoPath } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 
-const workerSource = readFileSync(repoPath('dist', 'part-worker.js'), 'utf8');
+const workerSource = readFileSync(repoPath('dist', PART_WORKER_FILE), 'utf8');
 const ELEMENTS: JsonObject[] = Array.from({ length: 6 }, (_, at) => ({ type: 'software_Package', spdxId: `https://example.org/p-${at}`, name: `p${at}` }));
-let pool: PartPool;
 let page = '';
 
 before(async () => {
   Object.assign(globalThis, { Worker: InProcessBlobWorker });
-  pool = partPool(workerSource, 2);
   const scripts: string[] = [];
   const writer = spdxWriter('main', gzipBase64Pack, (text) => scripts.push(text), 1);
   for (const element of ELEMENTS) await writer.add(element);
@@ -23,17 +22,17 @@ before(async () => {
   page = scripts.join('');
 });
 after(() => {
-  pool.close();
   Reflect.deleteProperty(globalThis, 'Worker');
 });
 
 const partsOf = (html: string) => takePartsFromDocument(parseHTML(html).document, 'main', ROOT_ID.main);
 const PART_JSON = (): number => Number(/class="jsonld-part"[^>]*data-json="(\d+)"/.exec(page)?.[1]);
-const stored = (html: string, cacheCharacters: number) => openStore({ found: partsOf(html), pool, task: { kind: 'digest' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
+const stored = (html: string, cacheCharacters: number) => openStore({ found: partsOf(html), pool: partPool(workerSource, 2), task: { kind: 'digest' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
 
 describe('the store of the parts', () => {
   it('keeps a held part, and lets parts that no hold keeps go, least recently used first', async () => {
     const { store } = await stored(page, Math.floor(PART_JSON() * 2.5));
+    after(() => store.close());
     const resident = (): number[] => ELEMENTS.flatMap((_, part) => (store.parsed(part) ? [part] : []));
     const first = await store.hold([0, 1, 2, 3]);
     assert.deepEqual(resident(), [0, 1, 2, 3]);
@@ -63,7 +62,7 @@ describe('the store of the parts', () => {
 describe('the pool of the part workers', () => {
   const partOf = (html: string): string => /class="jsonld-part"[^>]*>([^<]*)</.exec(html)?.[1] ?? '';
 
-  it('fails its work with a WorkerError when a worker cannot start, fails, or sends a reply that cannot be read', async () => {
+  it('fails its work with a WorkerError that tells whether a worker started, when one cannot start, fails, or sends a reply that cannot be read', async () => {
     class Unstartable {
       constructor() {
         throw new Error('Refused to create a worker');
@@ -79,10 +78,10 @@ describe('the pool of the part workers', () => {
         setTimeout(() => this.onmessageerror?.());
       }
     }
-    for (const [Stand, message] of [[Unstartable, 'Refused to create a worker'], [Failing, 'Script error'], [Unreadable, 'A worker sent a reply that the page cannot read']] as const) {
+    for (const [Stand, message, started] of [[Unstartable, 'Refused to create a worker', false], [Failing, 'Script error', false], [Unreadable, 'A worker sent a reply that the page cannot read', true]] as const) {
       Object.assign(globalThis, { Worker: Stand });
       const broken = partPool(workerSource, 1);
-      await assert.rejects(broken.run(partOf(page), 1, { kind: 'digest' }), (error) => error instanceof WorkerError && error.message === message, Stand.name);
+      await assert.rejects(broken.run(partOf(page), 1, { kind: 'digest' }), (error) => error instanceof WorkerError && error.message === message && error.started === started, Stand.name);
       broken.close();
     }
     Object.assign(globalThis, { Worker: InProcessBlobWorker });

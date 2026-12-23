@@ -1,39 +1,43 @@
 import { PartsError } from './format.ts';
 import type { PartReply, PartRequest } from './worker.ts';
 
+// started is false when no worker could start, as when the Content Security Policy refuses it.
 export class WorkerError extends Error {
-  constructor(message: string) {
+  readonly started: boolean;
+  constructor(message: string, started: boolean) {
     super(message);
     this.name = 'WorkerError';
+    this.started = started;
   }
 }
 
 export interface RunReply<Result> {
   keys: Uint32Array;
-  bytes: Uint8Array<ArrayBuffer> | undefined;
+  bytes: Uint8Array<ArrayBuffer>;
   result: Result;
 }
 
-export interface PartPool {
+export interface PartPool<Task, Result> {
   readonly size: number;
-  run<Task, Result>(part: string | Uint8Array<ArrayBuffer>, count: number, task: Task, signal?: AbortSignal): Promise<RunReply<Result>>;
+  run(part: string, count: number, task: Task, signal?: AbortSignal): Promise<RunReply<Result>>;
   inflate(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
   close(): void;
 }
 
-interface Job {
-  ask: PartRequest<unknown>;
+interface Job<Task, Result> {
+  ask: PartRequest<Task>;
   signal: AbortSignal | undefined;
-  settle(reply: PartReply<unknown>): void;
+  settle(reply: PartReply<Result>): void;
   fail(error: unknown): void;
 }
 
-export function partPool(source: string, size: number): PartPool {
+export function partPool<Task, Result>(source: string, size: number): PartPool<Task, Result> {
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   const workers: Worker[] = [];
   const idle: Worker[] = [];
-  const busy = new Map<Worker, Job>();
-  const queue: Job[] = [];
+  const busy = new Map<Worker, Job<Task, Result>>();
+  const queue: Job<Task, Result>[] = [];
+  const answered = new WeakSet<Worker>();
   let broken: WorkerError | null = null;
 
   function breakPool(error: WorkerError): void {
@@ -43,29 +47,28 @@ export function partPool(source: string, size: number): PartPool {
     for (const job of jobs) job.fail(broken);
   }
 
-  function start(): void {
+  function started(): Worker | WorkerError {
     let worker: Worker;
     try {
       worker = new Worker(url);
     } catch (error) {
-      breakPool(new WorkerError(error instanceof Error ? error.message : String(error)));
-      return;
+      return new WorkerError(error instanceof Error ? error.message : String(error), false);
     }
-    workers.push(worker);
-    worker.onmessage = ({ data }: MessageEvent<PartReply<unknown>>) => {
+    worker.onmessage = ({ data }: MessageEvent<PartReply<Result>>) => {
+      answered.add(worker);
       busy.get(worker)?.settle(data);
       done(worker);
     };
     worker.onmessageerror = () => {
-      busy.get(worker)?.fail(new WorkerError('A worker sent a reply that the page cannot read'));
+      busy.get(worker)?.fail(new WorkerError('A worker sent a reply that the page cannot read', true));
       done(worker);
     };
-    // The error event belongs to no request, as when the worker script fails to load.
+    // The error event belongs to no request. Before the first reply it is the script that failed to load.
     worker.onerror = (event) => {
       event.preventDefault();
-      breakPool(new WorkerError(event.message || 'A worker failed'));
+      breakPool(new WorkerError(event.message || 'A worker failed', answered.has(worker)));
     };
-    idle.push(worker);
+    return worker;
   }
 
   function done(worker: Worker): void {
@@ -82,23 +85,27 @@ export function partPool(source: string, size: number): PartPool {
         job.fail(job.signal.reason);
         continue;
       }
-      // A worker that cannot start breaks the pool, which fails the queue.
-      if (idle.length === 0 && workers.length < size) start();
+      if (idle.length === 0 && workers.length < size) {
+        const worker = started();
+        if (worker instanceof WorkerError) return breakPool(worker);
+        workers.push(worker);
+        idle.push(worker);
+      }
       const worker = idle.pop();
       if (worker === undefined) return;
       queue.shift();
       busy.set(worker, job);
-      worker.postMessage(job.ask satisfies PartRequest<unknown>);
+      worker.postMessage(job.ask);
     }
   }
 
-  function ask(question: PartRequest<unknown>, signal: AbortSignal | undefined): Promise<PartReply<unknown>> {
+  function ask(question: PartRequest<Task>, signal: AbortSignal | undefined): Promise<PartReply<Result>> {
     return new Promise((resolve, reject) => {
       if (broken) {
         reject(broken);
         return;
       }
-      const settle = (reply: PartReply<unknown>): void => {
+      const settle = (reply: PartReply<Result>): void => {
         if (reply.op === 'error') reject(reply.parts ? new PartsError(reply.message) : new Error(reply.message));
         else if (signal?.aborted) reject(signal.reason);
         else resolve(reply);
@@ -110,16 +117,16 @@ export function partPool(source: string, size: number): PartPool {
 
   return {
     size,
-    async run<Task, Result>(part: string | Uint8Array<ArrayBuffer>, count: number, task: Task, signal?: AbortSignal) {
+    async run(part, count, task, signal) {
       const reply = (await ask({ op: 'run', part, count, task }, signal)) as Extract<PartReply<Result>, { op: 'run' }>;
       return { keys: reply.keys, bytes: reply.bytes, result: reply.result };
     },
     async inflate(bytes) {
-      const reply = (await ask({ op: 'inflate', bytes }, undefined)) as Extract<PartReply<unknown>, { op: 'inflate' }>;
+      const reply = (await ask({ op: 'inflate', bytes }, undefined)) as Extract<PartReply<Result>, { op: 'inflate' }>;
       return new TextDecoder().decode(reply.text);
     },
     close() {
-      breakPool(new WorkerError('The pool is closed'));
+      breakPool(new WorkerError('The pool is closed', true));
       for (const worker of workers.splice(0)) worker.terminate();
       idle.length = 0;
       URL.revokeObjectURL(url);
