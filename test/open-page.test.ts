@@ -12,7 +12,7 @@ import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/rows.ts
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { JsonObject } from '../src/model/json.ts';
-import { open, shownCellTexts } from './support/table-page.ts';
+import { fire, open, shownCellTexts } from './support/table-page.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
@@ -201,6 +201,28 @@ describe('a page that opens its parts in workers', () => {
     } finally {
       console.error = logged;
     }
+  });
+
+  it('moves the focus onto the edge row of the page that an arrow key turns to, once its rows are read', async () => {
+    const { root } = freshPage();
+    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await tableIn(root, 'relationships', []);
+    const keys = (): string[] => [...root.querySelectorAll<HTMLElement>('tbody tr')].map((row) => row.dataset['key'] ?? '');
+    const lastOfFirst = keys().at(-1);
+    root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
+    await tableIn(root, 'relationships', []);
+    const { focus } = globalThis.HTMLElement.prototype;
+    let focused: string | undefined;
+    globalThis.HTMLElement.prototype.focus = function spy(this: HTMLElement): void {
+      focused = this.dataset['key'];
+    };
+    try {
+      fire(root.querySelector('tbody tr') as Element, 'keydown', 'ArrowUp');
+      await tableIn(root, 'relationships', []);
+    } finally {
+      globalThis.HTMLElement.prototype.focus = focus;
+    }
+    assert.deepEqual([keys().at(-1), focused], [lastOfFirst, lastOfFirst]);
   });
 
   it('gives its tabs the keys and the one tab stop of the table page', async () => {

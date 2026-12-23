@@ -69,7 +69,7 @@ export type SelectHow = 'press' | 'walk';
 
 export interface GridHandlers<R extends GridRow> {
   select(row: R, how: SelectHow): void;
-  walkPast(row: R, step: 1 | -1, column?: string): void;
+  walkPast(step: 1 | -1, column?: string): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint, column?: string): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
@@ -247,9 +247,8 @@ function wireRow<R extends GridRow>(element: HTMLElement, current: () => R | und
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
-      const row = current();
       if (next instanceof HTMLElement) walkTo(next);
-      else if (row) handlers.walkPast(row, event.key === 'ArrowDown' ? 1 : -1);
+      else handlers.walkPast(event.key === 'ArrowDown' ? 1 : -1);
       return;
     }
     if (opensMenu(event)) {
@@ -562,7 +561,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       void focusRow(key);
       return;
     }
-    const act = source && at ? cellAction(event, source, at) ?? pastPage(event, source, at) : undefined;
+    const act = source && at ? cellAction(event, source, at) ?? pastPage(event, at) : undefined;
     if (!act) return;
     event.preventDefault();
     event.stopPropagation();
@@ -577,11 +576,11 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     return () => handlers.menu(row, { x: box.left, y: box.bottom }, column);
   }
 
-  function pastPage(event: KeyboardEvent, source: R, { row, column }: { row: TabulatorRow; column: string }): (() => void) | undefined {
+  function pastPage(event: KeyboardEvent, { row, column }: { row: TabulatorRow; column: string }): (() => void) | undefined {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     const rows = table.getRows();
     if (step === 0 || event.shiftKey || event.ctrlKey || event.metaKey || row !== (step === 1 ? rows.at(-1) : rows[0])) return undefined;
-    return () => handlers.walkPast(source, step, column);
+    return () => handlers.walkPast(step, column);
   }
 
   host.addEventListener('focusin', (event) => {

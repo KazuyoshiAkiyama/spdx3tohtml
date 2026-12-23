@@ -315,16 +315,13 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
+  let edge: { step: 1 | -1; column: string | undefined } | null = null;
   const pager = tablePager(owner, () => {
     if (!model) return;
     dismiss();
     drawStatus(model);
     drawGrid(model);
   });
-  const shownRows = (list: RowList): readonly Row[] => {
-    const read = pager.rows(list);
-    return typeof read === 'string' ? [] : read;
-  };
   const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   let carried = 0;
@@ -867,13 +864,9 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row, how);
         else handlers.select(row.index, how);
       },
-      walkPast(row, step, column) {
-        if (!model) return;
-        const shown = shownRows(model.rows);
-        if (row.key !== (step === 1 ? shown.at(-1) : shown[0])?.key || !pager.turnBy(model.rows, step)) return;
-        const turned = shownRows(model.rows);
-        const edge = step === 1 ? turned[0] : turned.at(-1);
-        if (edge) grid?.grid.reveal(edge.key, true, column);
+      walkPast(step, column) {
+        edge = { step, column };
+        if (!model || !pager.turnBy(model.rows, step)) edge = null;
       },
       sort(column) {
         if (isColumn(tab, column)) handlers.sort(column);
@@ -931,8 +924,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
       stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
     }
-    gridFor(next.tab).update({
-      rows: shownRows(next.rows),
+    const read = pager.rows(next.rows);
+    const rows = typeof read === 'string' ? [] : read;
+    const made = gridFor(next.tab);
+    made.update({
+      rows,
       wholeColumnRows: wholeRows(next.rows),
       selected: next.selected,
       entry: next.entry,
@@ -944,13 +940,21 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       stripTitles,
       menuLabel: text(next.lang, 'rowMenu'),
     });
+    const target = edge && (edge.step === 1 ? rows[0] : rows.at(-1));
+    if (!edge || !target) return;
+    const { column } = edge;
+    edge = null;
+    made.reveal(target.key, true, column);
   }
 
   return {
     update(next) {
       const before = model;
       const relabeled = before?.lang !== next.lang;
-      if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) dismiss();
+      if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) {
+        dismiss();
+        edge = null;
+      }
       if (resetsPage(before, next)) pager.reset();
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
