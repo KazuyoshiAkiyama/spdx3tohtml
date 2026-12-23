@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
@@ -190,6 +190,79 @@ describe('the strict root: a repeated root key and a root key that JavaScript wo
   });
 });
 
+const nestedIn = (where: 'element' | 'root value', levels: number): string => where === 'element'
+  ? DOC(`[{"x":${'['.repeat(levels - 3)}1${']'.repeat(levels - 3)}}]`)
+  : DOC('[]', '', `,"x":${'['.repeat(levels - 1)}1${']'.repeat(levels - 1)}`);
+const WRONG: Record<string, string | Buffer> = {
+  ...Object.fromEntries(Object.entries(ERRORS).map(([name, [text]]) => [name, text])),
+  ...Object.fromEntries(Object.entries(STRICT).map(([name, { text }]) => [name, text])),
+  'a byte order mark before a truncated document': Buffer.concat([BOM, bytesOf('{"@graph":[')]),
+  'three byte order marks before a document': Buffer.concat([BOM, BOM, BOM, bytesOf(DOC('[]'))]),
+  'invalid UTF-8 outside a string': Buffer.concat([bytesOf('{"@graph":['), Buffer.from([0xff]), bytesOf(']}')]),
+  'invalid UTF-8 in a key of the root, which repeats': Buffer.concat([bytesOf('{"a'), Buffer.from([0xff]), bytesOf('":1,"a\u{fffd}":2,"@graph":[]}')]),
+  'a value nested 2001 levels in an element': nestedIn('element', 2001),
+  'a value nested 2001 levels in a root value': nestedIn('root value', 2001),
+  'a value nested 2001 levels after a syntax error': `{"@graph":[}],"x":${'['.repeat(2001)}${']'.repeat(2001)}}`,
+  'a value nested 2001 levels in a root that is an array': `${'['.repeat(2001)}${']'.repeat(2001)}`,
+  'a value nested 2001 levels in a second @graph': `{"@graph":[],"@graph":[${'['.repeat(2001)}${']'.repeat(2001)}]}`,
+  'a value nested 2001 levels after an element that is not an object': `{"@graph":[1,{"x":${'['.repeat(2001)}${']'.repeat(2001)}}]}`,
+  'a number at the root before a value nested 2001 levels': `5 ${'['.repeat(2001)}${']'.repeat(2001)}`,
+  'trailing bytes nested 2001 levels after the root': `{"@graph":[]}${'['.repeat(2001)}${']'.repeat(2001)}`,
+  'a truncated element before a value nested 2001 levels': `{"@graph":[{"a":,"x":${'['.repeat(2001)}`,
+  'a repeated root key before a syntax error': '{"a":1,"a":2,"@graph":[}',
+  'a repeated root key in a root that is not JSON at its end': '{"a":1,"a":2,"@graph":[]',
+  'a whole-number root key out of order and an element that is not an object': '{"x":1,"5":1,"@graph":[1]}',
+  'an element that is not an object and a non-array second @graph': '{"@graph":[1],"@graph":5}',
+};
+
+// The whole read of rehash and of the older document of --diff reports these rows in its own words.
+const WHOLE_READ: Record<string, [number, string]> = {
+  'a value nested 2001 levels after a syntax error': [2, 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n'],
+  'a number at the root before a value nested 2001 levels': [2, 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n'],
+  'trailing bytes nested 2001 levels after the root': [2, 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n'],
+};
+
+describe('one input, read by the conversion, by rehash, and as the older document of --diff', () => {
+  const good = (): string => write(Buffer.from(fixture('diff/before.spdx.json')));
+  const inputs: [string, () => string][] = [
+    ...Object.entries(WRONG).map(([name, text]): [string, () => string] => [name, () => write(bytesOf(text))]),
+    ['a missing file', () => join(cwd, 'missing.json')],
+    ['a folder', () => cwd],
+  ];
+  for (const [name, input] of inputs) {
+    it(`${name}: the conversion, rehash, and --diff exit and report alike`, async () => {
+      const path = input();
+      const conversion = await convert([path, '-o', join(cwd, 'never.html')]);
+      const [code, err] = WHOLE_READ[name] ?? [conversion.code, conversion.err];
+      const rehash = await convert(['rehash', path]);
+      const diff = await convert([good(), '--diff', path, '-o', '-']);
+      assert.deepEqual({
+        conversion: [conversion.code, conversion.out, conversion.err],
+        rehash: [rehash.code, rehash.out, rehash.err],
+        diff: [diff.code, diff.out, diff.err],
+      }, {
+        conversion: [2, '', conversion.err],
+        rehash: [code, '', err],
+        diff: [code, '', `${basename(path)}: ${err}`],
+      });
+      assert.equal(readdirSync(cwd).includes('never.html'), false);
+    });
+  }
+
+  for (const name of ['a byte order mark', 'two byte order marks', 'invalid UTF-8 in a string', 'an incomplete sequence at a quote', 'inexact numbers', 'repeated keys, __proto__ and whole-number keys inside an element', 'whole-number root keys first, in ascending order', 'root keys and values with brackets, quotes, escapes, and the keys of the root'] as const) {
+    it(`${name}: rehash writes the JSON.parse form, and all three warn alike`, async () => {
+      const input = write(EDGES[name]);
+      const conversion = await convert([input, '-o', join(cwd, 'page.html')]);
+      const rehash = await convert(['rehash', input]);
+      const diff = await convert([good(), '--diff', input, '-o', join(cwd, 'diff.html')]);
+      assert.deepEqual([conversion.code, rehash.code, diff.code], [0, 0, 0]);
+      assert.equal(rehash.out === indentedByJsonParse(EDGES[name]), true);
+      assert.equal(rehash.err, `${conversion.err.replaceAll('the page', 'the output')}Recomputed 0 package verification codes, 0 changed, 0 skipped\n`);
+      assert.equal(diff.err, conversion.err.replaceAll('Warning: ', `Warning: ${basename(input)}: `));
+    });
+  }
+});
+
 describe('a value nested deeper than a page opens', () => {
   const ROOT_GRAPH_AND_ELEMENT = 3;
   const ROOT = 1;
@@ -372,6 +445,52 @@ describe('the output', () => {
     }
     const result = await convert(['-o', folder()], { stdin: input() });
     assert.deepEqual([result.code, result.out, result.err, read], [3, '', 'Cannot write the output\n', false]);
+  });
+
+  const REHASHED = 'Recomputed 0 package verification codes, 0 changed, 0 skipped\n';
+
+  it('rehash writes the same bytes to a file, to standard output, through a symbolic link, and to a device', { skip: posix }, async () => {
+    const directory = folder();
+    const stdout = await convert(['rehash', INPUT]);
+    assert.deepEqual([stdout.code, stdout.err], [0, REHASHED]);
+    const file = join(directory, 'out.json');
+    assert.deepEqual(await convert(['rehash', INPUT, '-o', file]), { code: 0, out: '', err: REHASHED });
+    assert.equal(readFileSync(file, 'utf8') === stdout.out, true);
+    writeFileSync(join(directory, 'real.json'), 'old');
+    chmodSync(join(directory, 'real.json'), 0o640);
+    symlinkSync('real.json', join(directory, 'link.json'));
+    assert.equal((await convert(['rehash', INPUT, '-o', join(directory, 'link.json')])).code, 0);
+    assert.equal(readFileSync(join(directory, 'real.json'), 'utf8') === stdout.out, true);
+    assert.deepEqual([lstatSync(join(directory, 'link.json')).isSymbolicLink(), statSync(join(directory, 'real.json')).mode & 0o777], [true, 0o640]);
+    assert.deepEqual(readdirSync(directory).sort(), ['link.json', 'out.json', 'real.json']);
+    assert.deepEqual(await convert(['rehash', INPUT, '-o', '/dev/null']), { code: 0, out: '', err: REHASHED });
+  });
+
+  it('rehash exits with 3 when it cannot write the output, and leaves what was there', { skip: posix || process.getuid?.() === 0 && 'the root user can write to any file' }, async () => {
+    const locked = folder();
+    writeFileSync(join(locked, 'kept.json'), 'old');
+    chmodSync(locked, 0o555);
+    const directory = folder();
+    writeFileSync(join(directory, 'protected.json'), 'old');
+    chmodSync(join(directory, 'protected.json'), 0o444);
+    const cases: [string, string, Result][] = [
+      ['a folder as the output', directory, { code: 3, out: '', err: 'Cannot write the output\n' }],
+      ['a write-protected file', join(directory, 'protected.json'), { code: 3, out: '', err: 'Cannot write the output\n' }],
+      ['a new file in a folder that cannot be written', join(locked, 'new.json'), { code: 3, out: '', err: 'Cannot write the output\n' }],
+      ['a file in a folder that cannot be written', join(locked, 'kept.json'), { code: 0, out: '', err: REHASHED }],
+      ['a device that is full', '/dev/full', { code: 3, out: '', err: 'Cannot write the output\n' }],
+    ];
+    for (const [name, output, expected] of cases) assert.deepEqual(await convert(['rehash', INPUT, '-o', output]), expected, name);
+    assert.deepEqual([readdirSync(locked), readFileSync(join(locked, 'kept.json'), 'utf8') === 'old'], [['kept.json'], false]);
+    assert.deepEqual([readdirSync(directory), readFileSync(join(directory, 'protected.json'), 'utf8')], [['protected.json'], 'old']);
+  });
+
+  it('rehash writes to standard output when TMPDIR names no folder', { skip: posix }, async (t) => {
+    const saved = process.env['TMPDIR'];
+    process.env['TMPDIR'] = join(folder(), 'missing');
+    t.after(() => { if (saved === undefined) delete process.env['TMPDIR']; else process.env['TMPDIR'] = saved; });
+    const result = await convert(['rehash', INPUT]);
+    assert.deepEqual([result.code, result.err, result.out.length > 0], [0, REHASHED, true]);
   });
 });
 
