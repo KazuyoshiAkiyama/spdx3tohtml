@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { boxesCollide, chooseLabels, labelBox, labelCollisions, LABEL_GAP, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, SHORTEST_LABEL, type LabelCandidate } from '../src/app/labels.ts';
+import { boxesCollide, chooseLabels, labelBox, LABEL_GAP, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, SHORTEST_LABEL, type LabelBox, type LabelCandidate } from '../src/app/labels.ts';
 import { layoutPositions } from '../src/app/layout.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { repoPath } from './fixture.ts';
 
 const STAGE = { left: 48, right: 386 };
+
+function labelCollisions(boxes: readonly LabelBox[]): [string, string][] {
+  const found: [string, string][] = [];
+  const byLeft = [...boxes].sort((left, right) => left.left - right.left);
+  byLeft.forEach((box, place) => {
+    for (let next = place + 1; next < byLeft.length; next += 1) {
+      const other = byLeft[next];
+      if (!other || other.left >= box.right) break;
+      if (boxesCollide(box, other)) found.push([box.id, other.id]);
+    }
+  });
+  return found;
+}
 
 function candidate(id: string, x: number, y: number, more: Partial<LabelCandidate> = {}): LabelCandidate {
   return { id, x, y, radius: 6, width: 80, rank: RANK_PLAIN, depth: 2, degree: 1, ...more };

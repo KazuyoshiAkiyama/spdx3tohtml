@@ -115,16 +115,3 @@ export function chooseLabels(candidates: readonly LabelCandidate[], sorted = fal
   }
   return chosen;
 }
-
-export function labelCollisions(boxes: readonly LabelBox[]): [string, string][] {
-  const found: [string, string][] = [];
-  const byLeft = [...boxes].sort((left, right) => left.left - right.left);
-  byLeft.forEach((box, place) => {
-    for (let next = place + 1; next < byLeft.length; next += 1) {
-      const other = byLeft[next];
-      if (!other || other.left >= box.right) break;
-      if (boxesCollide(box, other)) found.push([box.id, other.id]);
-    }
-  });
-  return found;
-}
