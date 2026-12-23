@@ -10,14 +10,15 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function button(owner: Document, label: string, className = '', role = ''): HTMLButtonElement {
-  const node = el(owner, 'button', { text: label, className, role });
+export function button(owner: Document, label: string, className = ''): HTMLButtonElement {
+  const node = el(owner, 'button', { text: label, className });
   node.type = 'button';
   return node;
 }
 
 export function action(owner: Document, role: string, label: string, act: () => void, className = 'action'): HTMLButtonElement {
-  const made = button(owner, label, className, role);
+  const made = el(owner, 'button', { text: label, className, role });
+  made.type = 'button';
   made.addEventListener('click', act);
   return made;
 }
