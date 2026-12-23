@@ -1,6 +1,7 @@
 import { elementAt, elementId, resolved, type StoredDocument } from '../model/document.ts';
 import { positionsOf, relationshipRows } from '../model/facts.ts';
-import { panelOf, TAB_IDS, type PanelSection, type TabId } from '../model/tables.ts';
+import { panelOf, type PanelSection } from '../model/tables.ts';
+import { TAB_IDS, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { panelView, TAB_LABEL } from './table-page.ts';

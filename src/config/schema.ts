@@ -1,4 +1,5 @@
-import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, GRID_TABS, type ColumnAlign, type ColumnLevel, type GridTab } from '../model/tables.ts';
+import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, type ColumnAlign, type ColumnLevel } from '../model/tables.ts';
+import { GRID_TABS, type GridTab } from '../model/tabs.ts';
 
 const COLUMN_ALIGNS = ['left', 'center', 'right'] as const;
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { GRID_TABS } from '../src/model/tables.ts';
+import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });

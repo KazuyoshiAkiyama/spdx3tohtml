@@ -4,7 +4,7 @@ import { resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import type { GridTab } from '../src/model/tables.ts';
+import type { GridTab } from '../src/model/tabs.ts';
 import { noticesJson, indented } from './fixture.ts';
 import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
 

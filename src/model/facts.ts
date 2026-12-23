@@ -1,5 +1,5 @@
 import { coder, hashId, KIND_CODES, LINK_KEYS, TYPE_CODES, type PartDigest } from './digest.ts';
-import { TAB_IDS, type TabId } from './tables.ts';
+import { TAB_IDS, type TabId } from './tabs.ts';
 
 // Compressed sparse rows: the entries of position p are start[p] to start[p + 1] - 1.
 export interface Links {

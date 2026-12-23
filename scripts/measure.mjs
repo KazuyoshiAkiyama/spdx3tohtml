@@ -25,7 +25,7 @@ import { arch, cpus, platform, release, tmpdir, totalmem } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { tabFor } from '../src/model/tables.ts';
+import { tabFor } from '../src/model/tabs.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright');

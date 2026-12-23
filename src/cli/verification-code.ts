@@ -3,7 +3,7 @@ import { isKindOf, primaryType } from '../model/classify.ts';
 import { elementId, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
 import { documentIndex, inlineOrReferencedNodes, referenceOf, verificationCodeFiles, type DocumentIndex } from '../model/index.ts';
 import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
-import { nodeLabel } from '../model/presentation.ts';
+import { nodeLabel } from '../model/tabs.ts';
 
 function verificationCode(fileSha1: readonly string[]): string {
   const sorted = fileSha1.map((value) => value.toLowerCase()).sort();

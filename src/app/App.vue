@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, onMounted, ref, shallowRef } from 'vue';
-import { TAB_IDS, type TabId } from '../model/tables.ts';
+import { TAB_IDS, type TabId } from '../model/tabs.ts';
 import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { typeFamily } from '../model/classify.ts';
 import { nodeShape } from '../model/presentation.ts';

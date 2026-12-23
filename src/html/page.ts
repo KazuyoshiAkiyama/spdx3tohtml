@@ -1,7 +1,7 @@
 import { escapeEmbeddedSource, escapeHtmlText, escapeJsonForScript } from './escape.ts';
 import { documentWriter, gzipBase64Pack, type DocumentWriter, type Pack } from '../parts/index.ts';
 import { graphOf, type SpdxDocument } from '../model/document.ts';
-import { gridTabFor } from '../model/tables.ts';
+import { gridTabFor } from '../model/tabs.ts';
 import { ROOT_ID, type DocumentRole } from './documents.ts';
 
 export const CONTENT_SECURITY_POLICY =

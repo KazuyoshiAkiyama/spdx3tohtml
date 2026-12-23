@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ColumnId, GridTab } from '../src/model/tables.ts';
+import type { ColumnId } from '../src/model/tables.ts';
+import type { GridTab } from '../src/model/tabs.ts';
 import { browserNavHost, decodeNav, encodeNav, navHostOf, navSync, START_NAV, stepOver, type Nav } from '../src/app/nav-history.ts';
 import { fakeHistory } from './support/fake-history.ts';
 

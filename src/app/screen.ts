@@ -1,4 +1,4 @@
-import type { TabId } from '../model/tables.ts';
+import type { TabId } from '../model/tabs.ts';
 
 export type InteractionMode = 'view' | 'edit';
 export type PageName = 'graph' | 'table';

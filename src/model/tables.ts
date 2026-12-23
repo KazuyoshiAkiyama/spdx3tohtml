@@ -4,20 +4,13 @@ import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex } from './index.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
-import { individualLabel, nodeLabel } from './presentation.ts';
+import { individualLabel } from './presentation.ts';
+import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
 import { objectMatches, type Filter } from './query.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
 import { webAddress } from './web-address.ts';
-
-export const TAB_IDS = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
-
-export type TabId = (typeof TAB_IDS)[number];
-
-export type GridTab = Exclude<TabId, 'document'>;
-
-export const GRID_TABS: readonly GridTab[] = TAB_IDS.filter((id): id is GridTab => id !== 'document');
 
 export type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
 
@@ -175,22 +168,6 @@ export function tableFacts(doc: SpdxDocument): TableFacts {
   const built = deriveFacts(documentIndex(doc));
   factsByRoot.set(doc.root, built);
   return built;
-}
-
-export function tabOfClass(type: string): GridTab {
-  if (isKindOf(type, 'Relationship')) return 'relationships';
-  if (isKindOf(type, 'software_Package')) return isKindOf(type, 'dataset_DatasetPackage') ? 'other' : 'packages';
-  if (isKindOf(type, 'software_File') || isKindOf(type, 'software_Snippet')) return 'files';
-  if (isKindOf(type, 'security_Vulnerability')) return 'vulnerabilities';
-  const profile = classAssignment(type)?.profile;
-  if (profile === 'simplelicensing' || profile === 'expandedlicensing') return 'licenses';
-  return 'other';
-}
-
-export const gridTabFor = (obj: JsonObject): GridTab => (isRelationship(obj) ? 'relationships' : tabOfClass(primaryType(obj)));
-
-export function tabFor(obj: JsonObject, firstDocument: boolean): TabId {
-  return firstDocument && !isRelationship(obj) && isKindOf(primaryType(obj), 'SpdxDocument') ? 'document' : gridTabFor(obj);
 }
 
 const propertiesByTab = new Map<GridTab, ReadonlyMap<string, PropertyFact>>();
@@ -527,11 +504,6 @@ function str(obj: JsonObject, key: string): string {
 
 function purpose(obj: JsonObject, at: number): Cell {
   return property(obj, at, 'software_primaryPurpose');
-}
-
-export function displayName(obj: JsonObject): string {
-  const expression = str(obj, 'simplelicensing_licenseExpression');
-  return expression !== '' ? expression : nodeLabel(obj);
 }
 
 function chipFor(index: DocumentIndex, id: string): Chip {

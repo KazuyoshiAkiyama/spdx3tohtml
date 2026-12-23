@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { elementId, endpoints, isRelationship } from '../src/model/document.ts';
 import { primaryType } from '../src/model/classify.ts';
-import { tabFor } from '../src/model/tables.ts';
+import { tabFor } from '../src/model/tabs.ts';
 
 const add = (map, key, bytes) => {
   const row = map.get(key) ?? { elements: 0, bytes: 0 };

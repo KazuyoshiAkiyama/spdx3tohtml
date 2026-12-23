@@ -4,7 +4,7 @@ import { elementId, endpoints, isRelationship } from './document.ts';
 import { propertyRefs } from './index.ts';
 import type { JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
-import { displayName, TAB_IDS, tabFor } from './tables.ts';
+import { displayName, TAB_IDS, tabFor } from './tabs.ts';
 
 // The codes of type and kind are local to the part. Every element has 2 words of idHash, and every link 2 words of linkHash.
 export interface PartDigest {

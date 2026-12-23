@@ -2,6 +2,7 @@ import { profileFields } from './catalog.ts';
 import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, propertyRefs, referenceOf, valueNode, type DocumentIndex } from './index.ts';
+import { nodeLabel } from './tabs.ts';
 import { isJsonObject, type Json, type JsonObject } from './json.ts';
 import { HUMAN_LINK_KEYS, objectMatches, visibleGraph, type Filter } from './query.ts';
 
@@ -363,11 +364,6 @@ export function references(doc: SpdxDocument, position: number): ReferenceCount 
   const relationships = (index.relationshipsById.get(id) ?? []).filter((item) => item !== position).length;
   const properties = (index.referrersById.get(id) ?? []).filter((item) => item.index !== position).length;
   return { relationships, properties };
-}
-
-export function nodeLabel(obj: JsonObject): string {
-  if (typeof obj['name'] === 'string' && obj['name'] !== '') return obj['name'];
-  return elementId(obj) ?? primaryType(obj);
 }
 
 function withCreationInfo(

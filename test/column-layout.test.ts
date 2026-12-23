@@ -6,7 +6,8 @@ import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
 import { mount } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { GRID_TABS, type GridTab, type TableLayout } from '../src/model/tables.ts';
+import { type TableLayout } from '../src/model/tables.ts';
+import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, noticesJson, repoPath } from './fixture.ts';
 

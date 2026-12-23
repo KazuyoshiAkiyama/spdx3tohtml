@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CanvasKind } from '../model/presentation.ts';
-import type { TabId } from '../model/tables.ts';
+import type { TabId } from '../model/tabs.ts';
 import type { InteractionMode, PageName, Screen } from './screen.ts';
 
 type LayoutName = 'dagre' | 'concentric';
