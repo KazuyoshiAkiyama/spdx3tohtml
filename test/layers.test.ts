@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 import { imports, repoSources } from './support/imports.ts';
@@ -31,7 +32,7 @@ function breaches(): string[] {
     if (own.length === 0) return [`${layer.name}: no file of ${layer.folders.join(', ')} imports anything, so the rule checks nothing`];
     return own.flatMap(([from, specifier, to]) => {
       if (to !== null && !within(to, layer.mayImport)) return [`${from} imports ${specifier}: ${layer.name} imports only ${layer.mayImport.join(', ')}`];
-      if (specifier.startsWith('node:') && layer.node !== 'any' && !layer.node.includes(specifier)) return [`${from} imports ${specifier}: ${layer.name} imports no node: module${layer.node.length > 0 ? ` but ${layer.node.join(', ')}` : ''}`];
+      if (isBuiltin(specifier) && layer.node !== 'any' && !layer.node.includes(specifier)) return [`${from} imports ${specifier}: ${layer.name} imports no node: module${layer.node.length > 0 ? ` but ${layer.node.join(', ')}` : ''}`];
       return [];
     });
   });
