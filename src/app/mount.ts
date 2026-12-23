@@ -7,8 +7,8 @@ import { documentIndex } from '../model/index.ts';
 import { cellEditor, parseNumber } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { parseExactJson, type Json } from '../model/json.ts';
-import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
-import { detailElements, edgeColor, graphElements, individualLabel, legendEntries, nodeShape, popupCard, shortenId, typeLegend, type CanvasKind, type GraphElements, type PopupLine } from '../model/presentation.ts';
+import { legalRelationshipClasses, legalRelationshipTypes } from '../model/relationship-rules.ts';
+import { detailElements, graphElements, nodeShape, popupCard, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
@@ -20,18 +20,18 @@ import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import type { PatchLine } from '../model/diff.ts';
 import type { Clip } from '../model/tsv.ts';
-import { activeColumns, ADD_ROW, columnFacets, documentPanel, layoutPropertyKeys, licenseNotes, isPackageScope, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
-import { displayName, type GridTab, type TabId } from '../model/tabs.ts';
+import { activeColumns, ADD_ROW, columnFacets, documentPanel, layoutPropertyKeys, licenseNotes, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type LicenseNote, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking } from '../model/validate.ts';
 import { savedPage, type Lang } from '../html/page.ts';
-import { familyColor, nodeColor } from './theme.ts';
+import { familyColor } from './theme.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
-import { icon, iconButton } from './icons.ts';
-import { button, clear, el, selectedOption } from './dom.ts';
+import { iconButton } from './icons.ts';
+import { button, clear, el } from './dom.ts';
 import { blobInBatches, download } from './download.ts';
 import { NO_NODE_ACTIONS, jumpControl, nodeActionsKey, nodeControls, relativesFor, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
@@ -44,6 +44,7 @@ import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
 import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
+import { renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, referenceWarning, rootCandidates, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
@@ -55,7 +56,7 @@ import { webAddress } from '../model/web-address.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
 import { buildClipStatus, buildPasteDialog, copyClip, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
-import { columnCheck, createTablePage, scopeChip, type ScopeName, type TablePage, type TablePageModel } from './table-page.ts';
+import { columnCheck, createTablePage, type TablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
 
 const PROTECTED = new Set(['type', 'spdxId', '@id']);
@@ -2075,213 +2076,6 @@ interface InspectorHandlers {
   select(index: number): void;
 }
 
-interface ChooserModel {
-  title: string;
-  classes: readonly RelationshipClassChoice[];
-  at: { x: number; y: number };
-  lang: Lang;
-  choose(type: string, cls: string): void;
-  cancel(): void;
-}
-
-function renderChooser(host: HTMLElement, model: ChooserModel): void {
-  clear(host);
-  const owner = host.ownerDocument;
-  const box = el(owner, 'div', { className: 'connect-chooser' });
-  box.dataset['role'] = 'connect-chooser';
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', text(model.lang, 'chooseType'));
-  const width = host.clientWidth;
-  const height = host.clientHeight;
-  box.style.left = `${Math.max(8, Math.min(model.at.x, width > 0 ? width - 280 : model.at.x))}px`;
-  box.style.top = `${Math.max(8, Math.min(model.at.y, height > 0 ? height - 328 : model.at.y))}px`;
-  const filter = el(owner, 'input');
-  filter.type = 'search';
-  filter.dataset['role'] = 'connect-filter';
-  filter.placeholder = text(model.lang, 'filterTypes');
-  filter.setAttribute('aria-label', text(model.lang, 'filterTypes'));
-  const kind = el(owner, 'select');
-  kind.dataset['role'] = 'connect-class';
-  kind.setAttribute('aria-label', text(model.lang, 'relationshipClass'));
-  for (const choice of model.classes) {
-    const option = el(owner, 'option', { text: choice.cls });
-    option.value = choice.cls;
-    kind.append(option);
-  }
-  kind.hidden = model.classes.length < 2;
-  const list = el(owner, 'ul');
-  const fill = (): void => {
-    clear(list);
-    const needle = filter.value.trim().toLowerCase();
-    const chosen = model.classes.find((choice) => choice.cls === selectedOption(kind)?.value) ?? model.classes[0];
-    if (!chosen) return;
-    for (const type of chosen.types) {
-      if (needle !== '' && !type.toLowerCase().includes(needle)) continue;
-      const item = el(owner, 'li');
-      const pick = button(owner, '');
-      pick.dataset['role'] = 'connect-type';
-      pick.dataset['type'] = type;
-      const swatch = el(owner, 'span', { className: 'swatch' });
-      swatch.style.backgroundColor = edgeColor(type);
-      pick.append(swatch, el(owner, 'span', { text: type }));
-      pick.addEventListener('click', () => model.choose(type, chosen.cls));
-      item.append(pick);
-      list.append(item);
-    }
-  };
-  filter.addEventListener('input', fill);
-  kind.addEventListener('change', fill);
-  box.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    model.cancel();
-  });
-  const cancel = button(owner, text(model.lang, 'close'), 'action');
-  cancel.dataset['role'] = 'connect-cancel';
-  cancel.addEventListener('click', () => model.cancel());
-  fill();
-  box.append(el(owner, 'p', { text: model.title }), kind, filter, list, cancel);
-  host.append(box);
-  filter.focus();
-}
-
-function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void, onReturn: (() => void) | null): void {
-  clear(host);
-  const name = scopeName(doc, scope);
-  host.hidden = name === null;
-  if (!name) return;
-  const owner = host.ownerDocument;
-  if (onReturn) {
-    const back = button(owner, '', 'primary tool graph-return');
-    back.dataset['role'] = 'graph-return';
-    back.title = text(lang, 'returnTableHint');
-    back.append(icon(owner, 'undo'), el(owner, 'span', { text: text(lang, 'returnTable'), className: 'tool-label' }));
-    back.addEventListener('click', onReturn);
-    host.append(back);
-  }
-  host.append(scopeChip(owner, lang, name, onClear));
-}
-
-function scopeName(doc: SpdxDocument, scope: number | null): ScopeName | null {
-  const obj = scope === null ? undefined : graphOf(doc)[scope];
-  return obj ? { name: displayName(obj), package: isPackageScope(doc, scope) } : null;
-}
-
-type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
-
-function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang: Lang, onClear: () => void): void {
-  clear(host);
-  host.hidden = reason === null;
-  if (reason === null) return;
-  const owner = host.ownerDocument;
-  const box = el(owner, 'div', { className: 'empty-state' });
-  box.dataset['role'] = 'empty';
-  box.dataset['kind'] = reason.kind;
-  if (reason.kind === 'document') {
-    box.append(el(owner, 'p', { text: text(lang, 'emptyDocument') }));
-  } else {
-    box.append(el(owner, 'p', { text: text(lang, 'emptyFilter', { filter: reason.filter }) }));
-    const reset = button(owner, text(lang, 'clearFilter'), 'primary');
-    reset.dataset['role'] = 'clear-filter';
-    reset.addEventListener('click', () => onClear());
-    box.append(reset);
-  }
-  host.append(box);
-}
-
-function renderPreparing(host: HTMLElement, lang: Lang): void {
-  clear(host);
-  host.hidden = false;
-  const box = el(host.ownerDocument, 'div', { className: 'empty-state' });
-  box.dataset['role'] = 'graph-preparing';
-  box.setAttribute('role', 'status');
-  box.append(el(host.ownerDocument, 'p', { text: text(lang, 'graphPreparing') }));
-  host.append(box);
-}
-
-function renderTrail(host: HTMLElement, doc: SpdxDocument, trail: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
-  clear(host);
-  host.hidden = trail.length === 0;
-  if (trail.length === 0) return;
-  const owner = host.ownerDocument;
-  const nav = el(owner, 'nav', { className: 'trail' });
-  nav.dataset['role'] = 'trail';
-  nav.setAttribute('aria-label', text(lang, 'trail'));
-  const root = button(owner, text(lang, 'trailRoot'));
-  root.dataset['role'] = 'trail-root';
-  root.addEventListener('click', () => onLevel(0));
-  nav.append(root);
-  trail.forEach((index, place) => {
-    const obj = graphOf(doc)[index];
-    nav.append(el(owner, 'span', { text: '›', className: 'trail-gap' }));
-    const step = button(owner, obj ? nodeLabel(obj) : '');
-    step.dataset['role'] = 'trail-step';
-    if (place === trail.length - 1) step.setAttribute('aria-current', 'location');
-    step.addEventListener('click', () => onLevel(place + 1));
-    nav.append(step);
-  });
-  host.append(nav);
-}
-
-function renderLegend(
-  host: HTMLElement,
-  elements: GraphElements,
-  whole: GraphElements | null,
-  lang: Lang,
-  activeType: string | null,
-  onType: (type: string) => void,
-): void {
-  const wasOpen = new Map<string, boolean>();
-  for (const part of host.querySelectorAll('details')) wasOpen.set(part.dataset['part'] ?? '', part.open);
-  clear(host);
-  const owner = host.ownerDocument;
-  const section = (part: string, summaryRole: string, label: string): { details: HTMLDetailsElement; list: HTMLUListElement } => {
-    const details = el(owner, 'details');
-    details.dataset['part'] = part;
-    details.open = wasOpen.get(part) ?? true;
-    const summary = el(owner, 'summary', { text: label });
-    summary.dataset['role'] = summaryRole;
-    const list = el(owner, 'ul');
-    details.append(summary, list);
-    return { details, list };
-  };
-  const types = typeLegend(elements, whole ?? undefined);
-  const number = new Intl.NumberFormat(lang);
-  if (types.length > 0) {
-    const part = section('types', 'legend-types-summary', text(lang, 'legendTypes'));
-    for (const entry of types) {
-      const item = el(owner, 'li');
-      const row = button(owner, '', 'legend-type');
-      row.dataset['role'] = 'legend-type';
-      row.dataset['nodeType'] = entry.type;
-      row.dataset['shape'] = entry.shape;
-      row.disabled = activeType === null;
-      row.setAttribute('aria-pressed', activeType === entry.type ? 'true' : 'false');
-      const partial = entry.total !== undefined && entry.total > entry.count;
-      const count = el(owner, 'span', { text: partial ? `${number.format(entry.count)} / ${number.format(entry.total ?? 0)}` : number.format(entry.count), className: 'legend-count' });
-      if (partial) count.title = text(lang, 'legendShown', { shown: number.format(entry.count), total: number.format(entry.total ?? 0) });
-      row.append(shapeIcon(owner, entry.shape, nodeColor(owner, entry.color)), el(owner, 'span', { text: entry.type }), count);
-      row.addEventListener('click', () => onType(entry.type));
-      item.append(row);
-      part.list.append(item);
-    }
-    host.append(part.details);
-  }
-  const entries = legendEntries(elements.edges.map((edge) => edge.data.label));
-  if (entries.length === 0) return;
-  const part = section('relationships', 'legend-summary', text(lang, 'legend'));
-  for (const entry of entries) {
-    const item = el(owner, 'li');
-    item.dataset['type'] = entry.type;
-    item.dataset['color'] = entry.color;
-    const swatch = el(owner, 'span', { className: 'swatch' });
-    swatch.style.backgroundColor = entry.color;
-    item.append(swatch, el(owner, 'span', { text: entry.type }));
-    part.list.append(item);
-  }
-  host.append(part.details);
-}
-
 function shownOnlyAt(doc: SpdxDocument, index: number): boolean {
   const obj = graphOf(doc)[index];
   return obj !== undefined && isShownOnly(obj);
@@ -2355,121 +2149,6 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
 function fileStem(title: string): string {
   const cleaned = title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80);
   return cleaned === '' ? 'spdx3tohtml' : cleaned;
-}
-
-interface PopupHandlers extends NodeHandlers {
-  close(): void;
-  drill(index: number): void;
-  table?(): void;
-  edit?(): void;
-}
-
-function renderPopup(
-  host: HTMLElement,
-  doc: SpdxDocument,
-  index: number | null,
-  open: boolean,
-  externalId: string | null,
-  actions: NodeActions,
-  relatives: Relatives,
-  lang: Lang,
-  handlers: PopupHandlers,
-): void {
-  clear(host);
-  if (!open) return;
-  const owner = host.ownerDocument;
-  if (externalId) {
-    const card = popupShell(owner, individualLabel(externalId) ?? shortenId(externalId), text(lang, 'external'), familyColor(owner, 'other'));
-    card.append(popupActions(owner, lang, handlers, null, NO_NODE_ACTIONS));
-    host.append(card);
-    return;
-  }
-  if (index === null) return;
-  const cardModel = popupCard(doc, index);
-  if (!cardModel) return;
-  const card = popupShell(owner, cardModel.title, cardModel.type, familyColor(owner, cardModel.family));
-  card.append(...jumpControl(owner, lang, 'popup', relatives, handlers.relative));
-  appendLines(card, cardModel.core, 'popup-core');
-  appendLines(card, cardModel.creation, 'popup-creation');
-  if (cardModel.relations.length > 0) {
-    const list = el(owner, 'ul', { className: 'popup-relations' });
-    list.dataset['role'] = 'popup-relations';
-    for (const relation of cardModel.relations) {
-      const item = el(owner, 'li', { text: relation.text });
-      item.dataset['direction'] = relation.direction;
-      item.dataset['type'] = relation.type;
-      list.append(item);
-    }
-    card.append(list);
-  }
-  appendLines(card, cardModel.rest, 'popup-rest');
-  card.append(popupActions(owner, lang, handlers, index, actions));
-  host.append(card);
-}
-
-function popupShell(owner: Document, title: string, typeName: string, color: string): HTMLDivElement {
-  const card = el(owner, 'div', { className: 'graph-popup' });
-  card.dataset['role'] = 'graph-popup';
-  const heading = el(owner, 'p', { className: 'popup-title', text: title });
-  heading.dataset['role'] = 'popup-title';
-  const badge = el(owner, 'p', { className: 'popup-type' });
-  badge.dataset['role'] = 'popup-type';
-  const swatch = el(owner, 'span', { className: 'swatch' });
-  swatch.style.backgroundColor = color;
-  badge.append(swatch, el(owner, 'span', { text: typeName }));
-  card.append(heading, badge);
-  return card;
-}
-
-function appendLines(card: HTMLElement, lines: PopupLine[], role: string): void {
-  if (lines.length === 0) return;
-  const list = el(card.ownerDocument, 'dl');
-  list.dataset['role'] = role;
-  for (const field of lines) {
-    const row = el(card.ownerDocument, 'div');
-    row.append(el(card.ownerDocument, 'dt', { text: field.key }));
-    const value = el(card.ownerDocument, 'dd', { text: field.text });
-    value.tabIndex = 0;
-    value.title = field.title;
-    row.append(value);
-    list.append(row);
-  }
-  card.append(list);
-}
-
-function popupActions(
-  owner: Document,
-  lang: Lang,
-  handlers: PopupHandlers,
-  index: number | null,
-  nodeActions: NodeActions,
-): HTMLDivElement {
-  const actions = el(owner, 'div', { className: 'popup-actions' });
-  if (index !== null) {
-    const drill = button(owner, text(lang, 'drillDown'), 'action');
-    drill.dataset['role'] = 'drill-down';
-    drill.addEventListener('click', () => handlers.drill(index));
-    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, handlers), drill);
-    const onTable = handlers.table;
-    if (onTable) {
-      const table = button(owner, text(lang, 'showInTable'), 'action');
-      table.dataset['role'] = 'popup-table';
-      table.addEventListener('click', () => onTable());
-      actions.append(table);
-    }
-    const onEdit = handlers.edit;
-    if (onEdit) {
-      const edit = button(owner, text(lang, 'popupEdit'), 'action');
-      edit.dataset['role'] = 'popup-edit';
-      edit.addEventListener('click', () => onEdit());
-      actions.append(edit);
-    }
-  }
-  const close = button(owner, text(lang, 'close'), 'action');
-  close.dataset['role'] = 'popup-close';
-  close.addEventListener('click', () => handlers.close());
-  actions.append(close);
-  return actions;
 }
 
 function renderInspector(
