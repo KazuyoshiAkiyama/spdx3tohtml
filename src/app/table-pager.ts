@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { Row } from '../model/tables.ts';
-import { button, el } from './dom.ts';
+import { action, el } from './dom.ts';
 import { text } from './i18n.ts';
 
 export const PAGE_ROWS = 1000;
@@ -32,26 +32,20 @@ export function tablePager(owner: Document, changed: (why: 'turn' | 'read') => v
   let cached: { list: readonly Row[]; page: number; rows: readonly Row[] } | null = null;
   const shownPage = (list: RowList): number => Math.min(page, pageCount(list) - 1);
   let current: RowList = [];
-  const element = el(owner, 'span', { className: 'table-pager' });
-  element.dataset['role'] = 'table-pager';
+  const element = el(owner, 'span', { className: 'table-pager', dataRole: 'table-pager' });
   element.setAttribute('role', 'group');
-  const previous = button(owner, '‹', 'action');
-  previous.dataset['role'] = 'page-previous';
-  const field = el(owner, 'input', { className: 'page-number' });
-  field.dataset['role'] = 'page-number';
+  const previous = action(owner, 'page-previous', '‹', () => turnTo(current, shownPage(current) - 1));
+  const field = el(owner, 'input', { className: 'page-number', dataRole: 'page-number' });
   field.type = 'number';
   field.min = '1';
   const of = el(owner, 'span', { className: 'page-count' });
-  const next = button(owner, '›', 'action');
-  next.dataset['role'] = 'page-next';
+  const next = action(owner, 'page-next', '›', () => turnTo(current, shownPage(current) + 1));
   element.append(previous, field, of, next);
 
   function turnTo(list: RowList, wanted: number): void {
     page = Math.max(0, Math.min(wanted, pageCount(list) - 1));
     changed('turn');
   }
-  previous.addEventListener('click', () => turnTo(current, shownPage(current) - 1));
-  next.addEventListener('click', () => turnTo(current, shownPage(current) + 1));
   field.addEventListener('change', () => {
     if (/^\d+$/.test(field.value)) turnTo(current, Number(field.value) - 1);
     else field.value = String(shownPage(current) + 1);
