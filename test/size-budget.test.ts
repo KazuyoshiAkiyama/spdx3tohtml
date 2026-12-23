@@ -6,7 +6,7 @@ import { repoPath } from './fixture.ts';
 
 const MARGIN = 0.05;
 const LIMITS = [
-  { file: 'app.js', limit: 1904526, why: 'the measured size of app.js at U2, with the part workers, which the owner set on 2026-12-23' },
+  { file: 'app.js', limit: 1904350, why: 'the measured size of app.js at U2b, with the part workers, which the owner set on 2026-12-23' },
   { file: 'part-worker.js', limit: 60000, why: 'set by the owner on 2026-12-23 for the worker bundle' },
   { file: 'app.css', limit: Math.floor(58370 * (1 + MARGIN)), why: 'the size at 0.7.0 with a margin of 5%' },
   { file: 'license-texts.json.br', limit: Math.floor(386715 * (1 + MARGIN)), why: 'the size at 0.9.0 with a margin of 5%' },
