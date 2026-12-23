@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import type { ChangeKind } from '../model/diff.ts';
+import { MARKED_CHANGES, type MarkedChange } from '../model/diff.ts';
 import { activeColumns, type ColumnId } from '../model/tables.ts';
 import type { GridTab } from '../model/tabs.ts';
 import { CHANGE_LABEL } from './cells.ts';
@@ -7,20 +7,11 @@ import { action, el } from './dom.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import { pageCount, type PageRows, type TablePager } from './table-pager.ts';
-import type { TablePageHandlers, TablePageModel } from './table-page.ts';
-
-const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
-
-export type MarkedChange = (typeof MARKED_CHANGES)[number];
+import type { ScopeName, TablePageHandlers, TablePageModel } from './table-page.ts';
 
 const READ_NOTE = { reading: 'readingRows', failed: 'pageFailed' } as const satisfies Record<Extract<PageRows, string>, CopyKey>;
 
 const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
-
-export interface ScopeName {
-  name: string;
-  package: boolean;
-}
 
 export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
   const chip = el(owner, 'span', { className: 'scope-chip', dataRole: 'scope-chip' });
@@ -33,12 +24,17 @@ export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear
   return chip;
 }
 
+interface ColumnControls {
+  hiddenOf(tab: GridTab): ReadonlySet<ColumnId>;
+  pick(tab: GridTab, anchor: HTMLElement): void;
+}
+
 export interface TableStatus {
   readonly element: HTMLElement;
   draw(next: TablePageModel, read: PageRows): void;
 }
 
-export function tableStatus(owner: Document, pager: TablePager, handlers: TablePageHandlers, columns: { hiddenOf(tab: GridTab): ReadonlySet<ColumnId>; pick(tab: GridTab, anchor: HTMLElement): void }): TableStatus {
+export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<TablePageHandlers, 'search' | 'clearScope' | 'clearFilters' | 'filter' | 'add' | 'editing'>, columns: ColumnControls): TableStatus {
   const status = el(owner, 'div', { className: 'table-status' });
   const statusLead = el(owner, 'span', { className: 'table-status-part' });
   const statusTrail = el(owner, 'span', { className: 'table-status-part' });

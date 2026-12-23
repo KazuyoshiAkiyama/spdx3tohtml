@@ -27,6 +27,10 @@ export type Change =
 
 export type ChangeKind = Change['kind'];
 
+export const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
+
+export type MarkedChange = (typeof MARKED_CHANGES)[number];
+
 type GraphPosition = number;
 type EdgeKey = string;
 type FindingKey = string;

@@ -3,7 +3,7 @@ import type { CellEditor, CellValue } from '../model/cell-edit.ts';
 import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Cell, CellSource } from '../model/cell.ts';
-import type { ChangeKind } from '../model/diff.ts';
+import type { ChangeKind, MarkedChange } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
@@ -16,7 +16,7 @@ import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
 import { action, el } from './dom.ts';
 import { tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
-import { tableStatus, type MarkedChange, type ScopeName } from './table-status.ts';
+import { tableStatus } from './table-status.ts';
 
 
 export const TAB_LABEL = {
@@ -113,6 +113,11 @@ const DOUBLE_CLICK = 600;
 const TOUCH_CLEARANCE = 12;
 
 export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | null }>;
+
+export interface ScopeName {
+  name: string;
+  package: boolean;
+}
 
 export interface TablePageModel {
   lang: Lang;
