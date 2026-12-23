@@ -4,7 +4,7 @@
 
 ## Bundled libraries
 
-### @dagrejs/dagre 3.1.4
+### @dagrejs/dagre 3.1.5
 
 License: MIT. The generated page bundles this package.
 
@@ -62,7 +62,7 @@ THE SOFTWARE.
 */
 ```
 
-### @dagrejs/graphlib 4.0.8
+### @dagrejs/graphlib 4.1.0
 
 License: MIT. @dagrejs/dagre contains this package, and the generated page bundles @dagrejs/dagre.
 
@@ -353,7 +353,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### sigma 4.0.6
+### sigma 4.1.2
 
 License: MIT. The generated page bundles this package.
 
