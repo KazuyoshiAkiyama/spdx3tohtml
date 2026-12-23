@@ -308,11 +308,10 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
   let arrowTurnEdge: { step: 1 | -1; column: string | undefined } | null = null;
-  const pager = tablePager(owner, (turned) => {
+  const pager = tablePager(owner, (why) => {
     if (!model) return;
-    if (turned) dismiss();
-    drawStatus(model);
-    drawGrid(model);
+    if (why === 'turn') dismiss();
+    draw(model);
   });
   const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
@@ -598,8 +597,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       grid = null;
     }
     if (!model) return;
-    drawStatus(model);
-    drawGrid(model);
+    draw(model);
   }
 
   function setShown(tab: GridTab, column: ColumnId, shown: boolean): void {
@@ -741,7 +739,16 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     });
   }
 
-  function drawStatus(next: TablePageModel): void {
+  // The document tab shows no rows, so it reads none.
+  const readPage = (next: TablePageModel): PageRows => (next.tab === 'document' ? [] : pager.rows(next.rows));
+
+  function draw(next: TablePageModel): void {
+    const read = readPage(next);
+    drawStatus(next, read);
+    drawGrid(next, read);
+  }
+
+  function drawStatus(next: TablePageModel, read: PageRows): void {
     statusLead.replaceChildren();
     statusTrail.replaceChildren();
     search.hidden = next.tab === 'document';
@@ -757,7 +764,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     pager.draw(next.lang, next.rows);
     const shown = el(owner, 'p', { role: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
     statusLead.append(shown);
-    const read = pager.rows(next.rows);
     if (typeof read === 'string') {
       const note = el(owner, 'span', { role: `table-${read}`, text: text(next.lang, READ_NOTE[read]) });
       statusLead.append(note);
@@ -892,7 +898,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     return made;
   }
 
-  function drawGrid(next: TablePageModel): void {
+  function drawGrid(next: TablePageModel, read: PageRows): void {
     if (next.tab === 'document') return;
     const titles: Record<string, string> = {};
     const hints: Record<string, string> = {};
@@ -904,7 +910,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
       stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
     }
-    const read = pager.rows(next.rows);
     const rows = typeof read === 'string' ? [] : read;
     const made = gridFor(next.tab);
     made.update({
@@ -938,7 +943,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       if (resetsPage(before, next)) pager.reset();
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
-      drawStatus(next);
+      const read = readPage(next);
+      drawStatus(next, read);
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();
         grid = null;
@@ -949,7 +955,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         drawPanel(next);
         return;
       }
-      drawGrid(next);
+      drawGrid(next, read);
     },
     reveal(index) {
       const row = model && pager.turnToRow(model.rows, (row) => row.index === index);

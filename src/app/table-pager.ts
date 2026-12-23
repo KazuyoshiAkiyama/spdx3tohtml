@@ -27,7 +27,7 @@ export interface TablePager {
 
 export const pageCount = (list: RowList): number => Math.max(1, Math.ceil(list.length / PAGE_ROWS));
 
-export function tablePager(owner: Document, changed: (turned: boolean) => void): TablePager {
+export function tablePager(owner: Document, changed: (why: 'turn' | 'read') => void): TablePager {
   let page = 0;
   let cached: { list: readonly Row[]; page: number; rows: readonly Row[] } | null = null;
   const shownPage = (list: RowList): number => Math.min(page, pageCount(list) - 1);
@@ -48,7 +48,7 @@ export function tablePager(owner: Document, changed: (turned: boolean) => void):
 
   function turnTo(list: RowList, wanted: number): void {
     page = Math.max(0, Math.min(wanted, pageCount(list) - 1));
-    changed(true);
+    changed('turn');
   }
   previous.addEventListener('click', () => turnTo(current, shownPage(current) - 1));
   next.addEventListener('click', () => turnTo(current, shownPage(current) + 1));
@@ -60,7 +60,7 @@ export function tablePager(owner: Document, changed: (turned: boolean) => void):
   function rows(list: RowList): PageRows {
     const at = shownPage(list);
     const all = wholeRows(list);
-    if (!all) return list.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS, () => changed(false));
+    if (!all) return list.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS, () => changed('read'));
     if (cached?.list !== all || cached.page !== at) cached = { list: all, page: at, rows: all.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS) };
     return cached.rows;
   }
