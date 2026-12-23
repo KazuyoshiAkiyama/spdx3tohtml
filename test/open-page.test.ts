@@ -280,6 +280,17 @@ describe('a page that opens its parts in workers', () => {
     }
   });
 
+  it('keeps the column picker open that the user opened while a page reads', async () => {
+    const { root } = freshPage();
+    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await tableIn(root, 'relationships', []);
+    root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
+    root.querySelector<HTMLButtonElement>('button[data-role="columns-open"]')?.click();
+    assert.notEqual(root.querySelector('[data-role="table-reading"]'), null);
+    await tableIn(root, 'relationships', []);
+    assert.notEqual(root.querySelector('[data-role="column-picker"]'), null);
+  });
+
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
     const { root } = freshPage();
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
