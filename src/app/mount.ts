@@ -8,7 +8,7 @@ import { cellEditor, parseNumber } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { parseExactJson, type Json, type JsonObject } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes, type RelationshipClassChoice } from '../model/relationship-rules.ts';
-import { detailElements, edgeColor, graphElements, individualLabel, legendEntries, nodeShape, popupCard, shortenId, typeLegend, type CanvasKind, type GraphElements, type NodeShape, type PopupLine } from '../model/presentation.ts';
+import { detailElements, edgeColor, graphElements, individualLabel, legendEntries, nodeShape, popupCard, shortenId, typeLegend, type CanvasKind, type GraphElements, type PopupLine } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
@@ -32,14 +32,14 @@ import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { icon, iconButton } from './icons.ts';
-import { button, el } from './dom.ts';
+import { button, clear, el, selectedOption } from './dom.ts';
 import { blobInBatches, download } from './download.ts';
 import { NO_NODE_ACTIONS, jumpControl, nodeActionsKey, nodeControls, relativesFor, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { emptyValue, PALETTE_CLASSES, profileFields, type ClassField } from '../model/catalog.ts';
-import { SHAPE_OUTLINE } from './shapes.ts';
+import { shapeIcon } from './shapes.ts';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
@@ -2228,20 +2228,6 @@ function renderTrail(host: HTMLElement, doc: SpdxDocument, trail: readonly numbe
   host.append(nav);
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function shapeIcon(owner: Document, shape: NodeShape, color: string): Element {
-  const svg = owner.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 20 20');
-  svg.setAttribute('class', 'shape-icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = owner.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', SHAPE_OUTLINE[shape]);
-  path.setAttribute('fill', color);
-  svg.append(path);
-  return svg;
-}
-
 function renderLegend(
   host: HTMLElement,
   elements: GraphElements,
@@ -3352,12 +3338,4 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
     option.value = type;
     list.append(option);
   }
-}
-
-function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefined {
-  return [...select.options].find((option) => option.selected);
-}
-
-function clear(node: Node): void {
-  while (node.firstChild) node.removeChild(node.firstChild);
 }

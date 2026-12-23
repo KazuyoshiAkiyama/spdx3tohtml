@@ -56,3 +56,17 @@ export const SHAPE_OUTLINE: Record<NodeShape, string> = {
   tag: 'M2 4.5h10.5l5.5 5.5l-5.5 5.5H2z',
   rhomboid: 'M6 5h13l-5 10H1z',
 };
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function shapeIcon(owner: Document, shape: NodeShape, color: string): Element {
+  const svg = owner.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('class', 'shape-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = owner.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', SHAPE_OUTLINE[shape]);
+  path.setAttribute('fill', color);
+  svg.append(path);
+  return svg;
+}

@@ -14,3 +14,11 @@ export function button(owner: Document, label: string, className = ''): HTMLButt
   node.type = 'button';
   return node;
 }
+
+export function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefined {
+  return [...select.options].find((option) => option.selected);
+}
+
+export function clear(node: Node): void {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
