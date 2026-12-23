@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf } from '../src/model/document.ts';
 import { fixture } from './fixture.ts';
-import { NESTED, open, PURL_GIVEN_TWICE, rel, SAMPLE } from './support/table-page.ts';
+import { docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, SAMPLE } from './support/table-page.ts';
 
 const panelRows = (panel: Element, section: string): string[][] => [...panel.querySelectorAll(`section[data-section="${section}"] dl > div`)].map((pair) => [pair.querySelector('dt')?.textContent ?? '', pair.querySelector('dd')?.textContent ?? '']);
 
@@ -261,6 +261,35 @@ describe('table page', () => {
     assert.deepEqual(names(), []);
     search('');
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
+  });
+});
+
+describe('table pages', () => {
+  const MANY = docOf(Array.from({ length: 2500 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `p${String(at).padStart(4, '0')}` })));
+
+  it('shows 1,000 rows a page, turns pages with the buttons and the page field, and goes back to the first page on a new sort', () => {
+    const { names, click, find, root } = open(MANY);
+    const shown = (): string[] => [names().length, names()[0]].map(String);
+    assert.deepEqual(shown(), ['1000', 'p0000']);
+    assert.equal(find('[data-role="table-pager"]').textContent, '‹of 3›');
+    assert.equal(find<HTMLButtonElement>('button[data-role="page-previous"]').disabled, true);
+    click('button[data-role="page-next"]');
+    assert.deepEqual(shown(), ['1000', 'p1000']);
+    const field = find<HTMLInputElement>('input[data-role="page-number"]');
+    field.value = '3';
+    fire(field, 'change');
+    assert.deepEqual(shown(), ['500', 'p2000']);
+    assert.equal(find<HTMLButtonElement>('button[data-role="page-next"]').disabled, true);
+    click('thead button[data-column="name"]');
+    click('thead button[data-column="name"]');
+    assert.deepEqual(shown(), ['1000', 'p2499']);
+    assert.equal(find<HTMLInputElement>('input[data-role="page-number"]').value, '1');
+    assert.match(root.querySelector('[data-role="table-shown"]')?.textContent ?? '', /Showing 2500 of 2500/);
+  });
+
+  it('shows no page field on a tab of at most 1,000 rows', () => {
+    const { root } = open();
+    assert.equal(root.querySelector('[data-role="table-pager"]'), null);
   });
 });
 

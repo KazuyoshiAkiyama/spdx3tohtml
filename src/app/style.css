@@ -1344,6 +1344,10 @@ header > .tool[data-role="header-collapse"] {
 
 .table-status-part { display: contents; }
 
+.table-pager { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
+
+.table-pager .page-number { width: 6em; }
+
 .table-search {
   flex: 0 1 15rem;
   min-width: 7rem;

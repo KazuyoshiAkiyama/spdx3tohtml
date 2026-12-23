@@ -107,11 +107,20 @@ const DOUBLE_CLICK = 600;
 // A touch that lifts after a long press clicks where the finger was, so the menu starts below that point.
 const TOUCH_CLEARANCE = 12;
 
+export const PAGE_ROWS = 1000;
+
+// An array of rows, or rows that a document past the heap guard reads: slice gives null until they are read.
+export interface RowList {
+  readonly length: number;
+  slice(start: number, end: number): readonly Row[] | null;
+  findIndex(test: (row: Row) => boolean): number;
+}
+
 export interface TablePageModel {
   lang: Lang;
   tab: TabId;
-  counts: Readonly<Record<TabId, number>>;
-  rows: readonly Row[];
+  counts: Readonly<Partial<Record<TabId, number>>>;
+  rows: RowList;
   total: number;
   filters: ColumnFilters;
   search: string;
@@ -305,6 +314,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
 
   let model: TablePageModel | null = null;
   let grid: { tab: GridTab; grid: Grid<Row> } | null = null;
+  const pageOf = new Map<TabId, number>();
+  let paged: { rows: RowList; page: number; shown: readonly Row[] } | null = null;
   const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   const collapsed = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
   let carried = 0;
@@ -750,6 +761,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     if (search.value !== next.search) search.value = next.search;
     if (next.scope !== null) statusLead.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
     if (next.tab === 'document') return;
+    const pages = pageCount(next.rows);
+    if (pages > 1) statusTrail.append(pager(next.lang, currentPage(next), pages));
     const shown = node(owner, 'p', '', 'table-shown');
     shown.textContent = text(next.lang, 'showing', { shown: next.rows.length, total: next.total });
     statusLead.append(shown);
@@ -801,6 +814,63 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       group.append(toggle);
     }
     return group;
+  }
+
+  const pageCount = (rows: RowList): number => Math.max(1, Math.ceil(rows.length / PAGE_ROWS));
+
+  const currentPage = (next: TablePageModel): number => Math.min(pageOf.get(next.tab) ?? 0, pageCount(next.rows) - 1);
+
+  function pageRows(next: TablePageModel): readonly Row[] {
+    const page = currentPage(next);
+    if (paged?.rows === next.rows && paged.page === page) return paged.shown;
+    const shown = next.rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
+    if (shown === null) return [];
+    paged = { rows: next.rows, page, shown };
+    return shown;
+  }
+
+  function turnTo(page: number): void {
+    if (!model) return;
+    pageOf.set(model.tab, Math.max(0, Math.min(page, pageCount(model.rows) - 1)));
+    dismiss();
+    drawStatus(model);
+    drawGrid(model);
+  }
+
+  function pager(lang: Lang, page: number, pages: number): HTMLElement {
+    const box = node(owner, 'span', 'table-pager', 'table-pager');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', text(lang, 'pageLabel'));
+    const previous = action(owner, 'page-previous', '‹', () => turnTo(page - 1));
+    previous.setAttribute('aria-label', text(lang, 'pagePrevious'));
+    previous.title = text(lang, 'pagePrevious');
+    previous.disabled = page === 0;
+    const field = node(owner, 'input', 'page-number', 'page-number');
+    field.type = 'number';
+    field.min = '1';
+    field.max = String(pages);
+    field.value = String(page + 1);
+    field.setAttribute('aria-label', text(lang, 'pageLabel'));
+    field.addEventListener('change', () => {
+      const asked = Math.trunc(Number(field.value));
+      if (Number.isFinite(asked)) turnTo(asked - 1);
+    });
+    const of = node(owner, 'span', 'page-count');
+    of.textContent = text(lang, 'pageOf', { pages: new Intl.NumberFormat(lang).format(pages) });
+    const next = action(owner, 'page-next', '›', () => turnTo(page + 1));
+    next.setAttribute('aria-label', text(lang, 'pageNext'));
+    next.title = text(lang, 'pageNext');
+    next.disabled = page === pages - 1;
+    box.append(previous, field, of, next);
+    return box;
+  }
+
+  function turnToRow(test: (row: Row) => boolean): string | undefined {
+    if (!model) return undefined;
+    const at = model.rows.findIndex(test);
+    if (at < 0) return undefined;
+    if (Math.floor(at / PAGE_ROWS) !== currentPage(model)) turnTo(Math.floor(at / PAGE_ROWS));
+    return pageRows(model)[at % PAGE_ROWS]?.key;
   }
 
   function drawPanel(next: TablePageModel): void {
@@ -894,7 +964,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
     }
     gridFor(next.tab).update({
-      rows: next.rows,
+      rows: pageRows(next),
       selected: next.selected,
       entry: next.entry,
       sort: next.sort,
@@ -912,6 +982,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       const before = model;
       const relabeled = before?.lang !== next.lang;
       if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) dismiss();
+      if (before?.tab === next.tab && (before.filters !== next.filters || before.search !== next.search || before.sort !== next.sort || before.scope?.name !== next.scope?.name)) pageOf.delete(next.tab);
       model = next;
       tabs.draw(next.lang, next.tab, next.counts);
       drawStatus(next);
@@ -928,11 +999,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       drawGrid(next);
     },
     reveal(index) {
-      const row = model?.rows.find((entry) => entry.index === index);
-      if (row) grid?.grid.reveal(row.key);
+      const key = turnToRow((row) => row.index === index);
+      if (key !== undefined) grid?.grid.reveal(key);
     },
     revealEntry(key) {
-      grid?.grid.reveal(key, true);
+      if (turnToRow((row) => row.key === key) !== undefined) grid?.grid.reveal(key, true);
     },
     focusRoot(field) {
       [...body.querySelectorAll<HTMLElement>('[data-root-field]')].find((pair) => pair.dataset['rootField'] === field)?.focus();
