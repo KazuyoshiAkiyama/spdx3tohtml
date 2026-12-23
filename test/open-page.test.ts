@@ -225,6 +225,61 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual([keys().at(-1), focused], [lastOfFirst, lastOfFirst]);
   });
 
+  // linkedom's focus() never moves activeElement, so the spy does.
+  async function turnBackFromSecondPage(failTurn: boolean): Promise<{ root: HTMLElement; focused: () => Element; restore: () => void }> {
+    const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
+    let failures = 0;
+    const holding = heldPartsOnlyStore(opened.store).store;
+    const store: PartStore = { ...holding, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : holding.hold(parts)) };
+    const { root } = freshPage();
+    const owner = root.ownerDocument;
+    await mountLarge(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await tableIn(root, 'relationships', []);
+    root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
+    await tableIn(root, 'relationships', []);
+    const { focus } = globalThis.HTMLElement.prototype;
+    let focused: HTMLElement | null = null;
+    globalThis.HTMLElement.prototype.focus = function spy(this: HTMLElement): void {
+      focused = this;
+    };
+    Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : owner.body) });
+    const restore = (): void => {
+      globalThis.HTMLElement.prototype.focus = focus;
+      Reflect.deleteProperty(owner, 'activeElement');
+    };
+    failures = failTurn ? 1 : 0;
+    fire(root.querySelector('tbody tr') as Element, 'keydown', 'ArrowUp');
+    return { root, focused: () => owner.activeElement as Element, restore };
+  }
+
+  it('forgets the edge row of an arrow turn whose page fails to read, so the next turn by a button leaves the focus alone', async () => {
+    const logged = console.error;
+    console.error = () => {};
+    const { root, focused, restore } = await turnBackFromSecondPage(true);
+    try {
+      await tableIn(root, 'relationships', []);
+      assert.notEqual(root.querySelector('[data-role="table-failed"]'), null);
+      root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
+      await tableIn(root, 'relationships', []);
+      assert.equal(focused().closest('tbody'), null);
+    } finally {
+      restore();
+      console.error = logged;
+    }
+  });
+
+  it('leaves the focus where the user moved it while the page of an arrow turn reads', async () => {
+    const { root, focused, restore } = await turnBackFromSecondPage(false);
+    try {
+      const search = root.querySelector<HTMLInputElement>('[data-role="table-search"]');
+      search?.focus();
+      await tableIn(root, 'relationships', []);
+      assert.equal(focused(), search);
+    } finally {
+      restore();
+    }
+  });
+
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
     const { root } = freshPage();
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
