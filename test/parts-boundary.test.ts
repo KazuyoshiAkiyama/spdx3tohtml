@@ -1,32 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { repoPath } from './fixture.ts';
+import { imports } from './support/imports.ts';
 
 const PARTS = 'src/parts/';
 const ENTRIES = new Set(['src/parts/index.ts', 'src/parts/node.ts']);
 const ALLOWED_BARE_IMPORTS: Readonly<Record<string, readonly string[]>> = { 'src/parts/node.ts': ['node:zlib'] };
-const SPECIFIER = /(?:\bimport\s*\(\s*|\bfrom\s*|\bimport\s+)(['"])([^'"\n]+)\1/g;
-
-function* sources(folder: string): Generator<string> {
-  for (const entry of readdirSync(folder, { withFileTypes: true })) {
-    const path = join(folder, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== 'node_modules') yield* sources(path);
-    } else if (/\.(ts|vue|mjs)$/.test(entry.name)) yield path;
-  }
-}
-
-function imports(folders: readonly string[]): [from: string, specifier: string, to: string | null][] {
-  const found: [from: string, specifier: string, to: string | null][] = [];
-  for (const file of folders.flatMap((folder) => [...sources(repoPath(folder))])) {
-    for (const [, , specifier = ''] of readFileSync(file, 'utf8').matchAll(SPECIFIER)) {
-      found.push([relative(repoPath(), file), specifier, specifier.startsWith('.') ? relative(repoPath(), resolve(dirname(file), specifier)) : null]);
-    }
-  }
-  return found;
-}
 
 function breaches(folders: readonly string[]): string[] {
   const inside = (path: string): boolean => path.startsWith(PARTS);
