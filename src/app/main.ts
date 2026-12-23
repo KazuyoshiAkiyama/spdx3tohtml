@@ -1,6 +1,6 @@
 import { DocumentError } from '../model/document.ts';
 import { PartsError, takePartsFromDocument, WorkerError, type PartsInDocument } from '../parts/index.ts';
-import { ConfigError, resolveLayout } from '../config/columns.ts';
+import { ConfigError, DEFAULT_LAYOUT, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
@@ -44,6 +44,7 @@ async function start(root: HTMLElement): Promise<void> {
     const main = takeParts('main');
     const base = takeParts('base');
     const large = !fitsHeap(main.jsonCharacters + base.jsonCharacters);
+    const layout = columns ? resolveLayout(JSON.parse(columns) as ColumnConfig) : undefined;
     const baseParts = large ? 0 : base.partCount;
     const total = main.partCount + baseParts;
     const status = root.querySelector('[role="status"]');
@@ -53,7 +54,7 @@ async function start(root: HTMLElement): Promise<void> {
       if (status) status.textContent = text(lang, 'readingPart', { done, total });
     };
     if (large) {
-      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null });
+      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT });
       return;
     }
     const data = await readLegacy(main, onPart);
@@ -62,7 +63,7 @@ async function start(root: HTMLElement): Promise<void> {
       root,
       document: data,
       parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
-      ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
+      ...(layout ? { layout } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(diff ? { diff } : {}),

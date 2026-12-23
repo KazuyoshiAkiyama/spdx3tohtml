@@ -55,7 +55,7 @@ The command reads SPDX 3 JSON-LD whose `@graph` is an array. It keeps unknown pr
 
 | Task | How |
 | --- | --- |
-| Read the packages | The page opens on the Packages table. Each row shows the supplier, licenses, package URL, CPE, notice, hashes, file count, dependencies, and vulnerabilities of one package. A download location that is a web address is a link, which opens in a new tab. In Edit, hold Ctrl to follow it from the table. |
+| Read the packages | The page opens on the Packages table. Each row shows the supplier, licenses, package URL, CPE, notice, hashes, file count, dependencies, and vulnerabilities of one package. A table shows 1,000 rows a page. A tab with more rows has a page field and buttons for the previous and the next page, beside the count of rows. A sort, a filter, or a search goes back to the first page. A download location that is a web address is a link, which opens in a new tab. In Edit, hold Ctrl to follow it from the table. |
 | Read the vulnerabilities | The Vulnerabilities tab follows Packages. It lists each vulnerability with the package that it concerns and the status of the last claim, from the Security elements of the document and from the files of `--vex`. The Vulnerabilities column of the Packages tab names the vulnerabilities of each package with their statuses. Click one to go to its row. |
 | Read the rest | Five more tabs hold the rest: Files, Licenses, Relationships, Document, and Other. |
 | Find something | Type in the search field of the header. Click a column heading to sort by it. Click the funnel of a heading to filter by it. |
