@@ -4,10 +4,10 @@ import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import packageJson from '../../package.json' with { type: 'json' };
 import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
 import type { PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
+import { TOOL_VERSION } from '../model/version.ts';
 import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
@@ -19,8 +19,6 @@ import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts } from './stream.ts';
-
-const VERSION = packageJson.version;
 
 // MAX_STRING_LENGTH counts UTF-16 units, and N bytes of UTF-8 decode to at most N units.
 const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
@@ -94,7 +92,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     return 0;
   }
   if (parsed.kind === 'version') {
-    io.stdout.write(`${VERSION}\n`);
+    io.stdout.write(`${TOOL_VERSION}\n`);
     return 0;
   }
   if (parsed.kind === 'default-config') {

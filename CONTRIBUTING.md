@@ -208,7 +208,7 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
 The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tier, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
-2. Run `npm version <x.y.z> --no-git-tag-version`.
+2. Run `npm version <x.y.z> --no-git-tag-version`, and set `TOOL_VERSION` in `src/model/version.ts` to the same version. The page and the command take their version from that constant, and `npm test` fails when the two differ.
 3. Run `npm run build`, `npm run generate-third-party`, `node scripts/gen-examples.mjs`, and `npm test`. Commit the result. Then run `node scripts/fetch-samples.mjs` and `CORPUS=all npm run test:heavy`.
 4. Run `node scripts/check-release.mjs v<x.y.z>` and `npm publish --dry-run`. The second command lists the contents of the package. Then run `node scripts/ci-smoke.mjs`. It runs each step of the CI job `browser-smoke` on your machine, and ends with `CI SMOKE OK`. It removes the folder of its pages when every step passes, and keeps it after a failure.
 5. Push `main`, and wait for CI. Then tag the commit `v<x.y.z>`, and push the tag.

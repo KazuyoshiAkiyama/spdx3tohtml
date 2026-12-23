@@ -15,6 +15,8 @@ const notes = entry.slice(heading.length).trim();
 
 const problems = [];
 if (tag !== `v${version}`) problems.push(`the tag is ${tag}, and package.json has the version ${version}`);
+const constant = /TOOL_VERSION = '([^']*)'/.exec(readFileSync('src/model/version.ts', 'utf8'))?.[1];
+if (constant !== version) problems.push(`TOOL_VERSION in src/model/version.ts is ${constant}, and package.json has the version ${version}`);
 for (const locked of new Set([lock.version, lock.packages[''].version])) {
   if (locked !== version) problems.push(`package-lock.json has the version ${locked}, and package.json has ${version}`);
 }

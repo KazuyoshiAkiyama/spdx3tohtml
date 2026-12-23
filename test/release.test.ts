@@ -29,9 +29,10 @@ function script(name: string, cwd: string, ...args: string[]) {
 
 describe('scripts/check-release.mjs', () => {
   const CHANGELOG = '# Changelog\n\nIntro.\n\n## 1.2.3 - 2026-12-14\n\n### Added\n\n- A thing.\n\n## 1.2.2 - 2026-12-01\n\n- Older.\n';
-  const release = ({ version = '1.2.3', lock = version, changelog = CHANGELOG }: { version?: string; lock?: string; changelog?: string } = {}): string => folderWith({
+  const release = ({ version = '1.2.3', lock = version, constant = version, changelog = CHANGELOG }: { version?: string; lock?: string; constant?: string; changelog?: string } = {}): string => folderWith({
     'package.json': JSON.stringify({ version }),
     'package-lock.json': JSON.stringify({ version: lock, packages: { '': { version: lock } } }),
+    'src/model/version.ts': `export const TOOL_VERSION = '${constant}';\n`,
     'CHANGELOG.md': changelog,
   });
 
@@ -45,6 +46,7 @@ describe('scripts/check-release.mjs', () => {
     ['a tag without the v', {}, ['1.2.3'], /the tag is 1\.2\.3/],
     ['another version in package.json', { version: '1.2.4' }, ['v1.2.3'], /the first entry of CHANGELOG\.md is 1\.2\.3/],
     ['another version in package-lock.json', { lock: '1.2.2' }, ['v1.2.3'], /package-lock\.json has the version 1\.2\.2/],
+    ['another version in the constant of the page and the command', { constant: '1.2.2' }, ['v1.2.3'], /TOOL_VERSION in src\/model\/version\.ts is 1\.2\.2/],
     ['another version in the changelog', { changelog: '## 1.2.2 - 2026-12-01\n\n- Older.\n' }, ['v1.2.3'], /the first entry of CHANGELOG\.md is 1\.2\.2/],
     ['an entry that is still named Unreleased', { changelog: '## Unreleased\n\n- A thing.\n' }, ['v1.2.3'], /it must be "1\.2\.3 - <yyyy-mm-dd>"/],
     ['an empty entry', { changelog: '## 1.2.3 - 2026-12-14\n\n## 1.2.2 - 2026-12-01\n\n- Older.\n' }, ['v1.2.3'], /the first entry of CHANGELOG\.md is empty/],

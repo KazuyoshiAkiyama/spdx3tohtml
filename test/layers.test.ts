@@ -14,13 +14,11 @@ interface Layer {
 
 const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
-// The page and the command read their version here until a version constant replaces the import.
-const VERSION_SOURCE = 'package.json';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
-  { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY, VERSION_SOURCE], node: [] },
-  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', ...CORE, 'src/parts/', VERSION_SOURCE], node: 'any' },
+  { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
+  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', ...CORE, 'src/parts/'], node: 'any' },
 ];
 
 const within = (path: string, prefixes: readonly string[]): boolean => prefixes.some((prefix) => path.startsWith(prefix));

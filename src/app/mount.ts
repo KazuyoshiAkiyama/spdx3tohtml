@@ -13,6 +13,7 @@ import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Renames, type Stamp } from '../model/stamp.ts';
+import { TOOL_VERSION } from '../model/version.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
@@ -42,7 +43,6 @@ import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, rootCandidates, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
-import packageJson from '../../package.json' with { type: 'json' };
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
 import { buildClipStatus, buildPasteDialog, copyClip, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
@@ -758,7 +758,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function written(): { saved: SpdxDocument; stamp: Stamp | null } {
-    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: packageJson.version, renames: state.renames });
+    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: TOOL_VERSION, renames: state.renames });
     return { saved: stamp?.document ?? state.doc, stamp };
   }
 
