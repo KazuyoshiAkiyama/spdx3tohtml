@@ -940,11 +940,13 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       stripTitles,
       menuLabel: text(next.lang, 'rowMenu'),
     });
-    const target = edge && (edge.step === 1 ? rows[0] : rows.at(-1));
-    if (!edge || !target) return;
-    const { column } = edge;
+    // The edge of an arrow turn is for the draw that brings its rows, while the focus is still the grid's.
+    if (read === 'reading' || !edge) return;
+    const { step, column } = edge;
     edge = null;
-    made.reveal(target.key, true, column);
+    const target = step === 1 ? rows[0] : rows.at(-1);
+    const active = owner.activeElement;
+    if (target && (!active || active === owner.body || body.contains(active))) made.reveal(target.key, true, column);
   }
 
   return {
