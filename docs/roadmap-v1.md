@@ -575,7 +575,7 @@ Exit criteria:
 
 - A table in the repository maps each promised item to the test that pins it, and a check fails when an option of `--help` has no row.
 - Every gap that the audit found is closed.
-- The command line does not change after the audit. A later change means a 0.11.x release and a new audit of the changed item.
+- The command line does not change after the audit. A later change means the next 0.x release and a new audit of the changed item.
 
 Risks:
 
@@ -610,7 +610,7 @@ These later units of the page in parts remain. The owner has given them no relea
 
 ## 1.0.0: the compatibility declaration
 
-1.0.0 declares compatibility and adds nothing else. It contains no feature and no fix. A defect that is found after 0.11.0 is fixed in a 0.11.x release first.
+1.0.0 declares compatibility and adds nothing else. It contains no feature and no fix. A defect that is found before 1.0.0 is fixed in the next 0.x release first.
 
 1.0.0 requires these steps.
 
