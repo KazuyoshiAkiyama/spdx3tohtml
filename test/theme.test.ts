@@ -16,7 +16,7 @@ const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
 });
-const assets = { css: 'body{margin:0}', js: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{margin:0}', js: '', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
 
@@ -63,7 +63,7 @@ function mounted(parts: { title: string; icon?: string }): HTMLElement {
   mount({
     root,
     document: parseDocument(SOURCE),
-    parts: { css: '', js: '', notices: noticesJson(), ...parts },
+    parts: { css: '', js: '', graph: '', notices: noticesJson(), ...parts },
     searchDelay: 0,
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
   });

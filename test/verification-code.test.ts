@@ -62,7 +62,7 @@ const GRAPH: Obj[] = [
 ];
 
 describe('spdx3tohtml rehash', () => {
-  const assets = { css: '', js: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+  const assets = { css: '', js: '', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
   const source = `${JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRAPH }, null, 2)}\n`;
 
   async function call(argv: string[], stdin: string[] = [], stdinIsTTY = true): Promise<{ code: number; out: string; err: string; cwd: string }> {

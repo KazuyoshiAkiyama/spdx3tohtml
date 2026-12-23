@@ -76,7 +76,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
   const mounted = mount({
     root,
     document: parseDocument(options.source ?? SAMPLE),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     page,
     mode,
     searchDelay: 0,

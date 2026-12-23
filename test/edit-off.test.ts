@@ -70,7 +70,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(options.edit ? {} : { edit: false }) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(options.edit ? {} : { edit: false }) },
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
     searchDelay: 0,

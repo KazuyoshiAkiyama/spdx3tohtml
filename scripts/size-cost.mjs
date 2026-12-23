@@ -2,6 +2,7 @@
 // Usage: node scripts/size-cost.mjs <mode> [runs]
 //   app | app4x | appparse  the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled; parse: wrapped in if(false){})
 //   style                   the style element of the same page
+//   graph                   the element that carries the graph code as text, which the page does not run at load
 //   lcp | lcp4x | fcp       largest contentful paint; whether the app script ends before first contentful paint
 //   inline-pad1 | inline-pad2 | inline-code | css | worker   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
@@ -115,17 +116,15 @@ try {
       for (let i = 0; i < RUNS; i++) ts.push(await timed(file));
       print({ size, fileBytes: html.length, ...stats(ts) });
     }
-  } else if (['app', 'app4x', 'appparse', 'style', 'fcp'].includes(mode)) {
-    // the real page, with two timestamps around the app script or the style element
+  } else if (['app', 'app4x', 'appparse', 'style', 'graph', 'fcp'].includes(mode)) {
     const html = tinyPage();
-    const isStyle = mode === 'style';
-    const at = isStyle ? html.indexOf('<style>') : html.indexOf('<script id="app-script">');
-    const end = isStyle ? html.indexOf('</style>', at) + '</style>'.length : html.indexOf('</script>', at) + '</script>'.length;
+    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: ['<script type="text/plain" id="graph-script">', '</script>', 'graph.js'] }[mode] ?? ['<script id="app-script">', '</script>', 'app.js'];
+    const at = html.indexOf(open);
+    const end = html.indexOf(close, at) + close.length;
     let element = html.slice(at, end);
     if (mode === 'appparse') element = element.replace('<script id="app-script">', '<script id="app-script">if(false){').replace(/<\/script>$/, '}</script>');
     const file = join(dir, `${mode}.html`);
     writeFileSync(file, html.slice(0, at) + '<script>window.t0=performance.now()</script>' + element + tail + html.slice(end));
-    const bundle = isStyle ? 'app.css' : 'app.js';
     const bundleBytes = readFileSync(join(root, 'dist', bundle)).length;
     if (mode === 'fcp') {
       let before = 0;
@@ -172,7 +171,7 @@ try {
     }
     print(stats(ts));
   } else {
-    console.error('usage: node scripts/size-cost.mjs <app|app4x|appparse|style|lcp|lcp4x|fcp|inline-pad1|inline-pad2|inline-code|css|worker|split> [runs]');
+    console.error('usage: node scripts/size-cost.mjs <app|app4x|appparse|style|graph|lcp|lcp4x|fcp|inline-pad1|inline-pad2|inline-code|css|worker|split> [runs]');
     process.exitCode = 2;
   }
 } finally {

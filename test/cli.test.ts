@@ -14,7 +14,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
 function streams(): { stdout: PassThrough; stderr: PassThrough; out(): string; err(): string } {
   let outText = '';

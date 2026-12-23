@@ -182,7 +182,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
         { type: 'software_File', name: 'init.c', spdxId: 'urn:init' },
       ],
     })),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
     searchDelay: 0,
     confirm: () => false,
     attachGraph: (_container, _elements, _layout, onSelect) => {

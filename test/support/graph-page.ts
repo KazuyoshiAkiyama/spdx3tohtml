@@ -16,7 +16,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
   mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     page: 'graph',
     searchDelay: 0,
     confirm: () => false,

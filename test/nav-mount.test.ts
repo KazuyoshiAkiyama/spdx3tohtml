@@ -53,7 +53,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     searchDelay: 0,
     confirm: () => false,
     nav: past.host,
@@ -440,7 +440,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   });
 
   it('writes no way back to the table on a page that has only the table', () => {
-    const page = open(SAMPLE, '#page=graph&scope=urn%3Alib&from=table', { parts: { title: 't', css: '', js: '', notices: noticesJson(), view: 'table' } });
+    const page = open(SAMPLE, '#page=graph&scope=urn%3Alib&from=table', { parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), view: 'table' } });
     assert.equal(page.past.host.hash(), '#scope=urn%3Alib');
   });
 
@@ -473,7 +473,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
 
   it('tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash', () => {
     const vex = ['vendor.openvex.json', 'distributor.openvex.json'].flatMap((name) => parseOpenVex(fixture(`vex/${name}`), name));
-    const page = open(fixture('vex/sbom.spdx.json'), '', { vex, parts: { title: 't', css: '', js: '', notices: noticesJson(), vex: JSON.stringify(vex) } });
+    const page = open(fixture('vex/sbom.spdx.json'), '', { vex, parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), vex: JSON.stringify(vex) } });
     page.tab('vulnerabilities');
     const first = (): HTMLElement => page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'alpha']);
     const second = (): HTMLElement => page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'beta']);
@@ -852,7 +852,7 @@ describe('a page that opens with a hash', () => {
   });
 
   it('keeps one page for the screen of a page that has only the graph', () => {
-    const page = open(SAMPLE, '#tab=files&page=table', { parts: { title: 't', css: '', js: '', notices: noticesJson(), view: 'graph' } });
+    const page = open(SAMPLE, '#tab=files&page=table', { parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), view: 'graph' } });
     assert.equal(page.screen().page, 'graph');
   });
 });

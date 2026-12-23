@@ -39,7 +39,7 @@ function open(source: SpdxDocument) {
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,

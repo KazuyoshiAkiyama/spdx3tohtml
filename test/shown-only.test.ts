@@ -30,7 +30,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     page: 'graph',
     mode,
     lang: 'en',

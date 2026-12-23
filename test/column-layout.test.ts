@@ -38,7 +38,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
   mount({
     root,
     document: parseDocument(sample),
-    parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(columns === undefined ? {} : { columns }) },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(columns === undefined ? {} : { columns }) },
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},

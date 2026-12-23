@@ -375,7 +375,7 @@ describe('embedded source', () => {
 });
 
 describe('input files', () => {
-  const assets = { css: '', js: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+  const assets = { css: '', js: '', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
   const io = (cwd: string): { stdin: never[]; stdout: PassThrough; stderr: PassThrough; cwd: string; stdinIsTTY: boolean } => ({
     stdin: [],
     stdout: new PassThrough(),

@@ -33,7 +33,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
   mount({
     root,
     document: doc,
-    parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(options.view ? { view: options.view } : {}) },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(options.view ? { view: options.view } : {}) },
     ...(options.page ? { page: options.page } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
     searchDelay: 0,

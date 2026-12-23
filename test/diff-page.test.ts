@@ -17,7 +17,7 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
   mount({
     root,
     document: parseDocument(next),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     ...(diff ? { diff: { name: 'before.spdx.json', doc: parseDocument(old) } } : {}),
     ...(mode ? { mode } : {}),
     lang,

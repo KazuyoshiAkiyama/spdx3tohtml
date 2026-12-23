@@ -9,7 +9,7 @@ import { run } from '../src/cli/run.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
-const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
+const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
 let cwd = '';

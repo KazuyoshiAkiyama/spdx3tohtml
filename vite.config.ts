@@ -4,15 +4,19 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { bundle } from './scripts/bundle.ts';
 import { PART_WORKER_FILE, PART_WORKER_MODULE } from './src/app/part-worker-asset.ts';
+import { escapeEmbeddedSource } from './src/html/escape.ts';
+import { GRAPH_SCRIPT } from './src/html/page.ts';
 import { collectNotices } from './src/notice/collect.ts';
 
-function noticesPlugin(): Plugin {
+const buildGraphScript = () => bundle({ entryPoints: ['src/app/graph.ts'], bundle: true, minify: true, format: 'iife', globalName: GRAPH_SCRIPT.global, target: 'es2022', write: false, metafile: true, legalComments: 'none', charset: 'ascii', logLevel: 'warning' });
+
+function noticesPlugin(graphInputs: () => readonly string[]): Plugin {
   return {
     name: 'spdx3tohtml-notices',
     apply: 'build',
     generateBundle() {
       const notices = collectNotices({
-        moduleIds: [...this.getModuleIds()],
+        moduleIds: [...this.getModuleIds(), ...graphInputs().map((input) => resolve(input).replaceAll('\\', '/'))],
         root: resolve('.').replaceAll('\\', '/'),
         source: {
           read: (path) => {
@@ -55,8 +59,26 @@ function inlinePartWorkerPlugin(): Plugin {
   };
 }
 
+function graphScriptPlugin(): Plugin & { inputs: () => readonly string[] } {
+  let inputs: string[] = [];
+  return {
+    name: 'spdx3tohtml-graph-script',
+    inputs: () => inputs,
+    generateBundle() {
+      const built = buildGraphScript();
+      inputs = Object.keys(built.metafile.inputs);
+      this.emitFile({ type: 'asset', fileName: GRAPH_SCRIPT.file, source: built.outputFiles[0]?.text ?? '' });
+    },
+    transformIndexHtml() {
+      const built = buildGraphScript();
+      return [{ tag: 'script', attrs: { type: 'text/plain', id: GRAPH_SCRIPT.id }, children: escapeEmbeddedSource(built.outputFiles[0]?.text ?? ''), injectTo: 'body' }];
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
-  const plugins = [vue(), noticesPlugin(), inlinePartWorkerPlugin()];
+  const graphScript = graphScriptPlugin();
+  const plugins = [vue(), graphScript, noticesPlugin(graphScript.inputs), inlinePartWorkerPlugin()];
   const define = {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
   };

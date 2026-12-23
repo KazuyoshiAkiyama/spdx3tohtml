@@ -177,7 +177,7 @@ function mountPage(parts: Partial<PageParts>) {
   mount({
     root,
     document: parseDocument(SOURCE),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...parts },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...parts },
     searchDelay: 0,
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
   });

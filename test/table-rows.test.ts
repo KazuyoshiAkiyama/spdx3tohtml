@@ -69,7 +69,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
     root,
     document: parseDocument(source),
     lang,
-    parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
     ...(edit ? { mode } : {}),
     ...(diff ? { diff } : {}),
     searchDelay: 0,

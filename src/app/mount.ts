@@ -130,6 +130,7 @@ export interface PageParts {
   title: string;
   css: string;
   js: string;
+  graph: string;
   notices: string;
   icon?: string;
   edit?: boolean;
@@ -782,6 +783,7 @@ export function mount(options: MountOptions): Mounted {
       title: options.parts.title,
       css: options.parts.css,
       js: options.parts.js,
+      graph: options.parts.graph,
       notices: options.parts.notices,
       lang: state.lang,
       ...(options.parts.icon ? { icon: options.parts.icon } : {}),

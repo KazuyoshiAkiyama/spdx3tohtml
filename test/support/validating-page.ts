@@ -31,7 +31,7 @@ export function openPage(source: string, t: TestContext) {
   mount({
     root,
     document: doc,
-    parts: { title: 't', css: '', js: '', notices: noticesJson() },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson() },
     searchDelay: 0,
     schedule: { soon: (task) => soon.push(task), afterPaint: (task) => frames.push(task) },
     attachGraph: () => {

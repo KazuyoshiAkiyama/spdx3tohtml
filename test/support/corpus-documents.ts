@@ -54,7 +54,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
       mount({
         root,
         document: parseDocument(text),
-        parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), view },
+        parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), view },
         searchDelay: 0,
         confirm: () => false,
         attachGraph: () => {

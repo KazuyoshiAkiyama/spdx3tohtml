@@ -95,7 +95,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(options.edit === false ? { edit: false } : {}), ...(options.view ? { view: options.view } : {}) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(options.edit === false ? { edit: false } : {}), ...(options.view ? { view: options.view } : {}) },
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
     ...(options.nav ? { nav: options.nav } : {}),

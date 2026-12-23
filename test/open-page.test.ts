@@ -25,7 +25,7 @@ let html = '';
 
 before(async () => {
   Object.assign(globalThis, { Worker: InProcessBlobWorker });
-  html = (await savedPage({ title: 't', css: '', js: '', notices: '' }, RICH)).join('');
+  html = (await savedPage({ title: 't', css: '', js: '', graph: '', notices: '' }, RICH)).join('');
 });
 after(() => {
   Reflect.deleteProperty(globalThis, 'Worker');

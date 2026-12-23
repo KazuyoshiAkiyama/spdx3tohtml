@@ -9,7 +9,7 @@ import { embeddedJson, fixture, licenseTexts, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
+const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 

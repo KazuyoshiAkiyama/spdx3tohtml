@@ -5,7 +5,8 @@ import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { initialLang, text } from './i18n.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
-import { attachSigma } from './graph.ts';
+import { GRAPH_SCRIPT } from '../html/page.ts';
+import type { GraphAttach } from './graph-binding.ts';
 import { mount } from './mount.ts';
 import { mountLarge } from './large.ts';
 import { openDocument, readLegacy } from './open.ts';
@@ -19,9 +20,22 @@ const vex = document.getElementById('vex-statements')?.textContent ?? '';
 const licenseTexts = document.getElementById('license-texts')?.textContent ?? '';
 const css = document.querySelector('style')?.textContent ?? '';
 const js = document.getElementById('app-script')?.textContent ?? '';
+const graph = document.getElementById(GRAPH_SCRIPT.id)?.textContent ?? '';
 const viewAttribute = root?.getAttribute('data-view');
 const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttribute : null;
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
+
+let attachSigma: GraphAttach | undefined;
+
+// A script element added at run time runs at once, under script-src 'unsafe-inline' alone.
+function runGraphScript(): GraphAttach {
+  const script = document.createElement('script');
+  script.textContent = graph;
+  document.head.append(script);
+  return (window as unknown as Record<typeof GRAPH_SCRIPT.global, { attachSigma: GraphAttach }>)[GRAPH_SCRIPT.global].attachSigma;
+}
+
+const attachGraph: GraphAttach = (...args) => (attachSigma ??= runGraphScript())(...args);
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
 
@@ -62,14 +76,14 @@ async function start(root: HTMLElement): Promise<void> {
     mount({
       root,
       document: data,
-      parts: { title: document.title, css, js, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
+      parts: { title: document.title, css, js, graph, notices, ...(icon ? { icon } : {}), ...(root.getAttribute('data-edit') === 'off' ? { edit: false } : {}), ...(view ? { view } : {}), ...(columns ? { columns } : {}), ...(vex ? { vex } : {}), ...(licenseTexts ? { licenseTexts } : {}) },
       ...(layout ? { layout } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
       ...(diff ? { diff } : {}),
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
-      attachGraph: attachSigma,
+      attachGraph,
     });
   } catch (error) {
     if (error instanceof WorkerError) {

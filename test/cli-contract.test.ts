@@ -14,7 +14,7 @@ const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 60_000;
 const EXIT = { arguments: 1, input: 2, writing: 3 } as const;
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
+const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const SOURCE = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'p' }] });
 
 interface Outcome { code: number; out: string; err: string }

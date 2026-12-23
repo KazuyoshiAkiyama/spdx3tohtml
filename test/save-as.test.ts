@@ -51,7 +51,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title, css: '', js: '', notices: noticesJson() },
+    parts: { title, css: '', js: '', graph: '', notices: noticesJson() },
     searchDelay: 0,
     confirm: () => false,
     host,

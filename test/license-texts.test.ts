@@ -32,7 +32,7 @@ describe('--license-texts', () => {
     const [stdout, stderr] = [new PassThrough(), new PassThrough()];
     stdout.on('data', (chunk: Buffer) => { held.out += chunk.toString(); });
     stderr.on('data', (chunk: Buffer) => { held.err += chunk.toString(); });
-    const code = await run([...argv, '-o', '-'], { stdin: [input], stdout, stderr, cwd: tmpdir(), stdinIsTTY: false }, { css: '', js: '', notices: noticesJson(), defaultConfig: '', licenseTexts });
+    const code = await run([...argv, '-o', '-'], { stdin: [input], stdout, stderr, cwd: tmpdir(), stdinIsTTY: false }, { css: '', js: '', graph: '', notices: noticesJson(), defaultConfig: '', licenseTexts });
     return { code, ...held };
   }
   const embedded = (html: string): unknown => JSON.parse(/<script type="application\/json" id="license-texts">(.*?)<\/script>/s.exec(html)?.[1] ?? 'null');
@@ -94,7 +94,7 @@ describe('the details of a license', () => {
     mount({
       root,
       document: parseDocument(text),
-      parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(withTexts ? { licenseTexts: JSON.stringify(used) } : {}) },
+      parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(withTexts ? { licenseTexts: JSON.stringify(used) } : {}) },
       ...(withTexts ? { licenseTexts: used } : {}),
       ...(edit ? { mode: 'edit' as const } : {}),
       lang: 'en',

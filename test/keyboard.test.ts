@@ -17,7 +17,7 @@ function open(options: Partial<MountOptions> = {}) {
   mount({
     root,
     document: parseDocument(JSON.stringify({ '@context': 'c', '@graph': NAMES.map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })) })),
-    parts: { title: 't', css: '', js: '', notices: noticesJson(), ...(options.page === 'graph' ? { view: 'graph' as const } : {}) },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(options.page === 'graph' ? { view: 'graph' as const } : {}) },
     searchDelay: 60_000,
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, center: (index) => centered.push(index), destroy() {} }),
     ...options,

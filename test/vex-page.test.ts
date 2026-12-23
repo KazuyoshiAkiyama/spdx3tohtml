@@ -33,7 +33,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson(), ...(view ? { view } : {}), ...(statements ? { vex: JSON.stringify(vex) } : {}) },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(view ? { view } : {}), ...(statements ? { vex: JSON.stringify(vex) } : {}) },
     ...(statements ? { vex } : {}),
     ...(mode ? { mode } : {}),
     ...(layout ? { layout } : {}),

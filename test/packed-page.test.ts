@@ -20,7 +20,7 @@ import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
+const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const RICH = fixture('rich-sample.spdx.json');
 const RICH_PACKAGES = tabCounts(parseDocument(RICH), null).packages;
 const BEFORE = fixture('diff/before.spdx.json');
@@ -82,7 +82,7 @@ async function written(json: string, options: { partCharacters?: number; lang?: 
   const sink = new PassThrough();
   let out = '';
   sink.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], sink, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
+  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', graph: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], sink, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
   return out;
 }
 
@@ -112,7 +112,7 @@ describe('the page', () => {
 
   it('holds the JSON of the parts that the page writes for the same document', async () => {
     const page = await convert(['rich.json']);
-    const saved = (await savedPage({ title: 'rich', css: '', js: '', notices: '' }, parseDocument(RICH))).join('');
+    const saved = (await savedPage({ title: 'rich', css: '', js: '', graph: '', notices: '' }, parseDocument(RICH))).join('');
     assert.deepEqual(await decompressed(page), await decompressed(saved));
   });
 
@@ -284,7 +284,7 @@ describe('Save HTML', () => {
     mount({
       root,
       document: parseDocument(RICH),
-      parts: { title: 'rich', css: '', js: '', notices: noticesJson() },
+      parts: { title: 'rich', css: '', js: '', graph: '', notices: noticesJson() },
       searchDelay: 0,
       host: {
         location: { protocol: 'file:', pathname: '/work/rich.html', reload() {} },

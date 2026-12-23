@@ -84,7 +84,7 @@ interface StopSignal extends AbortSignal {
   readonly reason: 'SIGINT' | 'SIGTERM';
 }
 
-type Assets = { css: string; js: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts };
+type Assets = { css: string; js: string; graph: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts };
 type Convert = Extract<ParsedCli, { kind: 'convert' }>;
 
 export async function run(argv: string[], io: CliIo, assets: Assets): Promise<number> {
@@ -229,6 +229,7 @@ function pageInput(parsed: Convert, assets: Assets, { icon, columns, vex }: Extr
     title: parsed.title ?? defaultTitle(parsed.input),
     css: `${assets.css}${themeCss(parsed.theme)}`,
     js: assets.js,
+    graph: assets.graph,
     notices: assets.notices,
     lang: parsed.lang,
     ...(icon === null ? {} : { icon }),

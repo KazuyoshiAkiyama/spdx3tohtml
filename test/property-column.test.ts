@@ -33,7 +33,7 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 't', css: '', js: '', notices: noticesJson() },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson() },
     searchDelay: 0,
     confirm: () => false,
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),

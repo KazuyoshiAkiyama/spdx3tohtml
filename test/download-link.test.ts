@@ -17,7 +17,7 @@ function open(location: string, options: Partial<MountOptions> = {}, type = 'sof
   mount({
     root,
     document: parseDocument(JSON.stringify({ '@context': 'c', '@graph': [{ type, spdxId: 'urn:p', name: 'p', software_downloadLocation: location, software_homePage: 'https://home.example/' }] })),
-    parts: { title: 't', css: '', js: '', notices: noticesJson() },
+    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson() },
     searchDelay: 0,
     attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
     ...options,

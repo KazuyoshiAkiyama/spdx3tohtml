@@ -18,7 +18,7 @@ function page(confirm: (message: string) => boolean = () => true) {
   const mounted = mount({
     root,
     document: parseDocument(fixture('agl-base-files.spdx.json')),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     page: 'graph',
     searchDelay: 0,
     confirm,

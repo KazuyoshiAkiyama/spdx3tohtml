@@ -26,7 +26,7 @@ function open() {
   const mounted = mount({
     root,
     document: parseDocument(SAMPLE),
-    parts: { title: 'spdx3tohtml', css: '', js: '', notices: noticesJson() },
+    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
     page: 'table',
     searchDelay: 0,
     confirm: () => true,
