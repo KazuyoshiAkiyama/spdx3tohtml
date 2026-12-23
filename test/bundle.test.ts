@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
+import { createContext, runInContext } from 'node:vm';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
 import { GRAPH_SCRIPT } from '../src/html/page.ts';
 import { PART_WORKER_FILE } from '../src/app/part-worker-asset.ts';
@@ -22,6 +23,13 @@ describe('app bundle', () => {
       assert.equal(/^\s*import\s/m.test(bundle), false);
     });
   }
+
+  it(`defines the global ${GRAPH_SCRIPT.global} in ${GRAPH_SCRIPT.file}, which the page reads after it runs the text`, async () => {
+    // sigma reads WebGL2RenderingContext when its module runs
+    const context = createContext({ WebGL2RenderingContext: {} });
+    runInContext(await readFile(repoPath('dist', GRAPH_SCRIPT.file), 'utf8'), context);
+    assert.equal(typeof context[GRAPH_SCRIPT.global]?.attachSigma, 'function');
+  });
 
   it('builds the table into app.js and lists every file of dist', async () => {
     const bundle = await readFile(repoPath('dist/app.js'), 'utf8');

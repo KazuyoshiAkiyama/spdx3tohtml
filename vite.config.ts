@@ -8,15 +8,27 @@ import { escapeEmbeddedSource } from './src/html/escape.ts';
 import { GRAPH_SCRIPT } from './src/html/page.ts';
 import { collectNotices } from './src/notice/collect.ts';
 
-const buildGraphScript = () => bundle({ entryPoints: ['src/app/graph.ts'], bundle: true, minify: true, format: 'iife', globalName: GRAPH_SCRIPT.global, target: 'es2022', write: false, metafile: true, legalComments: 'none', charset: 'ascii', logLevel: 'warning' });
+interface Iife {
+  text: string;
+  inputs: string[];
+}
 
-function noticesPlugin(graphInputs: () => readonly string[]): Plugin {
+function buildIife(entry: string, extra: Pick<Parameters<typeof bundle>[0], 'globalName' | 'charset'> = {}): Iife {
+  const built = bundle({ entryPoints: [entry], bundle: true, minify: true, format: 'iife', target: 'es2022', write: false, metafile: true, legalComments: 'none', logLevel: 'warning', ...extra });
+  const text = built.outputFiles[0]?.text ?? '';
+  if (text === '') throw new Error(`esbuild wrote no code for ${entry}`);
+  return { text, inputs: Object.keys(built.metafile.inputs) };
+}
+
+const buildGraphScript = (): Iife => buildIife('src/app/graph.ts', { globalName: GRAPH_SCRIPT.global, charset: 'ascii' });
+
+function noticesPlugin(graphInputs: readonly string[]): Plugin {
   return {
     name: 'spdx3tohtml-notices',
     apply: 'build',
     generateBundle() {
       const notices = collectNotices({
-        moduleIds: [...this.getModuleIds(), ...graphInputs().map((input) => resolve(input).replaceAll('\\', '/'))],
+        moduleIds: [...this.getModuleIds(), ...graphInputs.map((input) => resolve(input).replaceAll('\\', '/'))],
         root: resolve('.').replaceAll('\\', '/'),
         source: {
           read: (path) => {
@@ -48,9 +60,9 @@ function inlinePartWorkerPlugin(): Plugin {
     resolveId: (id) => (id === PART_WORKER_MODULE ? `\0${PART_WORKER_MODULE}` : undefined),
     load(id) {
       if (id !== `\0${PART_WORKER_MODULE}`) return undefined;
-      const built = bundle({ entryPoints: ['src/app/worker-entry.ts'], bundle: true, minify: true, format: 'iife', target: 'es2022', write: false, metafile: true, legalComments: 'none', logLevel: 'warning' });
-      code = built.outputFiles[0]?.text ?? '';
-      for (const input of Object.keys(built.metafile.inputs)) this.addWatchFile(resolve(input));
+      const built = buildIife('src/app/worker-entry.ts');
+      code = built.text;
+      for (const input of built.inputs) this.addWatchFile(resolve(input));
       return `export default ${JSON.stringify(code)};`;
     },
     generateBundle() {
@@ -59,26 +71,33 @@ function inlinePartWorkerPlugin(): Plugin {
   };
 }
 
-function graphScriptPlugin(): Plugin & { inputs: () => readonly string[] } {
-  let inputs: string[] = [];
+// The dev server rebuilds the graph script when one of its inputs changes, and reloads the page.
+function graphScriptPlugin(initial: Iife): Plugin {
+  let graph = initial;
   return {
     name: 'spdx3tohtml-graph-script',
-    inputs: () => inputs,
     generateBundle() {
-      const built = buildGraphScript();
-      inputs = Object.keys(built.metafile.inputs);
-      this.emitFile({ type: 'asset', fileName: GRAPH_SCRIPT.file, source: built.outputFiles[0]?.text ?? '' });
+      this.emitFile({ type: 'asset', fileName: GRAPH_SCRIPT.file, source: graph.text });
     },
-    transformIndexHtml() {
-      const built = buildGraphScript();
-      return [{ tag: 'script', attrs: { type: 'text/plain', id: GRAPH_SCRIPT.id }, children: escapeEmbeddedSource(built.outputFiles[0]?.text ?? ''), injectTo: 'body' }];
+    configureServer(server) {
+      server.watcher.on('change', (file) => {
+        if (!graph.inputs.some((input) => resolve(input) === resolve(file))) return;
+        try {
+          graph = buildGraphScript();
+        } catch {
+          // esbuild has logged the error; the server keeps the last graph script and runs on
+          return;
+        }
+        server.ws.send({ type: 'full-reload' });
+      });
     },
+    transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'text/plain', id: GRAPH_SCRIPT.id }, children: escapeEmbeddedSource(graph.text), injectTo: 'body' }],
   };
 }
 
 export default defineConfig(({ command }) => {
-  const graphScript = graphScriptPlugin();
-  const plugins = [vue(), graphScript, noticesPlugin(graphScript.inputs), inlinePartWorkerPlugin()];
+  const graph = buildGraphScript();
+  const plugins = [vue(), graphScriptPlugin(graph), noticesPlugin(graph.inputs), inlinePartWorkerPlugin()];
   const define = {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),
   };
