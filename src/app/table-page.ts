@@ -14,7 +14,7 @@ import { icon, iconButton, type IconName } from './icons.ts';
 import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
-import { pageCount, tablePager, wholeRows, type RowList } from './table-pager.ts';
+import { pageCount, tablePager, wholeRows, type PageRows, type RowList } from './table-pager.ts';
 
 export const TAB_LABEL = {
   packages: 'tabPackages',
@@ -134,6 +134,8 @@ export interface TablePageModel {
 const MARKED_CHANGES = ['added', 'removed', 'changed'] as const satisfies readonly ChangeKind[];
 
 type MarkedChange = (typeof MARKED_CHANGES)[number];
+
+const READ_NOTE = { reading: 'readingRows', failed: 'pageFailed' } as const satisfies Record<Extract<PageRows, string>, CopyKey>;
 
 const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
 
@@ -777,7 +779,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const read = pager.rows(next.rows);
     if (typeof read === 'string') {
       const note = node(owner, 'span', '', `table-${read}`);
-      note.textContent = text(next.lang, read === 'reading' ? 'readingRows' : 'pageFailed');
+      note.textContent = text(next.lang, READ_NOTE[read]);
       statusLead.append(note);
     }
     if (next.diff !== null) statusLead.append(changeSwitch(next, next.diff));
