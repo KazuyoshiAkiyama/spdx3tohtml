@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import * as esbuild from 'esbuild';
+import { PART_WORKER_FILE } from '../src/app/part-worker-asset.ts';
 import { repoPath } from './fixture.ts';
 
 const MARGIN = 0.05;
 const LIMITS = [
   { file: 'app.js', limit: 1904350, why: 'the measured size of app.js at U2b, with the part workers, which the owner set on 2026-12-23' },
-  { file: 'part-worker.js', limit: 60000, why: 'set by the owner on 2026-12-23 for the worker bundle' },
+  { file: PART_WORKER_FILE, limit: 60000, why: 'set by the owner on 2026-12-23 for the worker bundle' },
   { file: 'app.css', limit: Math.floor(58370 * (1 + MARGIN)), why: 'the size at 0.7.0 with a margin of 5%' },
   { file: 'license-texts.json.br', limit: Math.floor(386715 * (1 + MARGIN)), why: 'the size at 0.9.0 with a margin of 5%' },
 ];

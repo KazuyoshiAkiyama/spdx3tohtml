@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
+import { PART_WORKER_FILE } from '../src/app/part-worker-asset.ts';
 import { repoPath } from './fixture.ts';
 
 describe('app bundle', () => {
@@ -20,6 +21,6 @@ describe('app bundle', () => {
     const css = await readFile(repoPath('dist/app.css'), 'utf8');
     assert.match(css, /\.tabulator-row\b/);
     const names = (await readdir(repoPath('dist'))).sort((left, right) => left.localeCompare(right, 'en'));
-    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', 'license-texts.json.br', 'notices.json', 'part-worker.js']);
+    assert.deepEqual(names, ['app.css', 'app.js', 'cli.js', 'command-notices.json', 'default-columns.yaml', 'license-texts.json.br', 'notices.json', PART_WORKER_FILE]);
   });
 });

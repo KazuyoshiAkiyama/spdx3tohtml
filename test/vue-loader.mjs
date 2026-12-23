@@ -2,12 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { compileScript, parse } from '@vue/compiler-sfc';
+import { PART_WORKER_FILE, PART_WORKER_MODULE as PART_WORKER } from '../src/app/part-worker-asset.ts';
 
-const PART_WORKER = 'virtual:part-worker';
-const PART_WORKER_BUNDLE = new URL('../dist/part-worker.js', import.meta.url);
+const PART_WORKER_BUNDLE = new URL(`../dist/${PART_WORKER_FILE}`, import.meta.url);
 
 function partWorkerSource() {
-  if (!existsSync(PART_WORKER_BUNDLE)) throw new Error('dist/part-worker.js is missing: run vite build first');
+  if (!existsSync(PART_WORKER_BUNDLE)) throw new Error(`dist/${PART_WORKER_FILE} is missing: run vite build first`);
   return readFileSync(PART_WORKER_BUNDLE, 'utf8');
 }
 
