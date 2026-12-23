@@ -71,26 +71,14 @@ function inlinePartWorkerPlugin(): Plugin {
   };
 }
 
-function graphScriptPlugin(initial: Iife): Plugin {
-  let graph = initial;
+function graphScriptPlugin(built: Iife): Plugin {
   return {
     name: 'spdx3tohtml-graph-script',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: GRAPH_SCRIPT.file, source: graph.text });
+      this.emitFile({ type: 'asset', fileName: GRAPH_SCRIPT.file, source: built.text });
     },
-    configureServer(server) {
-      server.watcher.on('change', (file) => {
-        if (!graph.inputs.some((input) => resolve(input) === resolve(file))) return;
-        try {
-          graph = buildGraphScript();
-        } catch {
-          // esbuild has already logged the error
-          return;
-        }
-        server.ws.send({ type: 'full-reload' });
-      });
-    },
-    transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'text/plain', id: GRAPH_SCRIPT.id }, children: escapeEmbeddedSource(graph.text), injectTo: 'body' }],
+    // Only the dev server has an index.html. It builds again for each request, so a reload shows an edit of the graph code.
+    transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'text/plain', id: GRAPH_SCRIPT.id }, children: escapeEmbeddedSource(buildGraphScript().text), injectTo: 'body' }],
   };
 }
 
