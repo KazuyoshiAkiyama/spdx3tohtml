@@ -17,7 +17,7 @@ S(file) is the size of `dist/<file>` in bytes. k is the measured main-thread tim
 
 ## The reference machine
 
-The owner chose this machine without CPU throttling on 2026-12-23. No specification chooses a machine. Under the 4x CPU slowdown that Lighthouse documents (S10), the same rule gave 363,514 bytes at 5d7989e, from a run of 262.5 ms.
+The owner chose this machine without CPU throttling on 2026-12-23. No specification chooses a machine. Under the 4x CPU slowdown that Lighthouse documents (S10), the same rule gave 363,514 bytes at 5d7989e, from a run of 262.5 ms (`size-cost.mjs app4x`).
 
 | Part | Value |
 |---|---|
@@ -120,7 +120,7 @@ The proposal measured 62.6 ms for the two-byte build of 5d7989e and 54.8 ms for 
 | `file:` loader pipe | 65,536 bytes | S14 | cited | no | no step at 64 KiB was measured |
 | JavaScript heap | 4.6 MB used of a limit of 3.76 GB | `Runtime.getHeapUsage`, `performance.memory` | measured | no | 0.12% of the limit |
 | Lighthouse bootup time, p10 at 4x | 1,282 ms | S10 | cited | no | above the long task |
-| Largest Contentful Paint | 2.5 s | S11 | cited | no | the owner chose the long task. The app script ends before the first contentful paint in 11 of 11 runs, and Lighthouse's Total Blocking Time counts only tasks after it. At 5d7989e the LCP reading gave 16,216,363 bytes |
+| Largest Contentful Paint | 2.5 s | S11, `size-cost.mjs lcp` and `fcp` | cited, measured | no | the owner chose the long task. The app script ends before the first contentful paint in 11 of 11 runs, and Lighthouse's Total Blocking Time counts only tasks after it. At 5d7989e the LCP reading gave 16,216,363 bytes |
 | Lighthouse total byte weight | 2,731,008 bytes, p10 | S10 | cited | no | a score for network transfer, and a `file:` page transfers nothing |
 
 The style has no limit of its own. The cited threshold covers the main-thread time before the first paint, and no source splits that time between the style and the script. Whether the style shares the task of the app script was not established. The joint inequality needs no split.
@@ -183,7 +183,7 @@ Measure again only when the build changes how Chromium holds the script, for exa
 4. Divide the `median` of each line by its `probe` median. Run `app` at least 7 times and take the median ratio.
 5. Write each ratio, the size of the bundle that it was measured on, and the commit of that build into `COST` of `test/size-budget.test.ts`. The test multiplies each ratio by `REFERENCE_PROBE_NS`, 31.0 ms, the probe in the reference state. Write the new figures into this page.
 
-The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code`, `css`, `worker` and `split`, and `appparse`, `app4x`, `lcp`, `lcp4x` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
+The other modes measure the sweeps of this page: `inline-pad1`, `inline-pad2`, `inline-code`, `worker` and `split`, and `app4x`, `lcp` and `fcp` for the readings that were not adopted. `scripts/size-cost.mjs` lists them at the top. The normal test suite does not run the script.
 
 The sweeps in the tables above were measured at commit 5d7989e on 2026-12-23. They use synthetic pages and do not depend on the build. The sweep sizes are a √2 log grid from 2 KiB to 5.9 MiB, plus points at -2 KiB, -64 bytes, +64 bytes and +2 KiB around each boundary. Each point has 15 runs, and the dense worker points have 31.
 

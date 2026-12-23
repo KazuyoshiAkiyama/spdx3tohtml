@@ -1,12 +1,12 @@
 // Measures the main-thread cost of the page bundles and the size sweeps behind docs/size-limits.md.
 // Usage: node scripts/size-cost.mjs <mode> [runs]
-//   app | app4x | appparse  the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled; parse: wrapped in if(false){})
+//   app | app4x             the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled)
 //   style                   the style element of the same page
 //   graph                   the element that carries the graph code as text, which the page does not run at load
-//   lcp | lcp4x | fcp       largest contentful paint; whether the app script ends before first contentful paint
-//   inline-pad1 | inline-pad2 | inline-code | css | worker   sweeps across memory and cache boundaries
+//   lcp | fcp               largest contentful paint; whether the app script ends before first contentful paint
+//   inline-pad1 | inline-pad2 | inline-code | worker   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
-// DENSE=1 sweeps 720,896 to 1,114,112 bytes in 16 KiB steps; WDENSE=1 sweeps the worker around 256,000 and 2 MiB.
+// WDENSE=1 sweeps the worker around 256,000 and 2 MiB.
 // app and style modes also time a fixed 1 MiB synthetic script (probe) after each run: compare it with docs/size-limits.md
 // before trusting a cost. Run `npm run build` first. Prints one JSON line per point to stdout. Not part of the test suite.
 import { execFileSync } from 'node:child_process';
@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { GRAPH_SCRIPT } from '../src/html/page.ts';
 
 const { chromium } = createRequire(new URL('./browser/package.json', import.meta.url))('./node_modules/playwright');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,7 +28,7 @@ const boundaries = [4 * KiB, 16 * KiB, 64 * KiB, 128 * KiB, 256 * KiB, 1.25 * Mi
 const grid = new Set();
 for (let s = 16 * KiB; s <= 8 * MiB; s *= Math.SQRT2) grid.add(Math.round(s));
 for (const b of boundaries) for (const d of [-2 * KiB, -64, 64, 2 * KiB]) grid.add(Math.round(b + d));
-const sizes = process.env.DENSE ? Array.from({ length: 25 }, (_, i) => 720896 + i * 16384) : [...grid].sort((a, b) => a - b);
+const sizes = [...grid].sort((a, b) => a - b);
 
 const head = '<!DOCTYPE html><meta charset="utf-8"><body><script>window.t0=performance.now()</script>';
 const tail = '<script>window.t1=performance.now()</script>';
@@ -84,12 +85,6 @@ function tinyPage() {
 try {
   if (mode?.startsWith('inline-')) {
     await sweep(mode, sizes, (size) => head + '<script>' + inlineBody(size, mode.slice(7)) + '</script>' + tail);
-  } else if (mode === 'css') {
-    await sweep(mode, sizes.filter((s) => s <= 4 * MiB), (size) => {
-      let css = '', i = 0;
-      while (css.length < size) css += `.c${i}{color:#${(i % 4096).toString(16).padStart(3, '0')};margin:${i % 7}px}`, i++;
-      return head + '<style>' + css + '</style>' + tail;
-    });
   } else if (mode === 'worker') {
     const wsizes = process.env.WDENSE
       ? [...Array.from({ length: 17 }, (_, i) => 240000 + i * 2000), ...Array.from({ length: 17 }, (_, i) => 2080768 + i * 2048)]
@@ -116,13 +111,12 @@ try {
       for (let i = 0; i < RUNS; i++) ts.push(await timed(file));
       print({ size, fileBytes: html.length, ...stats(ts) });
     }
-  } else if (['app', 'app4x', 'appparse', 'style', 'graph', 'fcp'].includes(mode)) {
+  } else if (['app', 'app4x', 'style', 'graph', 'fcp'].includes(mode)) {
     const html = tinyPage();
-    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: ['<script type="text/plain" id="graph-script">', '</script>', 'graph.js'] }[mode] ?? ['<script id="app-script">', '</script>', 'app.js'];
+    const [open, close, bundle] = { style: ['<style>', '</style>', 'app.css'], graph: [`<script type="text/plain" id="${GRAPH_SCRIPT.id}">`, '</script>', GRAPH_SCRIPT.file] }[mode] ?? ['<script id="app-script">', '</script>', 'app.js'];
     const at = html.indexOf(open);
     const end = html.indexOf(close, at) + close.length;
-    let element = html.slice(at, end);
-    if (mode === 'appparse') element = element.replace('<script id="app-script">', '<script id="app-script">if(false){').replace(/<\/script>$/, '}</script>');
+    const element = html.slice(at, end);
     const file = join(dir, `${mode}.html`);
     writeFileSync(file, html.slice(0, at) + '<script>window.t0=performance.now()</script>' + element + tail + html.slice(end));
     const bundleBytes = readFileSync(join(root, 'dist', bundle)).length;
@@ -155,14 +149,12 @@ try {
       const s = stats(ts);
       print({ bundle, bundleBytes, elementChars: element.length, ...s, nsPerByte: (s.median * 1e6) / bundleBytes, all: ts, probe: stats(probe), rowsVisible, errors });
     }
-  } else if (mode === 'lcp' || mode === 'lcp4x') {
+  } else if (mode === 'lcp') {
     const file = join(dir, 'tiny.html');
     tinyPage();
     const ts = [];
     for (let i = 0; i < RUNS; i++) {
       const ctx = await browser.newContext(); const page = await ctx.newPage();
-      const cdp = await ctx.newCDPSession(page);
-      if (mode === 'lcp4x') await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
       await page.goto(pathToFileURL(file).href, { waitUntil: 'load' });
       // the table is the largest content of the page
       await page.locator('.tabulator-row').first().waitFor({ timeout: 60000 });
@@ -171,7 +163,7 @@ try {
     }
     print(stats(ts));
   } else {
-    console.error('usage: node scripts/size-cost.mjs <app|app4x|appparse|style|graph|lcp|lcp4x|fcp|inline-pad1|inline-pad2|inline-code|css|worker|split> [runs]');
+    console.error('usage: node scripts/size-cost.mjs <app|app4x|style|graph|lcp|fcp|inline-pad1|inline-pad2|inline-code|worker|split> [runs]');
     process.exitCode = 2;
   }
 } finally {
