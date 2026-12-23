@@ -145,7 +145,7 @@ node scripts/gen-examples.mjs
 
 3. Write the new version and the commit in `docs/cli.md` and `docs/sample-sources.md`.
 
-**Proof.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-budget.test.ts` limits its size.
+**Proof.** `npm test` passes. `test/license-texts.test.ts` compares the version of the file with `LICENSE_LIST`, and `test/size-budget.test.ts` checks that the page tail with every text fits in one string. [Size limits](docs/size-limits.md) derives each limit of that test and says how to measure its costs again.
 
 ## Measure large documents
 
