@@ -235,19 +235,19 @@ export function panelView(owner: Document, lang: Lang, sections: readonly PanelS
   return panel;
 }
 
-export function tabPanel(owner: Document): HTMLElement {
+function tabPanel(owner: Document): HTMLElement {
   const body = node(owner, 'div', 'table-body');
   body.id = 'table-panel';
   body.setAttribute('role', 'tabpanel');
   return body;
 }
 
-export interface TabBar {
+interface TabBar {
   element: HTMLElement;
   draw(lang: Lang, selected: TabId, counts: TabCounts): void;
 }
 
-export function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void): TabBar {
+function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void): TabBar {
   const tabs = node(owner, 'div', 'tab-bar', 'tabs');
   tabs.setAttribute('role', 'tablist');
   const buttons = TAB_IDS.map((id) => {

@@ -149,7 +149,7 @@ export interface Row {
   removedElement?: JsonObject;
 }
 
-export interface Related {
+interface Related {
   facts: TableFacts;
   security: VexFacts;
 }

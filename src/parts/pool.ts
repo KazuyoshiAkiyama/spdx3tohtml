@@ -10,7 +10,7 @@ export class WorkerError extends Error {
   }
 }
 
-export interface RunReply<Result> {
+interface RunReply<Result> {
   keys: Uint32Array;
   bytes: Uint8Array<ArrayBuffer>;
   result: Result;

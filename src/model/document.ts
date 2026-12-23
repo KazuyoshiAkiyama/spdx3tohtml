@@ -75,7 +75,7 @@ export function* indentedPieces(doc: SpdxDocument): Generator<string> {
   yield `${piece}${first ? ']' : '\n  ]'}${after}\n`;
 }
 
-export const isStackOverflow = (error: RangeError): boolean => error.message.includes('call stack');
+const isStackOverflow = (error: RangeError): boolean => error.message.includes('call stack');
 
 export const stringLimit = (characters: number): string => `A string holds at most ${characters} characters`;
 
@@ -157,7 +157,7 @@ export interface StoredDocument {
   facts: Facts;
 }
 
-export function heldElementAt(doc: StoredDocument, position: number): JsonObject | undefined {
+function heldElementAt(doc: StoredDocument, position: number): JsonObject | undefined {
   const parsed = doc.store.parsed(doc.facts.partOf[position] ?? -1);
   if (parsed === undefined) return undefined;
   let low = 0;

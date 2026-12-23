@@ -7,7 +7,7 @@ interface PartInfo {
   bytes: Uint8Array<ArrayBuffer>;
 }
 
-export interface ParsedPart {
+interface ParsedPart {
   keys: Uint32Array;
   elements: readonly JsonObject[];
 }
