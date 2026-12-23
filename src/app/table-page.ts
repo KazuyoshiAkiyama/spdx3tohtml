@@ -109,9 +109,7 @@ const DOUBLE_CLICK = 600;
 // A touch that lifts after a long press clicks where the finger was, so the menu starts below that point.
 const TOUCH_CLEARANCE = 12;
 
-export const VULNERABILITIES_ABSENT = null;
-
-export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | typeof VULNERABILITIES_ABSENT }>;
+export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | null }>;
 
 export interface TablePageModel {
   lang: Lang;
@@ -273,7 +271,7 @@ export function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) =
         if (id === selected) body.setAttribute('aria-labelledby', tab.id);
         label.textContent = text(lang, TAB_LABEL[id]);
         const shown = counts[id];
-        count.textContent = shown === VULNERABILITIES_ABSENT ? '' : number.format(shown);
+        count.textContent = shown === null ? '' : number.format(shown);
       }
     },
   };

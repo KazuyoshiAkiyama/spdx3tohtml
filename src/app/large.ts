@@ -2,13 +2,13 @@ import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } fro
 import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
 import type { NodeLookup } from '../model/index.ts';
 import { needsWholeDocument, otherOrder } from '../model/rows.ts';
-import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout } from '../model/tables.ts';
+import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { copyClip, copyText } from './clipboard.ts';
 import { text } from './i18n.ts';
 import { canMountTabulator } from './table.ts';
-import { columnTitle, createTablePage, VULNERABILITIES_ABSENT, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
+import { columnTitle, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
 import type { RowList } from './table-pager.ts';
 
 type StoredTab = Exclude<GridTab, 'vulnerabilities'>;
@@ -122,10 +122,10 @@ const NO_GRAPH_FILTER = { query: '', type: '' };
 export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout }): Promise<void> {
   const { lang } = options;
   const owner = root.ownerDocument;
-  const layout = Object.fromEntries(GRID_TABS.map((tab) => [tab, { ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) }])) as unknown as TableLayout;
+  const layout = Object.fromEntries<TableSpec>(GRID_TABS.map((tab) => [tab, { ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) }])) as TableLayout;
   const keys = layoutPropertyKeys(layout);
   // shortcut: no VEX past the heap guard, so no Vulnerabilities tab, until U8.
-  const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.facts), vulnerabilities: VULNERABILITIES_ABSENT };
+  const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.facts), vulnerabilities: null };
   const panel = await storedPanel(doc).catch((error: unknown) => {
     console.error(error);
     return null;
@@ -141,7 +141,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   root.replaceChildren(view);
 
   let current: TabId = 'document';
-  const lists = new Map<StoredTab, HeldRows>();
+  const lists = new Map<TabId, HeldRows>();
   const rowListOf = (id: TabId): RowList => {
     if (id === 'document' || id === 'vulnerabilities') return NO_ROWS;
     const known = lists.get(id);
@@ -157,7 +157,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   };
   const page: TablePage = createTablePage(host, canMountTabulator(owner.defaultView), layout, {
     tab(id) {
-      if (current !== id && current !== 'document' && current !== 'vulnerabilities') lists.get(current)?.release();
+      if (current !== id) lists.get(current)?.release();
       current = id;
       draw();
     },
