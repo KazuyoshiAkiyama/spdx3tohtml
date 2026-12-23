@@ -26,7 +26,7 @@ const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ??
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
 
-// A tab that runs out of JS heap crashes, which no script can catch. Only Chromium tells the limit. A document past it opens without the whole model.
+// A tab that runs out of JS heap crashes, which no script can catch. Only Chromium tells the limit.
 function fitsHeap(jsonCharacters: number): boolean {
   const heapLimit = (performance as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit;
   return heapLimit === undefined || jsonCharacters * HEAP_PER_JSON_CHARACTER <= heapLimit;
@@ -71,8 +71,8 @@ async function start(root: HTMLElement): Promise<void> {
       schedule,
       attachGraph: attachSigma,
     });
-    // The facts wait for the first view and its validation, so that the workers do not slow the opening of a small document.
-    void mounted.validated.then(() => {
+    // The workers start after the first view and its validation, so that they do not slow a small document.
+    void mounted.firstValidation.then(() => {
       schedule.afterPaint(() => {
         Promise.all([openDocument(mainParts, pool, data, () => {}), diff && openDocument(baseParts, pool, diff.doc, () => {})]).catch((error: unknown) => console.error(error));
       });

@@ -162,8 +162,7 @@ export interface MountOptions {
 
 export interface Mounted {
   getDocument(): SpdxDocument;
-  // Settles when the first validation of the page ends.
-  validated: Promise<void>;
+  firstValidation: Promise<void>;
 }
 
 let activeApp: { unmount(): void } | null = null;
@@ -471,7 +470,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   let firstValidated = (): void => {};
-  const validated = new Promise<void>((resolve) => (firstValidated = resolve));
+  const firstValidation = new Promise<void>((resolve) => (firstValidated = resolve));
 
   function validate(): void {
     const held = state.doc;
@@ -2070,7 +2069,7 @@ export function mount(options: MountOptions): Mounted {
   });
   app.mount(options.root);
   activeApp = app;
-  return { getDocument: () => state.doc, validated };
+  return { getDocument: () => state.doc, firstValidation };
 }
 
 interface InspectorHandlers {

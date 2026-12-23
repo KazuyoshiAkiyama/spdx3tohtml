@@ -47,5 +47,5 @@ export function openPage(source: string, t: TestContext) {
   const run = (tasks: (() => void)[]): void => {
     for (let task = tasks.shift(); task; task = tasks.shift()) task();
   };
-  return { doc, root, validated: mounted.validated, find, soon, frames, run, attached: () => attached, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
+  return { doc, root, firstValidation: mounted.firstValidation, find, soon, frames, run, attached: () => attached, click: (selector: string) => find(selector).dispatchEvent(new (document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true })) };
 }

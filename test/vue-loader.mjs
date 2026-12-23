@@ -5,7 +5,7 @@ import { compileScript, parse } from '@vue/compiler-sfc';
 
 const PART_WORKER = 'virtual:part-worker';
 
-// Vite builds the worker bundle that app.js inlines. A test reads the copy in dist, which the build writes before the tests.
+// Tests read the worker bundle from dist, so the build must run first.
 export const resolve = (specifier, context, nextResolve) => (specifier === PART_WORKER ? { url: PART_WORKER, shortCircuit: true } : nextResolve(specifier, context));
 
 export async function load(url, context, nextLoad) {

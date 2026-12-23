@@ -189,7 +189,7 @@ export function elementAt(doc: StoredDocument, position: number): JsonObject {
 
 const RESOLVED_ROUNDS = 32;
 
-// render reads elements with elementAt. Each part it misses is held, and render runs again, up to RESOLVED_ROUNDS parts.
+// render must be safe to run again: each part it misses is held, and render runs again.
 export async function resolved<T>(doc: StoredDocument, render: () => T): Promise<{ value: T; hold: Hold }> {
   const holds: Hold[] = [];
   const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };

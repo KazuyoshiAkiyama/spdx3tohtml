@@ -10,7 +10,6 @@ export async function readLegacy(found: FoundParts, onPart: () => void): Promise
   return withGraph(parseDocument(root), elements);
 }
 
-// Workers read every part into the store and digest it into the facts.
 export async function openDocument(found: PartsInDocument, pool: PartPool, legacy: SpdxDocument | null, onPart: () => void): Promise<StoredDocument> {
   let facts = factsBuilder(0, 0);
   const { root, store } = await openStore<DigestTask, PartDigest>({

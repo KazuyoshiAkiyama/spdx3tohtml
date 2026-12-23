@@ -1,6 +1,6 @@
 import { resolveObjectURL } from 'node:buffer';
 
-// A stand-in for the browser's Worker: it runs the source of a blob URL in a function with a scope object of its own as globalThis, and copies each message as the browser does.
+// Stands in for Worker: runs the source of a blob URL with its own globalThis, and structured-clones each message.
 export class FunctionWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: ((event: { message: string; preventDefault(): void }) => void) | null = null;

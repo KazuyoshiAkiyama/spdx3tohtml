@@ -20,7 +20,6 @@ interface Job {
   fail(error: unknown): void;
 }
 
-// Workers start when work waits for them.
 export function partPool(source: string, size: number): PartPool {
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   const idle: Worker[] = [];
@@ -36,7 +35,7 @@ export function partPool(source: string, size: number): PartPool {
       busy.get(worker)?.settle(data);
       done(worker);
     };
-    // A worker that fails outside a request, as when its script does not load, fails every request from then on.
+    // The error event belongs to no request, as when the worker script fails to load.
     worker.onerror = (event) => {
       event.preventDefault();
       broken = new Error(event.message || 'A worker failed');

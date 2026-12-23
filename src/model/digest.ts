@@ -6,7 +6,7 @@ import type { JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 import { displayName, TAB_IDS, tabFor } from './tabs.ts';
 
-// The codes of type and kind are local to the part. Every element has 2 words of idHash, and every link 2 words of linkHash.
+// The codes of type and kind are local to the part.
 export interface PartDigest {
   tab: Uint8Array;
   type: Uint16Array;
@@ -23,7 +23,7 @@ export interface PartDigest {
 export const LINK_KEYS: readonly string[] = REFERENCE_KEYS;
 const LINK_KEY = new Map(LINK_KEYS.map((key, at) => [key, at]));
 
-// cyrb53 without its last truncation: two 32-bit halves that mix into each other.
+// cyrb53, keeping all 64 bits.
 export function hashId(id: string, into: Uint32Array, at: number): void {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -39,7 +39,7 @@ export function hashId(id: string, into: Uint32Array, at: number): void {
   into[at + 1] = h2 >>> 0;
 }
 
-// Names past limit share code 0, the empty name, which the Document panel counts as Other.
+// Names past limit share code 0.
 export function coder(names: string[], limit: number): (name: string) => number {
   const known = new Map(names.map((name, code) => [name, code]));
   return (name) => {

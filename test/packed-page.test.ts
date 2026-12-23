@@ -93,7 +93,7 @@ async function opened(html: string, name: string): Promise<{ app: HTMLElement | 
   const shown: string[] = [];
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
-  // main.ts imports the graph, whose library reads WebGL constants when it loads. The page starts the workers after a frame.
+  // main.ts imports the graph, whose library reads WebGL constants when it loads.
   Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: FunctionWorker, requestAnimationFrame: (task: () => void) => setTimeout(task, 0) });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');

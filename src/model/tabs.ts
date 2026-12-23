@@ -2,7 +2,7 @@ import { classAssignment, isKindOf, primaryType } from './classify.ts';
 import { elementId, isRelationship } from './document.ts';
 import type { JsonObject } from './json.ts';
 
-// The tab of an element and the name it shows, apart from tables.ts so that the part worker does not carry the schema tables.
+// Apart from tables.ts so that the part worker does not carry the schema tables.
 export const TAB_IDS = ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other'] as const;
 
 export type TabId = (typeof TAB_IDS)[number];

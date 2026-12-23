@@ -28,7 +28,6 @@ export interface StoreOptions<Task, Result> {
   pool: PartPool;
   task: Task;
   asElement(value: JsonObject): JsonObject;
-  // The store calls reader once with the element count of the document, and its answer once for each part.
   reader(count: number): (part: number, read: PartRead<Result>) => void;
 }
 
@@ -37,7 +36,6 @@ export interface PartRead<Result> {
   result: Result;
 }
 
-// Parsed JSON takes about 3 bytes of JS heap for each character of its text.
 export const HEAP_PER_JSON_CHARACTER = 3;
 const CACHE_CHARACTERS = 256_000_000 / HEAP_PER_JSON_CHARACTER;
 
@@ -120,7 +118,7 @@ function partStore(parts: readonly PartInfo[], pool: PartPool, asElement: (value
     evict();
   }
 
-  // A read moves a part to the end of the map, which evict() walks from its oldest entry.
+  // Reinsertion keeps the map in least-recently-used order for evict().
   function parsed(part: number): ParsedPart | undefined {
     const found = cache.get(part);
     if (found === undefined) return undefined;

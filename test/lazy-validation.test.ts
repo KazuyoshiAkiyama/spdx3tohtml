@@ -26,14 +26,14 @@ describe('a page that validates after it is shown', () => {
     assert.match(page.find('#validation [role="status"]').textContent ?? '', /finished\. JSON Schema: [1-9]\d* issues\. Model conformance: 0 issues\./);
   });
 
-  it('settles validated when the validation ends, not before', async (t) => {
+  it('settles firstValidation when the validation ends, not before', async (t) => {
     const page = openPage(SOURCE, t);
     let settled = false;
-    void page.validated.then(() => (settled = true));
+    void page.firstValidation.then(() => (settled = true));
     await Promise.resolve();
     assert.equal(settled, false);
     page.run(page.soon);
-    await page.validated;
+    await page.firstValidation;
     assert.equal(page.find('#validation').dataset['state'], 'done');
   });
 

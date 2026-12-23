@@ -35,7 +35,6 @@ function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]> {
 export async function mountLarge(root: HTMLElement, doc: StoredDocument, lang: Lang): Promise<void> {
   const owner = root.ownerDocument;
   const number = new Intl.NumberFormat(lang);
-  // The rows of the Vulnerabilities tab come from VEX, which this view does not read yet.
   const counts: Partial<Record<TabId, number>> = { ...Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])), relationships: relationshipRows(doc.facts), vulnerabilities: undefined };
   const panel = await storedPanel(doc);
   const page = owner.createElement('div');

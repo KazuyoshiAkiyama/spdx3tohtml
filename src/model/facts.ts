@@ -1,14 +1,14 @@
 import { coder, hashId, KIND_CODES, LINK_KEYS, TYPE_CODES, type PartDigest } from './digest.ts';
 import { TAB_IDS, type TabId } from './tabs.ts';
 
-// Compressed sparse rows: the entries of position p are start[p] to start[p + 1] - 1.
+// Compressed sparse rows by element position.
 export interface Links {
   start: Uint32Array;
   target: Int32Array;
   key: Uint8Array;
 }
 
-// partOf, type and kind are indexed by the position of the element in the input @graph, idHash by twice it. A link target of -1 is an id that the document does not define.
+// Indexed by the position of the element in @graph, idHash by twice it. A link target of -1 is an id that the document does not define.
 export interface Facts {
   count: number;
   partOf: Uint32Array;
