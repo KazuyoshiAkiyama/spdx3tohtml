@@ -8,6 +8,7 @@ import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/cli/stream.ts';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
+import { tabCounts } from '../src/model/tables.ts';
 import { savedPage } from '../src/html/page.ts';
 import { partsInHtml } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
@@ -15,11 +16,13 @@ import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/do
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
 import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath, indented } from './fixture.ts';
+import { FunctionWorker } from './support/function-worker.ts';
 import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
 const RICH = fixture('rich-sample.spdx.json');
+const RICH_PACKAGES = tabCounts(parseDocument(RICH), null).packages;
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 const partsOf = (html: string): { doc: string; group: string | undefined; data: string }[] =>
@@ -91,7 +94,7 @@ async function opened(html: string, name: string): Promise<{ app: HTMLElement | 
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
   // main.ts imports the graph, whose library reads WebGL constants when it loads.
-  Object.assign(globalThis, { WebGL2RenderingContext: {} });
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: FunctionWorker });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
   await until(() => Boolean(app?.querySelector('header')) || !app?.querySelector('[role="status"]'));
@@ -180,11 +183,11 @@ describe('the page', () => {
     ]);
   });
 
-  it('refuses a document that needs more memory than the browser gives a page, before it reads it', async () => {
+  it('opens a document that needs more memory than the browser gives a page without its whole model, with the count of each tab', async () => {
     Object.defineProperty(performance, 'memory', { configurable: true, value: { jsHeapSizeLimit: 1_000_000 } });
     try {
       const { app } = await opened(await written(RICH), 'heap');
-      assert.match(app?.textContent ?? '', /^Cannot read the input: The document is too large to open\. It needs about \d+ MB of memory, and this browser gives a page 1 MB$/);
+      assert.equal(app?.querySelector('#tab-packages .tab-count')?.textContent, String(RICH_PACKAGES));
     } finally {
       Reflect.deleteProperty(performance, 'memory');
     }

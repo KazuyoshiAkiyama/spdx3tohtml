@@ -145,7 +145,7 @@ describe('run', () => {
     assert.equal(document.body.lastElementChild?.id, 'app-script');
     assert.equal(document.querySelector('style')?.textContent, 'body::after{content:"<\\/style>"}');
     assert.equal(document.querySelector('meta[name="viewport"]')?.getAttribute('content'), 'width=device-width, initial-scale=1');
-    assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'");
+    assert.equal(document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content'), "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'");
   });
 
   it('serves the generated page on localhost and answers other paths with 404', async () => {

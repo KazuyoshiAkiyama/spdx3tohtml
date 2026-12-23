@@ -5,7 +5,7 @@ import { gridTabFor } from '../model/tables.ts';
 import { ROOT_ID, type DocumentRole } from './documents.ts';
 
 export const CONTENT_SECURITY_POLICY =
-  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
 export type Lang = 'en' | 'ja';
 

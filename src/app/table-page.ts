@@ -198,6 +198,35 @@ export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear
   return chip;
 }
 
+export function panelView(owner: Document, lang: Lang, sections: readonly PanelSection[], at: number | null, select: (index: number) => void): HTMLElement {
+  const panel = node(owner, 'div', 'document-panel', 'document-panel');
+  for (const section of sections) {
+    const part = node(owner, 'section');
+    part.dataset['section'] = section.id;
+    const heading = node(owner, 'h3');
+    heading.textContent = text(lang, SECTION_LABEL[section.id]);
+    part.append(heading);
+    if (section.id === 'document' && at !== null) part.append(action(owner, 'document-details', text(lang, 'details'), () => select(at)));
+    const list = node(owner, 'dl');
+    for (const row of section.rows) {
+      const pair = node(owner, 'div');
+      if (section.id === 'root') {
+        pair.dataset['rootField'] = row.key;
+        pair.tabIndex = -1;
+      }
+      const key = node(owner, 'dt');
+      key.textContent = row.key;
+      const value = node(owner, 'dd');
+      value.append(drawFullCell(owner, row.cell, { lang, chip: select }));
+      pair.append(key, value);
+      list.append(pair);
+    }
+    part.append(list);
+    panel.append(part);
+  }
+  return panel;
+}
+
 export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => id is ColumnId {
   return (tab, id): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
 }
@@ -758,35 +787,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   }
 
   function drawPanel(next: TablePageModel): void {
-    const panel = node(owner, 'div', 'document-panel', 'document-panel');
-    for (const section of next.panel) {
-      const part = node(owner, 'section');
-      part.dataset['section'] = section.id;
-      const heading = node(owner, 'h3');
-      heading.textContent = text(next.lang, SECTION_LABEL[section.id]);
-      part.append(heading);
-      const at = next.document;
-      if (section.id === 'document' && at !== null) {
-        part.append(action(owner, 'document-details', text(next.lang, 'details'), () => handlers.select(at)));
-      }
-      const list = node(owner, 'dl');
-      for (const row of section.rows) {
-        const pair = node(owner, 'div');
-        if (section.id === 'root') {
-          pair.dataset['rootField'] = row.key;
-          pair.tabIndex = -1;
-        }
-        const key = node(owner, 'dt');
-        key.textContent = row.key;
-        const value = node(owner, 'dd');
-        value.append(drawFullCell(owner, row.cell, { lang: next.lang, chip: handlers.select }));
-        pair.append(key, value);
-        list.append(pair);
-      }
-      part.append(list);
-      panel.append(part);
-    }
-    body.append(panel);
+    body.append(panelView(owner, next.lang, next.panel, next.document, handlers.select));
   }
 
   function openStatus(row: Row, status: VexStatus): void {

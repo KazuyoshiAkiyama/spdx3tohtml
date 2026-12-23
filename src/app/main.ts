@@ -1,5 +1,6 @@
-import { DocumentError, parseDocument, rehydrateObject, withGraph, type SpdxDocument } from '../model/document.ts';
-import { PartsError, readParts, takePartsFromDocument, type FoundParts, type PartsInDocument } from '../parts/index.ts';
+import { DocumentError, type StoredDocument } from '../model/document.ts';
+import { partPool, PartsError, takePartsFromDocument, type PartsInDocument } from '../parts/index.ts';
+import workerSource from 'virtual:part-worker';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import type { VexStatement } from '../model/vex.ts';
@@ -8,6 +9,8 @@ import type { Lang } from '../html/page.ts';
 import { ROOT_ID, type DocumentRole } from '../html/documents.ts';
 import { attachSigma } from './graph.ts';
 import { mount } from './mount.ts';
+import { mountLarge } from './large.ts';
+import { openDocument, poolSize } from './open.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
 
@@ -26,32 +29,26 @@ const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument
 
 const HEAP_PER_JSON_CHARACTER = 3;
 
-// A tab that runs out of JS heap crashes, which no script can catch. Only Chromium tells the limit.
-function refuseTooLarge(jsonCharacters: number): void {
-  const needed = jsonCharacters * HEAP_PER_JSON_CHARACTER;
+// A tab that runs out of JS heap crashes, which no script can catch. Only Chromium tells the limit. A document past it opens without the whole model.
+function fitsHeap(jsonCharacters: number): boolean {
   const heapLimit = (performance as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit;
-  if (heapLimit === undefined || needed <= heapLimit) return;
-  const mb = (bytes: number): number => Math.ceil(bytes / 1e6);
-  throw new DocumentError(`The document is too large to open. It needs about ${mb(needed)} MB of memory, and this browser gives a page ${mb(heapLimit)} MB`);
+  return heapLimit === undefined || jsonCharacters * HEAP_PER_JSON_CHARACTER <= heapLimit;
 }
 
-async function read(found: FoundParts, onPart: () => void): Promise<SpdxDocument> {
-  const { root, elements } = await readParts(found, rehydrateObject, onPart);
-  return withGraph(parseDocument(root), elements);
-}
-
-async function documents(app: HTMLElement, lang: Lang): Promise<[SpdxDocument, { name: string; doc: SpdxDocument } | null]> {
+async function documents(app: HTMLElement, lang: Lang): Promise<[StoredDocument, { name: string; doc: StoredDocument } | null]> {
   const main = takeParts('main');
   const base = takeParts('base');
-  refuseTooLarge(main.jsonCharacters + base.jsonCharacters);
+  const whole = fitsHeap(main.jsonCharacters + base.jsonCharacters);
   const status = app.querySelector('[role="status"]');
   const total = main.partCount + base.partCount;
+  const pool = partPool(workerSource, poolSize(total, navigator.hardwareConcurrency || 1));
   let done = 0;
   const onPart = (): void => {
     done += 1;
     if (status) status.textContent = text(lang, 'readingPart', { done, total });
   };
-  return [await read(main, onPart), base.root === null ? null : { name: base.root.attributes['data-name'] ?? '', doc: await read(base, onPart) }];
+  const read = (found: PartsInDocument): Promise<StoredDocument> => openDocument(found, pool, whole, onPart);
+  return [await read(main), base.root === null ? null : { name: base.root.attributes['data-name'] ?? '', doc: await read(base) }];
 }
 
 async function start(root: HTMLElement): Promise<void> {
@@ -61,7 +58,13 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   try {
-    const [data, diff] = await documents(root, lang);
+    const [stored, base] = await documents(root, lang);
+    const data = stored.legacy;
+    const diff = base === null ? undefined : base.doc.legacy && { name: base.name, doc: base.doc.legacy };
+    if (data === null || diff === null) {
+      await mountLarge(root, stored, lang);
+      return;
+    }
     mount({
       root,
       document: data,
@@ -69,7 +72,7 @@ async function start(root: HTMLElement): Promise<void> {
       ...(columns ? { layout: resolveLayout(JSON.parse(columns) as ColumnConfig) } : {}),
       ...(vex ? { vex: JSON.parse(vex) as VexStatement[] } : {}),
       ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}),
-      ...(diff === null ? {} : { diff }),
+      ...(diff ? { diff } : {}),
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
       attachGraph: attachSigma,

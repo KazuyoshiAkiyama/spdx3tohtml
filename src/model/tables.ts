@@ -907,10 +907,41 @@ export interface PanelSection {
   rows: readonly { key: string; cell: Cell }[];
 }
 
+// The reader of the panel finds the first element of an id, and counts the elements of each primary type.
+export interface PanelSource {
+  root: JsonObject;
+  document: JsonObject | undefined;
+  element(id: string): { at: number; obj: JsonObject } | undefined;
+  typeCounts: ReadonlyMap<string, number>;
+}
+
 export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
   const index = documentIndex(doc);
-  const facts = tableFacts(doc);
-  const obj = facts.document === null ? undefined : index.graph[facts.document];
+  const document = tableFacts(doc).document;
+  const typeCounts = new Map<string, number>();
+  for (const item of index.graph) typeCounts.set(primaryType(item), (typeCounts.get(primaryType(item)) ?? 0) + 1);
+  return panelOf({
+    root: doc.root,
+    document: document === null ? undefined : index.graph[document],
+    element(id) {
+      const at = first(index, id);
+      const obj = at === undefined ? undefined : index.graph[at];
+      return at === undefined || !obj ? undefined : { at, obj };
+    },
+    typeCounts,
+  });
+}
+
+export function panelOf(source: PanelSource): readonly PanelSection[] {
+  const obj = source.document;
+  const chipsOf = (value: Json | undefined): Cell => ({
+    kind: 'chips',
+    chips: [...new Set(refIds(value))].map((id) => {
+      const found = source.element(id);
+      return found ? { index: found.at, id, label: displayName(found.obj) } : { index: null, id, label: individualLabel(id) ?? id };
+    }),
+    unowned: false,
+  });
   const sections: PanelSection[] = [];
   if (obj) {
     const namespaces = listOf(obj['namespaceMap']).map((item) => `${str(item, 'prefix')} → ${str(item, 'namespace')}`);
@@ -919,22 +950,22 @@ export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
       rows: [
         { key: 'name', cell: text(str(obj, 'name')) },
         { key: 'spdxId', cell: text(elementId(obj) ?? '') },
-        { key: 'dataLicense', cell: chips(index, refIds(obj['dataLicense'])) },
-        { key: 'rootElement', cell: chips(index, refIds(obj['rootElement'])) },
+        { key: 'dataLicense', cell: chipsOf(obj['dataLicense']) },
+        { key: 'rootElement', cell: chipsOf(obj['rootElement']) },
         { key: 'profileConformance', cell: text(strings(obj['profileConformance']).join(', ')) },
         { key: 'namespaceMap', cell: { kind: 'overflow', first: namespaces[0] ?? '', values: namespaces } },
         { key: 'import', cell: { kind: 'number', value: listOf(obj['import']).length } },
       ],
     });
     const named = obj['creationInfo'];
-    const info = isJsonObject(named) ? named : index.graph[resolved(index, refIds(named))[0] ?? -1];
+    const info = isJsonObject(named) ? named : refIds(named).map((id) => source.element(id)?.obj).find((found) => found !== undefined);
     if (info) {
       sections.push({
         id: 'creation',
         rows: [
           { key: 'created', cell: text(str(info, 'created')) },
-          { key: 'createdBy', cell: chips(index, refIds(info['createdBy'])) },
-          { key: 'createdUsing', cell: chips(index, refIds(info['createdUsing'])) },
+          { key: 'createdBy', cell: chipsOf(info['createdBy']) },
+          { key: 'createdUsing', cell: chipsOf(info['createdUsing']) },
           { key: 'specVersion', cell: text(str(info, 'specVersion')) },
           { key: 'comment', cell: text(str(info, 'comment')) },
         ],
@@ -942,9 +973,9 @@ export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
     }
   }
   const tally = new Map<string, number>();
-  for (const item of index.graph) {
-    const title = profileTitle(classAssignment(primaryType(item))?.profile) || 'Other';
-    tally.set(title, (tally.get(title) ?? 0) + 1);
+  for (const [type, count] of source.typeCounts) {
+    const title = profileTitle(classAssignment(type)?.profile) || 'Other';
+    tally.set(title, (tally.get(title) ?? 0) + count);
   }
   const titles = [...Object.values(PROFILE_TITLE), 'Extension', 'Other'];
   sections.push({
@@ -955,10 +986,10 @@ export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
       return value === undefined ? [] : [{ key: title, cell }];
     }),
   });
-  const outside = Object.keys(doc.root).filter((key) => key !== '@graph' && key !== '@context');
+  const outside = Object.keys(source.root).filter((key) => key !== '@graph' && key !== '@context');
   sections.push({
     id: 'root',
-    rows: ['@context', ...outside].map((key) => ({ key, cell: text(rootText(doc.root[key])) })),
+    rows: ['@context', ...outside].map((key) => ({ key, cell: text(rootText(source.root[key])) })),
   });
   return sections;
 }
