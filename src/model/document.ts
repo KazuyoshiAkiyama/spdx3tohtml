@@ -151,30 +151,16 @@ function rehydrate(value: Json): Json {
   return value;
 }
 
-// legacy is the whole document, null for a document past the heap guard.
 export interface StoredDocument {
   root: JsonObject;
   store: PartStore;
   facts: Facts;
-  legacy: SpdxDocument | null;
 }
 
-export class NotHeld extends Error {
-  readonly part: number;
-
-  constructor(part: number) {
-    super(`Part ${part} is not held`);
-    this.part = part;
-    this.name = 'NotHeld';
-  }
-}
-
-export function elementAt(doc: StoredDocument, position: number): JsonObject {
-  const known = doc.legacy && graphOf(doc.legacy)[position];
-  if (known) return known;
-  const part = doc.facts.partOf[position] ?? -1;
-  const parsed = doc.store.parsed(part);
-  if (parsed === undefined) throw new NotHeld(part);
+// undefined when no hold keeps the part of the position.
+export function elementAt(doc: StoredDocument, position: number): JsonObject | undefined {
+  const parsed = doc.store.parsed(doc.facts.partOf[position] ?? -1);
+  if (parsed === undefined) return undefined;
   let low = 0;
   let high = parsed.keys.length - 1;
   while (low < high) {
@@ -189,20 +175,24 @@ export function elementAt(doc: StoredDocument, position: number): JsonObject {
 
 const RESOLVED_ROUNDS = 32;
 
-// render must be safe to run again: each part it misses is held, and render runs again.
-export async function resolved<T>(doc: StoredDocument, render: () => T): Promise<{ value: T; hold: Hold }> {
+export type ReadElement = (position: number) => JsonObject | undefined;
+
+// render reads through read. It runs again after every part that it missed is held, until it misses none.
+export async function resolved<T>(doc: StoredDocument, render: (read: ReadElement) => T): Promise<{ value: T; hold: Hold }> {
   const holds: Hold[] = [];
   const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };
   try {
     for (let round = 0; round < RESOLVED_ROUNDS; round += 1) {
-      try {
-        return { value: render(), hold };
-      } catch (error) {
-        if (!(error instanceof NotHeld)) throw error;
-        holds.push(await doc.store.hold([error.part]));
-      }
+      const missed = new Set<number>();
+      const value = render((position) => {
+        const found = elementAt(doc, position);
+        if (found === undefined) missed.add(doc.facts.partOf[position] ?? -1);
+        return found;
+      });
+      if (missed.size === 0) return { value, hold };
+      holds.push(await doc.store.hold(missed));
     }
-    throw new Error(`A view needs more than ${RESOLVED_ROUNDS} parts`);
+    throw new Error(`A view needs more than ${RESOLVED_ROUNDS} rounds of reads`);
   } catch (error) {
     hold.release();
     throw error;

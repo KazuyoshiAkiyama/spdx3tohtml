@@ -879,11 +879,10 @@ export interface PanelSection {
   rows: readonly { key: string; cell: Cell }[];
 }
 
-// The reader of the panel finds the first element of an id, and counts the elements of each primary type.
 export interface PanelSource {
   root: JsonObject;
   document: JsonObject | undefined;
-  element(id: string): { at: number; obj: JsonObject } | undefined;
+  firstById(id: string): { at: number; obj: JsonObject } | undefined;
   typeCounts: ReadonlyMap<string, number>;
 }
 
@@ -895,7 +894,7 @@ export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
   return panelOf({
     root: doc.root,
     document: document === null ? undefined : index.graph[document],
-    element(id) {
+    firstById(id) {
       const at = first(index, id);
       const obj = at === undefined ? undefined : index.graph[at];
       return at === undefined || !obj ? undefined : { at, obj };
@@ -909,7 +908,7 @@ export function panelOf(source: PanelSource): readonly PanelSection[] {
   const chipsOf = (value: Json | undefined): Cell => ({
     kind: 'chips',
     chips: [...new Set(refIds(value))].map((id) => {
-      const found = source.element(id);
+      const found = source.firstById(id);
       return found ? { index: found.at, id, label: displayName(found.obj) } : { index: null, id, label: individualLabel(id) ?? id };
     }),
     unowned: false,
@@ -930,7 +929,7 @@ export function panelOf(source: PanelSource): readonly PanelSection[] {
       ],
     });
     const named = obj['creationInfo'];
-    const info = isJsonObject(named) ? named : refIds(named).map((id) => source.element(id)?.obj).find((found) => found !== undefined);
+    const info = isJsonObject(named) ? named : refIds(named).map((id) => source.firstById(id)?.obj).find((found) => found !== undefined);
     if (info) {
       sections.push({
         id: 'creation',

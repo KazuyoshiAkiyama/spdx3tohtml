@@ -15,10 +15,13 @@ interface DocumentLike {
 
 export interface PartsInDocument extends FoundParts {
   partCount: number;
+  elementCount: number;
   jsonCharacters: number;
 }
 
 const attributesOf = (script: ScriptLike): Record<string, string> => Object.fromEntries(script.getAttributeNames().map((name) => [name, script.getAttribute(name) ?? '']));
+
+const sum = (scripts: readonly ScriptLike[], name: string): number => scripts.reduce((total, script) => total + countOf(script.getAttribute(name) ?? undefined), 0);
 
 export function takePartsFromDocument(document: DocumentLike, doc: string, rootId: string): PartsInDocument {
   const root = document.getElementById(rootId);
@@ -32,6 +35,7 @@ export function takePartsFromDocument(document: DocumentLike, doc: string, rootI
       }
     })(),
     partCount: scripts.length,
-    jsonCharacters: scripts.reduce((sum, script) => sum + countOf(script.getAttribute('data-json') ?? undefined), 0),
+    elementCount: sum(scripts, 'data-count'),
+    jsonCharacters: sum(scripts, 'data-json'),
   };
 }

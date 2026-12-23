@@ -1,14 +1,18 @@
 import { resolveObjectURL } from 'node:buffer';
 
 // Stands in for Worker: runs the source of a blob URL with its own globalThis, and structured-clones each message.
-export class FunctionWorker {
+export class InProcessBlobWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
+  onmessageerror: (() => void) | null = null;
   onerror: ((event: { message: string; preventDefault(): void }) => void) | null = null;
+  terminated = false;
   readonly #scope = {
     onmessage: null as ((event: { data: unknown }) => void) | null,
     postMessage: (data: unknown, transfer: Transferable[] = []): void => {
       const copy = structuredClone(data, { transfer });
-      setTimeout(() => this.onmessage?.({ data: copy }));
+      setTimeout(() => {
+        if (!this.terminated) this.onmessage?.({ data: copy });
+      });
     },
   };
   readonly #ready: Promise<void>;
@@ -26,5 +30,7 @@ export class FunctionWorker {
     void this.#ready.then(() => this.#scope.onmessage?.({ data: copy }));
   }
 
-  terminate(): void {}
+  terminate(): void {
+    this.terminated = true;
+  }
 }

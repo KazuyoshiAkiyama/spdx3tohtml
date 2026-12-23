@@ -228,6 +228,50 @@ export function panelView(owner: Document, lang: Lang, sections: readonly PanelS
   return panel;
 }
 
+export function tabPanel(owner: Document): HTMLElement {
+  const body = node(owner, 'div', 'table-body');
+  body.id = 'table-panel';
+  body.setAttribute('role', 'tabpanel');
+  return body;
+}
+
+export interface TabBar {
+  element: HTMLElement;
+  draw(lang: Lang, selected: TabId, counts: Partial<Record<TabId, number>>): void;
+}
+
+export function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void): TabBar {
+  const tabs = node(owner, 'div', 'tab-bar', 'tabs');
+  tabs.setAttribute('role', 'tablist');
+  const buttons = TAB_IDS.map((id) => {
+    const tab = action(owner, 'tab', '', () => select(id), 'tab');
+    tab.setAttribute('role', 'tab');
+    tab.id = `tab-${id}`;
+    tab.setAttribute('aria-controls', body.id);
+    tab.dataset['tab'] = id;
+    const label = node(owner, 'span');
+    const count = node(owner, 'span', 'tab-count');
+    tab.append(label, count);
+    tabs.append(tab);
+    return { id, tab, label, count };
+  });
+  arrowStops(tabs, '[role="tab"]', 'row');
+  return {
+    element: tabs,
+    draw(lang, selected, counts) {
+      const number = new Intl.NumberFormat(lang);
+      for (const { id, tab, label, count } of buttons) {
+        tab.setAttribute('aria-selected', id === selected ? 'true' : 'false');
+        if (!tabs.contains(owner.activeElement)) tab.tabIndex = id === selected ? 0 : -1;
+        if (id === selected) body.setAttribute('aria-labelledby', tab.id);
+        label.textContent = text(lang, TAB_LABEL[id]);
+        const shown = counts[id];
+        count.textContent = shown === undefined ? '' : number.format(shown);
+      }
+    },
+  };
+}
+
 export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => id is ColumnId {
   return (tab, id): id is ColumnId => layout[tab].columns.some((column) => column.id === id);
 }
@@ -236,8 +280,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   const owner = host.ownerDocument;
   const isColumn = columnCheck(layout);
   const page = node(owner, 'div', 'table-page');
-  const tabs = node(owner, 'div', 'tab-bar', 'tabs');
-  tabs.setAttribute('role', 'tablist');
   const status = node(owner, 'div', 'table-status');
   const statusLead = node(owner, 'span', 'table-status-part');
   const statusTrail = node(owner, 'span', 'table-status-part');
@@ -255,11 +297,10 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     handlers.search('');
   });
   status.append(statusLead, search, statusTrail);
-  const body = node(owner, 'div', 'table-body');
-  body.id = 'table-panel';
-  body.setAttribute('role', 'tabpanel');
+  const body = tabPanel(owner);
+  const tabs = tabBar(owner, body, handlers.tab);
   const floating = node(owner, 'div', 'table-floating');
-  page.append(tabs, status, body, floating);
+  page.append(tabs.element, status, body, floating);
   host.append(page);
 
   let model: TablePageModel | null = null;
@@ -699,31 +740,6 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     });
   }
 
-  const tabButtons = TAB_IDS.map((id) => {
-    const tab = action(owner, 'tab', '', () => handlers.tab(id), 'tab');
-    tab.setAttribute('role', 'tab');
-    tab.id = `tab-${id}`;
-    tab.setAttribute('aria-controls', body.id);
-    tab.dataset['tab'] = id;
-    const label = node(owner, 'span');
-    const count = node(owner, 'span', 'tab-count');
-    tab.append(label, count);
-    tabs.append(tab);
-    return { id, tab, label, count };
-  });
-  arrowStops(tabs, '[role="tab"]', 'row');
-
-  function drawTabs(next: TablePageModel): void {
-    const number = new Intl.NumberFormat(next.lang);
-    for (const { id, tab, label, count } of tabButtons) {
-      tab.setAttribute('aria-selected', id === next.tab ? 'true' : 'false');
-      if (!tabs.contains(owner.activeElement)) tab.tabIndex = id === next.tab ? 0 : -1;
-      if (id === next.tab) body.setAttribute('aria-labelledby', tab.id);
-      label.textContent = text(next.lang, TAB_LABEL[id]);
-      count.textContent = number.format(next.counts[id]);
-    }
-  }
-
   function drawStatus(next: TablePageModel): void {
     statusLead.replaceChildren();
     statusTrail.replaceChildren();
@@ -897,7 +913,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       const relabeled = before?.lang !== next.lang;
       if (before?.tab !== next.tab || before.rows !== next.rows || relabeled) dismiss();
       model = next;
-      drawTabs(next);
+      tabs.draw(next.lang, next.tab, next.counts);
       drawStatus(next);
       if (grid && (relabeled || next.tab === 'document')) {
         grid.grid.destroy();

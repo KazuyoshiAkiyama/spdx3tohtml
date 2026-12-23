@@ -16,7 +16,7 @@ import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/do
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
 import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath, indented } from './fixture.ts';
-import { FunctionWorker } from './support/function-worker.ts';
+import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
@@ -86,7 +86,7 @@ async function written(json: string, options: { partCharacters?: number; lang?: 
   return out;
 }
 
-async function opened(html: string, name: string): Promise<{ app: HTMLElement | null; shown: string[]; status: Element | null }> {
+async function opened(html: string, name: string, worker: unknown = InProcessBlobWorker): Promise<{ app: HTMLElement | null; shown: string[]; status: Element | null }> {
   const parsed = parseHTML(html).document;
   document.documentElement.lang = parsed.documentElement.lang;
   document.body.innerHTML = parsed.body.innerHTML.replace(/<script id="app-script">[\s\S]*?<\/script>/, '');
@@ -94,7 +94,7 @@ async function opened(html: string, name: string): Promise<{ app: HTMLElement | 
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
   // main.ts imports the graph, whose library reads WebGL constants when it loads.
-  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: FunctionWorker, requestAnimationFrame: (task: () => void) => setTimeout(task, 0) });
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
   await until(() => Boolean(app?.querySelector('header')) || !app?.querySelector('[role="status"]'));
@@ -188,6 +188,36 @@ describe('the page', () => {
     try {
       const { app } = await opened(await written(RICH), 'heap');
       assert.equal(app?.querySelector('#tab-packages .tab-count')?.textContent, String(RICH_PACKAGES));
+    } finally {
+      Reflect.deleteProperty(performance, 'memory');
+    }
+  });
+
+  it('reads only the newer document of a --diff page past the memory of the page, and says that the comparison is not available yet', async () => {
+    Object.defineProperty(performance, 'memory', { configurable: true, value: { jsHeapSizeLimit: 1_000 } });
+    try {
+      const page = await convert(['new.json', '--diff', 'old &"<>.json']);
+      const { app, shown } = await opened(page, 'heap-diff');
+      const parts = partsOf(page).filter((part) => part.doc === 'main').length;
+      assert.deepEqual(shown, Array.from({ length: parts }, (_, at) => `Reading part ${at + 1} of ${parts}…`));
+      assert.match(app?.querySelector('.table-page [role="status"]')?.textContent ?? '', /^The comparison with the older document is not available yet/);
+    } finally {
+      Reflect.deleteProperty(performance, 'memory');
+    }
+  });
+
+  it('names the workers as the cause when a page past the memory of the page cannot start them', async () => {
+    Object.defineProperty(performance, 'memory', { configurable: true, value: { jsHeapSizeLimit: 1_000 } });
+    class BlockedWorker {
+      constructor() {
+        throw new Error('Refused to create a worker');
+      }
+    }
+    try {
+      for (const lang of ['en', 'ja'] as const) {
+        const { app } = await opened(await written(RICH, lang === 'ja' ? { lang } : {}), `heap-blocked-${lang}`, BlockedWorker);
+        assert.match(app?.textContent ?? '', lang === 'en' ? /^This page cannot start the background threads \(Web Workers\).*: Refused to create a worker\./ : /^この大きさの文書を読むバックグラウンドのスレッド.*: Refused to create a worker。/);
+      }
     } finally {
       Reflect.deleteProperty(performance, 'memory');
     }
