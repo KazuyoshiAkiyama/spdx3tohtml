@@ -2528,7 +2528,8 @@ async function graphDrag(page, name, shotPrefix) {
     });
     const clear = (x, y) => nodes.every((node) => Math.hypot(node.x - x, node.y - y) > node.radius + 6 + 2);
     const empty = (a, b) => nodes.every((node) => node.x < Math.min(a.x, b.x) || node.x > Math.max(a.x, b.x) || node.y < Math.min(a.y, b.y) || node.y > Math.max(a.y, b.y));
-    const inside = (at) => at.x > stage.left + 4 && at.x < stage.right - 4 && at.y > stage.top + 4 && at.y < stage.bottom - 4;
+    const inside = (at) => at.x > stage.left + 4 && at.x < stage.right - 4 && at.y > stage.top + 4 && at.y < stage.bottom - 4
+      && document.elementFromPoint(at.x, at.y)?.closest('.box-layer');
     for (const target of nodes.filter((node) => !skip.includes(node.index) && node.radius < 11)) {
       const reach = target.radius + 6 + 5;
       for (let turn = 0; turn < 12; turn += 1) {
