@@ -40,8 +40,9 @@ export interface PartRead<Result> {
   elements?: JsonObject[];
 }
 
-// 85 M characters of JSON take about 256 MB of heap, at 3 bytes of heap per character.
-const CACHE_CHARACTERS = 85_000_000;
+// Parsed JSON takes about 3 bytes of JS heap for each character of its text.
+export const HEAP_PER_JSON_CHARACTER = 3;
+const CACHE_CHARACTERS = 256_000_000 / HEAP_PER_JSON_CHARACTER;
 
 const parsedElements = (text: string, count: number, asElement: (value: JsonObject) => JsonObject): ParsedPart & { elements: JsonObject[] } => {
   const part = checkedPart(text, count);

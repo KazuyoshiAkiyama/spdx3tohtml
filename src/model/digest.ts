@@ -34,7 +34,7 @@ export function hashId(id: string, into: Uint32Array, at: number): void {
   }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  // 0 in both words means no id.
+  // 0 in the low word means no id.
   into[at] = h1 >>> 0 || 1;
   into[at + 1] = h2 >>> 0;
 }

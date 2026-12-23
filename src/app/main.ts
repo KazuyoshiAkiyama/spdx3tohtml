@@ -1,5 +1,5 @@
 import { DocumentError, type StoredDocument } from '../model/document.ts';
-import { partPool, PartsError, takePartsFromDocument, type PartsInDocument } from '../parts/index.ts';
+import { HEAP_PER_JSON_CHARACTER, partPool, PartsError, takePartsFromDocument, type PartsInDocument } from '../parts/index.ts';
 import workerSource from 'virtual:part-worker';
 import { ConfigError, resolveLayout } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
@@ -26,8 +26,6 @@ const view = viewAttribute === 'table' || viewAttribute === 'graph' ? viewAttrib
 const icon = document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '';
 
 const takeParts = (role: DocumentRole): PartsInDocument => takePartsFromDocument(document, role, ROOT_ID[role]);
-
-const HEAP_PER_JSON_CHARACTER = 3;
 
 // A tab that runs out of JS heap crashes, which no script can catch. Only Chromium tells the limit. A document past it opens without the whole model.
 function fitsHeap(jsonCharacters: number): boolean {

@@ -4,4 +4,4 @@ export { documentWriter, partsInHtml, withoutParts, type DocumentWriter } from '
 export { takePartsFromDocument, type PartsInDocument } from './dom.ts';
 export { partPool, type PartPool } from './pool.ts';
 export { servePartWorker } from './worker.ts';
-export { openStore, type Hold, type PartStore } from './store.ts';
+export { HEAP_PER_JSON_CHARACTER, openStore, type Hold, type PartStore } from './store.ts';
