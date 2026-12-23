@@ -41,6 +41,12 @@ export function giveBack(node: HTMLElement | null): void {
   returning = false;
 }
 
+// A view that moves the focus later, when its rows land, may take it only from itself or from nowhere.
+export function focusIsFree(view: Element): boolean {
+  const active = view.ownerDocument.activeElement;
+  return !active || active === view.ownerDocument.body || view.contains(active);
+}
+
 export function focusIsLost(owner: Document): boolean {
   const active = owner.activeElement;
   if (active === undefined) return false;

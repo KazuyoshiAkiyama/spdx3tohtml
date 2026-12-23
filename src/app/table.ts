@@ -1,4 +1,4 @@
-import { arrowStops } from './focus.ts';
+import { arrowStops, focusIsFree } from './focus.ts';
 import { clipOf } from '../model/tsv.ts';
 import { icon } from './icons.ts';
 import {
@@ -535,6 +535,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const cellRow = shownRow(cellKey);
       const cell = cellRow && cellRow.getCell(field);
       if (cell) table.getRanges()[0]?.setBounds(cell, cell);
+      if (!focusIsFree(holder)) return;
       holder.focus({ preventScroll: true });
       const target = row || cellRow;
       if (!target) return;

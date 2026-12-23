@@ -7,7 +7,7 @@ import type { ChangeKind } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
-import { arrowStops, focusIsLost, stopsOf } from './focus.ts';
+import { arrowStops, focusIsFree, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon, iconButton, type IconName } from './icons.ts';
@@ -947,8 +947,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const { step, column } = edge;
     edge = null;
     const target = step === 1 ? rows[0] : rows.at(-1);
-    const active = owner.activeElement;
-    if (target && (!active || active === owner.body || body.contains(active))) made.reveal(target.key, true, column);
+    if (target && focusIsFree(body)) made.reveal(target.key, true, column);
   }
 
   return {
