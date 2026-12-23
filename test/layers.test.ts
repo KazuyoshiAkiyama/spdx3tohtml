@@ -4,38 +4,52 @@ import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 import { imports, repoSources } from './support/imports.ts';
 
+interface Layer {
+  name: string;
+  folders: readonly string[];
+  mayImport: readonly string[];
+  node: readonly string[] | 'any';
+}
+
 const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
-const PAGE_VERSION_SOURCE = 'package.json';
+// The page and the command read their version here until a version constant replaces the import.
+const VERSION_SOURCE = 'package.json';
 
-const isCore = (path: string): boolean => CORE.some((folder) => path.startsWith(folder));
-const isUi = (path: string): boolean => path.startsWith('src/app/');
-const isCli = (path: string): boolean => path.startsWith('src/cli/');
+const LAYERS: readonly Layer[] = [
+  { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
+  { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY, VERSION_SOURCE], node: [] },
+  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', ...CORE, 'src/parts/', VERSION_SOURCE], node: 'any' },
+];
+
+const within = (path: string, prefixes: readonly string[]): boolean => prefixes.some((prefix) => path.startsWith(prefix));
 
 function breaches(): string[] {
-  return imports(['src']).flatMap(([from, specifier, to]) => {
-    const found: string[] = [];
-    if ((isCore(from) || isUi(from)) && specifier.startsWith('node:')) found.push(`${from} imports ${specifier}: core and ui import no node: module`);
-    if (isCore(from) && to !== null && !isCore(to) && to !== PARTS_ENTRY) found.push(`${from} imports ${specifier}: core imports only core and ${PARTS_ENTRY}`);
-    if (isUi(from) && to !== null && !isUi(to) && !isCore(to) && to !== PARTS_ENTRY && to !== PAGE_VERSION_SOURCE) found.push(`${from} imports ${specifier}: ui imports only ui, core and ${PARTS_ENTRY}`);
-    if (isCli(from) && to !== null && isUi(to)) found.push(`${from} imports ${specifier}: cli imports nothing from src/app`);
-    return found;
+  const edges = imports(['src']);
+  return LAYERS.flatMap((layer) => {
+    const own = edges.filter(([from]) => within(from, layer.folders));
+    if (own.length === 0) return [`${layer.name}: no file of ${layer.folders.join(', ')} imports anything, so the rule checks nothing`];
+    return own.flatMap(([from, specifier, to]) => {
+      if (to !== null && !within(to, layer.mayImport)) return [`${from} imports ${specifier}: ${layer.name} imports only ${layer.mayImport.join(', ')}`];
+      if (specifier.startsWith('node:') && layer.node !== 'any' && !layer.node.includes(specifier)) return [`${from} imports ${specifier}: ${layer.name} imports no node: module${layer.node.length > 0 ? ` but ${layer.node.join(', ')}` : ''}`];
+      return [];
+    });
   });
 }
 
 function processUsers(): string[] {
-  return [...CORE, 'src/app/'].flatMap((folder) => [...repoSources(folder)])
-    .filter((file) => /\bprocess\./.test(readFileSync(repoPath(file), 'utf8')))
-    .map((file) => `${file} names process: core and ui run without Node.js`);
+  return LAYERS.filter((layer) => layer.node !== 'any').flatMap((layer) =>
+    layer.folders.flatMap((folder) => [...repoSources(folder)])
+      .filter((file) => /\bprocess\./.test(readFileSync(repoPath(file), 'utf8')))
+      .map((file) => `${file} names process: ${layer.name} runs without Node.js`));
 }
 
 describe('layers', () => {
-  it('keeps core free of the command and the page, the page free of the command, and the command free of the page', () => {
-    assert.ok(imports(['src']).some(([from, , to]) => isCli(from) && to !== null && isCore(to)));
+  it('lets each layer import only what its row allows', () => {
     assert.deepEqual(breaches(), []);
   });
 
-  it('keeps core and the page free of the Node.js process global', () => {
+  it('keeps the layers that run without Node.js free of the process global', () => {
     assert.deepEqual(processUsers(), []);
   });
 });
