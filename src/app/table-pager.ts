@@ -9,7 +9,7 @@ export type PageRows = readonly Row[] | 'reading' | 'failed';
 
 export interface PagedRows {
   readonly length: number;
-  slice(start: number, end: number, read: () => void): PageRows;
+  slice(start: number, end: number, changed: () => void): PageRows;
 }
 
 export type RowList = readonly Row[] | PagedRows;

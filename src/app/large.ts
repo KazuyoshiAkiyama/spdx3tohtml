@@ -68,7 +68,7 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
   };
   return {
     length: tab === 'relationships' ? relationshipRowCount(facts) : order.length,
-    slice(start, end, read) {
+    slice(start, end, changed) {
       if (sameRange(failed, start, end)) return 'failed';
       if (sameRange(asked, start, end)) return 'reading';
       asked = null;
@@ -76,19 +76,19 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
       if (held !== null && sameRange(held, start, end)) return held.rows;
       const range = { start, end };
       asked = range;
-      renderUntilHeld(doc, (element) => rowsBetween(doc, tab, order, keys, start, end, element)).then(({ value, hold }) => {
+      renderUntilHeld(doc, (read) => rowsBetween(doc, tab, order, keys, start, end, read)).then(({ value, hold }) => {
         if (asked !== range) return hold.release();
         release();
         held = { ...range, rows: value, hold };
         asked = null;
-        read();
+        changed();
       }, (error: unknown) => {
         console.error(error);
         if (asked !== range) return;
         release();
         asked = null;
         failed = range;
-        read();
+        changed();
       });
       return 'reading';
     },
