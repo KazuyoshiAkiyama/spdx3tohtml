@@ -27,16 +27,11 @@ export function buildElementDialog(
   const list = el(owner, 'datalist');
   list.id = 'element-types';
   const name = el(owner, 'input');
-  const error = el(owner, 'p', { className: 'warn' });
+  const { error, showError, applyError } = failureLine(owner, lang);
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
   const create = button(owner, '', 'primary');
   create.dataset['role'] = 'create-element';
-  let failure: DialogFailure | null = null;
-  const showError = (next: DialogFailure | null): void => {
-    failure = next;
-    error.textContent = next === null ? '' : failureText(lang(), next);
-  };
   cancel.addEventListener('click', () => dialog.close());
   create.addEventListener('click', () => {
     if (!allow()) return;
@@ -71,7 +66,7 @@ export function buildElementDialog(
       name.setAttribute('aria-label', text(lang(), 'columnName'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'create');
-      if (failure) error.textContent = failureText(lang(), failure);
+      applyError();
     },
   };
 }
@@ -88,14 +83,7 @@ export function buildBulkDialog(
   dialog.dataset['role'] = 'bulk-dialog';
   const heading = el(owner, 'h2');
   const typeLabel = el(owner, 'label');
-  const relationshipType = el(owner, 'select');
-  relationshipType.dataset['role'] = 'bulk-type';
-  for (const value of relationshipTypeValues()) {
-    const option = el(owner, 'option', { text: value });
-    option.value = value;
-    option.selected = value === DEFAULT_RELATIONSHIP_TYPE;
-    relationshipType.append(option);
-  }
+  const relationshipType = relationshipTypeSelect(owner, 'bulk-type');
   const targetLabel = el(owner, 'label');
   const search = el(owner, 'input');
   search.type = 'search';
@@ -113,13 +101,8 @@ export function buildBulkDialog(
   inward.value = 'in';
   inward.dataset['label'] = 'bulkDirectionIn';
   direction.append(outward, inward);
-  const error = el(owner, 'p', { className: 'warn' });
+  const { error, showError, applyError } = failureLine(owner, lang);
   error.dataset['role'] = 'bulk-error';
-  let failed = false;
-  const showError = (next: boolean): void => {
-    failed = next;
-    error.textContent = next ? text(lang(), 'cannotAdd') : '';
-  };
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
   const applyButton = button(owner, '', 'primary');
@@ -166,14 +149,14 @@ export function buildBulkDialog(
         direction: way,
       });
     } catch {
-      showError(true);
+      showError('cannot-add');
       return;
     }
-    showError(false);
+    showError(null);
     dialog.close();
     onApply(result);
   });
-  dialog.addEventListener('close', () => showError(false));
+  dialog.addEventListener('close', () => showError(null));
   menu.append(cancel, applyButton);
   dialog.append(heading, typeLabel, relationshipType, targetLabel, search, target, directionLabel, direction, error, menu);
 
@@ -201,7 +184,7 @@ export function buildBulkDialog(
       inward.textContent = text(lang(), 'bulkDirectionIn');
       cancel.textContent = text(lang(), 'close');
       applyButton.textContent = text(lang(), 'bulkApply');
-      if (failed) error.textContent = text(lang(), 'cannotAdd');
+      applyError();
     },
   };
 }
@@ -229,25 +212,13 @@ export function buildRelationshipDialog(
   to.size = 6;
   to.dataset['role'] = 'relationship-to';
   const relationshipLabel = el(owner, 'label');
-  const relationshipType = el(owner, 'select');
-  relationshipType.dataset['role'] = 'relationship-type';
-  for (const value of relationshipTypeValues()) {
-    const option = el(owner, 'option', { text: value });
-    option.value = value;
-    option.selected = value === DEFAULT_RELATIONSHIP_TYPE;
-    relationshipType.append(option);
-  }
-  const error = el(owner, 'p', { className: 'warn' });
+  const relationshipType = relationshipTypeSelect(owner, 'relationship-type');
+  const { error, showError, applyError } = failureLine(owner, lang);
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
   const create = button(owner, '', 'primary');
   create.dataset['role'] = 'create-relationship';
-  let failure: DialogFailure | null = null;
   let candidates: IdCandidate[] = [];
-  const showError = (next: DialogFailure | null): void => {
-    failure = next;
-    error.textContent = next === null ? '' : failureText(lang(), next);
-  };
   const fill = (): void => {
     fillIdSelect(from, candidates, search.value, lang());
     fillIdSelect(to, candidates, search.value, lang());
@@ -287,6 +258,34 @@ export function buildRelationshipDialog(
       relationshipType.setAttribute('aria-label', text(lang(), 'bulkType'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'add');
+      applyError();
+    },
+  };
+}
+
+function relationshipTypeSelect(owner: Document, role: string): HTMLSelectElement {
+  const select = el(owner, 'select');
+  select.dataset['role'] = role;
+  for (const value of relationshipTypeValues()) {
+    const option = el(owner, 'option', { text: value });
+    option.value = value;
+    option.selected = value === DEFAULT_RELATIONSHIP_TYPE;
+    select.append(option);
+  }
+  return select;
+}
+
+// The error line of a dialog, which keeps its failure to say it again in another language.
+function failureLine(owner: Document, lang: () => Lang): { error: HTMLParagraphElement; showError(next: DialogFailure | null): void; applyError(): void } {
+  const error = el(owner, 'p', { className: 'warn' });
+  let failure: DialogFailure | null = null;
+  return {
+    error,
+    showError(next) {
+      failure = next;
+      error.textContent = next === null ? '' : failureText(lang(), next);
+    },
+    applyError() {
       if (failure) error.textContent = failureText(lang(), failure);
     },
   };
