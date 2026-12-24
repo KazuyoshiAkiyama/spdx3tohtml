@@ -61,7 +61,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     assert.ok(found, selector);
     return found;
   };
-  const dialog = find<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
+  const dialog = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
   dialog.showModal = () => dialog.setAttribute('open', '');
   dialog.close = () => dialog.removeAttribute('open');
   // The DOM of the tests does not reflect the attribute in the property.
@@ -121,12 +121,12 @@ describe('exporting an edited document', () => {
     change(source['@graph']);
     return source;
   };
-  const saved = async (source: Record<string, unknown>, edits: [string, string][] = [['software_packageVersion', '2.0']]): Promise<{ root: Root; notice: string }> => {
+  const exported = async (source: Record<string, unknown>, edits: [string, string][] = [['software_packageVersion', '2.0']]): Promise<{ root: Root; notice: string }> => {
     const { click, edit, settle, picks, find } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
     for (const [key, value] of edits) edit(value, key);
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
-    return { root: await embedded(picks[0]?.written), notice: find('[data-role="save-notice"]').textContent ?? '' };
+    return { root: await embedded(picks[0]?.written), notice: find('[data-role="export-notice"]').textContent ?? '' };
   };
 
   it('compares a document whose indented JSON is longer than one string can be', () => {
@@ -144,8 +144,8 @@ describe('exporting an edited document', () => {
 
   it('writes the document that was read byte for byte, and an edited one with new creation information from this tool', async () => {
     const { click, edit, settle, picks, dialog, find, mounted } = open('/work/report.html', 'file:', (name) => name);
-    const notice = find('[data-role="save-notice"]');
-    click('header button[data-role="save-as"]');
+    const notice = find('[data-role="export-notice"]');
+    click('header button[data-role="export-as"]');
     await settle();
     dialog.close();
     assert.equal(JSON.stringify(await embedded(picks[0]?.written), null, 2), JSON.stringify(JSON.parse(SOURCE), null, 2));
@@ -153,7 +153,7 @@ describe('exporting an edited document', () => {
 
     edit('2.0');
     const held = JSON.stringify(mounted.getDocument().root);
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     dialog.close();
     const graph = (await embedded(picks[1]?.written))['@graph'];
@@ -179,28 +179,28 @@ describe('exporting an edited document', () => {
     click('button[data-lang="ja"]');
     assert.match(notice.textContent ?? '', /編集済みのドキュメントとしてエクスポートしました。.*urn:doc\.edited.*ハッシュと検証コードは.*rehash/);
     click('button[data-lang="en"]');
-    click('button[data-role="save-notice-close"]');
+    click('button[data-role="export-notice-close"]');
     assert.equal(notice.hidden, true);
   });
 
   it('writes the original again after Undo brings the document back, and the new identity again after Redo', async () => {
     const { click, edit, settle, picks, dialog, find } = open('/work/report.html', 'file:', (name) => name);
-    const save = async (): Promise<string> => {
-      click('header button[data-role="save-as"]');
+    const exportFile = async (): Promise<string> => {
+      click('header button[data-role="export-as"]');
       await settle();
       dialog.close();
       return picks.at(-1)?.written ?? '';
     };
-    const original = await save();
+    const original = await exportFile();
     edit('2.0');
-    const changed = await save();
+    const changed = await exportFile();
     assert.notEqual(changed, original);
-    assert.equal(find('[data-role="save-notice"]').hidden, false);
+    assert.equal(find('[data-role="export-notice"]').hidden, false);
     click('button[data-role="undo"]');
-    assert.equal(await save(), original);
-    assert.equal(find('[data-role="save-notice"]').hidden, true);
+    assert.equal(await exportFile(), original);
+    assert.equal(find('[data-role="export-notice"]').hidden, true);
     click('button[data-role="redo"]');
-    assert.equal(await save(), changed);
+    assert.equal(await exportFile(), changed);
     assert.ok((await embedded(picks.at(-1)?.written))['@graph'].some((obj) => obj['spdxId'] === 'urn:doc.edited'));
   });
 
@@ -214,21 +214,21 @@ describe('exporting an edited document', () => {
     };
     const seen = downloads(globalThis.document);
     try {
-      page.click('header button[data-role="save-json"]');
+      page.click('header button[data-role="export-json"]');
       page.edit('2.0');
-      page.click('header button[data-role="save-json"]');
-      page.click('header button[data-role="save-html"]');
+      page.click('header button[data-role="export-json"]');
+      page.click('header button[data-role="export-html"]');
       await compressionsSettled();
-      assert.equal(page.find('[data-role="save-notice"]').hidden, false);
+      assert.equal(page.find('[data-role="export-notice"]').hidden, false);
     } finally {
       URL.createObjectURL = create;
       seen.restore();
     }
     return Promise.all(blobs.map((blob) => blob.text())).then(async ([plain, json, html]) => {
       assert.equal(plain, `${JSON.stringify(JSON.parse(SOURCE), null, 2)}\n`);
-      const saved = JSON.parse(json ?? '') as { '@graph': Record<string, unknown>[] };
-      assert.ok(byId(saved['@graph'], 'urn:doc.edited'));
-      assert.equal(saved['@graph'].length, 7);
+      const exported = JSON.parse(json ?? '') as { '@graph': Record<string, unknown>[] };
+      assert.ok(byId(exported['@graph'], 'urn:doc.edited'));
+      assert.equal(exported['@graph'].length, 7);
       assert.ok(byId((await embedded(html))['@graph'], 'urn:doc.edited'));
     });
   });
@@ -237,15 +237,15 @@ describe('exporting an edited document', () => {
     const first = open('/work/report.html', 'file:', (name) => name);
     first.click('button[data-lang="ja"]');
     first.edit('2.0');
-    first.click('header button[data-role="save-as"]');
+    first.click('header button[data-role="export-as"]');
     await first.settle();
     const page = first.picks.at(-1)?.written ?? '';
     assert.match(page, /<html lang="ja">/);
     const second = open('/work/report.edited.html', 'file:', (name) => name, undefined, JSON.stringify(await embedded(page)));
-    assert.equal(second.find('[data-role="unsaved"]').hidden, true);
+    assert.equal(second.find('[data-role="not-exported"]').hidden, true);
     assert.equal(byId(second.mounted.getDocument().root['@graph'] as Record<string, unknown>[], 'urn:p')?.['software_packageVersion'], '2.0');
     second.edit('3.0');
-    second.click('header button[data-role="save-as"]');
+    second.click('header button[data-role="export-as"]');
     await second.settle();
     const graph = (await embedded(second.picks.at(-1)?.written))['@graph'];
     assert.ok(byId(graph, 'urn:doc.edited-2'));
@@ -258,7 +258,7 @@ describe('exporting an edited document', () => {
     const { click, settle, picks, find } = open('/work/report.html', 'file:', (name) => name, undefined, JSON.stringify(source));
     click('button[data-role="mode-edit"]');
     click('[data-role="palette-type"][data-type="software_File"]');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     const graph = (await embedded(picks[0]?.written))['@graph'];
     const file = graph.find((obj) => obj['type'] === 'software_File');
@@ -267,12 +267,12 @@ describe('exporting an edited document', () => {
     assert.deepEqual(['urn:ann', 'urn:p'].map((id) => byId(graph, id)?.['creationInfo']), ['_:info', '_:info']);
     const written = parseDocument(JSON.stringify(await embedded(picks[0]?.written)));
     assert.deepEqual([...validateDocument(written), ...checkModelConformance(written)], []);
-    assert.match(find('[data-role="save-notice"]').textContent ?? '', /with new creation information, created now with spdx3tohtml\. The document has no SpdxDocument element, so its identifier does not change, and only the elements created in this page take the new creation information\./);
+    assert.match(find('[data-role="export-notice"]').textContent ?? '', /with new creation information, created now with spdx3tohtml\. The document has no SpdxDocument element, so its identifier does not change, and only the elements created in this page take the new creation information\./);
   });
 
   it('keeps the edit of a document that has no SpdxDocument, and adds no creation information, agent or tool to it', async () => {
     const source = sourceWith((items) => { items.splice(items.findIndex((obj) => obj['type'] === 'SpdxDocument'), 1); });
-    const { root, notice } = await saved(source);
+    const { root, notice } = await exported(source);
     const graph = root['@graph'];
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '2.0');
     const ids = (items: Record<string, unknown>[]): unknown[] => items.map((obj) => obj['spdxId'] ?? obj['@id']);
@@ -281,7 +281,7 @@ describe('exporting an edited document', () => {
   });
 
   it('gives an SpdxDocument without spdxId new creation information and leaves it without an identifier', async () => {
-    const { root, notice } = await saved(sourceWith((items) => { delete byId(items, 'urn:doc')?.['spdxId']; }));
+    const { root, notice } = await exported(sourceWith((items) => { delete byId(items, 'urn:doc')?.['spdxId']; }));
     const graph = root['@graph'];
     const document = graph.find((obj) => obj['type'] === 'SpdxDocument');
     assert.equal(document?.['spdxId'], undefined);
@@ -302,26 +302,26 @@ describe('exporting an edited document', () => {
     const file = made.at(-1) as Record<string, unknown>;
     assert.equal(file['type'], 'software_File');
     assert.equal(file['creationInfo'], '_:info');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     dialog.close();
     const graph = (await embedded(picks[0]?.written))['@graph'];
-    const saved = byId(graph, String(file['spdxId']));
-    assert.equal(saved?.['creationInfo'], byId(graph, 'urn:doc.edited')?.['creationInfo']);
-    assert.notEqual(saved?.['creationInfo'], '_:info');
+    const exported = byId(graph, String(file['spdxId']));
+    assert.equal(exported?.['creationInfo'], byId(graph, 'urn:doc.edited')?.['creationInfo']);
+    assert.notEqual(exported?.['creationInfo'], '_:info');
     assert.equal(byId(graph, 'urn:p')?.['creationInfo'], '_:info');
   });
 
   it('writes the other root keys back in the order that was read, also a key before @context', async () => {
     const { '@context': context, '@graph': graph } = sourceWith();
-    const { root } = await saved({ 'x-first': 1, '@context': context, note: { b: 1, a: 2 }, '@graph': graph, 'x-last': [3] });
+    const { root } = await exported({ 'x-first': 1, '@context': context, note: { b: 1, a: 2 }, '@graph': graph, 'x-last': [3] });
     assert.deepEqual(Object.keys(root), ['x-first', '@context', 'note', '@graph', 'x-last']);
     assert.deepEqual(Object.keys(root['note'] as object), ['b', 'a']);
     assert.deepEqual(root['x-last'], [3]);
   });
 
   it('lists the agent and the tool of the export in the element list of the exported SpdxDocument', async () => {
-    const graph = (await saved(sourceWith((items) => { (byId(items, 'urn:doc') ?? {})['element'] = ['urn:p']; }))).root['@graph'];
+    const graph = (await exported(sourceWith((items) => { (byId(items, 'urn:doc') ?? {})['element'] = ['urn:p']; }))).root['@graph'];
     const added = graph.filter((obj) => obj['type'] === 'SoftwareAgent' || obj['type'] === 'Tool').map((obj) => obj['spdxId']);
     assert.equal(added.length, 2);
     assert.deepEqual(byId(graph, 'urn:doc.edited')?.['element'], ['urn:p', ...added]);
@@ -331,7 +331,7 @@ describe('exporting an edited document', () => {
     const { click, settle, picks } = open('/work/report.html', 'file:', (name) => name);
     click('button[data-role="mode-edit"]');
     click('[data-role="palette-type"][data-type="software_File"]');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     const unlisted = (await embedded(picks[0]?.written))['@graph'];
     assert.ok(unlisted.some((obj) => obj['type'] === 'software_File'));
@@ -360,7 +360,7 @@ describe('exporting an edited document', () => {
       'a placeholder': ['urn:spdx:spdx3tohtml:todo', 'urn:spdx:spdx3tohtml:todo:2'],
       'an identifier that the property held before': [old],
     };
-    const { root } = await saved(supplied, [
+    const { root } = await exported(supplied, [
       ['suppliedBy', outside],
       ['suppliedBy', 'urn:ann'],
       ['suppliedBy', outside],
@@ -384,7 +384,7 @@ describe('exporting an edited document', () => {
         { type: 'Annotation', spdxId: 'urn:note', creationInfo: '_:info', annotationType: 'review', subject: 'urn:doc', statement: 'See urn:doc for details' },
       );
     });
-    const { root } = await saved(source);
+    const { root } = await exported(source);
     const graph = root['@graph'];
     assert.deepEqual(byId(graph, '_:spdx3tohtmlCreationInfo'), {
       type: 'CreationInfo',
@@ -408,7 +408,7 @@ describe('exporting an edited document', () => {
   });
 
   it('takes the next number for a document that is already an edited one, and steps over an identifier that is taken', async () => {
-    const graph = (await saved(sourceWith((items) => {
+    const graph = (await exported(sourceWith((items) => {
       (byId(items, 'urn:doc') ?? {})['spdxId'] = 'urn:doc.edited';
       items.push(
         { type: 'software_Sbom', spdxId: 'urn:sbom.edited-4', creationInfo: '_:info', rootElement: ['urn:p'] },
@@ -424,7 +424,7 @@ describe('exporting an edited document', () => {
   });
 
   it('moves every reference to an element renamed in the inspector, keeps its creation information, and counts the moved references', async () => {
-    const { root, notice } = await saved(sourceWith((graph) => {
+    const { root, notice } = await exported(sourceWith((graph) => {
       (byId(graph, 'urn:ann') ?? {})['comment'] = 'urn:p';
       graph.push(
         { type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:ann', relationshipType: 'other', to: ['urn:p'] },
@@ -439,7 +439,7 @@ describe('exporting an edited document', () => {
   });
 
   it('moves every reference to an element whose @id changed in the inspector', async () => {
-    const { root } = await saved(sourceWith((graph) => {
+    const { root } = await exported(sourceWith((graph) => {
       const pkg = byId(graph, 'urn:p') ?? {};
       delete pkg['spdxId'];
       pkg['@id'] = 'urn:p';
@@ -457,7 +457,7 @@ describe('exporting an edited document', () => {
   });
 
   it('leaves a value that equals the identifier of the SpdxDocument as it is when the export renames the document', async () => {
-    const graph = (await saved(sourceWith((items) => {
+    const graph = (await exported(sourceWith((items) => {
       Object.assign(byId(items, 'urn:ann') ?? {}, { name: 'urn:doc', externalRef: [{ type: 'ExternalRef', externalRefType: 'other', locator: ['urn:doc'] }] });
       (byId(items, 'urn:p') ?? {})['software_homePage'] = 'urn:doc';
     }))).root['@graph'];
@@ -466,7 +466,7 @@ describe('exporting an edited document', () => {
   });
 
   it('asks for spdx3tohtml rehash when only a package holds a verification code', async () => {
-    const { notice } = await saved(sourceWith((graph) => {
+    const { notice } = await exported(sourceWith((graph) => {
       delete byId(graph, 'urn:doc')?.['verifiedUsing'];
       (byId(graph, 'urn:p') ?? {})['verifiedUsing'] = [{ type: 'PackageVerificationCode', algorithm: 'sha1', hashValue: 'ef'.repeat(20) }];
     }));
@@ -477,14 +477,14 @@ describe('exporting an edited document', () => {
     const { edit, click, settle, picks } = open('/work/report.html', 'file:', (name) => name);
     edit('2.0');
     edit('1.0');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['report.html']);
     assert.equal(JSON.stringify(await embedded(picks[0]?.written)), JSON.stringify(JSON.parse(SOURCE)));
   });
 
   it('gives a document with no CreationInfo a new one with specVersion 3.0.1, and says nothing of hashes', async () => {
-    const { root, notice } = await saved({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc' }, { type: 'software_Package', spdxId: 'urn:p', name: 'pkg', software_packageVersion: '1.0' }] });
+    const { root, notice } = await exported({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc' }, { type: 'software_Package', spdxId: 'urn:p', name: 'pkg', software_packageVersion: '1.0' }] });
     assert.equal(byId(root['@graph'], 'urn:doc.edited')?.['creationInfo'], '_:spdx3tohtmlCreationInfo');
     assert.equal(byId(root['@graph'], '_:spdx3tohtmlCreationInfo')?.['specVersion'], '3.0.1');
     assert.doesNotMatch(notice, /hashes/);
@@ -498,8 +498,8 @@ describe('the name of a download', () => {
     URL.createObjectURL = (): string => 'blob:test';
     const seen = downloads(globalThis.document);
     try {
-      page.click('header button[data-role="save-json"]');
-      page.click('header button[data-role="save-html"]');
+      page.click('header button[data-role="export-json"]');
+      page.click('header button[data-role="export-html"]');
       await compressionsSettled();
       return seen.names.map((name) => decodeURIComponent(name));
     } finally {
@@ -538,7 +538,7 @@ describe('Export as', () => {
   it('shows the button as a toolbar icon that is always enabled, with or without a save picker', () => {
     for (const choose of [undefined, (name: string) => name]) {
       const { find, click } = open('/work/report.html', 'file:', choose);
-      const button = find<HTMLButtonElement>('header button[data-role="save-as"]');
+      const button = find<HTMLButtonElement>('header button[data-role="export-as"]');
       assert.equal(button.disabled, false);
       assert.equal(button.hasAttribute('aria-disabled'), false);
       assert.ok(button.querySelector('svg.icon path'));
@@ -546,24 +546,24 @@ describe('Export as', () => {
       assert.equal(button.title, button.getAttribute('aria-label'));
       click('button[data-lang="ja"]');
       assert.match(button.getAttribute('aria-label') ?? '', /^名前を付けてエクスポート \(Ctrl\+S\)/);
-      assert.ok(find('header button[data-role="save-json"]'));
-      assert.ok(find('header button[data-role="save-html"]'));
+      assert.ok(find('header button[data-role="export-json"]'));
+      assert.ok(find('header button[data-role="export-html"]'));
     }
   });
 
   it('opens the picker every time with the name of the open file, and with .edited once the document is edited', async () => {
     const { click, edit, settle, picks, dialog } = open('/work/My%20report.html', 'file:', (name) => name);
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html']);
     assert.match(picks[0]?.written ?? '', /^<!doctype html>/i);
     assert.match(await embeddedJson(picks[0]?.written ?? ''), /"software_packageVersion": ?"1\.0"/);
     dialog.close();
     edit('2.0');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     dialog.close();
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['My report.html', 'My report.edited.html', 'My report.edited.html']);
     assert.match(await embeddedJson(picks[2]?.written ?? ''), /"software_packageVersion": ?"2\.0"/);
@@ -572,12 +572,12 @@ describe('Export as', () => {
   it('takes the next number from a file that is already an edited one, and the title where the location names no HTML file', async () => {
     const numbered = open('/work/report.edited-2.html', 'file:', (name) => name);
     numbered.edit('2.0');
-    numbered.click('header button[data-role="save-as"]');
+    numbered.click('header button[data-role="export-as"]');
     await numbered.settle();
     assert.deepEqual(numbered.picks.map((pick) => pick.proposed), ['report.edited-3.html']);
     const served = open('/', 'http:', (name) => name);
     served.edit('2.0');
-    served.click('header button[data-role="save-as"]');
+    served.click('header button[data-role="export-as"]');
     await served.settle();
     assert.deepEqual(served.picks.map((pick) => pick.proposed), ['spdx3tohtml.edited.html']);
   });
@@ -597,7 +597,7 @@ describe('Export as', () => {
     ] as const) {
       const page = open(pathname, 'file:', (name) => name);
       page.edit('2.0');
-      page.click('header button[data-role="save-as"]');
+      page.click('header button[data-role="export-as"]');
       await page.settle();
       assert.deepEqual(page.picks.map((pick) => pick.proposed), [proposed], pathname);
     }
@@ -607,11 +607,11 @@ describe('Export as', () => {
     const { click, edit, settle, picks, dialog } = open('/work/report.html', 'file:', (name) => name);
     edit('2.0');
     click('button[data-role="undo"]');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     dialog.close();
     click('button[data-role="redo"]');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.deepEqual(picks.map((pick) => pick.proposed), ['report.html', 'report.edited.html']);
   });
@@ -637,18 +637,18 @@ describe('Export as', () => {
   it('exports nothing and asks nothing when the person cancels the picker', async () => {
     const { click, edit, settle, picks, dialog, find } = open('/work/report.html', 'file:', () => null);
     edit('2.0');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.equal(picks.length, 1);
     assert.equal(dialog.hasAttribute('open'), false);
-    assert.equal(find('[data-role="unsaved"]').hidden, false);
+    assert.equal(find('[data-role="not-exported"]').hidden, false);
   });
 
   it('downloads under the same proposed name where the browser has no save picker', async () => {
     const { click, edit, key, settle, dialog, opened, reloads } = open('/work/report.html', 'file:');
     const seen = downloads(globalThis.document);
     try {
-      click('header button[data-role="save-as"]');
+      click('header button[data-role="export-as"]');
       await settle();
       dialog.close();
       edit('2.0');
@@ -656,7 +656,7 @@ describe('Export as', () => {
       await settle();
       assert.deepEqual(seen.names, ['report.html', 'report.edited.html']);
       assert.equal(dialog.dataset['kind'], 'other');
-      click('button[data-role="saved-open"]');
+      click('button[data-role="exported-open"]');
       assert.equal(opened.length, 1);
       assert.equal(reloads(), 0);
     } finally {
@@ -667,25 +667,25 @@ describe('Export as', () => {
   it('asks after an export under another name whether to open the file, and opens what was exported in a new tab', async () => {
     const { click, edit, settle, dialog, find, opened, reloads } = open('/work/report.html', 'file:', (name) => name);
     edit('2.0');
-    assert.equal(find('[data-role="unsaved"]').hidden, false);
-    click('header button[data-role="save-as"]');
+    assert.equal(find('[data-role="not-exported"]').hidden, false);
+    click('header button[data-role="export-as"]');
     await settle();
     assert.equal(dialog.hasAttribute('open'), true);
     assert.equal(dialog.dataset['kind'], 'other');
-    assert.equal(find('[data-role="saved-text"]').textContent, 'Exported as report.edited.html. Open the exported file?');
-    assert.equal(find('button[data-role="saved-open"]').textContent, 'Open');
-    assert.equal(find('button[data-role="saved-open"]').className, 'action');
-    assert.equal(find('button[data-role="saved-decline"]').textContent, 'Do not open');
-    assert.equal(find('[data-role="unsaved"]').hidden, true);
+    assert.equal(find('[data-role="exported-text"]').textContent, 'Exported as report.edited.html. Open the exported file?');
+    assert.equal(find('button[data-role="exported-open"]').textContent, 'Open');
+    assert.equal(find('button[data-role="exported-open"]').className, 'action');
+    assert.equal(find('button[data-role="exported-decline"]').textContent, 'Do not open');
+    assert.equal(find('[data-role="not-exported"]').hidden, true);
     click('button[data-lang="ja"]');
-    assert.equal(find('[data-role="saved-text"]').textContent, 'report.edited.html としてエクスポートしました。エクスポートしたファイルを開きますか？');
+    assert.equal(find('[data-role="exported-text"]').textContent, 'report.edited.html としてエクスポートしました。エクスポートしたファイルを開きますか？');
     click('button[data-lang="en"]');
-    click('button[data-role="saved-decline"]');
+    click('button[data-role="exported-decline"]');
     assert.equal(dialog.hasAttribute('open'), false);
     assert.deepEqual(opened, []);
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
-    click('button[data-role="saved-open"]');
+    click('button[data-role="exported-open"]');
     assert.equal(dialog.hasAttribute('open'), false);
     assert.equal(opened.length, 1);
     assert.match(opened[0] ?? '', /^blob:/);
@@ -695,24 +695,24 @@ describe('Export as', () => {
   it('presses for reopening after an export over the open file, and reads a local file again from the disk', async () => {
     const { click, edit, settle, dialog, find, opened, reloads } = open('/work/report.html', 'file:', () => 'report.html');
     edit('2.0');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.equal(dialog.dataset['kind'], 'same');
-    assert.match(find('[data-role="saved-text"]').textContent ?? '', /^Exported over report\.html, the file that is open\. Reopen it/);
-    assert.equal(find('button[data-role="saved-open"]').textContent, 'Reopen');
-    assert.equal(find('button[data-role="saved-open"]').className, 'primary');
-    assert.equal(find('button[data-role="saved-decline"]').textContent, 'Stay on this page');
-    click('button[data-role="saved-open"]');
+    assert.match(find('[data-role="exported-text"]').textContent ?? '', /^Exported over report\.html, the file that is open\. Reopen it/);
+    assert.equal(find('button[data-role="exported-open"]').textContent, 'Reopen');
+    assert.equal(find('button[data-role="exported-open"]').className, 'primary');
+    assert.equal(find('button[data-role="exported-decline"]').textContent, 'Stay on this page');
+    click('button[data-role="exported-open"]');
     assert.equal(reloads(), 1);
     assert.deepEqual(opened, []);
   });
 
   it('shows what was exported in a new tab after an export over the open file of a page that is not a local file', async () => {
     const { click, settle, dialog, opened, reloads } = open('/pages/report.html', 'https:', () => 'report.html');
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     assert.equal(dialog.dataset['kind'], 'same');
-    click('button[data-role="saved-open"]');
+    click('button[data-role="exported-open"]');
     assert.equal(reloads(), 0);
     assert.equal(opened.length, 1);
   });
@@ -726,7 +726,7 @@ describe('Export as', () => {
     assert.equal(unload().defaultPrevented, false);
     click('button[data-role="redo"]');
     assert.equal(unload().defaultPrevented, true);
-    click('header button[data-role="save-as"]');
+    click('header button[data-role="export-as"]');
     await settle();
     dialog.close();
     assert.equal(unload().defaultPrevented, false);

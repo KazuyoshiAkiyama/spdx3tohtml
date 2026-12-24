@@ -18,7 +18,7 @@ A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in 
 - `vex-unmatched` writes a product that matches no package as text with an Unmatched mark, and writes one warning line for each such product on standard error, in the order of the files, their statements, and their products: `Warning: <file>: <product> matches no package`. Each line names the product as its statement wrote it, so two spellings of one package URL get two lines. A product that has no package URL and no `@id` has no name, and its line reads `a product without a package URL matches no package`.
 - `vex-no-element` keeps a row that only OpenVEX names out of selection: a click selects nothing, and the row menu does not open. The search finds the row, and a type filter hides it.
 - `vex-no-edit` has no editor in the tab: a double click on a cell opens none, in Edit as in View.
-- `vex-save` keeps the statements out of the document. Export JSON-LD writes the document as the command read it, with no OpenVEX data and no new identity, and the page is not marked as edited. Export HTML keeps `#vex-statements`.
+- `vex-export` keeps the statements out of the document. Export JSON-LD writes the document as the command read it, with no OpenVEX data and no new identity, and the page is not marked as edited. Export HTML keeps `#vex-statements`.
 
 ## How to get to it (user POV)
 

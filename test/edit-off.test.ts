@@ -25,7 +25,7 @@ const EDIT_ONLY = [
   '[data-role="history"]',
   'button[data-role="undo"]',
   'button[data-role="redo"]',
-  '[data-role="unsaved"]',
+  '[data-role="not-exported"]',
   '.edit-only',
   'button[data-role="open-relationship"]',
   'input[data-role="box-select"]',
@@ -90,9 +90,9 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
     assert.ok(found, selector);
     return found;
   };
-  const saved = find<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
-  saved.showModal = () => saved.setAttribute('open', '');
-  saved.close = () => saved.removeAttribute('open');
+  const exported = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
+  exported.showModal = () => exported.setAttribute('open', '');
+  exported.close = () => exported.removeAttribute('open');
   return {
     root,
     view,
@@ -138,7 +138,7 @@ describe('a view-only page', () => {
     for (const selector of EDIT_ONLY) assert.equal(page.root.querySelector(selector), null, selector);
     assert.equal(page.find('.shell').dataset['mode'], 'view');
     for (const group of page.root.querySelectorAll('.menu-group')) assert.notEqual(group.querySelector('button'), null, group.getAttribute('data-group') ?? '');
-    assert.notEqual(page.root.querySelector('[data-role="menu-save-json"]'), null);
+    assert.notEqual(page.root.querySelector('[data-role="menu-export-json"]'), null);
   });
 
   it('has no control that leads into Edit in the graph either', () => {
@@ -158,7 +158,7 @@ describe('a view-only page', () => {
 
   it('builds no dialog that edits, and keeps the dialog of Export as', () => {
     const page = open({ edit: false });
-    assert.deepEqual([...page.root.querySelectorAll('dialog')].map((dialog) => dialog.getAttribute('data-role')), ['saved-dialog', 'license-dialog']);
+    assert.deepEqual([...page.root.querySelectorAll('dialog')].map((dialog) => dialog.getAttribute('data-role')), ['exported-dialog', 'license-dialog']);
     assert.equal(open({ edit: true }).root.querySelectorAll('dialog').length > 1, true);
   });
 
@@ -252,7 +252,7 @@ describe('a view-only page', () => {
 
   it('writes a view-only page from Export as, with the document as it was read', async () => {
     const page = open({ edit: false });
-    page.click('header button[data-role="save-as"]');
+    page.click('header button[data-role="export-as"]');
     await page.settle();
     assert.equal(page.picks.length, 1);
     assert.equal(JSON.stringify(JSON.parse(await embedded(page.picks[0]))), JSON.stringify(JSON.parse(SOURCE)));
@@ -271,8 +271,8 @@ describe('a view-only page', () => {
     const click = proto.click;
     proto.click = () => {};
     try {
-      page.click('header button[data-role="save-json"]');
-      page.click('header button[data-role="save-html"]');
+      page.click('header button[data-role="export-json"]');
+      page.click('header button[data-role="export-html"]');
       await compressionsSettled();
     } finally {
       URL.createObjectURL = create;
@@ -282,12 +282,12 @@ describe('a view-only page', () => {
     assert.equal(json, indented(page.source));
     assert.equal(JSON.stringify(JSON.parse(json ?? '')), JSON.stringify(JSON.parse(SOURCE)));
     assert.match(html ?? '', /<div id="app" data-edit="off"><p role="status">/);
-    assert.equal(page.find('[data-role="save-notice"]').hidden, true);
+    assert.equal(page.find('[data-role="export-notice"]').hidden, true);
   });
 
   it('writes a page that is not view-only from a default page', async () => {
     const page = open({ edit: true });
-    page.click('header button[data-role="save-as"]');
+    page.click('header button[data-role="export-as"]');
     await page.settle();
     assert.doesNotMatch(page.picks[0] ?? '', /data-edit="off"/);
   });
@@ -296,7 +296,7 @@ describe('a view-only page', () => {
 describe('a default page', () => {
   it('still has the way into Edit, and edits', () => {
     const page = open({ edit: true });
-    for (const selector of ['button[data-role="mode-edit"]', 'button[data-role="mode-view"]', 'button[data-role="undo"]', 'button[data-role="redo"]', '[data-role="unsaved"]', '[data-role="palette"]', 'button[data-role="open-element"]', 'button[data-role="menu-open-element"]', 'button[data-role="notice-edit"]']) {
+    for (const selector of ['button[data-role="mode-edit"]', 'button[data-role="mode-view"]', 'button[data-role="undo"]', 'button[data-role="redo"]', '[data-role="not-exported"]', '[data-role="palette"]', 'button[data-role="open-element"]', 'button[data-role="menu-open-element"]', 'button[data-role="notice-edit"]']) {
       assert.notEqual(page.root.querySelector(selector), null, selector);
     }
     page.click('button[data-role="mode-edit"]');
@@ -305,7 +305,7 @@ describe('a default page', () => {
     field.value = '3.0';
     field.dispatchEvent(new page.view.Event('change', { bubbles: true }));
     assert.notEqual(page.mounted.getDocument(), page.source);
-    assert.equal(page.find('[data-role="unsaved"]').hidden, false);
+    assert.equal(page.find('[data-role="not-exported"]').hidden, false);
   });
 
   it('offers Edit after a Delete in View', () => {

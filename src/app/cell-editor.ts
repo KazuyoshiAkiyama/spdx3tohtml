@@ -87,7 +87,7 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
       event.preventDefault();
       finish(true, true);
     }
-    // The page saves on this key, and the grid keeps the focus for after the save.
+    // The page exports on this key, and the grid keeps the focus for after the export.
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') finish(true, true);
     if (!(event.ctrlKey || event.metaKey) || event.key.startsWith('Arrow')) event.stopPropagation();
   });

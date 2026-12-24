@@ -423,7 +423,7 @@ describe('graph copy and paste', () => {
     assert.ok(added.every((obj) => !['urn:fw', 'urn:lib', 'urn:r1'].includes(String(obj['spdxId']))));
     assert.ok(added.every((obj) => obj['creationInfo'] === '_:target'));
     assert.match(page.status(), /Pasted 2 elements and 1 relationships with new identifiers\./);
-    assert.equal(page.find('[data-role="unsaved"]').hasAttribute('hidden'), false);
+    assert.equal(page.find('[data-role="not-exported"]').hasAttribute('hidden'), false);
     await page.click('[data-role="undo"]');
     assert.equal(graphOf(page.mounted.getDocument()).length, before);
     await page.click('[data-role="redo"]');

@@ -106,7 +106,7 @@ header input[type="search"] {
   max-width: 22rem;
 }
 
-.unsaved {
+.not-exported {
   color: var(--warn);
   font-weight: 650;
   white-space: nowrap;
@@ -898,7 +898,7 @@ header input[type="search"] {
 
 .view-notice p { margin: 0; }
 
-.save-notice {
+.export-notice {
   background: var(--selected);
   color: var(--ink);
 }
@@ -1247,7 +1247,7 @@ header > .tool[data-role="header-collapse"] {
   padding: 2px 12px;
 }
 
-.shell[data-header="folded"] header > :not([data-role="header-collapse"], h1, .unsaved) { display: none; }
+.shell[data-header="folded"] header > :not([data-role="header-collapse"], h1, .not-exported) { display: none; }
 
 .shell[data-header="folded"] header h1 {
   min-width: 0;

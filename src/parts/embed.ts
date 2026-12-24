@@ -6,7 +6,7 @@ const JSON_ESCAPE: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\
 
 const PART_CHARACTERS = 3_300_000;
 
-// Packs overlap with reading the next elements. Against 1 at a time: the CLI on AGL 1590 to 1056 ms; Save HTML of AGL in Chromium 948 to 913 ms.
+// Packs overlap with reading the next elements. Against 1 at a time: the CLI on AGL 1590 to 1056 ms; Export HTML of AGL in Chromium 948 to 913 ms.
 const PACKS_IN_FLIGHT = 4;
 
 const attribute = (name: string, value: string | number): string => ` ${name}="${String(value).replace(/[&<>"]/g, (char) => HTML_ESCAPE[char] ?? char)}"`;

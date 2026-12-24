@@ -3,7 +3,7 @@ import { elementId, graphOf, rootJson, withGraph, type SpdxDocument } from './do
 import { documentIndex } from './index.ts';
 import { followIds, withKey } from './integrity.ts';
 import { bareObject, isNode, type JsonObject } from './json.ts';
-import { saveStem } from './save-name.ts';
+import { editedStem } from './export-name.ts';
 
 export const TOOL_NAME = 'spdx3tohtml';
 
@@ -41,7 +41,7 @@ function free(wanted: string, taken: Set<string>, bump: (name: string, attempt: 
 }
 
 function editedId(id: string, taken: Set<string>): string {
-  return free(saveStem(id, true), taken, (name) => saveStem(name, true));
+  return free(editedStem(id, true), taken, (name) => editedStem(name, true));
 }
 
 function addedId(wanted: string, taken: Set<string>): string {

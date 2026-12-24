@@ -1,18 +1,18 @@
 import { indentedPieces, type SpdxDocument } from '../model/document.ts';
-import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
+import { htmlStem, locationFileName, editedStem } from '../model/export-name.ts';
 import { sameDocument, stampEdited, TOOL_NAME, type Renames, type Stamp } from '../model/stamp.ts';
 import { TOOL_VERSION } from '../model/version.ts';
-import { savedPage, type Lang, type PageInput } from '../html/page.ts';
+import { exportedPage, type Lang, type PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { blobInBatches, download } from './download.ts';
 
-interface SaveTarget {
+interface ExportTarget {
   name: string;
   write(content: Blob): Promise<void>;
 }
 
-export interface SaveHost {
-  pick?: (suggestedName: string) => Promise<SaveTarget | null>;
+export interface ExportHost {
+  pick?: (suggestedName: string) => Promise<ExportTarget | null>;
   location: { protocol: string; pathname: string; reload(): void };
   open(url: string): void;
 }
@@ -21,7 +21,7 @@ function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null;
 }
 
-function nativePicker(view: Window): SaveHost['pick'] {
+function nativePicker(view: Window): ExportHost['pick'] {
   if (!('showSaveFilePicker' in view) || typeof view.showSaveFilePicker !== 'function') return undefined;
   const show = view.showSaveFilePicker;
   return async (suggestedName) => {
@@ -52,7 +52,7 @@ function nativePicker(view: Window): SaveHost['pick'] {
   };
 }
 
-export function browserHost(view: Window): SaveHost {
+export function browserHost(view: Window): ExportHost {
   const pick = nativePicker(view);
   return {
     ...(pick ? { pick } : {}),
@@ -63,39 +63,39 @@ export function browserHost(view: Window): SaveHost {
   };
 }
 
-type SavedKind = 'other' | 'same';
+type ExportedKind = 'other' | 'same';
 
-export interface SavedDialog {
+export interface ExportedDialog {
   dialog: HTMLDialogElement;
-  ask(kind: SavedKind, name: string, open: () => void): void;
+  ask(kind: ExportedKind, name: string, open: () => void): void;
   apply(): void;
 }
 
-export function buildSavedDialog(owner: Document, lang: () => Lang): SavedDialog {
+export function buildExportedDialog(owner: Document, lang: () => Lang): ExportedDialog {
   const dialog = owner.createElement('dialog');
-  dialog.dataset['role'] = 'saved-dialog';
+  dialog.dataset['role'] = 'exported-dialog';
   const heading = owner.createElement('h2');
   const body = owner.createElement('p');
-  body.dataset['role'] = 'saved-text';
+  body.dataset['role'] = 'exported-text';
   const menu = owner.createElement('menu');
   const decline = owner.createElement('button');
   decline.type = 'button';
   decline.className = 'action';
-  decline.dataset['role'] = 'saved-decline';
+  decline.dataset['role'] = 'exported-decline';
   const accept = owner.createElement('button');
   accept.type = 'button';
-  accept.dataset['role'] = 'saved-open';
+  accept.dataset['role'] = 'exported-open';
   menu.append(decline, accept);
   dialog.append(heading, body, menu);
-  let asked: { kind: SavedKind; name: string; open: () => void } | null = null;
+  let asked: { kind: ExportedKind; name: string; open: () => void } | null = null;
   const apply = (): void => {
     const kind = asked?.kind ?? 'other';
     const same = kind === 'same';
     dialog.dataset['kind'] = kind;
-    heading.textContent = text(lang(), 'savedTitle');
-    body.textContent = text(lang(), same ? 'savedSameText' : 'savedOtherText', { name: asked?.name ?? '' });
-    decline.textContent = text(lang(), same ? 'savedKeepPage' : 'savedDoNotOpen');
-    accept.textContent = text(lang(), same ? 'savedReopen' : 'savedOpen');
+    heading.textContent = text(lang(), 'exportedTitle');
+    body.textContent = text(lang(), same ? 'exportedSameText' : 'exportedOtherText', { name: asked?.name ?? '' });
+    decline.textContent = text(lang(), same ? 'exportedKeepPage' : 'exportedDoNotOpen');
+    accept.textContent = text(lang(), same ? 'exportedReopen' : 'exportedOpen');
     accept.className = same ? 'primary' : 'action';
   };
   decline.addEventListener('click', () => dialog.close());
@@ -116,57 +116,57 @@ export function buildSavedDialog(owner: Document, lang: () => Lang): SavedDialog
   };
 }
 
-interface SavePort {
+interface ExportPort {
   owner: Document;
   original: SpdxDocument;
   pageParts: Omit<PageInput, 'lang'>;
   now: () => Date;
-  host: SaveHost;
+  host: ExportHost;
   state: { readonly doc: SpdxDocument; readonly renames: Renames; readonly lang: Lang };
   validated(): boolean;
   render(): void;
 }
 
-interface SaveCommands {
-  dialog: SavedDialog;
-  unsaved(): boolean;
+interface ExportCommands {
+  dialog: ExportedDialog;
+  notExported(): boolean;
   notice(): string;
   forget(): void;
-  saveAs(): Promise<void>;
-  saveJson(): void;
-  saveHtml(): void;
+  exportAs(): Promise<void>;
+  exportJson(): void;
+  exportHtml(): void;
 }
 
-export function saveCommands({ owner, original, pageParts, now, host, state, validated, render }: SavePort): SaveCommands {
-  const dialog = buildSavedDialog(owner, () => state.lang);
-  let savedDocument = state.doc;
+export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportPort): ExportCommands {
+  const dialog = buildExportedDialog(owner, () => state.lang);
+  let exportedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;
-  let savedUnvalidated = false;
+  let exportedUnvalidated = false;
 
-  function written(): { saved: SpdxDocument; stamp: Stamp | null } {
+  function written(): { exported: SpdxDocument; stamp: Stamp | null } {
     const stamp = stampEdited(original, state.doc, { now: now(), version: TOOL_VERSION, renames: state.renames });
-    return { saved: stamp?.document ?? state.doc, stamp };
+    return { exported: stamp?.document ?? state.doc, stamp };
   }
 
-  function pageBlob(saved: SpdxDocument): Promise<Blob> {
-    const page = savedPage({ ...pageParts, lang: state.lang }, saved);
+  function pageBlob(exported: SpdxDocument): Promise<Blob> {
+    const page = exportedPage({ ...pageParts, lang: state.lang }, exported);
     return page.then((parts) => blobInBatches(parts, 'text/html'));
   }
 
-  function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
-    savedDocument = saved;
-    savedUnvalidated = !validated();
+  function noteExported(exported: SpdxDocument, stamp: Stamp | null): void {
+    exportedDocument = exported;
+    exportedUnvalidated = !validated();
     stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
     render();
   }
 
-  async function saveAs(): Promise<void> {
+  async function exportAs(): Promise<void> {
     const held = state.doc;
-    const { saved, stamp } = written();
+    const { exported, stamp } = written();
     // The picker opens before the compression ends, while the click still counts as a user activation.
-    const page = pageBlob(saved);
+    const page = pageBlob(exported);
     const current = locationFileName(host.location.pathname);
-    const name = `${saveStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, held))}.html`;
+    const name = `${editedStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, held))}.html`;
     let chosen = name;
     let picked = false;
     if (host.pick) {
@@ -181,7 +181,7 @@ export function saveCommands({ owner, original, pageParts, now, host, state, val
       }
     } else download(owner, name, await page);
     const html = await page;
-    noteSaved(held, stamp);
+    noteExported(held, stamp);
     const same = picked && chosen === current;
     dialog.ask(same ? 'same' : 'other', chosen, () => {
       if (same && host.location.protocol === 'file:') host.location.reload();
@@ -191,40 +191,40 @@ export function saveCommands({ owner, original, pageParts, now, host, state, val
 
   return {
     dialog,
-    unsaved: () => state.doc !== savedDocument,
+    notExported: () => state.doc !== exportedDocument,
     notice() {
       const parts: string[] = [];
       if (stamped) {
-        if (stamped.newInfo === 'none') parts.push(text(state.lang, 'savedUnstamped'));
+        if (stamped.newInfo === 'none') parts.push(text(state.lang, 'exportedUnstamped'));
         else {
-          parts.push(text(state.lang, 'savedStamped', { tool: TOOL_NAME }));
-          if (stamped.newInfo === 'created') parts.push(text(state.lang, 'savedNoDocument'));
-          else if (stamped.documentId === null) parts.push(text(state.lang, 'savedNoIdentifier'));
-          else parts.push(text(state.lang, 'savedIdentifier', { id: stamped.documentId }));
+          parts.push(text(state.lang, 'exportedStamped', { tool: TOOL_NAME }));
+          if (stamped.newInfo === 'created') parts.push(text(state.lang, 'exportedNoDocument'));
+          else if (stamped.documentId === null) parts.push(text(state.lang, 'exportedNoIdentifier'));
+          else parts.push(text(state.lang, 'exportedIdentifier', { id: stamped.documentId }));
         }
-        if (stamped.references > 0) parts.push(text(state.lang, 'savedMoved', { count: stamped.references }));
-        if (stamped.verified) parts.push(text(state.lang, 'savedVerification'));
+        if (stamped.references > 0) parts.push(text(state.lang, 'exportedMoved', { count: stamped.references }));
+        if (stamped.verified) parts.push(text(state.lang, 'exportedVerification'));
       }
-      if (savedUnvalidated && !validated()) parts.push(text(state.lang, 'savedUnvalidated'));
+      if (exportedUnvalidated && !validated()) parts.push(text(state.lang, 'exportedUnvalidated'));
       return parts.join(' ');
     },
     forget() {
       stamped = null;
-      savedUnvalidated = false;
+      exportedUnvalidated = false;
     },
-    saveAs,
-    saveJson() {
-      const { saved, stamp } = written();
-      download(owner, `${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(saved), 'application/ld+json'));
-      noteSaved(state.doc, stamp);
+    exportAs,
+    exportJson() {
+      const { exported, stamp } = written();
+      download(owner, `${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'));
+      noteExported(state.doc, stamp);
     },
-    saveHtml() {
+    exportHtml() {
       const held = state.doc;
-      const { saved, stamp } = written();
+      const { exported, stamp } = written();
       const name = `${fileStem(pageParts.title)}.html`;
-      void pageBlob(saved).then((page) => {
+      void pageBlob(exported).then((page) => {
         download(owner, name, page);
-        noteSaved(held, stamp);
+        noteExported(held, stamp);
       });
     },
   };

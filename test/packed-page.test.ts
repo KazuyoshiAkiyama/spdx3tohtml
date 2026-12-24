@@ -7,7 +7,7 @@ import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/convert/page.ts';
 import { mount } from '../src/app/mount.ts';
 import { tabCounts } from '../src/model/tables.ts';
-import { savedPage } from '../src/html/page.ts';
+import { exportedPage } from '../src/html/page.ts';
 import { partsInHtml } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
@@ -102,8 +102,8 @@ describe('the page', () => {
 
   it('holds the JSON of the parts that the page writes for the same document', async () => {
     const page = await convert(['rich.json']);
-    const saved = (await savedPage(pageParts({ title: 'rich', notices: '' }), parseDocument(RICH))).join('');
-    assert.deepEqual(await decompressed(page), await decompressed(saved));
+    const exported = (await exportedPage(pageParts({ title: 'rich', notices: '' }), parseDocument(RICH))).join('');
+    assert.deepEqual(await decompressed(page), await decompressed(exported));
   });
 
   it('holds the older document of --diff in parts too, and its file name intact', async () => {
@@ -138,13 +138,13 @@ describe('the page', () => {
     assert.ok(app?.querySelector('header'), app?.textContent ?? '');
     assert.equal(document.querySelectorAll('script.jsonld-part').length, 0);
     const click = (role: string): void => void app?.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new Event('click', { bubbles: true }));
-    const [json, saved] = await downloads(() => {
-      click('save-json');
-      click('save-html');
+    const [json, exported] = await downloads(() => {
+      click('export-json');
+      click('export-html');
     }, 2);
     assert.equal(json, indented(parseDocument(RICH)));
-    assert.match(saved ?? '', /<p role="status">/);
-    assert.equal(await embeddedJson(saved ?? ''), json);
+    assert.match(exported ?? '', /<p role="status">/);
+    assert.equal(await embeddedJson(exported ?? ''), json);
   });
 
   it('says that it cannot read a document that lost a part, as a page saved from the browser after it read its parts', async () => {
@@ -281,7 +281,7 @@ describe('Export HTML', () => {
       },
       attachGraph: () => fakeGraph(),
     });
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
     if (dialog) {
       dialog.showModal = () => dialog.setAttribute('open', '');
       dialog.close = () => dialog.removeAttribute('open');
@@ -294,8 +294,8 @@ describe('Export HTML', () => {
   it('writes a page that holds the document that Export JSON-LD writes', async () => {
     const page = open();
     const [json, html] = await downloads(() => {
-      page.click('save-json');
-      page.click('save-html');
+      page.click('export-json');
+      page.click('export-html');
     }, 2);
     assert.equal(json, indented(parseDocument(RICH)));
     assert.equal(await embeddedJson(html ?? ''), json);
@@ -303,7 +303,7 @@ describe('Export HTML', () => {
 
   it('writes the page of Export as', async () => {
     const page = open();
-    page.click('save-as');
+    page.click('export-as');
     await until(() => page.picks.length > 0);
     assert.equal(await embeddedJson(page.picks[0] ?? ''), indented(parseDocument(RICH)));
   });

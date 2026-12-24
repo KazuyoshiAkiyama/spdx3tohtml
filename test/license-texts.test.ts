@@ -98,12 +98,12 @@ describe('the details of a license', () => {
     };
     click(root.querySelector('button[data-role="tab"][data-tab="licenses"]'));
     const choose = (name: string): void => click([...root.querySelectorAll('tbody tr')].find((row) => row.querySelector('td[data-column="name"]')?.textContent === name)?.querySelector('td[data-column="kind"]'));
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
     if (dialog) {
       dialog.showModal = () => dialog.setAttribute('open', '');
       dialog.close = () => dialog.removeAttribute('open');
     }
-    const save = async (button: string): Promise<string> => {
+    const exportFile = async (button: string): Promise<string> => {
       const blobs: Blob[] = [];
       const create = URL.createObjectURL;
       const proto: { click(this: HTMLAnchorElement): void } = Object.getPrototypeOf(document.createElement('a'));
@@ -124,7 +124,7 @@ describe('the details of a license', () => {
       assert.ok(target);
       target.dispatchEvent(Object.assign(new owner.Event('keydown', { bubbles: true, cancelable: true }), { key }));
     };
-    return { root, choose, save, press };
+    return { root, choose, exportFile, press };
   }
 
   for (const edit of [false, true]) {
@@ -162,10 +162,10 @@ describe('the details of a license', () => {
     assert.equal(root.querySelector('[data-role="listed-text"]'), null);
   });
   it('are not written by Export JSON-LD, and stay in the page of Export HTML', async () => {
-    const { choose, save } = open(true);
+    const { choose, exportFile } = open(true);
     choose('MIT');
-    assert.equal(await save('save-json'), `${JSON.stringify(JSON.parse(doc), null, 2)}\n`);
-    const html = await save('save-html');
+    assert.equal(await exportFile('export-json'), `${JSON.stringify(JSON.parse(doc), null, 2)}\n`);
+    const html = await exportFile('export-html');
     assert.match(html, /<script type="application\/json" id="license-texts">/);
     const data = await embeddedJson(html);
     assert.equal(data.includes('Permission is hereby granted'), false);

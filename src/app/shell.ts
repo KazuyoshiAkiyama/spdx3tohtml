@@ -15,8 +15,8 @@ export interface ShellPatch {
   boxSelect: boolean;
   bulkDisabled: boolean;
   canvas: CanvasKind;
-  unsaved: boolean;
-  saveNotice: string;
+  notExported: boolean;
+  exportNotice: string;
   layout: LayoutName;
 }
 
@@ -62,9 +62,9 @@ export interface ShellBus {
   menu(open: boolean): void;
   validation(): void;
   licenses(): void;
-  saveJson(): void;
-  saveHtml(): void;
-  saveAs(): void;
+  exportJson(): void;
+  exportHtml(): void;
+  exportAs(): void;
   openElement(): void;
   openRelationship(): void;
   bulk(): void;
@@ -78,5 +78,5 @@ export interface ShellBus {
   undo(): void;
   redo(): void;
   closeOffer(): void;
-  dismissSaveNotice(): void;
+  dismissExportNotice(): void;
 }

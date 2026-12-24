@@ -40,7 +40,7 @@ describe('a page that validates after it is shown', () => {
     assert.deepEqual(texts('model-issues'), [62, 189].map((at) => `software_Package urn:p${at}: name is missing (the model requires at least 1)`));
   });
 
-  async function save(page: ReturnType<typeof openPage>): Promise<string | undefined> {
+  async function exportFile(page: ReturnType<typeof openPage>): Promise<string | undefined> {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
     URL.createObjectURL = (blob: Blob): string => {
@@ -51,31 +51,31 @@ describe('a page that validates after it is shown', () => {
     const original = proto.click;
     proto.click = () => {};
     try {
-      page.click('header button[data-role="save-json"]');
+      page.click('header button[data-role="export-json"]');
     } finally {
       URL.createObjectURL = create;
       proto.click = original;
     }
-    const saved = await blobs[0]?.text();
+    const exported = await blobs[0]?.text();
     await Promise.resolve();
-    return saved;
+    return exported;
   }
 
   it('exports the same document before the validation ends, and says that the result was not known', async (t) => {
     const page = openPage(SOURCE, t);
-    assert.equal(await save(page), indented(page.doc));
-    assert.match(page.find('[data-role="save-notice-text"]').textContent ?? '', /exported before the validation finished/);
+    assert.equal(await exportFile(page), indented(page.doc));
+    assert.match(page.find('[data-role="export-notice-text"]').textContent ?? '', /exported before the validation finished/);
     page.run(page.soon);
     await Promise.resolve();
-    assert.equal(page.find('[data-role="save-notice"]').hidden, true);
+    assert.equal(page.find('[data-role="export-notice"]').hidden, true);
   });
 
   it('says nothing of the validation when it exports after the validation ends', async (t) => {
     const page = openPage(SOURCE, t);
     page.run(page.soon);
-    assert.equal(await save(page), indented(page.doc));
-    assert.doesNotMatch(page.find('[data-role="save-notice-text"]').textContent ?? '', /exported before the validation finished/);
-    assert.equal(page.find('[data-role="save-notice"]').hidden, true);
+    assert.equal(await exportFile(page), indented(page.doc));
+    assert.doesNotMatch(page.find('[data-role="export-notice-text"]').textContent ?? '', /exported before the validation finished/);
+    assert.equal(page.find('[data-role="export-notice"]').hidden, true);
   });
 });
 

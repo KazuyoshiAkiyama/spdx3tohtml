@@ -63,7 +63,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
       return { root, attached: () => attached };
     }
 
-    function saveJson(text: string): Promise<string> {
+    function exportJson(text: string): Promise<string> {
       const { root } = open(text, 'table');
       const blobs: Blob[] = [];
       const create = URL.createObjectURL;
@@ -72,7 +72,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
         return 'blob:test';
       };
       try {
-        const button = root.querySelector('header button[data-role="save-json"]');
+        const button = root.querySelector('header button[data-role="export-json"]');
         assert.ok(button);
         button.dispatchEvent(new globalThis.Event('click', { bubbles: true, cancelable: true }));
       } finally {
@@ -138,9 +138,9 @@ export function describeDocuments(samples: readonly Sample[]): void {
         it('is exported as JSON-LD with the same meaning, again after it is read again', async (t) => {
           if (!presentOrSkip(sample, t)) return;
           const read = sampleText(sample);
-          const first = await saveJson(await embedded(sample, index));
+          const first = await exportJson(await embedded(sample, index));
           assertSameMeaning(first, read);
-          assertSameMeaning(await saveJson(first), read);
+          assertSameMeaning(await exportJson(first), read);
         });
       });
     });

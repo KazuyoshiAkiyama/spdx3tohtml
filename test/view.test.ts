@@ -262,7 +262,7 @@ describe('mount', () => {
     assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, 'Human');
     assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, 'Graph');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, 'Relationships');
-    assert.equal(root.querySelector('button[data-role="save-json"]')?.getAttribute('title'), 'Export JSON-LD');
+    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'Export JSON-LD');
     assert.equal(document.documentElement.lang, 'en');
 
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
@@ -274,8 +274,8 @@ describe('mount', () => {
     assert.equal(root.querySelector('button[data-role="view-human"]')?.textContent, '見やすく');
     assert.equal(root.querySelector('button[data-role="view-graph"]')?.textContent, '厳密');
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係');
-    assert.equal(root.querySelector('button[data-role="save-json"]')?.getAttribute('title'), 'JSON-LD をエクスポート');
-    assert.equal(root.querySelector('button[data-role="save-json"]')?.getAttribute('aria-label'), 'JSON-LD をエクスポート');
+    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('title'), 'JSON-LD をエクスポート');
+    assert.equal(root.querySelector('button[data-role="export-json"]')?.getAttribute('aria-label'), 'JSON-LD をエクスポート');
     assert.equal(root.textContent?.includes('Zoom in'), false);
     assert.equal(document.documentElement.lang, 'ja');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
@@ -345,8 +345,8 @@ describe('mount', () => {
     view.dispatchEvent(domEvent(document, 'click'));
     assert.equal(shell?.getAttribute('data-mode'), 'view');
     assert.equal(graphOf(mounted.getDocument()).some((obj) => obj['name'] === 'fstab-renamed'), true);
-    const unsaved = root.querySelector('[data-role="unsaved"]') as HTMLElement;
-    assert.equal(unsaved.hidden, false);
+    const notExported = root.querySelector('[data-role="not-exported"]') as HTMLElement;
+    assert.equal(notExported.hidden, false);
   });
 
   it('refuses an identifier that another object carries', () => {
@@ -696,7 +696,7 @@ describe('navigation', () => {
     assert.ok(header);
     assert.equal(header.firstElementChild?.getAttribute('data-role'), 'menu');
     assert.equal(header.firstElementChild?.textContent, 'Menu');
-    for (const role of ['page-graph', 'page-table', 'search', 'mode-view', 'mode-edit', 'save-json', 'save-html']) {
+    for (const role of ['page-graph', 'page-table', 'search', 'mode-view', 'mode-edit', 'export-json', 'export-html']) {
       assert.ok(header.querySelector(`[data-role="${role}"]`), role);
     }
     const menu = root.querySelector('[data-role="menu-panel"]');
@@ -704,7 +704,7 @@ describe('navigation', () => {
     for (const role of ['type-filter', 'layout', 'lang', 'side-toggle', 'about', 'shortcuts']) {
       assert.ok(menu.querySelector(`[data-role="${role}"]`), role);
     }
-    assert.equal(menu.querySelector('[data-role^="save"], [data-role^="mode"], [data-role="search"]'), null);
+    assert.equal(menu.querySelector('[data-role^="export"], [data-role^="mode"], [data-role="search"]'), null);
   });
 
   it('navigates from the menu and closes the panel behind each entry', () => {
@@ -722,7 +722,7 @@ describe('navigation', () => {
     };
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-nav"] section')].map((group) => group.getAttribute('data-group')),
-      ['pages', 'sheets', 'actions', 'save', 'about'],
+      ['pages', 'sheets', 'actions', 'export', 'about'],
     );
     assert.deepEqual(
       [...panel.querySelectorAll('[data-role="menu-tab"]')].map((entry) => entry.getAttribute('data-sheet')),
@@ -750,7 +750,7 @@ describe('navigation', () => {
     }
     pick('[data-role="menu-open-element"]');
     assert.ok(root.querySelector('dialog[open]'));
-    for (const role of ['menu-search', 'menu-open-relationship', 'menu-save-json', 'menu-save-html']) {
+    for (const role of ['menu-search', 'menu-open-relationship', 'menu-export-json', 'menu-export-html']) {
       assert.ok(panel.querySelector(`[data-role="menu-nav"] [data-role="${role}"]`), role);
     }
     click('button[data-lang="ja"]');

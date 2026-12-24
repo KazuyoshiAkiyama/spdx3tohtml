@@ -59,10 +59,10 @@ export function pageTail(input: PageInput): string {
 `;
 }
 
-export async function savedPage(input: PageInput, saved: SpdxDocument): Promise<string[]> {
+export async function exportedPage(input: PageInput, exported: SpdxDocument): Promise<string[]> {
   const scripts: string[] = [];
   const writer = spdxWriter('main', gzipBase64Pack, (text) => scripts.push(text));
-  for (const element of graphOf(saved)) await writer.add(element);
-  await writer.end(saved.root);
+  for (const element of graphOf(exported)) await writer.add(element);
+  await writer.end(exported.root);
   return [pageHead(input), ...scripts, pageTail(input)];
 }

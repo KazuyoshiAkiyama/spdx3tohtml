@@ -117,9 +117,9 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     return found;
   };
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new view.Event(type, { bubbles: true, cancelable: true }));
-  const saved = find<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
-  saved.showModal = () => saved.setAttribute('open', '');
-  saved.close = () => saved.removeAttribute('open');
+  const exported = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
+  exported.showModal = () => exported.setAttribute('open', '');
+  exported.close = () => exported.removeAttribute('open');
   return {
     root,
     view,
@@ -241,11 +241,11 @@ describe('a page written with --view table', () => {
 
   it('writes an exported page that keeps its view', async () => {
     const page = open({ view: 'table', edit: false });
-    page.click('header button[data-role="save-as"]');
+    page.click('header button[data-role="export-as"]');
     await page.settle();
     assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="table"><p role="status">/);
     const editable = open({ view: 'table' });
-    editable.click('header button[data-role="save-as"]');
+    editable.click('header button[data-role="export-as"]');
     await editable.settle();
     assert.match(editable.picks[0] ?? '', /<div id="app" data-view="table"><p role="status">/);
   });
@@ -316,7 +316,7 @@ describe('a page written with --view graph', () => {
 
   it('writes an exported page that keeps its view', async () => {
     const page = open({ view: 'graph', edit: false });
-    page.click('header button[data-role="save-as"]');
+    page.click('header button[data-role="export-as"]');
     await page.settle();
     assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off" data-view="graph"><p role="status">/);
   });

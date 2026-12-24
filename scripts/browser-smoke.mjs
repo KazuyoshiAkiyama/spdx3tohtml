@@ -1512,7 +1512,7 @@ async function tablePage(page, name, shotPrefix) {
   console.log(name, 'start:', JSON.stringify(start));
   if (start.page !== 'table' || start.tab !== 'packages') fail(`the page opened on ${start.page}/${start.tab}, not on the Packages tab`);
   if (start.canvases !== 0) fail('the graph was drawn before its page was shown');
-  await toolbar(page, name, ['menu', 'page-table', 'page-graph', 'mode-view', 'mode-edit', 'undo', 'redo', 'save-json', 'save-html']);
+  await toolbar(page, name, ['menu', 'page-table', 'page-graph', 'mode-view', 'mode-edit', 'undo', 'redo', 'export-json', 'export-html']);
   await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
 
   const payload = JSON.stringify(await documentInFile());
@@ -2160,9 +2160,9 @@ async function keyboard(page, name, shotPrefix) {
     await page.screenshot({ path: `${shotPrefix}-${name}-keyboard-graph.png` });
   }
 
-  await goTo('[data-role="save-json"]', 'Shift+Tab');
-  const [saved] = await Promise.all([page.waitForEvent('download'), press('Enter')]);
-  steps.push(['saved', saved.suggestedFilename()]);
+  await goTo('[data-role="export-json"]', 'Shift+Tab');
+  const [exported] = await Promise.all([page.waitForEvent('download'), press('Enter')]);
+  steps.push(['exported', exported.suggestedFilename()]);
   if ((await focus()).lost) fail('the export loses the focus');
   const pointers = await page.evaluate(() => window.smoke.pointers);
   if (pointers !== 0) fail(`the run without a pointer had ${pointers} pointer events`);
@@ -2173,8 +2173,8 @@ async function keyboard(page, name, shotPrefix) {
 async function diff(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await audit(page, name, 'diff');
-  const saves = await page.locator('[data-role="save-as"], [data-role="save-json"], [data-role="save-html"], [data-role="modes"]').count();
-  if (saves > 0) fail(`the page of a diff has ${saves} controls that edit or export`);
+  const exportControls = await page.locator('[data-role="export-as"], [data-role="export-json"], [data-role="export-html"], [data-role="modes"]').count();
+  if (exportControls > 0) fail(`the page of a diff has ${exportControls} controls that edit or export`);
   const tabs = await page.locator('[data-role="tab"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.tab).filter((tab) => tab !== 'document'));
   for (const change of ['added', 'removed', 'changed']) {
     let found = null;
@@ -2385,7 +2385,7 @@ async function backForward(page, name, shotPrefix) {
     await expect('Forward after the delete', filesTab);
     await page.click('[data-role="undo"]');
     await settle(page);
-    if (await page.locator('[data-role="unsaved"]').isVisible()) fail('Undo of the delete left the document marked as not exported');
+    if (await page.locator('[data-role="not-exported"]').isVisible()) fail('Undo of the delete left the document marked as not exported');
   } finally {
     page.off('dialog', accept);
   }

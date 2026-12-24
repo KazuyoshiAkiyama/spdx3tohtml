@@ -158,10 +158,10 @@ describe('the page of a diff', () => {
 
   it('has no Edit mode and no control that exports, also when Edit is asked for', () => {
     const page = open({ mode: 'edit' });
-    const forbidden = ['modes', 'history', 'mode-edit', 'save-as', 'save-json', 'save-html', 'open-relationship', 'unsaved'].map((role) => `[data-role="${role}"]`).join();
+    const forbidden = ['modes', 'history', 'mode-edit', 'export-as', 'export-json', 'export-html', 'open-relationship', 'not-exported'].map((role) => `[data-role="${role}"]`).join();
     assert.deepEqual(page.all(forbidden), []);
     page.click('[data-role="menu"]');
-    assert.deepEqual(page.all('[data-role^="menu-save"]'), []);
+    assert.deepEqual(page.all('[data-role^="menu-export"]'), []);
     assert.equal(page.key('s').defaultPrevented, false);
   });
 
@@ -183,7 +183,7 @@ describe('a page without a second document', () => {
     assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [data-change], .patch-line, [data-role="inspector-changes"]'), []);
     page.click(page.row('alpha').querySelector('[data-column="version"]') as Element);
     assert.deepEqual(page.all('.patch-line, [data-role="inspector-changes"]'), []);
-    assert.equal(page.all('[data-role="save-json"]').length, 1);
+    assert.equal(page.all('[data-role="export-json"]').length, 1);
     assert.equal(page.all('[data-role="mode-edit"]').length, 1);
   });
 });

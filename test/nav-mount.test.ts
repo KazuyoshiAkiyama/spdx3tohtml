@@ -888,9 +888,9 @@ describe('Back and Forward with edits', () => {
       page.fire(name(), 'change');
     };
     const stored = (id: string): unknown => graphOf(page.mounted.getDocument()).find((obj) => obj['spdxId'] === id)?.['name'];
-    const unsaved = (): boolean => !page.find('[data-role="unsaved"]').hidden;
+    const notExported = (): boolean => !page.find('[data-role="not-exported"]').hidden;
     const disabled = (role: 'undo' | 'redo'): boolean => page.find<HTMLButtonElement>(`button[data-role="${role}"]`).disabled;
-    return { ...page, name, rename, stored, unsaved, disabled };
+    return { ...page, name, rename, stored, notExported, disabled };
   }
 
   // The tests have no focus. A browser keeps the focus in the field that is typed in, and sends the change of the field when the focus leaves it.
@@ -911,13 +911,13 @@ describe('Back and Forward with edits', () => {
     page.rename('renamed');
     page.tab('files');
     const document = page.mounted.getDocument();
-    assert.equal(page.unsaved(), true);
+    assert.equal(page.notExported(), true);
 
     page.past.back();
     assert.equal(page.screen().tab, 'packages');
     assert.equal(page.stored('urn:fw'), 'renamed');
     assert.equal(page.mounted.getDocument(), document);
-    assert.equal(page.unsaved(), true);
+    assert.equal(page.notExported(), true);
     assert.equal(page.disabled('undo'), false);
     assert.equal(page.screen().inspected, 'renamed');
 
@@ -928,7 +928,7 @@ describe('Back and Forward with edits', () => {
     page.past.back();
     page.click('button[data-role="undo"]');
     assert.equal(page.stored('urn:fw'), 'firmware');
-    assert.equal(page.unsaved(), false);
+    assert.equal(page.notExported(), false);
     assert.equal(page.disabled('undo'), true);
     page.click('button[data-role="redo"]');
     assert.equal(page.stored('urn:fw'), 'renamed');

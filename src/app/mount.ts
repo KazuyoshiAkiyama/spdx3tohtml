@@ -35,7 +35,7 @@ import { reportText, type Report } from './report.ts';
 import { renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { browserHost, saveCommands, type SaveHost } from './save-as.ts';
+import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
@@ -111,7 +111,7 @@ export interface MountOptions {
   diff?: DiffBase;
   confirm?: (message: string) => boolean;
   clipboard?: ClipboardApi | null;
-  host?: Partial<SaveHost>;
+  host?: Partial<ExportHost>;
   now?: () => Date;
   searchDelay?: number;
   schedule?: Schedule;
@@ -202,7 +202,7 @@ export function mount(options: MountOptions): Mounted {
   doc.documentElement.lang = state.lang;
   const edits = editCommands({ root: options.root, state, shellOf: () => shell, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render });
   const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
-  const saving = saveCommands({
+  const exporting = exportCommands({
     owner: doc,
     original: options.document,
     pageParts: options.parts,
@@ -214,7 +214,7 @@ export function mount(options: MountOptions): Mounted {
   });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const clips = clipCommands({ owner: doc, state, clip, board, allowEdit, edited, adopt, render });
-  const dialogs = screen.mode.kind === 'viewOnly' ? [saving.dialog, licenseDialog] : [...edits.dialogs, saving.dialog, licenseDialog, clips.dialog];
+  const dialogs = screen.mode.kind === 'viewOnly' ? [exporting.dialog, licenseDialog] : [...edits.dialogs, exporting.dialog, licenseDialog, clips.dialog];
 
   function send(event: ScreenEvent): void {
     const next = nextScreen(screen, event);
@@ -965,8 +965,8 @@ export function mount(options: MountOptions): Mounted {
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
       canvas: state.canvas,
-      unsaved: saving.unsaved(),
-      saveNotice: saving.notice(),
+      notExported: exporting.notExported(),
+      exportNotice: exporting.notice(),
       layout: state.layout,
     });
   }
@@ -1042,7 +1042,7 @@ export function mount(options: MountOptions): Mounted {
     state.renames = renames;
     state.entry = null;
     state.report = report;
-    saving.forget();
+    exporting.forget();
   }
 
   function focusField(key: string): void {
@@ -1311,7 +1311,7 @@ export function mount(options: MountOptions): Mounted {
           active.blur();
           giveBack(find());
         }
-        void saving.saveAs();
+        void exporting.exportAs();
         return;
       }
       if (held) return;
@@ -1338,7 +1338,7 @@ export function mount(options: MountOptions): Mounted {
       render();
     };
     const onBeforeUnload = (event: Event): void => {
-      if (!saving.unsaved()) return;
+      if (!exporting.notExported()) return;
       event.preventDefault();
       if ('returnValue' in event) event.returnValue = true;
     };
@@ -1433,10 +1433,10 @@ export function mount(options: MountOptions): Mounted {
       if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
-    saveJson: saving.saveJson,
-    saveHtml: saving.saveHtml,
-    saveAs() {
-      void saving.saveAs();
+    exportJson: exporting.exportJson,
+    exportHtml: exporting.exportHtml,
+    exportAs() {
+      void exporting.exportAs();
     },
     openElement: edits.openElement,
     openRelationship: edits.openRelationship,
@@ -1468,8 +1468,8 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'offerClosed' });
       render();
     },
-    dismissSaveNotice() {
-      saving.forget();
+    dismissExportNotice() {
+      exporting.forget();
       render();
     },
   };
@@ -1480,7 +1480,7 @@ export function mount(options: MountOptions): Mounted {
     initialScreen: screen,
     title: options.parts.title,
     icon: options.parts.icon ?? '',
-    saves: base === null,
+    exportable: base === null,
     bus,
     onReady: wire,
   });

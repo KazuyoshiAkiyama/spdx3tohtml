@@ -47,10 +47,10 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
     attachGraph: () => fakeGraph(),
     ...(layout === undefined ? {} : { layout }),
   });
-  const saved = root.querySelector<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
-  if (saved) {
-    saved.showModal = () => saved.setAttribute('open', '');
-    saved.close = () => saved.removeAttribute('open');
+  const exported = root.querySelector<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
+  if (exported) {
+    exported.showModal = () => exported.setAttribute('open', '');
+    exported.close = () => exported.removeAttribute('open');
   }
   root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
   return root;
@@ -142,10 +142,10 @@ describe('a table page with a layout', () => {
 });
 
 describe('Export as from a page with a column configuration', () => {
-  const saved = async (columns: string | undefined): Promise<string> => {
+  const exported = async (columns: string | undefined): Promise<string> => {
     const picks: string[] = [];
     const root = open(undefined, 'packages', columns, picks);
-    root.querySelector<HTMLElement>('header button[data-role="save-as"]')?.click();
+    root.querySelector<HTMLElement>('header button[data-role="export-as"]')?.click();
     await compressionsSettled();
     assert.equal(picks.length, 1);
     return picks[0] ?? '';
@@ -153,12 +153,12 @@ describe('Export as from a page with a column configuration', () => {
 
   it('writes the same configuration into the page', async () => {
     const columns = '{"version":1,"tables":{"packages":{"columns":{"name":{},"cpe":{"help":"</script>"}}}}}';
-    const page = await saved(columns);
+    const page = await exported(columns);
     const tag = /<script type="application\/json" id="column-config">([\s\S]*?)<\/script>/.exec(page)?.[1];
     assert.equal(JSON.stringify(JSON.parse(tag ?? 'null')), JSON.stringify(JSON.parse(columns)));
   });
 
   it('writes no configuration when the page had none', async () => {
-    assert.equal((await saved(undefined)).includes('column-config'), false);
+    assert.equal((await exported(undefined)).includes('column-config'), false);
   });
 });

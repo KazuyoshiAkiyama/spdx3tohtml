@@ -20,7 +20,7 @@ const props = defineProps<{
   initialScreen: Screen;
   title: string;
   icon: string;
-  saves: boolean;
+  exportable: boolean;
   bus: ShellBus;
   onReady: (handle: ShellHandle) => void;
 }>();
@@ -37,7 +37,7 @@ const showsTable = computed(() => views.value !== 'graph');
 // the queue of Vue would draw it after the caller has measured the page.
 const instance = getCurrentInstance();
 const draw = (): void => instance?.update();
-const saveNotice = ref('');
+const exportNotice = ref('');
 const menuOpen = computed(() => screen.value.menu === 'open');
 const counts = ref('');
 const backHidden = ref(true);
@@ -51,7 +51,7 @@ const bulkStatus = ref('');
 const boxSelect = ref(false);
 const bulkDisabled = ref(true);
 const canvas = ref<'human' | 'graph'>('human');
-const unsaved = ref(false);
+const notExported = ref(false);
 const layout = ref<'dagre' | 'concentric'>('dagre');
 
 const menuButton = shallowRef<HTMLButtonElement | null>(null);
@@ -93,11 +93,11 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
     ],
   },
   {
-    id: 'save',
-    copy: 'menuSave',
+    id: 'export',
+    copy: 'menuExport',
     entries: [
-      { role: 'menu-save-json', copy: 'saveJson', act: () => props.bus.saveJson() },
-      { role: 'menu-save-html', copy: 'saveHtml', act: () => props.bus.saveHtml() },
+      { role: 'menu-export-json', copy: 'exportJson', act: () => props.bus.exportJson() },
+      { role: 'menu-export-html', copy: 'exportHtml', act: () => props.bus.exportHtml() },
     ],
   },
   {
@@ -108,10 +108,10 @@ const menuGroups: readonly { id: string; copy: CopyKey; entries: readonly MenuEn
 ];
 
 const visibleGroups = computed(() => menuGroups
-  .filter((group) => props.saves || group.id !== 'save')
+  .filter((group) => props.exportable || group.id !== 'export')
   .map((group) => ({ ...group, entries: group.entries.filter((entry) => !(entry.edit && viewOnly.value) && (entry.views?.includes(views.value) ?? true)) }))
   .filter((group) => group.entries.length > 0));
-const saveAsHint = computed<CopyKey>(() => (viewOnly.value ? 'saveAsHintViewOnly' : 'saveAsHint'));
+const exportAsHint = computed<CopyKey>(() => (viewOnly.value ? 'exportAsHintViewOnly' : 'exportAsHint'));
 const shortcutsBody = computed(() => shortcutsText(lang.value, views.value, viewOnly.value));
 
 function setMenu(open: boolean): void {
@@ -228,8 +228,8 @@ function patch(next: ShellPatch): void {
   boxSelect.value = next.boxSelect;
   bulkDisabled.value = next.bulkDisabled;
   canvas.value = next.canvas;
-  unsaved.value = next.unsaved;
-  saveNotice.value = next.saveNotice;
+  notExported.value = next.notExported;
+  exportNotice.value = next.exportNotice;
   layout.value = next.layout;
   draw();
 }
@@ -297,12 +297,12 @@ onMounted(() => {
         <button type="button" class="tool" data-role="undo" :disabled="undoDisabled" @click="props.bus.undo()" :title="t('undo')" :aria-label="t('undo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.undo" /></svg><span class="tool-label sr-only" data-label>{{ t('undo') }}</span></button>
         <button type="button" class="tool" data-role="redo" :disabled="redoDisabled" @click="props.bus.redo()" :title="t('redo')" :aria-label="t('redo')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.redo" /></svg><span class="tool-label sr-only" data-label>{{ t('redo') }}</span></button>
       </div>
-      <template v-if="saves">
-      <button type="button" class="action tool" data-role="save-as" @click="props.bus.saveAs()" :title="t(saveAsHint)" :aria-label="t(saveAsHint)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.saveAs" /></svg><span class="tool-label sr-only" data-label>{{ t('saveAs') }}</span></button>
-      <button type="button" class="primary tool" data-role="save-json" @click="props.bus.saveJson()" :title="t('saveJson')" :aria-label="t('saveJson')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveJsonShort') }}</span></button>
-      <button type="button" class="action tool" data-role="save-html" @click="props.bus.saveHtml()" :title="t('saveHtml')" :aria-label="t('saveHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.save" /></svg><span class="tool-label" data-label>{{ t('saveHtmlShort') }}</span></button>
+      <template v-if="exportable">
+      <button type="button" class="action tool" data-role="export-as" @click="props.bus.exportAs()" :title="t(exportAsHint)" :aria-label="t(exportAsHint)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.exportAs" /></svg><span class="tool-label sr-only" data-label>{{ t('exportAs') }}</span></button>
+      <button type="button" class="primary tool" data-role="export-json" @click="props.bus.exportJson()" :title="t('exportJson')" :aria-label="t('exportJson')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.export" /></svg><span class="tool-label" data-label>{{ t('exportJsonShort') }}</span></button>
+      <button type="button" class="action tool" data-role="export-html" @click="props.bus.exportHtml()" :title="t('exportHtml')" :aria-label="t('exportHtml')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.export" /></svg><span class="tool-label" data-label>{{ t('exportHtmlShort') }}</span></button>
       </template>
-      <span v-if="!viewOnly" class="unsaved" data-role="unsaved" :hidden="!unsaved">{{ t('unsaved') }}</span>
+      <span v-if="!viewOnly" class="not-exported" data-role="not-exported" :hidden="!notExported">{{ t('notExported') }}</span>
       <button v-if="!viewOnly" type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
       <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="props.bus.foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>
@@ -405,9 +405,9 @@ onMounted(() => {
       <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>
       <button type="button" class="action" data-role="notice-close" @click="props.bus.closeOffer()">{{ t('close') }}</button>
     </div>
-    <div class="view-notice save-notice" data-role="save-notice" role="status" :hidden="saveNotice === ''">
-      <p data-role="save-notice-text">{{ saveNotice }}</p>
-      <button type="button" class="action" data-role="save-notice-close" @click="props.bus.dismissSaveNotice()">{{ t('close') }}</button>
+    <div class="view-notice export-notice" data-role="export-notice" role="status" :hidden="exportNotice === ''">
+      <p data-role="export-notice-text">{{ exportNotice }}</p>
+      <button type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
     </div>
     <Island ref="dialogIsland" class="dialog-host" />
   </div>

@@ -6,7 +6,7 @@ import { openDocument, readLegacy } from '../src/app/open.ts';
 import { mountLarge } from '../src/app/large.ts';
 import { panelView } from '../src/app/table-page.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
-import { savedPage, spdxWriter } from '../src/html/page.ts';
+import { exportedPage, spdxWriter } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rules.ts';
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
@@ -25,7 +25,7 @@ let html = '';
 
 before(async () => {
   Object.assign(globalThis, { Worker: InProcessBlobWorker });
-  html = (await savedPage(pageParts({ notices: '' }), RICH)).join('');
+  html = (await exportedPage(pageParts({ notices: '' }), RICH)).join('');
 });
 after(() => {
   Reflect.deleteProperty(globalThis, 'Worker');

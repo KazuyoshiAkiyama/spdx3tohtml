@@ -1,6 +1,6 @@
 const EDITED = /^(.*)\.edited(?:-(\d+))?$/;
 
-export function saveStem(stem: string, edited: boolean): string {
+export function editedStem(stem: string, edited: boolean): string {
   if (!edited) return stem;
   const found = EDITED.exec(stem);
   if (!found) return `${stem}.edited`;

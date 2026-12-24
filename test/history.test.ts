@@ -82,8 +82,8 @@ describe('undo and redo', () => {
       'mode-edit': ['Edit', '編集'],
       undo: ['Undo', '元に戻す'],
       redo: ['Redo', 'やり直す'],
-      'save-json': ['Export JSON-LD', 'JSON-LD をエクスポート'],
-      'save-html': ['Export HTML', 'HTML をエクスポート'],
+      'export-json': ['Export JSON-LD', 'JSON-LD をエクスポート'],
+      'export-html': ['Export HTML', 'HTML をエクスポート'],
       'view-human': ['Human', '見やすく'],
       'view-graph': ['Graph', '厳密'],
       'zoom-in': ['Zoom in', '拡大'],
@@ -98,8 +98,8 @@ describe('undo and redo', () => {
         assert.equal(button.getAttribute('title'), name[lang], role);
         assert.equal(button.getAttribute('aria-label'), name[lang], role);
       }
-      assert.equal(find('button[data-role="save-json"]').textContent, 'JSON-LD');
-      assert.equal(find('button[data-role="save-html"]').textContent, 'HTML');
+      assert.equal(find('button[data-role="export-json"]').textContent, 'JSON-LD');
+      assert.equal(find('button[data-role="export-html"]').textContent, 'HTML');
       assert.equal(find('button[data-role="undo"] [data-label]').className, 'tool-label sr-only');
     };
     check(0);
@@ -145,10 +145,10 @@ describe('undo and redo', () => {
     select(nodeOf('etc/fstab'));
     click('button[data-role="delete-object"]');
     assert.equal(names().includes('etc/fstab'), false);
-    assert.equal(find<HTMLElement>('[data-role="unsaved"]').hidden, false);
+    assert.equal(find<HTMLElement>('[data-role="not-exported"]').hidden, false);
     key('z', { ctrlKey: true });
     assert.equal(names().includes('etc/fstab'), true);
-    assert.equal(find<HTMLElement>('[data-role="unsaved"]').hidden, true);
+    assert.equal(find<HTMLElement>('[data-role="not-exported"]').hidden, true);
     assert.match(find('[data-role="side-label"]').textContent ?? '', /fstab/);
     key('z', { ctrlKey: true, shiftKey: true });
     assert.equal(names().includes('etc/fstab'), false);

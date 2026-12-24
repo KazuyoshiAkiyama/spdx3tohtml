@@ -12,7 +12,7 @@ import { indented } from '../fixture.ts';
 import { checkModelConformance, validateDocument } from './validation.ts';
 
 const STEPS = 20;
-export const SAVED_AT = new Date('2026-02-03T04:05:06Z');
+export const EXPORTED_AT = new Date('2026-02-03T04:05:06Z');
 
 const INDIVIDUALS = new Set(['NoAssertionElement', 'NoneElement', 'SpdxOrganization', 'expandedlicensing_NoAssertionLicense', 'expandedlicensing_NoneLicense']);
 const SPECIFICATION_TERM = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\//;
@@ -20,7 +20,7 @@ const STAMPED = /spdx3tohtml(?:CreationInfo|-agent|-tool)/;
 const EDITED = /\.edited(?:-\d+)?$/;
 const LISTS = ['element', 'rootElement', 'from', 'to'];
 const GROWING = ['import', 'profileConformance'];
-const RENAMED_ON_SAVE = ['SpdxDocument', 'software_Sbom'];
+const RENAMED_ON_EXPORT = ['SpdxDocument', 'software_Sbom'];
 const REFERENCES = new Set(REFERENCE_KEYS);
 
 function walk(value: Json, visit: (key: string, item: Json) => void): void {
@@ -67,7 +67,7 @@ interface Check {
   intended: SpdxDocument;
   after: SpdxDocument;
   touched: ReadonlySet<string>;
-  by: 'edit' | 'delete' | 'save';
+  by: 'edit' | 'delete' | 'export';
 }
 
 const same = (id: string): string => id;
@@ -84,15 +84,15 @@ export function problems({ base, intended, after, touched, by }: Check): string[
   const allowed = unresolved(base);
   for (const ref of unresolved(after)) if (!allowed.has(ref)) out.push(`unresolved reference: ${ref}`);
 
-  const renamable = new Set(graphOf(intended).flatMap((obj) => (RENAMED_ON_SAVE.some((cls) => isKindOf(primaryType(obj), cls)) ? [elementId(obj) ?? ''] : [])));
-  const norm = by !== 'save' ? same : (id: string): string => {
+  const renamable = new Set(graphOf(intended).flatMap((obj) => (RENAMED_ON_EXPORT.some((cls) => isKindOf(primaryType(obj), cls)) ? [elementId(obj) ?? ''] : [])));
+  const norm = by !== 'export' ? same : (id: string): string => {
     const stem = id.replace(EDITED, '');
     return stem !== id && renamable.has(stem) ? stem : id;
   };
   const was = byIdentifier(intended, same);
   const now = byIdentifier(after, norm);
 
-  for (const id of now.keys()) if (!was.has(id) && !(by === 'save' ? STAMPED.test(id) : touched.has(id))) out.push(`appeared: ${id}`);
+  for (const id of now.keys()) if (!was.has(id) && !(by === 'export' ? STAMPED.test(id) : touched.has(id))) out.push(`appeared: ${id}`);
 
   const vanished = [...was.keys()].filter((id) => !now.has(id));
   const lostWithTheDeleted = by === 'delete' ? [...touched].filter((id) => !was.has(id)) : [];
@@ -121,7 +121,7 @@ export function problems({ base, intended, after, touched, by }: Check): string[
       const current = next[at];
       if (!current) return;
       const isDocument = isKindOf(primaryType(old), 'SpdxDocument');
-      const restamped = by === 'save' && (isDocument || !inBase.has(id));
+      const restamped = by === 'export' && (isDocument || !inBase.has(id));
       const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(restamped ? ['creationInfo'] : [])];
       const rest = (obj: JsonObject): JsonObject => Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key)));
       if (canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
@@ -176,9 +176,9 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
     found.push(...problems({ base, intended: intendedOf(doc, edit.applied), after: document, touched: new Set(touched), by: edit.name === 'delete' ? 'delete' : 'edit' }));
     doc = document;
   }
-  const stamp = stampEdited(base, doc, { now: SAVED_AT, version: '1.0.0', renames: new Map() });
+  const stamp = stampEdited(base, doc, { now: EXPORTED_AT, version: '1.0.0', renames: new Map() });
   const text = indented(stamp?.document ?? doc);
-  if (found.length === 0) found.push(...problems({ base, intended: doc, after: parseDocument(text), touched: new Set(), by: 'save' }).map((line) => `after save: ${line}`));
+  if (found.length === 0) found.push(...problems({ base, intended: doc, after: parseDocument(text), touched: new Set(), by: 'export' }).map((line) => `after export: ${line}`));
   return { log, names, text, found };
 }
 

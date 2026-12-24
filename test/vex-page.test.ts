@@ -61,10 +61,10 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
   };
   const tabs = (): string[] => [...root.querySelectorAll('button[data-role="tab"]')].map((button) => button.getAttribute('data-tab') ?? '');
   const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
-  const saved = find<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
-  saved.showModal = () => saved.setAttribute('open', '');
-  saved.close = () => saved.removeAttribute('open');
-  const saves = async (...buttons: string[]): Promise<string[]> => {
+  const exported = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
+  exported.showModal = () => exported.setAttribute('open', '');
+  exported.close = () => exported.removeAttribute('open');
+  const exportFiles = async (...buttons: string[]): Promise<string[]> => {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
     URL.createObjectURL = (blob: Blob): string => {
@@ -83,7 +83,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     }
     return Promise.all(blobs.map((blob) => blob.text()));
   };
-  return { root, mounted, find, fire, tab, rows, rowWhere, cell, tabs, inspected, saves, focused: () => focused, shell: () => find('.shell').getAttribute('data-page') };
+  return { root, mounted, find, fire, tab, rows, rowWhere, cell, tabs, inspected, exportFiles, focused: () => focused, shell: () => find('.shell').getAttribute('data-page') };
 }
 
 describe('the Vulnerabilities tab of a page', () => {
@@ -383,21 +383,21 @@ describe('exporting a page that has statements', () => {
 
   it('writes the document with no OpenVEX data and no new identity, and leaves the page unedited', async () => {
     const page = open();
-    const [json] = await page.saves('save-json');
+    const [json] = await page.exportFiles('export-json');
     assert.equal(json, plain);
     assert.equal(json?.includes('CVE-2026-2001'), false);
-    assert.equal(page.find('[data-role="unsaved"]').hidden, true);
+    assert.equal(page.find('[data-role="not-exported"]').hidden, true);
     assert.equal(JSON.stringify(page.mounted.getDocument()).includes('.edited'), false);
   });
 
   it('keeps the statements in the HTML that it writes', async () => {
-    const [html] = await open().saves('save-html');
+    const [html] = await open().exportFiles('export-html');
     const found = /<script type="application\/json" id="vex-statements">([\s\S]*?)<\/script>/.exec(html ?? '');
     assert.deepEqual(JSON.parse(found?.[1] ?? 'null'), JSON.parse(JSON.stringify(VEX)));
   });
 
   it('writes no element for the statements when the page has none', async () => {
-    const [html] = await open({ statements: false }).saves('save-html');
+    const [html] = await open({ statements: false }).exportFiles('export-html');
     assert.equal(html?.includes('vex-statements'), false);
   });
 });
