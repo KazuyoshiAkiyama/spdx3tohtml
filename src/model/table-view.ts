@@ -128,6 +128,7 @@ interface Stages {
 
 const stagesOf = new WeakMap<readonly Row[], Stages>();
 
+// `all` must be the rows of `doc`: the stages are kept by `all` alone.
 export function viewRows(doc: SpdxDocument, all: readonly Row[], view: TableView): { searched: readonly Row[]; rows: readonly Row[] } {
   const was = stagesOf.get(all);
   const typed = stage(was?.typed, all, view.type, (rows, type) => shownRows(doc, rows, { query: '', type }, null));

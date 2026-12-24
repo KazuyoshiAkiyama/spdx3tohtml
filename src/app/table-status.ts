@@ -44,7 +44,14 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
     if ('isComposing' in event && event.isComposing === true) return;
     handlers.search(search.value);
   });
-  search.addEventListener('compositionend', () => handlers.search(search.value));
+  let composing = false;
+  search.addEventListener('compositionstart', () => {
+    composing = true;
+  });
+  search.addEventListener('compositionend', () => {
+    composing = false;
+    handlers.search(search.value);
+  });
   search.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) handlers.searchNow(search.value);
     if (event.key !== 'Escape' || search.value === '') return;
@@ -61,7 +68,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
     search.placeholder = text(next.lang, 'tableSearch');
     search.setAttribute('aria-label', text(next.lang, 'tableSearch'));
     search.title = text(next.lang, 'tableSearchHint');
-    if (search.value !== next.search) search.value = next.search;
+    if (!composing && search.value !== next.search) search.value = next.search;
     if (next.scope !== null) statusLead.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
     const paged = next.tab !== 'document' && pageCount(next.rows) > 1;
     if (!paged) pager.element.remove();
