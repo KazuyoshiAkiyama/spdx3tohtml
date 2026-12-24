@@ -93,7 +93,6 @@ interface CommandPort {
   vex: readonly VexStatement[];
   depth: { fade(): number | null; forget(): void };
   send(event: ScreenEvent): void;
-  setCard(card: Card): void;
   render(): void;
   paint(): void;
   onGraph(task: () => void): void;
@@ -102,7 +101,11 @@ interface CommandPort {
   applyTyped(): void;
 }
 
-export function pageCommands({ state, session, history, base, propertyKeysOf, vex, depth, send, setCard, render, paint, onGraph, focusField, showQuery, applyTyped }: CommandPort) {
+export function pageCommands({ state, session, history, base, propertyKeysOf, vex, depth, send, render, paint, onGraph, focusField, showQuery, applyTyped }: CommandPort) {
+  function setCard(card: Card): void {
+    send({ type: 'card', card });
+  }
+
   function cardOfSelection(): Card {
     if (state.externalId !== null) return 'outside';
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];

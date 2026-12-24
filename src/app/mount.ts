@@ -135,7 +135,6 @@ export function mount(options: MountOptions): Mounted {
     vex,
     depth: { fade: () => depth.fade(), forget: () => depth.forget() },
     send,
-    setCard,
     render,
     paint,
     onGraph,
