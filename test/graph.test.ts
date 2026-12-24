@@ -63,6 +63,34 @@ describe('graph layout', () => {
     assert.ok(at(tall, 'c').y < at(tall, 'r').y);
   });
 
+  it('stacks the detail neighbors of one band in the order of the document, around the center', () => {
+    const elements: GraphElements = {
+      nodes: [node('r2', 2, { side: 'out' }), node('c', 0, { side: 'center' }), node('r1', 1, { side: 'out' })],
+      edges: [edge('e1', 'c', 'r1'), edge('e2', 'c', 'r2')],
+    };
+    const wide = layoutPositions(elements, 'detail', 'LR');
+    assert.ok(at(wide, 'r1').y < at(wide, 'r2').y);
+    assert.equal(at(wide, 'c').y, (at(wide, 'r1').y + at(wide, 'r2').y) / 2);
+    const tall = layoutPositions(elements, 'detail', 'TB');
+    assert.ok(at(tall, 'r1').x < at(tall, 'r2').x);
+    assert.equal(at(tall, 'c').x, (at(tall, 'r1').x + at(tall, 'r2').x) / 2);
+  });
+
+  it('lifts every SpdxDocument before the roots that the layout placed ahead of it, the first document first and each one gap apart', () => {
+    const elements: GraphElements = {
+      nodes: [node('a', 0), node('b', 1), node('d1', 2, { order: 0 }), node('d2', 3, { order: 0 }), node('x', 4), node('y', 5)],
+      edges: [edge('e1', 'a', 'x'), edge('e2', 'd1', 'y'), edge('e3', 'a', 'y'), edge('e4', 'b', 'x'), edge('e5', 'd2', 'y')],
+    };
+    const wide = layoutPositions(elements, 'dagre', 'LR');
+    assert.deepEqual(['a', 'b', 'd1', 'd2'].map((id) => at(wide, id).x), [0, 0, 0, 0]);
+    assert.deepEqual(['a', 'b', 'd1', 'd2'].sort((left, right) => at(wide, left).y - at(wide, right).y), ['d1', 'd2', 'b', 'a']);
+    assert.equal(at(wide, 'b').y - at(wide, 'd2').y, at(wide, 'd2').y - at(wide, 'd1').y);
+    const tall = layoutPositions(elements, 'dagre', 'TB');
+    assert.deepEqual(['a', 'b', 'd1', 'd2'].map((id) => at(tall, id).y), [0, 0, 0, 0]);
+    assert.deepEqual(['a', 'b', 'd1', 'd2'].sort((left, right) => at(tall, left).x - at(tall, right).x), ['d1', 'd2', 'b', 'a']);
+    assert.equal(at(tall, 'b').x - at(tall, 'd2').x, at(tall, 'd2').x - at(tall, 'd1').x);
+  });
+
   it('places the SpdxDocument above the other roots and to the left of its CreationInfo', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
     const graph = graphOf(doc);
