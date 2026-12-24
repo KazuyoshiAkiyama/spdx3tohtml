@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { shownRows, tabRows } from '../src/model/tables.ts';
+import { shownRows, viewRows } from '../src/model/table-view.ts';
+import { tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -671,4 +672,23 @@ describe('a query typed one key at a time', () => {
       assert.deepEqual(QUERIES.map((query) => type(keyed, selector, query)), direct);
     });
   }
+});
+
+describe('the shown rows of a tab', () => {
+  it('keeps them apart for each array of rows, and holds them only through that array', async () => {
+    const doc = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [
+      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+      { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
+    ] }));
+    const view = { query: 'a', type: '', sort: null, within: '', filters: {} };
+    const packages = tabRows(doc, 'packages', null);
+    const files = tabRows(doc, 'files', null);
+    const first = viewRows(doc, packages, view).rows;
+    const other = viewRows(doc, files, view).rows;
+    assert.equal(first.length + other.length, 2);
+    assert.equal(viewRows(doc, packages, view).rows, first);
+    assert.equal(viewRows(doc, files, view).rows, other);
+    const exported = Object.entries(await import('../src/model/table-view.ts'));
+    assert.deepEqual(exported.filter(([, value]) => typeof value !== 'function').map(([name]) => name), []);
+  });
 });

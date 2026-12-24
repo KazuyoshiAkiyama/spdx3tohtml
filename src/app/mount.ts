@@ -13,7 +13,8 @@ import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { activeColumns, columnFacets, documentPanel, layoutPropertyKeys, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, documentPanel, layoutPropertyKeys, scopeIndex, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { columnFacets, filterRows, searchRows, shownRows, viewRows } from '../model/table-view.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
@@ -51,21 +52,6 @@ const LAYOUTS = [
 ] as const;
 
 const NO_FILTERS: ColumnFilters = {};
-
-const narrows = (before: string, after: string): boolean => after.trim().toLowerCase().includes(before.trim().toLowerCase());
-
-interface Stage<P> {
-  from: readonly Row[];
-  by: P;
-  rows: readonly Row[];
-}
-
-// A stage runs again only when its rows or its setting changed, and on the rows it kept last when the new setting narrows the old one.
-function stage<P>(was: Stage<P> | undefined, from: readonly Row[], by: P, run: (rows: readonly Row[], by: P) => readonly Row[], narrowing: (before: P, after: P) => boolean = () => false): Stage<P> {
-  if (was?.from !== from) return { from, by, rows: run(from, by) };
-  if (was.by === by) return was;
-  return { from, by, rows: run(narrowing(was.by, by) ? was.rows : from, by) };
-}
 
 type LayoutValue = (typeof LAYOUTS)[number]['value'];
 
@@ -191,7 +177,6 @@ export function mount(options: MountOptions): Mounted {
   let pendingView: GraphView | null = null;
   let jumpReturn: JumpReturn | null = null;
   let tablePage: TablePage | null = null;
-  const shownCaches = new Map<GridTab, { typed: Stage<string>; found: Stage<string>; sorted: Stage<TableSort | null>; searched: Stage<string>; shown: Stage<ColumnFilters> }>();
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
@@ -741,23 +726,16 @@ export function mount(options: MountOptions): Mounted {
     const sort = state.sorts[screen.tab] ?? null;
     const filters = state.filters[screen.tab] ?? NO_FILTERS;
     const within = state.tableSearch[screen.tab] ?? '';
-    const was = shownCaches.get(screen.tab);
-    // The header query narrows the rows before the sort, so that the sort always gets the rows in the order of the tab.
-    const typed = stage(was?.typed, all, state.type, (rows, type) => shownRows(state.doc, rows, { query: '', type }, null));
-    const found = stage(was?.found, typed.rows, state.query, (rows, query) => shownRows(state.doc, rows, { query, type: '' }, null), narrows);
-    const sorted = stage(was?.sorted, found.rows, sort, (rows, by) => shownRows(state.doc, rows, { query: '', type: '' }, by));
-    const searched = stage(was?.searched, sorted.rows, within, searchRows, narrows);
-    const shown = stage(was?.shown, searched.rows, filters, filterRows);
-    shownCaches.set(screen.tab, { typed, found, sorted, searched, shown });
+    const { searched, rows } = viewRows(state.doc, all, { query: state.query, type: state.type, sort, within, filters });
     return {
       ...shared,
-      rows: shown.rows,
+      rows,
       total: all.length,
       diff: base ? { oldName: base.name, counts: changeCounts(all) } : null,
       sort,
       filters,
       search: pendingTableSearch?.tab === screen.tab ? pendingTableSearch.query : within,
-      facets: (column) => columnFacets(filterRows(searched.rows, filters, column), column),
+      facets: (column) => columnFacets(filterRows(searched, filters, column), column),
       panel: [],
     };
   }

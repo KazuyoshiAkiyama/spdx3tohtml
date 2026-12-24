@@ -8,7 +8,6 @@ import { isNode, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
-import { objectMatches, type Filter } from './query.ts';
 import { otherOrder } from './tab-rules.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
@@ -753,46 +752,6 @@ export interface TableSort {
   direction: 'asc' | 'desc';
 }
 
-const CELL_ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-
-const UNTESTED = 0;
-const MATCHES = 1;
-const MISSES = 2;
-
-export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filter, sort: TableSort | null): readonly Row[] {
-  const graph = documentIndex(doc).graph;
-  const needle = filter.query.trim().toLowerCase();
-  let kept = rows;
-  if (needle !== '' || filter.type !== '') {
-    const typed = { query: '', type: filter.type };
-    const query = { query: needle, type: '' };
-    const tested = new Uint8Array(graph.length);
-    const matches = (row: Row, obj: JsonObject): boolean => {
-      if (row.index === null) return objectMatches(obj, query);
-      if (tested[row.index] === UNTESTED) tested[row.index] = objectMatches(obj, query) ? MATCHES : MISSES;
-      return tested[row.index] === MATCHES;
-    };
-    kept = rows.filter((row) => {
-      const obj = row.index === null ? row.removedElement : graph[row.index];
-      if (obj ? !objectMatches(obj, typed) : filter.type !== '') return false;
-      if (needle === '' || (obj && matches(row, obj))) return true;
-      return Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle));
-    });
-  }
-  if (sort === null) return kept;
-  const flip = sort.direction === 'asc' ? 1 : -1;
-  const keyed = kept.map((row, at) => ({ row, at, cell: row.cells[sort.column], text: cellText(row.cells[sort.column]) }));
-  return keyed.sort((left, right) => {
-    const a = left.cell;
-    const b = right.cell;
-    let compared: number;
-    if (a?.kind === 'number' && b?.kind === 'number') compared = (a.value - b.value) * flip;
-    else if (left.text === '' || right.text === '') compared = left.text === right.text ? 0 : left.text === '' ? 1 : -1;
-    else compared = CELL_ORDER.compare(left.text, right.text) * flip;
-    return compared || left.at - right.at;
-  }).map(({ row }) => row);
-}
-
 export interface ColumnFilter {
   contains: string;
   values: readonly string[] | null;
@@ -812,22 +771,6 @@ export function offersValues(column: Column): boolean {
   return column.kind !== 'overflow' && !TEXT_ONLY.has(column.id);
 }
 
-function filterValues(cell: Cell | undefined): readonly string[] {
-  if (cell?.kind === 'chips') {
-    const labels = cell.unowned ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
-    return labels.length > 0 ? labels : [''];
-  }
-  if (cell?.kind === 'statuses') return cell.statuses.length > 0 ? cell.statuses.map(({ status }) => status) : [''];
-  if (cell?.kind === 'change') return [cell.change];
-  if (cell?.kind === 'findings') return cell.findings.length > 0 ? [...new Set(cell.findings.map(({ label }) => label))] : [''];
-  return [cellText(cell)];
-}
-
-function identifierValues(cell: Cell | undefined): readonly string[] {
-  if (cell?.kind === 'chips') return cell.chips.filter(showsIdentifier).map((chip) => chip.label);
-  return (cell?.kind === 'text' || cell?.kind === 'jump') && cell.identifier ? [cell.text] : [];
-}
-
 export function filterActive(filter: ColumnFilter | undefined): filter is ColumnFilter {
   return filter !== undefined && (filter.contains.trim() !== '' || filter.values !== null);
 }
@@ -841,40 +784,6 @@ export function withFilter(filters: ColumnFilters, column: ColumnId, filter: Col
   if (filter !== null && filterActive(filter)) next[column] = { contains: filter.contains.trim(), values: filter.values === null ? null : [...filter.values] };
   else delete next[column];
   return next;
-}
-
-export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?: ColumnId): readonly Row[] {
-  const tests = activeColumns(filters).filter((column) => column !== except).map((column) => {
-    const filter = filters[column];
-    const needle = filter?.contains.trim().toLowerCase() ?? '';
-    const allowed = filter?.values ? new Set(filter.values) : null;
-    return (row: Row): boolean => {
-      const cell = row.cells[column];
-      if (needle !== '' && !cellText(cell).toLowerCase().includes(needle)) return false;
-      return allowed === null || filterValues(cell).some((value) => allowed.has(value));
-    };
-  });
-  if (tests.length === 0) return rows;
-  return rows.filter((row) => tests.every((test) => test(row)));
-}
-
-export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === '') return rows;
-  return rows.filter((row) => Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle)));
-}
-
-export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {
-  const tally = new Map<string, number>();
-  const identifiers = new Set<string>();
-  for (const row of rows) {
-    const cell = row.cells[column];
-    for (const value of filterValues(cell)) tally.set(value, (tally.get(value) ?? 0) + 1);
-    for (const value of identifierValues(cell)) identifiers.add(value);
-  }
-  return [...tally]
-    .map(([value, count]): Facet => (identifiers.has(value) ? { value, count, identifier: true } : { value, count }))
-    .sort((left, right) => (left.value === '' ? 1 : 0) - (right.value === '' ? 1 : 0) || CELL_ORDER.compare(left.value, right.value));
 }
 
 export type PanelSectionId = 'document' | 'creation' | 'profiles' | 'root';
