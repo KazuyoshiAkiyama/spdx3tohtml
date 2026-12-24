@@ -95,7 +95,7 @@ export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
       const copy = bareObject();
       for (const key of Object.keys(method)) {
         const held = method[key];
-        if (held !== undefined) copy[key] = key === 'hashValue' ? value : held;
+        if (held !== undefined) copy[key] = held;
       }
       copy['hashValue'] = value;
       return copy;
