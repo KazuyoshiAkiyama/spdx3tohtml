@@ -5,7 +5,7 @@ import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import { detailElements } from '../model/detail-graph.ts';
-import { draws, type CanvasKind, type GraphElements } from '../model/presentation.ts';
+import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { documentElements, drawnElements, scopeDepth, scopedElements } from '../model/scene.ts';
@@ -516,16 +516,13 @@ export function mount(options: MountOptions): Mounted {
     goPage('graph');
   }
 
-  function drawnWithoutScope(canvas: CanvasKind, index: number): boolean {
-    return draws(documentElements(state.doc, canvas), index);
-  }
 
   function centerInGraph(index: number): void {
     const obj = graphOf(state.doc)[index];
     if (!obj) return;
-    if (!draws(wholeElements(state.canvas), index) && !drawnWithoutScope(state.canvas, index)) {
+    if (!draws(wholeElements(state.canvas), index) && !draws(documentElements(state.doc, state.canvas), index)) {
       const other = state.canvas === 'human' ? 'graph' : 'human';
-      state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.canvas, other: drawnWithoutScope(other, index) ? other : null };
+      state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.canvas, other: draws(graphElements(state.doc, { query: '', type: '' }, { canvas: other }), index) ? other : null };
       paint();
       return;
     }

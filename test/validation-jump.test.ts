@@ -4,6 +4,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { SCENE_BUDGET } from '../src/model/depth.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
+import { documentElements } from '../src/model/scene.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
@@ -210,6 +211,14 @@ describe('jump from a validation issue to its node', () => {
       assert.equal(page.page(), 'graph');
     });
   }
+
+  it('keeps the graph of the shown view when it asks whether the other view draws an element', () => {
+    const page = open(INCOMPLETE, { page: 'graph' });
+    const shown = documentElements(page.doc, 'human');
+    page.issue("/@graph/20 must have required property 'to'");
+    assert.match(page.status(), /does not draw this Relationship/);
+    assert.equal(documentElements(page.doc, 'human'), shown);
+  });
 
   it('brings back an element that a search or a drill hides', () => {
     const page = open(INCOMPLETE, { page: 'graph' });
