@@ -319,6 +319,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   handle.setAttribute('aria-hidden', 'true');
   let corner: { key: string; field: string } | null = null;
   let drag: { anchor: TabulatorCell; pointer: number; over: Element | null } | null = null;
+  const tableHolder = (): HTMLElement | null => host.querySelector<HTMLElement>('.tabulator-tableholder');
   const rowOf = (row: TabulatorRow): R | undefined => {
     const key = row.getData().key;
     return typeof key === 'string' ? byKey.get(key) : undefined;
@@ -511,7 +512,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   }
 
   function nameActiveCell(): void {
-    const holder = host.querySelector('.tabulator-tableholder');
+    const holder = tableHolder();
     const element = activeCell()?.cell.getElement();
     if (!holder || !element) return;
     host.querySelector(`#${ACTIVE_CELL}`)?.removeAttribute('id');
@@ -521,7 +522,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
 
   // New data replaces every row, so the focus and the active cell are put back by their keys.
   function keepPlace(): () => void {
-    const holder = host.querySelector<HTMLElement>('.tabulator-tableholder');
+    const holder = tableHolder();
     const active = owner.activeElement;
     if (!holder || !active || !holder.contains(active)) return () => {};
     const key = active.closest<HTMLElement>('.tabulator-row')?.dataset['key'];
@@ -616,7 +617,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (!target.matches(':focus-visible')) return;
     const head = target.closest<HTMLElement>('.tabulator-col');
     const field = head?.getAttribute('tabulator-field');
-    const holder = host.querySelector('.tabulator-tableholder');
+    const holder = tableHolder();
     const strip = host.querySelector('.tabulator-header-contents');
     if (!field || !holder || !strip) return;
     void Promise.resolve(head?.classList.contains('tabulator-frozen') ? undefined : table.scrollToColumn(field, 'middle', false))
@@ -627,7 +628,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   });
 
   function adoptRoles(): void {
-    const holder = host.querySelector<HTMLElement>('.tabulator-tableholder');
+    const holder = tableHolder();
     const header = host.querySelector<HTMLElement>('.tabulator-header');
     if (!holder || !header) return;
     // The element that takes the focus is the grid. Tabulator names the box around it.
@@ -661,7 +662,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       const cell = row && column !== undefined ? row.getCell(`${FIELD_PREFIX}${column}`) : false;
       if (cell) {
         table.getRanges()[0]?.setBounds(cell, cell);
-        host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
+        tableHolder()?.focus({ preventScroll: true });
       } else if (row) walkTo(cause, row.getElement());
     }).catch(() => undefined);
   }
@@ -686,7 +687,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     loading = true;
     void Promise.resolve(table.setData(model.rows.map((row) => ({ key: row.key })))).then(() => {
       loading = false;
-      const holder = host.querySelector('.tabulator-tableholder');
+      const holder = tableHolder();
       if (restore !== null && holder) holder.scrollLeft = restore;
       restore = null;
       // Tabulator takes the sort off every heading when it loads rows.
@@ -741,7 +742,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     const anchor = activeCell()?.cell;
     if (!anchor || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault();
-    host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus({ preventScroll: true });
+    tableHolder()?.focus({ preventScroll: true });
     drag = { anchor, pointer: event.pointerId, over: handle.parentElement };
   });
   host.addEventListener('pointermove', (event) => {
@@ -800,7 +801,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       range.setBounds(first, last);
       // Tabulator fires rangeChanged inside setBounds, and that clears wholeColumn, so it is set after.
       wholeColumn = true;
-      host.querySelector<HTMLElement>('.tabulator-tableholder')?.focus();
+      tableHolder()?.focus();
     },
     rangeLinesAround(key, column) {
       const [range] = table.getRanges();
