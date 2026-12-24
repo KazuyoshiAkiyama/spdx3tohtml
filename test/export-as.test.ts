@@ -205,6 +205,21 @@ describe('exporting an edited document', () => {
     assert.ok((await embedded(picks.at(-1)?.written))['@graph'].some((obj) => obj['spdxId'] === 'urn:doc.edited'));
   });
 
+  it('hides the notice while Undo shows the document from before the export, and shows it again on Redo', async () => {
+    const { click, edit, settle, dialog, find } = open('/work/report.html', 'file:', (name) => name);
+    edit('2.0');
+    click('header button[data-role="export-as"]');
+    await settle();
+    dialog.close();
+    assert.equal(find('[data-role="export-notice"]').hidden, false);
+    click('button[data-role="undo"]');
+    assert.equal(find('[data-role="not-exported"]').hidden, false);
+    assert.equal(find('[data-role="export-notice"]').hidden, true);
+    click('button[data-role="redo"]');
+    assert.equal(find('[data-role="not-exported"]').hidden, true);
+    assert.equal(find('[data-role="export-notice"]').hidden, false);
+  });
+
   it('restates an edited document in Export JSON-LD and Export HTML too, and leaves an unedited one as it was read', async () => {
     const page = open('/work/report.html', 'file:');
     const blobs: Blob[] = [];
@@ -770,6 +785,22 @@ describe('exporting from a page in a frame', () => {
       click('header button[data-role="export-json"]');
       await settle();
       assert.equal(notice(find), 'sbom.json のダウンロードをブラウザに依頼しました。このページは別のページの中で動いており、そのページはダウンロードを知らせずに止められるため、未エクスポートの表示は消しません。ファイルが届いたか確かめてください。');
+    } finally {
+      seen.restore();
+    }
+  });
+
+  it('hides the notice with the mark when Undo brings back the document that was exported', async () => {
+    const { click, edit, find, settle } = framed();
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      click('header button[data-role="export-json"]');
+      await settle();
+      assert.notEqual(notice(find), null);
+      click('button[data-role="undo"]');
+      assert.equal(find('[data-role="not-exported"]').hidden, true);
+      assert.equal(notice(find), null);
     } finally {
       seen.restore();
     }

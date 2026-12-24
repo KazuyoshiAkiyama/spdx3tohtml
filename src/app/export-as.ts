@@ -145,6 +145,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   let stamped: Omit<Stamp, 'document'> | null = null;
   let exportedUnvalidated = false;
   let unconfirmed: string | null = null;
+  let noticed = state.doc;
 
   function written(): { exported: SpdxDocument; stamp: Stamp | null } {
     const stamp = stampEdited(original, state.doc, { now: now(), version: TOOL_VERSION, renames: state.renames });
@@ -158,6 +159,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
 
   function noteExported(exported: SpdxDocument, stamp: Stamp | null): void {
     exportedDocument = exported;
+    noticed = exported;
     unconfirmed = null;
     exportedUnvalidated = !validated();
     stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
@@ -169,6 +171,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     download(owner, name, content);
     if (host.framed && held !== exportedDocument) {
       unconfirmed = name;
+      noticed = held;
       render();
       return false;
     }
@@ -207,7 +210,9 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   return {
     dialog,
     notExported: () => state.doc !== exportedDocument,
+    // The notice speaks of the document that was exported, so it hides while another one is shown.
     notice() {
+      if (state.doc !== noticed) return '';
       if (unconfirmed !== null) return text(state.lang, 'exportUnconfirmed', { name: unconfirmed });
       const parts: string[] = [];
       if (stamped) {
