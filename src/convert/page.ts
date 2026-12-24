@@ -2,7 +2,7 @@ import { Buffer, constants } from 'node:buffer';
 import { ConfigError } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
 import { parseColumnConfig } from '../config/yaml.ts';
-import { graphOf, indentedPieces, stringLimit, type SpdxDocument } from '../model/document.ts';
+import { graphOf, stringLimit, type SpdxDocument } from '../model/document.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { parseOpenVex, VexError } from '../model/openvex.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
@@ -49,11 +49,7 @@ export async function streamPage(input: PageStream): Promise<{ facts: InputFacts
   return { facts, unmatched: unmatched.products() };
 }
 
-export const writeDocument = (document: SpdxDocument, put: Put): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
-  for (const piece of indentedPieces(document)) await put(piece);
-})());
-
-const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
+export const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
   throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
 });
 

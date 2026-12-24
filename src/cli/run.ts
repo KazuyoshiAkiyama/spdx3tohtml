@@ -3,14 +3,14 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import type { SpdxDocument } from '../model/document.ts';
+import { indentedPieces, type SpdxDocument } from '../model/document.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { inputWarnings, readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
-import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writeDocument, writePage, type PageOptions } from '../convert/page.ts';
+import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writePage, writing, type PageOptions, type Put } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
 import type { Assets } from '../assets.ts';
 
@@ -202,6 +202,10 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   if (destination !== null) report();
   return 0;
 }
+
+const writeDocument = (document: SpdxDocument, put: Put): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
+  for (const piece of indentedPieces(document)) await put(piece);
+})());
 
 async function writeAtomically<T extends object | void>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
   let output;
