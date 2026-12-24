@@ -98,6 +98,7 @@ describe('label selection', () => {
     assert.deepEqual(ordered({ id: 'deep', depth: 3, degree: 9 }, { id: 'shallow', depth: 1, degree: 1 }), ['shallow', 'deep']);
     assert.deepEqual(ordered({ id: 'leaf', depth: 2, degree: 1 }, { id: 'hub', depth: 2, degree: 9 }), ['hub', 'leaf']);
     assert.deepEqual(ordered({ id: 'b', depth: 2, degree: 1 }, { id: 'a', depth: 2, degree: 1 }), ['a', 'b']);
+    assert.deepEqual(ordered({ id: 'a', depth: 2, degree: 1 }, { id: 'B', depth: 2, degree: 1 }), ['B', 'a']);
   });
 
   it('always draws the label of the first candidate', () => {
