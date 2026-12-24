@@ -172,9 +172,9 @@ describe('exporting an edited document', () => {
     assert.deepEqual(pkg?.['verifiedUsing'], [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }]);
     assert.equal(JSON.stringify(mounted.getDocument().root), held);
     assert.equal(notice.hidden, false);
-    assert.match(notice.textContent ?? '', /Exported as an edited document with new creation information, created now with spdx3tohtml\. The document identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml rehash /);
+    assert.match(notice.textContent ?? '', /The file is an edited document with new creation information, created now with spdx3tohtml\. The document identifier is now urn:doc\.edited\. The hashes and the verification codes are written as they were read, and the edit may have made them untrue\. The command spdx3tohtml rehash /);
     click('button[data-lang="ja"]');
-    assert.match(notice.textContent ?? '', /編集済みのドキュメントとしてエクスポートしました。.*urn:doc\.edited.*ハッシュと検証コードは.*rehash/);
+    assert.match(notice.textContent ?? '', /ファイルは編集済みのドキュメントです。.*urn:doc\.edited.*ハッシュと検証コードは.*rehash/);
     click('button[data-lang="en"]');
     click('button[data-role="export-notice-close"]');
     assert.equal(notice.hidden, true);
@@ -289,7 +289,7 @@ describe('exporting an edited document', () => {
     assert.equal(byId(graph, 'urn:p')?.['software_packageVersion'], '2.0');
     const ids = (items: Record<string, unknown>[]): unknown[] => items.map((obj) => obj['spdxId'] ?? obj['@id']);
     assert.deepEqual(ids(graph), ids(source['@graph']));
-    assert.match(notice, /^Exported as an edited document\. It has no SpdxDocument element and no element created in this page, so its identifier and its creation information do not change\./);
+    assert.match(notice, /^The file is an edited document\. It has no SpdxDocument element and no element created in this page, so its identifier and its creation information do not change\./);
   });
 
   it('gives an SpdxDocument without spdxId new creation information and leaves it without an identifier', async () => {
@@ -750,7 +750,7 @@ describe('exporting from a page in a frame', () => {
   const framed = (choose?: (proposed: string) => string | null) => open('/sbom.html', 'http:', choose, 'sbom', SOURCE, true);
   const notice = (find: ReturnType<typeof open>['find']): string | null => (find('[data-role="export-notice"]').hidden ? null : find('[data-role="export-notice-text"]').textContent);
 
-  const STAMPED = 'Exported as an edited document with new creation information, created now with spdx3tohtml. The document identifier is now urn:doc.edited. The hashes and the verification codes are written as they were read, and the edit may have made them untrue. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
+  const STAMPED = 'The file is an edited document with new creation information, created now with spdx3tohtml. The document identifier is now urn:doc.edited. The hashes and the verification codes are written as they were read, and the edit may have made them untrue. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
 
   it('keeps the Not exported mark after a download, says that the embedding page can block it, and says what the export changed', async () => {
     const { click, edit, find, settle, unload, dialog } = framed();
@@ -782,7 +782,7 @@ describe('exporting from a page in a frame', () => {
       edit('2.0');
       click('header button[data-role="export-json"]');
       await settle();
-      assert.equal(notice(find), 'ブラウザに sbom.json のダウンロードを依頼しました。このページは別のページに埋め込まれており、埋め込み元のページはダウンロードを知らせずに止めることがあります。ファイルが届いたか確認してください。このページからは届いたかどうか分からないため、未エクスポートの表示は残ります。 編集済みのドキュメントとしてエクスポートしました。CreationInfo を spdx3tohtml による現在時刻のものに差し替えました。 ドキュメントの識別子を urn:doc.edited にしました。 ハッシュと検証コードは読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
+      assert.equal(notice(find), 'ブラウザに sbom.json のダウンロードを依頼しました。このページは別のページに埋め込まれており、埋め込み元のページはダウンロードを知らせずに止めることがあります。ファイルが届いたか確認してください。このページからは届いたかどうか分からないため、未エクスポートの表示は残ります。 ファイルは編集済みのドキュメントです。CreationInfo は spdx3tohtml による現在時刻のものに差し替えています。 ドキュメントの識別子を urn:doc.edited にしました。 ハッシュと検証コードは読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
     } finally {
       seen.restore();
     }
