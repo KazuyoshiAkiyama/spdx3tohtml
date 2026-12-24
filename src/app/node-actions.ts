@@ -7,6 +7,7 @@ import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
 import { text } from './i18n.ts';
 import { iconButton } from './icons.ts';
+import type { Screen } from './screen.ts';
 
 const RELATIVE_LIST_CAP = 50;
 
@@ -27,6 +28,31 @@ export const NO_NODE_ACTIONS: NodeActions = { count: 0, links: [], expanded: fal
 
 export function nodeActionsKey(actions: NodeActions): { badge: number; links: string; expanded: boolean } {
   return { badge: actions.count, expanded: actions.expanded, links: actions.links.map((link) => `${link.direction} ${link.type} ${link.count}`).join('\n') };
+}
+
+export interface PaneKey {
+  root: SpdxDocument['root'];
+  selected: number | null;
+  lang: Lang;
+  popup: boolean;
+  externalId: string | null;
+  badge: number;
+  links: string;
+  expanded: boolean;
+  mode: Screen['mode']['kind'];
+}
+
+export function samePane(left: PaneKey | null, right: PaneKey): boolean {
+  return left !== null
+    && left.root === right.root
+    && left.selected === right.selected
+    && left.lang === right.lang
+    && left.popup === right.popup
+    && left.externalId === right.externalId
+    && left.links === right.links
+    && left.badge === right.badge
+    && left.expanded === right.expanded
+    && left.mode === right.mode;
 }
 
 const relativesByRoot = new WeakMap<JsonObject, Map<string, RelativeList>>();

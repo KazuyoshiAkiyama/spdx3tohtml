@@ -23,7 +23,7 @@ import type { Lang, PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
-import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, type NodeActions, type Relatives } from './node-actions.ts';
+import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, samePane, type NodeActions, type PaneKey, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
@@ -1371,31 +1371,6 @@ export function mount(options: MountOptions): Mounted {
   app.mount(options.root);
   activeApp = app;
   return { getDocument: () => state.doc };
-}
-
-interface PaneKey {
-  root: SpdxDocument['root'];
-  selected: number | null;
-  lang: Lang;
-  popup: boolean;
-  externalId: string | null;
-  badge: number;
-  links: string;
-  expanded: boolean;
-  mode: Screen['mode']['kind'];
-}
-
-function samePane(left: PaneKey | null, right: PaneKey): boolean {
-  return left !== null
-    && left.root === right.root
-    && left.selected === right.selected
-    && left.lang === right.lang
-    && left.popup === right.popup
-    && left.externalId === right.externalId
-    && left.links === right.links
-    && left.badge === right.badge
-    && left.expanded === right.expanded
-    && left.mode === right.mode;
 }
 
 function isTextTarget(target: EventTarget | null): boolean {
