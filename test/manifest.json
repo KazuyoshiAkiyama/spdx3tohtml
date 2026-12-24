@@ -35,7 +35,7 @@
     { "match": "src/model/license-texts.ts", "categories": ["page", "cli", "release"] },
     { "match": "src/app/{graph,graph-binding,hit,layout,paint,shapes,labels,depth-control}.ts", "categories": ["graph", "page"] },
     { "match": "src/app/{table,table-page,table-pager,table-status,cells,clipboard}.ts", "categories": ["table", "page"] },
-    { "match": "src/app/{add-dialogs,cell-editor,delete-dialog,inspector}.ts", "categories": ["edit", "page"] },
+    { "match": "src/app/{add-dialogs,cell-editor,delete-dialog,edit-commands,inspector}.ts", "categories": ["edit", "page"] },
     { "match": "src/app/{save-as,nav-history,shell,screen}.ts", "categories": ["save-and-shell", "page"] },
     { "match": "src/app/**", "categories": ["page"] },
     { "match": "src/html/**", "categories": ["page", "cli"] },

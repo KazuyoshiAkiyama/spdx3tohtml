@@ -1,0 +1,304 @@
+import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
+import { graphOf, type SpdxDocument } from '../model/document.ts';
+import { primaryType, shownOnlyAt } from '../model/classify.ts';
+import { documentIndex } from '../model/index.ts';
+import { PROTECTED } from '../model/cell-edit.ts';
+import type { Json } from '../model/json.ts';
+import { legalRelationshipClasses, legalRelationshipTypes } from '../model/relationship-rules.ts';
+import { nodeLabel, type GridTab } from '../model/tabs.ts';
+import { ADD_ROW } from '../model/tables.ts';
+import type { Renames } from '../model/stamp.ts';
+import type { CellSource } from '../model/cell.ts';
+import type { Lang } from '../html/page.ts';
+import { text } from './i18n.ts';
+import type { ConnectHooks } from './graph-binding.ts';
+import { renderChooser, type Report } from './graph-chrome.ts';
+import type { Card } from './screen.ts';
+import type { ShellHandle } from './shell.ts';
+import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
+import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
+import { giveBack } from './focus.ts';
+
+interface EditPort {
+  owner: Document;
+  root: HTMLElement;
+  state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; renames: Renames; report: Report | null };
+  lang: () => Lang;
+  viewOnly: boolean;
+  shell(): ShellHandle | null;
+  ask(message: string): boolean;
+  allowEdit(): boolean;
+  edited(next: SpdxDocument): void;
+  adopt(picked: number[], card: Card): void;
+  relatableId(index: number): string | undefined;
+  revealNew(): void;
+  redrawInspector(): void;
+  render(): void;
+}
+
+interface EditCommands {
+  elementDialog: ReturnType<typeof buildElementDialog> | null;
+  relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null;
+  bulkDialog: ReturnType<typeof buildBulkDialog> | null;
+  cascadeDialog: CascadeDialog | null;
+  rootDialog: RootDialog | null;
+  connectHooks: ConnectHooks;
+  closeChooser(): void;
+  addForTab(tab: GridTab): void;
+  openElement(type?: string): void;
+  openRelationship(): void;
+  openBulk(): void;
+  palette(type: string): void;
+  removeAt(index: number | null): void;
+  setValue(index: number, key: string, value: Json): void;
+  removeKey(index: number, key: string): void;
+  editCell(source: CellSource, value: Json): boolean;
+}
+
+export function editCommands({ owner, root, state, lang, viewOnly, shell: shellOf, ask, allowEdit, edited, adopt, relatableId, revealNew, redrawInspector, render }: EditPort): EditCommands {
+  const elementDialog = viewOnly ? null : buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
+  const relationshipDialog = viewOnly ? null : buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
+    addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
+    revealNew();
+  });
+  const bulkDialog = viewOnly ? null : buildBulkDialog(owner, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
+    edited(result.document);
+    state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
+    render();
+  });
+  const cascadeDialog = viewOnly ? null : buildCascadeDialog(owner, lang);
+  const rootDialog = viewOnly ? null : buildRootDialog(owner, lang);
+  let chooserOpen = false;
+
+  function closeChooser(): void {
+    const shell = shellOf();
+    if (!chooserOpen || !shell?.graph) return;
+    chooserOpen = false;
+    const held = shell.graph.chooserHost.contains(owner.activeElement);
+    shell.graph.chooserHost.replaceChildren();
+    if (held) giveBack(root.querySelector<HTMLElement>('#graph'));
+  }
+
+  function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {
+    const from = relatableId(source);
+    const to = relatableId(target);
+    const objects = graphOf(state.doc);
+    const fromObj = objects[source];
+    const toObj = objects[target];
+    if (from === undefined || to === undefined || !fromObj || !toObj) return;
+    edited(createRelationship(state.doc, { from, to: [to], relationshipType, type }));
+    state.report = { kind: 'connected', type: relationshipType, from: nodeLabel(fromObj), to: nodeLabel(toObj) };
+    render();
+  }
+
+  const connectHooks: ConnectHooks = {
+    probe: (source, target) => legalRelationshipTypes(state.doc, source, target).length > 0,
+    complete(source, target, at) {
+      const shell = shellOf();
+      if (!allowEdit() || !shell?.graph) return;
+      const classes = legalRelationshipClasses(state.doc, source, target);
+      const types = classes.find((choice) => choice.cls === 'Relationship')?.types ?? [];
+      const only = types[0];
+      if (classes.length === 0) return;
+      if (types.length === 1 && only !== undefined) {
+        connect(source, target, only);
+        return;
+      }
+      const objects = graphOf(state.doc);
+      const fromObj = objects[source];
+      const toObj = objects[target];
+      closeChooser();
+      chooserOpen = true;
+      renderChooser(shell.graph.chooserHost, {
+        title: `${fromObj ? nodeLabel(fromObj) : ''} → ${toObj ? nodeLabel(toObj) : ''}`,
+        classes,
+        at,
+        lang: state.lang,
+        choose: (type, cls) => connect(source, target, type, cls),
+        cancel: closeChooser,
+      });
+    },
+    label: (key) => text(state.lang, key),
+  };
+
+  function addAndSelect(next: SpdxDocument, card: Card): void {
+    edited(next);
+    adopt([graphOf(next).length - 1], card);
+    render();
+  }
+
+  function createTyped(type: string, name: string | undefined): void {
+    addAndSelect(createElement(state.doc, { type, name }), 'element');
+    revealNew();
+  }
+
+  function openElementDialog(type?: string): void {
+    if (!allowEdit()) return;
+    elementDialog?.open(type);
+  }
+
+  function openRelationshipDialog(): void {
+    if (!allowEdit()) return;
+    relationshipDialog?.refresh();
+    relationshipDialog?.dialog.showModal();
+  }
+
+  function addForTab(tab: GridTab): void {
+    const add = ADD_ROW[tab];
+    switch (add.kind) {
+      case 'create':
+        if (!allowEdit()) return;
+        createTyped(add.type, text(state.lang, 'newElementName', { type: add.type }));
+        return;
+      case 'element':
+        openElementDialog(add.type);
+        return;
+      case 'relationship':
+        openRelationshipDialog();
+    }
+  }
+
+  function removeAt(index: number | null): void {
+    if (index === null) return;
+    const asked = state.doc;
+    if (shownOnlyAt(asked, index)) {
+      refuseShownOnly();
+      return;
+    }
+    if (!allowEdit()) return;
+    const graph = graphOf(asked);
+    const target = graph[index];
+    if (!target) return;
+    const name = nodeLabel(target);
+    const impact = deleteImpact(asked, index);
+    const referrers = deleteReferrers(asked, index);
+    if (referrers.length === 0) {
+      if (impact.removed + impact.changed > 0 && !ask(confirmText(name, impact, state.lang))) return;
+      removeNow(index, name, false);
+      return;
+    }
+    cascadeDialog?.ask({
+      name,
+      referrers: referrers.flatMap((referrer) => {
+        const obj = graph[referrer.index];
+        return obj ? [{ type: primaryType(obj), name: nodeLabel(obj), keys: referrer.keys }] : [];
+      }),
+      consequence: (current) => consequenceText(impact, current),
+      total: graph.length - graphOf(removeElementCascade(asked, index, true).document).length,
+      answer(withReferrers) {
+        if (state.doc !== asked || state.selected !== index) return;
+        removeNow(index, name, withReferrers);
+      },
+    });
+  }
+
+  function removeNow(index: number, name: string, withReferrers: boolean): void {
+    const result = removeElementCascade(state.doc, index, withReferrers);
+    edited(result.document);
+    state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length };
+    adopt([], 'none');
+    render();
+    askRoots(result.rootless);
+  }
+
+  function askRoots(rootless: readonly number[]): void {
+    const [index, ...rest] = rootless;
+    if (index === undefined) return;
+    const asked = state.doc;
+    const collection = graphOf(asked)[index];
+    const candidates = collection ? rootCandidates(asked, collection) : [];
+    if (!collection || candidates.length === 0 || !rootDialog) {
+      askRoots(rest);
+      return;
+    }
+    const name = nodeLabel(collection);
+    let current = asked;
+    rootDialog.ask({
+      name,
+      candidates,
+      answer(ids) {
+        if (state.doc !== asked) return;
+        edited(setProperty(asked, index, 'rootElement', [...ids]));
+        state.report = { kind: 'rooted', name, count: ids.length };
+        current = state.doc;
+        render();
+      },
+      done() {
+        if (state.doc === current) askRoots(rest);
+      },
+    });
+  }
+
+  function setValue(index: number, key: string, value: Json): void {
+    if (!allowEdit()) {
+      redrawInspector();
+      return;
+    }
+    if ((key === 'spdxId' || key === '@id') && typeof value === 'string') {
+      const renamed = renameElement(state.doc, index, key, value, state.renames);
+      applyProperty(index, renamed.document, renamed.renames);
+    } else applyProperty(index, setProperty(state.doc, index, key, value));
+  }
+
+  function applyProperty(index: number, next: SpdxDocument, renames = state.renames): void {
+    if (changesShownOnly(state.doc, next, index)) {
+      refuseShownOnly();
+      return;
+    }
+    edited(next);
+    state.renames = renames;
+    render();
+  }
+
+  function refuseShownOnly(): void {
+    state.report = { kind: 'shownOnly' };
+    redrawInspector();
+  }
+
+  function identifierTaken(index: number, id: string): boolean {
+    return (documentIndex(state.doc).byId.get(id) ?? []).some((position) => position !== index);
+  }
+
+  return {
+    elementDialog,
+    relationshipDialog,
+    bulkDialog,
+    cascadeDialog,
+    rootDialog,
+    connectHooks,
+    closeChooser,
+    addForTab,
+    openElement: openElementDialog,
+    openRelationship: openRelationshipDialog,
+    openBulk() {
+      if (!allowEdit()) return;
+      bulkDialog?.refresh();
+      bulkDialog?.dialog.showModal();
+    },
+    palette(type) {
+      if (!allowEdit()) return;
+      addAndSelect(createElement(state.doc, {
+        type,
+        name: text(state.lang, 'newElementName', { type }),
+        ...(state.selected === null ? {} : { about: state.selected }),
+      }), 'none');
+      const name = shellOf()?.inspector.querySelector('textarea[data-key="name"]');
+      if (name instanceof HTMLElement) {
+        name.focus();
+        if ('select' in name && typeof name.select === 'function') name.select();
+      }
+    },
+    removeAt,
+    setValue,
+    removeKey(index, key) {
+      if (!allowEdit()) return;
+      applyProperty(index, removeProperty(state.doc, index, key));
+    },
+    editCell(source, value) {
+      if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return false;
+      const before = state.doc;
+      setValue(source.index, source.key, value);
+      return state.doc !== before;
+    },
+  };
+}

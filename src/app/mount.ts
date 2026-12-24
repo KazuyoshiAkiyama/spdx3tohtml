@@ -1,12 +1,9 @@
 import { createApp } from 'vue';
-import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
 import { elementId, graphOf, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
-import { cellEditor, PROTECTED } from '../model/cell-edit.ts';
-import type { Json } from '../model/json.ts';
-import { legalRelationshipClasses, legalRelationshipTypes } from '../model/relationship-rules.ts';
+import { cellEditor } from '../model/cell-edit.ts';
 import { detailElements, draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
@@ -15,7 +12,7 @@ import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { activeColumns, ADD_ROW, columnFacets, documentPanel, layoutPropertyKeys, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, columnFacets, documentPanel, layoutPropertyKeys, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
@@ -25,17 +22,16 @@ import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { el } from './dom.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, type NodeActions, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
-import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
+import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel, type IssuePlace } from './validation-view.ts';
-import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, reportText, scopeName, type EmptyReason, type Report } from './graph-chrome.ts';
+import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, reportText, scopeName, type EmptyReason, type Report } from './graph-chrome.ts';
 import { renderInspector } from './inspector.ts';
+import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
 import { browserHost, createSaving, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
@@ -173,7 +169,6 @@ export function mount(options: MountOptions): Mounted {
   let jump: { before: Snapshot; recorded: boolean } | null = null;
   let depthValue: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
-  let chooserOpen = false;
   let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
@@ -269,7 +264,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function openDialogs(): HTMLDialogElement[] {
-    return [elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, clips.dialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
+    return [edits.elementDialog, edits.relationshipDialog, edits.bulkDialog, saving.dialog, licenseDialog, edits.cascadeDialog, edits.rootDialog, clips.dialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
   }
 
   function setCard(card: Card): void {
@@ -916,13 +911,13 @@ export function mount(options: MountOptions): Mounted {
 
   function applyLabels(): void {
     typeFilter?.setAttribute('aria-label', text(state.lang, 'typeFilter'));
-    elementDialog?.apply();
-    relationshipDialog?.apply();
+    edits.elementDialog?.apply();
+    edits.relationshipDialog?.apply();
     saving.dialog.apply();
     licenseDialog?.apply();
-    bulkDialog?.apply();
-    cascadeDialog?.apply();
-    rootDialog?.apply();
+    edits.bulkDialog?.apply();
+    edits.cascadeDialog?.apply();
+    edits.rootDialog?.apply();
     clips.dialog?.apply();
   }
 
@@ -973,7 +968,7 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = attach(host, elements, layoutName, pickInGraph, applyBox, stepDepth, connectHooks);
+      if (!graph) graph = attach(host, elements, layoutName, pickInGraph, applyBox, stepDepth, edits.connectHooks);
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
@@ -1003,66 +998,6 @@ export function mount(options: MountOptions): Mounted {
     return relatableId(state.selected) === undefined ? null : state.selected;
   }
 
-  function closeChooser(): void {
-    if (!chooserOpen || !shell?.graph) return;
-    chooserOpen = false;
-    const held = shell.graph.chooserHost.contains(doc.activeElement);
-    shell.graph.chooserHost.replaceChildren();
-    if (held) giveBack(options.root.querySelector<HTMLElement>('#graph'));
-  }
-
-  function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {
-    const from = relatableId(source);
-    const to = relatableId(target);
-    const objects = graphOf(state.doc);
-    const fromObj = objects[source];
-    const toObj = objects[target];
-    if (from === undefined || to === undefined || !fromObj || !toObj) return;
-    edited(createRelationship(state.doc, { from, to: [to], relationshipType, type }));
-    state.report = { kind: 'connected', type: relationshipType, from: nodeLabel(fromObj), to: nodeLabel(toObj) };
-    render();
-  }
-
-  const connectHooks: ConnectHooks = {
-    probe: (source, target) => legalRelationshipTypes(state.doc, source, target).length > 0,
-    complete(source, target, at) {
-      if (!allowEdit() || !shell?.graph) return;
-      const classes = legalRelationshipClasses(state.doc, source, target);
-      const types = classes.find((choice) => choice.cls === 'Relationship')?.types ?? [];
-      const only = types[0];
-      if (classes.length === 0) return;
-      if (types.length === 1 && only !== undefined) {
-        connect(source, target, only);
-        return;
-      }
-      const objects = graphOf(state.doc);
-      const fromObj = objects[source];
-      const toObj = objects[target];
-      closeChooser();
-      chooserOpen = true;
-      renderChooser(shell.graph.chooserHost, {
-        title: `${fromObj ? nodeLabel(fromObj) : ''} → ${toObj ? nodeLabel(toObj) : ''}`,
-        classes,
-        at,
-        lang: state.lang,
-        choose: (type, cls) => connect(source, target, type, cls),
-        cancel: closeChooser,
-      });
-    },
-    label: (key) => text(state.lang, key),
-  };
-
-  function addAndSelect(next: SpdxDocument, card: Card): void {
-    edited(next);
-    adopt([graphOf(next).length - 1], card);
-    render();
-  }
-
-  function createTyped(type: string, name: string | undefined): void {
-    addAndSelect(createElement(state.doc, { type, name }), 'element');
-    showNewRow();
-  }
-
   function showNewRow(): void {
     if (screen.page.kind !== 'table') return;
     showInTable();
@@ -1071,108 +1006,11 @@ export function mount(options: MountOptions): Mounted {
     if (key !== undefined) tablePage?.revealEntry(key);
   }
 
-  function openElementDialog(type?: string): void {
-    if (!allowEdit()) return;
-    elementDialog?.open(type);
-  }
-
-  function openRelationshipDialog(): void {
-    if (!allowEdit()) return;
-    relationshipDialog?.refresh();
-    relationshipDialog?.dialog.showModal();
-  }
-
-  function addForTab(tab: GridTab): void {
-    const add = ADD_ROW[tab];
-    switch (add.kind) {
-      case 'create':
-        if (!allowEdit()) return;
-        createTyped(add.type, text(state.lang, 'newElementName', { type: add.type }));
-        return;
-      case 'element':
-        openElementDialog(add.type);
-        return;
-      case 'relationship':
-        openRelationshipDialog();
-    }
-  }
-
   function rowsBehind(index: number): number {
     return screen.tab === 'document' ? 0 : rowsOf(screen.tab, scopeAt()).filter((row) => row.index === index).length;
   }
 
-  const removeSelected = (): void => removeAt(state.selected);
-
-  function removeAt(index: number | null): void {
-    if (index === null) return;
-    const asked = state.doc;
-    if (shownOnlyAt(asked, index)) {
-      refuseShownOnly();
-      return;
-    }
-    if (!allowEdit()) return;
-    const graph = graphOf(asked);
-    const target = graph[index];
-    if (!target) return;
-    const name = nodeLabel(target);
-    const impact = deleteImpact(asked, index);
-    const referrers = deleteReferrers(asked, index);
-    if (referrers.length === 0) {
-      if (impact.removed + impact.changed > 0 && !ask(confirmText(name, impact, state.lang))) return;
-      removeNow(index, name, false);
-      return;
-    }
-    cascadeDialog?.ask({
-      name,
-      referrers: referrers.flatMap((referrer) => {
-        const obj = graph[referrer.index];
-        return obj ? [{ type: primaryType(obj), name: nodeLabel(obj), keys: referrer.keys }] : [];
-      }),
-      consequence: (current) => consequenceText(impact, current),
-      total: graph.length - graphOf(removeElementCascade(asked, index, true).document).length,
-      answer(withReferrers) {
-        if (state.doc !== asked || state.selected !== index) return;
-        removeNow(index, name, withReferrers);
-      },
-    });
-  }
-
-  function removeNow(index: number, name: string, withReferrers: boolean): void {
-    const result = removeElementCascade(state.doc, index, withReferrers);
-    edited(result.document);
-    state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length };
-    adopt([], 'none');
-    render();
-    askRoots(result.rootless);
-  }
-
-  function askRoots(rootless: readonly number[]): void {
-    const [index, ...rest] = rootless;
-    if (index === undefined) return;
-    const asked = state.doc;
-    const collection = graphOf(asked)[index];
-    const candidates = collection ? rootCandidates(asked, collection) : [];
-    if (!collection || candidates.length === 0 || !rootDialog) {
-      askRoots(rest);
-      return;
-    }
-    const name = nodeLabel(collection);
-    let current = asked;
-    rootDialog.ask({
-      name,
-      candidates,
-      answer(ids) {
-        if (state.doc !== asked) return;
-        edited(setProperty(asked, index, 'rootElement', [...ids]));
-        state.report = { kind: 'rooted', name, count: ids.length };
-        current = state.doc;
-        render();
-      },
-      done() {
-        if (state.doc === current) askRoots(rest);
-      },
-    });
-  }
+  const removeSelected = (): void => edits.removeAt(state.selected);
 
   function emptyReason(elements: GraphElements): EmptyReason | null {
     if (graphOf(state.doc).length === 0) return { kind: 'document' };
@@ -1187,38 +1025,6 @@ export function mount(options: MountOptions): Mounted {
     state.entry = null;
     state.report = null;
     saving.forget();
-  }
-
-  function setValue(index: number, key: string, value: Json): void {
-    if (!allowEdit()) {
-      inspectorKey = null;
-      render();
-      return;
-    }
-    if ((key === 'spdxId' || key === '@id') && typeof value === 'string') {
-      const renamed = renameElement(state.doc, index, key, value, state.renames);
-      applyProperty(index, renamed.document, renamed.renames);
-    } else applyProperty(index, setProperty(state.doc, index, key, value));
-  }
-
-  function applyProperty(index: number, next: SpdxDocument, renames = state.renames): void {
-    if (changesShownOnly(state.doc, next, index)) {
-      refuseShownOnly();
-      return;
-    }
-    edited(next);
-    state.renames = renames;
-    render();
-  }
-
-  function refuseShownOnly(): void {
-    inspectorKey = null;
-    state.report = { kind: 'shownOnly' };
-    render();
-  }
-
-  function identifierTaken(index: number, id: string): boolean {
-    return (documentIndex(state.doc).byId.get(id) ?? []).some((position) => position !== index);
   }
 
   function focusField(key: string): void {
@@ -1334,7 +1140,7 @@ export function mount(options: MountOptions): Mounted {
   function draw(): void {
     const current = state.lang;
     if (!typeFilter || !shell) return;
-    closeChooser();
+    edits.closeChooser();
     if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
     const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
@@ -1351,12 +1157,11 @@ export function mount(options: MountOptions): Mounted {
     const inspected = state.selected;
     if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, relatives, changes, licenseTexts, current, screen.mode.kind, {
       set(key, value) {
-        if (inspected !== null) setValue(inspected, key, value);
+        if (inspected !== null) edits.setValue(inspected, key, value);
       },
       removeKey(key) {
         if (inspected === null) return;
-        if (!allowEdit()) return;
-        applyProperty(inspected, removeProperty(state.doc, inspected, key));
+        edits.removeKey(inspected, key);
       },
       removeObject() {
         removeSelected();
@@ -1451,12 +1256,7 @@ export function mount(options: MountOptions): Mounted {
         if (!allowed && offerShown(screen)) options.root.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
         return allowed;
       },
-      edit(source, value) {
-        if (PROTECTED.has(source.key) && (typeof value !== 'string' || value.trim() === '' || identifierTaken(source.index, value))) return false;
-        const before = state.doc;
-        setValue(source.index, source.key, value);
-        return state.doc !== before;
-      },
+      edit: edits.editCell,
       copy: clips.copy,
       copyClip: clips.copyClip,
       notify: clip.notify,
@@ -1466,16 +1266,16 @@ export function mount(options: MountOptions): Mounted {
         select(source.index);
         focusField(source.key);
       }),
-      add: user(addForTab),
+      add: user(edits.addForTab),
       rowsBehind,
       remove: user((index: number) => {
         const rows = rowsBehind(index);
         if (rows > 1 && !ask(text(state.lang, 'deleteRowsAsk', { count: rows }))) return;
         select(index);
-        removeAt(index);
+        edits.removeAt(index);
       }),
     });
-    api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, clips.dialog].flatMap((built) => (built ? [built.dialog] : [])));
+    api.dialogHost.append(clip.element, ...[edits.elementDialog, edits.relationshipDialog, edits.bulkDialog, saving.dialog, licenseDialog, edits.cascadeDialog, edits.rootDialog, clips.dialog].flatMap((built) => (built ? [built.dialog] : [])));
     const busy = (): boolean => openDialogs().length > 0;
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
@@ -1640,15 +1440,13 @@ export function mount(options: MountOptions): Mounted {
       void saving.saveAs();
     },
     openElement() {
-      openElementDialog();
+      edits.openElement();
     },
     openRelationship() {
-      openRelationshipDialog();
+      edits.openRelationship();
     },
     bulk() {
-      if (!allowEdit()) return;
-      bulkDialog?.refresh();
-      bulkDialog?.dialog.showModal();
+      edits.openBulk();
     },
     copy() {
       void clips.copySelection();
@@ -1669,17 +1467,7 @@ export function mount(options: MountOptions): Mounted {
       graph?.zoom(kind);
     },
     palette(type) {
-      if (!allowEdit()) return;
-      addAndSelect(createElement(state.doc, {
-        type,
-        name: text(state.lang, 'newElementName', { type }),
-        ...(state.selected === null ? {} : { about: state.selected }),
-      }), 'none');
-      const name = shell?.inspector.querySelector('textarea[data-key="name"]');
-      if (name instanceof HTMLElement) {
-        name.focus();
-        if ('select' in name && typeof name.select === 'function') name.select();
-      }
+      edits.palette(type);
     },
     show: user((next: PageName) => {
       if (next === 'table') showInTable();
@@ -1696,21 +1484,30 @@ export function mount(options: MountOptions): Mounted {
   };
 
   const viewOnly = screen.mode.kind === 'viewOnly';
-  const port = { owner: doc, state, lang, viewOnly, clip, board, allowEdit, edited, adopt, render };
-  const elementDialog = viewOnly ? null : buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
-  const relationshipDialog = viewOnly ? null : buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
-    addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
-    showNewRow();
-  });
-  const bulkDialog = viewOnly ? null : buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
-    edited(result.document);
-    state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
-    render();
-  });
+  const port = {
+    owner: doc,
+    root: options.root,
+    state,
+    lang,
+    viewOnly,
+    clip,
+    board,
+    shell: () => shell,
+    ask,
+    allowEdit,
+    edited,
+    adopt,
+    relatableId,
+    revealNew: showNewRow,
+    redrawInspector() {
+      inspectorKey = null;
+      render();
+    },
+    render,
+  };
+  const edits = editCommands(port);
   const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks?.done() ?? false, render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
-  const cascadeDialog = viewOnly ? null : buildCascadeDialog(doc, lang);
-  const rootDialog = viewOnly ? null : buildRootDialog(doc, lang);
   const clips = clipCommands(port);
 
   options.root.replaceChildren();
