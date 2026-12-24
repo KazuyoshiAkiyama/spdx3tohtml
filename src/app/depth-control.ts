@@ -1,4 +1,6 @@
 import type { Lang } from '../html/page.ts';
+import { NO_EXPANSION, sameDepthScene, snapDepth, stepLimit, wholeIfNear, type DepthInfo, type Expansion } from '../model/depth.ts';
+import type { CanvasKind } from '../model/presentation.ts';
 import { text } from './i18n.ts';
 
 const DEPTH_STEPS_MAX = 7;
@@ -184,6 +186,126 @@ export function createDepthControl(host: HTMLElement, handlers: DepthHandlers): 
       slider.setAttribute('aria-valuetext', depthValueText(lang, model));
       slider.setAttribute('aria-disabled', model.disabled ? 'true' : 'false');
       slider.title = depthValueText(lang, model);
+    },
+  };
+}
+
+const DEPTH_SETTLE_DELAY = 200;
+
+interface SliderPort {
+  state: { readonly canvas: CanvasKind; readonly query: string; readonly type: string; readonly lang: Lang; depthLimit: number | null; expansion: Expansion };
+  info(): DepthInfo;
+  detail(): number | null;
+  record(): void;
+  keepDrawnSelection(): void;
+  render(): void;
+  setFade(at: number | null): void;
+}
+
+export interface DepthSlider {
+  active(): boolean;
+  at(): number | null;
+  fade(): number | null;
+  step(delta: number): void;
+  stop(): void;
+  update(): void;
+  place(host: HTMLElement): void;
+}
+
+export function depthSlider({ state, info, detail, record, keepDrawnSelection, render, setFade }: SliderPort): DepthSlider {
+  let control: DepthControl | null = null;
+  let drag: 'idle' | 'pending' | 'recorded' = 'idle';
+  let value: number | null = null;
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function active(): boolean {
+    return detail() === null && state.canvas === 'human' && state.query.trim() === '' && state.type === '';
+  }
+
+  function set(limit: number | null): void {
+    const max = info().max;
+    const next = limit !== null && limit >= max ? null : limit;
+    const moving = value !== null;
+    value = null;
+    if (!active()) return;
+    if (next === state.depthLimit) {
+      if (moving) render();
+      return;
+    }
+    if (drag !== 'recorded') record();
+    if (drag === 'pending') drag = 'recorded';
+    state.depthLimit = next;
+    state.expansion = NO_EXPANSION;
+    keepDrawnSelection();
+    render();
+  }
+
+  function at(): number | null {
+    return value ?? state.depthLimit;
+  }
+
+  function fade(): number | null {
+    return active() ? at() : null;
+  }
+
+  function update(): void {
+    control?.update({ max: info().max, limit: state.depthLimit, value, disabled: !active() }, state.lang);
+  }
+
+  function slide(to: number): void {
+    if (!active()) return;
+    const before = fade();
+    value = Math.max(1, Math.min(info().max, wholeIfNear(to)));
+    const after = fade();
+    if (before !== null && sameDepthScene(before, after)) {
+      setFade(after);
+      update();
+      return;
+    }
+    render();
+  }
+
+  function settle(): void {
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = null;
+    if (value === null) return;
+    set(snapDepth(value, info().max));
+  }
+
+  function nudge(delta: number): void {
+    if (!active()) return;
+    slide((at() ?? info().max) + delta);
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, DEPTH_SETTLE_DELAY);
+  }
+
+  function step(delta: number): void {
+    set(stepLimit(state.depthLimit, delta, info().max));
+  }
+
+  return {
+    active,
+    at,
+    fade,
+    step,
+    stop() {
+      value = null;
+    },
+    update,
+    place(host) {
+      control = createDepthControl(host, {
+        set,
+        step,
+        slide,
+        nudge,
+        settle,
+        begin() {
+          drag = 'pending';
+        },
+        end() {
+          drag = 'idle';
+        },
+      });
     },
   };
 }

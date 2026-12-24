@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import { elementId, graphOf, isRelationship, relatableId, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
+import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, startLimit, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
@@ -20,7 +20,7 @@ import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import type { Lang, PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
-import { createDepthControl, type DepthControl } from './depth-control.ts';
+import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, type NodeActions, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
@@ -45,7 +45,6 @@ import { columnCheck, createTablePage, type TablePage, type TablePageModel } fro
 import type { SelectHow } from './table.ts';
 
 const SEARCH_DELAY = 200;
-const DEPTH_SETTLE_DELAY = 200;
 const HISTORY_LIMIT = 100;
 const LAYOUTS = [
   { value: 'dagre', key: 'layoutHierarchy' },
@@ -164,14 +163,10 @@ export function mount(options: MountOptions): Mounted {
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
   let savedView: GraphView | null = null;
-  let depthControl: DepthControl | null = null;
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
-  let depthDrag: 'idle' | 'pending' | 'recorded' = 'idle';
   let restoring = false;
   let jump: { before: Snapshot; recorded: boolean } | null = null;
-  let depthValue: number | null = null;
-  let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
   let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
@@ -184,6 +179,7 @@ export function mount(options: MountOptions): Mounted {
   let noticeFrom: (() => HTMLElement | null) | null = null;
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
+  const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => graph?.setDepthFade(at) });
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
@@ -320,7 +316,7 @@ export function mount(options: MountOptions): Mounted {
     const { card, ...rest } = saved;
     Object.assign(state, rest);
     setCard(card);
-    depthValue = null;
+    depth.stop();
     state.report = null;
     savedView = null;
     pendingView = null;
@@ -393,7 +389,7 @@ export function mount(options: MountOptions): Mounted {
     jumpReturn = null;
     state.scope = idAt(index);
     dropTrail();
-    depthValue = null;
+    depth.stop();
     state.depthLimit = null;
     state.depthAuto = true;
     state.expansion = NO_EXPANSION;
@@ -458,7 +454,7 @@ export function mount(options: MountOptions): Mounted {
       Object.assign(state, freshShown(saved.shown.scope, null));
     }
     if (keepSelection) Object.assign(state, { selected, picked, externalId });
-    depthValue = null;
+    depth.stop();
     state.report = null;
     pendingView = saved.view;
     return true;
@@ -554,7 +550,7 @@ export function mount(options: MountOptions): Mounted {
       record();
       dropTrail();
     }
-    depthValue = null;
+    depth.stop();
     reveal(index);
     if (!draws(currentElements(), index)) clearFilter();
     else render();
@@ -607,71 +603,6 @@ export function mount(options: MountOptions): Mounted {
       jump = null;
     }
     if (graphIndex !== null && field !== null) focusField(field);
-  }
-
-  function depthActive(): boolean {
-    return detailOf() === null && state.canvas === 'human' && state.query.trim() === '' && state.type === '';
-  }
-
-  function setDepth(limit: number | null): void {
-    const max = depthInfo().max;
-    const next = limit !== null && limit >= max ? null : limit;
-    const moving = depthValue !== null;
-    depthValue = null;
-    if (!depthActive()) return;
-    if (next === state.depthLimit) {
-      if (moving) render();
-      return;
-    }
-    if (depthDrag !== 'recorded') record();
-    if (depthDrag === 'pending') depthDrag = 'recorded';
-    state.depthLimit = next;
-    state.expansion = NO_EXPANSION;
-    keepDrawnSelection();
-    render();
-  }
-
-  function depthAt(): number | null {
-    return depthValue ?? state.depthLimit;
-  }
-
-  function fadeNow(): number | null {
-    return depthActive() ? depthAt() : null;
-  }
-
-  function updateDepthControl(): void {
-    depthControl?.update({ max: depthInfo().max, limit: state.depthLimit, value: depthValue, disabled: !depthActive() }, state.lang);
-  }
-
-  function slideDepth(value: number): void {
-    if (!depthActive()) return;
-    const before = fadeNow();
-    depthValue = Math.max(1, Math.min(depthInfo().max, wholeIfNear(value)));
-    const after = fadeNow();
-    if (before !== null && sameDepthScene(before, after)) {
-      graph?.setDepthFade(after);
-      updateDepthControl();
-      return;
-    }
-    render();
-  }
-
-  function settleDepth(): void {
-    if (settleTimer !== null) clearTimeout(settleTimer);
-    settleTimer = null;
-    if (depthValue === null) return;
-    setDepth(snapDepth(depthValue, depthInfo().max));
-  }
-
-  function nudgeDepth(delta: number): void {
-    if (!depthActive()) return;
-    slideDepth((depthAt() ?? depthInfo().max) + delta);
-    if (settleTimer !== null) clearTimeout(settleTimer);
-    settleTimer = setTimeout(settleDepth, DEPTH_SETTLE_DELAY);
-  }
-
-  function stepDepth(delta: number): void {
-    setDepth(stepLimit(state.depthLimit, delta, depthInfo().max));
   }
 
   function reveal(index: number): void {
@@ -786,8 +717,8 @@ export function mount(options: MountOptions): Mounted {
     if (state.canvas !== 'human') return drawn;
     const info = depthInfo();
     const sized = withDepth(drawn, info);
-    if (!depthActive()) return sized;
-    return limitDepth(sized, info, depthAt(), state.expansion).elements;
+    if (!depth.active()) return sized;
+    return limitDepth(sized, info, depth.at(), state.expansion).elements;
   }
 
   function clearElements(): GraphElements {
@@ -970,7 +901,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function depthText(current: Lang, elements: GraphElements): string {
-    if (!depthActive() || state.depthLimit === null) return '';
+    if (!depth.active() || state.depthLimit === null) return '';
     const total = depthInfo().depth.size;
     if (elements.nodes.length >= total) return '';
     return ` · ${text(current, 'depthCount', { shown: elements.nodes.length, total, depth: state.depthLimit })}`;
@@ -986,7 +917,7 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = attach(host, elements, layoutName, pickInGraph, applyBox, stepDepth, edits.connectHooks);
+      if (!graph) graph = attach(host, elements, layoutName, pickInGraph, applyBox, depth.step, edits.connectHooks);
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
@@ -1062,13 +993,13 @@ export function mount(options: MountOptions): Mounted {
     if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
     const scene = currentElements();
     const elements = withoutGhosts(scene);
-    updateDepthControl();
+    depth.update();
     const layoutName = center === null ? state.layout : 'detail';
     renderLegend(api.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, user(chooseType));
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, scene, layoutName);
-    graph?.setDepthFade(center === null ? fadeNow() : null);
+    graph?.setDepthFade(center === null ? depth.fade() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: screen.mode.kind };
@@ -1223,19 +1154,7 @@ export function mount(options: MountOptions): Mounted {
       state.type = typeFilter.value;
       render();
     }));
-    if (api.graph) depthControl = createDepthControl(api.graph.depthHost, {
-      set: setDepth,
-      step: stepDepth,
-      slide: slideDepth,
-      nudge: nudgeDepth,
-      settle: settleDepth,
-      begin() {
-        depthDrag = 'pending';
-      },
-      end() {
-        depthDrag = 'idle';
-      },
-    });
+    if (api.graph) depth.place(api.graph.depthHost);
     if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, tableLayout, {
       tab: user((id: TabId) => {
         send({ type: 'tab', tab: id });
