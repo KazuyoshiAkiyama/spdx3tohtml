@@ -98,6 +98,18 @@ function freshShown(scope: string | null, selected: number | null): GraphShown {
 
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
+interface Session {
+  graph: GraphBinding | null;
+  savedView: GraphView | null;
+  pendingView: GraphView | null;
+  jumpReturn: JumpReturn | null;
+  tablePage: TablePage | null;
+  countsText: string;
+  popupKey: PaneKey | null;
+  graphLoad: 'idle' | 'preparing' | 'prepared';
+  graphReady: (() => void)[];
+}
+
 export interface MountOptions {
   root: HTMLElement;
   document: SpdxDocument;
@@ -164,27 +176,19 @@ export function mount(options: MountOptions): Mounted {
   };
   let screen = startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
   let shell: ShellHandle | null = null;
-  let graph: GraphBinding | null = null;
-  let savedView: GraphView | null = null;
+  const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null, countsText: '', popupKey: null, graphLoad: 'idle', graphReady: [] };
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let restoring = false;
   let jump: { before: Snapshot; recorded: boolean } | null = null;
-  let pendingView: GraphView | null = null;
-  let jumpReturn: JumpReturn | null = null;
-  let tablePage: TablePage | null = null;
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
-  let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
-  const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => graph?.setDepthFade(at) });
+  const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
   let inspectorKey: PaneKey | null = null;
-  let popupKey: PaneKey | null = null;
-  let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
-  let graphReady: (() => void)[] = [];
   const schedule = options.schedule ?? null;
   const doc = options.root.ownerDocument;
   const isColumn = columnCheck(tableLayout);
@@ -239,7 +243,7 @@ export function mount(options: MountOptions): Mounted {
       trail: state.trail.flatMap((index) => idAt(index) ?? []),
       type: state.type,
       filters: state.filters,
-      graphReturnsToTable: jumpReturn !== null,
+      graphReturnsToTable: session.jumpReturn !== null,
     };
   }
 
@@ -256,7 +260,7 @@ export function mount(options: MountOptions): Mounted {
       state.filters = want.filters;
       const scope = find(want.scope);
       setScope(scope < 0 ? null : scope);
-      jumpReturn = want.page === 'graph' && want.graphReturnsToTable ? jumpReturn ?? restoredJump(scopeAt(), want.tab) : null;
+      session.jumpReturn = want.page === 'graph' && want.graphReturnsToTable ? session.jumpReturn ?? restoredJump(scopeAt(), want.tab) : null;
       const trail = want.trail.map((id) => find(id)).filter((index) => index >= 0);
       if (trail.join() !== state.trail.join()) {
         dropTrail();
@@ -268,8 +272,8 @@ export function mount(options: MountOptions): Mounted {
       else select(index < 0 ? null : index);
       if (screen.views === 'both' && screen.page.kind !== want.page) goPage(want.page);
       if (screen.page.kind === 'table') {
-        if (row) tablePage?.revealEntry(row.key);
-        else if (index >= 0) tablePage?.reveal(index);
+        if (row) session.tablePage?.revealEntry(row.key);
+        else if (index >= 0) session.tablePage?.reveal(index);
       }
     } finally {
       restoring = false;
@@ -317,8 +321,8 @@ export function mount(options: MountOptions): Mounted {
     setCard(card);
     depth.forget();
     state.report = null;
-    savedView = null;
-    pendingView = null;
+    session.savedView = null;
+    session.pendingView = null;
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) search.value = state.query;
     render();
@@ -372,7 +376,7 @@ export function mount(options: MountOptions): Mounted {
 
   function startScope(index: number | null): void {
     record();
-    jumpReturn = null;
+    session.jumpReturn = null;
     state.scope = idAt(index);
     dropTrail();
     depth.forget();
@@ -387,26 +391,26 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'page', page: 'table' });
     } else send({ type: 'page', page: 'graph', card });
     render();
-    if (next === 'graph') onGraph(() => graph?.resize());
-    else tablePage?.redraw();
+    if (next === 'graph') onGraph(() => session.graph?.resize());
+    else session.tablePage?.redraw();
   }
 
   function onGraph(task: () => void): void {
-    if (graphLoad === 'preparing') graphReady.push(task);
+    if (session.graphLoad === 'preparing') session.graphReady.push(task);
     else task();
   }
 
   function prepareGraph(api: GraphHosts, wait: Schedule): void {
-    graphLoad = 'preparing';
+    session.graphLoad = 'preparing';
     renderPreparing(api.emptyHost, state.lang);
     api.graphHost.setAttribute('aria-busy', 'true');
     wait.afterPaint(() => {
-      graphLoad = 'prepared';
+      session.graphLoad = 'prepared';
       api.graphHost.removeAttribute('aria-busy');
       render();
-      graphLoad = 'idle';
-      const tasks = graphReady;
-      graphReady = [];
+      session.graphLoad = 'idle';
+      const tasks = session.graphReady;
+      session.graphReady = [];
       for (const task of tasks) task();
     });
   }
@@ -414,11 +418,11 @@ export function mount(options: MountOptions): Mounted {
   function openPackageGraph(index: number): void {
     const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
     const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId };
-    const view = pendingView ?? graph?.view() ?? null;
-    pendingView = null;
-    const backView = savedView;
+    const view = session.pendingView ?? session.graph?.view() ?? null;
+    session.pendingView = null;
+    const backView = session.savedView;
     startScope(index);
-    jumpReturn = { to: state.scope, tab: screen.tab, root: state.doc.root, view, backView, shown };
+    session.jumpReturn = { to: state.scope, tab: screen.tab, root: state.doc.root, view, backView, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
@@ -427,14 +431,14 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function endJump(keepSelection: boolean): boolean {
-    const saved = jumpReturn;
-    jumpReturn = null;
+    const saved = session.jumpReturn;
+    session.jumpReturn = null;
     if (!saved || saved.to !== state.scope) return false;
     const { selected, picked, externalId } = state;
     record();
     if (saved.root === state.doc.root) {
       Object.assign(state, saved.shown);
-      savedView = saved.backView;
+      session.savedView = saved.backView;
     } else {
       dropTrail();
       Object.assign(state, freshShown(saved.shown.scope, null));
@@ -442,7 +446,7 @@ export function mount(options: MountOptions): Mounted {
     if (keepSelection) Object.assign(state, { selected, picked, externalId });
     depth.forget();
     state.report = null;
-    pendingView = saved.view;
+    session.pendingView = saved.view;
     return true;
   }
 
@@ -451,7 +455,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function returnFromJump(): void {
-    const tab = jumpReturn?.tab;
+    const tab = session.jumpReturn?.tab;
     if (tab === undefined || !endJump(false)) return;
     send({ type: 'tab', tab });
     goPage('table');
@@ -496,7 +500,7 @@ export function mount(options: MountOptions): Mounted {
     send({ type: 'tab', tab: 'vulnerabilities' });
     uncover('vulnerabilities', (held) => held.key === key);
     selectEntry(row);
-    tablePage?.revealEntry(key);
+    session.tablePage?.revealEntry(key);
   }
 
   function showInTable(): void {
@@ -508,7 +512,7 @@ export function mount(options: MountOptions): Mounted {
       if (tab !== 'document') uncover(tab, (row) => row.index === selected);
     }
     goPage('table');
-    if (selected !== null) tablePage?.reveal(selected);
+    if (selected !== null) session.tablePage?.reveal(selected);
   }
 
   function showInGraph(): void {
@@ -537,7 +541,7 @@ export function mount(options: MountOptions): Mounted {
     reveal(index);
     if (!draws(currentElements(), index)) clearFilter();
     else render();
-    onGraph(() => graph?.center(index));
+    onGraph(() => session.graph?.center(index));
   }
 
   function showMatch(step: 1 | -1): void {
@@ -557,7 +561,7 @@ export function mount(options: MountOptions): Mounted {
       return;
     }
     select(index);
-    onGraph(() => graph?.center(index));
+    onGraph(() => session.graph?.center(index));
     state.report = { kind: 'found', at: place + 1, count: found.length, name: sideLabel() };
     paint();
   }
@@ -566,7 +570,7 @@ export function mount(options: MountOptions): Mounted {
     if (graphIndex === null && screen.views !== 'graph') {
       send({ type: 'tab', tab: 'document' });
       goPage('table');
-      if (field !== null) tablePage?.focusRoot(field);
+      if (field !== null) session.tablePage?.focusRoot(field);
       return;
     }
     const index = graphIndex ?? tableFacts(state.doc).document;
@@ -760,7 +764,7 @@ export function mount(options: MountOptions): Mounted {
     if (detailOf() !== index) record();
     if (state.trail.length === 0) {
       state.savedSelection = state.selected;
-      savedView = graph?.view() ?? null;
+      session.savedView = session.graph?.view() ?? null;
     }
     const known = state.trail.indexOf(index);
     if (known >= 0) state.trail = state.trail.slice(0, known + 1);
@@ -792,15 +796,15 @@ export function mount(options: MountOptions): Mounted {
       state.picked = [saved];
       setCard(cardOfSelection());
     } else clearSelection();
-    pendingView = savedView;
-    savedView = null;
+    session.pendingView = session.savedView;
+    session.savedView = null;
     render();
   }
 
   function dropTrail(): void {
     state.trail = [];
     state.savedSelection = null;
-    savedView = null;
+    session.savedView = null;
   }
 
   function adopt(picked: number[], card: Card): void {
@@ -851,7 +855,7 @@ export function mount(options: MountOptions): Mounted {
     const current = state.lang;
     const bulkText = reportText(state.report, current);
     shell?.patch({
-      counts: countsText,
+      counts: session.countsText,
       backHidden: state.trail.length === 0,
       sideLabel: sideLabel(),
       undoDisabled: undoStack.length === 0,
@@ -883,23 +887,23 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = options.attachGraph(host, elements, layoutName, pickInGraph, applyBox, depth.step, edits.connectHooks);
-      else graph.update(elements, layoutName);
-      graph.show(state.picked);
-      graph.setBoxSelect(state.boxSelect);
-      graph.setNodeDrag(screen.mode.kind === 'edit');
-      graph.setConnect(connectSource());
-      if (pendingView) graph.setView(pendingView);
-      pendingView = null;
+      if (!session.graph) session.graph = options.attachGraph(host, elements, layoutName, pickInGraph, applyBox, depth.step, edits.connectHooks);
+      else session.graph.update(elements, layoutName);
+      session.graph.show(state.picked);
+      session.graph.setBoxSelect(state.boxSelect);
+      session.graph.setNodeDrag(screen.mode.kind === 'edit');
+      session.graph.setConnect(connectSource());
+      if (session.pendingView) session.graph.setView(session.pendingView);
+      session.pendingView = null;
       state.graphFailed = false;
     } catch {
       state.graphFailed = true;
       try {
-        graph?.destroy();
+        session.graph?.destroy();
       } catch {
         state.graphFailed = true;
       }
-      graph = null;
+      session.graph = null;
     }
   }
 
@@ -913,7 +917,7 @@ export function mount(options: MountOptions): Mounted {
     showInTable();
     const made = state.selected;
     const key = made === null || screen.tab === 'document' ? undefined : rowsOf(screen.tab, scopeAt()).find((row) => row.index === made)?.key;
-    if (key !== undefined) tablePage?.revealEntry(key);
+    if (key !== undefined) session.tablePage?.revealEntry(key);
   }
 
   function rowsBehind(index: number): number {
@@ -965,11 +969,11 @@ export function mount(options: MountOptions): Mounted {
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, scene, layoutName);
-    graph?.setDepthFade(center === null ? depth.fade() : null);
+    session.graph?.setDepthFade(center === null ? depth.fade() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: screen.mode.kind };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, actions, relatives, current, {
+    if (!samePane(session.popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, actions, relatives, current, {
       close() {
         setCard('none');
         state.externalId = null;
@@ -995,8 +999,8 @@ export function mount(options: MountOptions): Mounted {
         },
       }),
     });
-    popupKey = paneKey;
-    countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
+    session.popupKey = paneKey;
+    session.countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
     return actions;
   }
 
@@ -1062,13 +1066,13 @@ export function mount(options: MountOptions): Mounted {
     const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
-    if (tablePage && screen.page.kind === 'table') tablePage.update(tableModel());
-    if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
-    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? user(returnFromJump) : null);
+    if (session.tablePage && screen.page.kind === 'table') session.tablePage.update(tableModel());
+    if (session.jumpReturn && session.jumpReturn.to !== state.scope) session.jumpReturn = null;
+    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.jumpReturn ? user(returnFromJump) : null);
     const drawn = screen.page.kind === 'graph' ? shell.graph : null;
-    if (drawn && schedule && !graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
+    if (drawn && schedule && !session.graph && session.graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const relatives = relativesFor(state.doc, state.selected);
-    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
+    const actions = drawn && session.graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
@@ -1115,7 +1119,7 @@ export function mount(options: MountOptions): Mounted {
       render();
     }));
     if (api.graph) depth.place(api.graph.depthHost);
-    if (api.table) tablePage = createTablePage(api.table.tableHost, options.grid, tableLayout, {
+    if (api.table) session.tablePage = createTablePage(api.table.tableHost, options.grid, tableLayout, {
       tab: user((id: TabId) => {
         send({ type: 'tab', tab: id });
         render();
@@ -1203,7 +1207,7 @@ export function mount(options: MountOptions): Mounted {
         return;
       }
       if (event.key !== 'Escape') return;
-      if (tablePage?.dismiss() || !(cardOpen(screen) || offerShown(screen))) return;
+      if (session.tablePage?.dismiss() || !(cardOpen(screen) || offerShown(screen))) return;
       send({ type: 'offerClosed' });
       if (cardOpen(screen)) {
         setCard('none');
@@ -1288,13 +1292,13 @@ export function mount(options: MountOptions): Mounted {
     collapse(value) {
       send({ type: 'panelFolded', folded: value });
       render();
-      if (screen.page.kind === 'table') tablePage?.redraw();
+      if (screen.page.kind === 'table') session.tablePage?.redraw();
     },
     foldHeader(value) {
       send({ type: 'headerFolded', folded: value });
       render();
-      if (screen.page.kind === 'graph') graph?.resize();
-      else if (screen.page.kind === 'table') tablePage?.redraw();
+      if (screen.page.kind === 'graph') session.graph?.resize();
+      else if (screen.page.kind === 'table') session.tablePage?.redraw();
     },
     menu(open) {
       send({ type: 'menu', open });
@@ -1331,7 +1335,7 @@ export function mount(options: MountOptions): Mounted {
     undo,
     redo,
     zoom(kind) {
-      graph?.zoom(kind);
+      session.graph?.zoom(kind);
     },
     palette: edits.palette,
     show: user((next: PageName) => {
