@@ -313,3 +313,32 @@ describe('a property column in the table', () => {
     assert.equal(indented(page.mounted.getDocument()), indented(parseDocument(SOURCE)));
   });
 });
+
+describe('a header query typed one key at a time on a sorted column of numbers and texts', () => {
+  const SCORES: readonly (readonly [number | string, string])[] = [['1.10x', 'ab'], [1.3, 'ab'], [1.3, 'a'], ['1.10x', 'a'], [1.25, 'ab'], [1.3, 'ab'], [1.3, 'a'], [1.3, 'ab'], [1.05, 'ab']];
+  const text = JSON.stringify({
+    '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+    '@graph': [
+      { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+      ...SCORES.map(([score, comment], at) => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:p', to: ['urn:p'], relationshipType: 'other', security_score: score, comment })),
+    ],
+  });
+  const scores = (queries: readonly string[], sortFirst: boolean): string[] => {
+    const page = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships', 'view', text);
+    const sort = (): boolean => page.fire(page.find('thead button[data-column="property:security_score"]'), 'click');
+    if (sortFirst) sort();
+    const search = page.find<HTMLInputElement>('input[data-role="search"]');
+    for (const query of queries) {
+      search.value = query;
+      page.fire(search, 'input');
+    }
+    if (!sortFirst) sort();
+    return [...page.root.querySelectorAll('tbody td[data-column="property:security_score"]')].map((cell) => cell.textContent ?? '');
+  };
+
+  it('shows the rows in the order of a sort after the query', () => {
+    const sorted = scores(['ab'], false);
+    assert.deepEqual(scores(['ab'], true), sorted);
+    assert.deepEqual(scores(['a', 'ab'], true), sorted);
+  });
+});
