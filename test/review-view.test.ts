@@ -473,6 +473,27 @@ describe('search', () => {
     assert.equal(search.value, 'bet');
   });
 
+  it('applies a type chosen before the pause after the typed query, and undoes the two in turn', () => {
+    const page = open(documentOf([
+      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+      { type: 'software_File', spdxId: 'urn:b', name: 'alps' },
+      { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
+    ]), { searchDelay: 60_000 });
+    const search = find<HTMLInputElement>(page.root, 'input[data-role="search"]');
+    const type = find<HTMLSelectElement>(page.root, 'select[data-role="type-filter"]');
+    const drawn = (): string[] => (page.seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort();
+    search.value = 'alp';
+    search.dispatchEvent(event(page.document, 'input'));
+    pick(type, 'software_Package');
+    type.dispatchEvent(event(page.document, 'change'));
+    assert.deepEqual([search.value, drawn()], ['alp', ['alpha']]);
+    click(page, 'button[data-role="undo"]');
+    assert.deepEqual([search.value, drawn()], ['alp', ['alpha', 'alps']]);
+    click(page, 'button[data-role="undo"]');
+    assert.deepEqual([search.value, drawn()], ['', ['alpha', 'alps', 'gamma']]);
+    assert.equal(find<HTMLButtonElement>(page.root, 'button[data-role="undo"]').disabled, true);
+  });
+
   it('keeps the table search typed in one tab when another tab opens before the pause', async () => {
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
