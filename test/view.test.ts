@@ -239,7 +239,6 @@ describe('mount', () => {
       searchDelay: 0,
       attachGraph: () => fakeGraph(),
     });
-    // The DOM of the tests has no modal dialog.
     for (const dialog of root.querySelectorAll('dialog')) dialog.showModal = () => dialog.setAttribute('open', '');
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;

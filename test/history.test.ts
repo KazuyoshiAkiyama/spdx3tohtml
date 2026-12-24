@@ -26,7 +26,6 @@ function page() {
       return fakeGraph({ update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }) });
     },
   });
-  // The DOM of the tests has no modal dialog.
   for (const dialog of root.querySelectorAll('dialog')) {
     dialog.showModal = () => dialog.setAttribute('open', '');
     dialog.close = () => dialog.removeAttribute('open');

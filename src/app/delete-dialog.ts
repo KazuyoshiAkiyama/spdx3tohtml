@@ -136,12 +136,9 @@ export function buildConfirmDialog(owner: Document, lang: () => Lang): ConfirmDi
     body.textContent = asked.message(current);
   };
   cancel.addEventListener('click', () => dialog.close());
-  // The answer may ask the next question in this dialog before the close event of this one arrives, so the close event clears nothing.
   yes.addEventListener('click', () => {
-    const question = asked;
-    asked = null;
     dialog.close();
-    question?.yes();
+    asked?.yes();
   });
   return {
     dialog,
