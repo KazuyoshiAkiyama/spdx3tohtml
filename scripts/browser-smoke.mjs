@@ -504,6 +504,43 @@ async function labels(page, name, shotPrefix) {
   await settle(page);
 }
 
+// The nodes that a press can hit, the one with the most room around it first.
+function nodesByRoom(page) {
+  return page.evaluate(() => {
+    const graph = document.querySelector('#graph');
+    const stage = graph.getBoundingClientRect();
+    const all = graph.nodePlaces().filter((node) => node.index >= 0).flatMap((node) => {
+      const at = graph.nodeAt(node.index);
+      return at ? [{ index: node.index, x: stage.left + at.x, y: stage.top + at.y }] : [];
+    });
+    const room = (node) => Math.min(...all.filter((other) => other !== node).map((other) => Math.hypot(other.x - node.x, other.y - node.y)));
+    return all.filter((node) => node.x > stage.left + 90 && node.x < stage.right - 90 && node.y > stage.top + 60 && node.y < stage.bottom - 60
+      && graph.contains(document.elementFromPoint(node.x, node.y))).map((node) => ({ ...node, room: room(node) })).sort((a, b) => b.room - a.room);
+  });
+}
+
+async function labelPriority(page, name) {
+  const fail = (message) => problems.push(`[${name}] labelPriority: ${message}`);
+  await freshStart(page);
+  await page.click('[data-role="page-graph"]');
+  await page.click('[data-role="view-human"]');
+  await page.click('[data-role="zoom-fit"]');
+  await settle(page);
+  const [chosen] = await nodesByRoom(page);
+  if (!chosen) return fail('the graph has no node to click');
+  await page.mouse.click(chosen.x, chosen.y);
+  await settle(page);
+  // Picked after the click, whose inspector can cover a node. A label this far away cannot collide with the label of the selected node, which would drop it.
+  const pointed = (await nodesByRoom(page)).find((node) => Math.hypot(node.x - chosen.x, node.y - chosen.y) > 300);
+  if (!pointed) return fail('the graph has no second node far from the selected one');
+  await page.mouse.move(pointed.x, pointed.y);
+  await settle(page);
+  const order = await page.evaluate(() => document.querySelector('#graph').labelBoxes().map((box) => box.id));
+  console.log(name, 'labelPriority:', JSON.stringify({ chosen: chosen.index, pointed: pointed.index, order }));
+  if (order[0] !== `n${chosen.index}` || order[1] !== `n${pointed.index}`) fail(`the labels are placed in the order ${order.join(' ')}, not the selected node n${chosen.index}, then the node under the pointer n${pointed.index}, then the neighbours`);
+  await page.mouse.move(0, 0);
+}
+
 async function toolbar(page, name, roles) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const facts = await page.evaluate((wanted) => wanted.map((role) => {
@@ -2439,19 +2476,7 @@ async function graphDrag(page, name, shotPrefix) {
     return found ? { x: stage.left + found.x, y: stage.top + found.y } : null;
   }, index);
   const selection = () => page.evaluate(() => /[#&]el=([^&]*)/.exec(location.hash)?.[1] ?? null);
-  const pick = (not) => page.evaluate((skip) => {
-    const graph = document.querySelector('#graph');
-    const stage = graph.getBoundingClientRect();
-    const all = graph.nodePlaces().filter((node) => node.index >= 0).flatMap((node) => {
-      const at = graph.nodeAt(node.index);
-      return at ? [{ index: node.index, x: stage.left + at.x, y: stage.top + at.y }] : [];
-    });
-    const room = (node) => Math.min(...all.filter((other) => other !== node).map((other) => Math.hypot(other.x - node.x, other.y - node.y)));
-    const free = all.filter((node) => !skip.includes(node.index)
-      && node.x > stage.left + 90 && node.x < stage.right - 90 && node.y > stage.top + 60 && node.y < stage.bottom - 60
-      && graph.contains(document.elementFromPoint(node.x, node.y))).map((node) => ({ ...node, room: room(node) }));
-    return free.sort((a, b) => b.room - a.room)[0] ?? null;
-  }, not);
+  const pick = async (not) => (await nodesByRoom(page)).find((node) => !not.includes(node.index)) ?? null;
   const mouseDrag = async (from, by) => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -3053,6 +3078,7 @@ for (const view of [
   }
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
   if (view.name === 'desktop') await goToParent(page, view.name);
+  if (view.name === 'desktop') await labelPriority(page, view.name);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tableRows(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tinyRows(page, view.name, shotPrefix);
