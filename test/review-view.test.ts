@@ -409,7 +409,13 @@ describe('search', () => {
         searchDelay: 20,
         grid: (host, spec, handlers) => {
           const grid = mountPlainGrid(host, spec, handlers);
-          return { ...grid, update: (model) => void (updates++, grid.update(model)) };
+          return {
+            ...grid,
+            update(model) {
+              updates += 1;
+              grid.update(model);
+            },
+          };
         },
       });
       click(page, 'button[data-role="page-table"]');
