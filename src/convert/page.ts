@@ -14,7 +14,7 @@ import { oneLine } from '../model/one-line.ts';
 
 export type Put = (text: string) => void | Promise<void>;
 
-export interface PageStream {
+interface PageStream {
   source: ChunkSource;
   page: Omit<PageInput, 'licenseTexts'>;
   diff?: { name: string; document: SpdxDocument };
@@ -99,7 +99,7 @@ export interface PageOptions {
   licenseTexts: boolean;
 }
 
-export interface PageSources extends Pick<PageOptions, 'title' | 'theme' | 'lang' | 'edit' | 'view' | 'licenseTexts'> {
+interface PageSources extends Pick<PageOptions, 'title' | 'theme' | 'lang' | 'edit' | 'view' | 'licenseTexts'> {
   icon: { name: string; bytes: () => Promise<Uint8Array> } | null;
   config: (() => Promise<string>) | null;
   vex: readonly { name: string; text: () => Promise<string> }[];
@@ -135,7 +135,7 @@ export async function pageOptions(sources: PageSources): Promise<{ page: PageOpt
   return { page: { title, theme, lang, edit, view, licenseTexts, icon, columns, vex, diff }, warnings };
 }
 
-export type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'> & { licenseTexts: () => LicenseTexts };
+type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'> & { licenseTexts: () => LicenseTexts };
 
 export async function writePage(source: ChunkSource, put: Put, options: PageOptions, assets: PageAssets): Promise<string[]> {
   const { icon, columns, vex } = options;

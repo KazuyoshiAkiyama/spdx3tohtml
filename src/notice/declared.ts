@@ -36,7 +36,7 @@ export const COMMAND_NOT_BUNDLED: Readonly<Record<string, readonly string[]>> = 
 
 export const ACCEPTED_LICENSES: readonly string[] = ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 'MIT'];
 
-export interface BuildOnlyLicense {
+interface BuildOnlyLicense {
   license: string;
   package: string;
   installedBy: string;

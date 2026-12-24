@@ -12,7 +12,7 @@ export interface Declared {
   notBundled: Readonly<Record<string, readonly string[]>>;
 }
 
-export interface CollectInput {
+interface CollectInput {
   moduleIds: readonly string[];
   root: string;
   source: FileSource;

@@ -21,7 +21,7 @@ export interface PartStore {
   hold(parts: Iterable<number>): Promise<Hold>;
 }
 
-export interface StoreOptions<Task, Result> {
+interface StoreOptions<Task, Result> {
   found: FoundParts;
   pool: PartPool<Task, Result>;
   task: Task;

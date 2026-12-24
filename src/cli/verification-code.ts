@@ -10,7 +10,7 @@ function verificationCode(fileSha1: readonly string[]): string {
   return createHash('sha1').update(sorted.join(''), 'ascii').digest('hex');
 }
 
-export interface Recomputed {
+interface Recomputed {
   document: SpdxDocument;
   recomputed: number;
   changed: number;
