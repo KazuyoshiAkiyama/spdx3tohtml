@@ -27,7 +27,7 @@ The design changes the behavior in this table. Each row names the file that hold
 | The page saves through **Save as**, **Save JSON-LD**, and **Save HTML**. Each one writes a file through the browser. | `saveAs`, `saveJson`, and `saveHtml` in `src/app/mount.ts`, `src/app/save-as.ts` |
 | A save of an edited document first gives the document a new identity. | `written` in `src/app/mount.ts`, `stampEdited` in `src/model/stamp.ts` |
 | The page holds an unsaved mark, and `beforeunload` warns while the mark is set. | `noteDirty` and `onBeforeUnload` in `src/app/mount.ts` |
-| The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `validateDocument` in `src/model/validate.ts`, `checkModelConformance` in `src/model/conformance.ts` |
+| The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `checking` in `src/model/validate.ts`, `conforming` in `src/model/conformance.ts` |
 | The Content Security Policy of the page is one constant. It has `connect-src 'none'`, so the page can reach no server. | `CONTENT_SECURITY_POLICY` in `src/html/page.ts` |
 | The source under `src/` never assigns `innerHTML`, and the bundle holds no `eval(` and no `new Function(`. | `test/view.test.ts`, `test/bundle.test.ts` |
 | Without an input file the command reads standard input. | `readDocument` in `src/cli/run.ts` |

@@ -17,8 +17,7 @@ import { TAB_IDS } from '../src/model/tabs.ts';
 import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
-import { freshRoot } from './support/page.ts';
-import { pageParts } from './support/page.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const RICH = parseDocument(fixture('rich-sample.spdx.json'));
 const CACHE = 85_000_000;

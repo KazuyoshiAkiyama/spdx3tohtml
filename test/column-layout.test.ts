@@ -11,7 +11,7 @@ import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { pageParts } from './support/page.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -32,11 +32,7 @@ const sample = JSON.stringify({
 });
 
 function open(layout: TableLayout | undefined, tab: GridTab = 'packages', columns?: string, picks: string[] = []): Element {
-  const doc = globalThis.document;
-  doc.documentElement.lang = 'en';
-  doc.body.replaceChildren();
-  const root = doc.createElement('div');
-  doc.body.append(root);
+  const root = freshRoot();
   mount({
     root,
     document: parseDocument(sample),

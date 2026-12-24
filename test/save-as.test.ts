@@ -6,10 +6,10 @@ import { renameElement, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
-import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
+import { embeddedJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
-import { freshRoot } from './support/page.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -49,7 +49,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title, css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts({ title }),
     searchDelay: 0,
     confirm: () => false,
     host,

@@ -221,8 +221,8 @@ describe('drill-down into a hub', () => {
     assert.equal(elements.nodes.some((node) => node.data.id === 'more-in' && node.data.label === `+${301 - DETAIL_SIDE_LIMIT}`), true);
     const container = detailElements(doc, 2);
     assert.equal(container.nodes.some((node) => node.data.id === 'more-out'), true);
-    assert.ok(container.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 3);
-    assert.ok(elements.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 3);
+    assert.equal(container.nodes.length, DETAIL_SIDE_LIMIT + 2);
+    assert.equal(elements.nodes.length, DETAIL_SIDE_LIMIT + 3);
     const known = new Set(elements.nodes.map((node) => node.data.id));
     assert.equal(elements.edges.every((edge) => known.has(edge.data.source) && known.has(edge.data.target)), true);
   });
@@ -279,9 +279,8 @@ describe('the key of a node', () => {
 
   it('does not change when an element before it is deleted and the indexes shift', () => {
     const keys = (source: SpdxDocument): string[] => graphElements(source, ALL).nodes.filter((node) => node.data.external !== undefined).map((node) => node.data.key).sort();
-    const before = keys(doc);
-    const without = documentOf(graphOf(doc).filter((obj) => obj['spdxId'] !== 'urn:r4'));
-    assert.deepEqual(keys(without), before);
+    const withFirst = documentOf([{ type: 'Person', spdxId: 'urn:first', name: 'first' }, ...graphOf(doc)]);
+    assert.deepEqual(keys(doc), keys(withFirst));
   });
 
   it('is unique among the nodes of every view', () => {
