@@ -197,13 +197,11 @@ export function mount(options: MountOptions): Mounted {
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
   const viewOnly = screen.mode.kind === 'viewOnly';
-  const port = {
+  const edits = editCommands({
     owner: doc,
     root: options.root,
     state,
     viewOnly,
-    clip,
-    board,
     shell: () => shell,
     ask,
     allowEdit,
@@ -216,12 +214,11 @@ export function mount(options: MountOptions): Mounted {
       render();
     },
     render,
-  };
-  const edits = editCommands(port);
+  });
   const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
   const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks.done(), render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
-  const clips = clipCommands(port);
+  const clips = clipCommands({ owner: doc, state, viewOnly, clip, board, allowEdit, edited, adopt, render });
   const dialogs = [...edits.dialogs, saving.dialog, licenseDialog, ...clips.dialogs];
 
   function send(event: ScreenEvent): void {
