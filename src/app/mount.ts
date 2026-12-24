@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
-import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
@@ -10,10 +10,8 @@ import { legalRelationshipClasses, legalRelationshipTypes } from '../model/relat
 import { detailElements, draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
 import { scopeElements } from '../model/scope.ts';
-import { sameDocument, stampEdited, TOOL_NAME, type Renames, type Stamp } from '../model/stamp.ts';
-import { TOOL_VERSION } from '../model/version.ts';
+import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
@@ -23,11 +21,10 @@ import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking } from '../model/validate.ts';
-import { savedPage, type Lang, type PageInput } from '../html/page.ts';
+import type { Lang, PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { el } from './dom.ts';
-import { blobInBatches, download } from './download.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, type NodeActions, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
@@ -41,7 +38,7 @@ import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, 
 import { renderInspector } from './inspector.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
-import { browserHost, buildSavedDialog, type SaveHost } from './save-as.ts';
+import { browserHost, createSaving, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
@@ -86,9 +83,6 @@ interface PageState {
   renames: Renames;
   externalId: string | null;
   report: Report | null;
-  stamped: Omit<Stamp, 'document'> | null;
-  unsaved: boolean;
-  savedUnvalidated: boolean;
   graphFailed: boolean;
 }
 
@@ -171,13 +165,9 @@ export function mount(options: MountOptions): Mounted {
     renames: new Map(),
     externalId: null,
     report: null,
-    stamped: null,
-    unsaved: false,
-    savedUnvalidated: false,
     graphFailed: false,
   };
   let screen = startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
-  let savedDocument = state.doc;
   let shell: ShellHandle | null = null;
   let graph: GraphBinding | null = null;
   let savedView: GraphView | null = null;
@@ -210,7 +200,6 @@ export function mount(options: MountOptions): Mounted {
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
   let graphReady: (() => void)[] = [];
   const schedule = options.schedule ?? null;
-  const host: SaveHost = { ...browserHost(window), ...options.host };
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const isColumn = columnCheck(tableLayout);
@@ -288,7 +277,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function openDialogs(): HTMLDialogElement[] {
-    return [elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
+    return [elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
   }
 
   function setCard(card: Card): void {
@@ -329,7 +318,6 @@ export function mount(options: MountOptions): Mounted {
     pendingView = null;
     const search = options.root.querySelector('input[data-role="search"]');
     if (search instanceof HTMLInputElement) search.value = state.query;
-    noteDirty();
     render();
   }
 
@@ -726,62 +714,6 @@ export function mount(options: MountOptions): Mounted {
     if (missing.length > 0) state.expansion = { counts: state.expansion.counts, pinned: new Set([...state.expansion.pinned, ...missing]) };
   }
 
-  function noteDirty(): void {
-    state.unsaved = state.doc !== savedDocument;
-  }
-
-  function rememberSave(saved: SpdxDocument = state.doc): void {
-    savedDocument = saved;
-    noteDirty();
-  }
-
-  function written(): { saved: SpdxDocument; stamp: Stamp | null } {
-    const stamp = stampEdited(options.document, state.doc, { now: (options.now ?? (() => new Date()))(), version: TOOL_VERSION, renames: state.renames });
-    return { saved: stamp?.document ?? state.doc, stamp };
-  }
-
-  function pageBlob(saved: SpdxDocument): Promise<Blob> {
-    const page = savedPage({ ...options.parts, lang: state.lang }, saved);
-    return page.then((parts) => blobInBatches(parts, 'text/html'));
-  }
-
-  function noteSaved(saved: SpdxDocument, stamp: Stamp | null): void {
-    rememberSave(saved);
-    state.savedUnvalidated = validation?.kind !== 'done';
-    state.stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
-    render();
-  }
-
-  async function saveAs(): Promise<void> {
-    const owner = options.root.ownerDocument;
-    const held = state.doc;
-    const { saved: edited, stamp } = written();
-    // The picker opens before the compression ends, while the click still counts as a user activation.
-    const page = pageBlob(edited);
-    const current = locationFileName(host.location.pathname);
-    const name = `${saveStem(htmlStem(current) ?? fileStem(options.parts.title), !sameDocument(options.document, held))}.html`;
-    let saved = name;
-    let picked = false;
-    if (host.pick) {
-      try {
-        const target = await host.pick(name);
-        if (!target) return;
-        await target.write(await page);
-        saved = target.name;
-        picked = true;
-      } catch {
-        download(owner, name, await page);
-      }
-    } else download(owner, name, await page);
-    const html = await page;
-    noteSaved(held, stamp);
-    const same = picked && saved === current;
-    savedDialog?.ask(same ? 'same' : 'other', saved, () => {
-      if (same && host.location.protocol === 'file:') host.location.reload();
-      else host.open(URL.createObjectURL(html));
-    });
-  }
-
   function toggleSort(column: ColumnId): void {
     const current = state.sorts[screen.tab];
     const direction = current?.column === column && current.direction === 'asc' ? 'desc' : 'asc';
@@ -1032,7 +964,7 @@ export function mount(options: MountOptions): Mounted {
     typeFilter?.setAttribute('aria-label', text(state.lang, 'typeFilter'));
     elementDialog?.apply();
     relationshipDialog?.apply();
-    savedDialog?.apply();
+    saving.dialog.apply();
     licenseDialog?.apply();
     bulkDialog?.apply();
     cascadeDialog?.apply();
@@ -1064,8 +996,8 @@ export function mount(options: MountOptions): Mounted {
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
       canvas: state.canvas,
-      unsaved: state.unsaved,
-      saveNotice: stampedText(),
+      unsaved: saving.unsaved(),
+      saveNotice: saving.notice(),
       layout: state.layout,
     });
   }
@@ -1105,24 +1037,6 @@ export function mount(options: MountOptions): Mounted {
       }
       graph = null;
     }
-  }
-
-  function stampedText(): string {
-    const stamped = state.stamped;
-    const parts: string[] = [];
-    if (stamped) {
-      if (stamped.newInfo === 'none') parts.push(text(state.lang, 'savedUnstamped'));
-      else {
-        parts.push(text(state.lang, 'savedStamped', { tool: TOOL_NAME }));
-        if (stamped.newInfo === 'created') parts.push(text(state.lang, 'savedNoDocument'));
-        else if (stamped.documentId === null) parts.push(text(state.lang, 'savedNoIdentifier'));
-        else parts.push(text(state.lang, 'savedIdentifier', { id: stamped.documentId }));
-      }
-      if (stamped.references > 0) parts.push(text(state.lang, 'savedMoved', { count: stamped.references }));
-      if (stamped.verified) parts.push(text(state.lang, 'savedVerification'));
-    }
-    if (state.savedUnvalidated && validation?.kind !== 'done') parts.push(text(state.lang, 'savedUnvalidated'));
-    return parts.join(' ');
   }
 
   function relatableId(index: number): string | undefined {
@@ -1318,9 +1232,7 @@ export function mount(options: MountOptions): Mounted {
     state.doc = next;
     state.entry = null;
     state.report = null;
-    state.stamped = null;
-    state.savedUnvalidated = false;
-    noteDirty();
+    saving.forget();
   }
 
   function setValue(index: number, key: string, value: Json): void {
@@ -1665,7 +1577,7 @@ export function mount(options: MountOptions): Mounted {
         removeAt(index);
       }),
     });
-    api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built ? [built.dialog] : [])));
+    api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built ? [built.dialog] : [])));
     const busy = (): boolean => openDialogs().length > 0;
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
@@ -1681,7 +1593,7 @@ export function mount(options: MountOptions): Mounted {
           active.blur();
           giveBack(find());
         }
-        void saveAs();
+        void saving.saveAs();
         return;
       }
       if (held) return;
@@ -1708,7 +1620,7 @@ export function mount(options: MountOptions): Mounted {
       render();
     };
     const onBeforeUnload = (event: Event): void => {
-      if (!state.unsaved) return;
+      if (!saving.unsaved()) return;
       event.preventDefault();
       if ('returnValue' in event) event.returnValue = true;
     };
@@ -1821,21 +1733,13 @@ export function mount(options: MountOptions): Mounted {
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
     saveJson() {
-      const { saved, stamp } = written();
-      download(doc, `${fileStem(options.parts.title)}.json`, blobInBatches(indentedPieces(saved), 'application/ld+json'));
-      noteSaved(state.doc, stamp);
+      saving.saveJson();
     },
     saveHtml() {
-      const held = state.doc;
-      const { saved, stamp } = written();
-      const name = `${fileStem(options.parts.title)}.html`;
-      void pageBlob(saved).then((page) => {
-        download(doc, name, page);
-        noteSaved(held, stamp);
-      });
+      saving.saveHtml();
     },
     saveAs() {
-      void saveAs();
+      void saving.saveAs();
     },
     openElement() {
       openElementDialog();
@@ -1888,8 +1792,7 @@ export function mount(options: MountOptions): Mounted {
       render();
     },
     dismissSaveNotice() {
-      state.stamped = null;
-      state.savedUnvalidated = false;
+      saving.forget();
       render();
     },
   };
@@ -1905,7 +1808,7 @@ export function mount(options: MountOptions): Mounted {
     state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
     render();
   });
-  const savedDialog = buildSavedDialog(doc, lang);
+  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => validation?.kind === 'done', render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const cascadeDialog = viewOnly ? null : buildCascadeDialog(doc, lang);
   const rootDialog = viewOnly ? null : buildRootDialog(doc, lang);
@@ -1949,11 +1852,6 @@ function samePane(left: PaneKey | null, right: PaneKey): boolean {
     && left.badge === right.badge
     && left.expanded === right.expanded
     && left.mode === right.mode;
-}
-
-function fileStem(title: string): string {
-  const cleaned = title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80);
-  return cleaned === '' ? 'spdx3tohtml' : cleaned;
 }
 
 function isTextTarget(target: EventTarget | null): boolean {
