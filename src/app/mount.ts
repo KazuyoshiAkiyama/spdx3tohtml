@@ -81,6 +81,7 @@ interface PageState {
   externalId: string | null;
   report: Report | null;
   graphFailed: boolean;
+  screen: Screen;
 }
 
 interface Schedule {
@@ -173,8 +174,8 @@ export function mount(options: MountOptions): Mounted {
     externalId: null,
     report: null,
     graphFailed: false,
+    screen: startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view),
   };
-  let screen = startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view);
   let shell: ShellHandle | null = null;
   const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null, countsText: '', popupKey: null, graphLoad: 'idle', graphReady: [] };
   let undoStack: Snapshot[] = [];
@@ -211,14 +212,14 @@ export function mount(options: MountOptions): Mounted {
   });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const clips = clipCommands({ owner: doc, state, clip, board, allowEdit, edited, adopt, render });
-  const dialogs = screen.mode.kind === 'viewOnly' ? [exporting.dialog, licenseDialog] : [...edits.dialogs, exporting.dialog, licenseDialog, clips.dialog];
+  const dialogs = state.screen.mode.kind === 'viewOnly' ? [exporting.dialog, licenseDialog] : [...edits.dialogs, exporting.dialog, licenseDialog, clips.dialog];
 
   function send(event: ScreenEvent): void {
-    const next = nextScreen(screen, event);
-    if (next === screen) return;
-    if (offerShown(next) && !offerShown(screen)) noticeFrom = heldStop();
-    screen = next;
-    shell?.show(screen);
+    const next = nextScreen(state.screen, event);
+    if (next === state.screen) return;
+    if (offerShown(next) && !offerShown(state.screen)) noticeFrom = heldStop();
+    state.screen = next;
+    shell?.show(state.screen);
   }
 
   function applyTyped(): void {
@@ -235,8 +236,8 @@ export function mount(options: MountOptions): Mounted {
 
   function currentNav(): Nav {
     return {
-      page: screen.views === 'both' ? screen.page.kind : 'table',
-      tab: screen.tab,
+      page: state.screen.views === 'both' ? state.screen.page.kind : 'table',
+      tab: state.screen.tab,
       element: idAt(state.selected),
       row: shownEntry(),
       scope: state.scope,
@@ -270,8 +271,8 @@ export function mount(options: MountOptions): Mounted {
       const row = want.row === null || want.tab === 'document' ? undefined : rowsOf(want.tab, scopeAt()).find((held) => held.key === want.row);
       if (row) selectEntry(row);
       else select(index < 0 ? null : index);
-      if (screen.views === 'both' && screen.page.kind !== want.page) goPage(want.page);
-      if (screen.page.kind === 'table') {
+      if (state.screen.views === 'both' && state.screen.page.kind !== want.page) goPage(want.page);
+      if (state.screen.page.kind === 'table') {
         if (row) session.tablePage?.revealEntry(row.key);
         else if (index >= 0) session.tablePage?.reveal(index);
       }
@@ -299,12 +300,12 @@ export function mount(options: MountOptions): Mounted {
 
   function allowEdit(): boolean {
     send({ type: 'editAttempted' });
-    return screen.mode.kind === 'edit';
+    return state.screen.mode.kind === 'edit';
   }
 
   function snapshot(): Snapshot {
     const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(screen) };
+    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
   }
 
   function record(): void {
@@ -422,7 +423,7 @@ export function mount(options: MountOptions): Mounted {
     session.pendingView = null;
     const backView = session.savedView;
     startScope(index);
-    session.jumpReturn = { to: state.scope, tab: screen.tab, root: state.doc.root, view, backView, shown };
+    session.jumpReturn = { to: state.scope, tab: state.screen.tab, root: state.doc.root, view, backView, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
@@ -451,7 +452,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function restoredJump(scope: number | null, tab: TabId): JumpReturn | null {
-    return scope === null || screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, shown: freshShown(null, scope) };
+    return scope === null || state.screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, shown: freshShown(null, scope) };
   }
 
   function returnFromJump(): void {
@@ -479,12 +480,12 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function shownEntry(): string | null {
-    return state.entry?.tab === screen.tab && state.entry.selected === state.selected ? state.entry.key : null;
+    return state.entry?.tab === state.screen.tab && state.entry.selected === state.selected ? state.entry.key : null;
   }
 
   function selectEntry(row: Row): void {
     select(row.index);
-    state.entry = { tab: screen.tab, key: row.key, selected: state.selected };
+    state.entry = { tab: state.screen.tab, key: row.key, selected: state.selected };
     render();
   }
 
@@ -567,7 +568,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function jumpTo({ graphIndex, field }: IssuePlace): void {
-    if (graphIndex === null && screen.views !== 'graph') {
+    if (graphIndex === null && state.screen.views !== 'graph') {
       send({ type: 'tab', tab: 'document' });
       goPage('table');
       if (field !== null) session.tablePage?.focusRoot(field);
@@ -583,7 +584,7 @@ export function mount(options: MountOptions): Mounted {
     jump = { before, recorded: false };
     try {
       select(index);
-      if (screen.page.kind === 'table') showInTable();
+      if (state.screen.page.kind === 'table') showInTable();
       else centerInGraph(index);
       if (state.expansion !== before.expansion) record();
     } finally {
@@ -611,9 +612,9 @@ export function mount(options: MountOptions): Mounted {
   };
 
   function toggleSort(column: ColumnId): void {
-    const current = state.sorts[screen.tab];
+    const current = state.sorts[state.screen.tab];
     const direction = current?.column === column && current.direction === 'asc' ? 'desc' : 'asc';
-    state.sorts = { ...state.sorts, [screen.tab]: { column, direction } };
+    state.sorts = { ...state.sorts, [state.screen.tab]: { column, direction } };
     render();
   }
 
@@ -622,7 +623,7 @@ export function mount(options: MountOptions): Mounted {
     const held = state.doc;
     const shared = {
       lang: state.lang,
-      tab: screen.tab,
+      tab: state.screen.tab,
       editor: (source: CellSource) => cellEditor(held, source),
       counts: base ? diffCounts(base, state.doc, scope, propertyKeysOf, vex) : tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
@@ -632,14 +633,14 @@ export function mount(options: MountOptions): Mounted {
       document: tableFacts(state.doc).document,
       diff: null,
     };
-    if (screen.tab === 'document') {
+    if (state.screen.tab === 'document') {
       if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
       return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: panelCache.panel };
     }
-    const all = rowsOf(screen.tab, scope);
-    const sort = state.sorts[screen.tab] ?? null;
-    const filters = state.filters[screen.tab] ?? NO_FILTERS;
-    const within = state.tableSearch[screen.tab] ?? '';
+    const all = rowsOf(state.screen.tab, scope);
+    const sort = state.sorts[state.screen.tab] ?? null;
+    const filters = state.filters[state.screen.tab] ?? NO_FILTERS;
+    const within = state.tableSearch[state.screen.tab] ?? '';
     const { searched, rows } = viewRows(state.doc, all, { query: state.query, type: state.type, sort, within, filters });
     return {
       ...shared,
@@ -891,7 +892,7 @@ export function mount(options: MountOptions): Mounted {
       else session.graph.update(elements, layoutName);
       session.graph.show(state.picked);
       session.graph.setBoxSelect(state.boxSelect);
-      session.graph.setNodeDrag(screen.mode.kind === 'edit');
+      session.graph.setNodeDrag(state.screen.mode.kind === 'edit');
       session.graph.setConnect(connectSource());
       if (session.pendingView) session.graph.setView(session.pendingView);
       session.pendingView = null;
@@ -908,20 +909,20 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function connectSource(): number | null {
-    if (screen.mode.kind !== 'edit' || state.selected === null) return null;
+    if (state.screen.mode.kind !== 'edit' || state.selected === null) return null;
     return relatableId(state.doc, state.selected) === undefined ? null : state.selected;
   }
 
   function revealNew(): void {
-    if (screen.page.kind !== 'table') return;
+    if (state.screen.page.kind !== 'table') return;
     showInTable();
     const made = state.selected;
-    const key = made === null || screen.tab === 'document' ? undefined : rowsOf(screen.tab, scopeAt()).find((row) => row.index === made)?.key;
+    const key = made === null || state.screen.tab === 'document' ? undefined : rowsOf(state.screen.tab, scopeAt()).find((row) => row.index === made)?.key;
     if (key !== undefined) session.tablePage?.revealEntry(key);
   }
 
   function rowsBehind(index: number): number {
-    return screen.tab === 'document' ? 0 : rowsOf(screen.tab, scopeAt()).filter((row) => row.index === index).length;
+    return state.screen.tab === 'document' ? 0 : rowsOf(state.screen.tab, scopeAt()).filter((row) => row.index === index).length;
   }
 
   function removeSelected(): void {
@@ -972,8 +973,8 @@ export function mount(options: MountOptions): Mounted {
     session.graph?.setDepthFade(center === null ? depth.fade() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
-    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: screen.mode.kind };
-    if (!samePane(session.popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(screen), state.externalId, actions, relatives, current, {
+    const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
+    if (!samePane(session.popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, relatives, current, {
       close() {
         setCard('none');
         state.externalId = null;
@@ -986,7 +987,7 @@ export function mount(options: MountOptions): Mounted {
       expand,
       collapse,
       relative: user(goToRelative),
-      ...(screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
+      ...(state.screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
           if (!allowEdit()) {
@@ -1029,7 +1030,7 @@ export function mount(options: MountOptions): Mounted {
     if (!focusIsLost(doc)) return;
     const next = leaving?.() ?? null;
     if (next) next.focus();
-    else if (find) giveBack(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
+    else if (find) giveBack(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(state.screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
   }
 
   function redrawInspector(report: Report | null = state.report): void {
@@ -1066,17 +1067,17 @@ export function mount(options: MountOptions): Mounted {
     const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
-    if (session.tablePage && screen.page.kind === 'table') session.tablePage.update(tableModel());
+    if (session.tablePage && state.screen.page.kind === 'table') session.tablePage.update(tableModel());
     if (session.jumpReturn && session.jumpReturn.to !== state.scope) session.jumpReturn = null;
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.jumpReturn ? user(returnFromJump) : null);
-    const drawn = screen.page.kind === 'graph' ? shell.graph : null;
+    const drawn = state.screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !session.graph && session.graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const relatives = relativesFor(state.doc, state.selected);
     const actions = drawn && session.graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
-    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: screen.mode.kind };
+    const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, relatives, changes, licenseTexts, current, screen.mode.kind, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, relatives, changes, licenseTexts, current, state.screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) edits.setValue(inspected, key, value);
       },
@@ -1092,7 +1093,7 @@ export function mount(options: MountOptions): Mounted {
           drill: user(() => {
             if (state.selected === null) return;
             drillInto(state.selected);
-            if (screen.page.kind !== 'graph') goPage('graph');
+            if (state.screen.page.kind !== 'graph') goPage('graph');
           }),
           expand,
           collapse,
@@ -1127,19 +1128,19 @@ export function mount(options: MountOptions): Mounted {
       select: (index: number, how?: SelectHow) => (how === 'walk' ? select : user(select))(index),
       entry: (row: Row, how?: SelectHow) => (how === 'walk' ? selectEntry : user(selectEntry))(row),
       finding: user(openFinding),
-      editing: () => screen.mode.kind === 'edit',
+      editing: () => state.screen.mode.kind === 'edit',
       sort: toggleSort,
       filter: user((column: ColumnId, filter: ColumnFilter | null) => {
-        const next = withFilter(state.filters[screen.tab] ?? NO_FILTERS, column, filter);
-        state.filters = { ...state.filters, [screen.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
+        const next = withFilter(state.filters[state.screen.tab] ?? NO_FILTERS, column, filter);
+        state.filters = { ...state.filters, [state.screen.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
         render();
       }),
       clearFilters: user(() => {
-        state.filters = { ...state.filters, [screen.tab]: NO_FILTERS };
+        state.filters = { ...state.filters, [state.screen.tab]: NO_FILTERS };
         render();
       }),
-      search: (query) => tableField.type(query, tableSearch(screen.tab)),
-      searchNow: (query) => tableField.now(query, tableSearch(screen.tab)),
+      search: (query) => tableField.type(query, tableSearch(state.screen.tab)),
+      searchNow: (query) => tableField.now(query, tableSearch(state.screen.tab)),
       ...(api.graph ? { packageGraph: user(openPackageGraph) } : {}),
       scope(index) {
         setScope(index);
@@ -1154,7 +1155,7 @@ export function mount(options: MountOptions): Mounted {
       } : {}),
       canEdit() {
         const allowed = allowEdit();
-        if (!allowed && offerShown(screen)) options.root.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
+        if (!allowed && offerShown(state.screen)) options.root.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
         return allowed;
       },
       edit: edits.editCell,
@@ -1192,24 +1193,24 @@ export function mount(options: MountOptions): Mounted {
       }
       if (held) return;
       const typing = isTextTarget(event.target);
-      if (command && !typing && screen.mode.kind !== 'viewOnly' && (key === 'z' || key === 'y')) {
+      if (command && !typing && state.screen.mode.kind !== 'viewOnly' && (key === 'z' || key === 'y')) {
         event.preventDefault();
         if (key === 'y' || event.shiftKey) redo();
         else undo();
         return;
       }
       const reading = event.target instanceof Element && event.target.closest('[data-role="listed-text"]') !== null;
-      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && !reading && screen.mode.kind !== 'viewOnly' && state.selected !== null) {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && !reading && state.screen.mode.kind !== 'viewOnly' && state.selected !== null) {
         event.preventDefault();
-        const rows = screen.page.kind === 'table' ? rowsBehind(state.selected) : 0;
+        const rows = state.screen.page.kind === 'table' ? rowsBehind(state.selected) : 0;
         if (rows > 1) edits.removeRows(state.selected, rows);
         else removeSelected();
         return;
       }
       if (event.key !== 'Escape') return;
-      if (session.tablePage?.dismiss() || !(cardOpen(screen) || offerShown(screen))) return;
+      if (session.tablePage?.dismiss() || !(cardOpen(state.screen) || offerShown(state.screen))) return;
       send({ type: 'offerClosed' });
-      if (cardOpen(screen)) {
+      if (cardOpen(state.screen)) {
         setCard('none');
         state.externalId = null;
       }
@@ -1223,12 +1224,12 @@ export function mount(options: MountOptions): Mounted {
     const view = doc.defaultView;
     const onCopyEvent = (event: ClipboardEvent): void => {
       const selection = doc.getSelection();
-      if (screen.page.kind !== 'graph' || busy() || isTextTarget(event.target) || !event.clipboardData || state.picked.length === 0) return;
+      if (state.screen.page.kind !== 'graph' || busy() || isTextTarget(event.target) || !event.clipboardData || state.picked.length === 0) return;
       if (selection && !selection.isCollapsed) return;
       if (clips.copyTo(event.clipboardData)) event.preventDefault();
     };
     const onPasteEvent = (event: ClipboardEvent): void => {
-      if (screen.page.kind !== 'graph' || screen.mode.kind === 'viewOnly' || busy() || isTextTarget(event.target)) return;
+      if (state.screen.page.kind !== 'graph' || state.screen.mode.kind === 'viewOnly' || busy() || isTextTarget(event.target)) return;
       const pasted = event.clipboardData?.getData('text/plain');
       if (!pasted) return;
       event.preventDefault();
@@ -1266,7 +1267,7 @@ export function mount(options: MountOptions): Mounted {
         if (query !== state.query) record();
         state.query = query;
         render();
-        if (screen.page.kind === 'graph') showMatch(step);
+        if (state.screen.page.kind === 'graph') showMatch(step);
       });
     },
     layout(value) {
@@ -1292,13 +1293,13 @@ export function mount(options: MountOptions): Mounted {
     collapse(value) {
       send({ type: 'panelFolded', folded: value });
       render();
-      if (screen.page.kind === 'table') session.tablePage?.redraw();
+      if (state.screen.page.kind === 'table') session.tablePage?.redraw();
     },
     foldHeader(value) {
       send({ type: 'headerFolded', folded: value });
       render();
-      if (screen.page.kind === 'graph') session.graph?.resize();
-      else if (screen.page.kind === 'table') session.tablePage?.redraw();
+      if (state.screen.page.kind === 'graph') session.graph?.resize();
+      else if (state.screen.page.kind === 'table') session.tablePage?.redraw();
     },
     menu(open) {
       send({ type: 'menu', open });
@@ -1353,7 +1354,7 @@ export function mount(options: MountOptions): Mounted {
   options.root.replaceChildren();
   const app = createApp(App, {
     initialLang: state.lang,
-    initialScreen: screen,
+    initialScreen: state.screen,
     title: options.parts.title,
     icon: options.parts.icon ?? '',
     exportable: base === null,
