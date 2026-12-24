@@ -316,7 +316,7 @@ export function mount(options: MountOptions): Mounted {
     const { card, ...rest } = saved;
     Object.assign(state, rest);
     setCard(card);
-    depth.stop();
+    depth.forget();
     state.report = null;
     savedView = null;
     pendingView = null;
@@ -389,7 +389,7 @@ export function mount(options: MountOptions): Mounted {
     jumpReturn = null;
     state.scope = idAt(index);
     dropTrail();
-    depth.stop();
+    depth.forget();
     state.depthLimit = null;
     state.depthAuto = true;
     state.expansion = NO_EXPANSION;
@@ -454,7 +454,7 @@ export function mount(options: MountOptions): Mounted {
       Object.assign(state, freshShown(saved.shown.scope, null));
     }
     if (keepSelection) Object.assign(state, { selected, picked, externalId });
-    depth.stop();
+    depth.forget();
     state.report = null;
     pendingView = saved.view;
     return true;
@@ -550,7 +550,7 @@ export function mount(options: MountOptions): Mounted {
       record();
       dropTrail();
     }
-    depth.stop();
+    depth.forget();
     reveal(index);
     if (!draws(currentElements(), index)) clearFilter();
     else render();

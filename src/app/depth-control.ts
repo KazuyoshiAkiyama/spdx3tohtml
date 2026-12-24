@@ -207,7 +207,7 @@ export interface DepthSlider {
   at(): number | null;
   fade(): number | null;
   step(delta: number): void;
-  stop(): void;
+  forget(): void;
   update(): void;
   place(host: HTMLElement): void;
 }
@@ -288,7 +288,7 @@ export function depthSlider({ state, info, detail, record, keepDrawnSelection, r
     at,
     fade,
     step,
-    stop() {
+    forget() {
       value = null;
     },
     update,
