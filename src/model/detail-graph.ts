@@ -1,6 +1,7 @@
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, propertyRefs } from './index.ts';
 import { str } from './json.ts';
+import { referrersOf, relationshipsOf } from './links.ts';
 import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type DetailSide, type GraphElements } from './presentation.ts';
 
 interface DetailNode {
@@ -46,7 +47,7 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
   };
 
   const centerId = elementId(centerObj);
-  const touching = new Set<number>(centerId === undefined ? [] : index.relationshipsById.get(centerId) ?? []);
+  const touching = new Set<number>(centerId === undefined ? [] : relationshipsOf(index, centerId));
   if (isRelationship(centerObj)) touching.add(center);
   for (const relIndex of [...touching].sort((left, right) => left - right)) {
     const obj = graph[relIndex];
@@ -84,7 +85,7 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
   }
 
   if (centerId !== undefined) {
-    for (const referrer of index.referrersById.get(centerId) ?? []) {
+    for (const referrer of referrersOf(index, centerId)) {
       const obj = graph[referrer.index];
       if (referrer.index === center || !obj || isRelationship(obj)) continue;
       place(referrer.index, 'in');
@@ -123,7 +124,7 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
     const obj = graph[position];
     const id = obj ? elementId(obj) : undefined;
     if (id === undefined) continue;
-    for (const relIndex of index.relationshipsById.get(id) ?? []) {
+    for (const relIndex of relationshipsOf(index, id)) {
       if (relIndex !== center && !touching.has(relIndex)) between.add(relIndex);
     }
   }
