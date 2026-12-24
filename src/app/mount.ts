@@ -201,7 +201,6 @@ export function mount(options: MountOptions): Mounted {
     owner: doc,
     root: options.root,
     state,
-    lang,
     viewOnly,
     clip,
     board,

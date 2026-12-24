@@ -23,7 +23,6 @@ interface EditPort {
   owner: Document;
   root: HTMLElement;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; readonly renames: Renames };
-  lang: () => Lang;
   viewOnly: boolean;
   shell(): ShellHandle | null;
   ask(message: string): boolean;
@@ -51,7 +50,8 @@ interface EditCommands {
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ owner, root, state, lang, viewOnly, shell: shellOf, ask, allowEdit, edited, adopt, relatableId, revealNew, redrawInspector, render }: EditPort): EditCommands {
+export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask, allowEdit, edited, adopt, relatableId, revealNew, redrawInspector, render }: EditPort): EditCommands {
+  const lang = (): Lang => state.lang;
   const elementDialog = viewOnly ? null : buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
   const relationshipDialog = viewOnly ? null : buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
     addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');

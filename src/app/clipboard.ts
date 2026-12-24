@@ -155,7 +155,6 @@ export function buildClipStatus(owner: Document): ClipStatus {
 interface ClipPort {
   owner: Document;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[] };
-  lang: () => Lang;
   viewOnly: boolean;
   clip: ClipStatus;
   board(): ClipboardApi | undefined;
@@ -177,8 +176,8 @@ interface ClipCommands {
   read(): Promise<string | null>;
 }
 
-export function clipCommands({ owner, state, lang, viewOnly, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
-  const dialog = viewOnly ? null : buildPasteDialog(owner, lang, board);
+export function clipCommands({ owner, state, viewOnly, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
+  const dialog = viewOnly ? null : buildPasteDialog(owner, () => state.lang, board);
 
   function copiedSelection(): Copied {
     return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
