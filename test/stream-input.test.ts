@@ -476,6 +476,18 @@ describe('the output', () => {
     assert.deepEqual(await convert(['rehash', INPUT, '-o', '/dev/null']), { code: 0, out: '', err: REHASHED });
   });
 
+  it('rehash breaks a hard link to the output file, and names the output when its folder is missing', { skip: posix }, async () => {
+    const directory = folder();
+    writeFileSync(join(directory, 'a.json'), 'old');
+    linkSync(join(directory, 'a.json'), join(directory, 'b.json'));
+    assert.deepEqual(await convert(['rehash', INPUT, '-o', join(directory, 'a.json')]), { code: 0, out: '', err: REHASHED });
+    assert.equal(readFileSync(join(directory, 'b.json'), 'utf8'), 'old');
+    assert.equal(readFileSync(join(directory, 'a.json'), 'utf8'), (await convert(['rehash', INPUT])).out);
+    const missing = join(directory, 'missing', 'out.json');
+    assert.deepEqual(await convert(['rehash', INPUT, '-o', missing]), { code: 3, out: '', err: `Cannot create a temporary file next to ${missing}\n` });
+    assert.deepEqual(readdirSync(directory).sort(), ['a.json', 'b.json']);
+  });
+
   it('rehash exits with 3 when it cannot write the output, and leaves what was there, as the conversion does', { skip: posix || process.getuid?.() === 0 && 'the root user can write to any file' }, async () => {
     const locked = folder();
     writeFileSync(join(locked, 'kept.json'), 'old');
