@@ -320,6 +320,11 @@ export function mount(options: MountOptions): Mounted {
     history.redoStack = [];
   }
 
+  function showQuery(): void {
+    const search = options.root.querySelector('input[data-role="search"]');
+    if (search instanceof HTMLInputElement) search.value = state.query;
+  }
+
   function restore(saved: Snapshot): void {
     const { card, ...rest } = saved;
     Object.assign(state, rest);
@@ -328,8 +333,7 @@ export function mount(options: MountOptions): Mounted {
     state.report = null;
     session.savedView = null;
     session.pendingView = null;
-    const search = options.root.querySelector('input[data-role="search"]');
-    if (search instanceof HTMLInputElement) search.value = state.query;
+    showQuery();
     render();
   }
 
@@ -824,8 +828,7 @@ export function mount(options: MountOptions): Mounted {
     record();
     state.query = '';
     state.type = '';
-    const search = options.root.querySelector('input[data-role="search"]');
-    if (search instanceof HTMLInputElement) search.value = '';
+    showQuery();
     render();
   }
 
