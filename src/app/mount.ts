@@ -533,7 +533,8 @@ export function mount(options: MountOptions): Mounted {
     shell = api;
     api.typeHost.append(typeFilter);
     noteLeaving(api.inspector);
-    typeFilter.addEventListener('change', user(() => setType(typeFilter.value)));
+    // The value is read here: a typed search that user() applies first redraws the options.
+    typeFilter.addEventListener('change', () => user(setType)(typeFilter.value));
     if (api.graph) depth.place(api.graph.depthHost);
     if (api.table) session.tablePage = createTablePage(api.table.tableHost, options.grid, tableLayout, {
       tab: user((id: TabId) => {
