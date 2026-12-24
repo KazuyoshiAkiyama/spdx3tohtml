@@ -107,6 +107,28 @@ describe('the parts', () => {
     assert.notDeepEqual(finished, [...finished].sort((left, right) => left - right));
   });
 
+  it('start a pack only while the packs in flight hold fewer characters than four parts, and read on only below that', async () => {
+    const elements = Array.from({ length: 30 }, (_, at) => ({ at, text: 'x'.repeat(at === 10 || at === 11 ? 1000 : 60) }));
+    let inFlight = 0;
+    let mostBeforeStart = 0;
+    let mostAfterAdd = 0;
+    const pack: Pack = async (text) => {
+      mostBeforeStart = Math.max(mostBeforeStart, inFlight);
+      inFlight += text.length;
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= text.length;
+      return '';
+    };
+    const writer = documentWriter({ doc: 'd', rootId: 'r', groupOf: () => 'g', pack, put: () => {}, partCharacters: 100, packsInFlight: 4 });
+    for (const element of elements) {
+      await writer.add(element);
+      mostAfterAdd = Math.max(mostAfterAdd, inFlight);
+    }
+    await writer.end({});
+    assert.ok(mostBeforeStart < 400 && mostAfterAdd < 400, `${mostBeforeStart} and ${mostAfterAdd} characters in flight`);
+    assert.ok(mostAfterAdd > 100, `${mostAfterAdd} characters in flight`);
+  });
+
   it('reject with the error of a failed pack or put while other packs run, write nothing after it, and leave no rejection unhandled', async () => {
     const unhandled: unknown[] = [];
     const record = (reason: unknown): void => void unhandled.push(reason);

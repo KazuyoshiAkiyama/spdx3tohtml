@@ -38,21 +38,32 @@ export interface DocumentWriter {
   end(root: JsonObject, extra?: Readonly<Record<string, string>>): Promise<number>;
 }
 
+const partText = (batch: { keys: number[]; texts: string[] }): string => `[${JSON.stringify(batch.keys.map((at, index) => at - (batch.keys[index - 1] ?? 0)))},${batch.texts.join(',')}]`;
+
 export function documentWriter(options: { doc: string; rootId: string; groupOf: (element: JsonObject) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number; packsInFlight?: number }): DocumentWriter {
   const { groupOf, pack, put, partCharacters = PART_CHARACTERS, packsInFlight = 1 } = options;
   const doc = checkedName(options.doc);
   const rootId = checkedName(options.rootId);
   const open = new Map<string, { keys: number[]; texts: string[]; size: number }>();
-  const packing: Promise<string>[] = [];
+  const packing: { json: number; script: Promise<string> }[] = [];
+  let packingCharacters = 0;
   let key = 0;
+  // partText builds the text in its own scope, so the closure given to then holds numbers only and the text goes once it is packed.
   const flush = async (group: string, batch: { keys: number[]; texts: string[] }): Promise<void> => {
-    const gaps = batch.keys.map((at, index) => at - (batch.keys[index - 1] ?? 0));
-    const text = `[${JSON.stringify(gaps)},${batch.texts.join(',')}]`;
-    const script = pack(text).then((data) => partScript(doc, { group, count: batch.keys.length, json: text.length, data }));
+    const text = partText(batch);
+    const count = batch.keys.length;
+    const json = text.length;
+    const script = pack(text).then((data) => partScript(doc, { group, count, json, data }));
     // A failed pack throws when its turn to be written comes; until then nothing awaits it.
     script.catch(() => {});
-    packing.push(script);
-    if (packing.length >= packsInFlight) await put(await (packing.shift() as Promise<string>));
+    packing.push({ json, script });
+    packingCharacters += json;
+    // The characters bound the packs too, so a part of that size or more is written before the next element is read, as with one pack at a time.
+    for (let oldest = packing[0]; oldest !== undefined && (packing.length >= packsInFlight || packingCharacters >= packsInFlight * partCharacters); oldest = packing[0]) {
+      packing.shift();
+      packingCharacters -= oldest.json;
+      await put(await oldest.script);
+    }
   };
   return {
     async add(element) {
@@ -71,7 +82,7 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
     async end(root, extra = {}) {
       for (const [group, batch] of open) await flush(group, batch);
       open.clear();
-      for (const script of packing.splice(0)) await put(await script);
+      for (const { script } of packing.splice(0)) await put(await script);
       await put(rootScript(rootId, root, key, extra));
       return key;
     },
