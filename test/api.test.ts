@@ -142,6 +142,14 @@ describe('convert', () => {
         if (calls === 3) throw failure;
       });
     }],
+    ['an error that the input throws after its first piece', new Error('the upstream reset'), (failure) => convert((async function* () {
+      yield SBOM.subarray(0, 100);
+      throw failure;
+    })(), () => {})],
+    ['an error that the input of diff throws', new Error('the older document is gone'), (failure) => convert([AFTER], () => {}, { diff: { name: 'before.spdx.json', input: (async function* () {
+      yield BEFORE.subarray(0, 100);
+      throw failure;
+    })() } })],
   ];
   for (const [name, failure, call] of own) {
     it(`rejects with the same object: ${name}`, async () => {
