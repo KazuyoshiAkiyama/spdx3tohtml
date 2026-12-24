@@ -49,6 +49,15 @@ describe('scene', () => {
     }
   });
 
+  it('reads the depth of a scope on the graph canvas and keeps the whole-document graph that the canvas draws', () => {
+    const doc = parseDocument(fixture('rich-sample.spdx.json'));
+    const [a] = tableFacts(doc).tabOf.flatMap((tab, at) => (tab === 'packages' ? [at] : []));
+    assert.ok(a !== undefined);
+    const drawn = documentElements(doc, 'graph');
+    assert.deepEqual(scopeDepth(doc, a), depthOf(fromScratch(doc, a, 'human')));
+    assert.equal(documentElements(doc, 'graph'), drawn);
+  });
+
   it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [a, b] = tableFacts(doc).tabOf.flatMap((tab, at) => (tab === 'packages' ? [at] : []));
