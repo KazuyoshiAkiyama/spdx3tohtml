@@ -399,23 +399,44 @@ describe('interface language', () => {
 });
 
 describe('search', () => {
-  it('waits for typing to pause before it filters', async () => {
-    const page = open(documentOf([
-      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
-      { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
-    ]), { searchDelay: 20 });
-    const search = find<HTMLInputElement>(page.root, 'input[data-role="search"]');
-    assert.equal(rowsOf(page, 'packages').length, 1);
-    const renders = page.seen.length;
-    for (const value of ['b', 'be', 'bet']) {
-      search.value = value;
+  for (const role of ['search', 'table-search']) {
+    it(`waits for typing to pause before it filters, in ${role}`, async () => {
+      const page = open(documentOf([
+        { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+        { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
+      ]), { searchDelay: 20 });
+      const search = find<HTMLInputElement>(page.root, `input[data-role="${role}"]`);
+      assert.equal(rowsOf(page, 'packages').length, 1);
+      const renders = page.seen.length;
+      for (const value of ['b', 'be', 'bet']) {
+        search.value = value;
+        search.dispatchEvent(event(page.document, 'input'));
+      }
+      assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+      assert.equal(search.value, 'bet');
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
+      assert.equal(page.seen.length, renders + 1);
+    });
+
+    it(`filters at once on Enter and on an empty query, in ${role}`, () => {
+      const page = open(documentOf([
+        { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+        { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
+      ]), { searchDelay: 60_000 });
+      const search = find<HTMLInputElement>(page.root, `input[data-role="${role}"]`);
+      search.value = 'bet';
       search.dispatchEvent(event(page.document, 'input'));
-    }
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
-    assert.equal(page.seen.length, renders + 1);
-  });
+      assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+      const enter = event(page.document, 'keydown');
+      Object.defineProperty(enter, 'key', { value: 'Enter' });
+      search.dispatchEvent(enter);
+      assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
+      search.value = '';
+      search.dispatchEvent(event(page.document, 'input'));
+      assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+    });
+  }
 
   it('does not filter while an input method is composing', () => {
     const page = open(documentOf([

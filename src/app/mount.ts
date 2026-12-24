@@ -184,7 +184,28 @@ export function mount(options: MountOptions): Mounted {
   let typeFilter: HTMLSelectElement | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
-  let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  const debounced = (): { run(query: string, apply: () => void): void; stop(): void } => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = (): void => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    };
+    return {
+      run(query, apply) {
+        stop();
+        const delay = options.searchDelay ?? SEARCH_DELAY;
+        if (delay <= 0 || query === '') apply();
+        else timer = setTimeout(() => {
+          timer = null;
+          apply();
+        }, delay);
+      },
+      stop,
+    };
+  };
+  const headerDelay = debounced();
+  const tableDelay = debounced();
+  let pendingTableSearch: { tab: TabId; query: string } | null = null;
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
@@ -724,7 +745,7 @@ export function mount(options: MountOptions): Mounted {
       diff: base ? { oldName: base.name, counts: changeCounts(all) } : null,
       sort,
       filters,
-      search: within,
+      search: pendingTableSearch?.tab === screen.tab ? pendingTableSearch.query : within,
       facets: (column) => columnFacets(filterRows(searched, filters, column), column),
       panel: [],
     };
@@ -1249,10 +1270,20 @@ export function mount(options: MountOptions): Mounted {
         state.filters = { ...state.filters, [screen.tab]: NO_FILTERS };
         render();
       }),
-      search(query) {
-        if ((state.tableSearch[screen.tab] ?? '') === query) return;
-        state.tableSearch = { ...state.tableSearch, [screen.tab]: query };
-        render();
+      search(query, now) {
+        const tab = screen.tab;
+        pendingTableSearch = { tab, query };
+        const apply = (): void => {
+          pendingTableSearch = null;
+          if ((state.tableSearch[tab] ?? '') === query) return;
+          state.tableSearch = { ...state.tableSearch, [tab]: query };
+          render();
+        };
+        if (!now) tableDelay.run(query, apply);
+        else {
+          tableDelay.stop();
+          apply();
+        }
       },
       ...(api.graph ? { packageGraph: user(openPackageGraph) } : {}),
       scope(index) {
@@ -1361,7 +1392,8 @@ export function mount(options: MountOptions): Mounted {
       doc.removeEventListener('copy', onCopyEvent);
       doc.removeEventListener('paste', onPasteEvent);
       view?.removeEventListener('beforeunload', onBeforeUnload);
-      if (searchTimer !== null) clearTimeout(searchTimer);
+      headerDelay.stop();
+      tableDelay.stop();
     };
     applyLabels();
     if (!nav.start()) render();
@@ -1370,22 +1402,15 @@ export function mount(options: MountOptions): Mounted {
   const bus: ShellBus = {
     search(value) {
       send({ type: 'offerClosed' });
-      const delay = options.searchDelay ?? SEARCH_DELAY;
-      if (searchTimer !== null) clearTimeout(searchTimer);
-      searchTimer = null;
-      const apply = (): void => {
-        searchTimer = null;
+      headerDelay.run(value, () => {
         if (value === state.query) return;
         record();
         state.query = value;
         render();
-      };
-      if (delay <= 0) apply();
-      else searchTimer = setTimeout(apply, delay);
+      });
     },
     searchNext(value, step) {
-      if (searchTimer !== null) clearTimeout(searchTimer);
-      searchTimer = null;
+      headerDelay.stop();
       if (value !== state.query) {
         record();
         state.query = value;

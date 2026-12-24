@@ -46,6 +46,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
   });
   search.addEventListener('compositionend', () => handlers.search(search.value));
   search.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) handlers.search(search.value, true);
     if (event.key !== 'Escape' || search.value === '') return;
     event.stopPropagation();
     search.value = '';
