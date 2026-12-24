@@ -24,7 +24,7 @@ import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, samePane, type NodeActio
 import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
-import { cardOpen, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
+import { cardOpen, nextScreen, offerShown, startScreen, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
@@ -207,8 +207,9 @@ export function mount(options: MountOptions): Mounted {
     for (const { dialog } of dialogs.filter((built) => built.dialog.open)) dialog.close();
   }
 
-  function setCard(card: Card): void {
-    send({ type: 'card', card });
+  function closeCard(): void {
+    send({ type: 'card', card: 'none' });
+    state.externalId = null;
   }
 
   function allowEdit(): boolean {
@@ -416,8 +417,7 @@ export function mount(options: MountOptions): Mounted {
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     if (!samePane(session.popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, relatives, current, {
       close() {
-        setCard('none');
-        state.externalId = null;
+        closeCard();
         render();
       },
       drill: drillInto,
@@ -616,10 +616,7 @@ export function mount(options: MountOptions): Mounted {
       if (event.key !== 'Escape') return;
       if (session.tablePage?.dismiss() || !(cardOpen(state.screen) || offerShown(state.screen))) return;
       send({ type: 'offerClosed' });
-      if (cardOpen(state.screen)) {
-        setCard('none');
-        state.externalId = null;
-      }
+      if (cardOpen(state.screen)) closeCard();
       render();
     };
     const onBeforeUnload = (event: Event): void => {
