@@ -84,7 +84,7 @@ describe('the parts', () => {
     await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, encoding: undefined }] }, asObject), new PartsError('A part has an unknown encoding: undefined'));
   });
 
-  it('are written in the order of one pack at a time when four pack at once and later packs finish first', async () => {
+  it('write the same bytes when four packs overlap and later ones finish first', async () => {
     const elements = Array.from({ length: 40 }, (_, at) => ({ at, group: 'ab'.charAt(at % 2), text: 'x'.repeat(at) }));
     const options = { groupOf: (element: JsonObject) => String(element['group']), partCharacters: 100 };
     let started = 0;
@@ -100,9 +100,9 @@ describe('the parts', () => {
       finished.push(call);
       return gzipBase64PackLevel9(text);
     };
-    const serial = await written(elements, options);
+    const plain = await written(elements, options);
     const overlapped = await written(elements, { ...options, pack: slowFirst });
-    assert.equal(overlapped.html, serial.html);
+    assert.equal(overlapped.html, plain.html);
     assert.equal(most, 4);
     assert.notDeepEqual(finished, [...finished].sort((left, right) => left - right));
   });
@@ -129,13 +129,13 @@ describe('the parts', () => {
     assert.ok(mostAfterAdd > 100, `${mostAfterAdd} characters in flight`);
   });
 
-  it('reject with the error of a failed pack or put while other packs run, write nothing after it, and leave no rejection unhandled', async () => {
-    const unhandled: unknown[] = [];
-    const record = (reason: unknown): void => void unhandled.push(reason);
-    process.on('unhandledRejection', record);
-    try {
-      const elements = Array.from({ length: 40 }, (_, at) => ({ at, text: 'x'.repeat(50) }));
-      for (const failing of ['pack', 'put'] as const) {
+  for (const { failing, puts: putsBeforeFailure } of [{ failing: 'pack', puts: 1 }, { failing: 'put', puts: 2 }] as const) {
+    it(`reject with the error of a failed ${failing} while other packs run, write nothing after it, and leave no rejection unhandled`, async () => {
+      const unhandled: unknown[] = [];
+      const record = (reason: unknown): void => void unhandled.push(reason);
+      process.on('unhandledRejection', record);
+      try {
+        const elements = Array.from({ length: 40 }, (_, at) => ({ at, text: 'x'.repeat(50) }));
         const failure = new Error(failing);
         let packs = 0;
         let puts = 0;
@@ -150,15 +150,15 @@ describe('the parts', () => {
         await assert.rejects((async () => {
           for (const element of elements) await writer.add(element);
           await writer.end({});
-        })(), failure, failing);
+        })(), failure);
         await new Promise((resolve) => setTimeout(resolve, 50));
-        assert.equal(puts, failing === 'pack' ? 1 : 2, failing);
+        assert.equal(puts, putsBeforeFailure);
+      } finally {
+        process.off('unhandledRejection', record);
       }
-    } finally {
-      process.off('unhandledRejection', record);
-    }
-    assert.deepEqual(unhandled, []);
-  });
+      assert.deepEqual(unhandled, []);
+    });
+  }
 
   it('count the elements that they write, and write none for none', async () => {
     const { html, count } = await written([]);
