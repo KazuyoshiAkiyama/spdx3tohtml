@@ -180,9 +180,21 @@ describe('the dialog of a delete that other objects name', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const pasted = page.written();
     assert.notEqual(pasted, indented(source));
+    page.select('urn:a');
     page.click('[data-role="confirm-yes"]');
     assert.equal(page.asked(), null);
     assert.equal(page.written(), pasted);
+  });
+
+  it('deletes nothing when the selection moved while it asked', () => {
+    const source = sample();
+    const page = open(source);
+    page.remove('urn:a');
+    assert.notEqual(page.asked(), null);
+    page.select('urn:b');
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(page.asked(), null);
+    assert.equal(page.written(), indented(source));
   });
 
   it('asks about a CreationInfo as about any other object', () => {
