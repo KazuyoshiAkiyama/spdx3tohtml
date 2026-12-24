@@ -792,10 +792,11 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const filterTitles: Record<string, string> = {};
     const stripTitles: Record<string, string> = {};
     for (const column of layout[next.tab].columns) {
-      titles[column.id] = columnTitle(next.lang, column.id);
+      const title = columnTitle(next.lang, column.id);
+      titles[column.id] = title;
       hints[column.id] = columnHint(next.lang, column);
-      filterTitles[column.id] = text(next.lang, 'filterColumn', { column: titles[column.id] ?? column.id });
-      stripTitles[column.id] = text(next.lang, 'columnShow', { column: titles[column.id] ?? column.id });
+      filterTitles[column.id] = text(next.lang, 'filterColumn', { column: title });
+      stripTitles[column.id] = text(next.lang, 'columnShow', { column: title });
     }
     const rows = typeof read === 'string' ? [] : read;
     const made = gridFor(next.tab);
