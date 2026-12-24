@@ -36,7 +36,7 @@ interface Converted {
 
 ## Options
 
-Each option is an option of [the command](cli.md), with the contents of a file in place of its path. Each default is the command's default.
+Each option is an option of [the command](cli.md), with the contents of a file in place of its path. Each default is the command's default for standard input.
 
 | Option | Type | Option of the command | Default |
 | --- | --- | --- | --- |
