@@ -3,7 +3,7 @@ import { primaryType, typeFamily, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
-import { relationshipsOf } from './links.ts';
+import { referrersOf, relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
 import { HUMAN_LINK_KEYS } from './query.ts';
 import { nodeLabel } from './tabs.ts';
@@ -364,7 +364,7 @@ export function relativesOf(doc: SpdxDocument, position: number, kin: Kin): Rela
   const takeId = (ref: string, type: string): Relative[] => take(graph.byId.get(ref)?.[0], type);
   if (kin === 'parent') {
     const related = relationsOf(graph, id).flatMap((link) => (link.to.includes(id) ? link.from.flatMap((from) => takeId(from, link.type)) : []));
-    const linked = (graph.referrersById.get(id) ?? []).flatMap((ref) => (HUMAN_LINK_KEYS.some((key) => key === ref.key) && refIds(graph.graph[ref.index]?.[ref.key]).includes(id) ? take(ref.index, ref.key) : []));
+    const linked = referrersOf(graph, id).flatMap((ref) => (HUMAN_LINK_KEYS.some((key) => key === ref.key) && refIds(graph.graph[ref.index]?.[ref.key]).includes(id) ? take(ref.index, ref.key) : []));
     return [...related, ...linked];
   }
   const related = relationsOf(graph, id).flatMap((link) => (link.from.includes(id) ? link.to.flatMap((to) => takeId(to, link.type)) : []));
