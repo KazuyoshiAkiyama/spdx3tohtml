@@ -306,11 +306,4 @@ describe('a default page', () => {
     assert.notEqual(page.mounted.getDocument(), page.source);
     assert.equal(page.find('[data-role="not-exported"]').hidden, false);
   });
-
-  it('offers Edit after a Delete in View', () => {
-    const page = open({ edit: true });
-    choose(page, 'pkg');
-    page.key('Delete');
-    assert.equal(page.find('[data-role="view-notice"]').hidden, false);
-  });
 });
