@@ -55,7 +55,7 @@ interface Options {
   mode?: MountOptions['mode'];
   edit?: boolean;
   lang?: 'en' | 'ja';
-  confirm?: (message: string) => boolean;
+  confirm?: ((message: string) => boolean) | null;
   diff?: MountOptions['diff'];
 }
 
@@ -76,10 +76,10 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
     ...(edit ? { mode } : {}),
     ...(diff ? { diff } : {}),
     searchDelay: 0,
-    confirm: (message) => {
+    ...(confirm ? { confirm: (message: string) => {
       confirms.push(message);
       return confirm(message);
-    },
+    } } : {}),
     attachGraph: () => fakeGraph(),
   });
   // The DOM of the tests has no modal dialog. A browser gives the focus back to the element that had it when the dialog opened, before the close event.
@@ -535,6 +535,60 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     assert.equal(page.find('[data-role="menu-delete-row"]').textContent, '2 行をすべて削除');
     page.click('[data-role="menu-delete-row"]');
     assert.deepEqual(page.confirms, ['この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。']);
+  });
+});
+
+describe('the confirmation of a delete', () => {
+  // A frame sandboxed without allow-modals answers window.confirm with false and shows nothing.
+  const refusing = (page: ReturnType<typeof open>): void => {
+    page.view.confirm = () => false;
+  };
+
+  it('asks in a dialog of the page, deletes on Delete, and undo brings the element back', () => {
+    const page = open({ confirm: null });
+    refusing(page);
+    page.choose('tool', 'menu-delete-row');
+    const dialog = page.dialog('confirm-dialog');
+    assert.equal(dialog.open, true);
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Delete tool\. This also removes 1 relationships/);
+    assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'Cancel');
+    assert.equal(page.find('[data-role="confirm-yes"]').textContent, 'Delete');
+    assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(dialog.open, false);
+    assert.deepEqual(page.typed('software_Package'), ['firmware']);
+    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), false);
+    page.undo();
+    assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);
+    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), true);
+  });
+
+  it('keeps the document when the dialog is cancelled or closed with Escape', () => {
+    const page = open({ confirm: null });
+    refusing(page);
+    const before = page.objects();
+    page.choose('tool', 'menu-delete-row');
+    page.click('[data-role="confirm-cancel"]');
+    assert.equal(page.dialog('confirm-dialog').open, false);
+    page.choose('tool', 'menu-delete-row');
+    page.dialog('confirm-dialog').close();
+    assert.equal(page.objects(), before);
+    assert.equal(page.find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
+  });
+
+  it('asks how many rows go before it asks about the relationships, in Japanese on a Japanese page', () => {
+    const page = open({ source: FANOUT, lang: 'ja', confirm: null });
+    refusing(page);
+    page.tab('relationships');
+    page.fire(page.rows()[1] as HTMLElement, 'contextmenu');
+    page.click('[data-role="menu-delete-row"]');
+    assert.equal(page.find('[data-role="confirm-text"]').textContent, 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
+    assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'キャンセル');
+    assert.equal(page.find('[data-role="confirm-yes"]').textContent, '削除');
+    assert.equal(page.rows().length, 3);
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(page.rows().length, 1);
+    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), false);
   });
 });
 
