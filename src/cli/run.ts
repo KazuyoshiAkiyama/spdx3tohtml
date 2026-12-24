@@ -286,7 +286,7 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
     await writeDocument(result.document, (text) => put(sink, text));
     sink.end();
     await finished(sink);
-    if (destination === null) report();
+    if (destination === null && (await stopped(io)) === null) report();
   });
   if (typeof written === 'number') return written;
   if (destination !== null) report();

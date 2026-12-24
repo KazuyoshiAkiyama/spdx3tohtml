@@ -274,6 +274,7 @@ NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o ou
 - Standard output and an output that is not a regular file need the folder for temporary files that `TMPDIR` sets. When that folder is missing or cannot be written, the command ends with exit code 3 and `Cannot create a temporary file in <folder>. Set TMPDIR to a folder that can be written`.
 - A hard link to the output file is broken. The other names keep the old content.
 - The new file belongs to the user who runs the command. It keeps the mode of the file that it replaces, but not the owner, the ACL, or the extended attributes.
+- With standard output, `rehash` writes its summary line on standard error before the JSON, not after it. With a file output, the summary still comes after the file is written.
 
 `rehash` checks the output after it has read the input and computed the codes, not before it reads the input as the conversion does. So its warnings about the input come before an error about the output. One element of `@graph`, and the root without `@graph`, must each fit in one string when indented. A larger one ends with exit code 2, no output, and `An element of @graph or the root without @graph is too large to write as one string. A string holds at most 536870888 characters`.
 
