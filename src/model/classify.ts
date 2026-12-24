@@ -93,27 +93,16 @@ const PROFILE_NAMES = new Set<string>(PROFILES);
 const classes = new Map<string, readonly string[]>(CLASS_PARENTS);
 
 export interface ClassAssignment {
-  name: string;
   profile: ProfileId;
   family: TypeFamily;
   tier: NodeTier;
-  familyFrom: 'profile' | 'core-role';
-  tierFrom: 'anchor' | 'profile';
 }
 
 export function classAssignment(name: string): ClassAssignment | undefined {
   const profile = profileOf(name);
   if (!profile || !classes.has(name)) return undefined;
   const role = profile === 'core' ? coreRole(name) : undefined;
-  const anchored = anchoredTier(name);
-  return {
-    name,
-    profile,
-    family: role ?? PROFILE_FAMILY[profile],
-    tier: anchored ?? PROFILE_DEFAULT_TIER[profile],
-    familyFrom: role ? 'core-role' : 'profile',
-    tierFrom: anchored ? 'anchor' : 'profile',
-  };
+  return { profile, family: role ?? PROFILE_FAMILY[profile], tier: anchoredTier(name) ?? PROFILE_DEFAULT_TIER[profile] };
 }
 
 export function isShownOnlyClass(name: string): boolean {
