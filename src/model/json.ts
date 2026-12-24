@@ -12,6 +12,11 @@ export function isNode(value: Json | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+export function str(obj: JsonObject, key: string): string {
+  const value = obj[key];
+  return typeof value === 'string' ? value : '';
+}
+
 export function isJsonObjectDeep(value: unknown): value is JsonObject {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   for (const key of Object.keys(value)) {

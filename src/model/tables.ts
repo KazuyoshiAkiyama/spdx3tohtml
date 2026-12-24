@@ -4,7 +4,7 @@ import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
-import { isNode, type Json, type JsonObject } from './json.ts';
+import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
@@ -501,11 +501,6 @@ export function showsIdentifier(chip: Chip): boolean {
 }
 
 const SUMMARY_KEYS = ['summary', 'statement', 'description', 'comment'];
-
-function str(obj: JsonObject, key: string): string {
-  const value = obj[key];
-  return typeof value === 'string' ? value : '';
-}
 
 function purpose(obj: JsonObject, at: number): Cell {
   return property(obj, at, 'software_primaryPurpose');

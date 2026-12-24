@@ -1,5 +1,5 @@
 import { refIds } from './document.ts';
-import { isNode, type Json, type JsonObject } from './json.ts';
+import { isNode, str, type Json, type JsonObject } from './json.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import type { Basis } from './diff-match.ts';
 import type { ChangeKind, PatchLine } from './diff.ts';
@@ -61,7 +61,7 @@ function fieldText(value: Json, extent: Extent): string | undefined {
 }
 
 function summarized(item: JsonObject, extent: Extent): string {
-  const type = typeof item['type'] === 'string' ? item['type'] : '';
+  const type = str(item, 'type');
   const fields = Object.entries(item)
     .filter(([key]) => key !== 'type')
     .flatMap(([key, value]) => {

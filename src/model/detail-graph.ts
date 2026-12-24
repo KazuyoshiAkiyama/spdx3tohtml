@@ -1,5 +1,6 @@
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, propertyRefs } from './index.ts';
+import { str } from './json.ts';
 import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type DetailSide, type GraphElements } from './presentation.ts';
 
 interface DetailNode {
@@ -53,7 +54,7 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
     const ends = endpoints(obj);
     const sources = resolveIds(ends.from, index.byId);
     const targets = resolveIds(ends.to, index.byId);
-    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const label = str(obj, 'relationshipType');
     if (relIndex === center) {
       for (const source of sources) place(source, 'in');
       for (const target of targets) place(target, 'out');
@@ -132,7 +133,7 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
     const ends = endpoints(obj);
     const sources = resolveIds(ends.from, index.byId);
     const targets = resolveIds(ends.to, index.byId);
-    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const label = str(obj, 'relationshipType');
     for (const source of sources) {
       if (!kept.has(source)) continue;
       for (const target of targets) {

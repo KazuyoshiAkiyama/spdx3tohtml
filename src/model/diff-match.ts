@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, referenceOf, valueNode, type NodeLookup } from './index.ts';
-import { isNode, type Json, type JsonObject } from './json.ts';
+import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { purlParts, type PurlParts } from './vex.ts';
 
 export type Basis = 'spdxId' | 'packageUrl' | 'name' | 'content' | 'root';
@@ -15,11 +15,6 @@ export interface Source extends NodeLookup {
   graph: readonly JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
   root: number | null;
-}
-
-function str(obj: JsonObject | undefined, key: string): string {
-  const value = obj?.[key];
-  return typeof value === 'string' ? value : '';
 }
 
 export function sourceOf(doc: SpdxDocument): Source {

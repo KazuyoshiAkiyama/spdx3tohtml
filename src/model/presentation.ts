@@ -2,7 +2,7 @@ import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } fro
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, propertyRefs, type DocumentIndex } from './index.ts';
 import { nodeLabel } from './tabs.ts';
-import type { JsonObject } from './json.ts';
+import { str, type JsonObject } from './json.ts';
 import { objectMatches, visibleGraph, type Filter } from './query.ts';
 
 export const FAMILY_COLOR: Record<TypeFamily, string> = {
@@ -265,7 +265,7 @@ function humanElements(doc: SpdxDocument, filter: Filter): GraphElements {
   const relationshipEdges = view.edges.flatMap((edge) => {
     const obj = graph[edge.index];
     if (!obj) return [];
-    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const label = str(obj, 'relationshipType');
     return [{ data: edgeRecord(`e${edge.index}-${edge.source}-${edge.target}`, `n${edge.source}`, `n${edge.target}`, label, edge.index) }];
   });
   const linkEdges = view.links.map((link) => {
@@ -327,7 +327,7 @@ function individualElements(index: DocumentIndex, drawn: ReadonlySet<number>): G
     const ends = endpoints(obj);
     const special = [...ends.from, ...ends.to].some((id) => individualLabel(id) !== undefined);
     if (!special) continue;
-    const relationshipType = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const relationshipType = str(obj, 'relationshipType');
     const sources = drawnElements(index, ends.from, drawn);
     const targets = drawnElements(index, ends.to, drawn);
     for (const id of ends.to) {
@@ -474,7 +474,7 @@ function pureElements(doc: SpdxDocument, filter: Filter): GraphElements {
     const touches = [...ends.from, ...ends.to].some((id) => (ids.get(id) ?? []).some((item) => matched.has(item)));
     if (!matched.has(index) && !touches) return;
     nodeSet.add(index);
-    const label = typeof obj['relationshipType'] === 'string' ? obj['relationshipType'] : '';
+    const label = str(obj, 'relationshipType');
     const relId = `n${index}`;
     for (const id of ends.from) {
       for (const source of resolveAll(id)) {

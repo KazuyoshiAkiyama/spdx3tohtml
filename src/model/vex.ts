@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, type SpdxDocument } from './document.ts';
 import { documentIndex, identifiersOf, PACKAGE_URL_TYPES, referenceOf } from './index.ts';
-import { isNode, type JsonObject } from './json.ts';
+import { isNode, str, type JsonObject } from './json.ts';
 
 const VEX_STATUSES = ['affected', 'under_investigation', 'fixed', 'not_affected'] as const;
 
@@ -97,11 +97,6 @@ const ASSESSMENTS: Readonly<Record<string, (obj: JsonObject) => string>> = {
 
 function said(...parts: unknown[]): string {
   return parts.filter((part) => typeof part === 'string' || typeof part === 'number').join(' ');
-}
-
-function str(obj: JsonObject, key: string): string {
-  const value = obj[key];
-  return typeof value === 'string' ? value : '';
 }
 
 const CVE = /^CVE-\d{4}-\d{4,}$/;
