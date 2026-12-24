@@ -6,6 +6,7 @@ import { changeCounts, detailLines, diffCounts, diffRows, type DiffBase } from '
 import { diffDocuments, patchText, type DocumentDiff } from '../src/model/diff.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
+import { searchRows } from '../src/model/table-view.ts';
 import { cellText, layoutPropertyKeys, scopeIndex } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { NO_VEX, vexFacts } from '../src/model/vex.ts';
@@ -414,5 +415,19 @@ describe('the rows of a diff', () => {
       for (const tab of GRID_TABS) assert.equal(counts[tab], rows(tab, scope).length, `${tab} in the scope ${String(scope)}`);
     }
     assert.deepEqual(rows('files', delta).map((row) => `${cellText(row.cells().name)} ${row.change}`), ['new.c added', 'gone.c removed']);
+  });
+
+  it('give the Change cell its text: the change, what matched the element, and a line for each side of a difference', () => {
+    const old = docOf(pkg('urn:a', 'alpha', { software_packageVersion: '1.0.0' }), pkg('urn:same', 'same'), pkg('urn:gone', 'gone'));
+    const doc = docOf(pkg('urn:a', 'alpha', { software_packageVersion: '1.1.0' }), pkg('urn:same', 'same'), pkg('urn:new', 'new'));
+    const shown = diffRows({ name: 'old.json', doc: old }, doc, 'packages', null, KEYS.packages, NO_VEX);
+    assert.deepEqual(shown.map((row) => [cellText(row.cells().name), cellText(row.cells().change)]), [
+      ['alpha', 'changed: spdxId\n- software_packageVersion: 1.0.0\n+ software_packageVersion: 1.1.0'],
+      ['same', 'same: spdxId'],
+      ['new', 'added'],
+      ['gone', 'removed'],
+    ]);
+    assert.deepEqual(searchRows(shown, '+ software_packageVersion: 1.1').map((row) => cellText(row.cells().name)), ['alpha']);
+    assert.deepEqual(searchRows(shown, 'removed').map((row) => cellText(row.cells().name)), ['gone']);
   });
 });
