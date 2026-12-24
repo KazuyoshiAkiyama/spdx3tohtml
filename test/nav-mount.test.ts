@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOpenVex } from '../src/cli/openvex.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GraphSelectOrigin } from '../src/app/graph-binding.ts';

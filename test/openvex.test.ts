@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOpenVex, VexError } from '../src/cli/openvex.ts';
+import { parseOpenVex, VexError } from '../src/model/openvex.ts';
 
 function document(statements: unknown[], context = 'https://openvex.dev/ns/v0.2.0'): string {
   return JSON.stringify({ '@context': context, '@id': 'https://example.org/vex/1', author: 'Example', timestamp: '2026-12-01T00:00:00Z', version: 1, statements });

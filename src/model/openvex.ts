@@ -1,5 +1,5 @@
-import { isNode, type Json, type JsonObject } from '../model/json.ts';
-import type { VexProduct, VexStatement, VexStatus } from '../model/vex.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
+import type { VexProduct, VexStatement, VexStatus } from './vex.ts';
 import validate from './validate-openvex.generated.js';
 
 export class VexError extends Error {}

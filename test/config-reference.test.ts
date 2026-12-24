@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { parseColumnConfig } from '../src/cli/config.ts';
+import { parseColumnConfig } from '../src/config/yaml.ts';
 import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveColumnName, resolveLayout } from '../src/config/columns.ts';
 import { COLUMN_CONFIG_SCHEMA } from '../src/config/schema.ts';
 import { type TableLayout } from '../src/model/tables.ts';

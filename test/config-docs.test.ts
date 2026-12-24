@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { parseColumnConfig } from '../src/cli/config.ts';
+import { parseColumnConfig } from '../src/config/yaml.ts';
 import { repoPath } from './fixture.ts';
 
 interface Block {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOpenVex } from '../src/cli/openvex.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { VexStatement } from '../src/model/vex.ts';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOpenVex } from '../src/cli/openvex.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
 import { changeCounts, detailLines, diffCounts, diffRows, type DiffBase } from '../src/model/diff-rows.ts';
 import { diffDocuments, patchText, type DocumentDiff } from '../src/model/diff.ts';

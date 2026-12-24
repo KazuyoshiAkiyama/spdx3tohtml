@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOpenVex } from '../src/cli/openvex.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { popupCard } from '../src/model/presentation.ts';

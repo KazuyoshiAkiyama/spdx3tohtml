@@ -21,8 +21,8 @@ openvex.removeKeyword('uniqueItems');
 openvex.addKeyword({ keyword: 'uniqueItems', type: 'array', schemaType: 'boolean', error: { message: 'must NOT have duplicate items' }, code: (cxt) => cxt.fail(_`new Set(${cxt.data}.map(${CANONICAL})).size < ${cxt.data}.length`) });
 const openvexCode = standaloneCode(openvex, openvex.compile(openvexJson));
 if (openvexCode.includes('require(')) throw new Error('The OpenVEX validator requires a module');
-writeFileSync(new URL('../src/cli/validate-openvex.generated.js', import.meta.url), openvexCode);
-console.log('wrote src/cli/validate-openvex.generated.js');
+writeFileSync(new URL('../src/model/validate-openvex.generated.js', import.meta.url), openvexCode);
+console.log('wrote src/model/validate-openvex.generated.js');
 
 // Ajv copies the errors so far with concat after each failed branch, and AnyClass tries 78 branches for each member: append in place instead.
 function appendErrorsInPlace(source) {

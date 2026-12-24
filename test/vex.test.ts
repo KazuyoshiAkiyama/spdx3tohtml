@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseOpenVex } from '../src/cli/openvex.ts';
+import { parseOpenVex } from '../src/model/openvex.ts';
 import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { NO_VEX, purlKey, vexFacts, type Finding, type VexStatement } from '../src/model/vex.ts';

@@ -1,7 +1,7 @@
 import { CORE_SCHEMA, load } from 'js-yaml';
-import { ConfigError, resolveLayout } from '../config/columns.ts';
-import { COLUMN_CONFIG_SCHEMA, type ColumnConfig } from '../config/schema.ts';
-import validate from '../config/validate-config.generated.js';
+import { ConfigError, resolveLayout } from './columns.ts';
+import { COLUMN_CONFIG_SCHEMA, type ColumnConfig } from './schema.ts';
+import validate from './validate-config.generated.js';
 
 interface Failure {
   instancePath: string;
