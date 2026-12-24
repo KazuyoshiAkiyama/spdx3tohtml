@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { depthOf } from '../src/model/depth.ts';
-import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
 import { graphElements, type CanvasKind } from '../src/model/presentation.ts';
 import { documentElements, letGoDocumentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
@@ -56,6 +56,27 @@ describe('scene', () => {
     const drawn = documentElements(doc, 'graph');
     assert.deepEqual(scopeDepth(doc, a), depthOf(fromScratch(doc, a, 'human')));
     assert.equal(documentElements(doc, 'graph'), drawn);
+  });
+
+  it('builds the whole graph of the other canvas at the root scope when the first one can already be collected', async () => {
+    const doc = parseDocument(fixture('rich-sample.spdx.json'));
+    const [a] = tableFacts(doc).tabOf.flatMap((tab, at) => (tab === 'packages' ? [at] : []));
+    const element = a === undefined ? undefined : graphOf(doc)[a];
+    assert.ok(element);
+    const human = new WeakRef(scopedElements(doc, null, 'human'));
+    await turn();
+    const name = element['name'];
+    let heldInTheBuild: boolean | undefined;
+    Object.defineProperty(element, 'name', {
+      enumerable: true,
+      get() {
+        collect();
+        heldInTheBuild ??= human.deref() !== undefined;
+        return name;
+      },
+    });
+    scopedElements(doc, null, 'graph');
+    assert.equal(heldInTheBuild, false);
   });
 
   it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {

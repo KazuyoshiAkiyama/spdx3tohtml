@@ -37,6 +37,8 @@ export function letGoDocumentElements(): void {
 
 function cut(doc: SpdxDocument, scope: number | null, canvas: CanvasKind, whole: () => GraphElements): GraphElements {
   if (scopedCache?.root === doc.root && scopedCache.scope === scope && scopedCache.canvas === canvas) return scopedCache.elements;
+  // The cut of the root scope is a whole graph: it must not stay reachable while the next whole graph is built.
+  scopedCache = null;
   const elements = inScope(doc, scope, whole());
   scopedCache = { root: doc.root, scope, canvas, elements };
   return elements;
