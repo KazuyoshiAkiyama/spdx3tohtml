@@ -1098,7 +1098,7 @@ export function mount(options: MountOptions): Mounted {
     const center = detailOf();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
-    if (tablePage && (!liveTable || screen.page.kind === 'table')) tablePage.update(tableModel());
+    if (tablePage && screen.page.kind === 'table') tablePage.update(tableModel());
     if (jumpReturn && jumpReturn.to !== state.scope) jumpReturn = null;
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, jumpReturn ? user(returnFromJump) : null);
     const drawn = screen.page.kind === 'graph' ? shell.graph : null;
@@ -1326,13 +1326,13 @@ export function mount(options: MountOptions): Mounted {
     collapse(value) {
       send({ type: 'panelFolded', folded: value });
       render();
-      if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
+      if (screen.page.kind === 'table') tablePage?.redraw();
     },
     foldHeader(value) {
       send({ type: 'headerFolded', folded: value });
       render();
       if (screen.page.kind === 'graph') graph?.resize();
-      else if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
+      else if (screen.page.kind === 'table') tablePage?.redraw();
     },
     menu(open) {
       send({ type: 'menu', open });

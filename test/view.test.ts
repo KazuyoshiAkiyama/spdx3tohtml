@@ -32,7 +32,9 @@ describe('mount', () => {
       },
     });
 
+    showPage(root, document, 'table');
     assert.match(root.textContent ?? '', /base-files/);
+    showPage(root, document, 'graph');
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
     const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
     assert.equal(root.querySelector('option[data-label="layoutOrganic"]'), null);
@@ -58,6 +60,7 @@ describe('mount', () => {
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'FSTAB';
     search.dispatchEvent(domEvent(document, 'input'));
+    showPage(root, document, 'table');
     openTab(root, document, 'files');
     const rows = [...root.querySelectorAll('tbody tr')];
     assert.equal(rows.length, 1);
@@ -185,6 +188,7 @@ describe('mount', () => {
       attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('img').length, 0);
+    showPage(root, document, 'table');
     assert.match(root.textContent ?? '', /evil\.example/);
   });
 
@@ -272,6 +276,7 @@ describe('mount', () => {
 
     search.value = 'fstab';
     search.dispatchEvent(domEvent(document, 'input'));
+    showPage(root, document, 'table');
     openTab(root, document, 'files');
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
@@ -310,6 +315,7 @@ describe('mount', () => {
     assert.equal(shell?.getAttribute('data-mode'), 'view');
     assert.equal(root.querySelector('button[data-role="mode-view"]')?.getAttribute('aria-pressed'), 'true');
     const before = JSON.stringify(mounted.getDocument());
+    showPage(root, document, 'table');
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const blocked = root.querySelector('textarea[data-key="name"]') as HTMLInputElement;
@@ -355,6 +361,7 @@ describe('mount', () => {
       attachGraph: () => fakeGraph(),
     });
     editMode(root, document);
+    showPage(root, document, 'table');
     const beta = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('beta'));
     beta?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const before = JSON.stringify(mounted.getDocument());
@@ -457,9 +464,11 @@ describe('graph controls', () => {
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     search.value = 'fstab';
     search.dispatchEvent(domEvent(document, 'input'));
+    showPage(root, document, 'table');
     openTab(root, document, 'files');
     const row = root.querySelector('tbody tr');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    showPage(root, document, 'graph');
     const popup = root.querySelector('[data-role="graph-popup"]');
     assert.ok(popup);
     assert.match(popup.querySelector('[data-role="popup-title"]')?.textContent ?? '', /fstab/);
@@ -562,6 +571,7 @@ describe('graph controls', () => {
     assert.deepEqual(bulkTypes, relationshipTypeValues());
     for (const t of ['contains', 'dependsOn', 'hasDeclaredLicense']) assert.ok(bulkTypes.includes(t), t);
     assert.equal(bulk.disabled, true);
+    showPage(root, document, 'table');
     const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     assert.equal(bulk.disabled, false);
@@ -588,6 +598,7 @@ describe('graph controls', () => {
     assert.deepEqual(created?.['to'], ['beta']);
     assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 1\. Skipped 0\./);
     assert.match(root.textContent ?? '', /dependsOn/);
+    showPage(root, document, 'graph');
     assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]') !== null, true);
 
     bulk.dispatchEvent(domEvent(document, 'click'));
@@ -775,6 +786,7 @@ describe('navigation', () => {
     click('[data-role="legend-type"][data-node-type="software_File"]');
     const labels = seen.at(-1)?.nodes.map((node) => node.data.label) ?? [];
     assert.ok(labels.includes('base-files') && labels.includes('etc/fstab'), labels.join());
+    click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
     click('thead button[data-column="name"]');
     const files = [...root.querySelectorAll('tbody tr')];
@@ -936,6 +948,12 @@ describe('module boundary', () => {
     assert.deepEqual(offences, [], 'src/model must not import from src/app, sigma, tabulator-tables or vue. Move the code that needs them to src/app and let src/app call into src/model.');
   });
 });
+
+function showPage(root: ParentNode, document: Document, page: 'graph' | 'table'): void {
+  const button = root.querySelector(`button[data-role="page-${page}"]`);
+  if (!button) throw new Error(`The ${page} page button is missing`);
+  button.dispatchEvent(domEvent(document, 'click'));
+}
 
 function openTab(root: ParentNode, document: Document, tab: string): void {
   const button = root.querySelector(`button[data-role="tab"][data-tab="${tab}"]`);

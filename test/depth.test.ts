@@ -170,10 +170,12 @@ describe('depth control', () => {
     search.dispatchEvent(domEvent(document, 'input'));
     assert.equal(slider.getAttribute('aria-disabled'), 'true');
     assert.ok(node('file-7-4'));
+    click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
     const fileRow = root.querySelector('tbody tr');
     assert.ok(fileRow);
     fileRow.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    click('button[data-role="page-graph"]');
     search.value = '';
     search.dispatchEvent(domEvent(document, 'input'));
     assert.equal(slider.getAttribute('aria-disabled'), 'false');
@@ -210,10 +212,12 @@ describe('depth control', () => {
     assert.equal(slider.getAttribute('aria-valuetext'), 'Depth 12 of 13');
     assert.equal(current(), '7');
     click('[data-role="depth-step"][data-step="1"]');
+    click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="packages"]');
     const row = [...root.querySelectorAll('tbody tr')].find((entry) => entry.textContent?.includes('p5'));
     assert.ok(row);
     row.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    click('button[data-role="page-graph"]');
     assert.deepEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((label) => node(label)?.zone), ['revealed', 'revealed', 'revealed', 'revealed', 'revealed', undefined]);
   });
 
@@ -297,10 +301,12 @@ describe('depth on the graph page', () => {
     assert.equal(node('lone')?.badge, 2);
     assert.equal(node('pair'), undefined);
     assert.equal(node('r')?.badge, 1);
+    click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
     const row = [...root.querySelectorAll('tbody tr')].find((entry) => entry.textContent?.includes('pair-child'));
     assert.ok(row);
     row.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    click('button[data-role="page-graph"]');
     assert.deepEqual(['pair', 'pair-child'].map((label) => node(label)?.zone), ['revealed', 'revealed']);
     assert.equal(node('x'), undefined, 'x comes first in @graph, but no edge joins it to lone');
   });

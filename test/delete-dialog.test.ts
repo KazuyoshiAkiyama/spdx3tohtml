@@ -277,6 +277,7 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(Object.hasOwn(holder(), 'profileConformance'), false);
     page.click('[data-role="palette-type"][data-type="software_Package"]');
     page.connect('urn:agent', 'urn:a');
+    page.click('button[data-role="page-table"]');
     const alpha = [...page.root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     assert.ok(alpha);
     page.click(alpha);

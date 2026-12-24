@@ -161,7 +161,9 @@ describe('a view-only page', () => {
 
   it('shows no copy that speaks of Edit, Undo or the palette, in either language', () => {
     const page = open({ edit: false, page: 'graph' });
+    page.click('button[data-role="page-table"]');
     choose(page, 'pkg');
+    page.click('button[data-role="page-graph"]');
     for (const language of ['en', 'ja'] as const) {
       page.click(`button[data-lang="${language}"]`);
       const copy = page.root.cloneNode(true) as HTMLElement;

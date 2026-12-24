@@ -324,9 +324,10 @@ describe('graph of a package', () => {
     fire(row('Ann'), 'click');
     click('button[data-role="show-graph"]');
     assert.equal(page(), 'graph');
-    assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
+    assert.equal(root.querySelector('.scope-host [data-role="scope-chip"]'), null);
     assert.equal(drawn().length, 9);
     click('button[data-role="show-table"]');
+    assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(find('button[data-tab="other"]').getAttribute('aria-selected'), 'true');
     assert.equal(row('Ann').getAttribute('aria-selected'), 'true');
   });
