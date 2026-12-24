@@ -350,6 +350,28 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual(copied, [cell.textContent]);
   });
 
+  it('says that the cell was copied, and says so when the browser refuses the copy', async () => {
+    const root = freshRoot();
+    const owner = root.ownerDocument;
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    const field = Object.getPrototypeOf(owner.createElement('textarea'));
+    Object.assign(field, { select() {}, setSelectionRange() {} });
+    try {
+      for (const [allowed, said] of [[true, 'Cell copied.'], [false, 'The browser did not allow the copy.']] as const) {
+        await tableIn(root, 'document', []);
+        await tableIn(root, 'files', []);
+        Object.assign(owner, { execCommand: () => allowed });
+        fire(finder(root)('tbody td[data-column="name"]'), 'contextmenu');
+        finder(root)('[data-role="menu-copy-cell"]').click();
+        await settled();
+        assert.equal(root.querySelector('[data-role="clip-status"]')?.textContent, said);
+      }
+    } finally {
+      for (const name of ['select', 'setSelectionRange']) Reflect.deleteProperty(field, name);
+      Reflect.deleteProperty(owner, 'execCommand');
+    }
+  });
+
   it('shows the Document panel whose references lie in more parts than a view reads in its rounds', async () => {
     const graph = graphOf(RICH).map((obj) => structuredClone(obj));
     const document = graph.find((obj) => obj['type'] === 'SpdxDocument');
