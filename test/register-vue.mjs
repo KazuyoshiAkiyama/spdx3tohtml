@@ -32,4 +32,12 @@ globalThis.document = document;
 // With no hook, the dev build of Vue keeps every app for devtools until a 3 s timer, which does not fire while node:test runs synchronous tests back to back.
 globalThis.__VUE_DEVTOOLS_GLOBAL_HOOK__ = { emit() {} };
 
+// The page clears its clipboard status after 6 s and frees a download after 1 s, and no test waits a second for a timer.
+// Without the unref, the process of a test file stays that long after its last test.
+const { setTimeout: startTimer } = globalThis;
+globalThis.setTimeout = (task, delay, ...args) => {
+  const timer = startTimer(task, delay, ...args);
+  return delay >= 1000 ? timer.unref() : timer;
+};
+
 register('./vue-loader.mjs', import.meta.url);
