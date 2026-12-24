@@ -79,7 +79,7 @@
     { "match": "scripts/browser/**", "categories": ["page", "release"] },
     { "match": "scripts/{browser-smoke.mjs,shoot-themes.mjs}", "categories": ["page"] },
     { "match": "scripts/{generate-columns.mjs,columns-source.*}", "categories": ["config"] },
-    { "match": "scripts/{generate-validator,validator-source}.mjs", "categories": ["validate", "vex", "config"] },
+    { "match": "scripts/{generate-validator.mjs,validator-source.*}", "categories": ["validate", "vex", "config"] },
     { "match": "scripts/{model-cardinality.*,schema-facts.mjs,gen-large-fixture.mjs,gen-rich-sample.mjs}", "categories": ["model"] },
     { "match": "scripts/{gen-examples.*,gen-rich-sample-old.*,publish-examples.sh}", "categories": ["docs"] },
     { "match": "scripts/**", "categories": ["release"] },
