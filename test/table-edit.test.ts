@@ -698,3 +698,33 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
   });
 });
+
+describe('a property that is true or false, in the details', () => {
+  const LICENSE = docOf([{ type: 'expandedlicensing_CustomLicense', spdxId: 'urn:own', name: 'own', simplelicensing_licenseText: 'text', expandedlicensing_isOsiApproved: false }]);
+  const box = (page: ReturnType<typeof open>): HTMLInputElement => {
+    page.tab('licenses');
+    page.fire(page.row('own'), 'click');
+    return page.find<HTMLInputElement>('#inspector input[type="checkbox"][data-key="expandedlicensing_isOsiApproved"]');
+  };
+
+  it('is a checkbox that stores its state in Edit, as one step of undo', () => {
+    const page = open(LICENSE, { mode: 'edit' });
+    const field = box(page);
+    assert.equal(field.checked, false);
+    field.checked = true;
+    page.fire(field, 'change');
+    assert.equal(stored(page, 0, 'expandedlicensing_isOsiApproved'), true);
+    page.click('button[data-role="undo"]');
+    assert.equal(stored(page, 0, 'expandedlicensing_isOsiApproved'), false);
+    assert.equal(undoDisabled(page), true);
+  });
+
+  it('refuses a click in View and shows the notice', () => {
+    const page = open(LICENSE);
+    const field = box(page);
+    assert.equal(page.find('[data-role="view-notice"]').hidden, true);
+    assert.equal(page.fire(field, 'click'), true);
+    assert.equal(page.find('[data-role="view-notice"]').hidden, false);
+    assert.equal(stored(page, 0, 'expandedlicensing_isOsiApproved'), false);
+  });
+});

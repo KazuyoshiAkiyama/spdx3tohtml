@@ -381,6 +381,18 @@ describe('the items of the row menu', () => {
     page.menu('firmware');
     assert.ok(page.root.querySelector('[data-role="menu-delete-row"]'));
   });
+
+  it('take the focus one after the other with the arrow keys, round the ends, and the first and the last with Home and End', () => {
+    const page = open();
+    page.menu('firmware');
+    const items = [...page.root.querySelectorAll<HTMLElement>('[data-role="row-menu"] [role="menuitem"]')];
+    items[0]?.focus();
+    const reached = ['ArrowDown', 'ArrowDown', 'End', 'ArrowDown', 'ArrowUp', 'Home', 'ArrowUp'].map((key) => {
+      page.fire(page.active() as Element, 'keydown', key);
+      return items.indexOf(page.active() as HTMLElement);
+    });
+    assert.deepEqual(reached, [1, 2, 4, 0, 4, 0, 4]);
+  });
 });
 
 describe('Delete row of the row menu', () => {
