@@ -398,6 +398,7 @@ async function focusReturn(page, name) {
     await page.keyboard.press('Delete');
     await settle(page);
     if (await open('dialog[data-role="cascade-dialog"]')) await press('[data-role="cascade-all"]', 'Enter');
+    // Whether the page asks depends on what names the root in this fixture.
     await answer(page, 'yes');
     if (!(await open('dialog[data-role="root-dialog"]'))) fail(`the delete of the root ${rootName} opens no root dialog`);
     else {
@@ -2380,6 +2381,7 @@ async function backForward(page, name, shotPrefix) {
   await page.click('#inspector [data-role="delete-object"]');
   await settle(page);
   if ((await page.locator('dialog[data-role="cascade-dialog"][open]').count()) > 0) await page.click('[data-role="cascade-all"]');
+  // Whether the page asks depends on what names the file in this fixture.
   await answer(page, 'yes');
   await expect('the delete of a file', filesTab);
   await page.goBack();
@@ -2964,6 +2966,7 @@ for (const view of [
     if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
   });
   page.on('pageerror', (err) => problems.push(`[${view.name}] pageerror: ${err.message}`));
+  // The page opens one browser dialog, the leave warning of an edited page; unaccepted, it stops the next goto.
   page.on('dialog', (dialog) => {
     if (dialog.type() !== 'beforeunload') problems.push(`[${view.name}] the page opened a browser ${dialog.type()} dialog: ${dialog.message()}`);
     void dialog.accept();
