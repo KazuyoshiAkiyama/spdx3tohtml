@@ -5,7 +5,7 @@ import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
-import { referrersOf } from './links.ts';
+import { referrersOf, relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
@@ -359,7 +359,7 @@ export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNot
   const id = obj ? elementId(obj) : undefined;
   if (id === undefined) return [];
   const notes: LicenseNote[] = [];
-  for (const position of index.relationshipsById.get(id) ?? []) {
+  for (const position of relationshipsOf(index, id)) {
     const relationship = index.graph[position];
     if (!relationship) continue;
     const type = LICENSE_RELATIONSHIPS.find((name) => name === relationship['relationshipType']);
