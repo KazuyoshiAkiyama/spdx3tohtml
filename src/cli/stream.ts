@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
 import { graphOf, indentedPieces, stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
-import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
+import { bareObject, INEXACT_DIGIT_RUN, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
@@ -37,6 +37,9 @@ type Item =
   | { kind: 'entry'; key: string; value: Json }
   | { kind: 'graph' }
   | { kind: 'element'; value: JsonObject };
+
+// mayBeInexact is false only for a text that cannot hold a number which a double changes.
+type CutValue = { text: string; mayBeInexact: boolean };
 
 export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
 
@@ -127,7 +130,7 @@ class Reader {
     this.at += 1;
   }
 
-  async cutValueText(maxDepth: number): Promise<{ text: string; mayBeInexact: boolean }> {
+  async cutValueText(maxDepth: number): Promise<CutValue> {
     const parts: string[] = [];
     let depth = 0;
     let inString = false;
@@ -166,7 +169,7 @@ class Reader {
             }
           } else if (c >= 48 && c <= 57) {
             digits += 1;
-            if (digits === 8) mayBeInexact = true;
+            if (digits === INEXACT_DIGIT_RUN) mayBeInexact = true;
           } else if ((c === 101 || c === 69) && digits > 0) mayBeInexact = true;
           else {
             digits = 0;
@@ -206,7 +209,7 @@ function rootKeyProblem(keys: readonly string[]): string | null {
 async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item, string | null> {
   let inexact = 0;
   const options = { onInexactNumber: () => { inexact += 1; } };
-  const parse = ({ text, mayBeInexact }: { text: string; mayBeInexact: boolean }): Json => {
+  const parse = ({ text, mayBeInexact }: CutValue): Json => {
     inexact = 0;
     try {
       return mayBeInexact ? parseJsonText(text, options) : JSON.parse(text);
