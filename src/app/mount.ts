@@ -13,7 +13,7 @@ import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { activeColumns, documentPanel, layoutPropertyKeys, scopeIndex, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, documentPanel, layoutPropertyKeys, scopeIndex, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, searchRows, shownRows, viewRows } from '../model/table-view.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
@@ -179,7 +179,6 @@ export function mount(options: MountOptions): Mounted {
   let shell: ShellHandle | null = null;
   const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null, countsText: '', popupKey: null, graphLoad: 'idle', graphReady: [] };
   const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, jump: null };
-  let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
@@ -635,10 +634,7 @@ export function mount(options: MountOptions): Mounted {
       document: tableFacts(state.doc).document,
       diff: null,
     };
-    if (state.screen.tab === 'document') {
-      if (panelCache?.root !== state.doc.root) panelCache = { root: state.doc.root, panel: documentPanel(state.doc) };
-      return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: panelCache.panel };
-    }
+    if (state.screen.tab === 'document') return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: documentPanel(state.doc) };
     const all = rowsOf(state.screen.tab, scope);
     const sort = state.sorts[state.screen.tab] ?? null;
     const filters = state.filters[state.screen.tab] ?? NO_FILTERS;

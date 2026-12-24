@@ -817,17 +817,23 @@ interface PanelSource {
   typeCounts: ReadonlyMap<string, number>;
 }
 
+const panelByRoot = new WeakMap<JsonObject, readonly PanelSection[]>();
+
 export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
+  const known = panelByRoot.get(doc.root);
+  if (known) return known;
   const index = documentIndex(doc);
   const document = tableFacts(doc).document;
   const typeCounts = new Map<string, number>();
   for (const item of index.graph) typeCounts.set(primaryType(item), (typeCounts.get(primaryType(item)) ?? 0) + 1);
-  return panelOf({
+  const built = panelOf({
     root: doc.root,
     document: document === null ? undefined : index.graph[document],
     lookup: index,
     typeCounts,
   });
+  panelByRoot.set(doc.root, built);
+  return built;
 }
 
 export function panelOf(source: PanelSource): readonly PanelSection[] {
