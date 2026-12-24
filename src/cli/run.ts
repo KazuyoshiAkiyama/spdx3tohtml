@@ -282,7 +282,6 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
     for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
     io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
   };
-  // A reader that closes standard output early ends the process during the copy (main.ts), so the report comes before it.
   const written = await writeAtomically(io, destination, async ({ sink }) => {
     await writeDocument(result.document, (text) => put(sink, text));
     sink.end();
