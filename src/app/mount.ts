@@ -23,7 +23,7 @@ import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking } from '../model/validate.ts';
-import { savedPage, type Lang } from '../html/page.ts';
+import { savedPage, type Lang, type PageInput } from '../html/page.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { clear, el } from './dom.ts';
@@ -110,19 +110,7 @@ function freshShown(scope: string | null, selected: number | null): GraphShown {
 
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
-export interface PageParts {
-  title: string;
-  css: string;
-  js: string;
-  graph: string;
-  notices: string;
-  icon?: string;
-  edit?: boolean;
-  view?: 'table' | 'graph';
-  columns?: string;
-  vex?: string;
-  licenseTexts?: string;
-}
+export type PageParts = Omit<PageInput, 'lang'>;
 
 export interface MountOptions {
   root: HTMLElement;
@@ -763,20 +751,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function pageBlob(saved: SpdxDocument): Promise<Blob> {
-    const page = savedPage({
-      title: options.parts.title,
-      css: options.parts.css,
-      js: options.parts.js,
-      graph: options.parts.graph,
-      notices: options.parts.notices,
-      lang: state.lang,
-      ...(options.parts.icon ? { icon: options.parts.icon } : {}),
-      ...(options.parts.edit === false ? { edit: false } : {}),
-      ...(options.parts.view ? { view: options.parts.view } : {}),
-      ...(options.parts.columns === undefined ? {} : { columns: options.parts.columns }),
-      ...(options.parts.vex === undefined ? {} : { vex: options.parts.vex }),
-      ...(options.parts.licenseTexts === undefined ? {} : { licenseTexts: options.parts.licenseTexts }),
-    }, saved);
+    const page = savedPage({ ...options.parts, lang: state.lang }, saved);
     return page.then((parts) => blobInBatches(parts, 'text/html'));
   }
 
