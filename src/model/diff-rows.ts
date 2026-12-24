@@ -90,12 +90,21 @@ export function diffRows(base: DiffBase, doc: SpdxDocument, tab: GridTab, scope:
   if (known) return known;
   const diff = diffDocuments(base.doc, doc, vex);
   const { graph } = documentIndex(base.doc);
+  const mergedByCells = new WeakMap<Cells, Cells>();
   const shown = rows.map((row): Row => {
     const change = changeOf(diff.after, tab, row);
     if (!change) return row;
     const cell = changeCell(change);
-    let cells: Cells | undefined;
-    return { ...row, change: change.kind, cells: () => (cells ??= { ...row.cells(), change: cell }) };
+    return {
+      ...row,
+      change: change.kind,
+      cells: () => {
+        const own = row.cells();
+        let cells = mergedByCells.get(own);
+        if (!cells) mergedByCells.set(own, (cells = { ...own, change: cell }));
+        return cells;
+      },
+    };
   });
   const oldScope = scope === null || !SCOPED.has(tab) ? null : [...diff.newPositionOf].find(([, at]) => at === scope)?.[0];
   const gone = oldScope === undefined ? [] : tabRows(base.doc, tab, oldScope, keys, vex).filter((row) => changeOf(diff.before, tab, row)?.kind === 'removed');
