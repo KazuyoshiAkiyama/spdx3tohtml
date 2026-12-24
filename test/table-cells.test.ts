@@ -36,6 +36,18 @@ describe('the cells of the table rows', () => {
     assert.equal(JSON.stringify(file.cells()), shown);
   });
 
+  it('of a document that was replaced are let go', async () => {
+    const read = (): WeakRef<object> => {
+      const [file] = tabRows(parseDocument(fixture('rich-sample.spdx.json')), 'files', null);
+      assert.ok(file);
+      return new WeakRef(file.cells());
+    };
+    const held = read();
+    await turn();
+    collect();
+    assert.equal(held.deref(), undefined);
+  });
+
   it('of every tab stay when the document has fewer rows', () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [file] = tabRows(doc, 'files', null);
