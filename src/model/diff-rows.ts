@@ -1,7 +1,7 @@
 import { diffDocuments, type Change, type Detail, type DocumentDiff, type PatchLine, type Side } from './diff.ts';
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
-import { cellText, tabCounts, tableFacts, tabRows, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
+import { cellText, tabCounts, tableFacts, tabRows, type Cells, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
 import { GRID_TABS, type GridTab, type TabId } from './tabs.ts';
 import type { Cell } from './cell.ts';
 import type { VexStatement } from './vex.ts';
@@ -93,7 +93,8 @@ export function diffRows(base: DiffBase, doc: SpdxDocument, tab: GridTab, scope:
     const change = changeOf(diff.after, tab, row);
     if (!change) return row;
     const cell = changeCell(change);
-    return { ...row, change: change.kind, cells: () => ({ ...row.cells(), change: cell }) };
+    let cells: Cells | undefined;
+    return { ...row, change: change.kind, cells: () => (cells ??= { ...row.cells(), change: cell }) };
   });
   const oldScope = scope === null || !SCOPED.has(tab) ? null : [...diff.newPositionOf].find(([, at]) => at === scope)?.[0];
   const gone = oldScope === undefined ? [] : tabRows(base.doc, tab, oldScope, keys, vex).filter((row) => changeOf(diff.before, tab, row)?.kind === 'removed');

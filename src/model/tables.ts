@@ -145,6 +145,7 @@ export interface Row {
   key: string;
   // The position in the graph of the document the rows were built from; null for a removed row of the diff, which carries removedElement.
   index: number | null;
+  // Built on the first call and kept, but rebuilt once reading other tables pushes it out: never compare it by identity across such reads, and never mutate it.
   cells(): Cells;
   marked: boolean;
   change?: ChangeKind;
