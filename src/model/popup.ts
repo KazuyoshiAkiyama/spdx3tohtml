@@ -5,6 +5,7 @@ import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex } 
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
 import { HUMAN_LINK_KEYS } from './query.ts';
+import { nodeLabel } from './tabs.ts';
 
 export interface PopupLine {
   key: string;
@@ -378,9 +379,7 @@ function addCount(counts: Map<string, number>, order: string[], type: string, am
 
 function resolveName(graph: DocumentIndex, id: string): string | undefined {
   const found = firstById(graph, id);
-  if (!found) return undefined;
-  if (typeof found['name'] === 'string' && found['name'] !== '') return found['name'];
-  return elementId(found) ?? primaryType(found);
+  return found && nodeLabel(found);
 }
 
 function formatPopupValue(value: Json): string {
