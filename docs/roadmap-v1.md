@@ -4,6 +4,8 @@ This document plans the work between spdx3tohtml 0.5.4 and 1.0. The owner made t
 
 On 2026-12-23 the owner decided to release 0.12.0 once the tables show their rows in pages. 0.12.0 had no plan of its own before that decision.
 
+On 2026-12-24 the owner decided to release 0.13.0 once a round of work was done: the Export names, the speed of a very large page, the fixes for a page in a frame, and a round of refactoring and optimization. 0.13.0 had no plan of its own before that decision either.
+
 A point that the owner did not decide is listed under [Open questions](#open-questions) and is not settled here.
 
 | Release | Content |
@@ -15,11 +17,12 @@ A point that the owner did not decide is listed under [Open questions](#open-que
 | [0.10.0](#0100-exploration-of-large-documents) | Complete. The measurement of a real large SBOM, a comparison of ways to load it, pages that are always compressed, validation after the table is shown, and copy and paste. |
 | [0.11.0](#0110-optimization-fixes-and-the-audit) | Released with a part of its plan. The stream conversion of large inputs, the browser history, adding and deleting rows and moving a node in Edit, the strict root, the light and heavy test tiers, and some optimizations. The fuzz-and-fix period and the compatibility audit did not run, and [open question 46](#open-questions) asks where the rest of the plan goes. |
 | [0.12.0](#0120-the-page-in-parts-and-the-fixes-of-the-bug-hunt) | The page in parts, the tables in pages, the conversion that always streams, and the fixes of the bug hunt. The later units of the page in parts are not in it. |
+| [0.13.0](#0130-export-the-javascript-api-and-a-very-large-page) | The Export names, the JavaScript API, the page in a frame, `rehash` through a temporary file, and a faster page for a very large document. The later units of the page in parts are not in it. |
 | [1.0.0](#100-the-compatibility-declaration) | The compatibility declaration and nothing else. |
 
 Each release has parts. 0.6.0 is complete, so its parts say what it contains and which checks hold it. 0.7.0, 0.8.0, 0.9.0, and 0.10.0 are complete too, apart from open question 42, and each of their parts keeps its plan and starts with its status. 0.11.0 is released with no part complete. Each of its parts also keeps its plan and starts with its status.
 
-0.12.0 has no parts. Its section says what it delivers and what remains.
+0.12.0 and 0.13.0 have no parts. Each section says what the release delivers and what remains.
 
 Each part of a later release has a goal, a scope, exit criteria, and risks. An exit criterion is a check that a machine runs. A release ships when every part meets its exit criteria.
 
@@ -603,11 +606,25 @@ These later units of the page in parts remain. The owner has given them no relea
 - The graph.
 - Validation.
 - The VEX tab and the VEX badges.
-- Edit and save.
+- Edit and export.
 - The comparison of `--diff`.
 - Last, the removal of the heap guard and of the second way of reading a document.
 
 1.0.0 is a separate, later release.
+
+## 0.13.0: Export, the JavaScript API, and a very large page
+
+**Status.** TODO(lead): released on <yyyy-mm-dd>. The owner decided on 2026-12-24 to release 0.13.0 once the round of 2026-12-24 was done. 0.13.0 contains none of the later units of the page in parts, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../CHANGELOG.md) lists what 0.13.0 contains.
+
+0.13.0 delivers these parts:
+
+- The commands that write a copy of the document are called Export.
+- The package exports `convert` and `InputError` from [the JavaScript API](api.md), which is experimental in 0.x. [Embedding in a web page](api.md#embedding-in-a-web-page) shows the page in a sandboxed frame.
+- A page in a frame asks before a delete in a dialog of its own, and it keeps the **Not exported** mark after a download until the person confirms that the file arrived.
+- `rehash` and the older document of `--diff` are read in parts, and `rehash` writes through a temporary file as the conversion does.
+- The page of the AGL SBOM 17 times, 1.4 GB, opens its large tabs without a crash, and a large page searches, switches tabs, and validates faster.
+
+The later units of the page in parts remain as the section of 0.12.0 lists them. The owner has given them no release and no date.
 
 ## 1.0.0: the compatibility declaration
 
