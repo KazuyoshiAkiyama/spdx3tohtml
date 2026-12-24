@@ -4,8 +4,6 @@ import type { Lang, Views } from '../html/page.ts';
 import { isThemeName, type ThemeName } from '../html/themes.ts';
 import { DEFAULT_TITLE, INVALID_LANG, INVALID_VIEW, unknownTheme } from '../convert/page.ts';
 
-const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
-
 export const RECOMPUTE_COMMAND = 'rehash';
 
 export type ParsedCli =
@@ -70,8 +68,8 @@ export function parseCli(argv: string[]): ParsedCli {
   if (parsed.values.version) return { kind: 'version' };
   if (parsed.values['print-default-config']) return { kind: 'default-config' };
 
-  const lang = parseLang(parsed.values.lang);
-  if (lang === null) return { kind: 'error', message: INVALID_LANG };
+  const lang = parsed.values.lang;
+  if (lang !== 'en' && lang !== 'ja') return { kind: 'error', message: INVALID_LANG };
   const theme = parsed.values.theme;
   if (!isThemeName(theme)) return { kind: 'error', message: unknownTheme(theme) };
   const edit = parsed.values.edit;
@@ -141,25 +139,11 @@ function isOption(arg: string, options: ParseArgsOptionsConfig): boolean {
 
 export function outputPath(cwd: string, input: string | null, output: string | null): string | null {
   if (output === '-') return null;
-  if (output === null) return join(cwd, defaultOutputName(input));
-  return isAbsolute(output) ? output : join(cwd, output);
+  return resolveInput(cwd, output ?? `${defaultTitle(input)}.html`);
 }
 
 export function resolveInput(cwd: string, input: string): string {
   return isAbsolute(input) ? input : join(cwd, input);
-}
-
-function parseLang(value: string): Lang | null {
-  if (value === 'en' || value === 'ja') return value;
-  return null;
-}
-
-function defaultOutputName(input: string | null): string {
-  if (input === null) return STDIN_OUTPUT_NAME;
-  const base = basename(input);
-  if (base.endsWith('.jsonld')) return `${base.slice(0, -'.jsonld'.length)}.html`;
-  if (base.endsWith('.json')) return `${base.slice(0, -'.json'.length)}.html`;
-  return `${base}.html`;
 }
 
 function parsePort(value: string): number | null {
