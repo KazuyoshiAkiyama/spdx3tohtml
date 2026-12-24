@@ -796,10 +796,6 @@ export function shortcutsText(lang: Lang, views: Views, viewOnly: boolean): stri
   return keys.map((key) => text(lang, key)).join(lang === 'ja' ? '' : ' ');
 }
 
-export function isCopyKey(key: string): key is CopyKey {
-  return Object.hasOwn(en, key);
-}
-
 export function text(lang: Lang, key: CopyKey, vars?: Readonly<Record<string, string | number>>): string {
   const table: Catalog = lang === 'ja' ? ja : en;
   let value = table[key];

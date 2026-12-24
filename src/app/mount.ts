@@ -24,7 +24,7 @@ import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking } from '../model/validate.ts';
 import { savedPage, type Lang, type PageInput } from '../html/page.ts';
-import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
+import { text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { el } from './dom.ts';
 import { blobInBatches, download } from './download.ts';
@@ -1030,84 +1030,8 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
-  function writeText(selector: string, value: string): void {
-    const found = options.root.querySelector(selector);
-    if (found) found.textContent = value;
-  }
-
-  function nameTool(role: string, name: string, shown = name, hint = name): void {
-    const found = options.root.querySelector(`button[data-role="${role}"]`);
-    if (!found) return;
-    const label = found.querySelector('[data-label]');
-    if (label) label.textContent = shown;
-    else found.textContent = shown;
-    found.setAttribute('title', hint);
-    found.setAttribute('aria-label', name);
-  }
-
-  function press(selector: string, on: boolean): void {
-    options.root.querySelector(selector)?.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-
   function applyLabels(): void {
-    const current = state.lang;
-    const viewOnly = screen.mode.kind === 'viewOnly';
-    nameTool('menu', text(current, 'menu'));
-    nameTool('page-graph', text(current, 'pageGraph'));
-    nameTool('page-table', text(current, 'pageTable'));
-    nameTool('save-as', text(current, viewOnly ? 'saveAsHintViewOnly' : 'saveAsHint'), text(current, 'saveAs'));
-    nameTool('save-json', text(current, 'saveJson'), text(current, 'saveJsonShort'));
-    nameTool('save-html', text(current, 'saveHtml'), text(current, 'saveHtmlShort'));
-    writeText('[data-role="unsaved"]', text(current, 'unsaved'));
-    nameTool('mode-view', text(current, 'modeView'));
-    nameTool('mode-edit', text(current, 'modeEdit'));
-    writeText('button[data-role="open-element"]', text(current, 'otherType'));
-    writeText('button[data-role="open-relationship"]', text(current, 'openRelationship'));
-    writeText('[data-role="box-select-label"]', text(current, 'boxSelect'));
-    writeText('button[data-role="bulk"]', text(current, 'bulkRelationship'));
-    nameTool('graph-copy', text(current, 'graphCopy'), text(current, 'graphCopy'), text(current, 'graphCopyHint'));
-    nameTool('graph-paste', text(current, 'graphPaste'), text(current, 'graphPaste'), text(current, 'graphPasteHint'));
-    nameTool('view-human', text(current, 'viewHuman'));
-    nameTool('view-graph', text(current, 'viewGraph'));
-    nameTool('zoom-in', text(current, 'zoomIn'));
-    nameTool('zoom-out', text(current, 'zoomOut'));
-    nameTool('zoom-fit', text(current, 'zoomFit'));
-    writeText('[data-role="palette-label"]', text(current, 'palette'));
-    writeText('[data-role="view-notice-text"]', text(current, 'viewNotice'));
-    writeText('button[data-role="notice-edit"]', text(current, 'switchToEdit'));
-    writeText('button[data-role="show-table"]', text(current, 'showInTable'));
-    writeText('button[data-role="show-graph"]', text(current, 'showInGraph'));
-    writeText('[data-role="about"]', `${text(current, 'about')} ${text(current, 'aboutBody')}`);
-    writeText('[data-role="side-toggle-label"]', text(current, 'sidePanel'));
-    writeText('button[data-role="graph-back"]', text(current, 'back'));
-    nameTool('undo', text(current, 'undo'));
-    nameTool('redo', text(current, 'redo'));
-    writeText('[data-role="shortcuts"]', `${text(current, 'shortcuts')} ${shortcutsText(current, screen.views, viewOnly)}`);
-    const search = options.root.querySelector('input[data-role="search"]');
-    if (search instanceof HTMLInputElement) {
-      search.placeholder = text(current, 'searchDocument');
-      search.setAttribute('aria-label', text(current, 'searchDocument'));
-      search.title = text(current, 'searchDocument');
-    }
-    typeFilter?.setAttribute('aria-label', text(current, 'typeFilter'));
-    const layoutSelect = options.root.querySelector('select[data-role="layout"]');
-    if (layoutSelect instanceof HTMLSelectElement) {
-      layoutSelect.setAttribute('aria-label', text(current, 'layout'));
-      for (const option of layoutSelect.options) {
-        const key = option.dataset['label'];
-        if (key === 'layoutHierarchy' || key === 'layoutRadial') option.textContent = text(current, key);
-      }
-    }
-    const langGroup = options.root.querySelector('[data-role="lang"]');
-    langGroup?.setAttribute('aria-label', text(current, 'language'));
-    writeText('button[data-lang="en"]', text(current, 'english'));
-    writeText('button[data-lang="ja"]', text(current, 'japanese'));
-    press('button[data-lang="en"]', current === 'en');
-    press('button[data-lang="ja"]', current === 'ja');
-    for (const labelled of options.root.querySelectorAll('[data-copy]')) {
-      const key = labelled.getAttribute('data-copy') ?? '';
-      if (isCopyKey(key)) labelled.textContent = text(current, key);
-    }
+    typeFilter?.setAttribute('aria-label', text(state.lang, 'typeFilter'));
     elementDialog?.apply();
     relationshipDialog?.apply();
     savedDialog?.apply();
