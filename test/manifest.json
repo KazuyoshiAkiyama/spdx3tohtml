@@ -151,6 +151,7 @@
     "test/parts-boundary.test.ts": { "categories": ["release"], "reads": ["src/**", "scripts/**"] },
     "test/parts.test.ts": { "categories": ["page", "cli"] },
     "test/property-column.test.ts": { "categories": ["table", "page"] },
+    "test/reference-check.test.ts": { "categories": ["validate", "model"] },
     "test/release.test.ts": { "categories": ["release"], "reads": ["src/html/escape.ts"] },
     "test/reproducibility.test.ts": { "categories": ["cli", "release", "page"] },
     "test/review-view.test.ts": { "categories": ["page"] },
