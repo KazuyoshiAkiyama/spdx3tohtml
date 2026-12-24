@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { depthOf } from '../src/model/depth.ts';
 import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
 import { graphElements, type CanvasKind } from '../src/model/presentation.ts';
-import { scopeDepth, scopedElements } from '../src/model/scene.ts';
+import { documentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
 import { scopeElements } from '../src/model/scope.ts';
-import { tableFacts } from '../src/model/tables.ts';
+import { tableFacts, tabRows } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
 const CANVASES: readonly CanvasKind[] = ['human', 'graph'];
+
+setFlagsFromString('--expose-gc');
+const collect = runInNewContext('gc') as () => void;
+const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
 function fromScratch(doc: SpdxDocument, scope: number, canvas: CanvasKind) {
   const fresh = parseDocument(JSON.stringify(doc.root));
@@ -36,5 +42,26 @@ describe('scene', () => {
     }
     assert.ok(scopedElements(edited, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
     assert.ok(!scopedElements(doc, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
+  });
+
+  it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {
+    const doc = parseDocument(fixture('rich-sample.spdx.json'));
+    const [a, b] = tableFacts(doc).tabOf.flatMap((tab, at) => (tab === 'packages' ? [at] : []));
+    assert.ok(a !== undefined && b !== undefined);
+    const human = new WeakRef(documentElements(doc, 'human'));
+    scopedElements(doc, a, 'human');
+    scopedElements(doc, b, 'human');
+    assert.equal(documentElements(doc, 'human'), human.deref());
+    const graph = new WeakRef(documentElements(doc, 'graph'));
+    await turn();
+    collect();
+    assert.equal(human.deref(), undefined);
+    assert.ok(graph.deref());
+    const [file] = tabRows(doc, 'files', null);
+    assert.ok(file?.cells());
+    await turn();
+    collect();
+    assert.equal(graph.deref(), undefined);
+    assert.deepEqual(scopedElements(doc, a, 'graph'), fromScratch(doc, a, 'graph'));
   });
 });
