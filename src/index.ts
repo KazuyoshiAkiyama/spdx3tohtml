@@ -38,7 +38,7 @@ export interface Converted {
   warnings: string[];
 }
 
-/** The input or an option is refused. The message is the line that the command prints. */
+/** The input or an option is refused. When the command refuses the same thing, the message is the line that the command prints. */
 export class InputError extends Error {
   override readonly name = 'InputError';
 }
