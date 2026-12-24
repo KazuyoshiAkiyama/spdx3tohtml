@@ -49,10 +49,20 @@ export class InputError extends Error {
 
 /** Writes one page to write, in pieces and in order, and waits for each promise that write returns. When convert rejects, write may have received part of a page. */
 export async function convert(input: Chunks, write: (piece: string) => void | Promise<void>, options: ConvertOptions = {}): Promise<Converted> {
+  let own: { error: unknown } | undefined;
+  const put = async (piece: string): Promise<void> => {
+    try {
+      await write(piece);
+    } catch (error) {
+      own ??= { error };
+      throw error;
+    }
+  };
   try {
     const { page, warnings } = await pageOptions(options);
-    return { warnings: [...warnings, ...await writePage(input, write, page, assets)] };
+    return { warnings: [...warnings, ...await writePage(input, put, page, assets)] };
   } catch (error) {
+    if (own !== undefined) throw own.error;
     throw error instanceof StreamError || error instanceof ConfigError || error instanceof VexError ? new InputError(error.message) : error;
   }
 }
