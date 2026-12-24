@@ -1,4 +1,5 @@
 import { graphOf, type SpdxDocument } from '../model/document.ts';
+import type { JsonObject } from '../model/json.ts';
 import type { RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { popupCard, shortenId, type PopupLine } from '../model/popup.ts';
 import { edgeColor, individualLabel, legendEntries, typeLegend, type GraphElements } from '../model/presentation.ts';
@@ -336,7 +337,11 @@ function popupActions(
   return actions;
 }
 
-export function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {
+const typesByRoot = new WeakMap<JsonObject, readonly string[]>();
+
+function typesOf(doc: SpdxDocument): readonly string[] {
+  const known = typesByRoot.get(doc.root);
+  if (known) return known;
   const types = new Set<string>();
   for (const obj of graphOf(doc)) {
     const type = obj['type'];
@@ -347,13 +352,20 @@ export function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, cur
       }
     }
   }
+  const sorted = [...types].sort((a, b) => a.localeCompare(b));
+  typesByRoot.set(doc.root, sorted);
+  return sorted;
+}
+
+export function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, current: string, lang: Lang): string {
+  const types = typesOf(doc);
   select.replaceChildren();
   const owner = select.ownerDocument;
   const all = el(owner, 'option', { text: text(lang, 'allTypes') });
   all.value = '';
   select.append(all);
-  const chosen = types.has(current) || current === '' ? current : '';
-  for (const type of [...types].sort((a, b) => a.localeCompare(b))) {
+  const chosen = types.includes(current) || current === '' ? current : '';
+  for (const type of types) {
     const option = el(owner, 'option', { text: type });
     option.value = type;
     option.selected = type === chosen;

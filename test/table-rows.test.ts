@@ -414,6 +414,20 @@ describe('Delete row of the row menu', () => {
     assert.deepEqual(page.typed('software_File'), ['stray.txt']);
   });
 
+  it('takes the type of the deleted row out of the type filter, and undo and redo follow', () => {
+    const page = open();
+    const options = (): string[] => [...page.find<HTMLSelectElement>('select[data-role="type-filter"]').options].map((option) => option.value);
+    const withFile = ['', 'Person', 'Relationship', 'simplelicensing_LicenseExpression', 'software_File', 'software_Package', 'SpdxDocument'];
+    assert.deepEqual(options(), withFile);
+    page.tab('files');
+    page.choose('stray.txt', 'menu-delete-row');
+    assert.deepEqual(options(), withFile.filter((type) => type !== 'software_File'));
+    page.undo();
+    assert.deepEqual(options(), withFile);
+    page.click('button[data-role="redo"]');
+    assert.deepEqual(options(), withFile.filter((type) => type !== 'software_File'));
+  });
+
   it('asks the confirm first when the delete also removes relationships, and keeps the row when it is refused', () => {
     let answer = false;
     const page = open({ confirm: () => answer });
