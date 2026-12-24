@@ -153,7 +153,7 @@ function scalar(field: PropertyFact, position: number, options: SkeletonOptions)
   }
 }
 
-function placeholder(field: PropertyFact, options: SkeletonOptions, count = 1): Json | undefined {
+function placeholder(field: PropertyFact, options: SkeletonOptions, count: number): Json | undefined {
   if (!field.many) return scalar(field, 0, options);
   const items: Json[] = [];
   for (let position = 0; position < count; position += 1) {
