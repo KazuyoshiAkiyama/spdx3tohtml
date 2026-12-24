@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import type { Server } from 'node:http';
 import { CONTENT_SECURITY_POLICY } from '../html/page.ts';
 
 export class ServeError extends Error {
@@ -14,7 +14,9 @@ export interface ServerHandle {
   close(): Promise<void>;
 }
 
-export function startServer(html: string | Uint8Array, port: number): Promise<ServerHandle> {
+// Imported here and not at the top: loading node:http slows every run, and only --serve uses it.
+export async function startServer(html: string | Uint8Array, port: number): Promise<ServerHandle> {
+  const { createServer } = await import('node:http');
   const server = createServer((request, response) => {
     if (!isLocalHost(request.headers.host, server.address())) {
       response.writeHead(421, { 'Content-Type': 'text/plain; charset=utf-8' });
