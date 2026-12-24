@@ -11,6 +11,7 @@ import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { UUID, fixture, noticesJson, indented } from './fixture.ts';
 import { docOf, stored, undoDisabled } from './support/table-page.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -87,7 +88,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
       seen.push(elements);
       apply = box;
       choose = select;
-      return { update: (next) => void seen.push(next), show() {}, setBoxSelect() {}, destroy() {} };
+      return fakeGraph({ update: (next) => void seen.push(next) });
     },
   } satisfies MountOptions);
   for (const dialog of root.querySelectorAll('dialog')) {

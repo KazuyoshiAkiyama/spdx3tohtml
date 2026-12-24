@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
 import { noticesJson, indented } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -30,7 +31,7 @@ function open() {
     page: 'table',
     searchDelay: 0,
     confirm: () => true,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   for (const dialog of root.querySelectorAll('dialog')) {
     dialog.showModal = () => dialog.setAttribute('open', '');

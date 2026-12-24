@@ -6,6 +6,7 @@ import { parseDocument } from '../src/model/document.ts';
 import type { VexStatement } from '../src/model/vex.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, noticesJson, compressionsSettled } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -40,7 +41,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     lang,
     searchDelay: 0,
     confirm: () => false,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {
     const found = root.querySelector<T>(selector);

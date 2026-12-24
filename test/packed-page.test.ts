@@ -18,6 +18,7 @@ import { stampEdited } from '../src/model/stamp.ts';
 import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath, indented } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
@@ -291,7 +292,7 @@ describe('Save HTML', () => {
         open() {},
         pick: async () => ({ name: 'rich.html', write: async (content: Blob) => void picks.push(await content.text()) }),
       },
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="saved-dialog"]');
     if (dialog) {

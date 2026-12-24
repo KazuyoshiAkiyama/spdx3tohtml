@@ -6,6 +6,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { shortcutsText } from '../src/app/i18n.ts';
 import { noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeHistory } from './support/fake-history.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -109,7 +110,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     attachGraph: (_container, _elements, _layout, onSelect) => {
       attached += 1;
       select = onSelect;
-      return { update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} };
+      return fakeGraph();
     },
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {

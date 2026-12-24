@@ -8,6 +8,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, noticesJson } from './fixture.ts';
 import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
 import { largeGraph } from './support/large-graph.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -60,16 +61,14 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     attachGraph: (_container, elements, _layout, select) => {
       seen.push(elements);
       pick = select;
-      return {
+      return fakeGraph({
         update(next) {
           seen.push(next);
         },
         show(indexes) {
           shownPicks = [...indexes];
         },
-        setBoxSelect() {},
-        destroy() {},
-      };
+      });
     },
     ...extra,
   });

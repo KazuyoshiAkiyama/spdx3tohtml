@@ -5,6 +5,7 @@ import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
 import { noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -187,7 +188,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
     confirm: () => false,
     attachGraph: (_container, _elements, _layout, onSelect) => {
       select = onSelect;
-      return { update() {}, show() {}, setBoxSelect() {}, resize, destroy() {} };
+      return fakeGraph({ resize });
     },
   });
   return { document, root, select: (...args) => select(...args) };

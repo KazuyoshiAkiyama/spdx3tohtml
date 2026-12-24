@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const NAMES = ['alpha', 'beta', 'gamma', 'alphabet'];
 
@@ -19,7 +20,7 @@ function open(options: Partial<MountOptions> = {}) {
     document: parseDocument(JSON.stringify({ '@context': 'c', '@graph': NAMES.map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })) })),
     parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(options.page === 'graph' ? { view: 'graph' as const } : {}) },
     searchDelay: 60_000,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, center: (index) => centered.push(index), destroy() {} }),
+    attachGraph: () => fakeGraph({ center: (index) => centered.push(index) }),
     ...options,
   });
   const find = <T extends HTMLElement>(selector: string): T => {

@@ -8,6 +8,7 @@ import { mount } from '../src/app/mount.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { UUID, fixture, noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 function page(source = fixture('agl-base-files.spdx.json')) {
   const document = globalThis.document;
@@ -32,13 +33,10 @@ function page(source = fixture('agl-base-files.spdx.json')) {
       seen.push(elements);
       onSelect = select;
       hooks = connect;
-      return {
+      return fakeGraph({
         update: (next) => void seen.push(next),
-        show() {},
-        setBoxSelect() {},
         setConnect: (source) => void sources.push(source),
-        destroy() {},
-      };
+      });
     },
   });
   const find = <T extends Element>(selector: string): T => {

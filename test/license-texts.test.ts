@@ -8,6 +8,7 @@ import { parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const LIST = licenseTexts();
 const MIT = LIST.texts['MIT'] ?? '';
@@ -99,7 +100,7 @@ describe('the details of a license', () => {
       ...(edit ? { mode: 'edit' as const } : {}),
       lang: 'en',
       searchDelay: 0,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const click = (target: Element | null | undefined): void => {
       assert.ok(target);

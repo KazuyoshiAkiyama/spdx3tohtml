@@ -417,7 +417,7 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'page', page: 'table' });
     } else send({ type: 'page', page: 'graph', card });
     render();
-    if (next === 'graph') onGraph(() => graph?.resize?.());
+    if (next === 'graph') onGraph(() => graph?.resize());
     else tablePage?.redraw();
   }
 
@@ -482,7 +482,7 @@ export function mount(options: MountOptions): Mounted {
   function openPackageGraph(index: number): void {
     const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
     const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId };
-    const view = pendingView ?? graph?.view?.() ?? null;
+    const view = pendingView ?? graph?.view() ?? null;
     pendingView = null;
     const backView = savedView;
     startScope(index);
@@ -608,7 +608,7 @@ export function mount(options: MountOptions): Mounted {
     reveal(index);
     if (!draws(currentElements(), index)) clearFilter();
     else render();
-    onGraph(() => graph?.center?.(index));
+    onGraph(() => graph?.center(index));
   }
 
   function showMatch(step: 1 | -1): void {
@@ -628,7 +628,7 @@ export function mount(options: MountOptions): Mounted {
       return;
     }
     select(index);
-    onGraph(() => graph?.center?.(index));
+    onGraph(() => graph?.center(index));
     state.report = { kind: 'found', at: place + 1, count: found.length, name: sideLabel() };
     paint();
   }
@@ -699,7 +699,7 @@ export function mount(options: MountOptions): Mounted {
     depthValue = Math.max(1, Math.min(depthInfo().max, wholeIfNear(value)));
     const after = fadeNow();
     if (before !== null && sameDepthScene(before, after)) {
-      graph?.setDepthFade?.(after);
+      graph?.setDepthFade(after);
       updateDepthControl();
       return;
     }
@@ -962,7 +962,7 @@ export function mount(options: MountOptions): Mounted {
     if (detailOf() !== index) record();
     if (state.trail.length === 0) {
       state.savedSelection = state.selected;
-      savedView = graph?.view?.() ?? null;
+      savedView = graph?.view() ?? null;
     }
     const known = state.trail.indexOf(index);
     if (known >= 0) state.trail = state.trail.slice(0, known + 1);
@@ -1169,9 +1169,9 @@ export function mount(options: MountOptions): Mounted {
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
-      graph.setNodeDrag?.(screen.mode.kind === 'edit');
-      graph.setConnect?.(connectSource());
-      if (pendingView) graph.setView?.(pendingView);
+      graph.setNodeDrag(screen.mode.kind === 'edit');
+      graph.setConnect(connectSource());
+      if (pendingView) graph.setView(pendingView);
       pendingView = null;
       state.graphFailed = false;
     } catch {
@@ -1523,7 +1523,7 @@ export function mount(options: MountOptions): Mounted {
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, scene, layoutName);
-    graph?.setDepthFade?.(center === null ? fadeNow() : null);
+    graph?.setDepthFade(center === null ? fadeNow() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: screen.mode.kind };
@@ -1914,7 +1914,7 @@ export function mount(options: MountOptions): Mounted {
     foldHeader(value) {
       send({ type: 'headerFolded', folded: value });
       render();
-      if (screen.page.kind === 'graph') graph?.resize?.();
+      if (screen.page.kind === 'graph') graph?.resize();
       else if (!liveTable || screen.page.kind === 'table') tablePage?.redraw();
     },
     menu(open) {
@@ -1974,7 +1974,7 @@ export function mount(options: MountOptions): Mounted {
     undo,
     redo,
     zoom(kind) {
-      graph?.zoom?.(kind);
+      graph?.zoom(kind);
     },
     palette(type) {
       if (!allowEdit()) return;

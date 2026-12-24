@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { fixture, noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
@@ -23,7 +24,7 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
     lang,
     searchDelay: 0,
     confirm: () => true,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
   const find = (selector: string): HTMLElement => {

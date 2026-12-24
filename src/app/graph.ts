@@ -206,7 +206,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const id = graph.findNode((_node, attributes) => attributes.index === index);
     return id === undefined ? null : onScreen(graph.getNodeAttributes(id));
   };
-  const linker = connect ? connectLayer(container, connect, locate, () => placed()) : null;
+  const linker = connectLayer(container, connect, locate, () => placed());
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
   Object.defineProperty(container, 'nodeAt', { value: locate, configurable: true });
   Object.defineProperty(container, 'nodePlaces', {
@@ -245,11 +245,11 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   sigma.on('afterRender', () => {
     relabel();
     badges.draw();
-    linker?.place();
+    linker.place();
   });
 
   const onWheel = (event: WheelEvent): void => {
-    if (!event.altKey || !onDepthWheel || event.deltaY === 0) return;
+    if (!event.altKey || event.deltaY === 0) return;
     event.preventDefault();
     event.stopPropagation();
     onDepthWheel(event.deltaY < 0 ? 1 : -1);
@@ -297,7 +297,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       dragLayer.enable(enabled);
     },
     setConnect(source) {
-      linker?.setSource(source);
+      linker.setSource(source);
     },
     setDepthFade(next) {
       depthValue = next;
@@ -329,7 +329,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       watcher?.disconnect();
       container.removeEventListener('wheel', onWheel, { capture: true });
       badges.remove();
-      linker?.remove();
+      linker.remove();
       box.remove();
       sigma.kill();
     },

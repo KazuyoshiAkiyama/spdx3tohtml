@@ -4,6 +4,7 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
 
@@ -77,7 +78,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
       confirms.push(message);
       return confirm(message);
     },
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   // The DOM of the tests has no modal dialog. A browser gives the focus back to the element that had it when the dialog opened, before the close event.
   for (const dialog of root.querySelectorAll('dialog')) {

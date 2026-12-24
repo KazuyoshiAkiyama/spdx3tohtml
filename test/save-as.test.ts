@@ -9,6 +9,7 @@ import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -56,7 +57,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     confirm: () => false,
     host,
     now: () => new Date('2027-01-02T03:04:05.000Z'),
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {
     const found = root.querySelector<T>(selector);

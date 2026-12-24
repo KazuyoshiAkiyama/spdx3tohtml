@@ -4,6 +4,7 @@ import { parseDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { embeddedJson, noticesJson, compressionsSettled, indented } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -83,7 +84,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
     attachGraph: (_container, _elements, _layout, onSelect, _box, _wheel, connect) => {
       select = onSelect;
       hooks = connect;
-      return { update() {}, show() {}, setBoxSelect() {}, setConnect: (from) => void connectSources.push(from), destroy() {} };
+      return fakeGraph({ setConnect: (from) => void connectSources.push(from) });
     },
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {

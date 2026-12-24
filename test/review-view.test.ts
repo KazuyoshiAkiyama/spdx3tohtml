@@ -5,6 +5,7 @@ import { mount, type Mounted, type MountOptions } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, noticesJson } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -53,16 +54,14 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
       selectNode = onSelect;
       selectBox = onBox;
       seen.push(elements);
-      return {
+      return fakeGraph({
         update(next) {
           seen.push(next);
         },
         show(indexes) {
           shown.push([...indexes]);
         },
-        setBoxSelect() {},
-        destroy() {},
-      };
+      });
     },
     ...extra,
   });

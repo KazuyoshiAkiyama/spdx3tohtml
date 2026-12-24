@@ -11,6 +11,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { FAMILY_COLOR } from '../src/model/presentation.ts';
 import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -65,7 +66,7 @@ function mounted(parts: { title: string; icon?: string }): HTMLElement {
     document: parseDocument(SOURCE),
     parts: { css: '', js: '', graph: '', notices: noticesJson(), ...parts },
     searchDelay: 0,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   return root;
 }

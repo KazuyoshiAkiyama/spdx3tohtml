@@ -4,6 +4,7 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 function page(confirm: (message: string) => boolean = () => true) {
   const document = globalThis.document;
@@ -25,7 +26,7 @@ function page(confirm: (message: string) => boolean = () => true) {
     attachGraph: (_container, elements, layout, select) => {
       seen.push({ elements, layout });
       onSelect = select;
-      return { update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }), show() {}, setBoxSelect() {}, destroy() {} };
+      return fakeGraph({ update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }) });
     },
   });
   const find = <T extends Element>(selector: string): T => {

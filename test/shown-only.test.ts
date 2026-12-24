@@ -7,6 +7,7 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const held = parseDocument(SBOM);
@@ -37,7 +38,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     confirm: () => true,
     attachGraph: (_host, _elements, _layout, onSelect) => {
       select = onSelect;
-      return { update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} };
+      return fakeGraph();
     },
   });
   select(graphOf(source).findIndex((obj) => primaryType(obj) === type), 'node');

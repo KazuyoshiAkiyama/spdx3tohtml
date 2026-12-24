@@ -12,6 +12,7 @@ import { embeddedJson, noticesJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
 import { assertSameMeaning } from '../meaning.ts';
 import { tempDir } from './temp.ts';
+import { fakeGraph } from './fake-graph.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -59,7 +60,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
         confirm: () => false,
         attachGraph: () => {
           attached += 1;
-          return { update() {}, show() {}, setBoxSelect() {}, destroy() {} };
+          return fakeGraph();
         },
       });
       return { root, attached: () => attached };

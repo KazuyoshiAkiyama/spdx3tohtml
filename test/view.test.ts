@@ -8,6 +8,7 @@ import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, repoPath, noticesJson } from './fixture.ts';
 import { domEvent, freshPage, NEUTRAL, page } from './support/graph-page.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
@@ -23,14 +24,11 @@ describe('mount', () => {
       confirm: () => false,
       attachGraph: (_container, elements) => {
         seen.push(elements);
-        return {
+        return fakeGraph({
           update(next: GraphElements) {
             seen.push(next);
           },
-          show() {},
-          setBoxSelect() {},
-          destroy() {},
-        };
+        });
       },
     });
 
@@ -92,7 +90,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const issue = root.querySelector('button[data-role="issue"]') as HTMLButtonElement;
     assert.ok(issue);
@@ -118,7 +116,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('[data-role="schema-issues"] button').length, 0);
     const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')] as HTMLButtonElement[];
@@ -155,7 +153,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')].map((issue) => issue.textContent);
     assert.deepEqual(issues, [
@@ -188,7 +186,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('img').length, 0);
     assert.match(root.textContent ?? '', /evil\.example/);
@@ -221,7 +219,7 @@ describe('mount', () => {
       page: 'table',
       searchDelay: 0,
       confirm: () => false,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`tbody td[data-column="${column}"]`));
     root.querySelector('tbody td[data-column="hashes"] button[data-role="cell-overflow"]')?.dispatchEvent(domEvent(document, 'click'));
@@ -249,7 +247,7 @@ describe('mount', () => {
         asked = message;
         return false;
       },
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
@@ -316,7 +314,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const shell = root.querySelector('.shell');
     assert.equal(shell?.getAttribute('data-mode'), 'view');
@@ -365,7 +363,7 @@ describe('mount', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     editMode(root, document);
     const beta = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('beta'));
@@ -408,7 +406,7 @@ describe('mount', () => {
       attachGraph: (_container, elements, _layout, onSelect) => {
         seen.push(elements);
         select = onSelect;
-        return { update: (next: GraphElements) => void seen.push(next), show() {}, setBoxSelect() {}, destroy() {} };
+        return fakeGraph({ update: (next: GraphElements) => void seen.push(next) });
       },
     });
     const edges = (): string[] => (seen.at(-1)?.edges ?? []).filter((edge) => edge.data.label === 'other').map((edge) => `${edge.data.source}>${edge.data.target}`).sort();
@@ -447,14 +445,11 @@ describe('graph controls', () => {
       confirm: () => false,
       attachGraph: (_container, elements, layout) => {
         seen.push(snapshot(elements, layout));
-        return {
+        return fakeGraph({
           update(next, nextLayout) {
             seen.push(snapshot(next, nextLayout));
           },
-          show() {},
-          setBoxSelect() {},
-          destroy() {},
-        };
+        });
       },
     });
 
@@ -574,7 +569,7 @@ describe('graph controls', () => {
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+      attachGraph: () => fakeGraph(),
     });
     const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
     const bulkTypes = [...root.querySelectorAll('select[data-role="bulk-type"] option')].map((option) => option.textContent);
@@ -647,14 +642,11 @@ describe('graph controls', () => {
       attachGraph: (_container, _elements, layout, onSelect) => {
         selectNode = onSelect;
         layouts.push(layout);
-        return {
+        return fakeGraph({
           update(_next, nextLayout) {
             layouts.push(nextLayout);
           },
-          show() {},
-          setBoxSelect() {},
-          destroy() {},
-        };
+        });
       },
     });
     const graph = graphOf(doc);

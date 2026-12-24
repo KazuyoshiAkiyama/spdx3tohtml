@@ -10,6 +10,7 @@ import { type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, noticesJson, repoPath } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -46,7 +47,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
     },
     searchDelay: 0,
     confirm: () => false,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
     ...(layout === undefined ? {} : { layout }),
   });
   const saved = root.querySelector<HTMLDialogElement>('dialog[data-role="saved-dialog"]');

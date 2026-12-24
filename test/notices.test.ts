@@ -10,6 +10,7 @@ import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notic
 import { BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -179,7 +180,7 @@ function mountPage(parts: Partial<PageParts>) {
     document: parseDocument(SOURCE),
     parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...parts },
     searchDelay: 0,
-    attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, setConnect() {}, destroy() {} }),
+    attachGraph: () => fakeGraph(),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {
     const found = root.querySelector<T>(selector);

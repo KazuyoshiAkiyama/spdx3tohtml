@@ -5,6 +5,7 @@ import { mount } from '../src/app/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { noticesJson, indented } from './fixture.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -53,7 +54,7 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;
-      return { update() {}, show() {}, setBoxSelect() {}, destroy() {} };
+      return fakeGraph();
     },
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {

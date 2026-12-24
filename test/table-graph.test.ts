@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { fixture } from './fixture.ts';
 import { NESTED, open, rel, SAMPLE } from './support/table-page.ts';
+import { fakeGraph } from './support/fake-graph.ts';
 
 describe('graph of a package', () => {
   it('opens the graph scoped to the package from its name and from the row menu', () => {
@@ -159,7 +160,7 @@ describe('graph of a package', () => {
     const camera = { x: 0.25, y: 0.75, ratio: 2 };
     const placed: unknown[] = [];
     const { cell, fire, find, tab, click, row, root, inspected, page } = open(SAMPLE, {
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {}, view: () => ({ ...camera }), setView: (view) => placed.push(view) }),
+      attachGraph: () => fakeGraph({ view: () => ({ ...camera }), setView: (view) => placed.push(view) }),
     });
     const scoped = (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null;
     const back = (): HTMLElement | null => root.querySelector<HTMLElement>('#graph-pane button[data-role="graph-return"]');
@@ -213,7 +214,7 @@ describe('graph of a package', () => {
     let current = camera;
     const placed: unknown[] = [];
     const { cell, fire, find, tab, click, row, page } = open(SAMPLE, {
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {}, view: () => ({ ...current }), setView: (view) => placed.push(view) }),
+      attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
     });
     const jump = (name: string): void => {
       const link = cell(name, 'name').querySelector('button[data-role="package-graph"]');
@@ -420,7 +421,7 @@ describe('the scope of a jump from the table', () => {
       let current = cameras.whole;
       const placed: unknown[] = [];
       const page = open(SAMPLE, {
-        attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {}, view: () => ({ ...current }), setView: (view) => placed.push(view) }),
+        attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
       });
       const { root, click, find, fire, row, drawn } = page;
       fire(row('firmware'), 'contextmenu');
@@ -475,7 +476,7 @@ describe('the scope of a jump from the table', () => {
     let current = cameras.whole;
     const placed: unknown[] = [];
     const page = open(SAMPLE, {
-      attachGraph: () => ({ update() {}, show() {}, setBoxSelect() {}, destroy() {}, view: () => ({ ...current }), setView: (view) => placed.push(view) }),
+      attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
     });
     const { click, fire, row } = page;
     click('button[data-role="page-graph"]');

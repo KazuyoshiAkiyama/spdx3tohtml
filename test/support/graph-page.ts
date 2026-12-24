@@ -3,6 +3,7 @@ import { parseDocument } from '../../src/model/document.ts';
 import { mount } from '../../src/app/mount.ts';
 import type { GraphElements, GraphNodeData } from '../../src/model/presentation.ts';
 import { fixture, noticesJson } from '../fixture.ts';
+import { fakeGraph } from './fake-graph.ts';
 
 export const NEUTRAL = '#607089';
 
@@ -24,12 +25,10 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
       seen.push(elements);
       onSelect = select;
       if (onDepthWheel) onWheel = onDepthWheel;
-      return {
+      return fakeGraph({
         update(next) {
           seen.push(next);
         },
-        show() {},
-        setBoxSelect() {},
         setDepthFade(next) {
           fades.push(next);
         },
@@ -37,8 +36,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
         setView(view) {
           views.push(view);
         },
-        destroy() {},
-      };
+      });
     },
   });
   const click = (selector: string): void => {

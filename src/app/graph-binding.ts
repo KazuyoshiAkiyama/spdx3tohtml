@@ -19,15 +19,15 @@ export interface ConnectHooks {
 export interface GraphBinding {
   update(elements: GraphElements, layout: string): void;
   show(indexes: readonly number[]): void;
-  center?(index: number): void;
+  center(index: number): void;
   setBoxSelect(enabled: boolean): void;
-  setNodeDrag?(enabled: boolean): void;
-  setConnect?(source: number | null): void;
-  setDepthFade?(value: number | null): void;
-  resize?(): void;
-  zoom?(kind: 'in' | 'out' | 'fit'): void;
-  view?(): GraphView;
-  setView?(view: GraphView): void;
+  setNodeDrag(enabled: boolean): void;
+  setConnect(source: number | null): void;
+  setDepthFade(value: number | null): void;
+  resize(): void;
+  zoom(kind: 'in' | 'out' | 'fit'): void;
+  view(): GraphView;
+  setView(view: GraphView): void;
   destroy(): void;
 }
 
@@ -37,6 +37,6 @@ export type GraphAttach = (
   layout: string,
   onSelect: GraphSelect,
   onBox: (indexes: number[]) => void,
-  onDepthWheel?: (delta: number) => void,
-  connect?: ConnectHooks,
+  onDepthWheel: (delta: number) => void,
+  connect: ConnectHooks,
 ) => GraphBinding;
