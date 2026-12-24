@@ -13,6 +13,11 @@ export interface SpdxDocument {
   root: JsonObject;
 }
 
+export const NOT_JSON = 'The input is not JSON';
+export const ROOT_NOT_OBJECT = 'The root must be an object';
+export const NOT_ARRAY = '@graph must be an array';
+export const ELEMENT_NOT_OBJECT = 'Each element of @graph must be an object';
+
 const graphs = new WeakMap<JsonObject, JsonObject[]>();
 
 export function parseDocument(text: string, options: ParseOptions = {}): SpdxDocument {
@@ -21,19 +26,19 @@ export function parseDocument(text: string, options: ParseOptions = {}): SpdxDoc
     const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
     value = parseJsonText(source, options);
   } catch {
-    throw new DocumentError('The input is not JSON');
+    throw new DocumentError(NOT_JSON);
   }
   if (!isNode(value)) {
-    throw new DocumentError('The root must be an object');
+    throw new DocumentError(ROOT_NOT_OBJECT);
   }
   const root = rehydrateObject(value);
   const graph = root['@graph'];
   if (!Array.isArray(graph)) {
-    throw new DocumentError('@graph must be an array');
+    throw new DocumentError(NOT_ARRAY);
   }
   const objects = graph.filter(isNode);
   if (objects.length !== graph.length) {
-    throw new DocumentError('Each element of @graph must be an object');
+    throw new DocumentError(ELEMENT_NOT_OBJECT);
   }
   graphs.set(root, objects);
   return { root };

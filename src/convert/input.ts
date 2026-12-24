@@ -1,15 +1,13 @@
 import { constants, isUtf8 } from 'node:buffer';
-import { stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
+import { ELEMENT_NOT_OBJECT, NOT_ARRAY, NOT_JSON, ROOT_NOT_OBJECT, stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
 import { bareObject, INEXACT_DIGIT_RUN, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { oneLine } from '../model/one-line.ts';
 
 export class StreamError extends Error {}
 
-const NOT_JSON = 'The input is not JSON';
 // docs/cli.md gives the Chromium measurements behind this limit.
 const NESTING_LIMIT = 2000;
 const TOO_DEEP = `A value in the input is nested more than ${NESTING_LIMIT} levels deep. At most ${NESTING_LIMIT} levels can be read`;
-const NOT_ARRAY = '@graph must be an array';
 
 export type InputFacts = { replaced: boolean; inexactNumbers: number };
 
@@ -232,7 +230,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
       const element = await value(2);
       if (keep) {
         facts.inexactNumbers += inexact;
-        if (!isNode(element)) problem ??= 'Each element of @graph must be an object';
+        if (!isNode(element)) problem ??= ELEMENT_NOT_OBJECT;
         else if (problem === null) yield { kind: 'element', value: element };
       }
       const c = await reader.peek();
@@ -246,7 +244,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   if (c !== 123) {
     await value(0);
     if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
-    throw new StreamError('The root must be an object');
+    throw new StreamError(ROOT_NOT_OBJECT);
   }
   reader.take();
   let seenGraph = false;
