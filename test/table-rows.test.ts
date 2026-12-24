@@ -8,7 +8,7 @@ import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { openableDialogs, question } from './support/page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
 

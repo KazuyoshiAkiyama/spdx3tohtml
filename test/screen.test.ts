@@ -6,7 +6,7 @@ import { mount } from '../src/app/mount.ts';
 import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 type Step = keyof typeof STEPS;
 

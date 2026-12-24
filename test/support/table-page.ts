@@ -4,7 +4,7 @@ import type { GraphElements } from '../../src/model/presentation.ts';
 import { mount, type MountOptions } from '../../src/app/mount.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts } from './page.ts';
-import { mountPlainGrid } from '../../src/app/table.ts';
+import { mountPlainGrid } from './plain-grid.ts';
 
 export const docOf = (graph: unknown[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph });
 

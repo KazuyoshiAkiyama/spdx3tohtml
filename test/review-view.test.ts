@@ -7,7 +7,7 @@ import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];

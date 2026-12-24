@@ -9,7 +9,7 @@ import { UUID, fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts } from './support/page.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 function page(source = fixture('agl-base-files.spdx.json')) {
   const document = globalThis.document;

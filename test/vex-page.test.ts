@@ -8,7 +8,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];

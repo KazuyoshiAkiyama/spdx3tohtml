@@ -18,7 +18,7 @@ import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } fro
 import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { freshRoot, pageParts } from './support/page.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 const RICH = parseDocument(fixture('rich-sample.spdx.json'));
 const CACHE = 85_000_000;

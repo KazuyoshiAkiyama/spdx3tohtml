@@ -5,7 +5,7 @@ import type { GraphElements, GraphNodeData } from '../../src/model/presentation.
 import { fixture } from '../fixture.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts } from './page.ts';
-import { mountPlainGrid } from '../../src/app/table.ts';
+import { mountPlainGrid } from './plain-grid.ts';
 
 export const NEUTRAL = '#607089';
 

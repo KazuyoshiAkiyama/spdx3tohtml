@@ -8,7 +8,7 @@ import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
-import { mountPlainGrid } from '../src/app/table.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 type Obj = Record<string, unknown>;
 

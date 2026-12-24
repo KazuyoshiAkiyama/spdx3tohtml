@@ -4,7 +4,7 @@ import { mount } from '../../src/app/mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts } from './page.ts';
-import { mountPlainGrid } from '../../src/app/table.ts';
+import { mountPlainGrid } from './plain-grid.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
 const ANN = { type: 'Person', spdxId: 'urn:ann', name: 'Ann', creationInfo: '_:info' };

@@ -14,7 +14,7 @@ import { tempDir } from './temp.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { checkModelConformance, drain, validateDocument } from './validation.ts';
 import { freshRoot, pageParts } from './page.ts';
-import { mountPlainGrid } from '../../src/app/table.ts';
+import { mountPlainGrid } from './plain-grid.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
