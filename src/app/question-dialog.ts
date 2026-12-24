@@ -1,9 +1,9 @@
 import type { Lang } from '../html/page.ts';
 
-export function push(owner: Document, role: string, kind: 'action' | 'primary' | null = 'action'): HTMLButtonElement {
+export function push(owner: Document, role: string, kind: 'action' | 'primary' = 'action'): HTMLButtonElement {
   const button = owner.createElement('button');
   button.type = 'button';
-  if (kind !== null) button.className = kind;
+  button.className = kind;
   button.dataset['role'] = role;
   return button;
 }
@@ -29,7 +29,7 @@ export interface QuestionDialog {
   apply(): void;
 }
 
-export function buildQuestionDialog(owner: Document, lang: () => Lang, roles: { dialog: string; text: string; no: string; yes: string }, yesKind: 'primary' | null, idle: Question): QuestionDialog {
+export function buildQuestionDialog(owner: Document, lang: () => Lang, roles: { dialog: string; text: string; no: string; yes: string }, idle: Question): QuestionDialog {
   const dialog = owner.createElement('dialog');
   dialog.dataset['role'] = roles.dialog;
   const heading = owner.createElement('h2');
@@ -37,7 +37,7 @@ export function buildQuestionDialog(owner: Document, lang: () => Lang, roles: { 
   body.dataset['role'] = roles.text;
   const menu = owner.createElement('menu');
   const no = push(owner, roles.no);
-  const yes = push(owner, roles.yes, yesKind);
+  const yes = push(owner, roles.yes);
   menu.append(no, yes);
   dialog.append(heading, body, menu);
   let asked = idle;

@@ -64,7 +64,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   });
   const cascadeDialog = buildCascadeDialog(owner, lang);
   const rootDialog = buildRootDialog(owner, lang);
-  const confirmDialog = buildQuestionDialog(owner, lang, { dialog: 'confirm-dialog', text: 'confirm-text', no: 'confirm-cancel', yes: 'confirm-yes' }, 'primary', deleteQuestion(() => '', () => '', () => {}));
+  const confirmDialog = buildQuestionDialog(owner, lang, { dialog: 'confirm-dialog', text: 'confirm-text', no: 'confirm-cancel', yes: 'confirm-yes' }, deleteQuestion(() => '', () => '', () => {}));
   let chooserOpen = false;
 
   function closeChooser(): void {

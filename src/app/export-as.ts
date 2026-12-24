@@ -111,7 +111,7 @@ interface ExportCommands {
 }
 
 export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportPort): ExportCommands {
-  const dialog = buildQuestionDialog(owner, () => state.lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, null, exportedQuestion('other', '', () => {}));
+  const dialog = buildQuestionDialog(owner, () => state.lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, exportedQuestion('other', '', () => {}));
   let exportedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;
   let exportedUnvalidated = false;
