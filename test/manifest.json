@@ -19,7 +19,7 @@
   },
   "sources": [
     { "match": "fixtures/corpus/**", "categories": ["corpus", "stream"] },
-    { "match": "{package.json,package-lock.json,src/model/version.ts,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,catalog,digest,facts,tabs}.ts}", "categories": ["all"] },
+    { "match": "{package.json,package-lock.json,src/model/version.ts,tsconfig.json,vite.config.ts,scripts/{build.mjs,bundle.ts},test/{assert-dom.mjs,fixture.ts,register-vue.mjs,vue-loader.mjs},fixtures/**,src/cli/license-texts.json.br,src/parts/**,src/html/documents.ts,src/model/{document,json,classify,schema-facts.generated,model-cardinality.generated,conformance,index,links,catalog,digest,facts,tabs}.ts}", "categories": ["all"] },
     { "match": "src/model/{openvex,validate-openvex.generated}.*", "categories": ["vex", "cli"] },
     { "match": "src/model/validate*", "categories": ["validate", "model", "page"] },
     { "match": "src/model/{edit,integrity}.ts", "categories": ["edit", "model", "page"] },
@@ -28,7 +28,6 @@
     { "match": "src/model/diff*.ts", "categories": ["diff", "model", "page", "cli"] },
     { "match": "src/model/vex.ts", "categories": ["vex", "model", "page", "cli"] },
     { "match": "src/model/{depth,scene}.ts", "categories": ["graph", "model", "page"] },
-    { "match": "src/model/links.ts", "categories": ["model"] },
     { "match": "src/model/{presentation,popup,detail-graph}.ts", "categories": ["graph", "model", "page", "cli"] },
     { "match": "src/model/{query,tables,table-cells,table-view,tab-rules,cell,web-address}.ts", "categories": ["table", "model", "page", "cli"] },
     { "match": "src/model/{scope,tsv,spdx2-fields}.ts", "categories": ["table", "page"] },

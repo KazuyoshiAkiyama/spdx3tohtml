@@ -1,5 +1,6 @@
 import { elementId, endpoints, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
+import { relationshipsOf } from './links.ts';
 import type { GraphElements } from './presentation.ts';
 import { tableFacts } from './tables.ts';
 
@@ -19,7 +20,7 @@ export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<numb
   const obj = index.graph[scope];
   const id = obj ? elementId(obj) : undefined;
   if (id === undefined) return members;
-  for (const at of index.relationshipsById.get(id) ?? []) {
+  for (const at of relationshipsOf(index, id)) {
     const relationship = index.graph[at];
     if (!relationship) continue;
     const ends = endpoints(relationship);
