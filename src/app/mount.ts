@@ -176,7 +176,7 @@ export function mount(options: MountOptions): Mounted {
   let pendingView: GraphView | null = null;
   let jumpReturn: JumpReturn | null = null;
   let tablePage: TablePage | null = null;
-  let shownCache: { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] } | null = null;
+  const shownCaches = new Map<GridTab, { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] }>();
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
@@ -705,9 +705,11 @@ export function mount(options: MountOptions): Mounted {
     const sort = state.sorts[screen.tab] ?? null;
     const filters = state.filters[screen.tab] ?? NO_FILTERS;
     const within = state.tableSearch[screen.tab] ?? '';
+    let shownCache = shownCaches.get(screen.tab);
     if (shownCache?.base !== all || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
       const searched = searchRows(shownRows(state.doc, all, { query: state.query, type: state.type }, sort), within);
       shownCache = { base: all, query: state.query, type: state.type, sort, filters, within, searched, rows: filterRows(searched, filters) };
+      shownCaches.set(screen.tab, shownCache);
     }
     const searched = shownCache.searched;
     return {
