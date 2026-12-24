@@ -75,7 +75,7 @@ When `convert` rejects, `write` may have received part of a page. The command wr
 
 ## Memory and streaming
 
-`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read whole before the page starts.
+`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read in parts too, before the page starts, and it is held whole in memory.
 
 When the module loads, it reads about 1.9 MB of scripts and stylesheet from `dist`. It keeps them for every call. With `licenseTexts` on, a call reads and decompresses the texts of the SPDX License List when the first license identifier of the input appears, about 390 kB of compressed data.
 
