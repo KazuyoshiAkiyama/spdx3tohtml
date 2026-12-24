@@ -68,7 +68,7 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
     script.catch(() => {});
     packing.push({ json, script });
     packingCharacters += json;
-    // The characters bound the packs too, so a part of that size or more is written before the next element is read, as with one pack at a time.
+    // The characters bound the packs too, so a part of PACKS_IN_FLIGHT × partCharacters or more is written before the next element is read, as with one pack at a time.
     await writeOldestWhile(() => packing.length >= PACKS_IN_FLIGHT || packingCharacters >= PACKS_IN_FLIGHT * partCharacters);
   };
   return {
