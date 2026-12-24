@@ -976,9 +976,7 @@ export function mount(options: MountOptions): Mounted {
         state.externalId = null;
         render();
       },
-      drill(index) {
-        drillInto(index);
-      },
+      drill: drillInto,
       ...(shell?.table ? {
         table: user(showInTable),
       } : {}),
@@ -1083,12 +1081,8 @@ export function mount(options: MountOptions): Mounted {
         if (inspected === null) return;
         edits.removeKey(inspected, key);
       },
-      removeObject() {
-        removeSelected();
-      },
-      attempt() {
-        allowEdit();
-      },
+      removeObject: removeSelected,
+      attempt: allowEdit,
       copy: clips.copy,
       ...(shell.graph ? {
         graph: {
