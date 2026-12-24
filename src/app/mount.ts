@@ -22,7 +22,7 @@ import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, samePane, type NodeActions, type PaneKey, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
-import type { GraphAttach } from './graph-binding.ts';
+import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
 import { cardOpen, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
@@ -124,7 +124,7 @@ export function mount(options: MountOptions): Mounted {
   const {
     record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements, rowsBehind,
     currentNav, applyNav, setScope, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, showMatch, jumpTo, reveal,
-    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, pickInGraph, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
+    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   } = pageCommands({
     state,
@@ -144,7 +144,6 @@ export function mount(options: MountOptions): Mounted {
     showQuery,
     leaveInput,
     applyTyped,
-    user,
   });
   const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
   let inspectorKey: PaneKey | null = null;
@@ -191,6 +190,11 @@ export function mount(options: MountOptions): Mounted {
       applyTyped();
       action(...args);
     });
+  }
+
+  function pickInGraph(index: number | null, origin: GraphSelectOrigin, externalId?: string): void {
+    if (origin === 'node' && state.boxSelect) select(index, origin, externalId);
+    else user(select)(index, origin, externalId);
   }
 
   // A field that is being typed in commits on blur, and a browser leaves the focus where it is when it goes back.

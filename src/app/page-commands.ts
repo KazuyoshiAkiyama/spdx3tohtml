@@ -102,10 +102,9 @@ interface CommandPort {
   showQuery(): void;
   leaveInput(): void;
   applyTyped(): void;
-  user<A extends unknown[]>(action: (...args: A) => void): (...args: A) => void;
 }
 
-export function pageCommands({ state, session, history, base, propertyKeysOf, vex, isColumn, depth, send, setCard, render, paint, onGraph, focusField, showQuery, leaveInput, applyTyped, user }: CommandPort) {
+export function pageCommands({ state, session, history, base, propertyKeysOf, vex, isColumn, depth, send, setCard, render, paint, onGraph, focusField, showQuery, leaveInput, applyTyped }: CommandPort) {
   function cardOfSelection(): Card {
     if (state.externalId !== null) return 'outside';
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
@@ -535,11 +534,6 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
-  function pickInGraph(index: number | null, origin: GraphSelectOrigin, externalId?: string): void {
-    if (origin === 'node' && state.boxSelect) select(index, origin, externalId);
-    else user(select)(index, origin, externalId);
-  }
-
   function applyBox(indexes: number[]): void {
     state.externalId = null;
     state.report = null;
@@ -656,7 +650,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   return {
     record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements, rowsBehind,
     currentNav, applyNav, setScope, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, showMatch, jumpTo, reveal,
-    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, pickInGraph, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
+    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   };
 }
