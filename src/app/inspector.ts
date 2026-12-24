@@ -225,9 +225,9 @@ function editorFor(
   value: Json,
   lang: Lang,
   onChange: (value: Json) => void,
-  taken?: (id: string) => boolean,
-  candidates: readonly Candidate[] = [],
-  vocabulary = false,
+  taken: ((id: string) => boolean) | undefined,
+  candidates: readonly Candidate[],
+  vocabulary: boolean,
 ): HTMLElement {
   if (typeof value === 'string' && vocabulary && candidates.length > 0 && !value.includes('\n')) {
     const wrap = el(owner, 'div', { className: 'combobox' });
