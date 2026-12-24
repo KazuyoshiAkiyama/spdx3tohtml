@@ -16,7 +16,7 @@ function dotted(pointer: string): string {
   return pointer === '' ? '' : pointer.slice(1).split('/').map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~')).join('.');
 }
 
-type Schema = { $ref?: string; properties?: Record<string, Schema>; additionalProperties?: Schema | boolean; $defs?: Record<string, Schema> };
+type Schema = { $ref?: string; properties?: Record<string, Schema>; additionalProperties?: Schema | boolean };
 
 function resolved(node: Schema): Schema {
   return node.$ref === undefined ? node : (COLUMN_CONFIG_SCHEMA.$defs as Record<string, Schema>)[node.$ref.slice('#/$defs/'.length)] ?? node;
