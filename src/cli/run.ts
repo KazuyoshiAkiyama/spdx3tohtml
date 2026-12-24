@@ -277,10 +277,17 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   const destination = output === null ? null : resolveInput(io.cwd, output);
   const clash = destination === null ? null : await outputClash(io, destination, input, []);
   if (clash !== null) return clash;
-  const written = await writeAtomically(io, destination, ({ sink }) => writeDocument(result.document, sink));
+  const report = (): void => {
+    for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
+    io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
+  };
+  // A reader that closes standard output early ends the process during the copy (main.ts), so the report comes before it.
+  const written = await writeAtomically(io, destination, async ({ sink }) => {
+    await writeDocument(result.document, sink);
+    if (destination === null) report();
+  });
   if (typeof written === 'number') return written;
-  for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
-  io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
+  if (destination !== null) report();
   return 0;
 }
 
