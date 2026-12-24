@@ -2,7 +2,7 @@ import { profileFields } from './catalog.ts';
 import { primaryType, typeFamily, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex } from './index.ts';
-import { isNode, type Json, type JsonObject } from './json.ts';
+import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
 import { HUMAN_LINK_KEYS } from './query.ts';
 
@@ -44,8 +44,7 @@ export function popupCard(doc: SpdxDocument, position: number): PopupCard | unde
     if (consumed.has(key)) continue;
     const value = obj[key];
     if (value === undefined) continue;
-    const text = formatPopupValue(value);
-    rest.push({ key, text, title: text });
+    rest.push(line(key, formatPopupValue(value)));
   }
   return {
     title: popupTitle(obj),
@@ -183,8 +182,7 @@ function pushCoreValue(lines: PopupLine[], graph: DocumentIndex, obj: JsonObject
       return;
     }
   }
-  const text = formatPopupValue(value);
-  lines.push(line(key, text, text));
+  lines.push(line(key, formatPopupValue(value)));
 }
 
 function pushIdList(lines: PopupLine[], graph: DocumentIndex, key: string, value: Json): void {
@@ -203,18 +201,10 @@ function dictionaryLines(obj: JsonObject, key: string): PopupLine[] {
   if (!Array.isArray(value)) return [];
   const lines: PopupLine[] = [];
   for (const item of value) {
-    if (!isNode(item)) {
-      lines.push(line(key, formatPopupValue(item)));
-      continue;
-    }
-    const entryKey = typeof item['key'] === 'string' ? item['key'] : '';
-    const entryValue = item['value'];
-    if (entryKey === '' || entryValue === undefined) {
-      lines.push(line(key, formatPopupValue(item)));
-      continue;
-    }
-    const text = `${entryKey}: ${formatPopupValue(entryValue)}`;
-    lines.push(line(key, text, text));
+    const entry = isNode(item) ? item : {};
+    const entryKey = str(entry, 'key');
+    const entryValue = entry['value'];
+    lines.push(line(key, entryKey === '' || entryValue === undefined ? formatPopupValue(item) : `${entryKey}: ${formatPopupValue(entryValue)}`));
   }
   return lines;
 }
@@ -262,16 +252,11 @@ function checksumLines(graph: DocumentIndex, obj: JsonObject, key: string): Popu
   if (value === undefined) return [];
   const lines: PopupLine[] = [];
   for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
-    if (!isNode(item)) {
-      const text = formatPopupValue(item);
-      lines.push(line(key, text));
-      continue;
-    }
-    const algorithm = typeof item['algorithm'] === 'string' ? item['algorithm'] : '';
-    const hash = hashValue(item);
+    const held = isNode(item) ? item : {};
+    const algorithm = str(held, 'algorithm');
+    const hash = hashValue(held);
     if (algorithm === '' || hash === undefined) {
-      const text = formatPopupValue(item);
-      lines.push(line(key, text));
+      lines.push(line(key, formatPopupValue(item)));
       continue;
     }
     const full = `${algorithm}: ${hash}`;
@@ -292,19 +277,10 @@ function identifierLines(graph: DocumentIndex, obj: JsonObject, key: string): Po
   if (value === undefined) return [];
   const lines: PopupLine[] = [];
   for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
-    if (!isNode(item)) {
-      const text = formatPopupValue(item);
-      lines.push(line(key, text));
-      continue;
-    }
-    const kind = typeof item['externalIdentifierType'] === 'string' ? item['externalIdentifierType'] : '';
-    const identifier = typeof item['identifier'] === 'string' ? item['identifier'] : '';
-    if (kind === '' || identifier === '') {
-      const text = formatPopupValue(item);
-      lines.push(line(key, text));
-      continue;
-    }
-    lines.push(line(key, `${kind}: ${identifier}`));
+    const held = isNode(item) ? item : {};
+    const kind = str(held, 'externalIdentifierType');
+    const identifier = str(held, 'identifier');
+    lines.push(line(key, kind === '' || identifier === '' ? formatPopupValue(item) : `${kind}: ${identifier}`));
   }
   return lines;
 }
