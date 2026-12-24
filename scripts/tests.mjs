@@ -50,13 +50,27 @@ export function smokeSelected(manifest, categories) {
 
 const IMPORT = /(?:import|export)[^'"`;]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 
+// The local imports of each file that a run has read: every test reaches most of src, so one run asks for the same file again and again.
+const imported = new Map();
+
 // A type-only import is left out, because Node erases it.
-export function localImports(file, seen = new Set()) {
+function importsOf(file) {
+  const known = imported.get(file);
+  if (known) return known;
+  const targets = [];
   for (const match of readFileSync(join(ROOT, file), 'utf8').matchAll(IMPORT)) {
     const spec = match[1] ?? match[2] ?? match[3] ?? '';
     if (!spec.startsWith('.') || /^(?:import|export)\s+type\s/.test(match[0])) continue;
     const target = relative(ROOT, resolve(ROOT, dirname(file), spec)).replaceAll('\\', '/');
-    if (seen.has(target) || !existsSync(join(ROOT, target))) continue;
+    if (existsSync(join(ROOT, target))) targets.push(target);
+  }
+  imported.set(file, targets);
+  return targets;
+}
+
+export function localImports(file, seen = new Set()) {
+  for (const target of importsOf(file)) {
+    if (seen.has(target)) continue;
     seen.add(target);
     if (/\.(?:[cm]?[jt]s|vue)$/.test(target)) localImports(target, seen);
   }

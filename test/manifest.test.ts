@@ -8,7 +8,13 @@ import { categoriesOf, isHeavy, literalReads, localImports, MANIFEST_TEST, overl
 import { repoPath } from './fixture.ts';
 
 const manifest = readManifest();
-const shares = (file: string, categories: string[]) => overlaps(categoriesOf(manifest, file) ?? [], categories);
+// path.matchesGlob compiles its pattern on each call, and one run asks for the same file from every test that imports it.
+const known = new Map<string, string[] | undefined>();
+function categoriesIn(file: string): string[] | undefined {
+  if (!known.has(file)) known.set(file, categoriesOf(manifest, file));
+  return known.get(file);
+}
+const shares = (file: string, categories: string[]) => overlaps(categoriesIn(file) ?? [], categories);
 const lines = (list: string[]) => list.map((line) => `\n  ${line}`).join('');
 const readers = Object.entries(manifest.tests).filter(([test]) => test !== MANIFEST_TEST);
 
