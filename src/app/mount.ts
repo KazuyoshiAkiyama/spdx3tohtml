@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { elementId, graphOf, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
+import { elementId, graphOf, isRelationship, relatableId, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
@@ -209,7 +209,6 @@ export function mount(options: MountOptions): Mounted {
     allowEdit,
     edited,
     adopt,
-    relatableId,
     revealNew: showNewRow,
     redrawInspector(report: Report | null = state.report) {
       state.report = report;
@@ -1004,14 +1003,9 @@ export function mount(options: MountOptions): Mounted {
     }
   }
 
-  function relatableId(index: number): string | undefined {
-    const obj = graphOf(state.doc)[index];
-    return obj && isRelatable(obj) ? elementId(obj) : undefined;
-  }
-
   function connectSource(): number | null {
     if (screen.mode.kind !== 'edit' || state.selected === null) return null;
-    return relatableId(state.selected) === undefined ? null : state.selected;
+    return relatableId(state.doc, state.selected) === undefined ? null : state.selected;
   }
 
   function showNewRow(): void {

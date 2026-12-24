@@ -1,5 +1,5 @@
 import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
-import { graphOf, type SpdxDocument } from '../model/document.ts';
+import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
@@ -29,7 +29,6 @@ interface EditPort {
   allowEdit(): boolean;
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
   adopt(picked: number[], card: Card): void;
-  relatableId(index: number): string | undefined;
   revealNew(): void;
   redrawInspector(report?: Report): void;
   render(): void;
@@ -50,7 +49,7 @@ interface EditCommands {
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask, allowEdit, edited, adopt, relatableId, revealNew, redrawInspector, render }: EditPort): EditCommands {
+export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render }: EditPort): EditCommands {
   const lang = (): Lang => state.lang;
   const elementDialog = viewOnly ? null : buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
   const relationshipDialog = viewOnly ? null : buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
@@ -75,8 +74,8 @@ export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask
   }
 
   function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {
-    const from = relatableId(source);
-    const to = relatableId(target);
+    const from = relatableId(state.doc, source);
+    const to = relatableId(state.doc, target);
     const objects = graphOf(state.doc);
     const fromObj = objects[source];
     const toObj = objects[target];

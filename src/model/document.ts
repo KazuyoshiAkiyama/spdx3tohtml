@@ -103,6 +103,11 @@ export function isRelatable(obj: JsonObject): boolean {
   return typeof obj['spdxId'] === 'string' && obj['spdxId'] !== '';
 }
 
+export function relatableId(doc: SpdxDocument, index: number): string | undefined {
+  const obj = graphOf(doc)[index];
+  return obj && isRelatable(obj) ? elementId(obj) : undefined;
+}
+
 export function endpoints(obj: JsonObject): { from: string[]; to: string[] } {
   return { from: refIds(obj['from']), to: refIds(obj['to']) };
 }
