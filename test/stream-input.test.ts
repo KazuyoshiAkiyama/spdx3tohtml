@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
-import { readDocument } from '../src/cli/stream.ts';
+import { readDocument } from '../src/convert/input.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 

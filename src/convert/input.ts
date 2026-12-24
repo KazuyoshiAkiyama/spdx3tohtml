@@ -1,17 +1,7 @@
 import { constants, isUtf8 } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
-import { constants as fsConstants, createWriteStream } from 'node:fs';
-import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { graphOf, indentedPieces, stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
+import { stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
 import { bareObject, INEXACT_DIGIT_RUN, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
-import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
-import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
-import { pageHead, pageTail, spdxWriter, type PageInput } from '../html/page.ts';
-import { gzipBase64PackLevel9 } from '../parts/node.ts';
 
 export class StreamError extends Error {}
 
@@ -25,7 +15,7 @@ export type InputFacts = { replaced: boolean; inexactNumbers: number };
 
 const rangeFault = (): StreamError => new StreamError(`An element of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
 
-function fromInput<T>(work: () => T): T {
+export function fromInput<T>(work: () => T): T {
   try {
     return work();
   } catch (error) {
@@ -293,7 +283,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   return rootKeyProblem(keys) ?? problem;
 }
 
-async function readInput(source: ChunkSource, onElement: (element: JsonObject) => Promise<void> | void): Promise<{ root: JsonObject; facts: InputFacts; problem: string | null }> {
+export async function readInput(source: ChunkSource, onElement: (element: JsonObject) => Promise<void> | void): Promise<{ root: JsonObject; facts: InputFacts; problem: string | null }> {
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(source, facts));
   const items = scanRoot(reader, facts);
@@ -317,94 +307,4 @@ export async function readDocument(source: ChunkSource): Promise<{ document: Spd
   const { root, facts, problem } = await readInput(source, (element) => { graph.push(element); });
   if (problem !== null) throw new StreamError(problem);
   return { document: withGraph({ root }, graph), facts };
-}
-
-export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; put: (text: string) => void | Promise<void>; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
-  const { page, put: write } = input;
-  const collector = input.list === null ? null : textCollector(input.list);
-  const unmatched = unmatchedProducts(input.vex);
-  await write(pageHead(page));
-  const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
-  const { root, facts, problem } = await readInput(input.source, async (element) => {
-    collector?.add(element);
-    fromInput(() => unmatched.add(element));
-    await writing('An element of @graph', writer.add(element));
-  });
-  await writing('The root without @graph', writer.end(root));
-  if (problem !== null) throw new StreamError(problem);
-  if (input.diff !== undefined) {
-    const { name, document } = input.diff;
-    const prefix = `${oneLine(name)}: `;
-    const base = spdxWriter('base', gzipBase64PackLevel9, write);
-    for (const element of graphOf(document)) await writing(`${prefix}An element of @graph`, base.add(element));
-    await writing(`${prefix}The root without @graph`, base.end(document.root, { 'data-name': name }));
-  }
-  const texts = collector?.texts() ?? null;
-  await write(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
-  return { facts, unmatched: unmatched.products() };
-}
-
-export const writeDocument = (document: SpdxDocument, put: (text: string) => Promise<void>): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
-  for (const piece of indentedPieces(document)) await put(piece);
-})());
-
-const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
-  throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
-});
-
-export interface Output {
-  sink: NodeJS.WritableStream;
-  temporary: string;
-  commit(): Promise<void>;
-  abort(): Promise<void>;
-}
-
-export class OutputError extends Error {}
-
-export const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
-  new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
-
-// realpath refuses a symbolic link whose file does not exist yet, so the links are followed one by one to the path to create.
-async function linkTarget(path: string): Promise<string> {
-  for (let hops = 0; hops < 40; hops += 1) {
-    const link = await readlink(path).catch(() => null);
-    if (link === null) return path;
-    path = resolve(await realpath(dirname(path)), link);
-  }
-  throw new OutputError('Cannot write the output');
-}
-
-export async function openOutput(destination: string | null, stdout: NodeJS.WritableStream): Promise<Output> {
-  const existing = destination === null ? null : await stat(destination).catch(() => null);
-  if (existing?.isDirectory()) throw new OutputError('Cannot write the output');
-  // The rename would replace a write-protected file, which a write in place refuses.
-  if (destination !== null && existing?.isFile()) await access(destination, fsConstants.W_OK).catch(() => { throw new OutputError('Cannot write the output'); });
-  const target = destination !== null && (existing === null || existing.isFile()) ? await realpath(destination).catch(() => linkTarget(destination)) : null;
-  const temporary = target === null ? join(tmpdir(), `spdx3tohtml.${randomUUID()}.tmp`) : join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`);
-  const handle = await open(temporary, 'wx').catch(() => {
-    throw new OutputError(target === null ? `Cannot create a temporary file in ${oneLine(tmpdir())}. Set TMPDIR to a folder that can be written` : `Cannot create a temporary file next to ${oneLine(target)}`);
-  });
-  try {
-    if (existing?.isFile()) await handle.chmod(existing.mode & 0o7777);
-  } catch (error) {
-    await handle.close();
-    await rm(temporary, { force: true });
-    throw error;
-  }
-  const sink = handle.createWriteStream({ highWaterMark: 1 << 20 });
-  sink.on('error', () => {});
-  return {
-    sink,
-    temporary,
-    async commit() {
-      if (target !== null) return rename(temporary, target);
-      const page = await open(temporary);
-      await rm(temporary);
-      await pipeline(page.createReadStream(), destination === null ? stdout : createWriteStream(destination), { end: destination !== null });
-    },
-    async abort() {
-      sink.destroy();
-      await rm(temporary, { force: true });
-    },
-  };
 }

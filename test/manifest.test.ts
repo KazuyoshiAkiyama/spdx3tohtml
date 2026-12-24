@@ -90,7 +90,7 @@ describe('test/manifest.json', () => {
       unmapped: [],
       tests: ['test/bundle.test.ts', MANIFEST_TEST, 'test/tsv.test.ts'],
     });
-    assert.ok(select(manifest, ['src/cli/stream.ts'], false, exists).tests.includes('test/view.test.ts'), 'view.test.ts reads every file of src');
+    assert.ok(select(manifest, ['src/convert/input.ts'], false, exists).tests.includes('test/view.test.ts'), 'view.test.ts reads every file of src');
     assert.ok(select(manifest, ['src/cli/args.ts'], false, exists).tests.includes('test/examples.test.ts'), 'examples.test.ts runs the command');
     assert.deepEqual(select(manifest, ['scripts/gone.mjs'], false, () => false).reasons.filter(({ category }) => category === 'gone').map(({ test }) => test).sort(), Object.keys(manifest.tests).filter((test) => manifest.tests[test]?.categories.includes('docs')).sort());
     assert.deepEqual(select(manifest, ['notes.txt'], false, exists).unmapped, ['notes.txt']);

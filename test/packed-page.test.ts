@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { streamPage } from '../src/cli/stream.ts';
+import { streamPage } from '../src/convert/page.ts';
 import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
 import { tabCounts } from '../src/model/tables.ts';

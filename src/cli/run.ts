@@ -5,19 +5,20 @@ import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import type { SpdxDocument } from '../model/document.ts';
-import type { Lang, PageInput, Views } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { TOOL_VERSION } from '../model/version.ts';
-import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
+import type { VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
-import { oneLine } from './one-line.ts';
+import { oneLine } from '../convert/one-line.ts';
 import { parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
-import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
+import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openOutput, OutputError, put, readDocument, streamPage, StreamError, writeDocument, type ChunkSource, type InputFacts, type Output } from './stream.ts';
+import { readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
+import { inputWarnings, pageInput, streamPage, unmatchedWarnings, writeDocument, type Extras } from '../convert/page.ts';
+import { openOutput, OutputError, put, type Output } from './output.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -154,12 +155,6 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
 }
 
-interface Extras {
-  icon: string | null;
-  columns: string | null;
-  vex: readonly VexStatement[];
-}
-
 async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> {
   let icon: string | null = null;
   if (parsed.icon !== null) {
@@ -205,26 +200,6 @@ async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> 
   return { icon, columns, vex };
 }
 
-function pageInput(options: { title: string; theme: ThemeName; lang: Lang; edit: boolean; view: Views }, assets: Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'>, { icon, columns, vex }: Extras): Omit<PageInput, 'licenseTexts'> {
-  return {
-    title: options.title,
-    css: `${assets.css}${themeCss(options.theme)}`,
-    js: assets.js,
-    graph: assets.graph,
-    notices: assets.notices,
-    lang: options.lang,
-    ...(icon === null ? {} : { icon }),
-    ...(options.edit ? {} : { edit: false }),
-    ...(options.view === 'both' ? {} : { view: options.view }),
-    ...(columns === null ? {} : { columns }),
-    ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
-  };
-}
-
-function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {
-  return [...new Set(unmatched.map(({ source, label }) => `${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package`))];
-}
-
 const ICON_TYPE: Readonly<Record<string, string>> = {
   png: 'image/png',
   svg: 'image/svg+xml',
@@ -263,13 +238,6 @@ async function documentFrom(io: CliIo, input: string | null, holder: string, pre
   }
   warn(io, inputWarnings(read.facts, holder, prefix));
   return read.document;
-}
-
-function inputWarnings({ replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): string[] {
-  return [
-    ...(replaced ? [`${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
-    ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value`] : []),
-  ];
 }
 
 function warn(io: CliIo, lines: readonly string[]): void {

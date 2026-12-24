@@ -14,11 +14,14 @@ interface Layer {
 
 const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
+const CONVERT = 'src/convert/';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
+  // The reader checks UTF-8 and sizes strings with node:buffer.
+  { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
-  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', ...CORE, 'src/parts/'], node: 'any' },
+  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ...CORE, 'src/parts/'], node: 'any' },
 ];
 
 const within = (path: string, prefixes: readonly string[]): boolean => prefixes.some((prefix) => path.startsWith(prefix));
@@ -38,9 +41,8 @@ function breaches(): string[] {
 
 function processUsers(): string[] {
   return LAYERS.filter((layer) => layer.node !== 'any').flatMap((layer) =>
-    layer.folders.flatMap((folder) => [...repoSources(folder)])
-      .filter((file) => /\bprocess\./.test(readFileSync(repoPath(file), 'utf8')))
-      .map((file) => `${file} names process: ${layer.name} runs without Node.js`));
+    [...repoSources('src')].filter((file) => within(file, layer.folders) && /\bprocess\./.test(readFileSync(repoPath(file), 'utf8')))
+      .map((file) => `${file} names process: only the command reads the process global`));
 }
 
 describe('layers', () => {
@@ -48,7 +50,7 @@ describe('layers', () => {
     assert.deepEqual(breaches(), []);
   });
 
-  it('keeps the layers that run without Node.js free of the process global', () => {
+  it('keeps the process global in the command', () => {
     assert.deepEqual(processUsers(), []);
   });
 });

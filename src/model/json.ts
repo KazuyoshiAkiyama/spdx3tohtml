@@ -52,7 +52,7 @@ function inexactNumberReviver(report: (source: string, holder: object) => void):
 const WITH_EXPONENT = String.raw`\d+(?:\.\d+)?[eE][+-]?\d+`;
 // A decimal of at most 15 digits and no exponent lies within the range of a double and comes back from it unchanged.
 const SIXTEEN_DIGITS_OR_MORE = String.raw`(?=(?:\d\.?){16})\d+(?:\.\d+)?`;
-// cutValueText of src/cli/stream.ts must say mayBeInexact for every number in a text that this matches.
+// cutValueText of src/convert/input.ts must say mayBeInexact for every number in a text that this matches.
 const MAY_BE_INEXACT = new RegExp(String.raw`(?:^|[:,[])[ \t\n\r]*-?(?:${WITH_EXPONENT}|${SIXTEEN_DIGITS_OR_MORE})[ \t\n\r]*(?:[,}\]]|$)`);
 // 16 digits split by one point leave 8 on one side, so a match without an exponent has a run of at least this many digits.
 export const INEXACT_DIGIT_RUN = 8;
