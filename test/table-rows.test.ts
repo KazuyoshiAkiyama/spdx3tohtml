@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
+import { shownRows, tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
@@ -606,5 +607,30 @@ describe('the focus around Add row', () => {
     assert.equal(dialog.hasAttribute('open'), true);
     page.click('button[data-role="cascade-cancel"]');
     assert.ok(page.active() === page.row('Ann'), `the focus is on ${page.active()?.tagName}`);
+  });
+});
+
+describe('the header search on a relationship with many targets', () => {
+  function commentReads(targets: number): number {
+    const graph = [
+      { type: 'software_Package', spdxId: 'urn:fw', name: 'firmware' },
+      rel('urn:r', 'urn:fw', 'contains', Array.from({ length: targets }, (_, at) => `urn:f${at}`)),
+    ];
+    const doc = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
+    const rows = tabRows(doc, 'relationships', null);
+    assert.equal(rows.length, targets);
+    const relationship = graphOf(doc).find((obj) => obj['spdxId'] === 'urn:r');
+    assert.ok(relationship);
+    let reads = 0;
+    Object.defineProperty(relationship, 'comment', { enumerable: true, get: () => {
+      reads += 1;
+      return 'no match here';
+    } });
+    assert.equal(shownRows(doc, rows, { query: 'openssl', type: '' }, null).length, 0);
+    return reads;
+  }
+
+  it('examines the relationship once, not once per row', () => {
+    assert.equal(commentReads(3000), commentReads(1));
   });
 });
