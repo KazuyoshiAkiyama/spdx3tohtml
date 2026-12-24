@@ -3,20 +3,18 @@ import { constants as fsConstants, createWriteStream } from 'node:fs';
 import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
+import { finished, pipeline } from 'node:stream/promises';
 import { oneLine } from '../model/one-line.ts';
 
 export interface Output {
-  sink: NodeJS.WritableStream;
   temporary: string;
+  put(text: string): Promise<void>;
+  end(): Promise<void>;
   commit(): Promise<void>;
   abort(): Promise<void>;
 }
 
 export class OutputError extends Error {}
-
-export const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
-  new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
 // realpath refuses a symbolic link whose file does not exist yet, so the links are followed one by one to the path to create.
 async function linkTarget(path: string): Promise<string> {
@@ -48,8 +46,12 @@ export async function openOutput(destination: string | null, stdout: NodeJS.Writ
   const sink = handle.createWriteStream({ highWaterMark: 1 << 20 });
   sink.on('error', () => {});
   return {
-    sink,
     temporary,
+    put: (text) => new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); }),
+    async end() {
+      sink.end();
+      await finished(sink);
+    },
     async commit() {
       if (target !== null) return rename(temporary, target);
       const page = await open(temporary);

@@ -3,7 +3,6 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import { finished } from 'node:stream/promises';
 import type { SpdxDocument } from '../model/document.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import type { VexStatement } from '../model/vex.ts';
@@ -17,7 +16,7 @@ import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
 import { inputWarnings, pageInput, streamPage, unmatchedWarnings, writeDocument, type Extras } from '../convert/page.ts';
-import { openOutput, OutputError, put, type Output } from './output.ts';
+import { openOutput, OutputError, type Output } from './output.ts';
 import type { Assets } from '../assets.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
@@ -130,10 +129,9 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
       ...(diff === undefined ? {} : { diff }),
       list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
-      put: (text) => put(output.sink, text),
+      put: output.put,
     });
-    output.sink.end();
-    await finished(output.sink);
+    await output.end();
     return { read, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
   });
   if (typeof written === 'number') return written;
@@ -252,10 +250,9 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
     for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
     io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
   };
-  const written = await writeAtomically(io, destination, async ({ sink }) => {
-    await writeDocument(result.document, (text) => put(sink, text));
-    sink.end();
-    await finished(sink);
+  const written = await writeAtomically(io, destination, async (output) => {
+    await writeDocument(result.document, output.put);
+    await output.end();
     if (destination === null && (await stopped(io)) === null) report();
   });
   if (typeof written === 'number') return written;
