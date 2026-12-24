@@ -250,11 +250,11 @@ function edgeKind(relationshipType: string): EdgeKind {
 export type CanvasKind = 'human' | 'graph';
 
 interface GraphBuild {
-  canvas?: CanvasKind;
+  canvas: CanvasKind;
 }
 
-export function graphElements(doc: SpdxDocument, filter: Filter, build: GraphBuild = {}): GraphElements {
-  if ((build.canvas ?? 'human') === 'graph') return pureElements(doc, filter);
+export function graphElements(doc: SpdxDocument, filter: Filter, build: GraphBuild): GraphElements {
+  if (build.canvas === 'graph') return pureElements(doc, filter);
   return humanElements(doc, filter);
 }
 

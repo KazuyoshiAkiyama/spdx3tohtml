@@ -82,7 +82,7 @@ describe('repeated endpoints', () => {
 
   it('gives the renderer unique element ids in every view', () => {
     const views = [
-      graphElements(doc, ALL),
+      graphElements(doc, ALL, { canvas: 'human' }),
       graphElements(doc, ALL, { canvas: 'graph' }),
       detailElements(doc, 0),
     ];
@@ -178,7 +178,7 @@ describe('property references', () => {
   });
 
   it('draws rootElement and subject in the human view and every reference in the pure view', () => {
-    const human = graphElements(doc, ALL);
+    const human = graphElements(doc, ALL, { canvas: 'human' });
     const humanLinks = human.edges.filter((edge) => edge.data.kind === 'property').map((edge) => `${edge.data.source} ${edge.data.label} ${edge.data.target}`).sort();
     assert.deepEqual(humanLinks, ['n2 rootElement n3', 'n4 subject n3']);
     const pure = graphElements(doc, ALL, { canvas: 'graph' });
@@ -237,7 +237,7 @@ describe('SPDX individuals', () => {
   ]);
 
   it('draws NOASSERTION and NONE as labelled nodes in the human view', () => {
-    const human = graphElements(doc, ALL);
+    const human = graphElements(doc, ALL, { canvas: 'human' });
     const individuals = human.nodes.filter((node) => node.data.external !== undefined);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NONE']);
     assert.deepEqual(human.edges.map((edge) => edge.data.label).sort(), ['contains', 'hasDeclaredLicense']);
@@ -263,7 +263,7 @@ describe('the key of a node', () => {
   ]);
 
   it('is the id of the element for an element, and the id of the outside element for an outside one', () => {
-    const named = new Map(graphElements(doc, ALL).nodes.map((node) => [node.data.label, node.data.key]));
+    const named = new Map(graphElements(doc, ALL, { canvas: 'human' }).nodes.map((node) => [node.data.label, node.data.key]));
     assert.equal(named.get('a'), 'urn:a');
     assert.equal(named.get('b'), 'urn:b');
     const pure = graphElements(doc, ALL, { canvas: 'graph' }).nodes.find((node) => node.data.external === 'urn:outside');
@@ -271,14 +271,14 @@ describe('the key of a node', () => {
   });
 
   it('differs for every NOASSERTION and NONE of the human view, which draws one node for each relationship and anchor', () => {
-    const individuals = graphElements(doc, ALL).nodes.filter((node) => node.data.external !== undefined);
+    const individuals = graphElements(doc, ALL, { canvas: 'human' }).nodes.filter((node) => node.data.external !== undefined);
     assert.equal(individuals.length, 4);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NOASSERTION', 'NOASSERTION', 'NONE']);
     assert.equal(new Set(individuals.map((node) => node.data.key)).size, 4);
   });
 
   it('does not change when an element before it is deleted and the indexes shift', () => {
-    const keys = (source: SpdxDocument): string[] => graphElements(source, ALL).nodes.filter((node) => node.data.external !== undefined).map((node) => node.data.key).sort();
+    const keys = (source: SpdxDocument): string[] => graphElements(source, ALL, { canvas: 'human' }).nodes.filter((node) => node.data.external !== undefined).map((node) => node.data.key).sort();
     const withFirst = documentOf([{ type: 'Person', spdxId: 'urn:first', name: 'first' }, ...graphOf(doc)]);
     assert.deepEqual(keys(doc), keys(withFirst));
   });
@@ -286,10 +286,10 @@ describe('the key of a node', () => {
   it('is unique among the nodes of every view', () => {
     const rich = parseDocument(fixture('rich-sample.spdx.json'));
     const views = [
-      graphElements(doc, ALL),
+      graphElements(doc, ALL, { canvas: 'human' }),
       graphElements(doc, ALL, { canvas: 'graph' }),
       detailElements(doc, 0),
-      graphElements(rich, ALL),
+      graphElements(rich, ALL, { canvas: 'human' }),
       graphElements(rich, ALL, { canvas: 'graph' }),
       detailElements(rich, 2),
     ];
