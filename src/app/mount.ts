@@ -4,7 +4,8 @@ import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_E
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
-import { detailElements, draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
+import { detailElements } from '../model/detail-graph.ts';
+import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { scopeElements } from '../model/scope.ts';

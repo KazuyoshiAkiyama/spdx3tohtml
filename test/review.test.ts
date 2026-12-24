@@ -15,17 +15,9 @@ import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
-import {
-  relativesOf,
-  graphElements,
-  DEFAULT_EDGE_COLOR,
-  DETAIL_SIDE_LIMIT,
-  detailElements,
-  detailGraph,
-  edgeColor,
-  legendEntries,
-  popupCard,
-} from '../src/model/presentation.ts';
+import { DETAIL_SIDE_LIMIT, detailElements, detailGraph } from '../src/model/detail-graph.ts';
+import { popupCard, relativesOf } from '../src/model/popup.ts';
+import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';

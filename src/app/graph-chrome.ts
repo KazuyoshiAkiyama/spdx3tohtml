@@ -1,6 +1,7 @@
 import { graphOf, type SpdxDocument } from '../model/document.ts';
 import type { RelationshipClassChoice } from '../model/relationship-rules.ts';
-import { edgeColor, individualLabel, legendEntries, popupCard, shortenId, typeLegend, type GraphElements, type PopupLine } from '../model/presentation.ts';
+import { popupCard, shortenId, type PopupLine } from '../model/popup.ts';
+import { edgeColor, individualLabel, legendEntries, typeLegend, type GraphElements } from '../model/presentation.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
 import { isPackageScope } from '../model/tables.ts';
 import type { Lang } from '../html/page.ts';

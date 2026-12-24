@@ -1,7 +1,7 @@
 import { EXPANSION_CAP, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
 import { graphOf, type SpdxDocument } from '../model/document.ts';
 import type { JsonObject } from '../model/json.ts';
-import { relativesOf, type Kin, type Relative } from '../model/presentation.ts';
+import { relativesOf, type Kin, type Relative } from '../model/popup.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';

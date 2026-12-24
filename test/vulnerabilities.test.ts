@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { popupCard } from '../src/model/presentation.ts';
+import { popupCard } from '../src/model/popup.ts';
 import { cellSource, cellText, filterRows, propertyColumnId, scopeIndex, shownRows, tabCounts, tabRows, wholeText, type Row } from '../src/model/tables.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import type { Cell } from '../src/model/cell.ts';
