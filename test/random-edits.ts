@@ -1,8 +1,7 @@
 import { classFields, PALETTE_CLASSES, type ClassField } from '../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../src/model/classify.ts';
-import { assignRelationships, createElement, createRelationship, deleteReferrers, removeElementCascade, removeProperty, setProperty } from '../src/model/edit.ts';
-import { elementId, graphOf, isRelatable, refIds, type SpdxDocument } from '../src/model/document.ts';
-import { documentIndex } from '../src/model/index.ts';
+import { assignRelationships, createElement, createRelationship, deleteReferrers, removeElementCascade, removeProperty, rootCandidates, setProperty } from '../src/model/edit.ts';
+import { elementId, graphOf, isRelatable, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../src/model/relationship-rules.ts';
 
@@ -72,16 +71,6 @@ function some<T>(random: Random, items: readonly T[], most: number): T[] {
     if (item !== undefined) chosen.add(item);
   }
   return [...chosen];
-}
-
-// The same as rootCandidates in src/app/delete-dialog.ts, which gives each candidate with its label.
-function rootCandidates(doc: SpdxDocument, collection: JsonObject): string[] {
-  const found = documentIndex(doc);
-  return [...new Set(refIds(collection['element']))].filter((id) => {
-    const place = found.byId.get(id)?.[0];
-    const member = place === undefined ? undefined : found.graph[place];
-    return !member || !isKindOf(primaryType(member), 'SpdxDocument');
-  });
 }
 
 export function countOf(doc: SpdxDocument, cls: string): number {
@@ -175,7 +164,7 @@ export const EDITS: Record<string, Edit> = {
     if (countOf(next, 'SpdxDocument') < countOf(doc, 'SpdxDocument') || countOf(next, 'CreationInfo') === 0) return null;
     for (const at of result.rootless) {
       const collection = graphOf(next)[at];
-      const candidates = collection ? rootCandidates(next, collection) : [];
+      const candidates = collection ? rootCandidates(next, collection).map((candidate) => candidate.id) : [];
       if (candidates.length > 0) next = setProperty(next, at, 'rootElement', some(random, candidates, candidates.length));
     }
     return { document: next, touched: [idAt(doc, index)], removed: index };

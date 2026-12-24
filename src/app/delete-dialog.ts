@@ -1,9 +1,5 @@
-import { deleteImpact, type DeleteImpact } from '../model/edit.ts';
-import { refIds, type SpdxDocument } from '../model/document.ts';
-import { isKindOf, primaryType } from '../model/classify.ts';
-import { documentIndex } from '../model/index.ts';
-import type { JsonObject } from '../model/json.ts';
-import { nodeLabel } from '../model/tabs.ts';
+import { deleteImpact, type DeleteImpact, type RootCandidate } from '../model/edit.ts';
+import type { SpdxDocument } from '../model/document.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 
@@ -105,12 +101,6 @@ export function buildCascadeDialog(owner: Document, lang: () => Lang): CascadeDi
     },
     apply,
   };
-}
-
-export interface RootCandidate {
-  id: string;
-  type: string;
-  name: string;
 }
 
 interface RootQuestion {
@@ -220,23 +210,6 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
     },
     apply,
   };
-}
-
-// The model does not let an SpdxDocument be a root.
-export function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
-  const found = documentIndex(doc);
-  const candidates: RootCandidate[] = [];
-  for (const id of new Set(refIds(collection['element']))) {
-    const place = found.byId.get(id)?.[0];
-    const member = place === undefined ? undefined : found.graph[place];
-    if (!member) {
-      candidates.push({ id, type: '', name: id });
-      continue;
-    }
-    const type = primaryType(member);
-    if (!isKindOf(type, 'SpdxDocument')) candidates.push({ id, type, name: nodeLabel(member) });
-  }
-  return candidates;
 }
 
 export function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {

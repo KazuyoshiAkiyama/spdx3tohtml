@@ -5,6 +5,7 @@ import { documentIndex } from './index.ts';
 import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
 import type { Renames } from './stamp.ts';
+import { nodeLabel } from './tabs.ts';
 
 export type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
@@ -431,4 +432,27 @@ export function randomUuid(): string {
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
   const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export interface RootCandidate {
+  id: string;
+  type: string;
+  name: string;
+}
+
+// The model does not let an SpdxDocument be a root.
+export function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
+  const found = documentIndex(doc);
+  const candidates: RootCandidate[] = [];
+  for (const id of new Set(refIds(collection['element']))) {
+    const place = found.byId.get(id)?.[0];
+    const member = place === undefined ? undefined : found.graph[place];
+    if (!member) {
+      candidates.push({ id, type: '', name: id });
+      continue;
+    }
+    const type = primaryType(member);
+    if (!isKindOf(type, 'SpdxDocument')) candidates.push({ id, type, name: nodeLabel(member) });
+  }
+  return candidates;
 }

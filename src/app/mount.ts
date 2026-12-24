@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty, type DeleteImpact } from '../model/edit.ts';
+import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
@@ -40,7 +40,7 @@ import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './
 import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { renderInspector } from './inspector.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, rootCandidates, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
+import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
