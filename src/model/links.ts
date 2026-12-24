@@ -10,13 +10,24 @@ const CODE_OF_KEY = new Map(LINK_KEYS.map((key, at) => [key, 2 + at]));
 
 export type LinkCode = number;
 
+export interface Referrer {
+  index: number;
+  key: string;
+}
+
 // The edges of p are start[p] to start[p + 1] - 1. target names the first carrier of a duplicate spdxId, so a consumer
 // expands it to every carrier through byId. An id that no element carries is n + k, with unknown[k] its id.
+// The edges into t are into[intoStart[t]] to into[intoStart[t + 1] - 1], for the n positions and then the unknown ids:
+// the relationship ends first and then the property references, each in ascending edge order, which is document order.
+// So a self-relationship is an edge into itself, and a relationship that names t in several slots has several edges into t.
 export interface Links {
   readonly start: Uint32Array;
   readonly target: Uint32Array;
   readonly code: Uint8Array;
   readonly unknown: readonly string[];
+  readonly unknownAt: ReadonlyMap<string, number>;
+  readonly intoStart: Uint32Array;
+  readonly into: Uint32Array;
 }
 
 const built = new WeakMap<DocumentIndex, Links>();
@@ -35,12 +46,12 @@ export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<strin
   const target: number[] = [];
   const code: number[] = [];
   const unknown: string[] = [];
-  const pseudo = new Map<string, number>();
+  const unknownAt = new Map<string, number>();
   const add = (id: string, linkCode: LinkCode): void => {
-    let at = byId.get(id)?.[0] ?? pseudo.get(id);
+    let at = byId.get(id)?.[0] ?? unknownAt.get(id);
     if (at === undefined) {
       at = n + unknown.length;
-      pseudo.set(id, at);
+      unknownAt.set(id, at);
       unknown.push(id);
     }
     target.push(at);
@@ -61,16 +72,55 @@ export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<strin
     }
     start[position + 1] = target.length;
   });
-  return { start, target: Uint32Array.from(target), code: Uint8Array.from(code), unknown };
+  const intoStart = new Uint32Array(n + unknown.length + 1);
+  for (const at of target) intoStart[at + 1]!++;
+  for (let at = 1; at < intoStart.length; at++) intoStart[at]! += intoStart[at - 1]!;
+  const next = intoStart.slice();
+  const into = new Uint32Array(target.length);
+  for (const ends of [true, false]) {
+    target.forEach((at, edge) => {
+      if (code[edge]! <= TO === ends) into[next[at]!++] = edge;
+    });
+  }
+  return { start, target: Uint32Array.from(target), code: Uint8Array.from(code), unknown, unknownAt, intoStart, into };
 }
 
 export function edgesFrom(links: Links, position: number): { start: number; end: number } {
   return { start: links.start[position]!, end: links.start[position + 1]! };
 }
 
-// O(edges) for each call.
-export function* edgesTo(links: Links, position: number): Generator<number> {
-  for (let edge = 0; edge < links.target.length; edge++) if (links.target[edge] === position) yield edge;
+export function edgesTo(links: Links, position: number): Uint32Array {
+  return links.into.subarray(links.intoStart[position], links.intoStart[position + 1]);
+}
+
+const NO_EDGES = new Uint32Array(0);
+
+function edgesToId(index: DocumentIndex, links: Links, id: string): Uint32Array {
+  const position = index.first(id) ?? links.unknownAt.get(id);
+  return position === undefined ? NO_EDGES : edgesTo(links, position);
+}
+
+// The relationships that name id at an end, each once, in document order. An id that several elements carry is one target.
+export function relationshipsOf(index: DocumentIndex, id: string): number[] {
+  const links = linksOf(index);
+  const found: number[] = [];
+  for (const edge of edgesToId(index, links, id)) {
+    if (links.code[edge]! > TO) break;
+    const source = sourceOf(links, edge);
+    if (found.at(-1) !== source) found.push(source);
+  }
+  return found;
+}
+
+// The property references to id, one for each element and key, in document order and then in the order of propertyRefs.
+export function referrersOf(index: DocumentIndex, id: string): Referrer[] {
+  const links = linksOf(index);
+  const found: Referrer[] = [];
+  for (const edge of edgesToId(index, links, id)) {
+    const code = links.code[edge]!;
+    if (code > TO) found.push({ index: sourceOf(links, edge), key: keyOf(code) });
+  }
+  return found;
 }
 
 export function sourceOf(links: Links, edge: number): number {

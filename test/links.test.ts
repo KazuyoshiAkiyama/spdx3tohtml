@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, edgesFrom, edgesTo, FROM, idOf, keyOf, linksOf, sourceOf, TO, type Links } from '../src/model/links.ts';
+import { buildLinks, edgesFrom, edgesTo, FROM, idOf, keyOf, linksOf, referrersOf, relationshipsOf, sourceOf, TO, type Links } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
 
 interface Derived {
@@ -32,21 +32,15 @@ function derive(links: Links, graph: DocumentIndex['graph']): Derived {
   return { relationships, referrers };
 }
 
-function positionOf(links: Links, index: DocumentIndex, id: string): number {
-  return index.first(id) ?? index.graph.length + links.unknown.indexOf(id);
-}
-
 function assertSameAsMaps(doc: SpdxDocument): void {
   const index = documentIndex(doc);
   const links = linksOf(index);
   const derived = derive(links, index.graph);
   assert.deepEqual(derived.relationships, index.relationshipsById);
   assert.deepEqual(derived.referrers, index.referrersById);
-  for (const id of [...index.relationshipsById.keys(), ...index.referrersById.keys()].slice(0, 30)) {
-    const scanned = [...edgesTo(links, positionOf(links, index, id))];
-    const sources = scanned.map((edge) => sourceOf(links, edge));
-    const expected = [...new Set([...(index.relationshipsById.get(id) ?? []), ...(index.referrersById.get(id) ?? []).map((ref) => ref.index)])].sort((a, b) => a - b);
-    assert.deepEqual([...new Set(sources)], expected, id);
+  for (const id of new Set([...index.byId.keys(), ...index.relationshipsById.keys(), ...index.referrersById.keys(), 'urn:t:nobody-names-this'])) {
+    assert.deepEqual(relationshipsOf(index, id), index.relationshipsById.get(id) ?? [], id);
+    assert.deepEqual(referrersOf(index, id), index.referrersById.get(id) ?? [], id);
   }
 }
 
@@ -63,7 +57,7 @@ describe('the links of a document', () => {
     }
   });
 
-  it('keep one edge per end, repeats and self-relationships included, and number unknown ids in edge order', () => {
+  it('keep one edge per end, repeats and self-relationships included, number unknown ids in edge order, and give a relationship once to each id it names', () => {
     const doc = inline([
       { type: 'Person', spdxId: 'urn:t:ann', name: 'Ann', creationInfo: info },
       { type: 'Relationship', spdxId: 'urn:t:r1', creationInfo: info, relationshipType: 'contains', from: 'urn:t:ann', to: ['urn:t:zed', 'urn:t:zed', 'urn:t:abe'] },
@@ -80,6 +74,11 @@ describe('the links of a document', () => {
     assert.equal(idOf(links, index.graph, n + 1), 'urn:t:abe');
     const r2 = index.first('urn:t:r2')!;
     assert.deepEqual([...edgesTo(links, r2)].map((edge) => sourceOf(links, edge)), [r2, r2]);
+    assert.deepEqual(relationshipsOf(index, 'urn:t:r2'), [r2]);
+    assert.deepEqual(relationshipsOf(index, 'urn:t:zed'), [r1]);
+    assert.deepEqual(referrersOf(index, 'urn:t:ann'), [0, r1, r2].map((at) => ({ index: at, key: 'createdBy' })));
+    assert.deepEqual(relationshipsOf(index, 'urn:t:nobody'), []);
+    assert.deepEqual(referrersOf(index, 'urn:t:nobody'), []);
     assertSameAsMaps(doc);
   });
 
@@ -97,6 +96,7 @@ describe('the links of a document', () => {
     assert.equal(first, index.byId.get('urn:t:twin')![0]);
     assert.deepEqual(index.byId.get(idOf(links, index.graph, first)!), index.byId.get('urn:t:twin'));
     assert.equal(index.byId.get('urn:t:twin')!.length, 2);
+    assert.deepEqual(relationshipsOf(index, 'urn:t:twin'), [r]);
     assertSameAsMaps(doc);
   });
 
