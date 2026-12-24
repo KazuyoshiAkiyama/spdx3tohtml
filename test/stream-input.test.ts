@@ -311,6 +311,17 @@ describe('a document with an element whose indented JSON one string cannot hold'
     assert.deepEqual(readdirSync(cwd).sort(), before);
   });
 
+  it('reports a root that the page cannot hold before a repeated key of the root', async (t) => {
+    const stringify = JSON.stringify;
+    t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {
+      const text = stringify(value, replacer, space);
+      if (text.includes('large root')) throw new RangeError('Invalid string length');
+      return text;
+    });
+    const result = await convert([write(bytesOf('{"x":"large root","@graph":[{"a":1}],"x":2,"y":"large root"}')), '-o', '-']);
+    assert.deepEqual([result.code, result.out, result.err], [2, '', `The root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`]);
+  });
+
   it('does not bound the older document of --diff, which the page holds in parts', async (t) => {
     overflowIndentedJsonWith(t, '/diff/before/');
     const old = join(cwd, 'older-large.json');
