@@ -14,6 +14,7 @@ import { tempDir } from './temp.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { checkModelConformance, drain, validateDocument } from './validation.ts';
 import { freshRoot, pageParts } from './page.ts';
+import { mountPlainGrid } from '../../src/app/table.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -54,6 +55,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
         document: parseDocument(text),
         parts: pageParts({ view }),
         searchDelay: 0,
+        grid: mountPlainGrid,
         attachGraph: () => {
           attached += 1;
           return fakeGraph();

@@ -8,6 +8,7 @@ import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -46,6 +47,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
     mode: 'edit',
     searchDelay: 0,
     ...(clipboard ? { clipboard } : {}),
+    grid: mountPlainGrid,
     attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;

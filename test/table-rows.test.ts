@@ -8,6 +8,7 @@ import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
 import { openableDialogs, question } from './support/page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
 
@@ -75,6 +76,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }
     ...(edit ? { mode } : {}),
     ...(diff ? { diff } : {}),
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
   openableDialogs(root);

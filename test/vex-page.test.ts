@@ -8,6 +8,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -38,6 +39,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     ...(layout ? { layout } : {}),
     lang,
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {

@@ -18,6 +18,7 @@ import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } fro
 import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const RICH = parseDocument(fixture('rich-sample.spdx.json'));
 const CACHE = 85_000_000;
@@ -93,7 +94,7 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual(graphOf(await readLegacy(partsOf(html), () => {})), graphOf(RICH));
     const counts = tabCounts(RICH, null);
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const shown = Object.fromEntries([...root.querySelectorAll('[role="tab"]')].map((tab) => [tab.getAttribute('data-tab'), tab.querySelector('.tab-count')?.textContent]));
     assert.deepEqual(shown, Object.fromEntries(TAB_IDS.map((id) => [id, id === 'vulnerabilities' ? '' : String(counts[id])])));
     assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(RICH));
@@ -102,7 +103,7 @@ describe('a page that opens its parts in workers', () => {
   it('shows the cells of each table as the whole model does, without the columns of whole-document relationships, and says what is not available', async () => {
     const source = fixture('rich-sample.spdx.json');
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const large: Record<string, string[][]> = {};
     for (const tab of SHOWN_TABS) large[tab] = await tableIn(root, tab, ownColumns(tab));
     await tableIn(root, 'packages', []);
@@ -129,7 +130,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('cuts the pages of a relationship with many ends between its rows', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const firstPage = await tableIn(root, 'relationships', ['to']);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     const secondPage = await tableIn(root, 'relationships', ['to']);
@@ -145,7 +146,7 @@ describe('a page that opens its parts in workers', () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
     const holding = heldPartsOnlyStore(opened.store);
     const root = freshRoot();
-    await mountLarge(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const firstPage = await tableIn(root, 'relationships', ['id']);
     const firstParts = holding.held();
     assert.ok(firstParts.length > 0);
@@ -173,7 +174,7 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = () => {};
     try {
-      await mountLarge(root, { ...opened, store: failing }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+      await mountLarge(root, { ...opened, store: failing }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
       const before = asked;
       root.querySelector<HTMLButtonElement>('[data-tab="packages"]')?.click();
       await settled();
@@ -193,7 +194,7 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = () => {};
     try {
-      await mountLarge(root, { ...opened, store: failingOnce }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+      await mountLarge(root, { ...opened, store: failingOnce }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
       await tableIn(root, 'relationships', []);
       assert.notEqual(root.querySelector('[data-role="table-failed"]'), null);
       root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
@@ -205,7 +206,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('moves the focus onto the edge row of the page that an arrow key turns to, once its rows are read', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     const keys = (): string[] => [...root.querySelectorAll<HTMLElement>('tbody tr')].map((row) => row.dataset['key'] ?? '');
     const lastOfFirst = keys().at(-1);
@@ -233,7 +234,7 @@ describe('a page that opens its parts in workers', () => {
     const store: PartStore = { ...holding, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : holding.hold(parts)) };
     const root = freshRoot();
     const owner = root.ownerDocument;
-    await mountLarge(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     await tableIn(root, 'relationships', []);
@@ -282,7 +283,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('keeps the column picker open that the user opened while a page reads', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     root.querySelector<HTMLButtonElement>('button[data-role="columns-open"]')?.click();
@@ -293,7 +294,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-role="tabs"] [role="tab"]')];
     assert.deepEqual(tabs.map((tab) => tab.getAttribute('tabindex')), TAB_IDS.map((id) => (id === 'document' ? '0' : '-1')));
   });
@@ -306,7 +307,7 @@ describe('a page that opens its parts in workers', () => {
     document['rootElement'] = packages.map((obj) => obj.spdxId);
     const doc = withGraph(RICH, [...graph, ...packages]);
     const root = freshRoot();
-    await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+    await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(doc));
   });
 
@@ -317,7 +318,7 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = (error: unknown) => void errors.push(error);
     try {
-      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')) } }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
+      await mountLarge(root, { ...opened, store: { parsed: () => undefined, hold: () => Promise.reject(new Error('lost')) } }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     } finally {
       console.error = logged;
     }

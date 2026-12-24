@@ -4,6 +4,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const NAMES = ['alpha', 'beta', 'gamma', 'alphabet'];
 
@@ -18,6 +19,7 @@ function open(options: Partial<MountOptions> = {}) {
     document: parseDocument(JSON.stringify({ '@context': 'c', '@graph': NAMES.map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })) })),
     parts: pageParts(options.page === 'graph' ? { view: 'graph' as const } : {}),
     searchDelay: 60_000,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph({ center: (index) => centered.push(index) }),
     ...options,
   });

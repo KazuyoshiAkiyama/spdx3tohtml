@@ -7,6 +7,7 @@ import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -41,6 +42,7 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     page: 'graph',
     searchDelay: 0,
     mode: 'edit',
+    grid: mountPlainGrid,
     attachGraph: (_container, elements, _layout, onSelect, onBox) => {
       selectNode = onSelect;
       selectBox = onBox;

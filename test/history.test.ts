@@ -6,6 +6,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 function page() {
   const document = globalThis.document;
@@ -20,6 +21,7 @@ function page() {
     parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: (_container, elements, layout, select) => {
       seen.push({ elements, layout });
       onSelect = select;

@@ -105,16 +105,14 @@ export interface Grid<R extends GridRow> {
   destroy(): void;
 }
 
+export type GridMount = <R extends GridRow>(host: HTMLElement, spec: GridSpec, handlers: GridHandlers<R>) => Grid<R>;
+
 const LONG_PRESS = 500;
 const GRID_PRESS_EVENTS = ['mousedown', 'touchstart'];
 const MENU_WIDTH = 40;
 const ACTIVE_CELL = 'grid-active-cell';
 let gridCount = 0;
 const FIELD_PREFIX = 'c-';
-
-export function canMountTabulator(view: Window | null): boolean {
-  return typeof view?.getComputedStyle === 'function';
-}
 
 function isMarked<R extends GridRow>(model: GridModel<R> | null, row: R): boolean {
   if (!model) return false;

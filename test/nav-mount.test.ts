@@ -10,6 +10,7 @@ import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
 import { largeGraph } from './support/large-graph.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -55,6 +56,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     parts: pageParts(),
     searchDelay: 0,
     nav: past.host,
+    grid: mountPlainGrid,
     attachGraph: (_container, elements, _layout, select) => {
       seen.push(elements);
       pick = select;

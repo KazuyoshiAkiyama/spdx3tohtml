@@ -10,6 +10,7 @@ import { embeddedJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -54,6 +55,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     searchDelay: 0,
     host,
     now: () => new Date('2027-01-02T03:04:05.000Z'),
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {

@@ -20,6 +20,7 @@ import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
 
 const assets = loadAssets(repoPath('dist'));
 const RICH = fixture('rich-sample.spdx.json');
@@ -83,8 +84,8 @@ async function opened(html: string, name: string, worker: unknown = InProcessBlo
   const shown: string[] = [];
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
-  // main.ts imports the graph, whose library reads WebGL constants when it loads.
-  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker });
+  // main.ts imports the graph, whose library reads WebGL constants when it loads, and mounts Tabulator, which reads computed styles.
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
   await until(() => Boolean(app?.querySelector('header')) || !app?.querySelector('[role="status"]'));
@@ -279,6 +280,7 @@ describe('Export HTML', () => {
         open() {},
         pick: async () => ({ name: 'rich.html', write: async (content: Blob) => void picks.push(await content.text()) }),
       },
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     openableDialogs(root);

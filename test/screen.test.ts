@@ -6,6 +6,7 @@ import { mount } from '../src/app/mount.ts';
 import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -182,6 +183,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
     })),
     parts: pageParts(edit ? {} : { edit: false }),
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: (_container, _elements, _layout, onSelect) => {
       select = onSelect;
       return fakeGraph({ resize });

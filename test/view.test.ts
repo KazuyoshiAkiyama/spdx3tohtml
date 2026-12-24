@@ -10,6 +10,7 @@ import { fixture, repoPath } from './fixture.ts';
 import { domEvent, NEUTRAL, page } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
@@ -22,6 +23,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: (_container, elements) => {
         seen.push(elements);
         return fakeGraph({
@@ -92,6 +94,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     const issue = root.querySelector('button[data-role="issue"]') as HTMLButtonElement;
@@ -117,6 +120,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('[data-role="schema-issues"] button').length, 0);
@@ -153,6 +157,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')].map((issue) => issue.textContent);
@@ -185,6 +190,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('img').length, 0);
@@ -218,6 +224,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'table',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`tbody td[data-column="${column}"]`));
@@ -241,6 +248,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     openableDialogs(root);
@@ -309,6 +317,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     const shell = root.querySelector('.shell');
@@ -358,6 +367,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     editMode(root, document);
@@ -398,6 +408,7 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: (_container, elements, _layout, onSelect) => {
         seen.push(elements);
         select = onSelect;
@@ -437,6 +448,7 @@ describe('graph controls', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: (_container, elements, layout) => {
         seen.push(snapshot(elements, layout));
         return fakeGraph({
@@ -564,6 +576,7 @@ describe('graph controls', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
@@ -629,6 +642,7 @@ describe('graph controls', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: (_container, _elements, layout, onSelect) => {
         selectNode = onSelect;
         layouts.push(layout);

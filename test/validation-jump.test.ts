@@ -8,6 +8,7 @@ import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const INCOMPLETE = fixture('incomplete-sample.spdx.json');
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
@@ -34,6 +35,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     ...(options.page ? { page: options.page } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
     searchDelay: options.searchDelay ?? 0,
+    grid: mountPlainGrid,
     attachGraph: (_container, elements) => {
       scene = elements;
       return fakeGraph({ update(next) { scene = next; }, center(index) { centered.push(index); } });

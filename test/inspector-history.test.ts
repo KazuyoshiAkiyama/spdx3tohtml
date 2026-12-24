@@ -5,6 +5,7 @@ import { mount } from '../src/app/mount.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -28,6 +29,7 @@ function open() {
     parts: pageParts(),
     page: 'table',
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
   openableDialogs(root);

@@ -8,6 +8,7 @@ import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const held = parseDocument(SBOM);
@@ -32,6 +33,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     page: 'graph',
     mode,
     lang: 'en',
+    grid: mountPlainGrid,
     attachGraph: (_host, _elements, _layout, onSelect) => {
       select = onSelect;
       return fakeGraph();

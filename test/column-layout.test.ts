@@ -12,6 +12,7 @@ import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-s
 import { compressionsSettled, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -43,6 +44,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
       pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
     ...(layout === undefined ? {} : { layout }),
   });

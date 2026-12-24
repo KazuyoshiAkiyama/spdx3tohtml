@@ -8,6 +8,7 @@ import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -42,6 +43,7 @@ function open(source: SpdxDocument) {
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: (_container, _elements, _layout, select) => {
       onSelect = select;
       return fakeGraph();

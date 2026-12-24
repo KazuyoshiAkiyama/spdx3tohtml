@@ -36,7 +36,7 @@ import { renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
-import { canMountTabulator } from './table.ts';
+import type { GridMount } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
@@ -115,6 +115,7 @@ export interface MountOptions {
   schedule?: Schedule;
   nav?: NavHost | null | undefined;
   attachGraph: GraphAttach;
+  grid: GridMount;
 }
 
 export interface Mounted {
@@ -192,7 +193,6 @@ export function mount(options: MountOptions): Mounted {
   const lang = (): Lang => state.lang;
   const clip = buildClipStatus(doc);
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
-  const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
   const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, revealNew, redrawInspector, render });
   const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
@@ -1155,7 +1155,7 @@ export function mount(options: MountOptions): Mounted {
       render();
     }));
     if (api.graph) depth.place(api.graph.depthHost);
-    if (api.table) tablePage = createTablePage(api.table.tableHost, liveTable, tableLayout, {
+    if (api.table) tablePage = createTablePage(api.table.tableHost, options.grid, tableLayout, {
       tab: user((id: TabId) => {
         send({ type: 'tab', tab: id });
         render();

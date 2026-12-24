@@ -4,6 +4,7 @@ import { mount } from '../../src/app/mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { freshRoot, pageParts } from './page.ts';
+import { mountPlainGrid } from '../../src/app/table.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
 const ANN = { type: 'Person', spdxId: 'urn:ann', name: 'Ann', creationInfo: '_:info' };
@@ -32,6 +33,7 @@ export function openPage(source: string, t: TestContext) {
     parts: pageParts(),
     searchDelay: 0,
     schedule: { soon: (task) => soon.push(task), afterPaint: (task) => frames.push(task) },
+    grid: mountPlainGrid,
     attachGraph: () => {
       attached += 1;
       return fakeGraph();

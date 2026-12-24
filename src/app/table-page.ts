@@ -11,7 +11,7 @@ import { arrowStops, focusIsFree, focusIsLost, stopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
-import { mountPlainGrid, mountTabulator, type Grid, type GridColumn, type GridPoint, type SelectHow } from './table.ts';
+import type { Grid, GridColumn, GridMount, GridPoint, SelectHow } from './table.ts';
 import { clipOf, type Clip } from '../model/tsv.ts';
 import type { Filter } from '../model/query.ts';
 import { action, el } from './dom.ts';
@@ -255,7 +255,7 @@ function resetsPage(before: TablePageModel | null, next: TablePageModel): boolea
     || before.scope?.name !== next.scope?.name || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
 }
 
-export function createTablePage(host: HTMLElement, live: boolean, layout: TableLayout, handlers: TablePageHandlers): TablePage {
+export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout: TableLayout, handlers: TablePageHandlers): TablePage {
   const owner = host.ownerDocument;
   const isColumn = columnCheck(layout);
   const hidden = Object.fromEntries(GRID_TABS.map((tab) => [tab, new Set<ColumnId>()])) as Record<GridTab, Set<ColumnId>>;
@@ -738,7 +738,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
       ...(column.minWidth === undefined ? {} : { minWidth: column.minWidth }),
       ...(column.maxWidth === undefined ? {} : { maxWidth: column.maxWidth }),
     }));
-    const made = (live ? mountTabulator<Row> : mountPlainGrid<Row>)(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
+    const made = mountGrid<Row>(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
       select(row, how) {
         if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row, how);
         else handlers.select(row.index, how);

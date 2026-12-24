@@ -9,6 +9,7 @@ import { UUID, fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 function page(source = fixture('agl-base-files.spdx.json')) {
   const document = globalThis.document;
@@ -25,6 +26,7 @@ function page(source = fixture('agl-base-files.spdx.json')) {
     parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: (_container, elements, _layout, select, _box, _wheel, connect) => {
       seen.push(elements);
       onSelect = select;

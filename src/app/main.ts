@@ -9,6 +9,7 @@ import { GRAPH_SCRIPT } from '../html/page.ts';
 import type { GraphAttach } from './graph-binding.ts';
 import { mount } from './mount.ts';
 import { mountLarge } from './large.ts';
+import { mountTabulator } from './table.ts';
 import { openDocument, readLegacy } from './open.ts';
 import 'tabulator-tables/dist/css/tabulator.min.css';
 import './style.css';
@@ -70,7 +71,7 @@ async function start(root: HTMLElement): Promise<void> {
       if (status) status.textContent = text(lang, 'readingPart', { done, total });
     };
     if (large) {
-      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT });
+      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT, grid: mountTabulator });
       return;
     }
     const data = await readLegacy(main, onPart);
@@ -86,6 +87,7 @@ async function start(root: HTMLElement): Promise<void> {
       lang,
       schedule: { soon: (task) => setTimeout(task, 0), afterPaint: (task) => requestAnimationFrame(() => setTimeout(task, 0)) },
       attachGraph,
+      grid: mountTabulator,
     });
   } catch (error) {
     if (error instanceof WorkerError) {

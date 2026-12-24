@@ -12,6 +12,7 @@ import { docOf, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -80,6 +81,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     searchDelay: 0,
     clipboard,
     ...(options.layout ? { layout: options.layout } : {}),
+    grid: mountPlainGrid,
     attachGraph: (_container, elements, _layout, select, box) => {
       seen.push(elements);
       apply = box;

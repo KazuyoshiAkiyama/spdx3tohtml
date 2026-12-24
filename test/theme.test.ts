@@ -12,6 +12,7 @@ import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { runCli } from './support/cli.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -56,6 +57,7 @@ function mounted(parts: { title: string; icon?: string }): HTMLElement {
     document: parseDocument(SOURCE),
     parts: pageParts(parts),
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
   return root;

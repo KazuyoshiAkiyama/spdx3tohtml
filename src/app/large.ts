@@ -7,7 +7,7 @@ import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { copyClip, copyText } from './clipboard.ts';
 import { text } from './i18n.ts';
-import { canMountTabulator } from './table.ts';
+import type { GridMount } from './table.ts';
 import { columnTitle, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
 import type { PagedRows, RowList } from './table-pager.ts';
 
@@ -111,7 +111,7 @@ const NO_ROWS: RowList = [];
 const NO_FILTERS = {};
 const NO_GRAPH_FILTER = { query: '', type: '' };
 
-export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout }): Promise<void> {
+export async function mountLarge(root: HTMLElement, doc: StoredDocument, options: { lang: Lang; diff: boolean; layout: TableLayout; grid: GridMount }): Promise<void> {
   const { lang } = options;
   const owner = root.ownerDocument;
   const layout = Object.fromEntries<TableSpec>(GRID_TABS.map((tab) => [tab, { ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) }])) as TableLayout;
@@ -145,7 +145,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   const tooLarge = (): void => {
     notice.textContent = text(lang, 'tooLargeYet');
   };
-  const page: TablePage = createTablePage(host, canMountTabulator(owner.defaultView), layout, {
+  const page: TablePage = createTablePage(host, options.grid, layout, {
     tab(id) {
       if (current !== id) lists.get(current)?.release();
       current = id;

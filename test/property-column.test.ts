@@ -9,6 +9,7 @@ import { indented } from './fixture.ts';
 import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -33,6 +34,7 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
     document: source,
     parts: pageParts(),
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
     layout: resolveLayout(layoutConfig),
     mode,

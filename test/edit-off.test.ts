@@ -6,6 +6,7 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { embeddedJson, compressionsSettled, indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -78,6 +79,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
       open() {},
       pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
+    grid: mountPlainGrid,
     attachGraph: (_container, _elements, _layout, onSelect, _box, _wheel, connect) => {
       select = onSelect;
       hooks = connect;

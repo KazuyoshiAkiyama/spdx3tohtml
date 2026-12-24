@@ -5,6 +5,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
@@ -21,6 +22,7 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
     ...(mode ? { mode } : {}),
     lang,
     searchDelay: 0,
+    grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
   const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];

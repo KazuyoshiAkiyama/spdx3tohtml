@@ -8,6 +8,7 @@ import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
+import { mountPlainGrid } from '../src/app/table.ts';
 
 const LIST = licenseTexts();
 const MIT = LIST.texts['MIT'] ?? '';
@@ -90,6 +91,7 @@ describe('the details of a license', () => {
       ...(edit ? { mode: 'edit' as const } : {}),
       lang: 'en',
       searchDelay: 0,
+      grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
     const click = (target: Element | null | undefined): void => {
