@@ -1,0 +1,40 @@
+import type { CanvasKind } from '../model/presentation.ts';
+import type { DeleteImpact } from '../model/edit.ts';
+import type { Lang } from '../html/page.ts';
+import { text, type CopyKey } from './i18n.ts';
+
+export type Report =
+  | { kind: 'shownOnly' }
+  | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
+  | { kind: 'rootNotDrawn' }
+  | { kind: 'noMatch' }
+  | { kind: 'found'; at: number; count: number; name: string }
+  | { kind: 'bulk'; created: number; skipped: number }
+  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
+  | { kind: 'rooted'; name: string; count: number }
+  | { kind: 'connected'; type: string; from: string; to: string };
+
+const CANVAS_LABEL = { human: 'viewHuman', graph: 'viewGraph' } as const satisfies Record<CanvasKind, CopyKey>;
+
+export function reportText(report: Report | null, lang: Lang): string {
+  if (report === null) return '';
+  if (report.kind === 'shownOnly') return text(lang, 'shown-only');
+  if (report.kind === 'noMatch') return text(lang, 'noMatch');
+  if (report.kind === 'found') return text(lang, 'found', { at: report.at, count: report.count, name: report.name });
+  if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
+  if (report.kind === 'notDrawn') {
+    if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
+    return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, CANVAS_LABEL[report.here]), other: text(lang, CANVAS_LABEL[report.other]) });
+  }
+  if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
+  if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
+  if (report.kind === 'rooted') return text(lang, 'rooted', { name: report.name, count: report.count });
+  const parts = [text(lang, 'deleted', { name: report.name })];
+  const { removed, changed, properties, listed } = report.impact;
+  if (report.referrers > 0) parts.push(text(lang, 'deletedReferrers', { referrers: report.referrers }));
+  if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
+  if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
+  if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
+  if (report.rootless > 0) parts.push(text(lang, 'deletedRootless', { rootless: report.rootless }));
+  return parts.join(' ');
+}

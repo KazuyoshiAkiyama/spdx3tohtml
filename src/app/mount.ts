@@ -28,11 +28,12 @@ import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, t
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel, type IssuePlace } from './validation-view.ts';
-import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, reportText, scopeName, type EmptyReason, type Report } from './graph-chrome.ts';
+import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
+import { reportText, type Report } from './report.ts';
 import { renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { browserHost, createSaving, type SaveHost } from './save-as.ts';
+import { browserHost, saveCommands, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
@@ -196,30 +197,21 @@ export function mount(options: MountOptions): Mounted {
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
-  const viewOnly = screen.mode.kind === 'viewOnly';
-  const edits = editCommands({
+  const edits = editCommands({ root: options.root, state, shellOf: () => shell, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render });
+  const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
+  const saving = saveCommands({
     owner: doc,
-    root: options.root,
+    original: options.document,
+    pageParts: options.parts,
+    now: options.now ?? (() => new Date()),
+    host: { ...browserHost(window), ...options.host },
     state,
-    viewOnly,
-    shell: () => shell,
-    ask,
-    allowEdit,
-    edited,
-    adopt,
-    revealNew: showNewRow,
-    redrawInspector(report: Report | null = state.report) {
-      state.report = report;
-      inspectorKey = null;
-      render();
-    },
+    validated: () => checks.done(),
     render,
   });
-  const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
-  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks.done(), render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
-  const clips = clipCommands({ owner: doc, state, viewOnly, clip, board, allowEdit, edited, adopt, render });
-  const dialogs = [...edits.dialogs, saving.dialog, licenseDialog, ...clips.dialogs];
+  const clips = clipCommands({ owner: doc, state, clip, board, allowEdit, edited, adopt, render });
+  const dialogs = screen.mode.kind === 'viewOnly' ? [saving.dialog, licenseDialog] : [...edits.dialogs, saving.dialog, licenseDialog, clips.dialog];
 
   function send(event: ScreenEvent): void {
     const next = nextScreen(screen, event);
@@ -1005,7 +997,7 @@ export function mount(options: MountOptions): Mounted {
     return relatableId(state.doc, state.selected) === undefined ? null : state.selected;
   }
 
-  function showNewRow(): void {
+  function revealNew(): void {
     if (screen.page.kind !== 'table') return;
     showInTable();
     const made = state.selected;
@@ -1123,6 +1115,12 @@ export function mount(options: MountOptions): Mounted {
     const next = leaving?.() ?? null;
     if (next) next.focus();
     else if (find) giveBack(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
+  }
+
+  function redrawInspector(report: Report | null = state.report): void {
+    state.report = report;
+    inspectorKey = null;
+    render();
   }
 
   function heldStop(): (() => HTMLElement | null) | null {
@@ -1432,9 +1430,7 @@ export function mount(options: MountOptions): Mounted {
     saveAs() {
       void saving.saveAs();
     },
-    openElement() {
-      edits.openElement();
-    },
+    openElement: edits.openElement,
     openRelationship: edits.openRelationship,
     bulk: edits.openBulk,
     copy() {

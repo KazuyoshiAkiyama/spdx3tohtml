@@ -12,7 +12,8 @@ import type { CellSource } from '../model/cell.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { ConnectHooks } from './graph-binding.ts';
-import { renderChooser, type Report } from './graph-chrome.ts';
+import { renderChooser } from './graph-chrome.ts';
+import type { Report } from './report.ts';
 import type { Card } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
@@ -20,11 +21,9 @@ import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } fro
 import { giveBack } from './focus.ts';
 
 interface EditPort {
-  owner: Document;
   root: HTMLElement;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; readonly renames: Renames };
-  viewOnly: boolean;
-  shell(): ShellHandle | null;
+  shellOf(): ShellHandle | null;
   ask(message: string): boolean;
   allowEdit(): boolean;
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
@@ -39,7 +38,7 @@ interface EditCommands {
   connectHooks: ConnectHooks;
   closeChooser(): void;
   addForTab(tab: GridTab): void;
-  openElement(type?: string): void;
+  openElement(): void;
   openRelationship(): void;
   openBulk(): void;
   palette(type: string): void;
@@ -49,19 +48,20 @@ interface EditCommands {
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render }: EditPort): EditCommands {
+export function editCommands({ root, state, shellOf, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render }: EditPort): EditCommands {
+  const owner = root.ownerDocument;
   const lang = (): Lang => state.lang;
-  const elementDialog = viewOnly ? null : buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
-  const relationshipDialog = viewOnly ? null : buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
+  const elementDialog = buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
+  const relationshipDialog = buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
     addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
     revealNew();
   });
-  const bulkDialog = viewOnly ? null : buildBulkDialog(owner, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
+  const bulkDialog = buildBulkDialog(owner, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
     edited(result.document, { kind: 'bulk', created: result.created, skipped: result.skipped });
     render();
   });
-  const cascadeDialog = viewOnly ? null : buildCascadeDialog(owner, lang);
-  const rootDialog = viewOnly ? null : buildRootDialog(owner, lang);
+  const cascadeDialog = buildCascadeDialog(owner, lang);
+  const rootDialog = buildRootDialog(owner, lang);
   let chooserOpen = false;
 
   function closeChooser(): void {
@@ -127,13 +127,13 @@ export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask
 
   function openElementDialog(type?: string): void {
     if (!allowEdit()) return;
-    elementDialog?.open(type);
+    elementDialog.open(type);
   }
 
   function openRelationshipDialog(): void {
     if (!allowEdit()) return;
-    relationshipDialog?.refresh();
-    relationshipDialog?.dialog.showModal();
+    relationshipDialog.refresh();
+    relationshipDialog.dialog.showModal();
   }
 
   function addForTab(tab: GridTab): void {
@@ -170,7 +170,7 @@ export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask
       removeNow(index, name, false);
       return;
     }
-    cascadeDialog?.ask({
+    cascadeDialog.ask({
       name,
       referrers: referrers.flatMap((referrer) => {
         const obj = graph[referrer.index];
@@ -199,7 +199,7 @@ export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask
     const asked = state.doc;
     const collection = graphOf(asked)[index];
     const candidates = collection ? rootCandidates(asked, collection) : [];
-    if (!collection || candidates.length === 0 || !rootDialog) {
+    if (!collection || candidates.length === 0) {
       askRoots(rest);
       return;
     }
@@ -249,16 +249,16 @@ export function editCommands({ owner, root, state, viewOnly, shell: shellOf, ask
   }
 
   return {
-    dialogs: [elementDialog, relationshipDialog, bulkDialog, cascadeDialog, rootDialog].flatMap((built) => (built ? [built] : [])),
+    dialogs: [elementDialog, relationshipDialog, bulkDialog, cascadeDialog, rootDialog],
     connectHooks,
     closeChooser,
     addForTab,
-    openElement: openElementDialog,
+    openElement: () => openElementDialog(),
     openRelationship: openRelationshipDialog,
     openBulk() {
       if (!allowEdit()) return;
-      bulkDialog?.refresh();
-      bulkDialog?.dialog.showModal();
+      bulkDialog.refresh();
+      bulkDialog.dialog.showModal();
     },
     palette(type) {
       if (!allowEdit()) return;

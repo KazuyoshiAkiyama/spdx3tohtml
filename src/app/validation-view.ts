@@ -15,7 +15,7 @@ export type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
 const VALIDATION_CHUNK = 64;
 const VALIDATION_SLICE_MS = 12;
 
-interface PanelHost {
+interface PanelPort {
   owner: Document;
   lang: () => Lang;
   schedule: { soon(task: () => void): void } | null;
@@ -23,10 +23,10 @@ interface PanelHost {
   paint(): void;
 }
 
-export function validationPanel({ owner, lang, schedule, jump, paint }: PanelHost): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
+export function validationPanel({ owner, lang, schedule, jump, paint }: PanelPort): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
   let validation: Validation | null = null;
   let validationShown: Validation | null = null;
-  let validationKey: { root: SpdxDocument['root']; lang: Lang } | null = null;
+  let shownLang: Lang | null = null;
 
   function validate(host: HTMLElement, held: SpdxDocument): void {
     const run = checking(held, VALIDATION_CHUNK);
@@ -51,16 +51,15 @@ export function validationPanel({ owner, lang, schedule, jump, paint }: PanelHos
       } catch {
         validation = { kind: 'failed', root: held.root };
       }
-      if (!first) showValidation(host);
+      if (!first) showValidation(host, validation);
     };
     advance(true);
   }
 
-  function showValidation(host: HTMLElement): void {
-    if (!validation) return;
+  function showValidation(host: HTMLElement, shown: Validation): void {
     const held = host.contains(owner.activeElement);
-    renderValidation(host, validation, lang(), jump);
-    validationShown = validation;
+    renderValidation(host, shown, lang(), jump);
+    validationShown = shown;
     if (held && !host.contains(owner.activeElement)) host.querySelector('h2')?.focus({ preventScroll: true });
     paint();
   }
@@ -69,11 +68,11 @@ export function validationPanel({ owner, lang, schedule, jump, paint }: PanelHos
     draw(host, doc) {
       const current = lang();
       if (validation?.root !== doc.root) validate(host, doc);
-      if (validation && (validationKey === null || validationKey.root !== doc.root || validationKey.lang !== current || validationShown !== validation)) {
+      if (validation && (shownLang !== current || validationShown !== validation)) {
         renderValidation(host, validation, current, jump);
         validationShown = validation;
       }
-      validationKey = { root: doc.root, lang: current };
+      shownLang = current;
     },
     done: () => validation?.kind === 'done',
   };

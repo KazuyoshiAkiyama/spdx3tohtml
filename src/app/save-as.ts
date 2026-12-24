@@ -116,18 +116,18 @@ export function buildSavedDialog(owner: Document, lang: () => Lang): SavedDialog
   };
 }
 
-interface SavingHost {
+interface SavePort {
   owner: Document;
   original: SpdxDocument;
-  parts: Omit<PageInput, 'lang'>;
+  pageParts: Omit<PageInput, 'lang'>;
   now: () => Date;
-  save: SaveHost;
+  host: SaveHost;
   state: { readonly doc: SpdxDocument; readonly renames: Renames; readonly lang: Lang };
   validated(): boolean;
   render(): void;
 }
 
-interface Saving {
+interface SaveCommands {
   dialog: SavedDialog;
   unsaved(): boolean;
   notice(): string;
@@ -137,7 +137,7 @@ interface Saving {
   saveHtml(): void;
 }
 
-export function createSaving({ owner, original, parts: pageParts, now, save: host, state, validated, render }: SavingHost): Saving {
+export function saveCommands({ owner, original, pageParts, now, host, state, validated, render }: SavePort): SaveCommands {
   const dialog = buildSavedDialog(owner, () => state.lang);
   let savedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;
@@ -162,19 +162,19 @@ export function createSaving({ owner, original, parts: pageParts, now, save: hos
 
   async function saveAs(): Promise<void> {
     const held = state.doc;
-    const { saved: edited, stamp } = written();
+    const { saved, stamp } = written();
     // The picker opens before the compression ends, while the click still counts as a user activation.
-    const page = pageBlob(edited);
+    const page = pageBlob(saved);
     const current = locationFileName(host.location.pathname);
     const name = `${saveStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, held))}.html`;
-    let saved = name;
+    let chosen = name;
     let picked = false;
     if (host.pick) {
       try {
         const target = await host.pick(name);
         if (!target) return;
         await target.write(await page);
-        saved = target.name;
+        chosen = target.name;
         picked = true;
       } catch {
         download(owner, name, await page);
@@ -182,8 +182,8 @@ export function createSaving({ owner, original, parts: pageParts, now, save: hos
     } else download(owner, name, await page);
     const html = await page;
     noteSaved(held, stamp);
-    const same = picked && saved === current;
-    dialog.ask(same ? 'same' : 'other', saved, () => {
+    const same = picked && chosen === current;
+    dialog.ask(same ? 'same' : 'other', chosen, () => {
       if (same && host.location.protocol === 'file:') host.location.reload();
       else host.open(URL.createObjectURL(html));
     });

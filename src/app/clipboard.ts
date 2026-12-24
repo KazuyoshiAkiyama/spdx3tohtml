@@ -155,7 +155,6 @@ export function buildClipStatus(owner: Document): ClipStatus {
 interface ClipPort {
   owner: Document;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[] };
-  viewOnly: boolean;
   clip: ClipStatus;
   board(): ClipboardApi | undefined;
   allowEdit(): boolean;
@@ -165,7 +164,7 @@ interface ClipPort {
 }
 
 interface ClipCommands {
-  dialogs: readonly PasteDialog[];
+  dialog: PasteDialog;
   copy(value: string, done: string): Promise<boolean>;
   copyClip(block: Clip, done: string): Promise<boolean>;
   copySelection(): Promise<void>;
@@ -175,8 +174,8 @@ interface ClipCommands {
   read(): Promise<string | null>;
 }
 
-export function clipCommands({ owner, state, viewOnly, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
-  const dialog = viewOnly ? null : buildPasteDialog(owner, () => state.lang, board);
+export function clipCommands({ owner, state, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
+  const dialog = buildPasteDialog(owner, () => state.lang, board);
 
   function copiedSelection(): Copied {
     return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
@@ -207,7 +206,7 @@ export function clipCommands({ owner, state, viewOnly, clip, board, allowEdit, e
       render();
       return;
     }
-    const pasted = await dialog?.read();
+    const pasted = await dialog.read();
     if (pasted) applyPaste(pasted);
   }
 
@@ -230,7 +229,7 @@ export function clipCommands({ owner, state, viewOnly, clip, board, allowEdit, e
   }
 
   return {
-    dialogs: dialog ? [dialog] : [],
+    dialog,
     copy,
     copyClip: (block, done) => copyClip(owner, block, board()).then((ok) => reportCopy(ok, done)),
     copySelection,
@@ -243,6 +242,6 @@ export function clipCommands({ owner, state, viewOnly, clip, board, allowEdit, e
     },
     pasteSelection,
     applyPaste,
-    read: async () => (await dialog?.read()) ?? null,
+    read: dialog.read,
   };
 }
