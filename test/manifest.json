@@ -133,6 +133,7 @@
     "test/examples.test.ts": { "categories": ["docs", "model", "page", "cli"] },
     "test/facts.test.ts": { "categories": ["model", "page"] },
     "test/graph.test.ts": { "categories": ["graph", "table"] },
+    "test/grid-contract.test.ts": { "categories": ["table", "page"] },
     "test/history.test.ts": { "categories": ["edit", "page"] },
     "test/inspector-history.test.ts": { "categories": ["edit", "page"] },
     "test/keyboard.test.ts": { "categories": ["page"] },
