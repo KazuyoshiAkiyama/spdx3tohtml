@@ -38,7 +38,6 @@ const showsTable = computed(() => views.value !== 'graph');
 const instance = getCurrentInstance();
 const draw = (): void => instance?.update();
 const exportNotice = ref<ShellPatch['exportNotice']>({ text: '', unconfirmed: false });
-const noticeClose = ref<HTMLButtonElement | null>(null);
 const menuOpen = computed(() => screen.value.menu === 'open');
 const counts = ref('');
 const backHidden = ref(true);
@@ -411,8 +410,8 @@ onMounted(() => {
     <div class="view-notice export-notice" data-role="export-notice" role="status" :hidden="exportNotice.text === ''">
       <p data-role="export-notice-text">{{ exportNotice.text }}</p>
       <span class="notice-actions">
-        <button type="button" class="primary" data-role="export-notice-received" :hidden="!exportNotice.unconfirmed" @click="props.bus.exportReceived(); noticeClose?.focus()">{{ t('exportReceived') }}</button>
-        <button ref="noticeClose" type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
+        <button type="button" class="primary" data-role="export-notice-received" :hidden="!exportNotice.unconfirmed" @click="props.bus.exportReceived()">{{ t('exportReceived') }}</button>
+        <button type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
       </span>
     </div>
     <Island ref="dialogIsland" class="dialog-host" />

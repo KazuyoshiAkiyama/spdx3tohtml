@@ -831,6 +831,27 @@ describe('exporting from a page in a frame', () => {
     }
   });
 
+  it('hides the notice when the person says the file arrived and nothing else is left to tell', async () => {
+    const { click, edit, find, settle } = framed();
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      click('header button[data-role="export-json"]');
+      await settle();
+      click('button[data-role="export-notice-received"]');
+      click('button[data-role="undo"]');
+      click('header button[data-role="export-json"]');
+      await settle();
+      assert.match(notice(find) ?? '', /^The browser was asked to download sbom\.json, .*the Not exported mark stays\.$/);
+      click('button[data-role="export-notice-received"]');
+      assert.equal(find('[data-role="export-notice"]').hidden, true);
+      assert.equal(find('button[data-role="export-notice-received"]').hidden, true);
+      assert.equal(find('[data-role="not-exported"]').hidden, true);
+    } finally {
+      seen.restore();
+    }
+  });
+
   it('offers the button only while the notice of an unconfirmed download shows', async () => {
     const { click, edit, find, settle } = framed();
     const seen = downloads(globalThis.document);
