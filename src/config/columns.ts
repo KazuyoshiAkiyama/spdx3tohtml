@@ -1,4 +1,4 @@
-import { COLUMN_PROPERTY, propertyColumnId, propertyColumnKind, TAB_CELL_KINDS, tabProperties, type Column, type ColumnId, type ConfigurableColumnId, type KnownColumnId, type TableLayout, type TableSpec } from '../model/tables.ts';
+import { COLUMN_PROPERTY, propertyColumnId, propertyColumnKind, TAB_CELL_KINDS, tabProperties, type ConfigurableColumnId, type KnownColumnId, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { GRID_TABS, type GridTab } from '../model/tabs.ts';
 import type { CellKind } from '../model/cell.ts';
 import { DEFAULT_CONFIG } from './default-config.generated.ts';
