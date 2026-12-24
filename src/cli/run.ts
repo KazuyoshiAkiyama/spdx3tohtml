@@ -5,7 +5,7 @@ import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import type { SpdxDocument } from '../model/document.ts';
-import type { PageInput } from '../html/page.ts';
+import type { Lang, PageInput, Views } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import type { UnmatchedProduct, VexStatement } from '../model/vex.ts';
@@ -15,7 +15,7 @@ import { parseColumnConfig } from './config.ts';
 import { oneLine } from './one-line.ts';
 import { parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
-import { themeCss, THEME_NAMES } from '../html/themes.ts';
+import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { openOutput, OutputError, put, readDocument, streamPage, StreamError, writeDocument, type ChunkSource, type InputFacts, type Output } from './stream.ts';
 
@@ -126,7 +126,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   const written = await writeAtomically(io, destination, async (output) => {
     const read = await streamPage({
       source: inputSource(io, parsed.input),
-      page: pageInput(parsed, assets, extras),
+      page: pageInput({ ...parsed, title: parsed.title ?? defaultTitle(parsed.input) }, assets, extras),
       ...(diff === undefined ? {} : { diff }),
       list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
@@ -138,8 +138,8 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   });
   if (typeof written === 'number') return written;
   const { read, html } = written;
-  warnInput(io, read.facts, 'the page', '');
-  warnUnmatched(io, read.unmatched);
+  warn(io, inputWarnings(read.facts, 'the page', ''));
+  warn(io, unmatchedWarnings(read.unmatched));
 
   if (!parsed.serve) return 0;
   if (html === null) return fail(io, 3, 'Serving failed');
@@ -205,25 +205,24 @@ async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> 
   return { icon, columns, vex };
 }
 
-function pageInput(parsed: Convert, assets: Assets, { icon, columns, vex }: Extras): Omit<PageInput, 'licenseTexts'> {
+function pageInput(options: { title: string; theme: ThemeName; lang: Lang; edit: boolean; view: Views }, assets: Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'>, { icon, columns, vex }: Extras): Omit<PageInput, 'licenseTexts'> {
   return {
-    title: parsed.title ?? defaultTitle(parsed.input),
-    css: `${assets.css}${themeCss(parsed.theme)}`,
+    title: options.title,
+    css: `${assets.css}${themeCss(options.theme)}`,
     js: assets.js,
     graph: assets.graph,
     notices: assets.notices,
-    lang: parsed.lang,
+    lang: options.lang,
     ...(icon === null ? {} : { icon }),
-    ...(parsed.edit ? {} : { edit: false }),
-    ...(parsed.view === 'both' ? {} : { view: parsed.view }),
+    ...(options.edit ? {} : { edit: false }),
+    ...(options.view === 'both' ? {} : { view: options.view }),
     ...(columns === null ? {} : { columns }),
     ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
   };
 }
 
-function warnUnmatched(io: CliIo, unmatched: readonly UnmatchedProduct[]): void {
-  const lines = new Set(unmatched.map(({ source, label }) => `Warning: ${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package\n`));
-  for (const line of lines) io.stderr.write(line);
+function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {
+  return [...new Set(unmatched.map(({ source, label }) => `${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package`))];
 }
 
 const ICON_TYPE: Readonly<Record<string, string>> = {
@@ -262,17 +261,19 @@ async function documentFrom(io: CliIo, input: string | null, holder: string, pre
     if (!(error instanceof StreamError)) throw error;
     return await stopped(io) ?? fail(io, 2, `${prefix}${error.message}`);
   }
-  warnInput(io, read.facts, holder, prefix);
+  warn(io, inputWarnings(read.facts, holder, prefix));
   return read.document;
 }
 
-function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): void {
-  if (replaced) {
-    io.stderr.write(`Warning: ${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n`);
-  }
-  if (inexactNumbers > 0) {
-    io.stderr.write(`Warning: ${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value\n`);
-  }
+function inputWarnings({ replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): string[] {
+  return [
+    ...(replaced ? [`${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
+    ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value`] : []),
+  ];
+}
+
+function warn(io: CliIo, lines: readonly string[]): void {
+  for (const line of lines) io.stderr.write(`Warning: ${line}\n`);
 }
 
 async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
