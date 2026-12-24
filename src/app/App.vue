@@ -403,13 +403,17 @@ onMounted(() => {
     </main>
     <div v-if="!viewOnly" class="view-notice" data-role="view-notice" :hidden="!offerShown(screen)">
       <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
-      <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>
-      <button type="button" class="action" data-role="notice-close" @click="props.bus.closeOffer()">{{ t('close') }}</button>
+      <span class="notice-actions">
+        <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>
+        <button type="button" class="action" data-role="notice-close" @click="props.bus.closeOffer()">{{ t('close') }}</button>
+      </span>
     </div>
     <div class="view-notice export-notice" data-role="export-notice" role="status" :hidden="exportNotice.text === ''">
       <p data-role="export-notice-text">{{ exportNotice.text }}</p>
-      <button type="button" class="primary" data-role="export-notice-received" :hidden="!exportNotice.unconfirmed" @click="props.bus.exportReceived(); noticeClose?.focus()">{{ t('exportReceived') }}</button>
-      <button ref="noticeClose" type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
+      <span class="notice-actions">
+        <button type="button" class="primary" data-role="export-notice-received" :hidden="!exportNotice.unconfirmed" @click="props.bus.exportReceived(); noticeClose?.focus()">{{ t('exportReceived') }}</button>
+        <button ref="noticeClose" type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
+      </span>
     </div>
     <Island ref="dialogIsland" class="dialog-host" />
   </div>

@@ -889,6 +889,7 @@ header input[type="search"] {
 
 .view-notice {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   padding: 8px 12px;
@@ -898,12 +899,19 @@ header input[type="search"] {
 
 .view-notice p { margin: 0; }
 
-.view-notice button { flex: none; }
+.notice-actions {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+}
 
 .export-notice {
   background: var(--selected);
   color: var(--ink);
 }
+
+.export-notice p { flex: 1 1 20rem; }
 
 .side-links {
   display: flex;
