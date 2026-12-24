@@ -243,16 +243,18 @@ function licenseLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   return lines;
 }
 
-function dereferenced(graph: DocumentIndex, value: Json): Json {
-  const id = referenceOf(value);
-  return (id === undefined ? undefined : valueNode(graph, id)) ?? value;
+function heldItems(graph: DocumentIndex, obj: JsonObject, key: string): Json[] {
+  const value = obj[key];
+  if (value === undefined) return [];
+  return (Array.isArray(value) ? value : [value]).map((written) => {
+    const id = referenceOf(written);
+    return (id === undefined ? undefined : valueNode(graph, id)) ?? written;
+  });
 }
 
 function checksumLines(graph: DocumentIndex, obj: JsonObject, key: string): PopupLine[] {
-  const value = obj[key];
-  if (value === undefined) return [];
   const lines: PopupLine[] = [];
-  for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
+  for (const item of heldItems(graph, obj, key)) {
     const held = isNode(item) ? item : {};
     const algorithm = str(held, 'algorithm');
     const hash = hashValue(held);
@@ -274,10 +276,8 @@ function hashValue(item: JsonObject): string | undefined {
 }
 
 function identifierLines(graph: DocumentIndex, obj: JsonObject, key: string): PopupLine[] {
-  const value = obj[key];
-  if (value === undefined) return [];
   const lines: PopupLine[] = [];
-  for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
+  for (const item of heldItems(graph, obj, key)) {
     const held = isNode(item) ? item : {};
     const kind = str(held, 'externalIdentifierType');
     const identifier = str(held, 'identifier');
