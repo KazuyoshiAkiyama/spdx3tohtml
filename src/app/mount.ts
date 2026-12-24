@@ -1000,6 +1000,14 @@ export function mount(options: MountOptions): Mounted {
     savedView = null;
   }
 
+  function adopt(picked: number[], card: Card): void {
+    dropTrail();
+    state.externalId = null;
+    state.picked = picked;
+    state.selected = picked[0] ?? null;
+    setCard(card);
+  }
+
   function clearFilter(): void {
     record();
     state.query = '';
@@ -1178,11 +1186,7 @@ export function mount(options: MountOptions): Mounted {
 
   function addAndSelect(next: SpdxDocument, card: Card): void {
     edited(next);
-    dropTrail();
-    state.externalId = null;
-    state.selected = graphOf(next).length - 1;
-    state.picked = [state.selected];
-    setCard(card);
+    adopt([graphOf(next).length - 1], card);
     render();
   }
 
@@ -1269,11 +1273,7 @@ export function mount(options: MountOptions): Mounted {
     const result = removeElementCascade(state.doc, index, withReferrers);
     edited(result.document);
     state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length };
-    state.selected = null;
-    state.picked = [];
-    state.externalId = null;
-    setCard('none');
-    dropTrail();
+    adopt([], 'none');
     render();
     askRoots(result.rootless);
   }
@@ -1395,12 +1395,7 @@ export function mount(options: MountOptions): Mounted {
       return;
     }
     edited(result.document);
-    dropTrail();
-    state.externalId = null;
-    state.picked = result.added;
-    state.selected = result.added[0] ?? null;
-    setCard(state.selected === null ? 'none' : 'element');
-    state.report = null;
+    adopt(result.added, result.added.length === 0 ? 'none' : 'element');
     render();
     clip.notify(text(state.lang, 'clipPasted', { elements: result.elements, relationships: result.relationships })
       + (result.dropped > 0 ? text(state.lang, 'clipDropped', { count: result.dropped }) : '')
