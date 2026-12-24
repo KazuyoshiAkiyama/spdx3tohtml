@@ -113,7 +113,7 @@ function stage<P>(was: Stage<P> | undefined, from: readonly Row[], by: P, run: (
   return { from, by, rows: run(narrowing(was.by, by) ? was.rows : from, by) };
 }
 
-export interface TableView {
+interface TableView {
   query: string;
   type: string;
   sort: TableSort | null;

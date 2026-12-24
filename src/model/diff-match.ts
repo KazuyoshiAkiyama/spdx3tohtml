@@ -42,7 +42,7 @@ function purls(source: Source, obj: JsonObject): string[] {
   return [str(obj, 'software_packageUrl'), ...identifiersOf(source, obj['externalIdentifier'], PACKAGE_URL_TYPES)].filter((purl) => purl !== '');
 }
 
-export type Canon = (value: Json) => string;
+type Canon = (value: Json) => string;
 
 function canonOf(source: Source, sameAs: (id: string) => string | null): Canon {
   const open = new Set<string>();

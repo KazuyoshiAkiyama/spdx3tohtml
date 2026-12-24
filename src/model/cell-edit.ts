@@ -43,7 +43,7 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
 }
 
 type NumberRefusal = { kind: 'inexact'; number: string } | { kind: 'notNumber' };
-export type ParsedNumber = { kind: 'value'; value: number } | { kind: 'empty' } | NumberRefusal;
+type ParsedNumber = { kind: 'value'; value: number } | { kind: 'empty' } | NumberRefusal;
 export type ParsedCell = { kind: 'value'; value: CellValue } | NumberRefusal | { kind: 'notBoolean' };
 
 export function parseNumber(text: string, integer: boolean): ParsedNumber {

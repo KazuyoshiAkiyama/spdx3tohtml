@@ -31,7 +31,7 @@ export type Cell =
 
 export type CellKind = Cell['kind'];
 
-export type ChipCell = (ids: readonly string[], source: CellSource) => Cell;
+type ChipCell = (ids: readonly string[], source: CellSource) => Cell;
 
 export function propertyCellKind(fact: PropertyFact): CellKind {
   if (fact.kind === 'ref') return 'chips';

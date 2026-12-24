@@ -19,7 +19,7 @@ interface PopupRelation {
   text: string;
 }
 
-export interface PopupCard {
+interface PopupCard {
   title: string;
   type: string;
   family: TypeFamily;

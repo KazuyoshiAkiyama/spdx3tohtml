@@ -7,7 +7,7 @@ import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './jso
 import type { Renames } from './stamp.ts';
 import { nodeLabel } from './tabs.ts';
 
-export type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
+type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
 const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
   'shown-only': 'elements of the Security profile are shown only',
@@ -86,7 +86,7 @@ export interface DeleteImpact {
   listed: number;
 }
 
-export interface DeleteReferrer {
+interface DeleteReferrer {
   index: number;
   keys: string[];
 }
@@ -111,7 +111,7 @@ export function deleteReferrers(doc: SpdxDocument, index: number): DeleteReferre
     .map(([position, keys]) => ({ index: position, keys: [...keys] }));
 }
 
-export interface DeleteResult {
+interface DeleteResult {
   document: SpdxDocument;
   impact: DeleteImpact;
   referrers: number;
@@ -217,7 +217,7 @@ function withoutId(value: Json | undefined, id: string): { value: Json | undefin
   return { value, left: 1, removed: false };
 }
 
-export interface ElementInput {
+interface ElementInput {
   type: string;
   name?: string;
   about?: number;
@@ -254,7 +254,7 @@ export function createElement(
   return created(withGraph(doc, [...graphOf(doc), obj]), [obj]);
 }
 
-export interface RelationshipInput {
+interface RelationshipInput {
   from: string;
   to: string[];
   relationshipType: string;
@@ -300,7 +300,7 @@ function relationshipObject(
 
 type AssignmentDirection = 'out' | 'in';
 
-export interface AssignmentRequest {
+interface AssignmentRequest {
   selected: readonly number[];
   target: number;
   relationshipType: string;

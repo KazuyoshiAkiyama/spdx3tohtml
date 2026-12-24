@@ -5,7 +5,7 @@ import { documentIndex } from './index.ts';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
 
-export interface RelationshipRule {
+interface RelationshipRule {
   from: string;
   to: string;
 }

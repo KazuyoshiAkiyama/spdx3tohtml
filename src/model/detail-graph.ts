@@ -15,7 +15,7 @@ interface DetailLink {
   label: string;
 }
 
-export interface DetailGraph {
+interface DetailGraph {
   center: number;
   nodes: DetailNode[];
   edges: DetailLink[];

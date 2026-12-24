@@ -4,7 +4,7 @@ import { documentIndex, type DocumentIndex } from './index.ts';
 
 const SUGGESTION_LIMIT = 100;
 
-export interface Suggestions {
+interface Suggestions {
   shown: readonly string[];
   more: number;
 }

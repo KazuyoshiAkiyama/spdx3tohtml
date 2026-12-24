@@ -92,7 +92,7 @@ const PROFILE_NAMES = new Set<string>(PROFILES);
 
 const classes = new Map<string, readonly string[]>(CLASS_PARENTS);
 
-export interface ClassAssignment {
+interface ClassAssignment {
   profile: ProfileId;
   family: TypeFamily;
   tier: NodeTier;

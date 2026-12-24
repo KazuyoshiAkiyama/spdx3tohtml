@@ -14,7 +14,7 @@ import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
 import { webAddress } from './web-address.ts';
 
-export type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
+type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
 
 export const ADD_ROW: Readonly<Record<GridTab, RowAdd>> = {
   packages: { kind: 'create', type: 'software_Package' },
@@ -43,7 +43,7 @@ export type KnownColumnId =
   | 'homePage'
   | 'vex' | 'vulnerabilities' | 'vulnerability' | 'status' | 'conflict' | 'product' | 'justification' | 'details' | 'assessments' | 'source';
 
-export type PropertyColumnId = `property:${string}`;
+type PropertyColumnId = `property:${string}`;
 
 export type ConfigurableColumnId = KnownColumnId | PropertyColumnId;
 
@@ -156,12 +156,12 @@ interface Related {
   security: VexFacts;
 }
 
-export interface RowContext extends Related {
+interface RowContext extends Related {
   within: ReadonlySet<number> | null;
   scope: number | null;
 }
 
-export interface TableFacts {
+interface TableFacts {
   tabOf: readonly TabId[];
   counts: Readonly<Record<TabId, number>>;
   document: number | null;
@@ -810,7 +810,7 @@ export interface PanelSection {
   rows: readonly { key: string; cell: Cell }[];
 }
 
-export interface PanelSource {
+interface PanelSource {
   root: JsonObject;
   document: JsonObject | undefined;
   lookup: NodeLookup;

@@ -31,7 +31,7 @@ interface GraphLinkRef {
   target: number;
 }
 
-export interface VisibleGraph {
+interface VisibleGraph {
   nodes: number[];
   edges: GraphEdgeRef[];
   links: GraphLinkRef[];

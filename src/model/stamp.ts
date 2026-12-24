@@ -13,7 +13,7 @@ type PageId = string;
 type FileId = string;
 export type Renames = ReadonlyMap<PageId, FileId>;
 
-export interface StampInput {
+interface StampInput {
   now: Date;
   version: string;
   renames: Renames;

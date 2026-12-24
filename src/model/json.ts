@@ -80,7 +80,7 @@ function canonicalDecimal(literal: string): string | null {
   return `${sign === '-' ? '-' : ''}${significant}e${BigInt(exponent) - BigInt(fraction.length) + BigInt(digits.length - significant.length)}`;
 }
 
-export type ExactJson = { kind: 'value'; value: Json } | { kind: 'inexact'; number: string } | { kind: 'notJson' };
+type ExactJson = { kind: 'value'; value: Json } | { kind: 'inexact'; number: string } | { kind: 'notJson' };
 
 export function parseExactJson(text: string): ExactJson {
   let inexact: string | undefined;

@@ -177,7 +177,7 @@ export function edgeColor(relationshipType: string): string {
   return EDGE_COLOR[relationshipType] ?? DEFAULT_EDGE_COLOR;
 }
 
-export interface LegendEntry {
+interface LegendEntry {
   type: string;
   color: string;
 }
@@ -189,7 +189,7 @@ export function legendEntries(types: readonly string[]): LegendEntry[] {
   return [...known, ...rest].map((type) => ({ type, color: edgeColor(type) }));
 }
 
-export interface TypeLegendEntry {
+interface TypeLegendEntry {
   type: string;
   color: string;
   shape: NodeShape;
@@ -249,7 +249,7 @@ function edgeKind(relationshipType: string): EdgeKind {
 
 export type CanvasKind = 'human' | 'graph';
 
-export interface GraphBuild {
+interface GraphBuild {
   canvas?: CanvasKind;
 }
 

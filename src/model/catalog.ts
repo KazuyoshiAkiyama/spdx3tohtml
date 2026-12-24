@@ -14,7 +14,7 @@ export const MAJOR_PROFILES = [
   'security',
 ] as const satisfies readonly ProfileId[];
 
-export type MajorProfile = (typeof MAJOR_PROFILES)[number];
+type MajorProfile = (typeof MAJOR_PROFILES)[number];
 
 export const PROFILE_TITLE: Record<MajorProfile, string> = {
   core: 'Core',
@@ -53,7 +53,7 @@ export const RELATIONSHIP_CLASSES: readonly string[] = EDITABLE_CLASSES.filter((
 
 export const PALETTE_CLASSES: readonly string[] = EDITABLE_CLASSES.filter((name) => !isKindOf(name, 'Relationship'));
 
-export interface PaletteGroup {
+interface PaletteGroup {
   profile: MajorProfile;
   title: string;
   classes: readonly string[];
@@ -108,7 +108,7 @@ const ENUM_PLACEHOLDER: Readonly<Record<string, string>> = {
 
 const ENUM_PREFERENCE = ['noAssertion', 'none', 'other'];
 
-export interface SkeletonOptions {
+interface SkeletonOptions {
   refer?: (cls: string) => string | undefined;
   now?: string;
   skip?: readonly string[];
