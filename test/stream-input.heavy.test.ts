@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { constants } from 'node:buffer';
 import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -79,24 +78,5 @@ describe('an element of @graph that one string cannot hold', () => {
     const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets);
     assert.equal(code, 2);
     assert.match(err, /^An element of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
-  });
-});
-
-describe('the whole read of rehash and of the older document of --diff', () => {
-  const refusal = (prefix: string, reader: string): RegExp => new RegExp(`^${prefix}The input is too large for ${reader}\\. It has at least \\d+ bytes, and ${reader} reads at most ${constants.MAX_STRING_LENGTH} bytes, because it holds the whole document as one string\\n$`);
-
-  it('refuses an input that one string cannot hold, from standard input and from a device, and writes nothing', { skip: process.platform === 'win32' && 'no /dev/zero' }, async () => {
-    const piece = Buffer.alloc(1 << 20, ' ');
-    function* input(): Generator<Uint8Array> {
-      for (let at = 0; at <= 512; at += 1) yield piece;
-    }
-    const rehash = await convert(['rehash'], input());
-    assert.deepEqual([rehash.code, rehash.out], [2, '']);
-    assert.match(rehash.err, refusal('', 'the rehash command'));
-    const output = join(cwd, 'never-diff.html');
-    const diff = await convert([repoPath('fixtures', 'diff', 'after.spdx.json'), '--diff', '/dev/zero', '-o', output]);
-    assert.equal(diff.code, 2);
-    assert.match(diff.err, refusal('zero: ', '--diff'));
-    assert.equal(readdirSync(cwd).includes('never-diff.html'), false);
   });
 });

@@ -41,7 +41,7 @@
     { "match": "src/notice/**", "categories": ["release", "page"] },
     { "match": "index.html", "categories": ["page"] },
     { "match": "src/config/**", "categories": ["config", "page", "cli"] },
-    { "match": "src/cli/{stream,whole-text}.ts", "categories": ["stream", "cli"] },
+    { "match": "src/cli/stream.ts", "categories": ["stream", "cli"] },
     { "match": "src/cli/{openvex,validate-openvex.generated}.*", "categories": ["vex", "cli"] },
     { "match": "src/cli/config.ts", "categories": ["config", "cli"] },
     { "match": "src/cli/**", "categories": ["cli"] },

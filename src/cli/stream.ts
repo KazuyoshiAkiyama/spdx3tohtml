@@ -10,13 +10,15 @@ import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '.
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { oneLine } from './one-line.ts';
-import { NESTING_LIMIT, rootKeyProblem, TOO_DEEP } from './whole-text.ts';
 import { pageHead, pageTail, spdxWriter, type PageInput } from '../html/page.ts';
 import { gzipBase64PackLevel9 } from '../parts/node.ts';
 
 export class StreamError extends Error {}
 
 const NOT_JSON = 'The input is not JSON';
+// docs/cli.md gives the Chromium measurements behind this limit.
+const NESTING_LIMIT = 2000;
+const TOO_DEEP = `A value in the input is nested more than ${NESTING_LIMIT} levels deep. At most ${NESTING_LIMIT} levels can be read`;
 const NOT_ARRAY = '@graph must be an array';
 
 export type InputFacts = { replaced: boolean; inexactNumbers: number };
@@ -179,6 +181,17 @@ class Reader {
       if (done || !(await this.refill())) return parts.length === 1 ? parts[0] ?? '' : fromInput(() => parts.join(''));
     }
   }
+}
+
+function rootKeyProblem(keys: readonly string[]): string | null {
+  const parsed = bareObject();
+  for (const key of keys) {
+    if (Object.hasOwn(parsed, key)) return `The key ${oneLine(JSON.stringify(key))} appears more than once in the root. Each key of the root must appear once`;
+    parsed[key] = null;
+  }
+  const at = Object.keys(parsed).findIndex((key, index) => key !== keys[index]);
+  if (at < 0) return null;
+  return `The key ${oneLine(JSON.stringify(Object.keys(parsed)[at]))} of the root is a whole number, so JavaScript lists it before ${oneLine(JSON.stringify(keys[at]))}. Put the whole-number keys of the root first, in ascending order`;
 }
 
 async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item, string | null> {
