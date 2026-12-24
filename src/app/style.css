@@ -898,6 +898,8 @@ header input[type="search"] {
 
 .view-notice p { margin: 0; }
 
+.view-notice button { flex: none; }
+
 .export-notice {
   background: var(--selected);
   color: var(--ink);

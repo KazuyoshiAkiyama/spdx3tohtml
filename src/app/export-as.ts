@@ -129,10 +129,17 @@ interface ExportPort {
   render(): void;
 }
 
+export interface ExportNotice {
+  text: string;
+  unconfirmed: boolean;
+}
+
 interface ExportCommands {
   dialog: ExportedDialog;
   notExported(): boolean;
-  notice(): string;
+  notice(): ExportNotice;
+  received(): void;
+  dismiss(): void;
   forget(): void;
   exportAs(): Promise<void>;
   exportJson(): void;
@@ -157,7 +164,13 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     return page.then((parts) => blobInBatches(parts, 'text/html'));
   }
 
-  function noteExported(exported: SpdxDocument, stamp: Stamp | null, unsure: string | null = null): void {
+  function forget(): void {
+    stamped = null;
+    exportedUnvalidated = false;
+    unconfirmed = null;
+  }
+
+  function noteExported(exported: SpdxDocument, stamp: Omit<Stamp, 'document'> | null, unsure: string | null = null): void {
     if (unsure === null) exportedDocument = exported;
     noticeDocument = exported;
     unconfirmed = unsure;
@@ -206,7 +219,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     dialog,
     notExported: () => state.doc !== exportedDocument,
     notice() {
-      if (state.doc !== noticeDocument) return '';
+      if (state.doc !== noticeDocument) return { text: '', unconfirmed: false };
       const parts = unconfirmed === null ? [] : [text(state.lang, 'exportUnconfirmed', { name: unconfirmed })];
       if (stamped) {
         if (stamped.newInfo === 'none') parts.push(text(state.lang, 'exportedUnstamped'));
@@ -220,13 +233,15 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
         if (stamped.verified) parts.push(text(state.lang, 'exportedVerification'));
       }
       if (exportedUnvalidated && !validated()) parts.push(text(state.lang, 'exportedUnvalidated'));
-      return parts.join(' ');
+      return { text: parts.join(' '), unconfirmed: unconfirmed !== null };
     },
-    forget() {
-      stamped = null;
-      exportedUnvalidated = false;
-      unconfirmed = null;
+    // The person says that the download arrived, which the frame cannot see.
+    received: () => noteExported(noticeDocument, stamped),
+    dismiss() {
+      forget();
+      render();
     },
+    forget,
     exportAs,
     exportJson() {
       const { exported, stamp } = written();

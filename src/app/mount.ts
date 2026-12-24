@@ -1461,10 +1461,8 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'offerClosed' });
       render();
     },
-    dismissExportNotice() {
-      exporting.forget();
-      render();
-    },
+    dismissExportNotice: exporting.dismiss,
+    exportReceived: exporting.received,
   };
 
   options.root.replaceChildren();

@@ -37,7 +37,8 @@ const showsTable = computed(() => views.value !== 'graph');
 // the queue of Vue would draw it after the caller has measured the page.
 const instance = getCurrentInstance();
 const draw = (): void => instance?.update();
-const exportNotice = ref('');
+const exportNotice = ref<ShellPatch['exportNotice']>({ text: '', unconfirmed: false });
+const noticeClose = ref<HTMLButtonElement | null>(null);
 const menuOpen = computed(() => screen.value.menu === 'open');
 const counts = ref('');
 const backHidden = ref(true);
@@ -405,9 +406,10 @@ onMounted(() => {
       <button type="button" class="primary" data-role="notice-edit" @click="props.bus.mode('edit')">{{ t('switchToEdit') }}</button>
       <button type="button" class="action" data-role="notice-close" @click="props.bus.closeOffer()">{{ t('close') }}</button>
     </div>
-    <div class="view-notice export-notice" data-role="export-notice" role="status" :hidden="exportNotice === ''">
-      <p data-role="export-notice-text">{{ exportNotice }}</p>
-      <button type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
+    <div class="view-notice export-notice" data-role="export-notice" role="status" :hidden="exportNotice.text === ''">
+      <p data-role="export-notice-text">{{ exportNotice.text }}</p>
+      <button type="button" class="primary" data-role="export-notice-received" :hidden="!exportNotice.unconfirmed" @click="props.bus.exportReceived(); noticeClose?.focus()">{{ t('exportReceived') }}</button>
+      <button ref="noticeClose" type="button" class="action" data-role="export-notice-close" @click="props.bus.dismissExportNotice()">{{ t('close') }}</button>
     </div>
     <Island ref="dialogIsland" class="dialog-host" />
   </div>
