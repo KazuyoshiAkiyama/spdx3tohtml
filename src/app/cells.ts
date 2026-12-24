@@ -62,12 +62,7 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       brief.textContent = cell.first;
       open.append(brief);
       open.title = cell.values.join('\n');
-      if (cell.values.length > 1) {
-        const more = owner.createElement('span');
-        more.className = 'cell-more';
-        more.textContent = `+${cell.values.length - 1}`;
-        open.append(more);
-      }
+      appendMore(open, cell.values.length);
       node.append(open);
       return node;
     }
@@ -137,12 +132,7 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         const open = control(owner, 'cell-overflow', '', actions.overflow);
         for (const line of first) open.append(patchLine(owner, line, 'span', 'cell-text'));
         open.title = cell.details.flat().map(patchText).join('\n');
-        if (cell.details.length > 1) {
-          const more = owner.createElement('span');
-          more.className = 'cell-more';
-          more.textContent = `+${cell.details.length - 1}`;
-          open.append(more);
-        }
+        appendMore(open, cell.details.length);
         node.append(open);
       }
       return node;
@@ -175,6 +165,14 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       return exhaustive;
     }
   }
+}
+
+function appendMore(open: HTMLElement, count: number): void {
+  if (count <= 1) return;
+  const more = open.ownerDocument.createElement('span');
+  more.className = 'cell-more';
+  more.textContent = `+${count - 1}`;
+  open.append(more);
 }
 
 export function webLink(owner: Document, href: string, label: string): HTMLAnchorElement {
