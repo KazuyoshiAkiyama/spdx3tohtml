@@ -17,7 +17,7 @@ import type { Report } from './report.ts';
 import type { Card } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { buildCascadeDialog, buildConfirmDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
+import { buildCascadeDialog, buildDeleteConfirmDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
 import { giveBack } from './focus.ts';
 
 interface EditPort {
@@ -63,7 +63,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   });
   const cascadeDialog = buildCascadeDialog(owner, lang);
   const rootDialog = buildRootDialog(owner, lang);
-  const confirmDialog = buildConfirmDialog(owner, lang);
+  const confirmDialog = buildDeleteConfirmDialog(owner, lang);
   let chooserOpen = false;
 
   function closeChooser(): void {

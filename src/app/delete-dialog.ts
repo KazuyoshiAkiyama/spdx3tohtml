@@ -115,7 +115,7 @@ export interface ConfirmDialog {
   apply(): void;
 }
 
-export function buildConfirmDialog(owner: Document, lang: () => Lang): ConfirmDialog {
+export function buildDeleteConfirmDialog(owner: Document, lang: () => Lang): ConfirmDialog {
   const dialog = owner.createElement('dialog');
   dialog.dataset['role'] = 'confirm-dialog';
   const heading = owner.createElement('h2');

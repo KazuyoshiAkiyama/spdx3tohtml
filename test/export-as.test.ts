@@ -34,9 +34,8 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const picks: Picked[] = [];
   const opened: string[] = [];
   let reloads = 0;
-  const frame = framed ? { framed: true } : {};
   const host: MountOptions['host'] = {
-    ...frame,
+    framed,
     location: { protocol, pathname, reload: () => { reloads += 1; } },
     open: (url) => opened.push(url),
     ...(choose ? {
