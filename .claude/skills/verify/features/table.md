@@ -85,7 +85,7 @@ Handles: `[data-role="tab"][data-tab=packages|vulnerabilities|files|licenses|rel
 - With the focus in the grid, Ctrl+C copies the range. With the focus outside the grid, it copies a range of two cells or more, unless a text is selected elsewhere or the focus is in a field or a dialog. It never copies the range on the Graph page. Read the clipboard by pasting into a textarea.
 - Tab from the cells puts the focus on the row that the inspector shows, and scrolls to that row first when the grid does not render it. Without such a row it goes to the row of the active cell. The next Tab goes to the links and buttons of that row, and then out of the table. The other rows are no Tab stops.
 - The element with `role="grid"` is `.tabulator-tableholder`, and its `aria-activedescendant` names the active cell. Tabulator gives the role to the box around it, and the page moves it.
-- `node scripts/browser-smoke.mjs <page> <prefix> keyboard` does every task without a pointer and runs axe-core in each state.
+- `node scripts/browser-smoke.mjs <page> <prefix> keyboard` does every task without a pointer and runs axe-core in each state. In the open column picker it presses Shift+Tab on the first control and Tab on the last one, and fails unless the focus wraps to the other end and stays in the picker.
 - In a browser the grid is Tabulator with virtual rows, so the DOM holds only the rows near the viewport. Count rows from `.tab-count` or `[data-role="table-shown"]`, not from `.tabulator-row`.
 - The Node tests render the same rows as a plain HTML table, because their DOM has no layout. A selector that works there can miss in the browser.
 - A dataset package is in the Other tab, not in Packages.

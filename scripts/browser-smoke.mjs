@@ -2041,6 +2041,10 @@ async function keyboard(page, name, shotPrefix) {
     await audit(page, name, 'column picker');
     await press('Space');
     await press('Space');
+    await press('Shift+Tab');
+    await expectOn('[data-role="column-picker"] [data-role="columns-close"]', 'after Shift+Tab on the first control of the column picker');
+    await press('Tab');
+    await expectOn('[data-role="column-list"] li:first-child [data-role="column-toggle"]', 'after Tab on the last control of the column picker');
     await press('Escape');
     await expectOn('[data-role="columns-open"]', 'after the column picker closes');
 
