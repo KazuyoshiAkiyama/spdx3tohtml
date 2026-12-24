@@ -716,9 +716,7 @@ export function mount(options: MountOptions): Mounted {
     }
     state.externalId = null;
     if (origin === 'canvas' || index === null) {
-      state.selected = null;
-      state.picked = [];
-      setCard('none');
+      clearSelection();
       render();
       return;
     }
@@ -737,10 +735,7 @@ export function mount(options: MountOptions): Mounted {
     if (origin === 'table') reveal(index);
     if (origin === 'edge') setCard('none');
     else if (origin === 'node') setCard('element');
-    else {
-      const obj = graphOf(state.doc)[index];
-      setCard(obj !== undefined && !isRelationship(obj) ? 'element' : 'none');
-    }
+    else setCard(cardOfSelection());
     render();
   }
 
@@ -793,16 +788,11 @@ export function mount(options: MountOptions): Mounted {
     }
     const saved = state.savedSelection;
     state.savedSelection = null;
-    const obj = saved !== null ? graphOf(state.doc)[saved] : undefined;
-    if (saved !== null && obj !== undefined) {
+    if (saved !== null && graphOf(state.doc)[saved] !== undefined) {
       state.selected = saved;
       state.picked = [saved];
-      setCard(isRelationship(obj) ? 'none' : 'element');
-    } else {
-      state.selected = null;
-      state.picked = [];
-      setCard('none');
-    }
+      setCard(cardOfSelection());
+    } else clearSelection();
     pendingView = savedView;
     savedView = null;
     render();
