@@ -640,7 +640,6 @@ interface RowPlace {
   to?: string;
 }
 
-// The only place that decides the rows of an element, which the light rows and their cells must agree on: none for a file outside the scope, one per pair of ends of a relationship that touches the scope, one otherwise.
 function placesOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, context: RowContext | null): RowPlace[] {
   const obj = lookup.at(at);
   const within = context?.within ?? null;

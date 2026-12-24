@@ -12,7 +12,8 @@ export interface BuiltRow {
 
 export const asRow = ({ key, index, cells, marked }: BuiltRow): Row => ({ key, index, marked, cells: () => cells });
 
-// A row of Files holds 0.9 kB of cells in Chromium 160 (1,169 MiB for 1,328,856 rows), so 1,000,000 kept rows stay under 1 GB of the 4 GB heap.
+// Once the tables read hold more than 1,000,000 rows, about 0.9 GB at the 0.9 kB of a row of Files in Chromium 160, the last one read keeps
+// its cells and the others let theirs go. One table past the budget keeps all of them: 1,169 MiB for the 1,328,856 Files of the 1.4 GB page.
 const KEPT_ROWS = 1_000_000;
 // Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
 let kept: WeakRef<TableCells>[] = [];
