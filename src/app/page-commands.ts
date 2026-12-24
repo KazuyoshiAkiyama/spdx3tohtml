@@ -195,10 +195,6 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     return withoutGhosts(currentElements());
   }
 
-  function rowsBehind(index: number): number {
-    return state.screen.tab === 'document' ? 0 : rowsOf(state.screen.tab, scopeAt()).filter((row) => row.index === index).length;
-  }
-
   function currentNav(): Nav {
     return {
       page: state.screen.views === 'both' ? state.screen.page.kind : 'table',
@@ -648,7 +644,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   return {
-    record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements, rowsBehind,
+    record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, setScope, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, showMatch, jumpTo, reveal,
     tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,

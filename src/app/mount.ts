@@ -122,7 +122,7 @@ export function mount(options: MountOptions): Mounted {
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
-    record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements, rowsBehind,
+    record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, setScope, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, showMatch, jumpTo, reveal,
     tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
@@ -356,6 +356,10 @@ export function mount(options: MountOptions): Mounted {
   function connectSource(): number | null {
     if (state.screen.mode.kind !== 'edit' || state.selected === null) return null;
     return relatableId(state.doc, state.selected) === undefined ? null : state.selected;
+  }
+
+  function rowsBehind(index: number): number {
+    return state.screen.tab === 'document' ? 0 : rowsOf(state.screen.tab, scopeAt()).filter((row) => row.index === index).length;
   }
 
   function removeSelected(): void {
