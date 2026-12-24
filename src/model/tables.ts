@@ -770,20 +770,16 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
   }
   if (sort === null) return kept;
   const flip = sort.direction === 'asc' ? 1 : -1;
-  const place = new Map(kept.map((row, at) => [row, at]));
-  return [...kept].sort((left, right) => {
-    const a = left.cells[sort.column];
-    const b = right.cells[sort.column];
+  const keyed = kept.map((row, at) => ({ row, at, cell: row.cells[sort.column], text: cellText(row.cells[sort.column]) }));
+  return keyed.sort((left, right) => {
+    const a = left.cell;
+    const b = right.cell;
     let compared: number;
     if (a?.kind === 'number' && b?.kind === 'number') compared = (a.value - b.value) * flip;
-    else {
-      const leftText = cellText(a);
-      const rightText = cellText(b);
-      if (leftText === '' || rightText === '') compared = leftText === rightText ? 0 : leftText === '' ? 1 : -1;
-      else compared = CELL_ORDER.compare(leftText, rightText) * flip;
-    }
-    return compared || (place.get(left) ?? 0) - (place.get(right) ?? 0);
-  });
+    else if (left.text === '' || right.text === '') compared = left.text === right.text ? 0 : left.text === '' ? 1 : -1;
+    else compared = CELL_ORDER.compare(left.text, right.text) * flip;
+    return compared || left.at - right.at;
+  }).map(({ row }) => row);
 }
 
 export interface ColumnFilter {
