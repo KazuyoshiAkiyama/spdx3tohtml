@@ -3,6 +3,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import type { SpdxDocument } from '../model/document.ts';
 import type { PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
@@ -16,7 +17,7 @@ import { parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openOutput, OutputError, readDocument, streamPage, StreamError, writeDocument, type ChunkSource, type InputFacts, type Output } from './stream.ts';
+import { openOutput, OutputError, put, readDocument, streamPage, StreamError, writeDocument, type ChunkSource, type InputFacts, type Output } from './stream.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -283,7 +284,9 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   };
   // A reader that closes standard output early ends the process during the copy (main.ts), so the report comes before it.
   const written = await writeAtomically(io, destination, async ({ sink }) => {
-    await writeDocument(result.document, sink);
+    await writeDocument(result.document, (text) => put(sink, text));
+    sink.end();
+    await finished(sink);
     if (destination === null) report();
   });
   if (typeof written === 'number') return written;

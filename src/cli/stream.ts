@@ -308,9 +308,6 @@ export async function readDocument(source: ChunkSource): Promise<{ document: Spd
   return { document: withGraph({ root }, graph), facts };
 }
 
-const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
-  new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
-
 export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const collector = input.list === null ? null : textCollector(input.list);
@@ -338,13 +335,9 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   return { facts, unmatched: unmatched.products() };
 }
 
-export async function writeDocument(document: SpdxDocument, sink: NodeJS.WritableStream): Promise<void> {
-  await writing('An element of @graph or the root without @graph', (async () => {
-    for (const piece of indentedPieces(document)) await put(sink, piece);
-  })());
-  sink.end();
-  await finished(sink);
-}
+export const writeDocument = (document: SpdxDocument, put: (text: string) => Promise<void>): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
+  for (const piece of indentedPieces(document)) await put(piece);
+})());
 
 const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
   throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
@@ -358,6 +351,9 @@ export interface Output {
 }
 
 export class OutputError extends Error {}
+
+export const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
+  new Promise((resolve, reject) => { sink.write(text, (error) => (error ? reject(error) : resolve())); });
 
 // realpath refuses a symbolic link whose file does not exist yet, so the links are followed one by one to the path to create.
 async function linkTarget(path: string): Promise<string> {
