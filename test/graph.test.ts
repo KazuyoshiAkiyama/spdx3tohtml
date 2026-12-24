@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { indexesInRect, isClick, nearestNode } from '../src/app/hit.ts';
-import { DAGRE_BUDGET, flowDirection, hierarchyCost, layoutEngine, layoutPositions } from '../src/app/layout.ts';
+import { DAGRE_BUDGET, flowDirection, layoutEngine, layoutPositions } from '../src/app/layout.ts';
 import { DASH, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
 import { fixture } from './fixture.ts';
 
@@ -107,7 +107,6 @@ describe('graph layout', () => {
     };
     const within = star(DAGRE_BUDGET - 1);
     const { nodes, edges } = star(DAGRE_BUDGET);
-    assert.equal(hierarchyCost(within), DAGRE_BUDGET);
     assert.equal(layoutEngine('dagre', within), 'dagre');
     assert.equal(layoutEngine('dagre', { nodes, edges }), 'columns');
     assert.equal(layoutEngine('concentric', { nodes, edges }), 'columns');
@@ -121,17 +120,17 @@ describe('graph layout', () => {
   });
 
   it('counts the ranks that an edge crosses, without the edges that close a cycle, loop, or leave the graph', () => {
-    const chain = (length: number): GraphElements => {
-      const nodes = Array.from({ length }, (_, index) => node(`c${index}`, index));
-      const edges = nodes.slice(1).map((_, index) => edge(`e${index}`, `c${index}`, `c${index + 1}`));
-      return { nodes, edges };
-    };
-    const short = chain(4);
-    assert.equal(hierarchyCost(short), 4);
-    short.edges.push(edge('skip', 'c0', 'c3'));
-    assert.equal(hierarchyCost(short), 6);
-    short.edges.push(edge('back', 'c3', 'c0'), edge('self', 'c1', 'c1'), edge('lost', 'c1', 'missing'));
-    assert.equal(hierarchyCost(short), 8);
+    const last = DAGRE_BUDGET / 2 - 1;
+    const nodes = Array.from({ length: last + 1 }, (_, index) => node(`c${index}`, index));
+    const chain = nodes.slice(1).map((_, index) => edge(`e${index}`, `c${index}`, `c${index + 1}`));
+    const long = edge('long', 'c0', `c${last}`);
+    const engine = (...more: GraphElements['edges']): string => layoutEngine('dagre', { nodes, edges: [...chain, long, ...more] });
+    const one = edge('one', 'c0', 'c2');
+    const uncounted = [edge('self', 'c1', 'c1'), edge('lost', 'c1', 'missing')];
+    assert.equal(engine(edge('skip', 'c0', 'c3')), 'dagre');
+    assert.equal(engine(edge('skip', 'c0', 'c3'), one), 'columns');
+    assert.equal(engine(edge('back', 'c3', 'c0'), ...uncounted), 'dagre');
+    assert.equal(engine(edge('back', 'c3', 'c0'), ...uncounted, one), 'columns');
   });
 });
 

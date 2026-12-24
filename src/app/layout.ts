@@ -26,7 +26,7 @@ export function flowDirection(width: number, height: number): FlowDirection {
 
 // What the hierarchy layout has to place: every node, plus one dummy node
 // for each rank that an edge crosses between its ends.
-export function hierarchyCost(elements: GraphElements): number {
+function hierarchyCost(elements: GraphElements): number {
   const ranks = longestPathRanks(elements);
   let cost = elements.nodes.length;
   for (const edge of elements.edges) {
