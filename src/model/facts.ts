@@ -4,7 +4,6 @@ import { TAB_IDS, type TabId } from './tabs.ts';
 const EMPTY_SLOT = -1;
 
 export interface Facts {
-  count: number;
   partOf: Uint32Array;
   type: Uint16Array;
   typeNames: readonly string[];
@@ -84,7 +83,7 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
       const tabRows = tabRowsOf(tab);
       let rows = 0;
       const relationshipRowEnds = Float64Array.from(tabRows.relationships, (position) => (rows += relationshipRows[position] ?? 0));
-      return { count, partOf, type, typeNames: types.names, tabRows, relationshipRowEnds, idHashPairs, idTable };
+      return { partOf, type, typeNames: types.names, tabRows, relationshipRowEnds, idHashPairs, idTable };
     },
   };
 }
