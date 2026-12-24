@@ -283,6 +283,7 @@ describe('the dialog of a delete that other objects name', () => {
     const alpha = [...page.root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     assert.ok(alpha);
     page.click(alpha);
+    page.click('button[data-role="page-graph"]');
     page.click('button[data-role="bulk"]');
     page.find<HTMLOptionElement>('select[data-role="bulk-target"] option[title="urn:b"]').selected = true;
     page.find<HTMLOptionElement>('select[data-role="bulk-direction"] option[value="in"]').selected = true;
