@@ -1,7 +1,7 @@
-import { classAssignment, isKindOf, isShownOnlyClass, type ProfileId } from './classify.ts';
+import { chain, classAssignment, isKindOf, isShownOnlyClass, type ProfileId } from './classify.ts';
 import { modelMinCount } from './conformance.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
-import { CLASS_PARENTS, CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
+import { CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
 
 export const MAJOR_PROFILES = [
   'core',
@@ -34,7 +34,6 @@ const INDIVIDUALS: readonly (readonly [string, readonly string[]])[] = [
   ['simplelicensing_AnyLicenseInfo', ['expandedlicensing_NoAssertionLicense', 'expandedlicensing_NoneLicense']],
 ];
 
-const parents = new Map<string, readonly string[]>(CLASS_PARENTS);
 const ownProperties = new Map<string, readonly PropertyFact[]>(CLASS_PROPERTIES);
 const majorProfiles = new Set<string>(MAJOR_PROFILES);
 
@@ -42,20 +41,8 @@ function isMajor(profile: ProfileId): profile is MajorProfile {
   return majorProfiles.has(profile);
 }
 
-function lineage(name: string): string[] {
-  const ordered: string[] = [];
-  const queue = [name];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (current === undefined || ordered.includes(current)) continue;
-    ordered.push(current);
-    queue.push(...(parents.get(current) ?? []));
-  }
-  return ordered;
-}
-
 export const IN_SCOPE_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name) => {
-  if (INDIVIDUAL_ONLY_CLASSES.includes(name) || !lineage(name).includes('Element')) return false;
+  if (INDIVIDUAL_ONLY_CLASSES.includes(name) || !chain(name).includes('Element')) return false;
   const profile = classAssignment(name)?.profile;
   return profile !== undefined && isMajor(profile);
 });
@@ -90,7 +77,7 @@ export function classFields(type: string): readonly ClassField[] {
   if (known) return known;
   const fields: ClassField[] = [];
   const seen = new Set<string>();
-  for (const owner of lineage(type)) {
+  for (const owner of chain(type)) {
     for (const fact of ownProperties.get(owner) ?? []) {
       if (seen.has(fact.key)) continue;
       seen.add(fact.key);

@@ -223,6 +223,6 @@ function ancestry(name: string): string[] {
 
 const chains = new Map<string, readonly string[]>([...classes.keys()].map((name) => [name, ancestry(name)]));
 
-function chain(name: string): readonly string[] {
+export function chain(name: string): readonly string[] {
   return chains.get(name) ?? [name];
 }

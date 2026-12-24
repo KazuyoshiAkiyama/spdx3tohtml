@@ -1,4 +1,4 @@
-import { isKindOf, primaryType } from './classify.ts';
+import { chain, isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, type SpdxDocument } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { MODEL_CARDINALITY_UPDATES } from './model-cardinality.generated.ts';
@@ -28,24 +28,12 @@ const parents = new Map<string, readonly string[]>(CLASS_PARENTS);
 const updates = new Map(MODEL_CARDINALITY_UPDATES);
 const boundCache = new Map<string, readonly ModelBound[]>();
 
-function lineage(name: string): string[] {
-  const ordered: string[] = [];
-  const queue = [name];
-  while (queue.length > 0) {
-    const current = queue.shift();
-    if (current === undefined || ordered.includes(current)) continue;
-    ordered.push(current);
-    queue.push(...(parents.get(current) ?? []));
-  }
-  return ordered;
-}
-
 function modelBounds(cls: string): readonly ModelBound[] {
   const known = boundCache.get(cls);
   if (known) return known;
   const merged = new Map<string, ModelBound>();
   if (parents.has(cls)) {
-    for (const owner of lineage(cls)) {
+    for (const owner of chain(cls)) {
       for (const update of updates.get(owner) ?? []) {
         const held = merged.get(update.key) ?? { key: update.key, minCount: 0 };
         const maxCount = least(held.maxCount, update.maxCount);
@@ -79,7 +67,7 @@ function requiredBySchema(cls: string): ReadonlySet<string> {
   const known = schemaRequired.get(cls);
   if (known) return known;
   const keys = new Set<string>();
-  for (const owner of lineage(cls)) {
+  for (const owner of chain(cls)) {
     for (const fact of properties.get(owner) ?? []) {
       if (fact.required) keys.add(fact.key);
     }
@@ -89,7 +77,7 @@ function requiredBySchema(cls: string): ReadonlySet<string> {
 }
 
 export function requiredCount(cls: string, key: string): number {
-  const facts = lineage(cls).flatMap((owner) => properties.get(owner) ?? []).filter((fact) => fact.key === key && fact.required);
+  const facts = chain(cls).flatMap((owner) => properties.get(owner) ?? []).filter((fact) => fact.key === key && fact.required);
   return Math.max(modelMinCount(cls, key), ...facts.map((fact) => fact.minItems ?? 1));
 }
 
