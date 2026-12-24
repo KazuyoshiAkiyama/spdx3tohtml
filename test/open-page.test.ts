@@ -17,7 +17,7 @@ import { TAB_IDS } from '../src/model/tabs.ts';
 import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { finder, freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const RICH = parseDocument(fixture('rich-sample.spdx.json'));
@@ -297,6 +297,57 @@ describe('a page that opens its parts in workers', () => {
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-role="tabs"] [role="tab"]')];
     assert.deepEqual(tabs.map((tab) => tab.getAttribute('tabindex')), TAB_IDS.map((id) => (id === 'document' ? '0' : '-1')));
+  });
+
+  it('says that a view is not available yet when the user picks a row, sorts, filters, searches, or opens a cell', async () => {
+    const root = freshRoot();
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    const find = finder(root);
+    const acts: Record<string, () => void> = {
+      'a click on a row': () => fire(find('tbody tr'), 'click'),
+      'a click on a heading': () => fire(find('thead button[data-column="name"]'), 'click'),
+      'a filter': () => {
+        fire(find('[data-role="column-filter"][data-filter-column="name"]'), 'click');
+        find<HTMLInputElement>('[data-role="filter-contains"]').value = 'a';
+        fire(find('[data-role="filter-popup"]'), 'submit');
+      },
+      'a search': () => {
+        find<HTMLInputElement>('[data-role="table-search"]').value = 'a';
+        fire(find('[data-role="table-search"]'), 'input');
+      },
+      'a double click on a cell': () => fire(find('tbody td[data-column="id"]'), 'dblclick'),
+    };
+    for (const [name, act] of Object.entries(acts)) {
+      await tableIn(root, 'document', []);
+      await tableIn(root, 'packages', []);
+      assert.doesNotMatch(find('.large-notice').textContent ?? '', /This view/, name);
+      act();
+      assert.match(find('.large-notice').textContent ?? '', /^This view is not available yet for a document of this size\.$/, name);
+    }
+  });
+
+  it('copies a cell from the row menu, which offers no paste, no new row and no delete', async () => {
+    const root = freshRoot();
+    const owner = root.ownerDocument;
+    await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
+    await tableIn(root, 'files', []);
+    const cell = finder(root)('tbody td[data-column="name"]');
+    fire(cell, 'contextmenu');
+    assert.deepEqual([...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-details', 'menu-copy-cell']);
+    // The DOM of the tests has no clipboard and no selection: the page copies from a hidden field, as on iOS.
+    const field = Object.getPrototypeOf(owner.createElement('textarea'));
+    const copied: string[] = [];
+    Object.assign(field, { select() {}, setSelectionRange() {} });
+    Object.assign(owner, { execCommand: () => copied.push(owner.querySelector<HTMLTextAreaElement>('textarea[aria-hidden="true"]')?.value ?? '') > 0 });
+    try {
+      finder(root)('[data-role="menu-copy-cell"]').click();
+      await settled();
+    } finally {
+      for (const name of ['select', 'setSelectionRange']) Reflect.deleteProperty(field, name);
+      Reflect.deleteProperty(owner, 'execCommand');
+    }
+    assert.notEqual(cell.textContent, '');
+    assert.deepEqual(copied, [cell.textContent]);
   });
 
   it('shows the Document panel whose references lie in more parts than a view reads in its rounds', async () => {
