@@ -313,7 +313,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
   const write = (text: string): Promise<void> => put(sink, text);
-  await put(sink, pageHead(page));
+  await write(pageHead(page));
   const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
   const { root, facts, problem } = await readInput(input.source, async (element) => {
     collector?.add(element);
