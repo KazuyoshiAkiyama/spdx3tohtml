@@ -180,7 +180,6 @@ export function mount(options: MountOptions): Mounted {
   const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null, countsText: '', popupKey: null, graphLoad: 'idle', graphReady: [] };
   const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, jump: null };
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
-  let typeFilter: HTMLSelectElement | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
@@ -189,6 +188,8 @@ export function mount(options: MountOptions): Mounted {
   let inspectorKey: PaneKey | null = null;
   const schedule = options.schedule ?? null;
   const doc = options.root.ownerDocument;
+  const typeFilter = el(doc, 'select');
+  typeFilter.dataset['role'] = 'type-filter';
   const isColumn = columnCheck(tableLayout);
   const nav = navSync(navHostOf(options.nav, doc.defaultView), currentNav, applyNav);
   const lang = (): Lang => state.lang;
@@ -837,7 +838,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function applyLabels(): void {
-    typeFilter?.setAttribute('aria-label', text(state.lang, 'typeFilter'));
+    typeFilter.setAttribute('aria-label', text(state.lang, 'typeFilter'));
     for (const built of dialogs) built.apply();
   }
 
@@ -1061,7 +1062,7 @@ export function mount(options: MountOptions): Mounted {
 
   function draw(): void {
     const current = state.lang;
-    if (!typeFilter || !shell) return;
+    if (!shell) return;
     edits.closeChooser();
     if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
     const center = detailOf();
@@ -1109,12 +1110,9 @@ export function mount(options: MountOptions): Mounted {
 
   function wire(api: ShellHandle): void {
     shell = api;
-    typeFilter = el(doc, 'select');
-    typeFilter.dataset['role'] = 'type-filter';
     api.typeHost.append(typeFilter);
     noteLeaving(api.inspector);
     typeFilter.addEventListener('change', user(() => {
-      if (!typeFilter) return;
       record();
       state.type = typeFilter.value;
       render();
