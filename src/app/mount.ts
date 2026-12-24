@@ -37,7 +37,7 @@ import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
 import type { GridMount } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
-import { navHostOf, navSync, type NavHost } from './nav-history.ts';
+import { decodeNav, navHostOf, navSync, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
 import { NO_FILTERS, pageCommands, type PageState, type Session, type UndoHistory } from './page-commands.ts';
 import { columnCheck, createTablePage, type TablePageModel } from './table-page.ts';
@@ -133,7 +133,6 @@ export function mount(options: MountOptions): Mounted {
     base,
     propertyKeysOf,
     vex,
-    isColumn: columnCheck(tableLayout),
     depth: { fade: () => depth.fade(), forget: () => depth.forget() },
     send,
     setCard,
@@ -142,7 +141,6 @@ export function mount(options: MountOptions): Mounted {
     onGraph,
     focusField,
     showQuery,
-    leaveInput,
     applyTyped,
   });
   const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
@@ -151,7 +149,13 @@ export function mount(options: MountOptions): Mounted {
   const doc = options.root.ownerDocument;
   const typeFilter = el(doc, 'select');
   typeFilter.dataset['role'] = 'type-filter';
-  const nav = navSync(navHostOf(options.nav, doc.defaultView), currentNav, applyNav);
+  const isColumn = columnCheck(tableLayout);
+  const nav = navSync(navHostOf(options.nav, doc.defaultView), currentNav, (hash) => {
+    const want = decodeNav(hash, isColumn);
+    applyTyped();
+    leaveInput();
+    applyNav(want);
+  });
   const lang = (): Lang => state.lang;
   const clip = buildClipStatus(doc);
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);

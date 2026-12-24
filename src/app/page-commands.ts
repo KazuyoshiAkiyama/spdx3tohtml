@@ -20,7 +20,7 @@ import { cardWanted, type Card, type PageName, type Screen, type ScreenEvent } f
 import type { LayoutName } from './shell.ts';
 import type { IssuePlace } from './validation-view.ts';
 import type { Report } from './report.ts';
-import { decodeNav, type Nav } from './nav-history.ts';
+import type { Nav } from './nav-history.ts';
 import type { TablePage } from './table-page.ts';
 
 const HISTORY_LIMIT = 100;
@@ -91,7 +91,6 @@ interface CommandPort {
   base: DiffBase | null;
   propertyKeysOf: PropertyKeys;
   vex: readonly VexStatement[];
-  isColumn(tab: GridTab, id: string): id is ColumnId;
   depth: { fade(): number | null; forget(): void };
   send(event: ScreenEvent): void;
   setCard(card: Card): void;
@@ -100,11 +99,10 @@ interface CommandPort {
   onGraph(task: () => void): void;
   focusField(key: string): void;
   showQuery(): void;
-  leaveInput(): void;
   applyTyped(): void;
 }
 
-export function pageCommands({ state, session, history, base, propertyKeysOf, vex, isColumn, depth, send, setCard, render, paint, onGraph, focusField, showQuery, leaveInput, applyTyped }: CommandPort) {
+export function pageCommands({ state, session, history, base, propertyKeysOf, vex, depth, send, setCard, render, paint, onGraph, focusField, showQuery, applyTyped }: CommandPort) {
   function cardOfSelection(): Card {
     if (state.externalId !== null) return 'outside';
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
@@ -209,11 +207,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     };
   }
 
-  function applyNav(hash: string): void {
-    const want = decodeNav(hash, isColumn);
+  function applyNav(want: Nav): void {
     const find = (id: string | null): number => (id === null ? -1 : graphOf(state.doc).findIndex((obj) => elementId(obj) === id));
-    applyTyped();
-    leaveInput();
     history.restoring = true;
     try {
       send({ type: 'offerClosed' });
