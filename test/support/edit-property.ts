@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { TODO_IRI } from '../../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../../src/model/classify.ts';
-import { elementId, graphOf, parseDocument, refIds, withGraph, type SpdxDocument } from '../../src/model/document.ts';
+import { elementId, graphOf, parseDocument, refIds, rootJson, withGraph, type SpdxDocument } from '../../src/model/document.ts';
 import type { Json, JsonObject } from '../../src/model/json.ts';
 import { REFERENCE_KEYS } from '../../src/model/schema-facts.generated.ts';
 import { stampEdited } from '../../src/model/stamp.ts';
@@ -168,10 +168,10 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
   const found: string[] = [];
   let doc = base;
   for (let step = 0; step < STEPS && found.length === 0; step += 1) {
-    const held = JSON.stringify(doc.root);
+    const held = rootJson(doc, graphOf(doc));
     const edit = nextEdit(doc, random);
     if (!edit) break;
-    if (JSON.stringify(doc.root) !== held) found.push('the edit wrote into the document it was given');
+    if (rootJson(doc, graphOf(doc)) !== held) found.push('the edit wrote into the document it was given');
     const { document, touched, set } = edit.applied;
     names.push(edit.name);
     log.push(`${step + 1}. ${edit.name} ${touched.join(' ')}${set ? ` ${set.key} = ${JSON.stringify(set.value)}` : ''}`);
