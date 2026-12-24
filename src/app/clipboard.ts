@@ -152,6 +152,17 @@ export function buildClipStatus(owner: Document): ClipStatus {
   };
 }
 
+export function copyCommands(owner: Document, clip: ClipStatus, board: () => ClipboardApi | undefined, lang: () => Lang): Pick<ClipCommands, 'copy' | 'copyClip'> {
+  const report = (done: string) => (ok: boolean): boolean => {
+    clip.notify(ok ? done : text(lang(), 'copyFailed'));
+    return ok;
+  };
+  return {
+    copy: (value, done) => copyText(owner, value, board()).then(report(done)),
+    copyClip: (block, done) => copyClip(owner, block, board()).then(report(done)),
+  };
+}
+
 interface ClipPort {
   owner: Document;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[] };
@@ -176,6 +187,7 @@ interface ClipCommands {
 
 export function clipCommands({ owner, state, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
   const dialog = buildPasteDialog(owner, () => state.lang, board);
+  const copies = copyCommands(owner, clip, board, () => state.lang);
 
   function copiedSelection(): Copied {
     return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
@@ -186,19 +198,10 @@ export function clipCommands({ owner, state, clip, board, allowEdit, edited, ado
       + (copied.skipped > 0 ? text(state.lang, 'clipLeftOut', { count: copied.skipped }) : '');
   }
 
-  function reportCopy(ok: boolean, done: string): boolean {
-    clip.notify(ok ? done : text(state.lang, 'copyFailed'));
-    return ok;
-  }
-
-  function copy(value: string, done: string): Promise<boolean> {
-    return copyText(owner, value, board()).then((ok) => reportCopy(ok, done));
-  }
-
   async function copySelection(): Promise<void> {
     const copied = copiedSelection();
     if (copied.text === '') clip.notify(text(state.lang, 'clipNothing'));
-    else await copy(copied.text, copiedText(copied));
+    else await copies.copy(copied.text, copiedText(copied));
   }
 
   async function pasteSelection(): Promise<void> {
@@ -230,8 +233,7 @@ export function clipCommands({ owner, state, clip, board, allowEdit, edited, ado
 
   return {
     dialog,
-    copy,
-    copyClip: (block, done) => copyClip(owner, block, board()).then((ok) => reportCopy(ok, done)),
+    ...copies,
     copySelection,
     copyTo(data) {
       const copied = copiedSelection();

@@ -5,7 +5,7 @@ import { needsWholeDocument, otherOrder } from '../model/tab-rules.ts';
 import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
-import { copyClip, copyText } from './clipboard.ts';
+import { buildClipStatus, copyCommands } from './clipboard.ts';
 import { text } from './i18n.ts';
 import type { GridMount } from './table.ts';
 import { columnTitle, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
@@ -129,7 +129,8 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   host.className = 'table-host';
   const view = owner.createElement('div');
   view.className = 'large-view';
-  view.append(notice, host);
+  const clip = buildClipStatus(owner);
+  view.append(notice, host, clip.element);
   root.replaceChildren(view);
 
   let current: TabId = 'document';
@@ -164,8 +165,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     clearScope() {},
     canEdit: () => false,
     edit: () => false,
-    copy: (value) => copyText(owner, value, owner.defaultView?.navigator.clipboard),
-    copyClip: (clip) => copyClip(owner, clip, owner.defaultView?.navigator.clipboard),
+    ...copyCommands(owner, clip, () => owner.defaultView?.navigator.clipboard, () => lang),
     notify(message) {
       notice.textContent = message;
     },
