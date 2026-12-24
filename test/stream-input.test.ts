@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
 import { readDocument } from '../src/convert/input.ts';
+import { parseJsonText } from '../src/model/json.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
@@ -107,6 +108,9 @@ describe('the count of numbers that a double does not carry, wherever a read chu
   for (const [members, count] of table) {
     it(`counts ${count} in {${members}}`, async () => {
       const text = `{"@graph":[{${members}}],"x":0}`;
+      let parsed = 0;
+      parseJsonText(text, { onInexactNumber: () => { parsed += 1; } });
+      assert.equal(parsed, count, 'parseJsonText');
       for (let cut = 0; cut <= text.length; cut += 1) {
         const { facts } = await readDocument([text.slice(0, cut), text.slice(cut)]);
         assert.equal(facts.inexactNumbers, count, `cut at ${cut}`);
