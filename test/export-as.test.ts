@@ -765,7 +765,7 @@ describe('exporting from a page in a frame', () => {
         await settle();
         assert.equal(seen.names.at(-1), name);
         assert.equal(find('[data-role="not-exported"]').hidden, false, role);
-        assert.equal(notice(find), `The browser was asked to download ${name}, but this page is embedded in another page, which can block downloads without a message. Check that the file arrived. This page cannot tell whether it did, so the Not exported mark stays. ${STAMPED}`);
+        assert.equal(notice(find), `The browser was asked to download ${name}, but this page is embedded in another page, which can block downloads without a message. Check that the file arrived. This page cannot tell whether it did, so the Not exported mark stays until you click I have the file. ${STAMPED}`);
         assert.equal(dialog.hasAttribute('open'), false, role);
         assert.equal(unload().defaultPrevented, true, role);
       }
@@ -782,7 +782,9 @@ describe('exporting from a page in a frame', () => {
       edit('2.0');
       click('header button[data-role="export-json"]');
       await settle();
-      assert.equal(notice(find), 'ブラウザに sbom.json のダウンロードを依頼しました。このページは別のページに埋め込まれており、埋め込み元のページはダウンロードを知らせずに止めることがあります。ファイルが届いたか確認してください。このページからは届いたかどうか分からないため、未エクスポートの表示は残ります。 ファイルは編集済みのドキュメントです。CreationInfo は spdx3tohtml による現在時刻のものに差し替えています。 ドキュメントの識別子を urn:doc.edited にしました。 ハッシュと検証コードは読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
+      assert.equal(notice(find), 'ブラウザに sbom.json のダウンロードを依頼しました。このページは別のページに埋め込まれており、埋め込み元のページはダウンロードを知らせずに止めることがあります。ファイルが届いたか確認してください。このページからは届いたかどうか分からないため、「ファイルを受け取りました」を押すまで未エクスポートの表示は残ります。 ファイルは編集済みのドキュメントです。CreationInfo は spdx3tohtml による現在時刻のものに差し替えています。 ドキュメントの識別子を urn:doc.edited にしました。 ハッシュと検証コードは読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
+      click('button[data-role="export-notice-received"]');
+      assert.equal(notice(find), 'ファイルは編集済みのドキュメントです。CreationInfo は spdx3tohtml による現在時刻のものに差し替えています。 ドキュメントの識別子を urn:doc.edited にしました。 ハッシュと検証コードは読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
     } finally {
       seen.restore();
     }
@@ -842,7 +844,7 @@ describe('exporting from a page in a frame', () => {
       click('button[data-role="undo"]');
       click('header button[data-role="export-json"]');
       await settle();
-      assert.match(notice(find) ?? '', /^The browser was asked to download sbom\.json, .*the Not exported mark stays\.$/);
+      assert.match(notice(find) ?? '', /^The browser was asked to download sbom\.json, .*the Not exported mark stays until you click I have the file\.$/);
       click('button[data-role="export-notice-received"]');
       assert.equal(find('[data-role="export-notice"]').hidden, true);
       assert.equal(find('button[data-role="export-notice-received"]').hidden, true);

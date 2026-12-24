@@ -220,7 +220,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     notExported: () => state.doc !== exportedDocument,
     notice() {
       if (state.doc !== noticeDocument) return { text: '', unconfirmed: false };
-      const parts = unconfirmed === null ? [] : [text(state.lang, 'exportUnconfirmed', { name: unconfirmed })];
+      const parts = unconfirmed === null ? [] : [text(state.lang, 'exportUnconfirmed', { name: unconfirmed, button: text(state.lang, 'exportReceived') })];
       if (stamped) {
         if (stamped.newInfo === 'none') parts.push(text(state.lang, 'exportedUnstamped'));
         else {
