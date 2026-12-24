@@ -3003,6 +3003,57 @@ async function tinyRows(page, name, shotPrefix) {
   if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-tiny-rows-failed.png` });
 }
 
+async function largeView(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] largeView: ${message}`);
+  const errors = problems.length;
+  const source = `${shotPrefix}-large.json`;
+  const html = `${shotPrefix}-large.html`;
+  execFileSync(process.execPath, [fileURLToPath(new URL('./gen-large-fixture.mjs', import.meta.url)), source], { stdio: 'inherit' });
+  execFileSync(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
+  // The page reads the limit when it opens.
+  await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
+  await page.goto(pathToFileURL(html).href);
+  await settle(page);
+  if ((await page.locator('.large-view').count()) !== 1) return fail('a document past the heap limit did not open the view of a large document');
+  const notice = () => page.textContent('.large-notice');
+  const firstRow = () => page.evaluate(() => document.querySelector('.tabulator-row')?.dataset.key ?? null);
+  const rowsOfPage = (number, not) => page.waitForFunction(([wanted, old]) => {
+    const key = document.querySelector('.tabulator-row')?.dataset.key;
+    return document.querySelector('[data-role="page-number"]')?.value === wanted && key !== undefined && key !== old;
+  }, [number, not], { timeout: 10_000 }).then(() => true, () => false);
+  await page.click('[data-role="tab"][data-tab="files"]');
+  if (!(await rowsOfPage('1', null))) return fail('the Files tab shows no row of page 1');
+  const standing = await notice();
+  if (!standing.includes('are not available yet for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
+  const first = await firstRow();
+  await page.click('[data-role="page-next"]');
+  if (!(await rowsOfPage('2', first))) fail('the next page button did not show other rows as page 2');
+
+  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell:not(.tabulator-range-row-header)').nth(1);
+  const wanted = await cell.textContent();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  try {
+    await primeClipboard(page, 'smoke-large');
+    await cell.click({ button: 'right' });
+    await settle(page);
+    await copyByMenu(page, fail, 'menu-copy-cell', 'Cell copied.');
+    const copied = await clipboardParts(page);
+    if (!wanted || copied['text/plain'] !== wanted) fail(`the menu copy of one cell wrote ${JSON.stringify(copied)}, not the text "${wanted}"`);
+  } finally {
+    await page.context().clearPermissions();
+  }
+
+  const rows = await page.locator('.tabulator-row').count();
+  await page.fill('[data-role="table-search"]', 'zzzz');
+  await page.keyboard.press('Enter');
+  const refused = await page.waitForFunction(() => document.querySelector('.large-notice').textContent === 'This view is not available yet for a document of this size.', null, { timeout: 5000 }).then(() => true, () => false);
+  await settle(page);
+  if (!refused) fail(`a search says "${await notice()}" and not that it is not available yet`);
+  if ((await page.locator('.tabulator-row').count()) !== rows) fail('a search that is not available changed the rows');
+  console.log(name, 'largeView:', JSON.stringify({ standing, first, second: await firstRow(), wanted }));
+  if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-large-failed.png` });
+}
+
 const problems = [];
 const browser = await chromium.launch();
 for (const view of [
@@ -3086,6 +3137,8 @@ for (const view of [
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tableRows(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tinyRows(page, view.name, shotPrefix);
+  // Last on the page: every load after it is past the heap limit.
+  if (view.name === 'desktop' && mode === '') await largeView(page, view.name, shotPrefix);
   await page.close();
 }
 await browser.close();
