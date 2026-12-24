@@ -34,18 +34,18 @@ import type { ConnectHooks, GraphAttach, GraphBinding, GraphSelectOrigin, GraphV
 import App from './App.vue';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
-import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
+import { buildLicenseDialog } from './license-dialog.ts';
 import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, reportText, scopeName, type EmptyReason, type Report } from './graph-chrome.ts';
 import { renderInspector } from './inspector.ts';
 import { parseNotices } from '../notice/notices.ts';
-import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
-import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
+import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
+import { browserHost, buildSavedDialog, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
-import { buildClipStatus, buildPasteDialog, copyClip, copyText, type ClipboardApi, type PasteDialog } from './clipboard.ts';
+import { buildClipStatus, buildPasteDialog, copyClip, copyText, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { columnCheck, createTablePage, type TablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
@@ -201,9 +201,6 @@ export function mount(options: MountOptions): Mounted {
   let typeFilter: HTMLSelectElement | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
-  let elementDialog: ReturnType<typeof buildElementDialog> | null = null;
-  let relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null = null;
-  let bulkDialog: ReturnType<typeof buildBulkDialog> | null = null;
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
@@ -214,11 +211,6 @@ export function mount(options: MountOptions): Mounted {
   let graphReady: (() => void)[] = [];
   const schedule = options.schedule ?? null;
   const host: SaveHost = { ...browserHost(window), ...options.host };
-  let savedDialog: SavedDialog | null = null;
-  let licenseDialog: LicenseDialog | null = null;
-  let cascadeDialog: CascadeDialog | null = null;
-  let rootDialog: RootDialog | null = null;
-  let pasteDialog: PasteDialog | null = null;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const isColumn = columnCheck(tableLayout);
@@ -1678,24 +1670,6 @@ export function mount(options: MountOptions): Mounted {
         removeAt(index);
       }),
     });
-    const viewOnly = screen.mode.kind === 'viewOnly';
-    if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
-    if (!viewOnly) relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
-      addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
-      showNewRow();
-    });
-    if (!viewOnly) bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
-      edited(result.document);
-      state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
-      render();
-    });
-    savedDialog = buildSavedDialog(doc, lang);
-    licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
-    if (!viewOnly) {
-      cascadeDialog = buildCascadeDialog(doc, lang);
-      rootDialog = buildRootDialog(doc, lang);
-      pasteDialog = buildPasteDialog(doc, lang, board);
-    }
     api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, savedDialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built ? [built.dialog] : [])));
     const busy = (): boolean => openDialogs().length > 0;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -1924,6 +1898,23 @@ export function mount(options: MountOptions): Mounted {
       render();
     },
   };
+
+  const viewOnly = screen.mode.kind === 'viewOnly';
+  const elementDialog = viewOnly ? null : buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
+  const relationshipDialog = viewOnly ? null : buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
+    addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
+    showNewRow();
+  });
+  const bulkDialog = viewOnly ? null : buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
+    edited(result.document);
+    state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
+    render();
+  });
+  const savedDialog = buildSavedDialog(doc, lang);
+  const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
+  const cascadeDialog = viewOnly ? null : buildCascadeDialog(doc, lang);
+  const rootDialog = viewOnly ? null : buildRootDialog(doc, lang);
+  const pasteDialog = viewOnly ? null : buildPasteDialog(doc, lang, board);
 
   options.root.replaceChildren();
   const app = createApp(App, {
