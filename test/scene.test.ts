@@ -11,8 +11,7 @@ import { scopeElements } from '../src/model/scope.ts';
 import { beforeCellsBuild } from '../src/model/table-cells.ts';
 import { tableFacts, tabRows } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
-
-const CANVASES: readonly CanvasKind[] = ['human', 'graph'];
+import { NESTED } from './support/table-page.ts';
 
 setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;
@@ -26,25 +25,28 @@ function fromScratch(doc: SpdxDocument, scope: number, canvas: CanvasKind) {
 }
 
 describe('scene', () => {
-  it('cuts each scope from the whole document as a build from scratch does, across jumps, an edit and its undo', () => {
-    const doc = parseDocument(fixture('rich-sample.spdx.json'));
-    const packages = tableFacts(doc).tabOf.flatMap((tab, at) => (tab === 'packages' ? [at] : []));
-    const [a, b] = packages;
-    assert.ok(a !== undefined && b !== undefined);
-    const scopes: readonly number[] = [a, b, a];
-    const edited = setProperty(doc, a, 'name', 'renamed');
-    for (const current of [doc, edited, doc]) {
-      for (const canvas of CANVASES) {
-        for (const scope of scopes) {
-          const elements = scopedElements(current, scope, canvas);
-          assert.ok(elements.nodes.length > 0);
-          assert.deepEqual(elements, fromScratch(current, scope, canvas));
-          if (canvas === 'human') assert.deepEqual(scopeDepth(current, scope), depthOf(fromScratch(current, scope, 'human')));
+  it('cuts each scope and its depth as a build from scratch does, across jumps, both canvases in turn, an edit and its undo', () => {
+    for (const source of [fixture('rich-sample.spdx.json'), NESTED]) {
+      const doc = parseDocument(source);
+      const packages = tableFacts(doc).tabOf.flatMap((tab, at) => (tab === 'packages' ? [at] : []));
+      const [a, b] = packages;
+      assert.ok(a !== undefined && b !== undefined);
+      const edited = setProperty(doc, a, 'name', 'renamed');
+      const depthAskedBeforeTheHumanCanvasDraws = [b, a, b];
+      const passes: readonly [CanvasKind, readonly number[]][] = [['human', [a, b, a]], ['graph', [a, b, a]], ['human', depthAskedBeforeTheHumanCanvasDraws]];
+      for (const current of [doc, edited, doc]) {
+        for (const [canvas, scopes] of passes) {
+          for (const scope of scopes) {
+            if (canvas === 'human') assert.deepEqual(scopeDepth(current, scope), depthOf(fromScratch(current, scope, 'human')));
+            const elements = scopedElements(current, scope, canvas);
+            assert.ok(elements.nodes.length > 0);
+            assert.deepEqual(elements, fromScratch(current, scope, canvas));
+          }
         }
       }
+      assert.ok(scopedElements(edited, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
+      assert.ok(!scopedElements(doc, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
     }
-    assert.ok(scopedElements(edited, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
-    assert.ok(!scopedElements(doc, a, 'human').nodes.some((node) => node.data.label === 'renamed'));
   });
 
   it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {
