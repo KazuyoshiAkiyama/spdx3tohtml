@@ -22,7 +22,7 @@ export function inputWarnings({ replaced, inexactNumbers }: InputFacts, holder: 
 
 const rangeFault = (): StreamError => new StreamError(`An element of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
 
-export function fromInput<T>(work: () => T): T {
+export function reading<T>(work: () => T): T {
   try {
     return work();
   } catch (error) {
@@ -186,7 +186,7 @@ class Reader {
       }
       parts.push(from === 0 && i === end ? chunk : chunk.slice(from, i));
       this.at = i;
-      if (done || !(await this.refill())) return { text: parts.length === 1 ? parts[0] ?? '' : fromInput(() => parts.join('')), mayBeInexact };
+      if (done || !(await this.refill())) return { text: parts.length === 1 ? parts[0] ?? '' : reading(() => parts.join('')), mayBeInexact };
     }
   }
 }

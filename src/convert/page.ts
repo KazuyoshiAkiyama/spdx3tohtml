@@ -5,10 +5,22 @@ import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../
 import { pageHead, pageTail, spdxWriter, type Lang, type PageInput, type Views } from '../html/page.ts';
 import { themeCss, type ThemeName } from '../html/themes.ts';
 import { gzipBase64PackLevel9 } from '../parts/node.ts';
-import { fromInput, readInput, StreamError, type ChunkSource, type InputFacts } from './input.ts';
+import { reading, readInput, StreamError, type ChunkSource, type InputFacts } from './input.ts';
 import { oneLine } from '../model/one-line.ts';
 
-export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; put: (text: string) => void | Promise<void>; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export type Put = (text: string) => void | Promise<void>;
+
+export interface PageStream {
+  source: ChunkSource;
+  page: Omit<PageInput, 'licenseTexts'>;
+  diff?: { name: string; document: SpdxDocument };
+  list: (() => LicenseTexts) | null;
+  vex: readonly VexStatement[];
+  put: Put;
+  partCharacters?: number;
+}
+
+export async function streamPage(input: PageStream): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, put: write } = input;
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
@@ -16,7 +28,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
   const { root, facts, problem } = await readInput(input.source, async (element) => {
     collector?.add(element);
-    fromInput(() => unmatched.add(element));
+    reading(() => unmatched.add(element));
     await writing('An element of @graph', writer.add(element));
   });
   await writing('The root without @graph', writer.end(root));
@@ -33,7 +45,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   return { facts, unmatched: unmatched.products() };
 }
 
-export const writeDocument = (document: SpdxDocument, put: (text: string) => Promise<void>): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
+export const writeDocument = (document: SpdxDocument, put: Put): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
   for (const piece of indentedPieces(document)) await put(piece);
 })());
 
