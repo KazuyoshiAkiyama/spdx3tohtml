@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { parseDocument } from '../src/model/document.ts';
-import { tabRows } from '../src/model/tables.ts';
+import { cellText, scopeIndex, tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { fixture } from './fixture.ts';
 
@@ -20,7 +20,26 @@ const MANY_ROWS = JSON.stringify({
   ],
 });
 
+const PARTLY_IN_SCOPE = JSON.stringify({
+  '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+  '@graph': [
+    { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'partly in scope' },
+    { type: 'software_Package', spdxId: 'urn:p', name: 'p' },
+    ...['f1', 'f2', 'g1'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })),
+    { type: 'Relationship', spdxId: 'urn:r1', from: 'urn:p', relationshipType: 'contains', to: ['urn:f1', 'urn:f2'] },
+    { type: 'Relationship', spdxId: 'urn:r2', from: 'urn:g1', relationshipType: 'dependsOn', to: ['urn:x', 'urn:f1', 'urn:g1', 'urn:f2'] },
+    { type: 'Relationship', spdxId: 'urn:r3', from: 'urn:g1', relationshipType: 'dependsOn', to: ['urn:g1'] },
+  ],
+});
+
 describe('the cells of the table rows', () => {
+  it('of a relationship with ends outside the scope sit on the rows of their ends', () => {
+    const doc = parseDocument(PARTLY_IN_SCOPE);
+    const rows = [...tabRows(doc, 'relationships', scopeIndex(doc, 'urn:p'))].reverse();
+    const shown = rows.map((row) => `${row.key} ${cellText(row.cells().from)} ${cellText(row.cells().to)}`).reverse();
+    assert.deepEqual(shown, ['5:0:0 p f1', '5:0:1 p f2', '6:0:1 g1 f1', '6:0:3 g1 f2']);
+  });
+
   it('of a tab are let go once the tabs read after it hold more than 1,000,000 rows', async () => {
     const doc = parseDocument(MANY_ROWS);
     const [file] = tabRows(doc, 'files', null);

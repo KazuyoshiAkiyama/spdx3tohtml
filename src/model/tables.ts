@@ -446,7 +446,9 @@ class TableCells {
     this.fill(at).forEach((row, step) => {
       held[first + step] = row.cells;
     });
-    return held[slot] ?? {};
+    const cells = held[slot];
+    if (cells === undefined) throw new Error(`the rows of element ${at} disagree with its cells`);
+    return cells;
   }
 
   private keep(): (Cells | undefined)[] {
@@ -495,15 +497,9 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   const order = tab === 'other' ? otherOrder(Uint32Array.from(held), (at) => primaryType(index.graph[at] ?? {})) : held;
   const table = new TableCells((at) => builtRows(index, tab, at, keys, context));
   for (const at of order) {
-    for (const key of rowKeys(index, tab, at, within)) table.rows.push(new TableRow(key, at, tab !== 'relationships' && at === scope, table, table.rows.length));
+    for (const { key, marked } of placesOf(index, tab, at, context)) table.rows.push(new TableRow(key, at, marked, table, table.rows.length));
   }
   return table.rows;
-}
-
-function rowKeys(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, within: ReadonlySet<number> | null): readonly string[] {
-  const obj = lookup.at(at);
-  if (obj === undefined || (tab === 'files' && within !== null && !within.has(at))) return [];
-  return tab === 'relationships' ? endPairs(lookup, obj, within).map(({ place }) => `${at}:${place}`) : [String(at)];
 }
 
 export function rowsOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], context: RowContext | null): Row[] {
@@ -512,11 +508,12 @@ export function rowsOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilitie
 
 function builtRows(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], context: RowContext | null): BuiltRow[] {
   const obj = lookup.at(at);
-  const within = context?.within ?? null;
-  if (obj === undefined || (tab === 'files' && within !== null && !within.has(at))) return [];
+  const places = placesOf(lookup, tab, at, context);
+  if (obj === undefined || places.length === 0) return [];
   const own = propertyCells(lookup, tab, obj, at, keys);
-  if (tab === 'relationships') return relationshipRows(lookup, obj, at, within, own);
-  return [{ key: String(at), index: at, cells: { ...cellsFor(tab, lookup, context, obj, at), ...own }, marked: at === context?.scope }];
+  if (tab === 'relationships') return relationshipRows(lookup, obj, at, places, own);
+  const cells = { ...cellsFor(tab, lookup, context, obj, at), ...own };
+  return places.map(({ key, marked }) => ({ key, index: at, cells, marked }));
 }
 
 function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lookup: NodeLookup, related: Related | null, obj: JsonObject, at: number): Cells {
@@ -716,30 +713,36 @@ function fileCells(lookup: NodeLookup, related: Related | null, obj: JsonObject,
   };
 }
 
-interface EndPair {
-  from: string | undefined;
-  to: string | undefined;
-  place: string;
+interface RowPlace {
+  key: string;
+  marked: boolean;
+  from?: string;
+  to?: string;
 }
 
-function endPairs(lookup: NodeLookup, obj: JsonObject, within: ReadonlySet<number> | null): EndPair[] {
+// The only place that decides the rows of an element, which the light rows and their cells must agree on: none for a file outside the scope, one per pair of ends of a relationship that touches the scope, one otherwise.
+function placesOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, context: RowContext | null): RowPlace[] {
+  const obj = lookup.at(at);
+  const within = context?.within ?? null;
+  if (obj === undefined || (tab === 'files' && within !== null && !within.has(at))) return [];
+  if (tab !== 'relationships') return [{ key: String(at), marked: at === context?.scope }];
   const ends = endpoints(obj);
   const inScope = (id: string | undefined): boolean => {
     const end = id === undefined ? undefined : lookup.first(id);
     return end !== undefined && within !== null && within.has(end);
   };
-  const pairs: EndPair[] = [];
+  const places: RowPlace[] = [];
   const sources: (string | undefined)[] = ends.from.length > 0 ? ends.from : [undefined];
   const targets: (string | undefined)[] = ends.to.length > 0 ? ends.to : [undefined];
   sources.forEach((from, fromAt) => {
     targets.forEach((to, toAt) => {
-      if (within === null || inScope(from) || inScope(to)) pairs.push({ from, to, place: `${fromAt}:${toAt}` });
+      if (within === null || inScope(from) || inScope(to)) places.push({ key: `${at}:${fromAt}:${toAt}`, marked: false, from, to });
     });
   });
-  return pairs;
+  return places;
 }
 
-function relationshipRows(lookup: NodeLookup, obj: JsonObject, at: number, within: ReadonlySet<number> | null, generic: Cells): BuiltRow[] {
+function relationshipRows(lookup: NodeLookup, obj: JsonObject, at: number, places: readonly RowPlace[], generic: Cells): BuiltRow[] {
   const shared = {
     ...generic,
     relationshipType: property(obj, at, 'relationshipType'),
@@ -748,15 +751,15 @@ function relationshipRows(lookup: NodeLookup, obj: JsonObject, at: number, withi
     comment: property(obj, at, 'comment', firstLine),
     id: identifier(obj, at),
   };
-  return endPairs(lookup, obj, within).map(({ from, to, place }) => ({
-    key: `${at}:${place}`,
+  return places.map(({ key, marked, from, to }) => ({
+    key,
     index: at,
     cells: {
       ...shared,
       from: chips(lookup, from === undefined ? [] : [from], { index: at, key: 'from' }),
       to: chips(lookup, to === undefined ? [] : [to], { index: at, key: 'to' }),
     },
-    marked: false,
+    marked,
   }));
 }
 
