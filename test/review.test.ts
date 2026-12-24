@@ -25,7 +25,6 @@ import {
   edgeColor,
   legendEntries,
   popupCard,
-  references,
 } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { validateDocument } from '../src/model/validate.ts';
@@ -176,11 +175,14 @@ describe('property references', () => {
     { type: 'simplelicensing_LicenseExpression', spdxId: 'MIT', creationInfo: '_:info', simplelicensing_licenseExpression: 'MIT' },
   ]);
 
-  it('counts property references in the delete warning', () => {
-    assert.deepEqual(references(doc, 0), { relationships: 0, properties: 5 });
-    assert.deepEqual(references(doc, 1), { relationships: 0, properties: 2 });
-    assert.deepEqual(references(doc, 3), { relationships: 0, properties: 3 });
-    assert.deepEqual(references(doc, 4), { relationships: 0, properties: 0 });
+  it('indexes each property reference under the id it names, and no relationship', () => {
+    const index = documentIndex(doc);
+    const referrers = (id: string): string[] => (index.referrersById.get(id) ?? []).map((ref) => `${ref.index} ${ref.key}`);
+    assert.deepEqual(referrers('_:info'), ['1 creationInfo', '2 creationInfo', '3 creationInfo', '4 creationInfo', '5 creationInfo']);
+    assert.deepEqual(referrers('urn:agent'), ['0 createdBy', '3 suppliedBy']);
+    assert.deepEqual(referrers('urn:p'), ['2 rootElement', '2 element', '4 subject']);
+    assert.deepEqual(referrers('urn:note'), []);
+    assert.equal(index.relationshipsById.size, 0);
   });
 
   it('draws rootElement and subject in the human view and every reference in the pure view', () => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { elementId, graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { createElement, deleteImpact, removeElement, setProperty } from '../src/model/edit.ts';
+import { elementId, graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
+import { createElement, deleteImpact, setProperty } from '../src/model/edit.ts';
 import { validateDocument } from '../src/model/validate.ts';
 import { fixture } from './fixture.ts';
 import { EDITS } from './random-edits.ts';
@@ -30,7 +30,7 @@ it('edit property control: removing a referenced element is an unresolved refere
   const relationship = graphOf(base).find((obj) => typeof obj['from'] === 'string' && obj['type'] === 'Relationship');
   const index = graphOf(base).findIndex((obj) => elementId(obj) === relationship?.['from']);
   const id = elementId(graphOf(base)[index] ?? {}) ?? '';
-  const after = removeElement(base, index);
+  const after = withGraph(base, graphOf(base).filter((_, at) => at !== index));
   assert.ok(problems({ base, intended: intendedOf(base, { removed: index }), after, touched: new Set([id]), by: 'delete' }).some((line) => line.startsWith('unresolved reference')));
 });
 

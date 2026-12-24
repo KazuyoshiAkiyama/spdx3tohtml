@@ -355,21 +355,6 @@ function drawnElements(index: DocumentIndex, ids: readonly string[], drawn: Read
   return [...found];
 }
 
-export interface ReferenceCount {
-  relationships: number;
-  properties: number;
-}
-
-export function references(doc: SpdxDocument, position: number): ReferenceCount {
-  const index = documentIndex(doc);
-  const obj = index.graph[position];
-  const id = obj ? elementId(obj) : undefined;
-  if (!id) return { relationships: 0, properties: 0 };
-  const relationships = (index.relationshipsById.get(id) ?? []).filter((item) => item !== position).length;
-  const properties = (index.referrersById.get(id) ?? []).filter((item) => item.index !== position).length;
-  return { relationships, properties };
-}
-
 function withCreationInfo(
   index: DocumentIndex,
   indexes: number[],

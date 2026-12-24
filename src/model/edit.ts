@@ -91,12 +91,6 @@ export function removeProperty(doc: SpdxDocument, index: number, key: string): S
   return withGraph(doc, copied);
 }
 
-export function removeElement(doc: SpdxDocument, index: number): SpdxDocument {
-  const graph = graphOf(doc);
-  if (index < 0 || index >= graph.length) return doc;
-  return withGraph(doc, graph.filter((_, item) => item !== index));
-}
-
 export interface DeleteImpact {
   removed: number;
   changed: number;
