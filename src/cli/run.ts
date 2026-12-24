@@ -1,10 +1,9 @@
-import { constants } from 'node:buffer';
 import { createReadStream } from 'node:fs';
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import { DocumentError, serializeWhole, type SpdxDocument } from '../model/document.ts';
+import type { SpdxDocument } from '../model/document.ts';
 import type { PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { TOOL_VERSION } from '../model/version.ts';
@@ -17,7 +16,7 @@ import { parseOpenVex, VexError } from './openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openOutput, OutputError, readDocument, streamPage, StreamError, type ChunkSource, type InputFacts } from './stream.ts';
+import { openOutput, OutputError, readDocument, streamPage, StreamError, writeDocument, type ChunkSource, type InputFacts, type Output } from './stream.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -123,16 +122,8 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     const clash = await outputClash(io, destination, parsed.input, named);
     if (clash !== null) return clash;
   }
-  let output;
-  try {
-    output = await openOutput(destination, io.stdout);
-  } catch (error) {
-    return fail(io, 3, error instanceof OutputError ? error.message : 'Cannot write the output');
-  }
-  let read;
-  let html: Buffer | null = null;
-  try {
-    read = await streamPage({
+  const written = await writeOutput(io, destination, async (output) => {
+    const read = await streamPage({
       source: inputSource(io, parsed.input),
       page: pageInput(parsed, assets, extras),
       ...(diff === undefined ? {} : { diff }),
@@ -140,17 +131,10 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
       vex: extras.vex,
       sink: output.sink,
     });
-    if (parsed.serve) html = await readFile(output.temporary).catch(() => null);
-    const stop = await stopped(io);
-    if (stop !== null) {
-      await output.abort();
-      return stop;
-    }
-    await output.commit();
-  } catch (error) {
-    await output.abort();
-    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output'));
-  }
+    return { read, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
+  });
+  if (typeof written === 'number') return written;
+  const { read, html } = written;
   warnInput(io, read.facts, 'the page', '');
   warnUnmatched(io, read.unmatched);
 
@@ -290,33 +274,36 @@ function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: 
 
 async function recompute(io: CliIo, input: string | null, output: string | null, document: SpdxDocument): Promise<number> {
   const result = recomputeVerificationCodes(document);
-  const json = serialize(io, result.document, '');
-  if (typeof json === 'number') return json;
   const destination = output === null ? null : resolveInput(io.cwd, output);
   const clash = destination === null ? null : await outputClash(io, destination, input, []);
   if (clash !== null) return clash;
-  const stop = await stopped(io);
-  if (stop !== null) return stop;
-  if (destination === null) {
-    io.stdout.write(json);
-  } else {
-    try {
-      await writeFile(destination, json);
-    } catch {
-      return fail(io, 3, 'Cannot write the output');
-    }
-  }
+  const written = await writeOutput(io, destination, ({ sink }) => writeDocument(result.document, sink));
+  if (typeof written === 'number') return written;
   for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
   io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
   return 0;
 }
 
-function serialize(io: CliIo, document: SpdxDocument, prefix: string): string | number {
+// The output goes to a temporary file, so a failed or stopped write leaves no partial output.
+async function writeOutput<T>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
+  let output;
   try {
-    return serializeWhole(document, constants.MAX_STRING_LENGTH);
+    output = await openOutput(destination, io.stdout);
   } catch (error) {
-    if (error instanceof DocumentError) return fail(io, 2, `${prefix}${error.message}`);
-    throw error;
+    return fail(io, 3, error instanceof OutputError ? error.message : 'Cannot write the output');
+  }
+  try {
+    const value = await write(output);
+    const stop = await stopped(io);
+    if (stop !== null) {
+      await output.abort();
+      return stop;
+    }
+    await output.commit();
+    return value;
+  } catch (error) {
+    await output.abort();
+    return await stopped(io) ?? (error instanceof StreamError ? fail(io, 2, error.message) : fail(io, 3, 'Cannot write the output'));
   }
 }
 

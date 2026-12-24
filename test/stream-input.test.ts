@@ -286,10 +286,10 @@ describe('a value nested deeper than a page opens', () => {
   });
 });
 
-describe('a document whose indented JSON one string cannot hold', () => {
+describe('a document with an element whose indented JSON one string cannot hold', () => {
   const NEW = Buffer.from(fixture('diff/after.spdx.json'));
   const OLD = Buffer.from(fixture('diff/before.spdx.json'));
-  const TOO_LARGE = `The indented JSON of the document is too large for one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`;
+  const TOO_LARGE = `An element of @graph or the root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`;
 
   function overflowIndentedJsonWith(t: TestContext, marker: string): void {
     const stringify = JSON.stringify;
@@ -300,10 +300,15 @@ describe('a document whose indented JSON one string cannot hold', () => {
     });
   }
 
-  it('exits rehash with code 2 and writes nothing', async (t) => {
+  it('exits rehash with code 2 and writes nothing, to standard output or to a file', async (t) => {
     overflowIndentedJsonWith(t, '/diff/after/');
-    const result = await convert(['rehash', write(NEW)]);
-    assert.deepEqual([result.code, result.out, result.err], [2, '', TOO_LARGE]);
+    const input = write(NEW);
+    const before = readdirSync(cwd).sort();
+    for (const argv of [['rehash', input], ['rehash', input, '-o', join(cwd, 'never.json')]]) {
+      const result = await convert(argv);
+      assert.deepEqual([result.code, result.out, result.err], [2, '', TOO_LARGE], argv.join(' '));
+    }
+    assert.deepEqual(readdirSync(cwd).sort(), before);
   });
 
   it('does not bound the older document of --diff, which the page holds in parts', async (t) => {
@@ -418,14 +423,16 @@ describe('the output', () => {
     assert.deepEqual(readdirSync(directory), ['out.html']);
   });
 
-  it('exits with 3 and names TMPDIR when it cannot hold the page for standard output or a device', { skip: posix }, async (t) => {
+  it('exits with 3 and names TMPDIR when it cannot hold the page or the rehash output for standard output or a device', { skip: posix }, async (t) => {
     const missing = join(folder(), 'missing');
     const saved = process.env['TMPDIR'];
     process.env['TMPDIR'] = missing;
     t.after(() => { if (saved === undefined) delete process.env['TMPDIR']; else process.env['TMPDIR'] = saved; });
     for (const output of ['-', '/dev/null']) {
-      const result = await convert([INPUT, '-o', output]);
-      assert.deepEqual([result.code, result.out, result.err], [3, '', `Cannot create a temporary file in ${missing}. Set TMPDIR to a folder that can be written\n`], output);
+      for (const argv of [[INPUT, '-o', output], ['rehash', INPUT, '-o', output]]) {
+        const result = await convert(argv);
+        assert.deepEqual([result.code, result.out, result.err], [3, '', `Cannot create a temporary file in ${missing}. Set TMPDIR to a folder that can be written\n`], argv.join(' '));
+      }
     }
   });
 
@@ -458,7 +465,7 @@ describe('the output', () => {
     assert.deepEqual(await convert(['rehash', INPUT, '-o', '/dev/null']), { code: 0, out: '', err: REHASHED });
   });
 
-  it('rehash exits with 3 when it cannot write the output, and leaves what was there', { skip: posix || process.getuid?.() === 0 && 'the root user can write to any file' }, async () => {
+  it('rehash exits with 3 when it cannot write the output, and leaves what was there, as the conversion does', { skip: posix || process.getuid?.() === 0 && 'the root user can write to any file' }, async () => {
     const locked = folder();
     writeFileSync(join(locked, 'kept.json'), 'old');
     chmodSync(locked, 0o555);
@@ -468,21 +475,13 @@ describe('the output', () => {
     const cases: [string, string, Result][] = [
       ['a folder as the output', directory, { code: 3, out: '', err: 'Cannot write the output\n' }],
       ['a write-protected file', join(directory, 'protected.json'), { code: 3, out: '', err: 'Cannot write the output\n' }],
-      ['a new file in a folder that cannot be written', join(locked, 'new.json'), { code: 3, out: '', err: 'Cannot write the output\n' }],
-      ['a file in a folder that cannot be written', join(locked, 'kept.json'), { code: 0, out: '', err: REHASHED }],
+      ['a new file in a folder that cannot be written', join(locked, 'new.json'), { code: 3, out: '', err: `Cannot create a temporary file next to ${join(locked, 'new.json')}\n` }],
+      ['a file in a folder that cannot be written', join(locked, 'kept.json'), { code: 3, out: '', err: `Cannot create a temporary file next to ${realpathSync(join(locked, 'kept.json'))}\n` }],
       ['a device that is full', '/dev/full', { code: 3, out: '', err: 'Cannot write the output\n' }],
     ];
     for (const [name, output, expected] of cases) assert.deepEqual(await convert(['rehash', INPUT, '-o', output]), expected, name);
-    assert.deepEqual([readdirSync(locked), readFileSync(join(locked, 'kept.json'), 'utf8') === 'old'], [['kept.json'], false]);
+    assert.deepEqual([readdirSync(locked), readFileSync(join(locked, 'kept.json'), 'utf8')], [['kept.json'], 'old']);
     assert.deepEqual([readdirSync(directory), readFileSync(join(directory, 'protected.json'), 'utf8')], [['protected.json'], 'old']);
-  });
-
-  it('rehash writes to standard output when TMPDIR names no folder', { skip: posix }, async (t) => {
-    const saved = process.env['TMPDIR'];
-    process.env['TMPDIR'] = join(folder(), 'missing');
-    t.after(() => { if (saved === undefined) delete process.env['TMPDIR']; else process.env['TMPDIR'] = saved; });
-    const result = await convert(['rehash', INPUT]);
-    assert.deepEqual([result.code, result.err, result.out.length > 0], [0, REHASHED, true]);
   });
 });
 

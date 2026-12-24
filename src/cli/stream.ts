@@ -5,7 +5,7 @@ import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { graphOf, stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
+import { graphOf, indentedPieces, stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
@@ -345,6 +345,14 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
     await reader.close();
   }
   return { facts, unmatched: unmatched.products() };
+}
+
+export async function writeDocument(document: SpdxDocument, sink: NodeJS.WritableStream): Promise<void> {
+  await writing('An element of @graph or the root without @graph', (async () => {
+    for (const piece of indentedPieces(document)) await put(sink, piece);
+  })());
+  sink.end();
+  await finished(sink);
 }
 
 const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
