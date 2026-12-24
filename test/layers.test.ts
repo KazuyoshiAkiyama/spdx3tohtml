@@ -19,7 +19,6 @@ const ASSETS = 'src/assets.ts';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
-  // The reader checks UTF-8 and sizes strings with node:buffer.
   { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
