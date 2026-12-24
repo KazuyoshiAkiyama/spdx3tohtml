@@ -59,7 +59,7 @@ export function buildElementDialog(
       dialog.showModal();
     },
     apply() {
-      heading.textContent = text(lang(), 'elementDialog');
+      heading.textContent = text(lang(), 'openElement');
       type.placeholder = text(lang(), 'columnType');
       type.setAttribute('aria-label', text(lang(), 'columnType'));
       name.placeholder = text(lang(), 'columnName');
@@ -244,7 +244,7 @@ export function buildRelationshipDialog(
       fill();
     },
     apply() {
-      heading.textContent = text(lang(), 'relationshipDialog');
+      heading.textContent = text(lang(), 'openRelationship');
       search.placeholder = text(lang(), 'bulkTargetSearch');
       search.setAttribute('aria-label', text(lang(), 'bulkTargetSearch'));
       fromLabel.textContent = text(lang(), 'relationshipFrom');
