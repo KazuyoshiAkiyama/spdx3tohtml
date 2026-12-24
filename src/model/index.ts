@@ -3,7 +3,7 @@ import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
-export interface PropertyRef {
+interface PropertyRef {
   key: string;
   id: string;
 }

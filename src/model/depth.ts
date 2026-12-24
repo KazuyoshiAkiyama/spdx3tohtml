@@ -150,11 +150,8 @@ export function collapseAt(expansion: Expansion, id: string): Expansion {
   return { counts: new Map([...expansion.counts].filter(([key]) => nodeOfKey(key) !== id)), pinned: expansion.pinned };
 }
 
-export interface DepthReduction {
+interface DepthReduction {
   elements: GraphElements;
-  badges: ReadonlyMap<string, number>;
-  hidden: number;
-  ghosts: number;
 }
 
 export function limitDepth(
@@ -163,7 +160,7 @@ export function limitDepth(
   value: number | null,
   expansion: Expansion = NO_EXPANSION,
 ): DepthReduction {
-  if (value === null) return { elements, badges: new Map(), hidden: 0, ghosts: 0 };
+  if (value === null) return { elements };
   const { whole: limit, frontier } = splitDepth(value);
   const depthOfNode = (id: string): number => info.depth.get(id) ?? 1;
   const order = elements.nodes.map((node) => node.data.id).sort((left, right) => depthOfNode(left) - depthOfNode(right));
@@ -244,7 +241,7 @@ export function limitDepth(
     }];
   });
   const edges = elements.edges.filter((edge) => drawn.has(edge.data.source) && drawn.has(edge.data.target));
-  return { elements: { nodes, edges }, badges, hidden: elements.nodes.length - nodes.length, ghosts: ghosts.size };
+  return { elements: { nodes, edges } };
 }
 
 let lastWalk: { elements: GraphElements; info: DepthInfo; limit: number; counts: Expansion['counts']; expandedPins: string; drawn: ReadonlySet<string> } | undefined;
