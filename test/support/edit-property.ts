@@ -124,7 +124,7 @@ export function problems({ base, intended, after, touched, by }: Check): string[
       const restamped = by === 'export' && (isDocument || !inBase.has(id));
       const skip = [...LISTS, ...(isDocument ? GROWING : []), ...(restamped ? ['creationInfo'] : [])];
       const rest = (obj: JsonObject): JsonObject => Object.fromEntries(Object.entries(obj).filter(([key]) => !skip.includes(key)));
-      if (canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
+      if (old !== current && canonical(rest(old), same) !== canonical(rest(current), norm)) out.push(`changed: ${id}`);
       for (const key of LISTS) {
         const kept = refIds(old[key]).filter((item) => !lost.has(item));
         const listed = refIds(current[key]).map(norm);
@@ -168,8 +168,10 @@ export function runCase(sample: Sample, seed: number): { log: string[]; names: s
   const found: string[] = [];
   let doc = base;
   for (let step = 0; step < STEPS && found.length === 0; step += 1) {
+    const held = JSON.stringify(doc.root);
     const edit = nextEdit(doc, random);
     if (!edit) break;
+    if (JSON.stringify(doc.root) !== held) found.push('the edit wrote into the document it was given');
     const { document, touched, set } = edit.applied;
     names.push(edit.name);
     log.push(`${step + 1}. ${edit.name} ${touched.join(' ')}${set ? ` ${set.key} = ${JSON.stringify(set.value)}` : ''}`);
