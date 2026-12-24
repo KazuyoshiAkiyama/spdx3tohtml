@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { graphOf, isRelationship, parseDocument } from '../src/model/document.ts';
+import type { GraphSelect } from '../src/app/graph-binding.ts';
+import { mount } from '../src/app/mount.ts';
+import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { mountPlainGrid } from './support/plain-grid.ts';
+
+const SOURCE = readFileSync(new URL('../fixtures/rich-sample.spdx.json', import.meta.url), 'utf8');
+
+function open(start: 'graph' | 'table' = 'graph') {
+  const root = freshRoot();
+  let pick: GraphSelect = () => {};
+  mount({ root, document: parseDocument(SOURCE), parts: pageParts(), page: start, searchDelay: 0, grid: mountPlainGrid, attachGraph: (...args) => { pick = args[3]; return fakeGraph(); } });
+  openableDialogs(root);
+  const click = (el: Element | null): void => void el?.dispatchEvent(new globalThis.Event('click', { bubbles: true }));
+  const popup = (): number => root.querySelector('[data-role="graph-popup"]')?.childElementCount ?? 0;
+  const relationship = graphOf(parseDocument(SOURCE)).findIndex((obj) => isRelationship(obj));
+  return { root, click, popup, relationship, pick: (index: number) => pick(index, 'edge') };
+}
+
+describe('the graph card of a selected relationship', () => {
+  it('stays closed when the trail goes back to a relationship that was selected before the drill', () => {
+    const page = open();
+    page.pick(page.relationship);
+    page.click(page.root.querySelector('#inspector [data-role="drill-down"]'));
+    page.click(page.root.querySelector('[data-role="trail-root"]'));
+    assert.equal(page.popup(), 0);
+    assert.match(page.root.querySelector('#inspector')?.textContent ?? '', /Relationship/);
+  });
+
+  it('stays closed when a relationship row is chosen in the table beside the graph', () => {
+    const page = open('table');
+    page.click(page.root.querySelector('[role="tab"][data-tab="relationships"]'));
+    page.click(page.root.querySelector('button[data-role="page-graph"]'));
+    page.click(page.root.querySelector('tbody tr'));
+    assert.match(page.root.querySelector('#inspector')?.textContent ?? '', /Relationship/);
+    assert.equal(page.popup(), 0);
+  });
+});
