@@ -15,7 +15,7 @@ import { familyColor } from './theme.ts';
 import { text } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { iconButton } from './icons.ts';
-import { button, clear, el } from './dom.ts';
+import { button, el } from './dom.ts';
 import { jumpControl, nodeControls, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { emptyValue, profileFields, type ClassField } from '../model/catalog.ts';
 import { shapeIcon } from './shapes.ts';
@@ -51,7 +51,7 @@ export function renderInspector(
   mode: Screen['mode']['kind'],
   handlers: InspectorHandlers,
 ): void {
-  clear(section);
+  section.replaceChildren();
   const obj = index === null ? undefined : graphOf(doc)[index];
   const shownOnly = index !== null && shownOnlyAt(doc, index);
   const editable = mode === 'edit' && !shownOnly;

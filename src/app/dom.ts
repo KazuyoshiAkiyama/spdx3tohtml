@@ -26,7 +26,3 @@ export function action(owner: Document, dataRole: string, label: string, act: ()
 export function selectedOption(select: HTMLSelectElement): HTMLOptionElement | undefined {
   return [...select.options].find((option) => option.selected);
 }
-
-export function clear(node: Node): void {
-  while (node.firstChild) node.removeChild(node.firstChild);
-}

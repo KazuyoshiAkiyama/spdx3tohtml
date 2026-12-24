@@ -7,7 +7,7 @@ import type { Lang } from '../html/page.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { text } from './i18n.ts';
 import { icon } from './icons.ts';
-import { button, clear, el, selectedOption } from './dom.ts';
+import { button, el, selectedOption } from './dom.ts';
 import { NO_NODE_ACTIONS, jumpControl, nodeControls, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
 import { shapeIcon } from './shapes.ts';
 import type { ScopeName } from './table-page.ts';
@@ -23,7 +23,7 @@ interface ChooserModel {
 }
 
 export function renderChooser(host: HTMLElement, model: ChooserModel): void {
-  clear(host);
+  host.replaceChildren();
   const owner = host.ownerDocument;
   const box = el(owner, 'div', { className: 'connect-chooser' });
   box.dataset['role'] = 'connect-chooser';
@@ -49,7 +49,7 @@ export function renderChooser(host: HTMLElement, model: ChooserModel): void {
   kind.hidden = model.classes.length < 2;
   const list = el(owner, 'ul');
   const fill = (): void => {
-    clear(list);
+    list.replaceChildren();
     const needle = filter.value.trim().toLowerCase();
     const chosen = model.classes.find((choice) => choice.cls === selectedOption(kind)?.value) ?? model.classes[0];
     if (!chosen) return;
@@ -82,7 +82,7 @@ export function renderChooser(host: HTMLElement, model: ChooserModel): void {
 }
 
 export function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number | null, lang: Lang, onClear: () => void, onReturn: (() => void) | null): void {
-  clear(host);
+  host.replaceChildren();
   const name = scopeName(doc, scope);
   host.hidden = name === null;
   if (!name) return;
@@ -106,7 +106,7 @@ export function scopeName(doc: SpdxDocument, scope: number | null): ScopeName | 
 export type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
 
 export function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang: Lang, onClear: () => void): void {
-  clear(host);
+  host.replaceChildren();
   host.hidden = reason === null;
   if (reason === null) return;
   const owner = host.ownerDocument;
@@ -126,7 +126,7 @@ export function renderEmpty(host: HTMLElement, reason: EmptyReason | null, lang:
 }
 
 export function renderPreparing(host: HTMLElement, lang: Lang): void {
-  clear(host);
+  host.replaceChildren();
   host.hidden = false;
   const box = el(host.ownerDocument, 'div', { className: 'empty-state' });
   box.dataset['role'] = 'graph-preparing';
@@ -136,7 +136,7 @@ export function renderPreparing(host: HTMLElement, lang: Lang): void {
 }
 
 export function renderTrail(host: HTMLElement, doc: SpdxDocument, trail: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
-  clear(host);
+  host.replaceChildren();
   host.hidden = trail.length === 0;
   if (trail.length === 0) return;
   const owner = host.ownerDocument;
@@ -169,7 +169,7 @@ export function renderLegend(
 ): void {
   const wasOpen = new Map<string, boolean>();
   for (const part of host.querySelectorAll('details')) wasOpen.set(part.dataset['part'] ?? '', part.open);
-  clear(host);
+  host.replaceChildren();
   const owner = host.ownerDocument;
   const section = (part: string, summaryRole: string, label: string): { details: HTMLDetailsElement; list: HTMLUListElement } => {
     const details = el(owner, 'details');
@@ -234,7 +234,7 @@ export function renderPopup(
   lang: Lang,
   handlers: PopupHandlers,
 ): void {
-  clear(host);
+  host.replaceChildren();
   if (!open) return;
   const owner = host.ownerDocument;
   if (externalId) {
@@ -346,7 +346,7 @@ export function fillTypeFilter(select: HTMLSelectElement, doc: SpdxDocument, cur
       }
     }
   }
-  clear(select);
+  select.replaceChildren();
   const owner = select.ownerDocument;
   const all = el(owner, 'option', { text: text(lang, 'allTypes') });
   all.value = '';

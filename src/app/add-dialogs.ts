@@ -6,7 +6,7 @@ import { nodeLabel } from '../model/tabs.ts';
 import { relationshipTypeValues } from '../model/validate.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
-import { button, clear, el, selectedOption } from './dom.ts';
+import { button, el, selectedOption } from './dom.ts';
 import { PALETTE_CLASSES } from '../model/catalog.ts';
 
 const DEFAULT_RELATIONSHIP_TYPE = 'dependsOn';
@@ -112,7 +112,7 @@ export function buildBulkDialog(
   const fillTargets = (): void => {
     const previous = target.value;
     const needle = search.value.trim().toLowerCase();
-    clear(target);
+    target.replaceChildren();
     const matches = candidates.filter((item) => {
       if (needle === '') return true;
       const haystack = `${item.label}\n${item.id}\n${item.type}`.toLowerCase();
@@ -331,7 +331,7 @@ const ID_OPTION_LIMIT = 300;
 function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidate[], query: string, lang: Lang): void {
   const previous = new Set(selectedValues(select));
   const needle = query.trim().toLowerCase();
-  clear(select);
+  select.replaceChildren();
   const owner = select.ownerDocument;
   let listed = 0;
   let hidden = 0;
@@ -360,7 +360,7 @@ function fillIdSelect(select: HTMLSelectElement, candidates: readonly IdCandidat
 }
 
 function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
-  clear(list);
+  list.replaceChildren();
   const types = new Set<string>(PALETTE_CLASSES);
   for (const obj of graphOf(doc)) {
     const type = obj['type'];

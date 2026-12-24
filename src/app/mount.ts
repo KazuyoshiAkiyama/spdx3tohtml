@@ -26,7 +26,7 @@ import { checking } from '../model/validate.ts';
 import { savedPage, type Lang, type PageInput } from '../html/page.ts';
 import { isCopyKey, shortcutsText, text, type CopyKey } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
-import { clear, el } from './dom.ts';
+import { el } from './dom.ts';
 import { blobInBatches, download } from './download.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, type NodeActions, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
@@ -1217,7 +1217,7 @@ export function mount(options: MountOptions): Mounted {
     if (!chooserOpen || !shell?.graph) return;
     chooserOpen = false;
     const held = shell.graph.chooserHost.contains(doc.activeElement);
-    clear(shell.graph.chooserHost);
+    shell.graph.chooserHost.replaceChildren();
     if (held) giveBack(options.root.querySelector<HTMLElement>('#graph'));
   }
 
@@ -2004,7 +2004,7 @@ export function mount(options: MountOptions): Mounted {
     },
   };
 
-  clear(options.root);
+  options.root.replaceChildren();
   const app = createApp(App, {
     initialLang: state.lang,
     initialScreen: screen,
