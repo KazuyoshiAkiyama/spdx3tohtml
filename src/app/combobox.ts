@@ -5,7 +5,8 @@ import { text } from './i18n.ts';
 
 interface ComboboxOptions {
   lang: Lang;
-  candidates: readonly Candidate[];
+  // Asked for once, when the list first opens.
+  candidates: () => readonly Candidate[];
   multiline?: boolean;
   // The list is positioned on the viewport, so the host must not clip or
   // move its fixed children.
@@ -41,8 +42,8 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
   input.setAttribute('autocomplete', 'off');
 
   const multiline = options.multiline === true;
-  const values = options.candidates.map((candidate) => candidate.value);
-  const counts = new Map(options.candidates.map((candidate) => [candidate.value, candidate.count]));
+  let values: readonly string[] | undefined;
+  const counts = new Map<string, number>();
   let typed = false;
   let shown: readonly string[] = [];
   let items: HTMLElement[] = [];
@@ -99,6 +100,11 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
     if (input.hasAttribute('readonly') || (multiline && input.value.includes('\n'))) {
       hide();
       return;
+    }
+    if (!values) {
+      const candidates = options.candidates();
+      values = candidates.map((candidate) => candidate.value);
+      for (const candidate of candidates) counts.set(candidate.value, candidate.count);
     }
     const found = filterCandidates(values, typed ? input.value : '');
     shown = found.shown;

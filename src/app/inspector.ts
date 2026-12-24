@@ -2,7 +2,7 @@ import { graphOf, type SpdxDocument } from '../model/document.ts';
 import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseNumber, PROTECTED } from '../model/cell-edit.ts';
-import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
+import { hasPropertyCandidates, propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { parseExactJson, type Json } from '../model/json.ts';
 import { popupCard } from '../model/popup.ts';
 import { nodeShape } from '../model/presentation.ts';
@@ -128,7 +128,8 @@ export function renderInspector(
       ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
       : undefined;
     const fieldId = `field-${section.querySelectorAll('.property').length}`;
-    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, propertyCandidates(doc, typeName, key), propertyVocabulary(typeName, key).length > 0);
+    const candidates = typeof value === 'string' && hasPropertyCandidates(doc, typeName, key, value) ? () => propertyCandidates(doc, typeName, key) : undefined;
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, candidates, propertyVocabulary(typeName, key).length > 0);
     const field = editor.matches('input') ? editor : editor.querySelector('input, textarea');
     if (field) field.id = fieldId;
     label.setAttribute('for', fieldId);
@@ -226,10 +227,10 @@ function editorFor(
   lang: Lang,
   onChange: (value: Json) => void,
   taken: ((id: string) => boolean) | undefined,
-  candidates: readonly Candidate[],
+  candidates: (() => readonly Candidate[]) | undefined,
   vocabulary: boolean,
 ): HTMLElement {
-  if (typeof value === 'string' && vocabulary && candidates.length > 0 && !value.includes('\n')) {
+  if (typeof value === 'string' && vocabulary && candidates && !value.includes('\n')) {
     const wrap = el(owner, 'div', { className: 'combobox' });
     const input = el(owner, 'input');
     input.type = 'text';
@@ -277,7 +278,7 @@ function editorFor(
     };
     area.addEventListener('change', commit);
     wrap.append(area, error);
-    if (candidates.length > 0) attachCombobox(area, { lang, candidates, multiline: true }, { enter: commit, cancel() {} });
+    if (candidates) attachCombobox(area, { lang, candidates, multiline: true }, { enter: commit, cancel() {} });
     return wrap;
   }
   if (typeof value === 'number') {

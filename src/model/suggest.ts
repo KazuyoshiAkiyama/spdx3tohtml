@@ -1,6 +1,6 @@
 import { classFields } from './catalog.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
-import type { JsonObject } from './json.ts';
+import type { Json, JsonObject } from './json.ts';
 
 const SUGGESTION_LIMIT = 100;
 
@@ -42,6 +42,20 @@ export function propertyVocabulary(type: string, key: string): readonly string[]
   return field?.kind === 'enum' && !field.many ? field.values ?? [] : [];
 }
 
+function isOffered(value: Json | undefined): boolean {
+  return typeof value === 'string' && value !== '' && value.length <= CANDIDATE_LENGTH_LIMIT && !value.includes('\n');
+}
+
+// Whether propertyCandidates() has an entry for the key, without the count. The answer needs the other objects only
+// when the element shown holds a value that is no candidate.
+export function hasPropertyCandidates(doc: SpdxDocument, type: string, key: string, shown: string): boolean {
+  if (IDENTITY_KEYS.has(key)) return false;
+  return isOffered(shown) || propertyVocabulary(type, key).length > 0 || graphOf(doc).some((obj) => {
+    const value = obj[key];
+    return Array.isArray(value) ? value.some(isOffered) : isOffered(value);
+  });
+}
+
 export function propertyCandidates(doc: SpdxDocument, type: string, key: string): readonly Candidate[] {
   if (IDENTITY_KEYS.has(key)) return NONE;
   let cache = known.get(doc.root);
@@ -58,7 +72,7 @@ export function propertyCandidates(doc: SpdxDocument, type: string, key: string)
   const listed = new Set(vocabulary);
   const stored: Candidate[] = [];
   for (const [value, count] of counts) {
-    if (listed.has(value) || value === '' || value.length > CANDIDATE_LENGTH_LIMIT || value.includes('\n')) continue;
+    if (listed.has(value) || !isOffered(value)) continue;
     stored.push({ value, count });
   }
   stored.sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));

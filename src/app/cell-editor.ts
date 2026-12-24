@@ -68,7 +68,7 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
   };
 
   if (editor.kind === 'text' && editor.candidates.length > 0) {
-    combobox = attachCombobox(input, { lang: handlers.lang, candidates: editor.candidates, listHost: handlers.listHost }, {
+    combobox = attachCombobox(input, { lang: handlers.lang, candidates: () => editor.candidates, listHost: handlers.listHost }, {
       enter: () => finish(true, true),
       cancel: () => finish(false, true),
     });
