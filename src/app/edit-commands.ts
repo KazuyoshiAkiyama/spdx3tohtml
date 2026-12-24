@@ -22,17 +22,17 @@ import { giveBack } from './focus.ts';
 interface EditPort {
   owner: Document;
   root: HTMLElement;
-  state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; renames: Renames; report: Report | null };
+  state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; readonly renames: Renames };
   lang: () => Lang;
   viewOnly: boolean;
   shell(): ShellHandle | null;
   ask(message: string): boolean;
   allowEdit(): boolean;
-  edited(next: SpdxDocument): void;
+  edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
   adopt(picked: number[], card: Card): void;
   relatableId(index: number): string | undefined;
   revealNew(): void;
-  redrawInspector(): void;
+  redrawInspector(report?: Report): void;
   render(): void;
 }
 
@@ -58,8 +58,7 @@ export function editCommands({ owner, root, state, lang, viewOnly, shell: shellO
     revealNew();
   });
   const bulkDialog = viewOnly ? null : buildBulkDialog(owner, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
-    edited(result.document);
-    state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
+    edited(result.document, { kind: 'bulk', created: result.created, skipped: result.skipped });
     render();
   });
   const cascadeDialog = viewOnly ? null : buildCascadeDialog(owner, lang);
@@ -82,8 +81,7 @@ export function editCommands({ owner, root, state, lang, viewOnly, shell: shellO
     const fromObj = objects[source];
     const toObj = objects[target];
     if (from === undefined || to === undefined || !fromObj || !toObj) return;
-    edited(createRelationship(state.doc, { from, to: [to], relationshipType, type }));
-    state.report = { kind: 'connected', type: relationshipType, from: nodeLabel(fromObj), to: nodeLabel(toObj) };
+    edited(createRelationship(state.doc, { from, to: [to], relationshipType, type }), { kind: 'connected', type: relationshipType, from: nodeLabel(fromObj), to: nodeLabel(toObj) });
     render();
   }
 
@@ -190,8 +188,7 @@ export function editCommands({ owner, root, state, lang, viewOnly, shell: shellO
 
   function removeNow(index: number, name: string, withReferrers: boolean): void {
     const result = removeElementCascade(state.doc, index, withReferrers);
-    edited(result.document);
-    state.report = { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length };
+    edited(result.document, { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length });
     adopt([], 'none');
     render();
     askRoots(result.rootless);
@@ -214,8 +211,7 @@ export function editCommands({ owner, root, state, lang, viewOnly, shell: shellO
       candidates,
       answer(ids) {
         if (state.doc !== asked) return;
-        edited(setProperty(asked, index, 'rootElement', [...ids]));
-        state.report = { kind: 'rooted', name, count: ids.length };
+        edited(setProperty(asked, index, 'rootElement', [...ids]), { kind: 'rooted', name, count: ids.length });
         current = state.doc;
         render();
       },
@@ -241,14 +237,12 @@ export function editCommands({ owner, root, state, lang, viewOnly, shell: shellO
       refuseShownOnly();
       return;
     }
-    edited(next);
-    state.renames = renames;
+    edited(next, null, renames);
     render();
   }
 
   function refuseShownOnly(): void {
-    state.report = { kind: 'shownOnly' };
-    redrawInspector();
+    redrawInspector({ kind: 'shownOnly' });
   }
 
   function identifierTaken(index: number, id: string): boolean {

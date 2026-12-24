@@ -212,7 +212,8 @@ export function mount(options: MountOptions): Mounted {
     adopt,
     relatableId,
     revealNew: showNewRow,
-    redrawInspector() {
+    redrawInspector(report: Report | null = state.report) {
+      state.report = report;
       inspectorKey = null;
       render();
     },
@@ -1035,11 +1036,12 @@ export function mount(options: MountOptions): Mounted {
     return filter === '' ? null : { kind: 'filter', filter };
   }
 
-  function edited(next: SpdxDocument): void {
+  function edited(next: SpdxDocument, report: Report | null = null, renames = state.renames): void {
     if (next !== state.doc) record();
     state.doc = next;
+    state.renames = renames;
     state.entry = null;
-    state.report = null;
+    state.report = report;
     saving.forget();
   }
 
