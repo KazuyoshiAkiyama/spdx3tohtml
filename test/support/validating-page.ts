@@ -39,8 +39,8 @@ export function openPage(source: string, t: TestContext) {
       return fakeGraph();
     },
   });
-  const find = (selector: string): HTMLElement => {
-    const found = root.querySelector<HTMLElement>(selector);
+  const find = <E extends HTMLElement = HTMLElement>(selector: string): E => {
+    const found = root.querySelector<E>(selector);
     assert.ok(found, selector);
     return found;
   };

@@ -40,6 +40,34 @@ describe('a page that validates after it is shown', () => {
     assert.deepEqual(texts('model-issues'), [62, 189].map((at) => `software_Package urn:p${at}: name is missing (the model requires at least 1)`));
   });
 
+  it('keeps the page of the table and the focus when the result arrives after a page turn', (t) => {
+    const root = JSON.parse(packagesSource(2100));
+    // A package leads the graph, so a result that revealed the first element would turn the table back to page 1.
+    root['@graph'].push(...root['@graph'].splice(0, 2));
+    const page = openPage(JSON.stringify(root), t);
+    // linkedom's focus() and blur() only send events and never move activeElement, so these two track the focus.
+    let focused: HTMLElement | null = null;
+    t.mock.method(globalThis.HTMLElement.prototype, 'focus', function focus(this: HTMLElement) {
+      focused = this;
+    });
+    t.mock.method(globalThis.HTMLElement.prototype, 'blur', () => {
+      focused = null;
+    });
+    const owner = page.root.ownerDocument;
+    Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : owner.body) });
+    t.after(() => Reflect.deleteProperty(owner, 'activeElement'));
+    const next = page.find('button[data-role="page-next"]');
+    const shown = (): (string | null | undefined)[] => [page.find<HTMLInputElement>('input[data-role="page-number"]').value, page.find('tbody td[data-column="name"]').textContent, page.find('#validation').dataset['state']];
+    next.focus();
+    page.click('button[data-role="page-next"]');
+    assert.deepEqual(shown(), ['2', 'p1000', 'pending']);
+    assert.ok(page.soon.length > 0, 'the validation waits for its next slice');
+
+    page.run(page.soon);
+    assert.deepEqual(shown(), ['2', 'p1000', 'done']);
+    assert.equal(owner.activeElement, next);
+  });
+
   async function exportFile(page: ReturnType<typeof openPage>): Promise<string | undefined> {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
