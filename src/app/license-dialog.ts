@@ -2,7 +2,7 @@ import type { Lang } from '../html/page.ts';
 import type { NoticeBasis, Notices, PackageNotice } from '../notice/notices.ts';
 import { text, type CopyKey } from './i18n.ts';
 
-export interface LicenseDialog {
+interface LicenseDialog {
   dialog: HTMLDialogElement;
   open(): void;
   apply(): void;

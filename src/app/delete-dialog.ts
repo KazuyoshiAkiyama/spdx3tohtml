@@ -18,7 +18,7 @@ interface CascadeQuestion {
   answer(withReferrers: boolean): void;
 }
 
-export interface CascadeDialog {
+interface CascadeDialog {
   dialog: HTMLDialogElement;
   ask(question: CascadeQuestion): void;
   apply(): void;
@@ -103,7 +103,7 @@ interface RootQuestion {
   done(): void;
 }
 
-export interface RootDialog {
+interface RootDialog {
   dialog: HTMLDialogElement;
   ask(question: RootQuestion): void;
   apply(): void;

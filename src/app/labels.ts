@@ -37,7 +37,7 @@ export interface LabelBox {
   bottom: number;
 }
 
-export interface LabelStage {
+interface LabelStage {
   left: number;
   right: number;
 }

@@ -2,7 +2,7 @@ import type { TypeFamily } from '../model/classify.ts';
 import { FAMILY_COLOR } from '../model/presentation.ts';
 import { BADGE_FILL, BADGE_INK, HALO_COLOR, HALO_OPACITY, INK, SELECTED_BACKDROP } from './paint.ts';
 
-export interface GraphColors {
+interface GraphColors {
   ink: string;
   halo: string;
   selected: string;

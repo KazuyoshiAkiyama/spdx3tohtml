@@ -27,7 +27,7 @@ export interface NavHost {
   listen(onChange: (hash: string) => void, onRestore: () => void): () => void;
 }
 
-export type IsColumn = (tab: GridTab, id: string) => id is ColumnId;
+type IsColumn = (tab: GridTab, id: string) => id is ColumnId;
 
 function sortedFilters(filters: ColumnFilters): ColumnFilters {
   return Object.fromEntries(activeColumns(filters).sort().map((column) => [column, filters[column]]));
@@ -140,7 +140,7 @@ export function navHostOf(nav: NavHost | null | undefined, view: Window | null):
   return view?.history ? browserNavHost(view) : null;
 }
 
-export interface NavSync {
+interface NavSync {
   start(): boolean;
   stop(): void;
   navigate(action: () => void): void;

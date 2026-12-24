@@ -5,7 +5,7 @@ import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { button, el } from './dom.ts';
 
-export type Validation =
+type Validation =
   | { kind: 'pending'; root: SpdxDocument['root'] }
   | ({ kind: 'done'; root: SpdxDocument['root'] } & Findings)
   | { kind: 'failed'; root: SpdxDocument['root'] };
@@ -78,7 +78,7 @@ export function validationPanel({ owner, lang, schedule, jump, paint }: PanelPor
   };
 }
 
-export function renderValidation(
+function renderValidation(
   section: HTMLElement,
   validation: Validation,
   lang: Lang,
