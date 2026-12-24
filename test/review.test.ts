@@ -399,11 +399,12 @@ describe('input files', () => {
 describe('local server', () => {
   it('answers only requests addressed to the loopback host', async () => {
     const server = await startServer('<p>page</p>', 0);
+    const port = Number(new URL(server.url).port);
     try {
-      assert.equal(await statusFor(server.port, `127.0.0.1:${server.port}`), 200);
-      assert.equal(await statusFor(server.port, `localhost:${server.port}`), 200);
-      assert.equal(await statusFor(server.port, `attacker.example:${server.port}`), 421);
-      assert.equal(await statusFor(server.port, '127.0.0.1'), 421);
+      assert.equal(await statusFor(port, `127.0.0.1:${port}`), 200);
+      assert.equal(await statusFor(port, `localhost:${port}`), 200);
+      assert.equal(await statusFor(port, `attacker.example:${port}`), 421);
+      assert.equal(await statusFor(port, '127.0.0.1'), 421);
     } finally {
       await server.close();
     }
@@ -413,10 +414,11 @@ describe('local server', () => {
 describe('local server binding', () => {
   it('accepts a connection on 127.0.0.1 and refuses one to another loopback address and to ::1', async () => {
     const server = await startServer('<p>page</p>', 0);
+    const port = Number(new URL(server.url).port);
     try {
-      await reach('127.0.0.1', server.port);
-      await assert.rejects(reach('127.0.0.2', server.port));
-      await assert.rejects(reach('::1', server.port));
+      await reach('127.0.0.1', port);
+      await assert.rejects(reach('127.0.0.2', port));
+      await assert.rejects(reach('::1', port));
     } finally {
       await server.close();
     }

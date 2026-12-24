@@ -4,7 +4,6 @@ import { CONTENT_SECURITY_POLICY } from '../html/page.ts';
 export class ServeError extends Error {}
 
 export interface ServerHandle {
-  port: number;
   url: string;
   close(): Promise<void>;
 }
@@ -55,7 +54,6 @@ function listen(server: Server, port: number): Promise<ServerHandle> {
       const address = server.address();
       const chosen = typeof address === 'object' && address ? address.port : port;
       resolve({
-        port: chosen,
         url: `http://127.0.0.1:${chosen}/`,
         close: () => new Promise((done, rejectClose) => {
           server.close((error) => error ? rejectClose(error) : done());

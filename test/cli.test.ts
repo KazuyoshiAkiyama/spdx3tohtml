@@ -266,7 +266,7 @@ describe('run exit codes', () => {
     await writeFile(join(cwd, 'doc.json'), graphText);
     const holder = await startServer('<p>held</p>', 0);
     try {
-      const result = await invoke(['doc.json', '--serve', '-p', String(holder.port)], cwd);
+      const result = await invoke(['doc.json', '--serve', '-p', new URL(holder.url).port], cwd);
       assert.deepEqual([result.code, result.err], [3, 'The port is in use\n']);
     } finally {
       await holder.close();
