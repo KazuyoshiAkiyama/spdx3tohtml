@@ -9,7 +9,6 @@ import { run } from '../src/cli/run.ts';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
-// The API is tested as a consumer imports it: the built bundle, beside the built assets.
 const listeners = (): number[] => ['SIGINT', 'SIGTERM', 'exit', 'uncaughtException', 'unhandledRejection'].map((event) => process.listenerCount(event));
 const before = listeners();
 const api: typeof import('../src/index.ts') = await import(repoPath('dist/index.js'));

@@ -11,7 +11,6 @@ const { metafile } = bundle({ ...node, entryPoints: ['src/cli/main.ts'], outfile
 const api = bundle({ ...node, entryPoints: ['src/index.ts'], outfile: 'dist/index.js' }).metafile;
 
 chmodSync('dist/cli.js', 0o755);
-// src/index.ts declares every type of its signatures, so its declaration file imports nothing and is copied alone.
 const declarations = mkdtempSync(join(tmpdir(), 'spdx3tohtml-d-ts-'));
 try {
   execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '--ignoreConfig', 'src/index.ts', '--declaration', '--emitDeclarationOnly', '--outDir', declarations, '--target', 'es2022', '--module', 'nodenext', '--strict', '--skipLibCheck', '--allowImportingTsExtensions', '--types', 'node'], { stdio: 'inherit' });

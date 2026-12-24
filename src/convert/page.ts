@@ -54,7 +54,6 @@ const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((e
   throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
 });
 
-// The command and src/index.ts check their options in the same order, with these messages.
 export const DEFAULT_TITLE = 'spdx3tohtml';
 export const INVALID_LANG = 'Invalid language. Use ja or en.';
 export const unknownTheme = (theme: string): string => `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}`;

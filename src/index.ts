@@ -13,13 +13,13 @@ const assets = loadAssets(dirname(fileURLToPath(import.meta.url)));
 /** The bytes of a JSON-LD document: a Node.js Readable, a ReadableStream, or an array of Uint8Array or string pieces. */
 export type Chunks = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
 
-/** The conversion options of the command, with contents in place of file paths. Each default is the command's. */
+/** The conversion options of the command, with contents in place of file paths. */
 export interface ConvertOptions {
   /** -t. The default is spdx3tohtml. */
   title?: string;
   /** --lang. The default is en. */
   lang?: 'en' | 'ja';
-  /** --theme: one of the names that docs/themes.md lists. The default is default. */
+  /** --theme: one of the names that spdx3tohtml --help lists. The default is default. */
   theme?: string;
   /** --edit. The default is true. */
   edit?: boolean;
@@ -57,7 +57,6 @@ export async function convert(input: Chunks, write: (piece: string) => void | Pr
   }
 }
 
-// The checks run in the order of src/cli, so the same options give the same first error.
 async function pageOptions(options: ConvertOptions): Promise<{ page: PageOptions; warnings: string[] }> {
   const { lang = 'en', theme = 'default', view = 'both', vex: files = [] } = options;
   if (lang !== 'en' && lang !== 'ja') throw new InputError(INVALID_LANG);

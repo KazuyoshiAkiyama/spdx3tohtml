@@ -16,6 +16,7 @@ const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
 const CONVERT = 'src/convert/';
 const ASSETS = 'src/assets.ts';
+const PARTS_OWN_TEST = 'src/parts/';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
@@ -41,10 +42,9 @@ function breaches(): string[] {
   });
 }
 
-// test/parts-boundary.test.ts holds the rules of src/parts.
 function unplaced(): string[] {
   return [...repoSources('src')].flatMap((file) => {
-    const rows = LAYERS.filter((layer) => within(file, layer.folders)).length + (file.startsWith('src/parts/') ? 1 : 0);
+    const rows = LAYERS.filter((layer) => within(file, layer.folders)).length + (file.startsWith(PARTS_OWN_TEST) ? 1 : 0);
     return rows === 1 ? [] : [`${file} lies in ${rows} rows: each file of src lies in one`];
   });
 }
