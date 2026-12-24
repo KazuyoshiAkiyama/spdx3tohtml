@@ -34,14 +34,13 @@ import { renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
-import type { GridMount } from './table.ts';
+import type { GridMount, SelectHow } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
 import { pageCommands, type PageState, type Session, type UndoHistory } from './page-commands.ts';
 import { columnCheck, createTablePage, type TablePageModel } from './table-page.ts';
-import type { SelectHow } from './table.ts';
 
 const SEARCH_DELAY = 200;
 interface Schedule {

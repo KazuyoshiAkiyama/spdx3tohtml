@@ -3,7 +3,7 @@ import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, withoutGhos
 import { primaryType } from '../model/classify.ts';
 import { detailElements } from '../model/detail-graph.ts';
 import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
-import { nodeLabel } from '../model/tabs.ts';
+import { nodeLabel, type GridTab, type TabId } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { depthElements, documentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
 import type { Renames } from '../model/stamp.ts';
@@ -11,7 +11,6 @@ import type { VexStatement } from '../model/vex.ts';
 import { diffRows, type DiffBase } from '../model/diff-rows.ts';
 import { activeColumns, NO_FILTERS, scopeIndex, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../model/tables.ts';
 import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
-import type { GridTab, TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { PaneKey } from './node-actions.ts';
