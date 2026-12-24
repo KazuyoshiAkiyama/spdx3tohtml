@@ -157,10 +157,10 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     return page.then((parts) => blobInBatches(parts, 'text/html'));
   }
 
-  function noteExported(exported: SpdxDocument, stamp: Stamp | null): void {
-    exportedDocument = exported;
+  function noteExported(exported: SpdxDocument, stamp: Stamp | null, unsure: string | null = null): void {
+    if (unsure === null) exportedDocument = exported;
     noticed = exported;
-    unconfirmed = null;
+    unconfirmed = unsure;
     exportedUnvalidated = !validated();
     stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
     render();
@@ -169,14 +169,9 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
   function delivered(name: string, content: Blob, held: SpdxDocument, stamp: Stamp | null): boolean {
     download(owner, name, content);
-    if (host.framed && held !== exportedDocument) {
-      unconfirmed = name;
-      noticed = held;
-      render();
-      return false;
-    }
-    noteExported(held, stamp);
-    return true;
+    const counted = !host.framed || held === exportedDocument;
+    noteExported(held, stamp, counted ? null : name);
+    return counted;
   }
 
   async function exportAs(): Promise<void> {
@@ -213,8 +208,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     // The notice speaks of the document that was exported, so it hides while another one is shown.
     notice() {
       if (state.doc !== noticed) return '';
-      if (unconfirmed !== null) return text(state.lang, 'exportUnconfirmed', { name: unconfirmed });
-      const parts: string[] = [];
+      const parts = unconfirmed === null ? [] : [text(state.lang, 'exportUnconfirmed', { name: unconfirmed })];
       if (stamped) {
         if (stamped.newInfo === 'none') parts.push(text(state.lang, 'exportedUnstamped'));
         else {

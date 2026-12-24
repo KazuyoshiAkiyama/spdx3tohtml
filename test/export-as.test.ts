@@ -754,7 +754,9 @@ describe('exporting from a page in a frame', () => {
   const framed = (choose?: (proposed: string) => string | null) => open('/sbom.html', 'http:', choose, 'sbom', SOURCE, true);
   const notice = (find: ReturnType<typeof open>['find']): string | null => (find('[data-role="export-notice"]').hidden ? null : find('[data-role="export-notice-text"]').textContent);
 
-  it('keeps the Not exported mark after a download and says that the embedding page can block it', async () => {
+  const STAMPED = 'Exported as an edited document with new creation information, created now with spdx3tohtml. The document identifier is now urn:doc.edited. The hashes and the verification codes are written as they were read, and the edit may have made them untrue. The command spdx3tohtml rehash computes each PackageVerificationCode again.';
+
+  it('keeps the Not exported mark after a download, says that the embedding page can block it, and says what the export changed', async () => {
     const { click, edit, find, settle, unload, dialog } = framed();
     const seen = downloads(globalThis.document);
     try {
@@ -767,7 +769,7 @@ describe('exporting from a page in a frame', () => {
         await settle();
         assert.equal(seen.names.at(-1), name);
         assert.equal(find('[data-role="not-exported"]').hidden, false, role);
-        assert.equal(notice(find), `The browser was asked to download ${name}. This page runs inside another page, which can block downloads without a sign, so the Not exported mark stays. Check that the file arrived.`);
+        assert.equal(notice(find), `The browser was asked to download ${name}. This page runs inside another page, which can block downloads without a sign, so the Not exported mark stays. Check that the file arrived. ${STAMPED}`);
         assert.equal(dialog.hasAttribute('open'), false, role);
         assert.equal(unload().defaultPrevented, true, role);
       }
@@ -784,7 +786,7 @@ describe('exporting from a page in a frame', () => {
       edit('2.0');
       click('header button[data-role="export-json"]');
       await settle();
-      assert.equal(notice(find), 'sbom.json のダウンロードをブラウザに依頼しました。このページは別のページの中で動いており、そのページはダウンロードを知らせずに止められるため、未エクスポートの表示は消しません。ファイルが届いたか確かめてください。');
+      assert.equal(notice(find), 'sbom.json のダウンロードをブラウザに依頼しました。このページは別のページの中で動いており、そのページはダウンロードを知らせずに止められるため、未エクスポートの表示は消しません。ファイルが届いたか確かめてください。 編集済みのドキュメントとしてエクスポートしました。CreationInfo を spdx3tohtml による現在時刻のものに差し替えました。 ドキュメントの識別子を urn:doc.edited にしました。 ハッシュと検証コードは読み込んだ値のまま出力しており、編集によって内容と一致しなくなっている可能性があります。PackageVerificationCode は CLI の spdx3tohtml rehash で再計算できます。');
     } finally {
       seen.restore();
     }
