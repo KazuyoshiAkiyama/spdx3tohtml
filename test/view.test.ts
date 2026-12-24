@@ -193,8 +193,8 @@ describe('mount', () => {
       grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
-    assert.equal(root.querySelectorAll('img').length, 0);
     showPage(root, document, 'table');
+    assert.equal(root.querySelectorAll('img').length, 0);
     assert.match(root.textContent ?? '', /evil\.example/);
   });
 
@@ -587,6 +587,7 @@ describe('graph controls', () => {
     showPage(root, document, 'table');
     const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
+    showPage(root, document, 'graph');
     assert.equal(bulk.disabled, false);
     openableDialogs(root);
     editMode(root, document);
@@ -610,8 +611,6 @@ describe('graph controls', () => {
     assert.equal(created?.['from'], 'alpha');
     assert.deepEqual(created?.['to'], ['beta']);
     assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 1\. Skipped 0\./);
-    assert.match(root.textContent ?? '', /dependsOn/);
-    showPage(root, document, 'graph');
     assert.equal(root.querySelector('[data-role="legend"] [data-type="dependsOn"]') !== null, true);
 
     bulk.dispatchEvent(domEvent(document, 'click'));
@@ -621,6 +620,9 @@ describe('graph controls', () => {
     apply.dispatchEvent(domEvent(document, 'click'));
     assert.equal(graphOf(mounted.getDocument()).length, 4);
     assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 0\. Skipped 1\./);
+    showPage(root, document, 'table');
+    openTab(root, document, 'relationships');
+    assert.deepEqual([...root.querySelectorAll('tbody tr')].map((row) => /dependsOn/.test(row.textContent ?? '')), [true]);
   });
 
   it('closes a pure-view card that the human overview cannot draw as a node', () => {
