@@ -9,8 +9,9 @@ import { parseDocument } from '../src/model/document.ts';
 import { type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
-import { compressionsSettled, noticesJson, repoPath } from './fixture.ts';
+import { compressionsSettled, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { pageParts } from './support/page.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -39,7 +40,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
   mount({
     root,
     document: parseDocument(sample),
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(columns === undefined ? {} : { columns }) },
+    parts: pageParts(columns === undefined ? {} : { columns }),
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},

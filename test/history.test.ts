@@ -3,15 +3,13 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 function page(confirm: (message: string) => boolean = () => true) {
   const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
   const seen: { elements: GraphElements; layout: string }[] = [];
@@ -19,7 +17,7 @@ function page(confirm: (message: string) => boolean = () => true) {
   const mounted = mount({
     root,
     document: parseDocument(fixture('agl-base-files.spdx.json')),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
     confirm,

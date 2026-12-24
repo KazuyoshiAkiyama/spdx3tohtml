@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { graphOf, parseDocument } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 import { mount, type MountOptions } from '../../src/app/mount.ts';
-import { noticesJson } from '../fixture.ts';
 import { fakeGraph } from './fake-graph.ts';
+import { freshRoot, pageParts } from './page.ts';
 
 export const docOf = (graph: unknown[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph });
 
@@ -129,16 +129,13 @@ export function shownCellTexts(root: Element, columns: readonly string[]): strin
 
 export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {}) {
   const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const seen: GraphElements[] = [];
   let attached = 0;
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     searchDelay: 0,
     confirm: () => false,
     attachGraph: (_container, elements) => {

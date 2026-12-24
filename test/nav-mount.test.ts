@@ -5,10 +5,11 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GraphSelectOrigin } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture } from './fixture.ts';
 import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
 import { largeGraph } from './support/large-graph.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -44,17 +45,14 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const seen: GraphElements[] = [];
   let shownPicks: number[] = [];
   let pick: (index: number | null, origin: GraphSelectOrigin) => void = () => undefined;
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     searchDelay: 0,
     confirm: () => false,
     nav: past.host,
@@ -439,7 +437,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   });
 
   it('writes no way back to the table on a page that has only the table', () => {
-    const page = open(SAMPLE, '#page=graph&scope=urn%3Alib&from=table', { parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), view: 'table' } });
+    const page = open(SAMPLE, '#page=graph&scope=urn%3Alib&from=table', { parts: pageParts({ view: 'table' }) });
     assert.equal(page.past.host.hash(), '#scope=urn%3Alib');
   });
 
@@ -472,7 +470,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
 
   it('tells apart the rows of one vulnerability that the Vulnerabilities tab shows, by the row in the hash', () => {
     const vex = ['vendor.openvex.json', 'distributor.openvex.json'].flatMap((name) => parseOpenVex(fixture(`vex/${name}`), name));
-    const page = open(fixture('vex/sbom.spdx.json'), '', { vex, parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), vex: JSON.stringify(vex) } });
+    const page = open(fixture('vex/sbom.spdx.json'), '', { vex, parts: pageParts({ vex: JSON.stringify(vex) }) });
     page.tab('vulnerabilities');
     const first = (): HTMLElement => page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'alpha']);
     const second = (): HTMLElement => page.rowWhere('vulnerability', 'CVE-2026-1001', ['product', 'beta']);
@@ -851,7 +849,7 @@ describe('a page that opens with a hash', () => {
   });
 
   it('keeps one page for the screen of a page that has only the graph', () => {
-    const page = open(SAMPLE, '#tab=files&page=table', { parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), view: 'graph' } });
+    const page = open(SAMPLE, '#tab=files&page=table', { parts: pageParts({ view: 'graph' }) });
     assert.equal(page.screen().page, 'graph');
   });
 });

@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const PLAIN = ['NOASSERTION', 'NONE', '', 'example.org/a.tgz', '//example.org/a', 'git+https://example.org/a.git@v1', 'ftp://example.org/a', 'javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\nscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'https:example.org', 'https://', 'http:///x', 'https://exa mple.org/a', 'https://example.org/a b', 'https://example.org/‮gpj.exe', 'https://good.example\\@evil.example/', 'see https://example.org/a'];
 
@@ -12,13 +12,11 @@ function open(location: string, options: Partial<MountOptions> = {}, type = 'sof
   const document = globalThis.document;
   const view = document.defaultView;
   assert.ok(view);
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   mount({
     root,
     document: parseDocument(JSON.stringify({ '@context': 'c', '@graph': [{ type, spdxId: 'urn:p', name: 'p', software_downloadLocation: location, software_homePage: 'https://home.example/' }] })),
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     searchDelay: 0,
     attachGraph: () => fakeGraph(),
     ...options,

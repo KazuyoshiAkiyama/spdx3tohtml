@@ -4,8 +4,8 @@ import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
-import { noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -169,10 +169,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
     throw new Error('The graph is not attached');
   };
   const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   mount({
     root,
     document: parseDocument(JSON.stringify({
@@ -183,7 +180,7 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
         { type: 'software_File', name: 'init.c', spdxId: 'urn:init' },
       ],
     })),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(edit ? {} : { edit: false }) },
+    parts: pageParts(edit ? {} : { edit: false }),
     searchDelay: 0,
     confirm: () => false,
     attachGraph: (_container, _elements, _layout, onSelect) => {

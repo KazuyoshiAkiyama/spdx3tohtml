@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
-import { noticesJson, indented } from './fixture.ts';
+import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -20,14 +21,11 @@ function open() {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const mounted = mount({
     root,
     document: parseDocument(SAMPLE),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page: 'table',
     searchDelay: 0,
     confirm: () => true,

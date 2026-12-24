@@ -9,6 +9,7 @@ import type { JsonObject } from '../src/model/json.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const LIST = licenseTexts();
 const MIT = LIST.texts['MIT'] ?? '';
@@ -87,15 +88,13 @@ describe('the details of a license', () => {
   function open(withTexts: boolean, edit = false, text = doc) {
     const document = globalThis.document;
     const owner = document.defaultView as Window & typeof globalThis;
-    document.body.replaceChildren();
-    const root = document.createElement('div');
     owner.HTMLElement.prototype.focus = () => {};
-    document.body.append(root);
+    const root = freshRoot();
     const used = { version: LIST.version, texts: { MIT } };
     mount({
       root,
       document: parseDocument(text),
-      parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(withTexts ? { licenseTexts: JSON.stringify(used) } : {}) },
+      parts: pageParts(withTexts ? { licenseTexts: JSON.stringify(used) } : {}),
       ...(withTexts ? { licenseTexts: used } : {}),
       ...(edit ? { mode: 'edit' as const } : {}),
       lang: 'en',

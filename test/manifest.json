@@ -67,6 +67,7 @@
     { "match": "test/support/large-graph.ts", "categories": ["graph", "save-and-shell"] },
     { "match": "test/support/graph-page.ts", "categories": ["page"] },
     { "match": "test/support/fake-graph.ts", "categories": ["page"] },
+    { "match": "test/support/page.ts", "categories": ["page"] },
     { "match": "test/support/in-process-blob-worker.ts", "categories": ["page"] },
     { "match": "test/support/table-page.ts", "categories": ["table", "page"] },
     { "match": "test/support/temp.ts", "categories": ["cli", "model", "release"] },

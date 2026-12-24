@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
@@ -11,14 +12,11 @@ const AFTER = fixture('diff/after.spdx.json');
 function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { old?: string; next?: string; diff?: boolean; lang?: 'en' | 'ja'; mode?: 'edit' } = {}) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
-  document.documentElement.lang = lang;
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot(lang);
   mount({
     root,
     document: parseDocument(next),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     ...(diff ? { diff: { name: 'before.spdx.json', doc: parseDocument(old) } } : {}),
     ...(mode ? { mode } : {}),
     lang,

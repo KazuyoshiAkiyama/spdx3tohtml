@@ -4,8 +4,9 @@ import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
-import { noticesJson, indented } from './fixture.ts';
+import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -31,10 +32,7 @@ function sample(more: Obj[] = []): SpdxDocument {
 
 function open(source: SpdxDocument, confirm: (message: string) => boolean = () => true) {
   const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
   const confirms: string[] = [];
@@ -43,7 +41,7 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,

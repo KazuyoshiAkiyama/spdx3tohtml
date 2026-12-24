@@ -17,7 +17,8 @@ import { TAB_IDS } from '../src/model/tabs.ts';
 import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
-import { freshPage } from './support/graph-page.ts';
+import { freshRoot } from './support/page.ts';
+import { pageParts } from './support/page.ts';
 
 const RICH = parseDocument(fixture('rich-sample.spdx.json'));
 const CACHE = 85_000_000;
@@ -25,7 +26,7 @@ let html = '';
 
 before(async () => {
   Object.assign(globalThis, { Worker: InProcessBlobWorker });
-  html = (await savedPage({ title: 't', css: '', js: '', graph: '', notices: '' }, RICH)).join('');
+  html = (await savedPage(pageParts({ notices: '' }), RICH)).join('');
 });
 after(() => {
   Reflect.deleteProperty(globalThis, 'Worker');
@@ -86,13 +87,13 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 const MANY_ENDS = withGraph(RICH, [{ type: 'software_Package', spdxId: 'urn:a', name: 'a' }, ...['b', 'c', 'd'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })), ...Array.from({ length: 1000 }, (_, at): JsonObject => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:a', relationshipType: 'contains', to: at === 999 ? ['urn:b', 'urn:c', 'urn:d'] : ['urn:b'] }))]);
 
-const panelText = (doc: SpdxDocument): string | null => panelView(freshPage().root.ownerDocument, 'en', documentPanel(doc), null, () => {}).textContent;
+const panelText = (doc: SpdxDocument): string | null => panelView(freshRoot().ownerDocument, 'en', documentPanel(doc), null, () => {}).textContent;
 
 describe('a page that opens its parts in workers', () => {
   it('reads the elements that the page holds, and counts the rows of each tab as the table does', async () => {
     assert.deepEqual(graphOf(await readLegacy(partsOf(html), () => {})), graphOf(RICH));
     const counts = tabCounts(RICH, null);
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const shown = Object.fromEntries([...root.querySelectorAll('[role="tab"]')].map((tab) => [tab.getAttribute('data-tab'), tab.querySelector('.tab-count')?.textContent]));
     assert.deepEqual(shown, Object.fromEntries(TAB_IDS.map((id) => [id, id === 'vulnerabilities' ? '' : String(counts[id])])));
@@ -101,7 +102,7 @@ describe('a page that opens its parts in workers', () => {
 
   it('shows the cells of each table as the whole model does, without the columns of whole-document relationships, and says what is not available', async () => {
     const source = fixture('rich-sample.spdx.json');
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const large: Record<string, string[][]> = {};
     for (const tab of SHOWN_TABS) large[tab] = await tableIn(root, tab, ownColumns(tab));
@@ -128,7 +129,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('cuts the pages of a relationship with many ends between its rows', async () => {
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const firstPage = await tableIn(root, 'relationships', ['to']);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
@@ -144,7 +145,7 @@ describe('a page that opens its parts in workers', () => {
   it('keeps the parts of the shown page alone, after a quick turn there and back and after a turn to another tab', async () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
     const holding = heldPartsOnlyStore(opened.store);
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, { ...opened, store: holding.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const firstPage = await tableIn(root, 'relationships', ['id']);
     const firstParts = holding.held();
@@ -169,7 +170,7 @@ describe('a page that opens its parts in workers', () => {
         return new Promise((_, reject) => setTimeout(() => reject(new Error('lost')), 0));
       },
     };
-    const { root } = freshPage();
+    const root = freshRoot();
     const logged = console.error;
     console.error = () => {};
     try {
@@ -189,7 +190,7 @@ describe('a page that opens its parts in workers', () => {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 200_000)), CACHE, () => {});
     let failures = 1;
     const failingOnce: PartStore = { ...opened.store, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : opened.store.hold(parts)) };
-    const { root } = freshPage();
+    const root = freshRoot();
     const logged = console.error;
     console.error = () => {};
     try {
@@ -204,7 +205,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('moves the focus onto the edge row of the page that an arrow key turns to, once its rows are read', async () => {
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     await tableIn(root, 'relationships', []);
     const keys = (): string[] => [...root.querySelectorAll<HTMLElement>('tbody tr')].map((row) => row.dataset['key'] ?? '');
@@ -231,7 +232,7 @@ describe('a page that opens its parts in workers', () => {
     let failures = 0;
     const holding = heldPartsOnlyStore(opened.store).store;
     const store: PartStore = { ...holding, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : holding.hold(parts)) };
-    const { root } = freshPage();
+    const root = freshRoot();
     const owner = root.ownerDocument;
     await mountLarge(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     await tableIn(root, 'relationships', []);
@@ -281,7 +282,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('keeps the column picker open that the user opened while a page reads', async () => {
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     await tableIn(root, 'relationships', []);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
@@ -292,7 +293,7 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('gives its tabs the keys and the one tab stop of the table page', async () => {
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-role="tabs"] [role="tab"]')];
     assert.deepEqual(tabs.map((tab) => tab.getAttribute('tabindex')), TAB_IDS.map((id) => (id === 'document' ? '0' : '-1')));
@@ -305,14 +306,14 @@ describe('a page that opens its parts in workers', () => {
     const packages = Array.from({ length: 40 }, (_, at) => ({ type: 'software_Package', spdxId: `https://example.org/root-${at}`, creationInfo: '_:creationinfo-release', name: `root ${at}` }));
     document['rootElement'] = packages.map((obj) => obj.spdxId);
     const doc = withGraph(RICH, [...graph, ...packages]);
-    const { root } = freshPage();
+    const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT });
     assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(doc));
   });
 
   it('keeps the tab counts and says so when the Document panel cannot be read', async () => {
     const opened = await openDocument(partsOf(html), CACHE, () => {});
-    const { root } = freshPage();
+    const root = freshRoot();
     const errors: unknown[] = [];
     const logged = console.error;
     console.error = (error: unknown) => void errors.push(error);

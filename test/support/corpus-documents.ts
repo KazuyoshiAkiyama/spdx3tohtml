@@ -7,12 +7,13 @@ import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
 import { validating } from '../../src/model/validate.ts';
 import { mount } from '../../src/app/mount.ts';
-import { embeddedJson, noticesJson, repoPath } from '../fixture.ts';
+import { embeddedJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
 import { assertSameMeaning } from '../meaning.ts';
 import { tempDir } from './temp.ts';
 import { fakeGraph } from './fake-graph.ts';
 import { checkModelConformance, drain, validateDocument } from './validation.ts';
+import { freshRoot, pageParts } from './page.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -46,16 +47,12 @@ export function describeDocuments(samples: readonly Sample[]): void {
     };
 
     function open(text: string, view: 'table' | 'graph') {
-      const document = globalThis.document;
-      document.documentElement.lang = 'en';
-      document.body.replaceChildren();
-      const root = document.createElement('div');
-      document.body.append(root);
+      const root = freshRoot();
       let attached = 0;
       mount({
         root,
         document: parseDocument(text),
-        parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), view },
+        parts: pageParts({ view }),
         searchDelay: 0,
         confirm: () => false,
         attachGraph: () => {

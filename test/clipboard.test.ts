@@ -7,10 +7,11 @@ import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { resolveLayout } from '../src/config/columns.ts';
-import { UUID, fixture, noticesJson, indented } from './fixture.ts';
+import { UUID, fixture, indented } from './fixture.ts';
 import { docOf, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -37,10 +38,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const board: Board = { written: [], read: options.read ?? '', copies: [] };
   const mode2 = options.clipboard ?? 'allowed';
   const proto = Object.getPrototypeOf(document.createElement('textarea'));
@@ -76,7 +74,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
   const mounted = mount({
     root,
     document: parseDocument(options.source ?? SAMPLE),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page,
     mode,
     searchDelay: 0,

@@ -3,8 +3,9 @@ import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { embeddedJson, noticesJson, compressionsSettled, indented } from './fixture.ts';
+import { embeddedJson, compressionsSettled, indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -57,10 +58,7 @@ interface Opened {
 function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: MountOptions['page'] }): Opened {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const source = parseDocument(SOURCE);
   const picks: string[] = [];
   const connectSources: (number | null)[] = [];
@@ -71,7 +69,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(options.edit ? {} : { edit: false }) },
+    parts: pageParts(options.edit ? {} : { edit: false }),
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
     searchDelay: 0,

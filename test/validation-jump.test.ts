@@ -5,9 +5,10 @@ import { SCENE_BUDGET } from '../src/model/depth.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { tableFacts } from '../src/model/tables.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const INCOMPLETE = fixture('incomplete-sample.spdx.json');
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
@@ -21,10 +22,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
   const document = globalThis.document;
   const view = document.defaultView;
   assert.ok(view);
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   let scene: GraphElements | null = null;
   let focused: HTMLElement | null = null;
   view.HTMLElement.prototype.focus = function focus(this: HTMLElement): void { focused = this; };
@@ -33,7 +31,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
   mount({
     root,
     document: doc,
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(options.view ? { view: options.view } : {}) },
+    parts: pageParts(options.view ? { view: options.view } : {}),
     ...(options.page ? { page: options.page } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
     searchDelay: 0,

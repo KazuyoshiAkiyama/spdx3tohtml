@@ -6,19 +6,20 @@ import { graphOf, parseDocument } from '../src/model/document.ts';
 import { relationshipTypeValues } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture, repoPath, noticesJson } from './fixture.ts';
-import { domEvent, freshPage, NEUTRAL, page } from './support/graph-page.ts';
+import { fixture, repoPath } from './fixture.ts';
+import { domEvent, NEUTRAL, page } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const source = parseDocument(fixture('agl-base-files.spdx.json'));
     const seen: GraphElements[] = [];
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -78,7 +79,7 @@ describe('mount', () => {
   });
 
   it('selects the object named by a validation path', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const source = parseDocument(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [{ type: 'software_Package', name: 'broken' }],
@@ -86,7 +87,7 @@ describe('mount', () => {
     mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
@@ -100,7 +101,7 @@ describe('mount', () => {
   });
 
   it('lists what the model requires beyond the schema apart from the schema issues', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const source = parseDocument(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [
@@ -112,7 +113,7 @@ describe('mount', () => {
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
@@ -128,7 +129,7 @@ describe('mount', () => {
   });
 
   it('judges each object by the bounds of its most specific class and its ancestors, and skips an unknown class', () => {
-    const { root } = freshPage();
+    const root = freshRoot();
     mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -149,7 +150,7 @@ describe('mount', () => {
           },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => true,
@@ -171,7 +172,7 @@ describe('mount', () => {
   });
 
   it('does not inject markup from a property value', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -182,7 +183,7 @@ describe('mount', () => {
           name: '<img src="https://evil.example/x">',
         }],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -194,7 +195,7 @@ describe('mount', () => {
 
   it('shows markup as text in the cells of a table page, in the cell popup and in the document panel', () => {
     const evil = '<img src="https://evil.example/x">';
-    const { document, root } = freshPage();
+    const root = freshRoot();
     mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -215,7 +216,7 @@ describe('mount', () => {
           },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'table',
       searchDelay: 0,
       confirm: () => false,
@@ -234,13 +235,13 @@ describe('mount', () => {
   });
 
   it('switches the interface language without changing the SPDX document', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const source = parseDocument(fixture('agl-base-files.spdx.json'));
     let asked = '';
     const mounted = mount({
       root,
       document: source,
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: (message) => {
@@ -303,14 +304,14 @@ describe('mount', () => {
   });
 
   it('starts in view mode and keeps an edit when the mode changes back', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const mounted = mount({
       root,
       document: parseDocument(JSON.stringify({
         '@context': 'c',
         '@graph': [{ type: 'software_Package', name: 'fstab', spdxId: 'urn:fstab' }],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -349,7 +350,7 @@ describe('mount', () => {
   });
 
   it('refuses an identifier that another object carries', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const mounted = mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -359,7 +360,7 @@ describe('mount', () => {
           { type: 'software_Package', name: 'beta', spdxId: 'urn:beta' },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -385,7 +386,7 @@ describe('mount', () => {
   });
 
   it('draws an edge from each end of an array from, and keeps the shapes of from and to after an edit of the relationship', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const seen: GraphElements[] = [];
     let select: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
     const mounted = mount({
@@ -399,7 +400,7 @@ describe('mount', () => {
           { type: 'Relationship', spdxId: 'urn:r', from: ['urn:a', 'urn:b'], to: 'urn:c', relationshipType: 'other', comment: 'before' },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -434,12 +435,12 @@ function snapshot(elements: GraphElements, layout: string): { layout: string; no
 
 describe('graph controls', () => {
   it('opens a property card, drills into the element, and restores the main graph', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const seen: { layout: string; nodes: number; externals: number }[] = [];
     mount({
       root,
       document: parseDocument(fixture('agl-base-files.spdx.json')),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -554,7 +555,7 @@ describe('graph controls', () => {
   });
 
   it('creates one relationship for each selected row and reports the skip', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const mounted = mount({
       root,
       document: parseDocument(JSON.stringify({
@@ -565,7 +566,7 @@ describe('graph controls', () => {
           { type: 'software_File', name: 'gamma', spdxId: 'gamma' },
         ],
       })),
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,
@@ -620,7 +621,7 @@ describe('graph controls', () => {
   });
 
   it('closes a pure-view card that the human overview cannot draw as a node', () => {
-    const { document, root } = freshPage();
+    const root = freshRoot();
     const doc = parseDocument(JSON.stringify({
       '@context': 'c',
       '@graph': [
@@ -635,7 +636,7 @@ describe('graph controls', () => {
     mount({
       root,
       document: doc,
-      parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
       confirm: () => false,

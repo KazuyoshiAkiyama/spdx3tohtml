@@ -11,6 +11,7 @@ import { BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -171,14 +172,11 @@ const PAGES: [label: string, parts: Partial<MountOptions['parts']>][] = [
 function mountPage(parts: Partial<MountOptions['parts']>) {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   mount({
     root,
     document: parseDocument(SOURCE),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...parts },
+    parts: pageParts(parts),
     searchDelay: 0,
     attachGraph: () => fakeGraph(),
   });

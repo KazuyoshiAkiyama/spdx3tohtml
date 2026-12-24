@@ -4,9 +4,10 @@ import { cellEditor } from '../src/model/cell-edit.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const held = parseDocument(SBOM);
@@ -22,15 +23,12 @@ const SECURITY = [...new Set(graphOf(held).map(primaryType))].filter((type) => t
 function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   let select: (index: number, origin: 'node') => void = () => {};
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page: 'graph',
     mode,
     lang: 'en',

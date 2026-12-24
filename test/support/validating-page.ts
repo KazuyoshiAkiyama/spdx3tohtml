@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { mount } from '../../src/app/mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
-import { noticesJson } from '../fixture.ts';
 import { fakeGraph } from './fake-graph.ts';
+import { freshRoot, pageParts } from './page.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
 const ANN = { type: 'Person', spdxId: 'urn:ann', name: 'Ann', creationInfo: '_:info' };
@@ -21,10 +21,7 @@ export function openPage(source: string, t: TestContext) {
   let clock = 0;
   t.mock.method(performance, 'now', () => (clock += 1));
   const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const soon: (() => void)[] = [];
   const frames: (() => void)[] = [];
   let attached = 0;
@@ -32,7 +29,7 @@ export function openPage(source: string, t: TestContext) {
   mount({
     root,
     document: doc,
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     searchDelay: 0,
     schedule: { soon: (task) => soon.push(task), afterPaint: (task) => frames.push(task) },
     attachGraph: () => {

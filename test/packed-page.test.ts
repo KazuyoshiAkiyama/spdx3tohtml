@@ -15,10 +15,11 @@ import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
-import { embeddedJson, fixture, licenseTexts, noticesJson, repoPath, indented } from './fixture.ts';
+import { embeddedJson, fixture, licenseTexts, repoPath, indented } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
 const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
@@ -81,7 +82,7 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
 
 async function written(json: string, options: { partCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
   let out = '';
-  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', graph: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
+  await streamPage({ source: [json], page: pageParts({ title: 'rich', ...(options.lang ? { lang: options.lang } : {}) }), list: null, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
   return out;
 }
 
@@ -111,7 +112,7 @@ describe('the page', () => {
 
   it('holds the JSON of the parts that the page writes for the same document', async () => {
     const page = await convert(['rich.json']);
-    const saved = (await savedPage({ title: 'rich', css: '', js: '', graph: '', notices: '' }, parseDocument(RICH))).join('');
+    const saved = (await savedPage(pageParts({ title: 'rich', notices: '' }), parseDocument(RICH))).join('');
     assert.deepEqual(await decompressed(page), await decompressed(saved));
   });
 
@@ -276,14 +277,12 @@ describe('Save JSON-LD', () => {
 describe('Save HTML', () => {
   function open(): { click(role: string): void; root: HTMLElement; picks: string[] } {
     const document = globalThis.document;
-    document.body.replaceChildren();
-    const root = document.createElement('div');
-    document.body.append(root);
+    const root = freshRoot();
     const picks: string[] = [];
     mount({
       root,
       document: parseDocument(RICH),
-      parts: { title: 'rich', css: '', js: '', graph: '', notices: noticesJson() },
+      parts: pageParts({ title: 'rich' }),
       searchDelay: 0,
       host: {
         location: { protocol: 'file:', pathname: '/work/rich.html', reload() {} },

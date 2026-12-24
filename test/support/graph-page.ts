@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { parseDocument } from '../../src/model/document.ts';
 import { mount } from '../../src/app/mount.ts';
 import type { GraphElements, GraphNodeData } from '../../src/model/presentation.ts';
-import { fixture, noticesJson } from '../fixture.ts';
+import { fixture } from '../fixture.ts';
 import { fakeGraph } from './fake-graph.ts';
+import { freshRoot, pageParts } from './page.ts';
 
 export const NEUTRAL = '#607089';
 
 export function page(source: string = fixture('agl-base-files.spdx.json')) {
-  const { document, root } = freshPage();
+  const root = freshRoot();
   const seen: GraphElements[] = [];
   const views: unknown[] = [];
   const fades: (number | null)[] = [];
@@ -17,7 +18,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
   mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
     confirm: () => false,
@@ -71,16 +72,6 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
       return found;
     },
   };
-}
-
-export function freshPage(): { document: Document; root: HTMLElement } {
-  const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  root.id = 'app';
-  document.body.append(root);
-  return { document, root };
 }
 
 export function domEvent(document: Document, type: string, init?: EventInit): Event {

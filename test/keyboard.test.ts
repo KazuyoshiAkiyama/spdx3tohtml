@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const NAMES = ['alpha', 'beta', 'gamma', 'alphabet'];
 
@@ -11,14 +11,12 @@ function open(options: Partial<MountOptions> = {}) {
   const document = globalThis.document;
   const view = document.defaultView;
   assert.ok(view);
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const centered: number[] = [];
   mount({
     root,
     document: parseDocument(JSON.stringify({ '@context': 'c', '@graph': NAMES.map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })) })),
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson(), ...(options.page === 'graph' ? { view: 'graph' as const } : {}) },
+    parts: pageParts(options.page === 'graph' ? { view: 'graph' as const } : {}),
     searchDelay: 60_000,
     attachGraph: () => fakeGraph({ center: (index) => centered.push(index) }),
     ...options,

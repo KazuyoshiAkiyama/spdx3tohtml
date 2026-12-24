@@ -3,9 +3,10 @@ import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { mount, type Mounted, type MountOptions } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { fixture, noticesJson } from './fixture.ts';
+import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -29,11 +30,7 @@ function documentOf(graph: unknown[]): SpdxDocument {
 
 function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
   const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  root.id = 'app';
-  document.body.append(root);
+  const root = freshRoot();
   const seen: GraphElements[] = [];
   const shown: number[][] = [];
   const confirms: string[] = [];
@@ -42,7 +39,7 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
     mode: 'edit',

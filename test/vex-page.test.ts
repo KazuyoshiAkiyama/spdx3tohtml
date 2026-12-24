@@ -5,8 +5,9 @@ import { resolveLayout } from '../src/config/columns.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { VexStatement } from '../src/model/vex.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { fixture, noticesJson, compressionsSettled } from './fixture.ts';
+import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -25,16 +26,13 @@ interface Options {
 function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 'en', layout }: Options = {}) {
   const document = globalThis.document;
   const owner = document.defaultView as Window & typeof globalThis;
-  document.documentElement.lang = lang;
-  document.body.replaceChildren();
-  const root = document.createElement('div');
+  const root = freshRoot(lang);
   let focused: HTMLElement | null = null;
   owner.HTMLElement.prototype.focus = function focus(this: HTMLElement): void { focused = this; };
-  document.body.append(root);
   const mounted = mount({
     root,
     document: parseDocument(source),
-    parts: { title: 'spdx3tohtml', css: '', js: '', graph: '', notices: noticesJson(), ...(view ? { view } : {}), ...(statements ? { vex: JSON.stringify(vex) } : {}) },
+    parts: pageParts({ ...(view ? { view } : {}), ...(statements ? { vex: JSON.stringify(vex) } : {}) }),
     ...(statements ? { vex } : {}),
     ...(mode ? { mode } : {}),
     ...(layout ? { layout } : {}),

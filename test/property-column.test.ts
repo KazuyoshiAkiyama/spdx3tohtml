@@ -5,9 +5,10 @@ import type { ColumnConfig } from '../src/config/schema.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GridTab } from '../src/model/tabs.ts';
-import { noticesJson, indented } from './fixture.ts';
+import { indented } from './fixture.ts';
 import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -25,16 +26,12 @@ const SOURCE = JSON.stringify({
 const config = (tab: GridTab, columns: ColumnConfig['tables'][GridTab] & object): ColumnConfig => ({ version: 1, tables: { [tab]: columns } });
 
 function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode'] = 'edit', text: string = SOURCE) {
-  const document = globalThis.document;
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const source = parseDocument(text);
   const mounted = mount({
     root,
     document: source,
-    parts: { title: 't', css: '', js: '', graph: '', notices: noticesJson() },
+    parts: pageParts(),
     searchDelay: 0,
     confirm: () => false,
     attachGraph: () => fakeGraph(),

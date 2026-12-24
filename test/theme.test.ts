@@ -12,6 +12,7 @@ import { FAMILY_COLOR } from '../src/model/presentation.ts';
 import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { freshRoot, pageParts } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -57,14 +58,11 @@ function contrast(left: string, right: string): number {
 }
 
 function mounted(parts: { title: string; icon?: string }): HTMLElement {
-  const document = globalThis.document;
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   mount({
     root,
     document: parseDocument(SOURCE),
-    parts: { css: '', js: '', graph: '', notices: noticesJson(), ...parts },
+    parts: pageParts(parts),
     searchDelay: 0,
     attachGraph: () => fakeGraph(),
   });

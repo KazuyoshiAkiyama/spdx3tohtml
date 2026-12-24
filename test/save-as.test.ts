@@ -9,6 +9,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
+import { freshRoot } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -29,10 +30,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  document.documentElement.lang = 'en';
-  document.body.replaceChildren();
-  const root = document.createElement('div');
-  document.body.append(root);
+  const root = freshRoot();
   const picks: Picked[] = [];
   const opened: string[] = [];
   let reloads = 0;
