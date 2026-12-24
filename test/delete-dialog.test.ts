@@ -30,12 +30,11 @@ function sample(more: Obj[] = []): SpdxDocument {
   ]);
 }
 
-function open(source: SpdxDocument, confirm: (message: string) => boolean = () => true) {
+function open(source: SpdxDocument) {
   const document = globalThis.document;
   const root = freshRoot();
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
-  const confirms: string[] = [];
   let onSelect: (index: number | null, origin: 'node' | 'edge' | 'canvas') => void = () => {};
   let hooks: ConnectHooks | undefined;
   const mounted = mount({
@@ -45,10 +44,6 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,
-    confirm: (message) => {
-      confirms.push(message);
-      return confirm(message);
-    },
     attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;
@@ -77,7 +72,7 @@ function open(source: SpdxDocument, confirm: (message: string) => boolean = () =
     root,
     find,
     click,
-    confirms,
+    asked: (): string | null => root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent ?? null,
     at,
     written: (): string => indented(mounted.getDocument()),
     remove(id: string): void {
@@ -104,7 +99,7 @@ describe('the dialog of a delete that other objects name', () => {
     const page = open(source);
     page.remove('urn:b');
     assert.equal(page.dialog.open, true);
-    assert.deepEqual(page.confirms, []);
+    assert.equal(page.asked(), null);
     assert.equal(page.written(), indented(source));
     assert.equal(page.find('dialog[data-role="cascade-dialog"] h2').textContent, 'Delete beta');
     assert.equal(
@@ -161,14 +156,16 @@ describe('the dialog of a delete that other objects name', () => {
     const page = open(source);
     page.remove('urn:a');
     assert.equal(page.dialog.open, false);
-    assert.deepEqual(page.confirms, ['Delete alpha. This also removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.']);
+    assert.equal(page.asked(), 'Delete alpha. This also removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.');
+    page.click('[data-role="confirm-yes"]');
     assert.equal(page.at('urn:a'), -1);
     page.remove('urn:n2');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.confirms.length, 1);
+    assert.equal(page.asked(), null);
     assert.equal(page.at('urn:n2'), -1);
-    const declined = open(source, () => false);
+    const declined = open(source);
     declined.remove('urn:a');
+    declined.click('[data-role="confirm-cancel"]');
     assert.equal(declined.written(), indented(source));
   });
 
@@ -251,7 +248,7 @@ describe('the dialog of a delete that other objects name', () => {
     const page = open(sample([{ type: 'software_File', spdxId: 'urn:b', name: 'beta again' }]));
     page.remove('urn:b');
     assert.equal(page.dialog.open, false);
-    assert.deepEqual(page.confirms, []);
+    assert.equal(page.asked(), null);
     assert.equal(page.status(), 'Deleted beta.');
     const graph = graphOf(parseDocument(page.written()));
     assert.deepEqual(graph.map((obj) => obj['name'] ?? obj['spdxId'] ?? obj['@id']), ['_:info', 'Ann', 'doc', 'alpha', 'urn:r', 'urn:n', 'second note', 'beta again']);

@@ -137,7 +137,6 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     document: parseDocument(source),
     parts: pageParts(),
     searchDelay: 0,
-    confirm: () => false,
     attachGraph: (_container, elements) => {
       attached += 1;
       seen.push(elements);

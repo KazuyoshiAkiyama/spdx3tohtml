@@ -34,7 +34,6 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     ...(options.page ? { page: options.page } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
     searchDelay: options.searchDelay ?? 0,
-    confirm: () => false,
     attachGraph: (_container, elements) => {
       scene = elements;
       return fakeGraph({ update(next) { scene = next; }, center(index) { centered.push(index); } });

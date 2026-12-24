@@ -42,7 +42,6 @@ function open(source: SpdxDocument) {
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,
-    confirm: () => true,
     attachGraph: (_container, _elements, _layout, select) => {
       onSelect = select;
       return fakeGraph();

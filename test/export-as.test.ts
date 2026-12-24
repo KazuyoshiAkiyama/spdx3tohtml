@@ -51,7 +51,6 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     document: parseDocument(source),
     parts: pageParts({ title }),
     searchDelay: 0,
-    confirm: () => false,
     host,
     now: () => new Date('2027-01-02T03:04:05.000Z'),
     attachGraph: () => fakeGraph(),

@@ -25,7 +25,6 @@ function page(source = fixture('agl-base-files.spdx.json')) {
     parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
-    confirm: () => true,
     attachGraph: (_container, elements, _layout, select, _box, _wheel, connect) => {
       seen.push(elements);
       onSelect = select;

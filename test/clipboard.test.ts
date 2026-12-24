@@ -80,7 +80,6 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     searchDelay: 0,
     clipboard,
     ...(options.layout ? { layout: options.layout } : {}),
-    confirm: () => true,
     attachGraph: (_container, elements, _layout, select, box) => {
       seen.push(elements);
       apply = box;

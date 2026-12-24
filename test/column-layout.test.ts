@@ -43,7 +43,6 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
       pick: async () => ({ name: 'report.html', write: async (content: Blob) => void picks.push(await content.text()) }),
     },
     searchDelay: 0,
-    confirm: () => false,
     attachGraph: () => fakeGraph(),
     ...(layout === undefined ? {} : { layout }),
   });

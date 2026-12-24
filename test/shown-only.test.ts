@@ -32,7 +32,6 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     page: 'graph',
     mode,
     lang: 'en',
-    confirm: () => true,
     attachGraph: (_host, _elements, _layout, onSelect) => {
       select = onSelect;
       return fakeGraph();

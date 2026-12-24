@@ -103,6 +103,57 @@ export function buildCascadeDialog(owner: Document, lang: () => Lang): CascadeDi
   };
 }
 
+interface ConfirmQuestion {
+  title(lang: Lang): string;
+  message(lang: Lang): string;
+  yes(): void;
+}
+
+export interface ConfirmDialog {
+  dialog: HTMLDialogElement;
+  ask(question: ConfirmQuestion): void;
+  apply(): void;
+}
+
+export function buildConfirmDialog(owner: Document, lang: () => Lang): ConfirmDialog {
+  const dialog = owner.createElement('dialog');
+  dialog.dataset['role'] = 'confirm-dialog';
+  const heading = owner.createElement('h2');
+  const body = owner.createElement('p');
+  body.dataset['role'] = 'confirm-text';
+  const menu = owner.createElement('menu');
+  const cancel = push(owner, 'confirm-cancel');
+  const yes = push(owner, 'confirm-yes', 'primary');
+  menu.append(cancel, yes);
+  dialog.append(heading, body, menu);
+  let asked: ConfirmQuestion | null = null;
+  const apply = (): void => {
+    const current = lang();
+    cancel.textContent = text(current, 'cancel');
+    yes.textContent = text(current, 'deleteConfirm');
+    if (!asked) return;
+    heading.textContent = asked.title(current);
+    body.textContent = asked.message(current);
+  };
+  cancel.addEventListener('click', () => dialog.close());
+  // The answer may ask the next question in this dialog before the close event of this one arrives, so the close event clears nothing.
+  yes.addEventListener('click', () => {
+    const question = asked;
+    asked = null;
+    dialog.close();
+    question?.yes();
+  });
+  return {
+    dialog,
+    ask(question) {
+      asked = question;
+      apply();
+      if (!dialog.open) dialog.showModal();
+    },
+    apply,
+  };
+}
+
 interface RootQuestion {
   name: string;
   candidates: readonly RootCandidate[];

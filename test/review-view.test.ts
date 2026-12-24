@@ -17,7 +17,6 @@ interface Page {
   mounted: Mounted;
   seen: GraphElements[];
   shown: number[][];
-  confirms: string[];
   selectNode: SelectNode;
   selectBox: SelectBox;
 }
@@ -33,7 +32,6 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
   const root = freshRoot();
   const seen: GraphElements[] = [];
   const shown: number[][] = [];
-  const confirms: string[] = [];
   let selectNode: SelectNode | undefined;
   let selectBox: SelectBox | undefined;
   const mounted = mount({
@@ -43,10 +41,6 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     page: 'graph',
     searchDelay: 0,
     mode: 'edit',
-    confirm: (message) => {
-      confirms.push(message);
-      return false;
-    },
     attachGraph: (_container, elements, _layout, onSelect, onBox) => {
       selectNode = onSelect;
       selectBox = onBox;
@@ -75,7 +69,6 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     mounted,
     seen,
     shown,
-    confirms,
     selectNode: (...args) => selectNode?.(...args),
     selectBox: (...args) => selectBox?.(...args),
   };
@@ -305,9 +298,8 @@ describe('inspector editing', () => {
     rowNamed(page, 'Ann').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
     assert.match(warning, /^Deleting this object removes \d+ relationships and changes \d+\. 2 properties of other objects name it/);
-    const asked = page.confirms.length;
     click(page, 'button[data-role="delete-object"]');
-    assert.equal(page.confirms.length, asked);
+    assert.equal(page.root.querySelector('dialog[data-role="confirm-dialog"][open]'), null);
     assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), true);
     assert.match(find(page.root, '[data-role="cascade-text"]').textContent ?? '', /other objects name it in a property\. A delete of Ann alone/);
     click(page, 'button[data-role="cascade-cancel"]');
@@ -316,9 +308,8 @@ describe('inspector editing', () => {
     assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects name it. The delete asks whether to delete those objects too.');
     rowNamed(page, 'urn:r').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(page.root.querySelector('#inspector [data-role="reference-warning"]') === null, true);
-    const before = page.confirms.length;
     click(page, 'button[data-role="delete-object"]');
-    assert.equal(page.confirms.length, before);
+    assert.equal(page.root.querySelector('dialog[data-role="confirm-dialog"][open]'), null);
     assert.match(find(page.root, '[data-role="bulk-status"]').textContent ?? '', /^Deleted /);
   });
 });

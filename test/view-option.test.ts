@@ -99,7 +99,6 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     ...(options.page ? { page: options.page } : {}),
     ...(options.nav ? { nav: options.nav } : {}),
     searchDelay: 0,
-    confirm: () => true,
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},

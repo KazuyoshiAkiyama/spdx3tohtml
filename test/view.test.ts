@@ -22,7 +22,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: (_container, elements) => {
         seen.push(elements);
         return fakeGraph({
@@ -90,7 +89,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => true,
       attachGraph: () => fakeGraph(),
     });
     const issue = root.querySelector('button[data-role="issue"]') as HTMLButtonElement;
@@ -116,7 +114,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => true,
       attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('[data-role="schema-issues"] button').length, 0);
@@ -153,7 +150,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => true,
       attachGraph: () => fakeGraph(),
     });
     const issues = [...root.querySelectorAll('[data-role="model-issues"] button[data-role="model-issue"]')].map((issue) => issue.textContent);
@@ -186,7 +182,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: () => fakeGraph(),
     });
     assert.equal(root.querySelectorAll('img').length, 0);
@@ -219,7 +214,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'table',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: () => fakeGraph(),
     });
     const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`tbody td[data-column="${column}"]`));
@@ -237,19 +231,16 @@ describe('mount', () => {
   it('switches the interface language without changing the SPDX document', () => {
     const root = freshRoot();
     const source = parseDocument(fixture('agl-base-files.spdx.json'));
-    let asked = '';
     const mounted = mount({
       root,
       document: source,
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: (message) => {
-        asked = message;
-        return false;
-      },
       attachGraph: () => fakeGraph(),
     });
+    // The DOM of the tests has no modal dialog.
+    for (const dialog of root.querySelectorAll('dialog')) dialog.showModal = () => dialog.setAttribute('open', '');
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
@@ -288,7 +279,7 @@ describe('mount', () => {
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(asked, 'etc/fstab を削除します。あわせて Relationship 0 件を削除し、1 件を変更します。');
+    assert.equal(root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent, 'etc/fstab を削除します。あわせて Relationship 0 件を削除し、1 件を変更します。');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
     const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;
@@ -314,7 +305,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: () => fakeGraph(),
     });
     const shell = root.querySelector('.shell');
@@ -363,7 +353,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: () => fakeGraph(),
     });
     editMode(root, document);
@@ -403,7 +392,6 @@ describe('mount', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: (_container, elements, _layout, onSelect) => {
         seen.push(elements);
         select = onSelect;
@@ -443,7 +431,6 @@ describe('graph controls', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: (_container, elements, layout) => {
         seen.push(snapshot(elements, layout));
         return fakeGraph({
@@ -569,7 +556,6 @@ describe('graph controls', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: () => fakeGraph(),
     });
     const bulk = root.querySelector('button[data-role="bulk"]') as HTMLButtonElement;
@@ -639,7 +625,6 @@ describe('graph controls', () => {
       parts: pageParts(),
       page: 'graph',
       searchDelay: 0,
-      confirm: () => false,
       attachGraph: (_container, _elements, layout, onSelect) => {
         selectNode = onSelect;
         layouts.push(layout);

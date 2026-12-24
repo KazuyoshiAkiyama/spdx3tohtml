@@ -21,7 +21,6 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
     ...(mode ? { mode } : {}),
     lang,
     searchDelay: 0,
-    confirm: () => true,
     attachGraph: () => fakeGraph(),
   });
   const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];

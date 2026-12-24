@@ -54,7 +54,6 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     document: parseDocument(source),
     parts: pageParts(),
     searchDelay: 0,
-    confirm: () => false,
     nav: past.host,
     attachGraph: (_container, elements, _layout, select) => {
       seen.push(elements);
@@ -945,10 +944,11 @@ describe('Back and Forward with edits', () => {
   });
 
   it('changes the screen with one Back after a delete that leaves the screen of the entry before it', () => {
-    const page = edit({ confirm: () => true });
+    const page = edit();
     page.tab('files');
     page.choose('boot.bin');
     page.click('button[data-role="delete-object"]');
+    page.click('button[data-role="confirm-yes"]');
     assert.equal(page.stored('urn:fw-file'), undefined);
     assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: '' });
     assert.deepEqual(page.past.entries, ['', '#tab=files', '#tab=files']);
@@ -975,7 +975,7 @@ describe('Back and Forward with edits', () => {
   });
 
   it('stays on the page when Back finds only the screen that is shown before it', () => {
-    const page = edit({ confirm: () => true });
+    const page = edit();
     page.choose('tool');
     page.click('button[data-role="delete-object"]');
     assert.deepEqual(page.past.entries, ['', '']);

@@ -55,11 +55,10 @@ interface Options {
   mode?: MountOptions['mode'];
   edit?: boolean;
   lang?: 'en' | 'ja';
-  confirm?: ((message: string) => boolean) | null;
   diff?: MountOptions['diff'];
 }
 
-function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confirm = () => false, diff }: Options = {}) {
+function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }: Options = {}) {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = lang;
@@ -67,7 +66,6 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
   focused = null;
   const root = document.createElement('div');
   document.body.append(root);
-  const confirms: string[] = [];
   const mounted = mount({
     root,
     document: parseDocument(source),
@@ -76,10 +74,6 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
     ...(edit ? { mode } : {}),
     ...(diff ? { diff } : {}),
     searchDelay: 0,
-    ...(confirm ? { confirm: (message: string) => {
-      confirms.push(message);
-      return confirm(message);
-    } } : {}),
     attachGraph: () => fakeGraph(),
   });
   // The DOM of the tests has no modal dialog. A browser gives the focus back to the element that had it when the dialog opened, before the close event.
@@ -128,7 +122,8 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', confir
   const dialog = (role: string): HTMLDialogElement => find<HTMLDialogElement>(`dialog[data-role="${role}"]`);
   const undo = (): void => click('button[data-role="undo"]');
   const active = (): Element | null => document.activeElement;
-  return { root, mounted, confirms, find, fire, click, tab, rows, names, row, items, menu, choose, objects, typed, selected, dialog, undo, active, view };
+  const asked = (): string | null => root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent ?? null;
+  return { root, mounted, asked, find, fire, click, tab, rows, names, row, items, menu, choose, objects, typed, selected, dialog, undo, active, view };
 }
 
 describe('Add row of the row menu', () => {
@@ -407,7 +402,7 @@ describe('Delete row of the row menu', () => {
     const page = open();
     page.tab('files');
     page.choose('stray.txt', 'menu-delete-row');
-    assert.deepEqual(page.confirms, []);
+    assert.equal(page.asked(), null);
     assert.deepEqual(page.names(), []);
     assert.deepEqual(page.typed('software_File'), []);
     page.undo();
@@ -429,30 +424,13 @@ describe('Delete row of the row menu', () => {
     assert.deepEqual(options(), withFile.filter((type) => type !== 'software_File'));
   });
 
-  it('asks the confirm first when the delete also removes relationships, and keeps the row when it is refused', () => {
-    let answer = false;
-    const page = open({ confirm: () => answer });
-    page.choose('tool', 'menu-delete-row');
-    assert.equal(page.confirms.length, 1);
-    assert.match(page.confirms[0] ?? '', /^Delete tool\. This also removes 1 relationships/);
-    assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);
-    answer = true;
-    page.choose('tool', 'menu-delete-row');
-    assert.equal(page.confirms.length, 2);
-    assert.deepEqual(page.typed('software_Package'), ['firmware']);
-    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), false);
-    page.undo();
-    assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);
-    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), true);
-  });
-
   it('goes through the cascade dialog when other objects name the element, and undo restores all of it in one step', () => {
     const page = open();
     const dialog = page.find('dialog[data-role="cascade-dialog"]');
     page.tab('other');
     page.choose('Ann', 'menu-delete-row');
     assert.equal(dialog.hasAttribute('open'), true);
-    assert.deepEqual(page.confirms, []);
+    assert.equal(page.asked(), null);
     assert.equal(page.objects().length, 7);
     page.click('button[data-role="cascade-cancel"]');
     assert.equal(page.objects().length, 7);
@@ -483,20 +461,19 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
   };
 
   it('says how many rows go in the item and in the question, and keeps every row when it is refused', () => {
-    let answer = false;
-    const page = open({ source: FANOUT, confirm: () => answer });
+    const page = open({ source: FANOUT });
     page.tab('relationships');
     assert.equal(page.rows().length, 3);
     page.fire(rowOfR4(page), 'contextmenu');
     assert.equal(page.find('[data-role="menu-delete-row"]').textContent, 'Delete all 2 rows');
     page.click('[data-role="menu-delete-row"]');
-    assert.deepEqual(page.confirms, ['These 2 rows are one element. Deleting it removes all 2 rows.']);
+    assert.equal(page.asked(), 'These 2 rows are one element. Deleting it removes all 2 rows.');
+    page.click('[data-role="confirm-cancel"]');
     assert.equal(page.rows().length, 3);
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), true);
-    answer = true;
     page.fire(rowOfR4(page), 'contextmenu');
     page.click('[data-role="menu-delete-row"]');
-    assert.equal(page.confirms.length, 2);
+    page.click('[data-role="confirm-yes"]');
     assert.equal(page.rows().length, 1);
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), false);
     page.undo();
@@ -521,7 +498,7 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     page.fire(page.rows()[0] as HTMLElement, 'contextmenu');
     assert.equal(page.find('[data-role="menu-delete-row"]').textContent, 'Delete row');
     page.click('[data-role="menu-delete-row"]');
-    assert.deepEqual(page.confirms, []);
+    assert.equal(page.asked(), null);
     assert.equal(page.rows().length, 2);
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), false);
     page.undo();
@@ -534,7 +511,7 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     page.fire(rowOfR4(page), 'contextmenu');
     assert.equal(page.find('[data-role="menu-delete-row"]').textContent, '2 行をすべて削除');
     page.click('[data-role="menu-delete-row"]');
-    assert.deepEqual(page.confirms, ['この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。']);
+    assert.equal(page.asked(), 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
   });
 });
 
@@ -545,11 +522,12 @@ describe('the confirmation of a delete', () => {
   };
 
   it('asks in a dialog of the page, deletes on Delete, and undo brings the element back', () => {
-    const page = open({ confirm: null });
+    const page = open();
     refusing(page);
     page.choose('tool', 'menu-delete-row');
     const dialog = page.dialog('confirm-dialog');
     assert.equal(dialog.open, true);
+    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete tool');
     assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Delete tool\. This also removes 1 relationships/);
     assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'Cancel');
     assert.equal(page.find('[data-role="confirm-yes"]').textContent, 'Delete');
@@ -564,7 +542,7 @@ describe('the confirmation of a delete', () => {
   });
 
   it('keeps the document when the dialog is cancelled or closed with Escape', () => {
-    const page = open({ confirm: null });
+    const page = open();
     refusing(page);
     const before = page.objects();
     page.choose('tool', 'menu-delete-row');
@@ -577,11 +555,12 @@ describe('the confirmation of a delete', () => {
   });
 
   it('asks how many rows go before it asks about the relationships, in Japanese on a Japanese page', () => {
-    const page = open({ source: FANOUT, lang: 'ja', confirm: null });
+    const page = open({ source: FANOUT, lang: 'ja' });
     refusing(page);
     page.tab('relationships');
     page.fire(page.rows()[1] as HTMLElement, 'contextmenu');
     page.click('[data-role="menu-delete-row"]');
+    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, '2 行をすべて削除');
     assert.equal(page.find('[data-role="confirm-text"]').textContent, 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
     assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'キャンセル');
     assert.equal(page.find('[data-role="confirm-yes"]').textContent, '削除');

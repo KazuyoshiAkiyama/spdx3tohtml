@@ -109,7 +109,6 @@ export interface MountOptions {
   vex?: readonly VexStatement[];
   licenseTexts?: LicenseTexts;
   diff?: DiffBase;
-  confirm?: (message: string) => boolean;
   clipboard?: ClipboardApi | null;
   host?: Partial<ExportHost>;
   now?: () => Date;
@@ -190,7 +189,6 @@ export function mount(options: MountOptions): Mounted {
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
   let graphReady: (() => void)[] = [];
   const schedule = options.schedule ?? null;
-  const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const doc = options.root.ownerDocument;
   const isColumn = columnCheck(tableLayout);
   const nav = navSync(navHostOf(options.nav, doc.defaultView), currentNav, applyNav);
@@ -200,7 +198,7 @@ export function mount(options: MountOptions): Mounted {
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
-  const edits = editCommands({ root: options.root, state, shellOf: () => shell, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render });
+  const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, revealNew, redrawInspector, render });
   const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
   const exporting = exportCommands({
     owner: doc,
@@ -1288,12 +1286,7 @@ export function mount(options: MountOptions): Mounted {
       }),
       add: user(edits.addForTab),
       rowsBehind,
-      remove: user((index: number) => {
-        const rows = rowsBehind(index);
-        if (rows > 1 && !ask(text(state.lang, 'deleteRowsAsk', { count: rows }))) return;
-        select(index);
-        edits.removeAt(index);
-      }),
+      remove: user((index: number) => edits.removeRows(index, rowsBehind(index))),
     });
     api.dialogHost.append(clip.element, ...dialogs.map((built) => built.dialog));
     const busy = (): boolean => dialogs.some((built) => built.dialog.open);

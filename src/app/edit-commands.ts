@@ -17,14 +17,14 @@ import type { Report } from './report.ts';
 import type { Card } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
+import { buildCascadeDialog, buildConfirmDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
 import { giveBack } from './focus.ts';
 
 interface EditPort {
   root: HTMLElement;
   state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[]; readonly renames: Renames };
   shellOf(): ShellHandle | null;
-  ask(message: string): boolean;
+  select(index: number): void;
   allowEdit(): boolean;
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
   adopt(picked: number[], card: Card): void;
@@ -43,12 +43,13 @@ interface EditCommands {
   openBulk(): void;
   palette(type: string): void;
   removeAt(index: number | null): void;
+  removeRows(index: number, rows: number): void;
   setValue(index: number, key: string, value: Json): void;
   removeKey(index: number, key: string): void;
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ root, state, shellOf, ask, allowEdit, edited, adopt, revealNew, redrawInspector, render }: EditPort): EditCommands {
+export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, revealNew, redrawInspector, render }: EditPort): EditCommands {
   const owner = root.ownerDocument;
   const lang = (): Lang => state.lang;
   const elementDialog = buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
@@ -62,6 +63,7 @@ export function editCommands({ root, state, shellOf, ask, allowEdit, edited, ado
   });
   const cascadeDialog = buildCascadeDialog(owner, lang);
   const rootDialog = buildRootDialog(owner, lang);
+  const confirmDialog = buildConfirmDialog(owner, lang);
   let chooserOpen = false;
 
   function closeChooser(): void {
@@ -166,8 +168,8 @@ export function editCommands({ root, state, shellOf, ask, allowEdit, edited, ado
     const impact = deleteImpact(asked, index);
     const referrers = deleteReferrers(asked, index);
     if (referrers.length === 0) {
-      if (impact.removed + impact.changed > 0 && !ask(confirmText(name, impact, state.lang))) return;
-      removeNow(index, name, false);
+      if (impact.removed + impact.changed === 0) removeNow(index, name, false);
+      else confirmDialog.ask({ title: (current) => text(current, 'cascadeTitle', { name }), message: (current) => confirmText(name, impact, current), yes: () => removeNow(index, name, false) });
       return;
     }
     cascadeDialog.ask({
@@ -183,6 +185,15 @@ export function editCommands({ root, state, shellOf, ask, allowEdit, edited, ado
         removeNow(index, name, withReferrers);
       },
     });
+  }
+
+  function removeRows(index: number, rows: number): void {
+    const remove = (): void => {
+      select(index);
+      removeAt(index);
+    };
+    if (rows > 1) confirmDialog.ask({ title: (current) => text(current, 'deleteRows', { count: rows }), message: (current) => text(current, 'deleteRowsAsk', { count: rows }), yes: remove });
+    else remove();
   }
 
   function removeNow(index: number, name: string, withReferrers: boolean): void {
@@ -249,7 +260,7 @@ export function editCommands({ root, state, shellOf, ask, allowEdit, edited, ado
   }
 
   return {
-    dialogs: [elementDialog, relationshipDialog, bulkDialog, cascadeDialog, rootDialog],
+    dialogs: [elementDialog, relationshipDialog, bulkDialog, cascadeDialog, rootDialog, confirmDialog],
     connectHooks,
     closeChooser,
     addForTab,
@@ -274,6 +285,7 @@ export function editCommands({ root, state, shellOf, ask, allowEdit, edited, ado
       }
     },
     removeAt,
+    removeRows,
     setValue,
     removeKey(index, key) {
       if (!allowEdit()) return;

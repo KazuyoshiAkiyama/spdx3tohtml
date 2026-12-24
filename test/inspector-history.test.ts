@@ -28,7 +28,6 @@ function open() {
     parts: pageParts(),
     page: 'table',
     searchDelay: 0,
-    confirm: () => true,
     attachGraph: () => fakeGraph(),
   });
   for (const dialog of root.querySelectorAll('dialog')) {

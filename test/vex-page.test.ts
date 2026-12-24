@@ -38,7 +38,6 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     ...(layout ? { layout } : {}),
     lang,
     searchDelay: 0,
-    confirm: () => false,
     attachGraph: () => fakeGraph(),
   });
   const find = <T extends Element = HTMLElement>(selector: string): T => {

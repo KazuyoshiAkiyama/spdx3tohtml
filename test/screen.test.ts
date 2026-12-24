@@ -182,7 +182,6 @@ function openPage(resize: () => void = () => {}, edit = true): Page {
     })),
     parts: pageParts(edit ? {} : { edit: false }),
     searchDelay: 0,
-    confirm: () => false,
     attachGraph: (_container, _elements, _layout, onSelect) => {
       select = onSelect;
       return fakeGraph({ resize });

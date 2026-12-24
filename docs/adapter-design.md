@@ -234,7 +234,7 @@ An adapter page also runs in the origin of its server. If the page shares that o
 
 The setups differ in how the adapter reaches the server. On an origin of its own, the browser sends the session cookie of that origin with each request of the page. In a sandboxed `<iframe>` without `allow-same-origin`, the page has an opaque origin. The browser then treats each request of the page as a request from another origin. The server sees the origin `null` and must allow it with a CORS header, and a cookie travels only when the adapter asks for credentials and the cookie permits use from another site.
 
-An adapter in that frame therefore talks to the parent page with `postMessage`, and the parent page talks to the server. The frame needs `allow-scripts` to run, `allow-downloads` for the file saves, `allow-modals` for the `window.confirm` of a delete and for the `beforeunload` warning, and `allow-popups` for **Open** in the dialog after **Save as**. These statements come from the definition of the `sandbox` attribute in the HTML Standard, and the browser test of the plan checks them.
+An adapter in that frame therefore talks to the parent page with `postMessage`, and the parent page talks to the server. The frame needs `allow-scripts` to run, `allow-downloads` for the file saves, `allow-modals` for the `beforeunload` warning, and `allow-popups` for **Open** in the dialog after **Save as**. These statements come from the definition of the `sandbox` attribute in the HTML Standard, and the browser test of the plan checks them.
 
 ### A saved page is a standalone copy
 

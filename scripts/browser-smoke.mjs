@@ -391,6 +391,7 @@ async function focusReturn(page, name) {
     await page.keyboard.press('Delete');
     await settle(page);
     if (await open('dialog[data-role="cascade-dialog"]')) await press('[data-role="cascade-all"]', 'Enter');
+    if (await open('dialog[data-role="confirm-dialog"]')) await press('[data-role="confirm-yes"]', 'Enter');
     if (!(await open('dialog[data-role="root-dialog"]'))) fail(`the delete of the root ${rootName} opens no root dialog`);
     else {
       await page.keyboard.press('Escape');
@@ -2376,6 +2377,7 @@ async function backForward(page, name, shotPrefix) {
     await page.click('#inspector [data-role="delete-object"]');
     await settle(page);
     if ((await page.locator('dialog[data-role="cascade-dialog"][open]').count()) > 0) await page.click('[data-role="cascade-all"]');
+    if ((await page.locator('dialog[data-role="confirm-dialog"][open]').count()) > 0) await page.click('[data-role="confirm-yes"]');
     await expect('the delete of a file', filesTab);
     await page.goBack();
     await landed('').catch(async () => fail(`one Back after the delete gave the hash ${await hashNow()}`));
@@ -2683,12 +2685,12 @@ const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
 const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
-  const asked = { accept: true, messages: [] };
-  const onDialog = (dialog) => {
-    asked.messages.push(dialog.message());
-    void (asked.accept ? dialog.accept() : dialog.dismiss());
-  };
+  const onDialog = (dialog) => void dialog.accept();
   page.on('dialog', onDialog);
+  const question = async () => {
+    const asking = page.locator('dialog[data-role="confirm-dialog"][open]');
+    return (await asking.count()) === 0 ? null : asking.locator('[data-role="confirm-text"]').innerText();
+  };
   const counts = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-role="tab"]')].map((tab) => [tab.dataset.tab, Number((tab.querySelector('.tab-count')?.textContent ?? '').replace(/\D/g, ''))])));
   const open = async (tab) => {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
@@ -2714,7 +2716,7 @@ function rowTools(page, fail) {
     if (stored !== version) fail(`the version typed in the new row is "${stored}" in the inspector, not "${version}"`);
   };
   const focusedRow = () => page.evaluate(() => document.activeElement?.classList.contains('tabulator-row') === true);
-  return { asked, stop: () => page.off('dialog', onDialog), counts, open, menuOf, rowItems, newRow, inspected, editVersion, focusedRow };
+  return { question, stop: () => page.off('dialog', onDialog), counts, open, menuOf, rowItems, newRow, inspected, editVersion, focusedRow };
 }
 
 async function tableRows(page, name, shotPrefix) {
@@ -2722,7 +2724,7 @@ async function tableRows(page, name, shotPrefix) {
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
   const errors = problems.length;
   const ran = [];
-  const { asked, stop, counts, open, menuOf, rowItems, newRow, inspected, editVersion } = rowTools(page, fail);
+  const { question, stop, counts, open, menuOf, rowItems, newRow, inspected, editVersion } = rowTools(page, fail);
 
   await freshStart(page);
   await page.click('[data-role="mode-edit"]');
@@ -2751,7 +2753,8 @@ async function tableRows(page, name, shotPrefix) {
   await page.click('[data-role="menu-delete-row"]');
   await settle(page);
   if ((await counts()).packages !== start.packages) fail('Delete row of the new package left it in the table');
-  if (asked.messages.length !== 0) fail(`deleting a package that nothing names asked ${JSON.stringify(asked.messages)}`);
+  const pending = await question();
+  if (pending !== null) fail(`deleting a package that nothing names asked "${pending}"`);
   await page.click('[data-role="undo"]');
   await settle(page);
   if ((await counts()).packages !== start.packages + 1 || (await inspected()) !== 'New software_Package') fail('Undo did not bring the deleted row back');
@@ -2797,7 +2800,7 @@ async function tableRows(page, name, shotPrefix) {
   ran.push('view mode');
   stop();
   if (JSON.stringify(ran) !== JSON.stringify(ROWS_RAN)) fail(`ran ${JSON.stringify(ran)}, not ${JSON.stringify(ROWS_RAN)}`);
-  console.log(name, 'tableRows ran:', JSON.stringify(ran), 'window dialogs:', asked.messages.length);
+  console.log(name, 'tableRows ran:', JSON.stringify(ran));
   if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-table-rows-failed.png` });
 }
 
@@ -2806,7 +2809,7 @@ async function tinyRows(page, name, shotPrefix) {
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
   const errors = problems.length;
   const ran = [];
-  const { asked, stop, counts, open, menuOf, rowItems, newRow, editVersion, focusedRow } = rowTools(page, fail);
+  const { question, stop, counts, open, menuOf, rowItems, newRow, editVersion, focusedRow } = rowTools(page, fail);
   const pkg = (id) => ({ type: 'software_Package', spdxId: `urn:rows:${id}`, name: id });
   const start = async (stem, elements) => {
     const source = `${shotPrefix}-${stem}.json`;
@@ -2895,14 +2898,17 @@ async function tinyRows(page, name, shotPrefix) {
   await menuOf(rows.first());
   const several = (await rowItems()).find((item) => item.role === 'menu-delete-row');
   if (several?.label !== 'Delete all 2 rows') fail(`the Delete item of a relationship in 2 rows reads "${several?.label}"`);
-  asked.accept = false;
   await page.click('[data-role="menu-delete-row"]');
   await settle(page);
-  if (asked.messages.at(-1) !== 'These 2 rows are one element. Deleting it removes all 2 rows.') fail(`Delete row of 2 rows asked ${JSON.stringify(asked.messages)}`);
+  const rowsAsked = await question();
+  if (rowsAsked !== 'These 2 rows are one element. Deleting it removes all 2 rows.') fail(`Delete row of 2 rows asked ${JSON.stringify(rowsAsked)}`);
+  else await page.click('[data-role="confirm-cancel"]');
+  await settle(page);
   if ((await counts()).relationships !== 2) fail('refusing the question still deleted rows');
-  asked.accept = true;
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
+  await settle(page);
+  if ((await question()) !== null) await page.click('[data-role="confirm-yes"]');
   await settle(page);
   if ((await counts()).relationships !== 0) fail('accepting the question left rows of the relationship');
   await page.click('[data-role="undo"]');
@@ -2925,13 +2931,12 @@ async function tinyRows(page, name, shotPrefix) {
     ran.push('empty Relationships');
   }
 
-  const before = asked.messages.length;
   await menuOf(rows.first());
   const single = (await rowItems()).find((item) => item.role === 'menu-delete-row');
   if (single?.label !== 'Delete row') fail(`the Delete item of a relationship in one row reads "${single?.label}"`);
   await page.click('[data-role="menu-delete-row"]');
   await settle(page);
-  if ((await counts()).relationships !== 0 || asked.messages.length !== before) fail('Delete row of a relationship in one row asked, or left the row');
+  if ((await counts()).relationships !== 0 || (await question()) !== null) fail('Delete row of a relationship in one row asked, or left the row');
   await page.click('[data-role="undo"]');
   await settle(page);
   if ((await counts()).relationships !== 1) fail('Undo did not bring back the row');

@@ -21,7 +21,6 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
     parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
-    confirm: () => false,
     attachGraph: (_container, elements, _layout, select, _box, onDepthWheel) => {
       seen.push(elements);
       onSelect = select;

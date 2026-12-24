@@ -7,7 +7,7 @@ import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 
-function page(confirm: (message: string) => boolean = () => true) {
+function page() {
   const document = globalThis.document;
   const root = freshRoot();
   const view = document.defaultView;
@@ -20,13 +20,17 @@ function page(confirm: (message: string) => boolean = () => true) {
     parts: pageParts(),
     page: 'graph',
     searchDelay: 0,
-    confirm,
     attachGraph: (_container, elements, layout, select) => {
       seen.push({ elements, layout });
       onSelect = select;
       return fakeGraph({ update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }) });
     },
   });
+  // The DOM of the tests has no modal dialog.
+  for (const dialog of root.querySelectorAll('dialog')) {
+    dialog.showModal = () => dialog.setAttribute('open', '');
+    dialog.close = () => dialog.removeAttribute('open');
+  }
   const find = <T extends Element>(selector: string): T => {
     const found = root.querySelector<T>(selector);
     assert.ok(found, selector);
@@ -144,6 +148,7 @@ describe('undo and redo', () => {
     click('button[data-role="mode-edit"]');
     select(nodeOf('etc/fstab'));
     click('button[data-role="delete-object"]');
+    click('button[data-role="confirm-yes"]');
     assert.equal(names().includes('etc/fstab'), false);
     assert.equal(find<HTMLElement>('[data-role="not-exported"]').hidden, false);
     key('z', { ctrlKey: true });
@@ -198,9 +203,7 @@ describe('undo and redo', () => {
 
 describe('view mode', () => {
   it('locks the inspector fields and answers an attempt with the notice', () => {
-    const { find, click, select, nodeOf, key, mounted, view } = page(() => {
-      throw new Error('View mode must not ask to delete');
-    });
+    const { find, click, select, nodeOf, key, mounted, view } = page();
     const before = JSON.stringify(mounted.getDocument());
     select(nodeOf('etc/fstab'));
     const name = find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
@@ -228,6 +231,7 @@ describe('view mode', () => {
     click('button[data-role="mode-edit"]');
     select(nodeOf('etc/fstab'));
     key('Delete');
+    click('button[data-role="confirm-yes"]');
     assert.equal(names().includes('etc/fstab'), false);
   });
 
@@ -237,7 +241,9 @@ describe('view mode', () => {
     select(nodeOf('etc/fstab'));
     key('Backspace', {}, find('#inspector textarea[data-key="name"]'));
     assert.equal(names().includes('etc/fstab'), true);
+    assert.equal(find('dialog[data-role="confirm-dialog"]').hasAttribute('open'), false);
     key('Backspace');
+    click('button[data-role="confirm-yes"]');
     assert.equal(names().includes('etc/fstab'), false);
   });
 });

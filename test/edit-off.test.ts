@@ -73,7 +73,6 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
     ...(options.mode ? { mode: options.mode } : {}),
     ...(options.page ? { page: options.page } : {}),
     searchDelay: 0,
-    confirm: () => true,
     host: {
       location: { protocol: 'file:', pathname: '/work/report.html', reload() {} },
       open() {},

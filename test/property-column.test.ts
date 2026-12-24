@@ -33,7 +33,6 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
     document: source,
     parts: pageParts(),
     searchDelay: 0,
-    confirm: () => false,
     attachGraph: () => fakeGraph(),
     layout: resolveLayout(layoutConfig),
     mode,

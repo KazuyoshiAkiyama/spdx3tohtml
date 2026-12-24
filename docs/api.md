@@ -158,9 +158,9 @@ The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json
 | Attributes | What works | What does not work |
 | --- | --- | --- |
 | `sandbox=""` | Nothing. | The frame shows "Loading the document…", because the browser blocks the scripts. |
-| `sandbox="allow-scripts"` | The tables, the graph, Edit, Copy, and the paste dialog. A document past the heap limit of the tab shows its tabs and its Document panel without an error. | Export JSON-LD, Export HTML, and Export as write no file. Delete of an element that removes or changes other objects does nothing. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
-| `+ allow-downloads` | Export JSON-LD, Export HTML, and Export as download the file. Export as cannot show the file picker in the frame, so it downloads the file. | Delete with removals, the warning before closing, and Open, as above. |
-| `+ allow-modals` | Delete asks for confirmation. The browser warns before the frame closes with changes that are not exported. | Open, as above. |
+| `sandbox="allow-scripts"` | The tables, the graph, Edit with the question before a delete, Copy, and the paste dialog. A document past the heap limit of the tab shows its tabs and its Document panel without an error. | Export JSON-LD, Export HTML, and Export as write no file. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
+| `+ allow-downloads` | Export JSON-LD, Export HTML, and Export as download the file. Export as cannot show the file picker in the frame, so it downloads the file. | The warning before closing, and Open, as above. |
+| `+ allow-modals` | The browser warns before the frame closes with changes that are not exported. | Open, as above. |
 | `+ allow-popups` | Open after Export as opens the exported page in a new tab. | |
 | `allow="clipboard-read; clipboard-write"` | Copy writes through the Clipboard API, and Paste in the graph reads the clipboard without the paste dialog. | |
 
@@ -169,7 +169,6 @@ Without the `allow` attribute, Copy still works, because the page falls back to 
 These limits matter:
 
 - **Exporting without `allow-downloads`.** The browser blocks the download without a message, but the page shows that it exported and clears the Not exported mark. A person can then leave the page and lose the edits. Give the frame `allow-downloads`, or write the page with `edit: false`.
-- **Deleting without `allow-modals`.** Delete of an element that removes or changes other objects does nothing, without a message. Give the frame `allow-modals`.
 - **Closing without `allow-modals`.** The browser shows no warning before the frame closes or reloads with changes that are not exported.
 - **Export as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. There, Export as never writes back to the file that the person opened.
 

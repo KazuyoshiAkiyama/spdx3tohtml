@@ -54,7 +54,6 @@ export function describeDocuments(samples: readonly Sample[]): void {
         document: parseDocument(text),
         parts: pageParts({ view }),
         searchDelay: 0,
-        confirm: () => false,
         attachGraph: () => {
           attached += 1;
           return fakeGraph();
