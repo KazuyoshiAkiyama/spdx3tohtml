@@ -153,7 +153,7 @@ export function primaryType(obj: JsonObject): string {
   return specific[0] ?? '';
 }
 
-function listedTypes(obj: JsonObject): string[] {
+export function listedTypes(obj: JsonObject): string[] {
   const type = obj['type'];
   if (typeof type === 'string') return type === '' ? [] : [type];
   if (!Array.isArray(type)) return [];

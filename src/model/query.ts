@@ -1,3 +1,4 @@
+import { listedTypes } from './classify.ts';
 import { isRelationship, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
@@ -18,7 +19,7 @@ export function needleOf(query: string): string {
 }
 
 export function objectMatches(obj: JsonObject, filter: Filter): boolean {
-  if (filter.type !== '' && !typeNames(obj).includes(filter.type)) return false;
+  if (filter.type !== '' && !listedTypes(obj).includes(filter.type)) return false;
   const needle = needleOf(filter.query);
   if (needle === '') return true;
   return containsText(obj, needle);
@@ -99,13 +100,6 @@ function resolveElements(
     }
   }
   return [...found];
-}
-
-function typeNames(obj: JsonObject): string[] {
-  const type = obj['type'];
-  if (typeof type === 'string') return [type];
-  if (!Array.isArray(type)) return [];
-  return type.filter((item): item is string => typeof item === 'string');
 }
 
 function containsText(value: Json, needle: string): boolean {

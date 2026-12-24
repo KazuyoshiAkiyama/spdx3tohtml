@@ -1,5 +1,5 @@
 import { RELATIONSHIP_CLASSES } from './catalog.ts';
-import { isKindOf, primaryType } from './classify.ts';
+import { isKindOf, listedTypes, primaryType } from './classify.ts';
 import { elementId, endpoints, graphOf, isRelatable, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { JsonObject } from './json.ts';
@@ -61,16 +61,9 @@ export function relationshipRule(relationshipType: string): RelationshipRule {
   return NARROWED.get(relationshipType) ?? GENERAL;
 }
 
-function typeNames(obj: JsonObject): string[] {
-  const type = obj['type'];
-  if (typeof type === 'string') return [type];
-  if (Array.isArray(type)) return type.filter((item): item is string => typeof item === 'string');
-  return [];
-}
-
 function isOfClass(obj: JsonObject, cls: string): boolean {
   if (cls === 'Element') return true;
-  return typeNames(obj).some((type) => isKindOf(type, cls));
+  return listedTypes(obj).some((type) => isKindOf(type, cls));
 }
 
 export function legalRelationshipTypes(doc: SpdxDocument, source: number, target: number, cls = 'Relationship'): string[] {

@@ -1,4 +1,4 @@
-import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
+import { listedTypes, nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, propertyRefs, type DocumentIndex } from './index.ts';
 import { nodeLabel } from './tabs.ts';
@@ -401,10 +401,7 @@ function nodeOrder(obj: JsonObject, index: number): number {
 }
 
 function isSpdxDocument(obj: JsonObject): boolean {
-  const type = obj['type'];
-  if (type === 'SpdxDocument') return true;
-  if (!Array.isArray(type)) return false;
-  return type.some((item) => item === 'SpdxDocument');
+  return listedTypes(obj).includes('SpdxDocument');
 }
 
 export function nodeRecord(obj: JsonObject, index: number, degree: number, side?: DetailSide): GraphNodeData {
