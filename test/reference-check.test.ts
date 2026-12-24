@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
-import { validateDocument } from '../src/model/validate.ts';
+import { validateDocument } from './support/validation.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:c', created: '2026-01-01T00:00:00Z', createdBy: ['urn:a'], specVersion: '3.0.1' };
 
