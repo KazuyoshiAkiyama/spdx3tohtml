@@ -258,17 +258,18 @@ export function graphElements(doc: SpdxDocument, filter: Filter, build: GraphBui
   return humanElements(doc, filter);
 }
 
-function humanElements(doc: SpdxDocument, filter: Filter): GraphElements {
+export function humanElements(doc: SpdxDocument, filter: Filter, onlyNodesOf?: ReadonlySet<number>): GraphElements {
   const index = documentIndex(doc);
   const graph = index.graph;
   const view = visibleGraph(doc, filter);
-  const relationshipEdges = view.edges.flatMap((edge) => {
+  const touches = ({ source, target }: { source: number; target: number }): boolean => onlyNodesOf === undefined || onlyNodesOf.has(source) || onlyNodesOf.has(target);
+  const relationshipEdges = view.edges.filter(touches).flatMap((edge) => {
     const obj = graph[edge.index];
     if (!obj) return [];
     const label = str(obj, 'relationshipType');
     return [{ data: edgeRecord(`e${edge.index}-${edge.source}-${edge.target}`, `n${edge.source}`, `n${edge.target}`, label, edge.index) }];
   });
-  const linkEdges = view.links.map((link) => {
+  const linkEdges = view.links.filter(touches).map((link) => {
     const source = `n${link.source}`;
     const target = `n${link.target}`;
     return { data: edgeRecord(`p-${link.key}-${source}-${target}`, source, target, link.key, undefined, 'property') };
@@ -276,8 +277,9 @@ function humanElements(doc: SpdxDocument, filter: Filter): GraphElements {
   const attached = withCreationInfo(index, view.nodes, [...relationshipEdges, ...linkEdges]);
   const individuals = individualElements(index, new Set(attached.indexes));
   const edges = [...attached.edges, ...individuals.edges];
-  const degree = degreeByNode(attached.indexes, edges);
-  const nodes = attached.indexes.flatMap((position) => {
+  const drawn = onlyNodesOf === undefined ? attached.indexes : attached.indexes.filter((position) => onlyNodesOf.has(position));
+  const degree = degreeByNode(drawn, edges);
+  const nodes = drawn.flatMap((position) => {
     const obj = graph[position];
     if (!obj) return [];
     const id = `n${position}`;

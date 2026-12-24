@@ -8,7 +8,7 @@ import { detailElements } from '../model/detail-graph.ts';
 import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { documentElements, letGoDocumentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
+import { depthElements, documentElements, letGoDocumentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
 import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
@@ -593,7 +593,7 @@ export function mount(options: MountOptions): Mounted {
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
-    const whole = elementsOfScope('human');
+    const whole = depthElements(state.doc, scopeAt());
     const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
     const shown = drawnAt(whole, info, limit, state.expansion);
     const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];

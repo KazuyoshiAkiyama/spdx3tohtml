@@ -1,9 +1,9 @@
 import { depthOf, limitDepth, withDepth, type DepthInfo, type Expansion } from './depth.ts';
 import { detailElements } from './detail-graph.ts';
 import type { SpdxDocument } from './document.ts';
-import { graphElements, type CanvasKind, type GraphElements } from './presentation.ts';
+import { graphElements, humanElements, type CanvasKind, type GraphElements } from './presentation.ts';
 import type { Filter } from './query.ts';
-import { scopeElements } from './scope.ts';
+import { scopeElements, scopeMembers } from './scope.ts';
 
 export interface SceneView {
   doc: SpdxDocument;
@@ -35,16 +35,26 @@ export function letGoDocumentElements(): void {
   documentCache = null;
 }
 
-export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
+function cut(doc: SpdxDocument, scope: number | null, canvas: CanvasKind, whole: () => GraphElements): GraphElements {
   if (scopedCache?.root === doc.root && scopedCache.scope === scope && scopedCache.canvas === canvas) return scopedCache.elements;
-  const elements = inScope(doc, scope, documentElements(doc, canvas));
+  const elements = inScope(doc, scope, whole());
   scopedCache = { root: doc.root, scope, canvas, elements };
   return elements;
 }
 
+export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
+  return cut(doc, scope, canvas, () => documentElements(doc, canvas));
+}
+
+export function depthElements(doc: SpdxDocument, scope: number | null): GraphElements {
+  const graphCanvasHoldsItsWhole = documentCache?.root === doc.root && documentCache.canvas === 'graph';
+  if (scope === null || !graphCanvasHoldsItsWhole) return scopedElements(doc, scope, 'human');
+  return cut(doc, scope, 'human', () => humanElements(doc, { query: '', type: '' }, scopeMembers(doc, scope)));
+}
+
 export function scopeDepth(doc: SpdxDocument, scope: number | null): DepthInfo {
   if (depthCache?.root === doc.root && depthCache.scope === scope) return depthCache.info;
-  const info = depthOf(scopedElements(doc, scope, 'human'));
+  const info = depthOf(depthElements(doc, scope));
   depthCache = { root: doc.root, scope, info };
   return info;
 }
