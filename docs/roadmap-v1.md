@@ -39,6 +39,7 @@ From 1.0, a minor or patch release does not break the items in the first table.
 | --- | --- |
 | The DOM and the internals of the generated HTML | Element structure, `data-` attributes, class names, the embedded script, and the embedded stylesheet. |
 | The exact look | The look and the features of the page stay broadly the same. No release note treats a visual change as a break. |
+| The JavaScript API | `convert`, `InputError`, their options and types, and the `exports` of `package.json`, which [docs/api.md](api.md) describes. They are experimental in 0.x and are not promised before 1.0. |
 
 The generated HTML is a deliverable. A person edits the SBOM through the page and saves it. No person or tool is expected to edit or parse the HTML source, so its internals can change between versions.
 

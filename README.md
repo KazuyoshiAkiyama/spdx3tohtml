@@ -95,6 +95,14 @@ The [live demo](https://kazuyoshiakiyama.github.io/spdx3tohtml/examples/) holds 
 
 [docs/sample-sources.md](docs/sample-sources.md) gives the source and the license of the sample data and of the bundled schema.
 
+## Use from JavaScript
+
+A Node.js server or a build script can call `convert` from the package in place of the command. It writes the same page and returns the warnings. The API is experimental in 0.x. [docs/api.md](docs/api.md) describes it, and [Embedding in a web page](docs/api.md#embedding-in-a-web-page) shows the page in an `<iframe>` of a web application.
+
+```js
+import { convert } from 'spdx3tohtml';
+```
+
 ## Develop
 
 [CONTRIBUTING.md](CONTRIBUTING.md) holds the working method, the compatibility policy, and the procedures for a theme, an SPDX profile, and a corpus entry.

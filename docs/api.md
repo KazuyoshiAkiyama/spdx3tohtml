@@ -1,0 +1,157 @@
+# The JavaScript API
+
+The package `spdx3tohtml` exports one function, `convert`, which writes the page that the command writes. A Node.js server or a build script calls it in place of the command.
+
+The API is experimental in 0.x. A minor release can change or remove any name, option, or type on this page, and the changelog says so. The [roadmap](roadmap-v1.md#the-compatibility-promise-of-10) lists the API under "Not promised". The command line is the promised interface.
+
+## Import
+
+The package is an ES module for Node.js 22 or later, with type declarations in `dist/index.d.ts`.
+
+```js
+import { convert, InputError } from 'spdx3tohtml';
+```
+
+`require('spdx3tohtml')` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`. In a CommonJS module, use `await import('spdx3tohtml')`. The package exports no other path: `spdx3tohtml/dist/index.js` and the other files of `dist` cannot be imported.
+
+Keep the package external when you bundle your server. `convert` reads the scripts and the stylesheet of the page from the folder of `dist/index.js` when the module loads, and a bundle moves the module away from that folder.
+
+## convert
+
+```ts
+function convert(input: Chunks, write: (piece: string) => void | Promise<void>, options?: ConvertOptions): Promise<Converted>;
+
+type Chunks = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
+
+interface Converted {
+  warnings: string[];
+}
+```
+
+`input` is the SPDX 3 JSON-LD document. A Node.js `Readable`, a web `ReadableStream`, and an array of `Uint8Array` or string pieces are all `Chunks`.
+
+`write` receives the page in pieces, in order. When `write` returns a promise, `convert` waits for it before it writes the next piece, so `write` is never called while an earlier call is still pending. Join the pieces, and you have the bytes that the command writes for the same input and the same options.
+
+`convert` resolves when the last piece is written. It does not end a stream that `write` writes to.
+
+## Options
+
+Each option is an option of [the command](cli.md), with the contents of a file in place of its path. Each default is the command's default.
+
+| Option | Type | Option of the command | Default |
+| --- | --- | --- | --- |
+| `title` | `string` | `-t, --title` | `spdx3tohtml`, as for standard input |
+| `lang` | `'en' \| 'ja'` | `--lang` | `'en'` |
+| `theme` | `string` | `--theme`. One of the names in [the themes](themes.md) | `'default'` |
+| `edit` | `boolean` | `--edit` | `true` |
+| `view` | `'both' \| 'table' \| 'graph'` | `--view` | `'both'` |
+| `icon` | `{ name: string; bytes: Uint8Array }` | `--icon`. The extension of `name` gives the type: png, svg, jpg, jpeg, or ico | none |
+| `config` | `string` | `--config`. The YAML text | the default layout |
+| `vex` | `readonly { name: string; text: string }[]` | `--vex`, in the order of the array. `text` is the OpenVEX JSON | none |
+| `diff` | `{ name: string; input: Chunks }` | `--diff`. `input` is the older document | none |
+| `licenseTexts` | `boolean` | `--license-texts` | `true` |
+
+The command names an OpenVEX file and the older document by the last part of their paths. `convert` uses `name` as it is given, in the warnings and in the page.
+
+## Errors
+
+`convert` rejects with an `InputError` when the command would refuse the same input or options. These are the cases where the command exits with code 2, and the cases of a wrong language, theme, view, or icon type, where it exits with code 1. The `message` of the error is the line that the command prints, without the line break. The `name` of the error is `InputError`.
+
+Some messages name the option of the command, as in `--vex needs a table, and --view graph writes none`. The option `view: 'graph'` together with `vex` gives this message.
+
+The options are checked in the order of the command, so two wrong options give the error that the command gives. The options are checked before `write` receives its first piece. An input that is not valid can fail after `write` has received the start of the page, because `convert` reads the input while it writes the page.
+
+`convert` passes every other error on as it is. When `write` throws or rejects, `convert` rejects with that error and calls `write` no more.
+
+When `convert` rejects, `write` may have received part of a page. The command writes to a temporary file and renames it at the end, and a caller that must not leave part of a page does the same.
+
+`convert` has no option to stop. To stop a conversion, throw from `write`.
+
+## Warnings
+
+`convert` prints nothing. It returns the warnings in `warnings`: each is a line that the command prints after `Warning: `, in the same order. The warnings of the older document come first, and they start with its name.
+
+## Memory and streaming
+
+`convert` reads the input in parts and writes the parts of the page while it reads, as the command does. It does not hold the input or the page as one string, and [Convert a large input](cli.md#convert-a-large-input) gives the limits. The older document of `diff` is read whole before the page starts.
+
+When the module loads, it reads about 1.9 MB of scripts and stylesheet from `dist`. It keeps them for every call. With `licenseTexts` on, a call reads and decompresses the texts of the SPDX License List when the first license identifier of the input appears, about 390 kB of compressed data.
+
+## Examples
+
+### Serve a page from a Node.js server
+
+The server converts a file for each request and writes the page into the response. `write` waits for the `drain` event when the response buffers more than its limit.
+
+```js
+import { once } from 'node:events';
+import { createReadStream } from 'node:fs';
+import { createServer } from 'node:http';
+import { convert, InputError } from 'spdx3tohtml';
+
+createServer(async (request, response) => {
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  try {
+    await convert(createReadStream('sbom.spdx.json'), async (piece) => {
+      if (response.destroyed) throw new Error('The client closed the connection');
+      if (!response.write(piece)) await once(response, 'drain');
+    }, { title: 'SBOM' });
+    response.end();
+  } catch (error) {
+    if (response.headersSent) return response.destroy();
+    response.statusCode = error instanceof InputError ? 400 : 500;
+    response.end(error instanceof InputError ? error.message : 'The conversion failed');
+  }
+}).listen(8080, '127.0.0.1');
+```
+
+The status code goes out with the first piece. An input that fails later ends the connection without the end of the page. To send 400 for every refused input, convert into a temporary file first, then send the file.
+
+### Write a page in a build script
+
+```js
+import { once } from 'node:events';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { finished } from 'node:stream/promises';
+import { convert } from 'spdx3tohtml';
+
+const output = createWriteStream('sbom.html');
+const { warnings } = await convert(createReadStream('sbom.spdx.json'), async (piece) => {
+  if (!output.write(piece)) await once(output, 'drain');
+}, {
+  title: 'SBOM',
+  vex: [{ name: 'vendor.openvex.json', text: await readFile('vendor.openvex.json', 'utf8') }],
+});
+output.end();
+await finished(output);
+for (const line of warnings) console.warn(`Warning: ${line}`);
+```
+
+## Embedding in a web page
+
+The page is one self-contained HTML file. It loads nothing from the network, and its own `Content-Security-Policy` meta element sets `connect-src 'none'`. A web application shows it in an `<iframe>`.
+
+1. Serve the page from a URL of your server, for example a route that calls `convert` as in [Serve a page from a Node.js server](#serve-a-page-from-a-nodejs-server).
+2. Show the page in a sandboxed `<iframe>`:
+
+   ```html
+   <iframe src="/sbom.html" title="SBOM" sandbox="allow-scripts allow-downloads allow-modals allow-popups" style="width: 100%; height: 80vh; border: 0"></iframe>
+   ```
+
+3. If your application sets a `Content-Security-Policy`, allow the URL of the page in `frame-src`.
+
+Without `allow-same-origin`, the page has an opaque origin. It cannot read the cookies or the storage of your application, and your application cannot reach into its DOM. The page needs each token of the `sandbox` attribute for one feature:
+
+| Token | What the page needs it for |
+| --- | --- |
+| `allow-scripts` | The page is a script. Without it the frame stays empty. |
+| `allow-downloads` | **Save** and **Save as** download the document. |
+| `allow-modals` | The confirmation of a delete, and the warning before the page closes with unsaved changes. |
+| `allow-popups` | **Open** in the dialog after **Save as**. |
+
+A page with `edit: false` cannot change the document, and a page with `view: 'table'` or `view: 'graph'` shows one view. Both suit a frame that only shows the SBOM.
+
+The page keeps one document per frame. It does not talk to the parent page, and the parent page cannot send it a document. For a page that loads and saves through your server, see the design of [the storage adapter](adapter-design.md), which is not built.
+
+Not checked: whether the page starts its part worker in a frame with an opaque origin. Only a page whose document exceeds the JS heap limit of Chromium starts the worker. See [Convert a large input](cli.md#convert-a-large-input).
