@@ -358,8 +358,8 @@ export function mount(options: MountOptions): Mounted {
     return scopeDepth(state.doc, scopeAt());
   }
 
-  function elementsOfScope(canvas: CanvasKind): GraphElements {
-    return scopedElements(state.doc, scopeAt(), canvas);
+  function elementsOfScope(): GraphElements {
+    return scopedElements(state.doc, scopeAt(), state.canvas);
   }
 
   function setScope(index: number | null): void {
@@ -514,7 +514,7 @@ export function mount(options: MountOptions): Mounted {
 
   function showInGraph(): void {
     const selected = state.selected;
-    if (selected !== null && scopeAt() !== null && !draws(elementsOfScope(state.canvas), selected)) setScope(null);
+    if (selected !== null && scopeAt() !== null && !draws(elementsOfScope(), selected)) setScope(null);
     goPage('graph');
   }
 
@@ -522,13 +522,13 @@ export function mount(options: MountOptions): Mounted {
   function centerInGraph(index: number): void {
     const obj = graphOf(state.doc)[index];
     if (!obj) return;
-    if (!draws(elementsOfScope(state.canvas), index) && !draws(documentElements(state.doc, state.canvas), index)) {
+    if (!draws(elementsOfScope(), index) && !draws(documentElements(state.doc, state.canvas), index)) {
       const other = state.canvas === 'human' ? 'graph' : 'human';
       state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.canvas, other: draws(graphElements(state.doc, { query: '', type: '' }, { canvas: other }), index) ? other : null };
       paint();
       return;
     }
-    if (!draws(elementsOfScope(state.canvas), index)) setScope(null);
+    if (!draws(elementsOfScope(), index)) setScope(null);
     const center = detailOf();
     if (center !== null && !draws(detailElements(state.doc, center), index)) {
       record();
@@ -544,7 +544,7 @@ export function mount(options: MountOptions): Mounted {
   function showMatch(step: 1 | -1): void {
     const filter = { query: state.query, type: state.type };
     const objects = graphOf(state.doc);
-    const elements = detailOf() === null ? elementsOfScope(state.canvas) : currentElements();
+    const elements = detailOf() === null ? elementsOfScope() : currentElements();
     const found = elements.nodes.flatMap(({ data }) => {
       const obj = data.index === undefined ? undefined : objects[data.index];
       return obj && data.index !== undefined && objectMatches(obj, filter) ? [data.index] : [];
@@ -962,7 +962,7 @@ export function mount(options: MountOptions): Mounted {
     const elements = withoutGhosts(scene);
     depth.update();
     const layoutName = center === null ? state.layout : 'detail';
-    renderLegend(api.legendHost, elements, center === null ? elementsOfScope(state.canvas) : null, current, center === null ? state.type : null, user(chooseType));
+    renderLegend(api.legendHost, elements, center === null ? elementsOfScope() : null, current, center === null ? state.type : null, user(chooseType));
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, scene, layoutName);
