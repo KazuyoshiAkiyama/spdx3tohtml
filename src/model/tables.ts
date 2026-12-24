@@ -422,7 +422,8 @@ function propertyCells(lookup: NodeLookup, tab: GridTab, obj: JsonObject, at: nu
 
 // A row of Files holds 0.9 kB of cells in Chromium 160 (1,169 MiB for 1,328,856 rows), so 1,000,000 kept rows stay under 1 GB of the 4 GB heap.
 const KEPT_ROWS = 1_000_000;
-let kept: TableCells[] = [];
+// Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
+let kept: WeakRef<TableCells>[] = [];
 let keptRows = 0;
 
 class TableCells {
@@ -450,11 +451,14 @@ class TableCells {
   private keep(): (Cells | undefined)[] {
     keptRows += this.rows.length;
     if (keptRows > KEPT_ROWS) {
-      for (const table of kept) table.held = null;
+      for (const table of kept) {
+        const live = table.deref();
+        if (live) live.held = null;
+      }
       kept = [];
       keptRows = this.rows.length;
     }
-    kept.push(this);
+    kept.push(new WeakRef(this));
     this.held = new Array<Cells | undefined>(this.rows.length);
     return this.held;
   }
