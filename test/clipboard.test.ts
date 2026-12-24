@@ -156,6 +156,15 @@ describe('copy buttons of the inspector', () => {
     assert.match(page.status(), /did not allow/);
   });
 
+  it('says that the browser refused in the language that the page was switched to', async () => {
+    const page = open('view', 'table', { clipboard: 'denied' });
+    page.fire(page.rowOf('firmware'), 'click');
+    page.fire(page.find('button[data-lang="ja"]'), 'click');
+    Object.defineProperty(page.document, 'execCommand', { configurable: true, value: () => false });
+    await page.click('[data-role="copy-element"]');
+    assert.equal(page.status(), 'ブラウザがコピーを許可しませんでした。');
+  });
+
   it('names its buttons in Japanese', async () => {
     const page = open('view', 'table');
     page.fire(page.rowOf('firmware'), 'click');
