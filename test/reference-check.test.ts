@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { renderOpenvexValidator, renderSpdxSchemaFacts, renderSpdxValidator } from '../scripts/validator-source.mjs';
 import { parseDocument } from '../src/model/document.ts';
+import { repoPath } from './fixture.ts';
 import { validateDocument } from './support/validation.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:c', created: '2026-01-01T00:00:00Z', createdBy: ['urn:a'], specVersion: '3.0.1' };
@@ -26,5 +29,13 @@ describe('the schema check of the targets of a relationship', () => {
 
   it('passes as many references as a relationship holds', () => {
     assert.deepEqual(issuesOf(Array.from({ length: 20_000 }, (_, at) => (at % 2 === 0 ? `urn:t${at}` : `_:b${at}`))), []);
+  });
+});
+
+describe('the generated validators', () => {
+  it('are the output of the generator', () => {
+    for (const [file, render] of [['validate-spdx.generated.js', renderSpdxValidator], ['schema-facts.generated.ts', renderSpdxSchemaFacts], ['validate-openvex.generated.js', renderOpenvexValidator]] as const) {
+      assert.equal(readFileSync(repoPath('src', 'model', file), 'utf8'), render(), `run npm run generate-validator: ${file}`);
+    }
   });
 });

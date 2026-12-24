@@ -101,7 +101,7 @@ The theme names are part of the [compatibility promise](docs/roadmap-v1.md#the-c
 The page supports every profile of SPDX 3.0.1 that has classes. The classes of the Extension profile are shown, but they are not in the palette. A new profile therefore needs a newer schema, and the owner decides on a move to another SPDX version first.
 
 1. Replace the SPDX schema in `schema/`, and then do these steps.
-   - Change its file name in `scripts/generate-validator.mjs` and `scripts/model-cardinality.mjs`.
+   - Change its file name in `scripts/validator-source.mjs` and `scripts/model-cardinality.mjs`.
    - Change the version in `MODEL_TAG` of `scripts/model-cardinality.mjs`.
    - Change the credit in `DATA_CREDITS` of `src/notice/declared.ts`.
    - Run `npm run generate-validator` and `node scripts/model-cardinality.mjs`. The second command fetches the SPDX model.
