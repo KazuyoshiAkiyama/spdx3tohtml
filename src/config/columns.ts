@@ -70,7 +70,7 @@ function carriedBy(tab: GridTab, name: string): GridTab[] {
   return GRID_TABS.filter((other) => other !== tab && [...tabProperties(other).keys()].some((key) => bareName(key) === bareName(name)));
 }
 
-export interface ResolvedColumn {
+interface ResolvedColumn {
   id: ConfigurableColumnId;
   kind: CellKind;
 }

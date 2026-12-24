@@ -3,7 +3,7 @@ import { CONTENT_SECURITY_POLICY } from '../html/page.ts';
 
 export class ServeError extends Error {}
 
-export interface ServerHandle {
+interface ServerHandle {
   url: string;
   close(): Promise<void>;
 }

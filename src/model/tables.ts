@@ -69,7 +69,7 @@ export const COLUMN_LEVELS: readonly ColumnLevel[] = ['required', 'recommended',
 
 export const DEFAULT_COLUMN_WIDTH = 170;
 
-export type ColumnAlign = 'left' | 'center' | 'right';
+type ColumnAlign = 'left' | 'center' | 'right';
 
 export interface Column {
   id: ColumnId;

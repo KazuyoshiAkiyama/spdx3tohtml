@@ -30,7 +30,7 @@ function copyByField(owner: Document, value: string): boolean {
   return done;
 }
 
-export async function copyText(owner: Document, value: string, board: ClipboardApi | undefined): Promise<boolean> {
+async function copyText(owner: Document, value: string, board: ClipboardApi | undefined): Promise<boolean> {
   if (board && typeof board.writeText === 'function') {
     try {
       await board.writeText(value);
