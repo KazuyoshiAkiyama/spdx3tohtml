@@ -242,7 +242,7 @@ The conversion has these limits:
 
 A file output is written to a temporary file with a random name in the folder of the output, and the command renames it when the page is complete. A failure leaves no new file, and an old output file stays as it was.
 
-SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 130 for SIGINT or 143 for SIGTERM. An old output file stays as it was. `rehash` ends after it parses the input, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
+SIGINT (Ctrl+C) or SIGTERM stops a conversion or `rehash`, also while it waits for standard input. The command writes no output, leaves no temporary file, and ends with exit code 130 for SIGINT or 143 for SIGTERM. An old output file stays as it was. After `rehash` has read the input, it stops when it has computed the codes and written the temporary file, so with a large input it can take a few seconds to stop. With `--serve`, a signal before the page is written ends the command in the same way. After the page is written, either signal stops the server, and the command ends with exit code 0.
 
 The rename has these effects:
 
@@ -259,15 +259,15 @@ When the output path is a folder, the command ends with exit code 3 and `Cannot 
 
 A named pipe or a process substitution as the input file, such as `<(zcat big.json.gz)`, has no size. The command reads it like standard input.
 
-`rehash` and the older document of `--diff` are read whole. They can be up to 536,870,888 bytes, which is the most that decodes to one string, from a file and from standard input. A larger one ends with exit code 2 and no output. The error names the command or option, the size, and the limit. `--serve` and the input of `--diff` are converted like any other input. `--serve` holds the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
+`rehash` and the older document of `--diff` are read in parts by the reader of the conversion, so they have the same checks, limits, and errors. An error in the older document of `--diff` starts with its file name and a colon. `--serve` and the input of `--diff` are converted like any other input. `--serve` holds the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
 
-A whole read needs memory of about 10 times the input. For 452 MB of AGL input, `rehash` took 9.2 s and 4,667 MiB. When the heap limit of Node.js is lower than that, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
+`rehash` and the older document of `--diff` hold the whole document in memory. For the AGL SBOM 7 times by `scripts/gen-agl-scale.mjs`, 591 MB, `rehash` took 11.4 s with a peak of 1,465 MiB in one run, measured on the computer of the table above with Node.js 22.24.0. When the heap limit of Node.js is lower than the memory that a document needs, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
 
 ```sh
 NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
 ```
 
-`rehash` also fails when the indented form of the document passes 536,870,888 characters. It ends with exit code 2 and no output. The error is `The indented JSON of the document is too large for one string. A string holds at most 536870888 characters`. For AGL input this happens between 461 and 466 MB. The older document of `--diff` is written in parts, so it has no such limit. A whole read has the same limit of 2,000 levels and the same error as the conversion.
+`rehash` writes its output in pieces to a temporary file, as the conversion writes the page, so the effects that this section lists apply to `rehash` too. One element of `@graph`, and the root without `@graph`, must each fit in one string when indented. A larger one ends with exit code 2, no output, and `An element of @graph or the root without @graph is too large to write as one string. A string holds at most 536870888 characters`.
 
 ## Recompute the package verification codes
 
@@ -275,7 +275,7 @@ NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o ou
 spdx3tohtml rehash input.spdx3.json -o output.spdx3.json
 ```
 
-Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file. An output path that is the input file, or a symbolic link or a hard link to it, ends with exit code 1. It reads the whole input as one string, so it has the size limit and needs the memory that [Convert a large input](#convert-a-large-input) gives.
+Use `rehash` after an edit in the page changed the files of a package. It computes again every `PackageVerificationCode` that a package carries in `verifiedUsing` and writes the document as JSON. It never changes the input file. An output path that is the input file, or a symbolic link or a hard link to it, ends with exit code 1. It holds the whole document in memory. [Convert a large input](#convert-a-large-input) gives the memory that it needs and its limits.
 
 A code covers every file that the package contains, including a file inside a directory of the package. It counts a file that contains files, such as a JAR file, as one file and does not cover the files inside it. It does not cover a file that a nested package contains, including a dataset package, or a file that only another element, such as an `Sbom`, contains. The **Package** column of the Files tab follows a wider rule, so it can show a package for a file that the code does not cover.
 
@@ -302,5 +302,5 @@ A code covers every file that the package contains, including a file inside a di
 | 2 | The input is wrong: it cannot be read, it is not JSON, a key of the root repeats or is a whole number out of order, `@graph` is not an array of objects, or a value is nested more than 2,000 levels deep. The file of `--config` is wrong: it cannot be read or it is not valid. A file of `--vex` is wrong: it cannot be read, it is not JSON, or it is not OpenVEX 0.2.x. `--vex` is given with `--view graph`. The input is too large for one string: see [Convert a large input](#convert-a-large-input). Nothing is written. |
 | 3 | Writing or serving failed. For example, the output path is a folder or a loop of symbolic links, the folder of the output cannot be written, or the folder for temporary files is missing, cannot be written, or is full: see [Convert a large input](#convert-a-large-input). |
 | 130 | SIGINT stopped the command before it wrote the output. |
-| 134 | Node.js ran out of memory and aborted. `rehash` and the older document of `--diff` need memory of about 10 times their size: see [Convert a large input](#convert-a-large-input). |
+| 134 | Node.js ran out of memory and aborted. `rehash` and the older document of `--diff` hold the whole document in memory. [Convert a large input](#convert-a-large-input) gives the memory that they need. |
 | 143 | SIGTERM stopped the command before it wrote the output. |
