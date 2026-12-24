@@ -4,6 +4,7 @@ import type { SpdxDocument } from './document.ts';
 import { graphElements, type CanvasKind, type GraphElements } from './presentation.ts';
 import type { Filter } from './query.ts';
 import { scopeElements } from './scope.ts';
+import { whenCellsAreBuilt } from './table-cells.ts';
 
 export interface DrawnView {
   doc: SpdxDocument;
@@ -15,7 +16,7 @@ export interface DrawnView {
   expansion: Expansion;
 }
 
-let shownDocument: { root: SpdxDocument['root']; byCanvas: Map<CanvasKind, GraphElements> } | null = null;
+let shownDocument: { root: SpdxDocument['root']; canvas: CanvasKind; elements: GraphElements } | null = null;
 let scopedCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
 let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
 
@@ -24,11 +25,18 @@ function inScope(doc: SpdxDocument, scope: number | null, elements: GraphElement
 }
 
 export function documentElements(doc: SpdxDocument, canvas: CanvasKind): GraphElements {
-  if (shownDocument?.root !== doc.root) shownDocument = { root: doc.root, byCanvas: new Map<CanvasKind, GraphElements>() };
-  const elements = shownDocument.byCanvas.get(canvas) ?? graphElements(doc, { query: '', type: '' }, { canvas });
-  shownDocument.byCanvas.set(canvas, elements);
+  if (shownDocument?.root === doc.root && shownDocument.canvas === canvas) return shownDocument.elements;
+  letGoDocumentElements();
+  const elements = graphElements(doc, { query: '', type: '' }, { canvas });
+  shownDocument = { root: doc.root, canvas, elements };
   return elements;
 }
+
+function letGoDocumentElements(): void {
+  shownDocument = null;
+}
+
+whenCellsAreBuilt(letGoDocumentElements);
 
 export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
   if (scopedCache?.root === doc.root && scopedCache.scope === scope && scopedCache.canvas === canvas) return scopedCache.elements;

@@ -18,6 +18,11 @@ const KEPT_ROWS = 1_000_000;
 // Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
 let kept: WeakRef<TableCells>[] = [];
 let keptRows = 0;
+let beforeCells = (): void => {};
+
+export function whenCellsAreBuilt(run: () => void): void {
+  beforeCells = run;
+}
 
 export class TableCells {
   // null = let go: the next read builds the cells again.
@@ -48,6 +53,7 @@ export class TableCells {
   }
 
   private admit(): (Cells | undefined)[] {
+    beforeCells();
     keptRows += this.rows.length;
     if (keptRows > KEPT_ROWS) {
       for (const table of kept) {
