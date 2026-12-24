@@ -59,9 +59,7 @@ export function renderChooser(host: HTMLElement, model: ChooserModel): void {
       const pick = button(owner, '');
       pick.dataset['role'] = 'connect-type';
       pick.dataset['type'] = type;
-      const swatch = el(owner, 'span', { className: 'swatch' });
-      swatch.style.backgroundColor = edgeColor(type);
-      pick.append(swatch, el(owner, 'span', { text: type }));
+      appendSwatch(pick, edgeColor(type), type);
       pick.addEventListener('click', () => model.choose(type, chosen.cls));
       item.append(pick);
       list.append(item);
@@ -212,9 +210,7 @@ export function renderLegend(
     const item = el(owner, 'li');
     item.dataset['type'] = entry.type;
     item.dataset['color'] = entry.color;
-    const swatch = el(owner, 'span', { className: 'swatch' });
-    swatch.style.backgroundColor = entry.color;
-    item.append(swatch, el(owner, 'span', { text: entry.type }));
+    appendSwatch(item, entry.color, entry.type);
     part.list.append(item);
   }
   host.append(part.details);
@@ -277,11 +273,15 @@ function popupShell(owner: Document, title: string, typeName: string, color: str
   heading.dataset['role'] = 'popup-title';
   const badge = el(owner, 'p', { className: 'popup-type' });
   badge.dataset['role'] = 'popup-type';
-  const swatch = el(owner, 'span', { className: 'swatch' });
-  swatch.style.backgroundColor = color;
-  badge.append(swatch, el(owner, 'span', { text: typeName }));
+  appendSwatch(badge, color, typeName);
   card.append(heading, badge);
   return card;
+}
+
+function appendSwatch(parent: HTMLElement, color: string, label: string): void {
+  const swatch = el(parent.ownerDocument, 'span', { className: 'swatch' });
+  swatch.style.backgroundColor = color;
+  parent.append(swatch, el(parent.ownerDocument, 'span', { text: label }));
 }
 
 function appendLines(card: HTMLElement, lines: PopupLine[], role: string): void {
