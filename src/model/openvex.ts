@@ -1,8 +1,13 @@
 import { isNode, type Json, type JsonObject } from './json.ts';
+import { oneLine } from './one-line.ts';
 import type { VexProduct, VexStatement, VexStatus } from './vex.ts';
 import validate from './validate-openvex.generated.js';
 
-export class VexError extends Error {}
+export class VexError extends Error {
+  constructor(message: string) {
+    super(oneLine(message));
+  }
+}
 
 const CONTEXT = /^https:\/\/openvex\.dev\/ns\/v0\.2\.\d+$/;
 

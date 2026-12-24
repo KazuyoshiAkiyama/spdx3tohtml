@@ -1,9 +1,9 @@
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { basename, isAbsolute, join } from 'node:path';
 import type { Lang, Views } from '../html/page.ts';
-import { isThemeName, THEME_NAMES, type ThemeName } from '../html/themes.ts';
+import { isThemeName, type ThemeName } from '../html/themes.ts';
+import { DEFAULT_TITLE, INVALID_LANG, INVALID_VIEW, unknownTheme } from '../convert/page.ts';
 
-const DEFAULT_TITLE = 'spdx3tohtml';
 const STDIN_OUTPUT_NAME = 'spdx3tohtml.html';
 
 export const RECOMPUTE_COMMAND = 'rehash';
@@ -71,15 +71,15 @@ export function parseCli(argv: string[]): ParsedCli {
   if (parsed.values['print-default-config']) return { kind: 'default-config' };
 
   const lang = parseLang(parsed.values.lang);
-  if (lang === null) return { kind: 'error', message: 'Invalid language. Use ja or en.' };
+  if (lang === null) return { kind: 'error', message: INVALID_LANG };
   const theme = parsed.values.theme;
-  if (!isThemeName(theme)) return { kind: 'error', message: `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}` };
+  if (!isThemeName(theme)) return { kind: 'error', message: unknownTheme(theme) };
   const edit = parsed.values.edit;
   if (edit !== 'on' && edit !== 'off') return { kind: 'error', message: 'Invalid edit mode. Use on or off.' };
   const licenseTexts = parsed.values['license-texts'];
   if (licenseTexts !== 'on' && licenseTexts !== 'off') return { kind: 'error', message: 'Invalid value of --license-texts. Use on or off.' };
   const view = parsed.values.view;
-  if (view !== 'both' && view !== 'table' && view !== 'graph') return { kind: 'error', message: 'Invalid view. Use both, table or graph.' };
+  if (view !== 'both' && view !== 'table' && view !== 'graph') return { kind: 'error', message: INVALID_VIEW };
   if (parsed.positionals.length > 1) {
     return { kind: 'error', message: 'Specify only one input file' };
   }

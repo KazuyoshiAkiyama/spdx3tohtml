@@ -1,11 +1,12 @@
-import { constants } from 'node:buffer';
+import { Buffer, constants } from 'node:buffer';
+import type { ColumnConfig } from '../config/schema.ts';
 import { graphOf, indentedPieces, stringLimit, type SpdxDocument } from '../model/document.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { pageHead, pageTail, spdxWriter, type Lang, type PageInput, type Views } from '../html/page.ts';
-import { themeCss, type ThemeName } from '../html/themes.ts';
+import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 import { gzipBase64PackLevel9 } from '../parts/node.ts';
-import { reading, readInput, StreamError, type ChunkSource, type InputFacts } from './input.ts';
+import { inputWarnings, reading, readDocument, readInput, StreamError, type ChunkSource, type InputFacts } from './input.ts';
 import { oneLine } from '../model/one-line.ts';
 
 export type Put = (text: string) => void | Promise<void>;
@@ -53,28 +54,80 @@ const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((e
   throw error instanceof RangeError ? new StreamError(`${what} is too large to write as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`) : error;
 });
 
-export interface Extras {
+// The command and src/index.ts check their options in the same order, with these messages.
+export const DEFAULT_TITLE = 'spdx3tohtml';
+export const INVALID_LANG = 'Invalid language. Use ja or en.';
+export const unknownTheme = (theme: string): string => `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}`;
+export const INVALID_VIEW = 'Invalid view. Use both, table or graph.';
+export const NOT_AN_ICON = 'The icon is not a png, svg, jpg or ico file';
+export const VEX_NEEDS_TABLE = '--vex needs a table, and --view graph writes none';
+export const DIFF_NEEDS_TABLE = '--diff needs a table, and --view graph writes none';
+
+const ICON_TYPE: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  ico: 'image/x-icon',
+};
+
+export function iconType(name: string): string | null {
+  const extension = /\.([A-Za-z0-9]+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
+  return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
+}
+
+export const iconUrl = (type: string, bytes: Uint8Array): string => `data:${type};base64,${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')}`;
+
+export type Base = { name: string; document: SpdxDocument };
+
+export async function readBase(name: string, source: ChunkSource): Promise<{ base: Base; warnings: string[] }> {
+  const prefix = `${oneLine(name)}: `;
+  const { document, facts } = await readDocument(source).catch((error: unknown) => {
+    throw error instanceof StreamError ? new StreamError(`${prefix}${error.message}`) : error;
+  });
+  return { base: { name, document }, warnings: inputWarnings(facts, 'the page', prefix) };
+}
+
+export interface PageOptions {
+  title: string;
+  theme: ThemeName;
+  lang: Lang;
+  edit: boolean;
+  view: Views;
   icon: string | null;
-  columns: string | null;
+  columns: ColumnConfig | null;
   vex: readonly VexStatement[];
+  diff: Base | null;
+  licenseTexts: boolean;
 }
 
-export function pageInput(options: { title: string; theme: ThemeName; lang: Lang; edit: boolean; view: Views }, assets: Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'>, { icon, columns, vex }: Extras): Omit<PageInput, 'licenseTexts'> {
-  return {
-    title: options.title,
-    css: `${assets.css}${themeCss(options.theme)}`,
-    js: assets.js,
-    graph: assets.graph,
-    notices: assets.notices,
-    lang: options.lang,
-    ...(icon === null ? {} : { icon }),
-    ...(options.edit ? {} : { edit: false }),
-    ...(options.view === 'both' ? {} : { view: options.view }),
-    ...(columns === null ? {} : { columns }),
-    ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
-  };
+export type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'> & { licenseTexts: () => LicenseTexts };
+
+export async function writePage(source: ChunkSource, put: Put, options: PageOptions, assets: PageAssets): Promise<string[]> {
+  const { icon, columns, vex } = options;
+  const read = await streamPage({
+    source,
+    put,
+    vex,
+    list: options.licenseTexts ? assets.licenseTexts : null,
+    ...(options.diff === null ? {} : { diff: options.diff }),
+    page: {
+      title: options.title,
+      css: `${assets.css}${themeCss(options.theme)}`,
+      js: assets.js,
+      graph: assets.graph,
+      notices: assets.notices,
+      lang: options.lang,
+      ...(icon === null ? {} : { icon }),
+      ...(options.edit ? {} : { edit: false }),
+      ...(options.view === 'both' ? {} : { view: options.view }),
+      ...(columns === null ? {} : { columns: JSON.stringify(columns) }),
+      ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
+    },
+  });
+  return [...inputWarnings(read.facts, 'the page', ''), ...unmatchedWarnings(read.unmatched)];
 }
 
-export function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {
+function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {
   return [...new Set(unmatched.map(({ source, label }) => `${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package`))];
 }

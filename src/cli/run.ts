@@ -8,14 +8,14 @@ import { TOOL_VERSION } from '../model/version.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
+import type { ColumnConfig } from '../config/schema.ts';
 import { parseColumnConfig } from '../config/yaml.ts';
-import { oneLine } from '../model/one-line.ts';
 import { parseOpenVex, VexError } from '../model/openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { inputWarnings, readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
-import { pageInput, streamPage, unmatchedWarnings, writeDocument, type Extras } from '../convert/page.ts';
+import { DIFF_NEEDS_TABLE, iconType, iconUrl, NOT_AN_ICON, readBase, VEX_NEEDS_TABLE, writeDocument, writePage, type Base, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
 import type { Assets } from '../assets.ts';
 
@@ -101,21 +101,15 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
   if (parsed.kind === 'recompute') {
     if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, RECOMPUTE_HELP);
-    const document = await documentFrom(io, parsed.input, 'the output', '');
-    return typeof document === 'number' ? document : recompute(io, parsed.input, parsed.output, document);
+    const read = await refusedInput(io, () => readDocument(inputSource(io, parsed.input)));
+    if (typeof read === 'number') return read;
+    warn(io, inputWarnings(read.facts, 'the output', ''));
+    return recompute(io, parsed.input, parsed.output, read.document);
   }
   if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
 
-  const extras = await loadExtras(io, parsed);
-  if (typeof extras === 'number') return extras;
-  let diff: { name: string; document: SpdxDocument } | undefined;
-  if (parsed.diff !== null) {
-    if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
-    const prefix = `${oneLine(basename(parsed.diff))}: `;
-    const base = await documentFrom(io, parsed.diff, 'the page', prefix);
-    if (typeof base === 'number') return base;
-    diff = { name: basename(parsed.diff), document: base };
-  }
+  const options = await pageOptions(io, parsed);
+  if (typeof options === 'number') return options;
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
     const named: [string, string | null][] = [['--diff', parsed.diff], ['--config', parsed.config], ['--icon', parsed.icon], ...parsed.vex.map((path): [string, string] => ['--vex', path])];
@@ -123,21 +117,13 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     if (clash !== null) return clash;
   }
   const written = await writeAtomically(io, destination, async (output) => {
-    const read = await streamPage({
-      source: inputSource(io, parsed.input),
-      page: pageInput({ ...parsed, title: parsed.title ?? defaultTitle(parsed.input) }, assets, extras),
-      ...(diff === undefined ? {} : { diff }),
-      list: parsed.licenseTexts ? assets.licenseTexts : null,
-      vex: extras.vex,
-      put: output.put,
-    });
+    const warnings = await writePage(inputSource(io, parsed.input), output.put, options, assets);
     await output.end();
-    return { read, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
+    return { warnings, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
   });
   if (typeof written === 'number') return written;
-  const { read, html } = written;
-  warn(io, inputWarnings(read.facts, 'the page', ''));
-  warn(io, unmatchedWarnings(read.unmatched));
+  const { warnings, html } = written;
+  warn(io, warnings);
 
   if (!parsed.serve) return 0;
   if (html === null) return fail(io, 3, 'Serving failed');
@@ -152,18 +138,18 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
 }
 
-async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> {
+async function pageOptions(io: CliIo, parsed: Convert): Promise<PageOptions | number> {
   let icon: string | null = null;
   if (parsed.icon !== null) {
     const type = iconType(parsed.icon);
-    if (type === null) return fail(io, 1, 'The icon is not a png, svg, jpg or ico file');
+    if (type === null) return fail(io, 1, NOT_AN_ICON);
     try {
-      icon = `data:${type};base64,${(await readFile(resolveInput(io.cwd, parsed.icon))).toString('base64')}`;
+      icon = iconUrl(type, await readFile(resolveInput(io.cwd, parsed.icon)));
     } catch {
       return fail(io, 2, 'Cannot read the icon');
     }
   }
-  let columns: string | null = null;
+  let columns: ColumnConfig | null = null;
   if (parsed.config !== null) {
     let source: string;
     try {
@@ -172,14 +158,14 @@ async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> 
       return fail(io, 2, 'Cannot read the config file');
     }
     try {
-      columns = JSON.stringify(parseColumnConfig(source));
+      columns = parseColumnConfig(source);
     } catch (error) {
       if (error instanceof ConfigError) return fail(io, 2, error.message);
       throw error;
     }
   }
   let vex: readonly VexStatement[] = [];
-  if (parsed.vex.length > 0 && parsed.view === 'graph') return fail(io, 2, '--vex needs a table, and --view graph writes none');
+  if (parsed.vex.length > 0 && parsed.view === 'graph') return fail(io, 2, VEX_NEEDS_TABLE);
   for (const path of parsed.vex) {
     let source: string;
     try {
@@ -190,24 +176,21 @@ async function loadExtras(io: CliIo, parsed: Convert): Promise<Extras | number> 
     try {
       vex = vex.concat(parseOpenVex(source, basename(path)));
     } catch (error) {
-      if (error instanceof VexError) return fail(io, 2, oneLine(error.message));
+      if (error instanceof VexError) return fail(io, 2, error.message);
       throw error;
     }
   }
-  return { icon, columns, vex };
-}
-
-const ICON_TYPE: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  svg: 'image/svg+xml',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  ico: 'image/x-icon',
-};
-
-function iconType(path: string): string | null {
-  const extension = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase() ?? '';
-  return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
+  let diff: Base | null = null;
+  if (parsed.diff !== null) {
+    if (parsed.view === 'graph') return fail(io, 2, DIFF_NEEDS_TABLE);
+    const path = parsed.diff;
+    const read = await refusedInput(io, () => readBase(basename(path), inputSource(io, path)));
+    if (typeof read === 'number') return read;
+    warn(io, read.warnings);
+    diff = read.base;
+  }
+  const { theme, lang, edit, view, licenseTexts } = parsed;
+  return { title: parsed.title ?? defaultTitle(parsed.input), theme, lang, edit, view, licenseTexts, icon, columns, vex, diff };
 }
 
 function inputSource(io: CliIo, input: string | null): ChunkSource {
@@ -225,16 +208,13 @@ async function stopped(io: CliIo): Promise<number | null> {
   return io.signal?.aborted ? 128 + osConstants.signals[io.signal.reason] : null;
 }
 
-async function documentFrom(io: CliIo, input: string | null, holder: string, prefix: string): Promise<SpdxDocument | number> {
-  let read;
+async function refusedInput<T extends object>(io: CliIo, read: () => Promise<T>): Promise<T | number> {
   try {
-    read = await readDocument(inputSource(io, input));
+    return await read();
   } catch (error) {
     if (!(error instanceof StreamError)) throw error;
-    return await stopped(io) ?? fail(io, 2, `${prefix}${error.message}`);
+    return await stopped(io) ?? fail(io, 2, error.message);
   }
-  warn(io, inputWarnings(read.facts, holder, prefix));
-  return read.document;
 }
 
 function warn(io: CliIo, lines: readonly string[]): void {
