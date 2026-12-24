@@ -75,19 +75,7 @@ export function* indentedPieces(doc: SpdxDocument): Generator<string> {
   yield `${piece}${first ? ']' : '\n  ]'}${after}\n`;
 }
 
-const isStackOverflow = (error: RangeError): boolean => error.message.includes('call stack');
-
 export const stringLimit = (characters: number): string => `A string holds at most ${characters} characters`;
-
-// The caller passes the string limit, because the browser has no constant for it.
-export function serializeWhole(doc: SpdxDocument, maxLength: number): string {
-  try {
-    return [...indentedPieces(doc)].join('');
-  } catch (error) {
-    if (!(error instanceof RangeError) || isStackOverflow(error)) throw error;
-    throw new DocumentError(`The indented JSON of the document is too large for one string. ${stringLimit(maxLength)}`);
-  }
-}
 
 export function graphOf(doc: SpdxDocument): JsonObject[] {
   const known = graphs.get(doc.root);
