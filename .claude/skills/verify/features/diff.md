@@ -19,7 +19,13 @@ A user runs `spdx3tohtml <new> --diff <old>` and reads in one HTML file what was
 
 ## Driving it with Playwright
 
-- Write `VERIFY_DIR/diff.html` with `node dist/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json -o "$VERIFY_DIR/diff.html"`, and run `node scripts/browser-smoke.mjs "$VERIFY_DIR/diff.html" "$VERIFY_DIR/smoke-diff" diff`.
+Handles: `.tabulator-row[data-change=added|removed|changed]`, `.change-mark` in `.tabulator-cell[tabulator-field="c-change"]`, the switch `[data-role="show-added"]`, `[data-role="show-removed"]`, and `[data-role="show-changed"]` with `aria-pressed`, `[data-role="column-filter"][data-filter-column="change"]`, `.patch-line[data-sign]`, and `#diff-base`.
+
+- Write `VERIFY_DIR/diff.html` with `node dist/cli.js fixtures/diff/after.spdx.json --diff fixtures/diff/before.spdx.json -o "$VERIFY_DIR/diff.html"`, and run `node scripts/browser-smoke.mjs "$VERIFY_DIR/diff.html" "$VERIFY_DIR/smoke-diff" diff`. Its `diff` check fails on a control that edits or exports, presses each button of the switch on the first tab that has such rows, and fails on a row of another state, on a removed row with a link, and on changes that are not signed lines tinted by their sign. It ends with `SMOKE OK`. It does not reach the basis of a match, the click on a removed row, the funnel, Ctrl+S, or the errors of the command.
+- **Marks and basis.** On Packages the columns start with `c-name` and `c-change`. The `.change-mark` texts of `diff.html` are `Changed: spdxId match`, `Changed: package URL match`, `Changed: name match`, `Same: name match`, `Added`, and `Removed`, and on Relationships they are `Same`, `Added`, and `Removed`. In Japanese the first reads `変更あり: spdxId一致`. The funnel of the Change column lists `Added`, `Changed`, `Removed`, and `Same`.
+- **Removed row.** The last row of Packages has `data-change="removed"` and a name that is struck through. Click its type cell: the row has `aria-selected="true"`, and `#inspector` says that no object is selected. Click the type cell of a changed row: `#inspector` holds `.patch-line` elements.
+- **Read-only.** The page holds no `[data-role="mode-edit"]`, `export-json`, `export-html`, `export-as`, `menu-export-json`, or `menu-export-html`. Press Ctrl+S: no download starts and no dialog of the page opens.
+- **Errors.** Run `node dist/cli.js fixtures/diff/after.spdx.json --diff package.json -o d.html; echo $?`. Standard error reads `package.json: @graph must be an array`, then 2, and no `d.html` exists. With `--diff fixtures/diff/before.spdx.json --view graph` it reads `--diff needs a table, and --view graph writes none`, then 2. With a copy of the old file as both `--diff old.json` and `-o old.json` it reads `The output path is the file that --diff names`, then 1, and the copy is as it was.
 
 ## Gotchas
 
