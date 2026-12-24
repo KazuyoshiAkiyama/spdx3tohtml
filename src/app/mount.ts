@@ -224,8 +224,17 @@ export function mount(options: MountOptions): Mounted {
     shell?.show(screen);
   }
 
+  // Text that waits in a search field is applied before any other command, as if the typing had paused.
+  function applyTyped(): void {
+    headerField.flush();
+    tableField.flush();
+  }
+
   function user<A extends unknown[]>(action: (...args: A) => void): (...args: A) => void {
-    return (...args) => nav.navigate(() => action(...args));
+    return (...args) => nav.navigate(() => {
+      applyTyped();
+      action(...args);
+    });
   }
 
   function currentNav(): Nav {
@@ -245,6 +254,7 @@ export function mount(options: MountOptions): Mounted {
   function applyNav(hash: string): void {
     const want = decodeNav(hash, isColumn);
     const find = (id: string | null): number => (id === null ? -1 : graphOf(state.doc).findIndex((obj) => elementId(obj) === id));
+    applyTyped();
     leaveInput();
     restoring = true;
     try {
@@ -323,6 +333,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function undo(): void {
+    applyTyped();
     const saved = undoStack.pop();
     if (!saved) return;
     redoStack.push(snapshot());
@@ -330,6 +341,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function redo(): void {
+    applyTyped();
     const saved = redoStack.pop();
     if (!saved) return;
     undoStack.push(snapshot());
@@ -677,13 +689,11 @@ export function mount(options: MountOptions): Mounted {
     if (missing.length > 0) state.expansion = { counts: state.expansion.counts, pinned: new Set([...state.expansion.pinned, ...missing]) };
   }
 
-  function tableSearch(tab: TabId): (query: string) => void {
-    return (query) => {
-      if ((state.tableSearch[tab] ?? '') === query) return;
-      state.tableSearch = { ...state.tableSearch, [tab]: query };
-      render();
-    };
-  }
+  const tableSearch = (tab: TabId) => (query: string): void => {
+    if ((state.tableSearch[tab] ?? '') === query) return;
+    state.tableSearch = { ...state.tableSearch, [tab]: query };
+    render();
+  };
 
   function toggleSort(column: ColumnId): void {
     const current = state.sorts[screen.tab];
@@ -1376,10 +1386,8 @@ export function mount(options: MountOptions): Mounted {
     },
     searchNext(value, step) {
       headerField.now(value, (query) => {
-        if (query !== state.query) {
-          record();
-          state.query = query;
-        }
+        if (query !== state.query) record();
+        state.query = query;
         render();
         if (screen.page.kind === 'graph') showMatch(step);
       });
