@@ -1287,15 +1287,19 @@ export function mount(options: MountOptions): Mounted {
     label: (key) => text(state.lang, key),
   };
 
-  function createTyped(type: string, name: string | undefined): void {
-    const next = createElement(state.doc, { type, name });
+  // Selects the element that the edit to next added last.
+  function adopt(next: SpdxDocument, card: Card): void {
     edited(next);
     dropTrail();
     state.externalId = null;
     state.selected = graphOf(next).length - 1;
     state.picked = [state.selected];
-    setCard('element');
+    setCard(card);
     render();
+  }
+
+  function createTyped(type: string, name: string | undefined): void {
+    adopt(createElement(state.doc, { type, name }), 'element');
     showNewRow();
   }
 
@@ -1781,14 +1785,7 @@ export function mount(options: MountOptions): Mounted {
     const viewOnly = screen.mode.kind === 'viewOnly';
     if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
     if (!viewOnly) relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
-      const next = createRelationship(state.doc, { from, to, relationshipType });
-      edited(next);
-      dropTrail();
-      state.externalId = null;
-      state.selected = graphOf(next).length - 1;
-      state.picked = [state.selected];
-      setCard('none');
-      render();
+      adopt(createRelationship(state.doc, { from, to, relationshipType }), 'none');
       showNewRow();
     });
     if (!viewOnly) bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
@@ -2006,18 +2003,11 @@ export function mount(options: MountOptions): Mounted {
     },
     palette(type) {
       if (!allowEdit()) return;
-      const next = createElement(state.doc, {
+      adopt(createElement(state.doc, {
         type,
         name: text(state.lang, 'newElementName', { type }),
         ...(state.selected === null ? {} : { about: state.selected }),
-      });
-      edited(next);
-      dropTrail();
-      state.externalId = null;
-      state.selected = graphOf(next).length - 1;
-      state.picked = [state.selected];
-      setCard('none');
-      render();
+      }), 'none');
       const name = shell?.inspector.querySelector('textarea[data-key="name"]');
       if (name instanceof HTMLElement) {
         name.focus();
