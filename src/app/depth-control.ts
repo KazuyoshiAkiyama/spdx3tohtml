@@ -8,7 +8,7 @@ const DEPTH_STEPS_MAX = 7;
 interface DepthModel {
   max: number;
   limit: number | null;
-  value?: number | null;
+  value: number | null;
   disabled: boolean;
 }
 
@@ -18,8 +18,8 @@ interface DepthHandlers {
   slide(value: number): void;
   nudge(delta: number): void;
   settle(): void;
-  begin?(): void;
-  end?(): void;
+  begin(): void;
+  end(): void;
 }
 
 const DEPTH_NUDGE = 0.25;
@@ -92,7 +92,7 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
   slider.tabIndex = 0;
   host.append(slider);
   let steps: (number | null)[] = [];
-  let model: DepthModel = { max: 0, limit: null, disabled: true };
+  let model: DepthModel = { max: 0, limit: null, value: null, disabled: true };
   let builtFor = -1;
   let dragging = false;
 
@@ -106,10 +106,6 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
     const place = ((clientY - bounds.top) / bounds.height) * steps.length - 0.5;
     return valueAtPlace(steps, model.max, place);
   };
-  const choose = (limit: number | null | undefined): void => {
-    if (limit === undefined || model.disabled) return;
-    handlers.set(limit);
-  };
   const slide = (clientY: number): void => {
     const value = valueAt(clientY);
     if (value !== undefined) handlers.slide(value);
@@ -118,7 +114,7 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
   slider.addEventListener('pointerdown', (event) => {
     if (model.disabled) return;
     dragging = true;
-    handlers.begin?.();
+    handlers.begin();
     slider.setPointerCapture?.(event.pointerId);
     slide(event.clientY);
   });
@@ -129,7 +125,7 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
     if (!dragging) return;
     dragging = false;
     handlers.settle();
-    handlers.end?.();
+    handlers.end();
   };
   slider.addEventListener('pointerup', release);
   slider.addEventListener('pointercancel', release);
@@ -158,7 +154,9 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
       step.dataset['role'] = 'depth-step';
       step.dataset['step'] = limit === null ? 'all' : String(limit);
       step.append(layerGlyph(owner, place + 1, limit === null));
-      step.addEventListener('click', () => choose(limit));
+      step.addEventListener('click', () => {
+        if (!model.disabled) handlers.set(limit);
+      });
       slider.append(step);
     });
     slider.append(thumb);
@@ -171,7 +169,7 @@ function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthCo
       if (builtFor !== model.max) build();
       host.hidden = steps.length < 2;
       const place = thumbPlace(steps, model.limit);
-      const moving = model.value ?? null;
+      const moving = model.value;
       const at = moving === null ? place : placeOfValue(steps, model.max, moving);
       [...slider.querySelectorAll('[data-role="depth-step"]')].forEach((step, index) => {
         step.setAttribute('data-current', index === place ? 'true' : 'false');
