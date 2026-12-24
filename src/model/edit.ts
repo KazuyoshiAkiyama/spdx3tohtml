@@ -445,6 +445,7 @@ export function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootC
       continue;
     }
     const type = primaryType(member);
+    // The model does not let an SpdxDocument be a root.
     if (!isKindOf(type, 'SpdxDocument')) candidates.push({ id, type, name: nodeLabel(member) });
   }
   return candidates;
