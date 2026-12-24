@@ -505,6 +505,79 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
   });
 });
 
+describe('the Delete key on a relationship that the tab shows in several rows', () => {
+  const press = (page: ReturnType<typeof open>, key: string): void => {
+    const row = page.rows()[1];
+    assert.ok(row);
+    page.fire(row, 'click');
+    page.fire(row, 'keydown', key);
+  };
+  const confirm = (page: ReturnType<typeof open>): HTMLDialogElement => page.dialog('confirm-dialog');
+
+  it('asks the question of the row menu, keeps every row when it is refused, and deletes them all on Delete', () => {
+    for (const key of ['Delete', 'Backspace']) {
+      const page = open({ source: FANOUT });
+      page.tab('relationships');
+      press(page, key);
+      assert.equal(confirm(page).open, true, key);
+      assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete all 2 rows');
+      assert.equal(page.asked(), 'These 2 rows are one element. Deleting it removes all 2 rows.');
+      assert.equal(page.rows().length, 3);
+      page.click('[data-role="confirm-cancel"]');
+      assert.equal(confirm(page).open, false);
+      assert.equal(page.rows().length, 3);
+      assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), true);
+      press(page, key);
+      page.click('[data-role="confirm-yes"]');
+      assert.equal(page.rows().length, 1);
+      assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), false);
+      page.undo();
+      assert.equal(page.rows().length, 3);
+    }
+  });
+
+  it('asks in Japanese on a Japanese page', () => {
+    const page = open({ source: FANOUT, lang: 'ja' });
+    page.tab('relationships');
+    press(page, 'Delete');
+    assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, '2 行をすべて削除');
+    assert.equal(page.asked(), 'この 2 行は 1 つの要素です。削除すると 2 行すべてが消えます。');
+  });
+
+  it('does nothing on a second press while the question is open', () => {
+    const page = open({ source: FANOUT });
+    page.tab('relationships');
+    press(page, 'Delete');
+    page.fire(page.find('[data-role="confirm-cancel"]'), 'keydown', 'Delete');
+    assert.equal(page.rows().length, 3);
+    assert.equal(page.root.querySelectorAll('dialog[open]').length, 1);
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(page.rows().length, 1);
+    assert.equal(page.root.querySelectorAll('dialog[open]').length, 0);
+  });
+
+  it('deletes a relationship of one row at once, as before', () => {
+    const page = open({ source: FANOUT });
+    page.tab('relationships');
+    const row = page.rows()[0];
+    assert.ok(row);
+    page.fire(row, 'click');
+    page.fire(row, 'keydown', 'Delete');
+    assert.equal(confirm(page).open, false);
+    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), false);
+  });
+
+  it('asks no question of rows on the graph page, where no row is in view', () => {
+    const page = open({ source: FANOUT });
+    page.tab('relationships');
+    page.fire(page.rows()[1] as HTMLElement, 'click');
+    page.click('button[data-role="page-graph"]');
+    page.fire(page.root, 'keydown', 'Delete');
+    assert.equal(confirm(page).open, false);
+    assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), false);
+  });
+});
+
 describe('the confirmation of a delete', () => {
   // A frame sandboxed without allow-modals answers window.confirm with false and shows nothing.
   const refusing = (page: ReturnType<typeof open>): void => {

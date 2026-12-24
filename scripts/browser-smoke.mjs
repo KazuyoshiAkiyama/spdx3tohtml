@@ -2684,7 +2684,7 @@ async function graphDrag(page, name, shotPrefix) {
 }
 
 const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
-const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
+const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'the Delete key on several rows', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
   const counts = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-role="tab"]')].map((tab) => [tab.dataset.tab, Number((tab.querySelector('.tab-count')?.textContent ?? '').replace(/\D/g, ''))])));
@@ -2909,6 +2909,27 @@ async function tinyRows(page, name, shotPrefix) {
   await settle(page);
   if ((await counts()).relationships !== 2) fail('one Undo did not bring back both rows');
   ran.push('several rows of one relationship');
+
+  const asking = page.locator('dialog[data-role="confirm-dialog"][open]');
+  await rows.first().focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await page.keyboard.press('Delete');
+  await settle(page);
+  if ((await asking.count()) === 0 || (await asking.locator('h2').innerText()) !== 'Delete all 2 rows') fail('the Delete key on a relationship in 2 rows did not ask "Delete all 2 rows"');
+  else if (!(await asking.locator('[data-role="confirm-cancel"]').evaluate((cancel) => cancel === document.activeElement))) fail('the question of the Delete key does not start on Cancel');
+  await page.keyboard.press('Enter');
+  await settle(page);
+  if ((await asking.count()) !== 0 || (await counts()).relationships !== 2) fail('Enter on Cancel of the Delete key left the question open or deleted rows');
+  if (!(await focusedRow())) fail('the focus did not return to the row after the question of the Delete key was cancelled');
+  await page.keyboard.press('Delete');
+  await settle(page);
+  if ((await answer(page, 'yes')) === null) fail('the Delete key on a relationship in 2 rows asked nothing the second time');
+  if ((await counts()).relationships !== 0) fail('accepting the question of the Delete key left rows of the relationship');
+  await page.click('[data-role="undo"]');
+  await settle(page);
+  if ((await counts()).relationships !== 2) fail('one Undo after the Delete key did not bring back both rows');
+  ran.push('the Delete key on several rows');
 
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');

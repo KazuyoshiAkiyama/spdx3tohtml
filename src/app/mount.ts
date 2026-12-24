@@ -1214,7 +1214,9 @@ export function mount(options: MountOptions): Mounted {
       const reading = event.target instanceof Element && event.target.closest('[data-role="listed-text"]') !== null;
       if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && !reading && screen.mode.kind !== 'viewOnly' && state.selected !== null) {
         event.preventDefault();
-        removeSelected();
+        const rows = screen.page.kind === 'table' ? rowsBehind(state.selected) : 0;
+        if (rows > 1) edits.removeRows(state.selected, rows);
+        else removeSelected();
         return;
       }
       if (event.key !== 'Escape') return;
