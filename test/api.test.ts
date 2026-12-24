@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -124,6 +125,39 @@ describe('convert', () => {
   it('rejects with the error that write throws', async () => {
     const failure = new Error('the disk is full');
     await assert.rejects(convert([SBOM], () => Promise.reject(failure)), (error) => error === failure);
+  });
+
+  const own: [name: string, failure: Error, call: (failure: Error) => Promise<unknown>][] = [
+    ['a RangeError that write throws on its second call', new RangeError('the buffer is full'), (failure) => {
+      let calls = 0;
+      return convert([SBOM], () => {
+        calls += 1;
+        if (calls === 2) throw failure;
+      });
+    }],
+    ['an error that write rejects with midway', new Error('the client left'), (failure) => {
+      let calls = 0;
+      return convert([SBOM], async () => {
+        calls += 1;
+        if (calls === 3) throw failure;
+      });
+    }],
+  ];
+  for (const [name, failure, call] of own) {
+    it(`rejects with the same object: ${name}`, async () => {
+      const error = await call(failure).then(() => null, (thrown: unknown) => thrown);
+      assert.strictEqual(error, failure);
+    });
+  }
+
+  it('refuses a root that one string cannot hold', async (t) => {
+    const stringify = JSON.stringify;
+    t.mock.method(JSON, 'stringify', (value: unknown, replacer?: (this: unknown, key: string, value: unknown) => unknown, space?: number) => {
+      const text = stringify(value, replacer, space);
+      if (text.includes('large root')) throw new RangeError('Invalid string length');
+      return text;
+    });
+    assert.equal(await refusal(Buffer.from('{"x":"large root","@graph":[{"a":1}]}'), {}), `The root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`);
   });
 
   it('returns the warning lines and prints nothing', async (t) => {
