@@ -110,12 +110,10 @@ function freshShown(scope: string | null, selected: number | null): GraphShown {
 
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
-export type PageParts = Omit<PageInput, 'lang'>;
-
 export interface MountOptions {
   root: HTMLElement;
   document: SpdxDocument;
-  parts: PageParts;
+  parts: Omit<PageInput, 'lang'>;
   lang?: Lang;
   mode?: InteractionMode;
   page?: PageName;
@@ -1186,7 +1184,7 @@ export function mount(options: MountOptions): Mounted {
     label: (key) => text(state.lang, key),
   };
 
-  function selectAdded(next: SpdxDocument, card: Card): void {
+  function addAndSelect(next: SpdxDocument, card: Card): void {
     edited(next);
     dropTrail();
     state.externalId = null;
@@ -1197,7 +1195,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function createTyped(type: string, name: string | undefined): void {
-    selectAdded(createElement(state.doc, { type, name }), 'element');
+    addAndSelect(createElement(state.doc, { type, name }), 'element');
     showNewRow();
   }
 
@@ -1683,7 +1681,7 @@ export function mount(options: MountOptions): Mounted {
     const viewOnly = screen.mode.kind === 'viewOnly';
     if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
     if (!viewOnly) relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
-      selectAdded(createRelationship(state.doc, { from, to, relationshipType }), 'none');
+      addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
       showNewRow();
     });
     if (!viewOnly) bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
@@ -1901,7 +1899,7 @@ export function mount(options: MountOptions): Mounted {
     },
     palette(type) {
       if (!allowEdit()) return;
-      selectAdded(createElement(state.doc, {
+      addAndSelect(createElement(state.doc, {
         type,
         name: text(state.lang, 'newElementName', { type }),
         ...(state.selected === null ? {} : { about: state.selected }),

@@ -1,5 +1,5 @@
 import { graphOf, type SpdxDocument } from '../model/document.ts';
-import { primaryType, shownOnlyAt, typeFamily } from '../model/classify.ts';
+import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseNumber, PROTECTED } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
@@ -53,7 +53,7 @@ export function renderInspector(
 ): void {
   section.replaceChildren();
   const obj = index === null ? undefined : graphOf(doc)[index];
-  const shownOnly = index !== null && shownOnlyAt(doc, index);
+  const shownOnly = obj !== undefined && isShownOnly(obj);
   const editable = mode === 'edit' && !shownOnly;
   const offersEdit = mode !== 'viewOnly' && !shownOnly;
   section.dataset['editable'] = editable ? 'true' : 'false';

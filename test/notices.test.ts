@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { parseDocument } from '../src/model/document.ts';
-import { mount, type PageParts } from '../src/app/mount.ts';
+import { mount, type MountOptions } from '../src/app/mount.ts';
 import { collectNotices, legalComments, NoticeError, type Declared, type FileSource } from '../src/notice/collect.ts';
 import { readFileSync } from 'node:fs';
 import { parseNotices, parsePackageNotices, renderThirdPartyMarkdown, type Notices } from '../src/notice/notices.ts';
@@ -161,14 +161,14 @@ const SOURCE = JSON.stringify({
   ],
 });
 
-const PAGES: [label: string, parts: Partial<PageParts>][] = [
+const PAGES: [label: string, parts: Partial<MountOptions['parts']>][] = [
   ['the default page', {}],
   ['a page of --edit off', { edit: false }],
   ['a page of --view table', { view: 'table' }],
   ['a page of --view graph', { view: 'graph' }],
 ];
 
-function mountPage(parts: Partial<PageParts>) {
+function mountPage(parts: Partial<MountOptions['parts']>) {
   const document = globalThis.document;
   const view = document.defaultView as Window & typeof globalThis;
   document.documentElement.lang = 'en';
