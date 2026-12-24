@@ -627,11 +627,12 @@ describe('built cli', () => {
     assert.deepEqual(await readdir(temporary), []);
   });
 
-  it('exits with 3 when the system refuses a write of the page, and leaves no file', { skip: process.platform === 'win32' && 'POSIX file size limit only' }, async () => {
+  it('exits with 3 when the system refuses a write of the page, and leaves no file', { skip: process.platform !== 'linux' && 'the file size limit of Linux only' }, async () => {
     const { spawnSync } = await import('node:child_process');
     const cwd = tempDir('spdx3-full-');
+    const { NODE_V8_COVERAGE: _coverage, ...withoutCoverage } = process.env;
     // A write past the file size limit fails as a write to a full disk does, once the signal of the limit is ignored.
-    const result = spawnSync('sh', ['-c', 'trap "" XFSZ; ulimit -f 64; exec "$0" "$@"', process.execPath, repoPath('dist', 'cli.js'), repoPath('fixtures', 'agl-base-files.spdx.json'), '-o', 'out.html'], { cwd, encoding: 'utf8' });
+    const result = spawnSync('sh', ['-c', 'trap "" XFSZ; ulimit -f 64; exec "$0" "$@"', process.execPath, repoPath('dist', 'cli.js'), repoPath('fixtures', 'agl-base-files.spdx.json'), '-o', 'out.html'], { cwd, encoding: 'utf8', env: withoutCoverage });
     assert.deepEqual([result.status, result.stdout, result.stderr], [3, '', 'Cannot write the output\n']);
     assert.deepEqual(await readdir(cwd), []);
   });
