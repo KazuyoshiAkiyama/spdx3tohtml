@@ -118,12 +118,6 @@ tables:
 Config tables.packages.columns.software_attributionText: write the bare name attributionText. The profile prefix is only accepted when two properties of this table share one bare name
 ```
 
-A bare name that two properties of the table share names no column. The message lists the prefixed names, and one of them is the column:
-
-```text
-Config tables.packages.columns.foo: ambiguous column. Several properties of this table are called foo. Write one of core_foo, software_foo
-```
-
 A contradiction between widths. The page never changes a number of the file:
 
 ```yaml error
