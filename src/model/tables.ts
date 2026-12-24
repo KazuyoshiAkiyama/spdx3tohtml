@@ -9,6 +9,7 @@ import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
 import { otherOrder } from './tab-rules.ts';
+import { asRow, TableCells, type BuiltRow, type Cells } from './table-cells.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
 import { webAddress } from './web-address.ts';
@@ -139,8 +140,6 @@ export function visibleColumns(columns: readonly Column[], hidden: ReadonlySet<C
   return columns.filter((column, place) => place === 0 || !hidden.has(column.id));
 }
 
-export type Cells = Readonly<Partial<Record<ColumnId, Cell>>>;
-
 export interface Row {
   key: string;
   // The position in the graph of the document the rows were built from; null for a removed row of the diff, which carries removedElement.
@@ -151,15 +150,6 @@ export interface Row {
   change?: ChangeKind;
   removedElement?: JsonObject;
 }
-
-interface BuiltRow {
-  key: string;
-  index: number | null;
-  cells: Cells;
-  marked: boolean;
-}
-
-const asRow = ({ key, index, cells, marked }: BuiltRow): Row => ({ key, index, marked, cells: () => cells });
 
 interface Related {
   facts: TableFacts;
@@ -421,73 +411,7 @@ function propertyCells(lookup: NodeLookup, tab: GridTab, obj: JsonObject, at: nu
   }));
 }
 
-// A row of Files holds 0.9 kB of cells in Chromium 160 (1,169 MiB for 1,328,856 rows), so 1,000,000 kept rows stay under 1 GB of the 4 GB heap.
-const KEPT_ROWS = 1_000_000;
-// Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
-let kept: WeakRef<TableCells>[] = [];
-let keptRows = 0;
-
-class TableCells {
-  private held: (Cells | undefined)[] | null = null;
-  readonly rows: TableRow[] = [];
-  private readonly fill: (at: number) => readonly BuiltRow[];
-
-  constructor(fill: (at: number) => readonly BuiltRow[]) {
-    this.fill = fill;
-  }
-
-  of(slot: number): Cells {
-    const held = this.held ?? this.keep();
-    const known = held[slot];
-    if (known) return known;
-    const at = this.rows[slot]?.index ?? -1;
-    let first = slot;
-    while (first > 0 && this.rows[first - 1]?.index === at) first -= 1;
-    this.fill(at).forEach((row, step) => {
-      held[first + step] = row.cells;
-    });
-    const cells = held[slot];
-    if (cells === undefined) throw new Error(`the rows of element ${at} disagree with its cells`);
-    return cells;
-  }
-
-  private keep(): (Cells | undefined)[] {
-    keptRows += this.rows.length;
-    if (keptRows > KEPT_ROWS) {
-      for (const table of kept) {
-        const live = table.deref();
-        if (live) live.held = null;
-      }
-      kept = [];
-      keptRows = this.rows.length;
-    }
-    kept.push(new WeakRef(this));
-    this.held = new Array<Cells | undefined>(this.rows.length);
-    return this.held;
-  }
-}
-
-class TableRow implements Row {
-  readonly key: string;
-  readonly index: number;
-  readonly marked: boolean;
-  private readonly table: TableCells;
-  private readonly slot: number;
-
-  constructor(key: string, index: number, marked: boolean, table: TableCells, slot: number) {
-    this.key = key;
-    this.index = index;
-    this.marked = marked;
-    this.table = table;
-    this.slot = slot;
-  }
-
-  cells(): Cells {
-    return this.table.of(this.slot);
-  }
-}
-
-function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[], vex: readonly VexStatement[]): Row[] {
+function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[], vex: readonly VexStatement[]): readonly Row[] {
   const index = documentIndex(doc);
   const facts = tableFacts(doc);
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
@@ -495,11 +419,7 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   const context = { facts, security: vexFacts(doc, vex), within, scope };
   const held = tab === 'relationships' ? index.relationships : facts.tabOf.flatMap((of, at) => (of === tab ? [at] : []));
   const order = tab === 'other' ? otherOrder(Uint32Array.from(held), (at) => primaryType(index.graph[at] ?? {})) : held;
-  const table = new TableCells((at) => builtRows(index, tab, at, keys, context));
-  for (const at of order) {
-    for (const { key, marked } of placesOf(index, tab, at, context)) table.rows.push(new TableRow(key, at, marked, table, table.rows.length));
-  }
-  return table.rows;
+  return new TableCells(order, (at) => placesOf(index, tab, at, context), (at) => builtRows(index, tab, at, keys, context)).rows;
 }
 
 export function rowsOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], context: RowContext | null): Row[] {

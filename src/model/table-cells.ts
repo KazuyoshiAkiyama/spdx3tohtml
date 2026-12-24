@@ -1,0 +1,84 @@
+import type { Cell } from './cell.ts';
+import type { ColumnId, Row } from './tables.ts';
+
+export type Cells = Readonly<Partial<Record<ColumnId, Cell>>>;
+
+export interface BuiltRow {
+  key: string;
+  index: number | null;
+  cells: Cells;
+  marked: boolean;
+}
+
+export const asRow = ({ key, index, cells, marked }: BuiltRow): Row => ({ key, index, marked, cells: () => cells });
+
+// A row of Files holds 0.9 kB of cells in Chromium 160 (1,169 MiB for 1,328,856 rows), so 1,000,000 kept rows stay under 1 GB of the 4 GB heap.
+const KEPT_ROWS = 1_000_000;
+// Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
+let kept: WeakRef<TableCells>[] = [];
+let keptRows = 0;
+
+export class TableCells {
+  // null = let go: the next read builds the cells again.
+  private held: (Cells | undefined)[] | null = null;
+  readonly rows: readonly TableRow[];
+  private readonly rowsOfElement: (at: number) => readonly BuiltRow[];
+
+  constructor(elements: Iterable<number>, placesOf: (at: number) => readonly { key: string; marked: boolean }[], rowsOfElement: (at: number) => readonly BuiltRow[]) {
+    const rows: TableRow[] = [];
+    for (const at of elements) for (const { key, marked } of placesOf(at)) rows.push(new TableRow(key, at, marked, this, rows.length));
+    this.rows = rows;
+    this.rowsOfElement = rowsOfElement;
+  }
+
+  cellsAt(slot: number): Cells {
+    const held = this.held ?? this.admit();
+    const known = held[slot];
+    if (known) return known;
+    const at = this.rows[slot]?.index ?? -1;
+    let first = slot;
+    while (first > 0 && this.rows[first - 1]?.index === at) first -= 1;
+    this.rowsOfElement(at).forEach((row, step) => {
+      held[first + step] = row.cells;
+    });
+    const cells = held[slot];
+    if (cells === undefined) throw new Error(`the rows of element ${at} disagree with its cells`);
+    return cells;
+  }
+
+  private admit(): (Cells | undefined)[] {
+    keptRows += this.rows.length;
+    if (keptRows > KEPT_ROWS) {
+      for (const table of kept) {
+        const live = table.deref();
+        if (live) live.held = null;
+      }
+      kept = [];
+      keptRows = this.rows.length;
+    }
+    kept.push(new WeakRef(this));
+    this.held = new Array<Cells | undefined>(this.rows.length);
+    return this.held;
+  }
+}
+
+// A class, so the 3.66 M rows of a 1.4 GB document share one cells method instead of a closure each.
+class TableRow implements Row {
+  readonly key: string;
+  readonly index: number;
+  readonly marked: boolean;
+  private readonly table: TableCells;
+  private readonly slot: number;
+
+  constructor(key: string, index: number, marked: boolean, table: TableCells, slot: number) {
+    this.key = key;
+    this.index = index;
+    this.marked = marked;
+    this.table = table;
+    this.slot = slot;
+  }
+
+  cells(): Cells {
+    return this.table.cellsAt(this.slot);
+  }
+}
