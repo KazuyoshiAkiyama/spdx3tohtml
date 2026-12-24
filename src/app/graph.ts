@@ -81,8 +81,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
 
   const owner = container.ownerDocument;
   const colors = graphColors(owner);
-  fill(owner, graph, current, layoutName, direction, droppedByKey);
-  labelOrder = priorityOrder(graph);
+  refill();
 
   const sigma = new Sigma(graph, container, {
     primitives: {
@@ -179,7 +178,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const next = directionOf(container);
     if (next !== direction) {
       direction = next;
-      fill(owner, graph, current, layoutName, direction, droppedByKey);
       refill();
     }
     frame();
@@ -270,7 +268,6 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       const layoutChanged = nextLayout !== layoutName;
       current = next;
       layoutName = nextLayout;
-      fill(owner, graph, current, layoutName, direction, droppedByKey);
       refill();
       frame();
       if (layoutChanged) sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1, angle: 0 });
@@ -347,6 +344,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   }
 
   function refill(): void {
+    fill(owner, graph, current, layoutName, direction, droppedByKey);
     labelOrder = priorityOrder(graph);
     labelsShown = new Map();
     labelBoxes = [];
