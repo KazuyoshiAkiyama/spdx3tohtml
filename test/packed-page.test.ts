@@ -219,7 +219,7 @@ describe('the page', () => {
       Reflect.deleteProperty(globalThis, name);
       try {
         const { app } = await opened(await written(RICH), `old-browser-${name}`);
-        assert.equal(app?.textContent, 'This browser cannot open or save this page. Open it in a newer browser', name);
+        assert.equal(app?.textContent, 'This browser cannot open or export this page. Open it in a newer browser', name);
       } finally {
         Object.assign(globalThis, { [name]: stream });
       }

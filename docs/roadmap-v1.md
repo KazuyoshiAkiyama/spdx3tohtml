@@ -30,7 +30,7 @@ From 1.0, a minor or patch release does not break the items in the first table.
 | Promised | What the promise covers |
 | --- | --- |
 | The command line | The options, their defaults, and the exit codes that [docs/cli.md](cli.md) lists. `rehash`, `--serve`, and the default port are included, and so are the 18 theme names of `--theme`. A release can add a theme, and it does not remove or rename one. |
-| The meaning of saved JSON-LD | A document that the page saves means the same when spdx3tohtml or another SPDX 3 tool reads it again. |
+| The meaning of exported JSON-LD | A document that the page exports means the same when spdx3tohtml or another SPDX 3 tool reads it again. |
 | Reproducible pages | One version of the command writes the same bytes for the same input and the same options, on every operating system and on Node.js 22 and 24. |
 | SPDX 3.0.1 | The command reads SPDX 3.0.1 JSON-LD and the page validates against it. |
 | Node.js 22 or later | The command runs on Node.js 22 and on every later release line. |
@@ -41,7 +41,7 @@ From 1.0, a minor or patch release does not break the items in the first table.
 | The exact look | The look and the features of the page stay broadly the same. No release note treats a visual change as a break. |
 | The JavaScript API | `convert`, `InputError`, their options and types, and the `exports` of `package.json`, which [docs/api.md](api.md) describes. They are experimental in 0.x and are not promised before 1.0. |
 
-The generated HTML is a deliverable. A person edits the SBOM through the page and saves it. No person or tool is expected to edit or parse the HTML source, so its internals can change between versions.
+The generated HTML is a deliverable. A person edits the SBOM through the page and exports it. No person or tool is expected to edit or parse the HTML source, so its internals can change between versions.
 
 **Deprecation.** A promised item is removed only in a major release. Before the removal, at least one minor release warns about it. The warning is one line on standard error, and the changelog entry of that release names the item.
 

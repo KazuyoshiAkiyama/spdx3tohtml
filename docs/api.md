@@ -171,7 +171,7 @@ These limits matter:
 - **Exporting without `allow-downloads`.** The browser blocks the download without a message, but the page shows that it exported and clears the Not exported mark. A person can then leave the page and lose the edits. Give the frame `allow-downloads`, or write the page with `edit: false`.
 - **Deleting without `allow-modals`.** Delete of an element that removes or changes other objects does nothing, without a message. Give the frame `allow-modals`.
 - **Closing without `allow-modals`.** The browser shows no warning before the frame closes or reloads with changes that are not exported.
-- **Export as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. Export as never writes back to the file that the person opened.
+- **Export as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. There, Export as never writes back to the file that the person opened.
 
 A page with `edit: false` cannot change the document, and a page with `view: 'table'` or `view: 'graph'` shows one view. Both suit a frame that only shows the SBOM.
 

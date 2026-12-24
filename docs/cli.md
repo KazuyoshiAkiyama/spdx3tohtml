@@ -211,7 +211,7 @@ The page removes each part once it has read it, to save memory. A copy of the op
 
 A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB.
 
-The page needs a browser that has `DecompressionStream` and `CompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. A browser that lacks one of them shows `This browser cannot open or save this page. Open it in a newer browser` in place of the page.
+The page needs a browser that has `DecompressionStream` and `CompressionStream`: Chrome 80, Edge 80, Firefox 113, Safari 16.4, or newer. A browser that lacks one of them shows `This browser cannot open or export this page. Open it in a newer browser` in place of the page.
 
 ## Convert a large input
 
