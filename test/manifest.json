@@ -165,6 +165,7 @@
     "test/stream-input.heavy.test.ts": { "categories": ["stream", "cli", "corpus", "page", "vex"], "reads": ["fixtures/**"] },
     "test/stream-input.test.ts": { "categories": ["stream", "cli", "page", "vex"], "reads": [] },
     "test/suggest.test.ts": { "categories": ["edit", "page"] },
+    "test/table-cells.test.ts": { "categories": ["table", "model", "page"] },
     "test/table-edit.test.ts": { "categories": ["table", "edit", "page"] },
     "test/table-filter.test.ts": { "categories": ["table", "page"] },
     "test/table-graph.test.ts": { "categories": ["table", "page"] },
