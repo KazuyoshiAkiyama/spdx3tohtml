@@ -108,6 +108,38 @@ describe('convert', () => {
     });
   }
 
+  const wrong: [name: string, input: unknown, write: unknown, options: unknown, message: string][] = [
+    ['an input that is not iterable', 5, () => {}, {}, 'Invalid input. Use an iterable or an async iterable of Uint8Array or string pieces.'],
+    ['a write that is not a function', [SBOM], 'out.html', {}, 'Invalid write. Use a function.'],
+    ['no write', [SBOM], undefined, {}, 'Invalid write. Use a function.'],
+    ['options that are null', [SBOM], () => {}, null, 'Invalid options. Use an object.'],
+    ['options that are a string', [SBOM], () => {}, 'table', 'Invalid options. Use an object.'],
+    ['a title that is not a string', [SBOM], () => {}, { title: 5 }, 'Invalid title. Use a string.'],
+    ['a language that is null', [SBOM], () => {}, { lang: null }, 'Invalid language. Use ja or en.'],
+    ['a theme that is not a string', [SBOM], () => {}, { theme: 123 }, 'Unknown theme: 123. Use one of: '],
+    ['a theme that names a property of every object', [SBOM], () => {}, { theme: 'constructor' }, 'Unknown theme: constructor. Use one of: '],
+    ['an edit that is not a boolean', [SBOM], () => {}, { edit: 'no' }, 'Invalid edit. Use true or false.'],
+    ['a view that is null', [SBOM], () => {}, { view: null }, 'Invalid view. Use both, table or graph.'],
+    ['an icon without bytes', [SBOM], () => {}, { icon: { name: 'a.png' } }, 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
+    ['an icon whose bytes are a string', [SBOM], () => {}, { icon: { name: 'a.png', bytes: 'abc' } }, 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
+    ['a config that is not a string', [SBOM], () => {}, { config: null }, 'Invalid config. Use a string.'],
+    ['a vex that is not an array', [SBOM], () => {}, { vex: 'vendor.openvex.json' }, 'Invalid vex. Use an array of { name: string, text: string }.'],
+    ['a vex file without text', [SBOM], () => {}, { vex: [{ name: 'a' }] }, 'Invalid vex. Use an array of { name: string, text: string }.'],
+    ['a diff without input', [SBOM], () => {}, { diff: { name: 'before.spdx.json' } }, 'Invalid diff. Use { name: string, input: Chunks }.'],
+    ['a diff whose input is not iterable', [SBOM], () => {}, { diff: { name: 'before.spdx.json', input: 5 } }, 'Invalid diff. Use { name: string, input: Chunks }.'],
+    ['a licenseTexts that is not a boolean', [SBOM], () => {}, { licenseTexts: 0 }, 'Invalid licenseTexts. Use true or false.'],
+  ];
+  for (const [name, input, write, options, message] of wrong) {
+    it(`refuses before it writes: ${name}`, async () => {
+      let calls = 0;
+      const counted = typeof write === 'function' ? (...pieces: unknown[]) => { calls += 1; return write(...pieces) as unknown; } : write;
+      const error: unknown = await (convert as (...values: unknown[]) => Promise<unknown>)(input, counted, options).then(() => null, (thrown: unknown) => thrown);
+      assert.ok(error instanceof InputError, `convert refused with ${String(error)}`);
+      assert.ok(error.message.startsWith(message), error.message);
+      assert.equal(calls, 0);
+    });
+  }
+
   it('waits for each write, and passes the pieces in order', async () => {
     let active = 0;
     const pieces: string[] = [];

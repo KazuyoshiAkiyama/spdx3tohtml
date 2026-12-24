@@ -61,6 +61,8 @@ Some messages name the option of the command, as in `--vex needs a table, and --
 
 The options are checked in the order of the command, so two wrong options give the error that the command gives. The options are checked before `write` receives its first piece. An input that is not valid can fail after `write` has received the start of the page, because `convert` reads the input while it writes the page.
 
+`convert` also checks the type of each argument and each option when it runs, for callers in JavaScript without types. A wrong type, such as `edit: 'off'` or a `vex` that is not an array, gives an `InputError` before `write` receives its first piece. The command has no such messages, because it reads every option as text.
+
 `convert` passes every other error on as it is. When `write` throws or rejects, `convert` rejects with that error and calls `write` no more.
 
 When `convert` rejects, `write` may have received part of a page. The command writes to a temporary file and renames it at the end, and a caller that must not leave part of a page does the same.

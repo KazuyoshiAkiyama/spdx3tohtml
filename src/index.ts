@@ -2,7 +2,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAssets } from './assets.ts';
 import { DEFAULT_TITLE, INVALID_LANG, INVALID_VIEW, isRefusal, pageOptions, unknownTheme, writePage } from './convert/page.ts';
-import { isThemeName } from './html/themes.ts';
+import { isThemeName, type ThemeName } from './html/themes.ts';
 
 const assets = loadAssets(dirname(fileURLToPath(import.meta.url)));
 
@@ -43,8 +43,36 @@ export class InputError extends Error {
   override name = 'InputError';
 }
 
+type Check = readonly [valid: (value: unknown) => boolean, message: (value: unknown) => string];
+
+const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const string = (value: unknown): value is string => typeof value === 'string';
+const boolean = (value: unknown): boolean => typeof value === 'boolean';
+const iterable = (value: unknown): boolean => [Symbol.asyncIterator, Symbol.iterator].some((key) => typeof (Object(value) as Record<symbol, unknown>)[key] === 'function');
+const optional = (valid: (value: unknown) => boolean) => (value: unknown): boolean => value === undefined || valid(value);
+
+const CHECKS: { readonly [K in 'input' | 'write' | 'options' | keyof ConvertOptions]-?: Check } = {
+  input: [iterable, () => 'Invalid input. Use an iterable or an async iterable of Uint8Array or string pieces.'],
+  write: [(value) => typeof value === 'function', () => 'Invalid write. Use a function.'],
+  options: [record, () => 'Invalid options. Use an object.'],
+  title: [optional(string), () => 'Invalid title. Use a string.'],
+  lang: [optional((value) => value === 'en' || value === 'ja'), () => INVALID_LANG],
+  theme: [optional((value) => string(value) && isThemeName(value)), (value) => unknownTheme(String(value))],
+  edit: [optional(boolean), () => 'Invalid edit. Use true or false.'],
+  view: [optional((value) => value === 'both' || value === 'table' || value === 'graph'), () => INVALID_VIEW],
+  icon: [optional((value) => record(value) && string(value['name']) && value['bytes'] instanceof Uint8Array), () => 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
+  config: [optional(string), () => 'Invalid config. Use a string.'],
+  vex: [optional((value) => Array.isArray(value) && value.every((file) => record(file) && string(file['name']) && string(file['text']))), () => 'Invalid vex. Use an array of { name: string, text: string }.'],
+  diff: [optional((value) => record(value) && string(value['name']) && iterable(value['input'])), () => 'Invalid diff. Use { name: string, input: Chunks }.'],
+  licenseTexts: [optional(boolean), () => 'Invalid licenseTexts. Use true or false.'],
+};
+
 /** Writes one page to write, in pieces and in order, and waits for each promise that write returns. When convert rejects, write may have received part of a page. */
 export async function convert(input: Chunks, write: (piece: string) => void | Promise<void>, options: ConvertOptions = {}): Promise<Converted> {
+  const values: Record<string, unknown> = { ...options, input, write, options };
+  for (const [key, [valid, message]] of Object.entries(CHECKS)) {
+    if (!valid(values[key])) throw new InputError(message(values[key]));
+  }
   let own: { error: unknown } | undefined;
   const keep = (error: unknown): never => {
     own ??= { error };
@@ -65,16 +93,13 @@ export async function convert(input: Chunks, write: (piece: string) => void | Pr
     }
   }
   try {
-    const { lang = 'en', theme = 'default', view = 'both', icon, config, diff } = options;
-    if (lang !== 'en' && lang !== 'ja') throw new InputError(INVALID_LANG);
-    if (!isThemeName(theme)) throw new InputError(unknownTheme(theme));
-    if (view !== 'both' && view !== 'table' && view !== 'graph') throw new InputError(INVALID_VIEW);
+    const { icon, config, diff } = options;
     const { page, warnings } = await pageOptions({
       title: options.title ?? DEFAULT_TITLE,
-      theme,
-      lang,
+      theme: (options.theme ?? 'default') as ThemeName,
+      lang: options.lang ?? 'en',
       edit: options.edit ?? true,
-      view,
+      view: options.view ?? 'both',
       licenseTexts: options.licenseTexts ?? true,
       icon: icon === undefined ? null : { name: icon.name, bytes: async () => icon.bytes },
       config: config === undefined ? null : async () => config,
