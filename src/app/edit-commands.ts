@@ -29,7 +29,7 @@ interface EditPort {
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
   adopt(picked: number[], card: Card): void;
   revealNew(): void;
-  redrawInspector(report?: Report): void;
+  redrawInspector(report?: Report | null): void;
   render(): void;
 }
 

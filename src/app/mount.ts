@@ -1009,7 +1009,9 @@ export function mount(options: MountOptions): Mounted {
     return screen.tab === 'document' ? 0 : rowsOf(screen.tab, scopeAt()).filter((row) => row.index === index).length;
   }
 
-  const removeSelected = (): void => edits.removeAt(state.selected);
+  function removeSelected(): void {
+    edits.removeAt(state.selected);
+  }
 
   function emptyReason(elements: GraphElements): EmptyReason | null {
     if (graphOf(state.doc).length === 0) return { kind: 'document' };
