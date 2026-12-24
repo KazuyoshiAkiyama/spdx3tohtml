@@ -31,9 +31,9 @@ export function indexesInRect(nodes: readonly PlacedNode[], from: Point, to: Poi
   return [...found].sort((a, b) => a - b);
 }
 
-export function nearestNode(nodes: readonly PlacedNode[], at: Point, reach: number = NODE_REACH): PlacedNode | undefined {
+export function nearestNode(nodes: readonly PlacedNode[], at: Point): PlacedNode | undefined {
   let best: PlacedNode | undefined;
-  let bestDistance = reach;
+  let bestDistance = NODE_REACH;
   for (const node of nodes) {
     const distance = Math.hypot(node.x - at.x, node.y - at.y);
     if (distance > bestDistance) continue;
