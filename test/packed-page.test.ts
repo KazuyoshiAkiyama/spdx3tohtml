@@ -50,7 +50,10 @@ async function convert(argv: string[]): Promise<string> {
 
 async function until(done: () => boolean): Promise<void> {
   const end = Date.now() + 20_000;
-  while (!done() && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 5));
+  while (!done()) {
+    assert.ok(Date.now() < end, 'the page did not reach the awaited state in 20 s');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
 }
 
 async function downloads(act: () => void, count: number): Promise<string[]> {
@@ -88,7 +91,7 @@ async function opened(html: string, name: string, worker: unknown = InProcessBlo
   Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
-  await until(() => Boolean(app?.querySelector('header')) || !app?.querySelector('[role="status"]'));
+  await until(() => !status?.isConnected);
   document.documentElement.lang = '';
   return { app, shown, status };
 }

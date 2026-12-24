@@ -56,5 +56,6 @@ globalThis.CompressionStream = class {
 export async function compressionsSettled(): Promise<void> {
   const end = Date.now() + 20_000;
   do await new Promise((resolve) => setTimeout(resolve, 1)); while (compressing > 0 && Date.now() < end);
+  if (compressing > 0) throw new Error(`${compressing} compressions did not end in 20 s`);
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
