@@ -3,7 +3,7 @@ import { filterCandidates, type Candidate } from '../model/suggest.ts';
 import { isReturning } from './focus.ts';
 import { text } from './i18n.ts';
 
-export interface ComboboxOptions {
+interface ComboboxOptions {
   lang: Lang;
   candidates: readonly Candidate[];
   multiline?: boolean;
@@ -12,7 +12,7 @@ export interface ComboboxOptions {
   listHost?: HTMLElement;
 }
 
-export interface ComboboxHandlers {
+interface ComboboxHandlers {
   enter(): void;
   cancel(): void;
 }

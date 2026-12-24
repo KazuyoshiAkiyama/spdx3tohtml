@@ -18,7 +18,7 @@ export function patchLine(owner: Document, line: PatchLine, tag: 'span' | 'li', 
   return node;
 }
 
-export interface CellActions {
+interface CellActions {
   lang: Lang;
   chip(index: number): void;
   jump?(): void;

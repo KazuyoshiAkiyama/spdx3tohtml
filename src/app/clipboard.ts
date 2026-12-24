@@ -53,13 +53,13 @@ export async function copyClip(owner: Document, clip: Clip, board: ClipboardApi 
   return copyText(owner, clip.text, board);
 }
 
-export interface PasteDialog {
+interface PasteDialog {
   dialog: HTMLDialogElement;
   apply(): void;
   read(): Promise<string | null>;
 }
 
-export function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () => ClipboardApi | undefined): PasteDialog {
+function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () => ClipboardApi | undefined): PasteDialog {
   const dialog = owner.createElement('dialog');
   dialog.dataset['role'] = 'paste-dialog';
   const heading = owner.createElement('h2');
@@ -129,7 +129,7 @@ export function buildPasteDialog(owner: Document, lang: () => Lang, boardOf: () 
 
 const STATUS_DELAY = 6000;
 
-export interface ClipStatus {
+interface ClipStatus {
   element: HTMLElement;
   notify(message: string): void;
 }

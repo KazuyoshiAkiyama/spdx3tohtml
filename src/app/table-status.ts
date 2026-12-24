@@ -29,7 +29,7 @@ interface ColumnControls {
   pick(tab: GridTab, anchor: HTMLElement): void;
 }
 
-export interface TableStatus {
+interface TableStatus {
   readonly element: HTMLElement;
   draw(next: TablePageModel, read: PageRows): void;
 }

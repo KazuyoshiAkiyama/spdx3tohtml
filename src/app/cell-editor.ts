@@ -5,7 +5,7 @@ import { attachCombobox, type Combobox } from './combobox.ts';
 
 type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
 
-export interface CellEditorHandlers {
+interface CellEditorHandlers {
   lang: Lang;
   label: string;
   listHost: HTMLElement;

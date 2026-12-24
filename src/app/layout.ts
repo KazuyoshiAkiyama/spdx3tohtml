@@ -4,7 +4,7 @@ import type { DetailSide, GraphElements } from '../model/presentation.ts';
 import type { Point } from './hit.ts';
 
 export type FlowDirection = 'LR' | 'TB';
-export type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'detail';
+type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'detail';
 
 export const DAGRE_BUDGET = 2000;
 

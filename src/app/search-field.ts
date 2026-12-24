@@ -1,4 +1,4 @@
-export interface SearchField {
+interface SearchField {
   type(value: string, apply: (value: string) => void): void;
   now(value: string, apply: (value: string) => void): void;
   flush(): void;
