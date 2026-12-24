@@ -168,8 +168,8 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     const impact = deleteImpact(asked, index);
     const referrers = deleteReferrers(asked, index);
     if (referrers.length === 0) {
-      if (impact.removed + impact.changed === 0) removeNow(asked, index, name, false);
-      else confirmDialog.ask({ title: (current) => text(current, 'cascadeTitle', { name }), message: (current) => confirmText(impact, current), yes: () => removeNow(asked, index, name, false) });
+      if (impact.removed + impact.changed === 0) removeIfStillAsked(asked, index, name, false);
+      else confirmDialog.ask({ title: (current) => text(current, 'cascadeTitle', { name }), message: (current) => confirmText(impact, current), yes: () => removeIfStillAsked(asked, index, name, false) });
       return;
     }
     cascadeDialog.ask({
@@ -180,7 +180,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
       }),
       consequence: (current) => consequenceText(impact, current),
       total: graph.length - graphOf(removeElementCascade(asked, index, true).document).length,
-      answer: (withReferrers) => removeNow(asked, index, name, withReferrers),
+      answer: (withReferrers) => removeIfStillAsked(asked, index, name, withReferrers),
     });
   }
 
@@ -193,8 +193,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     else remove();
   }
 
-  // A question answered after the document or the selection changed deletes nothing.
-  function removeNow(asked: SpdxDocument, index: number, name: string, withReferrers: boolean): void {
+  function removeIfStillAsked(asked: SpdxDocument, index: number, name: string, withReferrers: boolean): void {
     if (state.doc !== asked || state.selected !== index) return;
     const result = removeElementCascade(state.doc, index, withReferrers);
     edited(result.document, { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length });
