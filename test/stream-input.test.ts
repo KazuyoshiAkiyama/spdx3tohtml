@@ -190,9 +190,6 @@ describe('the strict root: a repeated root key and a root key that JavaScript wo
   });
 });
 
-const nestedIn = (where: 'element' | 'root value', levels: number): string => where === 'element'
-  ? DOC(`[{"x":${'['.repeat(levels - 3)}1${']'.repeat(levels - 3)}}]`)
-  : DOC('[]', '', `,"x":${'['.repeat(levels - 1)}1${']'.repeat(levels - 1)}`);
 const WRONG: Record<string, string | Buffer> = {
   ...Object.fromEntries(Object.entries(ERRORS).map(([name, [text]]) => [name, text])),
   ...Object.fromEntries(Object.entries(STRICT).map(([name, { text }]) => [name, text])),
@@ -200,8 +197,8 @@ const WRONG: Record<string, string | Buffer> = {
   'three byte order marks before a document': Buffer.concat([BOM, BOM, BOM, bytesOf(DOC('[]'))]),
   'invalid UTF-8 outside a string': Buffer.concat([bytesOf('{"@graph":['), Buffer.from([0xff]), bytesOf(']}')]),
   'invalid UTF-8 in a key of the root, which repeats': Buffer.concat([bytesOf('{"a'), Buffer.from([0xff]), bytesOf('":1,"a\u{fffd}":2,"@graph":[]}')]),
-  'a value nested 2001 levels in an element': nestedIn('element', 2001),
-  'a value nested 2001 levels in a root value': nestedIn('root value', 2001),
+  'a value nested 2001 levels in an element': DOC(`[{"x":${'['.repeat(1998)}1${']'.repeat(1998)}}]`),
+  'a value nested 2001 levels in a root value': DOC('[]', '', `,"x":${'['.repeat(2000)}1${']'.repeat(2000)}`),
   'a value nested 2001 levels after a syntax error': `{"@graph":[}],"x":${'['.repeat(2001)}${']'.repeat(2001)}}`,
   'a value nested 2001 levels in a root that is an array': `${'['.repeat(2001)}${']'.repeat(2001)}`,
   'a value nested 2001 levels in a second @graph': `{"@graph":[],"@graph":[${'['.repeat(2001)}${']'.repeat(2001)}]}`,
@@ -248,7 +245,7 @@ describe('one input, read by the conversion, by rehash, and as the older documen
       const rehash = await convert(['rehash', input]);
       const diff = await convert([good(), '--diff', input, '-o', join(cwd, 'diff.html')]);
       assert.deepEqual([conversion.code, rehash.code, diff.code], [0, 0, 0]);
-      assert.equal(rehash.out === indentedByJsonParse(EDGES[name]), true);
+      assert.equal(rehash.out, indentedByJsonParse(EDGES[name]));
       assert.equal(rehash.err, `${conversion.err.replaceAll('the page', 'the output')}Recomputed 0 package verification codes, 0 changed, 0 skipped\n`);
       assert.equal(diff.err, conversion.err.replaceAll('Warning: ', `Warning: ${basename(input)}: `));
     });

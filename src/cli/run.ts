@@ -294,7 +294,7 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   return 0;
 }
 
-async function writeAtomically<T>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
+async function writeAtomically<T extends object | void>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
   let output;
   try {
     output = await openOutput(destination, io.stdout);
