@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
@@ -115,6 +115,16 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
 }
 
 const fragmentOf = (text: string): { '@graph': Record<string, unknown>[]; [key: string]: unknown } => JSON.parse(text);
+
+function held(touch: () => void): void {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    touch();
+    mock.timers.tick(500);
+  } finally {
+    mock.timers.reset();
+  }
+}
 
 describe('copy buttons of the inspector', () => {
   for (const mode of ['view', 'edit'] as const) {
@@ -335,33 +345,32 @@ describe('cell menu', () => {
     assert.equal(dialog.hasAttribute('open'), false);
   });
 
-  it('opens the same menu on a touch hold of 500 ms and not when the finger moves', async () => {
+  it('opens the same menu on a touch hold of 500 ms and not when the finger moves', () => {
     const page = open('edit', 'table');
     const cell = cellOf(page, 'firmware', 'version');
     const touch = { touches: [{ clientX: 10, clientY: 20 }] };
-    page.fire(cell, 'touchstart', touch);
-    page.fire(cell, 'touchmove');
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    held(() => {
+      page.fire(cell, 'touchstart', touch);
+      page.fire(cell, 'touchmove');
+    });
     assert.deepEqual(page.items(), []);
-    page.fire(cell, 'touchstart', touch);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    held(() => page.fire(cell, 'touchstart', touch));
     assert.ok(page.items().includes('menu-copy-cell') && page.items().includes('menu-paste-cell'));
   });
 });
 
 describe('long press', () => {
-  const hold = async (page: ReturnType<typeof open>, target: Element): Promise<void> => {
-    page.fire(target, 'touchstart', { touches: [{ clientX: 10, clientY: 20 }] });
-    await new Promise((resolve) => setTimeout(resolve, 600));
+  const hold = (page: ReturnType<typeof open>, target: Element): void => {
+    held(() => page.fire(target, 'touchstart', { touches: [{ clientX: 10, clientY: 20 }] }));
     page.fire(target, 'touchend');
   };
 
-  it('swallows the click that ends the press, and takes the next one', async () => {
+  it('swallows the click that ends the press, and takes the next one', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'click');
     const label = (): string => page.find('[data-role="side-label"]').textContent ?? '';
     const before = label();
-    await hold(page, page.rowOf('firmware').querySelector('td[data-column="version"]') as Element);
+    hold(page, page.rowOf('firmware').querySelector('td[data-column="version"]') as Element);
     assert.ok(page.items().length > 0);
     page.fire(page.rowOf('firmware'), 'click');
     assert.equal(label(), before);
@@ -370,9 +379,9 @@ describe('long press', () => {
     assert.notEqual(label(), before);
   });
 
-  it('opens the column menu on a heading', { todo: 'only contextmenu opens the column menu, and iOS Safari fires none on a long press, so Hide column and Select column cannot be reached by touch' }, async () => {
+  it('opens the column menu on a heading', { todo: 'only contextmenu opens the column menu, and iOS Safari fires none on a long press, so Hide column and Select column cannot be reached by touch' }, () => {
     const page = open('edit', 'table');
-    await hold(page, page.find('thead button[data-column="name"]').closest('th') as Element);
+    hold(page, page.find('thead button[data-column="name"]').closest('th') as Element);
     assert.ok(page.root.querySelector('[data-role="column-menu"]'), 'no column menu after a long press on a heading');
   });
 });
