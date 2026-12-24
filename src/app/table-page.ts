@@ -571,11 +571,6 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     }
   }
 
-  function applyColumns(tab: GridTab, column: ColumnId, shown: boolean): void {
-    setShown(tab, column, shown);
-    rebuild(tab);
-  }
-
   function setCollapsed(tab: GridTab, column: ColumnId, shut: boolean): void {
     if (shut) collapsed[tab].add(column);
     else collapsed[tab].delete(column);
@@ -646,7 +641,10 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       check.type = 'checkbox';
       check.dataset['column'] = column.id;
       check.checked = !hidden[tab].has(column.id);
-      check.addEventListener('change', () => applyColumns(tab, column.id, check.checked));
+      check.addEventListener('change', () => {
+        setShown(tab, column.id, check.checked);
+        rebuild(tab);
+      });
       const name = el(owner, 'span', { className: 'filter-name', text: columnTitle(lang, column.id) });
       name.title = columnHint(lang, column);
       if (column.level) name.dataset['level'] = column.level;
@@ -707,10 +705,6 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const read = readPage(next);
     status.draw(next, read);
     drawGrid(next, read);
-  }
-
-  function drawPanel(next: TablePageModel): void {
-    body.append(panelView(owner, next.lang, next.panel, next.document, handlers.select));
   }
 
   function openStatus(row: Row, status: VexStatus): void {
@@ -844,8 +838,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       }
       if (next.tab === 'document') {
         if (before?.tab === 'document' && before.panel === next.panel && !relabeled) return;
-        body.replaceChildren();
-        drawPanel(next);
+        body.replaceChildren(panelView(owner, next.lang, next.panel, next.document, handlers.select));
         return;
       }
       drawGrid(next, read);
