@@ -9,7 +9,7 @@ import { depthElements, documentElements, sceneElements, scopeDepth, scopedEleme
 import type { Renames } from '../model/stamp.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { diffRows, type DiffBase } from '../model/diff-rows.ts';
-import { scopeIndex, tableFacts, tabRows, type ColumnFilters, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../model/tables.ts';
+import { activeColumns, scopeIndex, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../model/tables.ts';
 import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
@@ -604,6 +604,48 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
+  function setQuery(query: string): void {
+    if (query === state.query) return;
+    record();
+    state.query = query;
+    render();
+  }
+
+  function findNext(query: string, step: 1 | -1): void {
+    if (query !== state.query) record();
+    state.query = query;
+    render();
+    if (state.screen.page.kind === 'graph') showMatch(step);
+  }
+
+  function chooseLayout(value: LayoutName): void {
+    if (value !== state.layout) record();
+    state.layout = value;
+    render();
+  }
+
+  function setType(type: string): void {
+    record();
+    state.type = type;
+    render();
+  }
+
+  function filterColumn(column: ColumnId, filter: ColumnFilter | null): void {
+    const next = withFilter(state.filters[state.screen.tab] ?? NO_FILTERS, column, filter);
+    state.filters = { ...state.filters, [state.screen.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
+    render();
+  }
+
+  function clearColumnFilters(): void {
+    state.filters = { ...state.filters, [state.screen.tab]: NO_FILTERS };
+    render();
+  }
+
+  function chooseScope(index: number): void {
+    setScope(index);
+    render();
+  }
+
   function clearScope(): void {
     setScope(null);
     render();
@@ -643,8 +685,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   return {
     record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, setScope, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, showMatch, jumpTo, reveal,
-    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
+    currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
+    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
+    setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   };
 }

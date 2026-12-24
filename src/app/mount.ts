@@ -10,7 +10,7 @@ import { letGoDocumentElements } from '../model/scene.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { activeColumns, documentPanel, layoutPropertyKeys, tabCounts, tableFacts, withFilter, type ColumnFilter, type ColumnId, type Row, type TableLayout } from '../model/tables.ts';
+import { documentPanel, layoutPropertyKeys, tabCounts, tableFacts, type Row, type TableLayout } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, viewRows } from '../model/table-view.ts';
 import type { TabId } from '../model/tabs.ts';
@@ -123,8 +123,9 @@ export function mount(options: MountOptions): Mounted {
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
     record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, setScope, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, showMatch, jumpTo, reveal,
-    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter, clearScope, chooseType,
+    currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
+    tableSearch, toggleSort, chooseCanvas, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
+    setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   } = pageCommands({
     state,
@@ -533,11 +534,7 @@ export function mount(options: MountOptions): Mounted {
     shell = api;
     api.typeHost.append(typeFilter);
     noteLeaving(api.inspector);
-    typeFilter.addEventListener('change', user(() => {
-      record();
-      state.type = typeFilter.value;
-      render();
-    }));
+    typeFilter.addEventListener('change', user(() => setType(typeFilter.value)));
     if (api.graph) depth.place(api.graph.depthHost);
     if (api.table) session.tablePage = createTablePage(api.table.tableHost, options.grid, tableLayout, {
       tab: user((id: TabId) => {
@@ -549,22 +546,12 @@ export function mount(options: MountOptions): Mounted {
       finding: user(openFinding),
       editing: () => state.screen.mode.kind === 'edit',
       sort: toggleSort,
-      filter: user((column: ColumnId, filter: ColumnFilter | null) => {
-        const next = withFilter(state.filters[state.screen.tab] ?? NO_FILTERS, column, filter);
-        state.filters = { ...state.filters, [state.screen.tab]: activeColumns(next).length > 0 ? next : NO_FILTERS };
-        render();
-      }),
-      clearFilters: user(() => {
-        state.filters = { ...state.filters, [state.screen.tab]: NO_FILTERS };
-        render();
-      }),
+      filter: user(filterColumn),
+      clearFilters: user(clearColumnFilters),
       search: (query) => tableField.type(query, tableSearch(state.screen.tab)),
       searchNow: (query) => tableField.now(query, tableSearch(state.screen.tab)),
       ...(api.graph ? { packageGraph: user(openPackageGraph) } : {}),
-      scope(index) {
-        setScope(index);
-        render();
-      },
+      scope: chooseScope,
       clearScope,
       ...(api.graph ? {
         showInGraph: user((index: number) => {
@@ -674,26 +661,12 @@ export function mount(options: MountOptions): Mounted {
   const bus: ShellBus = {
     search(value) {
       send({ type: 'offerClosed' });
-      headerField.type(value, (query) => {
-        if (query === state.query) return;
-        record();
-        state.query = query;
-        render();
-      });
+      headerField.type(value, setQuery);
     },
     searchNext(value, step) {
-      headerField.now(value, (query) => {
-        if (query !== state.query) record();
-        state.query = query;
-        render();
-        if (state.screen.page.kind === 'graph') showMatch(step);
-      });
+      headerField.now(value, (query) => findNext(query, step));
     },
-    layout(value) {
-      if (value !== state.layout) record();
-      state.layout = value;
-      render();
-    },
+    layout: chooseLayout,
     boxSelect(value) {
       state.boxSelect = value;
       render();
