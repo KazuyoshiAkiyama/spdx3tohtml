@@ -14,7 +14,7 @@ const DOCS = 'https://github.com/KazuyoshiAkiyama/spdx3tohtml/blob/main/docs';
 const GENERATED = 'large-sample';
 
 export const CHECKSUMS = join(ROOT, 'test', 'golden', 'examples.sha256');
-export const FRONT_PAGE = 'index.html';
+const FRONT_PAGE = 'index.html';
 export const LICENCE_REVIEW = 'licence-review.yaml';
 
 export const GROUPS = [
