@@ -30,7 +30,7 @@ interface Converted {
 
 `input` is the SPDX 3 JSON-LD document. A Node.js `Readable`, a web `ReadableStream`, and an array of `Uint8Array` or string pieces are all `Chunks`.
 
-`write` receives the page in pieces, in order. When `write` returns a promise, `convert` waits for it before it writes the next piece, so `write` is never called while an earlier call is still pending. Join the pieces, and you have the bytes that the command writes for the same input and the same options.
+`write` receives the page in pieces, in order. When `write` returns a promise, `convert` waits for it before it writes the next piece, so `write` is never called while an earlier call is still pending. Join the pieces, and you have the text that the command writes for the same input and the same options.
 
 `convert` resolves when the last piece is written. It does not end a stream that `write` writes to.
 
@@ -63,7 +63,7 @@ The options are checked in the order of the command, so two wrong options give t
 
 `convert` also checks the type of each argument and each option when it runs, for callers in JavaScript without types. A wrong type, such as `edit: 'off'` or a `vex` that is not an array, gives an `InputError` before `write` receives its first piece. The command has no such messages, because it reads every option as text.
 
-`convert` passes every other error on as it is. When `write` throws or rejects, `convert` rejects with that error and calls `write` no more.
+`convert` passes every other error on as it is. When `write` throws or rejects, `convert` rejects with that same error object and calls `write` no more. When the iteration of `input` or of `diff.input` throws, for example because a stream was destroyed or aborted, `convert` rejects with that same error object too. An error that your own code throws never becomes an `InputError`.
 
 When `convert` rejects, `write` may have received part of a page. The command writes to a temporary file and renames it at the end, and a caller that must not leave part of a page does the same.
 
@@ -132,28 +132,54 @@ for (const line of warnings) console.warn(`Warning: ${line}`);
 
 ## Embedding in a web page
 
-The page is one self-contained HTML file. It loads nothing from the network, and its own `Content-Security-Policy` meta element sets `connect-src 'none'`. A web application shows it in an `<iframe>`.
+The page is one self-contained HTML file. It loads nothing from the network, and its own `Content-Security-Policy` meta element sets `connect-src 'none'`. A web application shows it in a sandboxed `<iframe>`.
 
 1. Serve the page from a URL of your server, for example a route that calls `convert` as in [Serve a page from a Node.js server](#serve-a-page-from-a-nodejs-server).
-2. Show the page in a sandboxed `<iframe>`:
+2. Show the page in an `<iframe>` with these attributes:
 
    ```html
-   <iframe src="/sbom.html" title="SBOM" sandbox="allow-scripts allow-downloads allow-modals allow-popups" style="width: 100%; height: 80vh; border: 0"></iframe>
+   <iframe src="/sbom.html" title="SBOM"
+     sandbox="allow-scripts allow-downloads allow-modals allow-popups"
+     allow="clipboard-read; clipboard-write"
+     style="width: 100%; height: 80vh; border: 0"></iframe>
    ```
 
 3. If your application sets a `Content-Security-Policy`, allow the URL of the page in `frame-src`.
+4. Do not send a `Content-Security-Policy` header on the route that serves the page. The browser applies the header together with the meta element of the page, and a header such as `script-src 'self'` blocks the inline scripts of the page, which then shows only "Loading the document…".
 
-Without `allow-same-origin`, the page has an opaque origin. It cannot read the cookies or the storage of your application, and your application cannot reach into its DOM. The page needs each token of the `sandbox` attribute for one feature:
+Do not add `allow-same-origin` when the page comes from the origin of your application. With both `allow-scripts` and `allow-same-origin`, the script of the page can reach the DOM of your application, and Chromium warns that the frame can escape its sandbox. Without `allow-same-origin`, the page has an opaque origin. It cannot read the cookies or the storage of your application, and your application cannot reach into its DOM. The page does not use `localStorage`, so the opaque origin costs it nothing.
 
-| Token | What the page needs it for |
-| --- | --- |
-| `allow-scripts` | The page is a script. Without it the frame stays empty. |
-| `allow-downloads` | **Save** and **Save as** download the document. |
-| `allow-modals` | The confirmation of a delete, and the warning before the page closes with unsaved changes. |
-| `allow-popups` | **Open** in the dialog after **Save as**. |
+### What works with which tokens
+
+The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json` in a frame served over HTTP from `127.0.0.1`, for each value of the `sandbox` attribute. Each row adds its tokens to the row above it.
+
+| Attributes | What works | What does not work |
+| --- | --- | --- |
+| `sandbox=""` | Nothing. | The frame shows "Loading the document…", because the browser blocks the scripts. |
+| `sandbox="allow-scripts"` | The tables, the graph, Edit, Copy, and the paste dialog. A document past the heap limit of the tab reads its parts in workers that start from `blob:` URLs. | Save JSON-LD, Save HTML, and Save as write no file. Delete of an element that removes or changes other objects does nothing. The browser does not warn before the frame closes with unsaved changes. Open after Save as does nothing. |
+| `+ allow-downloads` | Save JSON-LD, Save HTML, and Save as download the file. Save as cannot show the file picker in the frame, so it downloads the file. | Delete with removals, the warning before closing, and Open, as above. |
+| `+ allow-modals` | Delete asks for confirmation and then deletes. The browser warns before the frame closes with unsaved changes. | Open, as above. |
+| `+ allow-popups` | Open after Save as opens the saved page in a new tab. | |
+| `allow="clipboard-read; clipboard-write"` | Copy writes through the Clipboard API, and Paste in the graph reads the clipboard without the paste dialog. | |
+
+Without the `allow` attribute, Copy still works, because the page falls back to the copy command of the document. Paste then opens a dialog where the person pastes the text by hand.
+
+These limits matter:
+
+- **Saving without `allow-downloads`.** The browser blocks the download without a message, but the page shows that it saved and clears the mark of unsaved changes. A person can then leave the page and lose the edits. Give the frame `allow-downloads`, or write the page with `edit: false`.
+- **Closing without `allow-modals`.** The browser shows no warning before the frame closes or reloads with unsaved changes.
+- **Save as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. Save as never writes back to the file that the person opened.
 
 A page with `edit: false` cannot change the document, and a page with `view: 'table'` or `view: 'graph'` shows one view. Both suit a frame that only shows the SBOM.
 
 The page keeps one document per frame. It does not talk to the parent page, and the parent page cannot send it a document. For a page that loads and saves through your server, see the design of [the storage adapter](adapter-design.md), which is not built.
 
-Not checked: whether the page starts its part worker in a frame with an opaque origin. Only a page whose document exceeds the JS heap limit of Chromium starts the worker. See [Convert a large input](cli.md#convert-a-large-input).
+### How this was checked
+
+A script drove headless Chromium with Playwright. It served the host page and the page from one `node:http` server on `127.0.0.1`, clicked each control in the frame, and recorded downloads, dialogs, new tabs, the console, and the uncaught errors of the frame. To make the page read its parts in workers, the script made `performance.memory.jsHeapSizeLimit` report 1 byte in the frame before the page started. The browser profile had the clipboard permissions granted.
+
+Not checked:
+
+- Firefox and Safari.
+- The native file picker. Headless Chromium has no person to answer it. Outside a frame it ends the picker with an `AbortError`, and the page then saves nothing, as when a person closes the picker. In a sandboxed frame, Chromium refuses the picker before it opens, as described above.
+- The prompt that a browser shows before a page reads the clipboard.
