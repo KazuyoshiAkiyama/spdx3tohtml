@@ -25,10 +25,10 @@ export interface CascadeDialog {
 
 const CASCADE_LIST_LIMIT = 20;
 
-function push(owner: Document, role: string, kind: 'action' | 'primary' = 'action'): HTMLButtonElement {
+function push(owner: Document, role: string, kind: 'action' | 'primary' | null = 'action'): HTMLButtonElement {
   const button = owner.createElement('button');
   button.type = 'button';
-  button.className = kind;
+  if (kind !== null) button.className = kind;
   button.dataset['role'] = role;
   return button;
 }
@@ -103,42 +103,52 @@ export function buildCascadeDialog(owner: Document, lang: () => Lang): CascadeDi
   };
 }
 
-interface ConfirmQuestion {
-  title(lang: Lang): string;
-  message(lang: Lang): string;
+interface Wording {
+  title: string;
+  message: string;
+  no: string;
+  yes: string;
+  primary: boolean;
+}
+
+export interface Question {
+  kind?: string;
+  words(lang: Lang): Wording;
+  focusYes?: boolean;
   yes(): void;
 }
 
-export interface ConfirmDialog {
+export interface QuestionDialog {
   dialog: HTMLDialogElement;
-  ask(question: ConfirmQuestion): void;
+  ask(question: Question): void;
   apply(): void;
 }
 
-export function buildDeleteConfirmDialog(owner: Document, lang: () => Lang): ConfirmDialog {
+export function buildQuestionDialog(owner: Document, lang: () => Lang, roles: { dialog: string; text: string; no: string; yes: string }, yesKind: 'primary' | null, idle: Question): QuestionDialog {
   const dialog = owner.createElement('dialog');
-  dialog.dataset['role'] = 'confirm-dialog';
+  dialog.dataset['role'] = roles.dialog;
   const heading = owner.createElement('h2');
   const body = owner.createElement('p');
-  body.dataset['role'] = 'confirm-text';
+  body.dataset['role'] = roles.text;
   const menu = owner.createElement('menu');
-  const cancel = push(owner, 'confirm-cancel');
-  const yes = push(owner, 'confirm-yes', 'primary');
-  menu.append(cancel, yes);
+  const no = push(owner, roles.no);
+  const yes = push(owner, roles.yes, yesKind);
+  menu.append(no, yes);
   dialog.append(heading, body, menu);
-  let asked: ConfirmQuestion | null = null;
+  let asked = idle;
   const apply = (): void => {
-    const current = lang();
-    cancel.textContent = text(current, 'cancel');
-    yes.textContent = text(current, 'deleteConfirm');
-    if (!asked) return;
-    heading.textContent = asked.title(current);
-    body.textContent = asked.message(current);
+    const words = asked.words(lang());
+    if (asked.kind !== undefined) dialog.dataset['kind'] = asked.kind;
+    heading.textContent = words.title;
+    body.textContent = words.message;
+    no.textContent = words.no;
+    yes.textContent = words.yes;
+    yes.className = words.primary ? 'primary' : 'action';
   };
-  cancel.addEventListener('click', () => dialog.close());
+  no.addEventListener('click', () => dialog.close());
   yes.addEventListener('click', () => {
     dialog.close();
-    asked?.yes();
+    asked.yes();
   });
   return {
     dialog,
@@ -146,6 +156,7 @@ export function buildDeleteConfirmDialog(owner: Document, lang: () => Lang): Con
       asked = question;
       apply();
       if (!dialog.open) dialog.showModal();
+      if (question.focusYes) yes.focus();
     },
     apply,
   };
@@ -258,6 +269,10 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
     },
     apply,
   };
+}
+
+export function deleteQuestion(title: (lang: Lang) => string, message: (lang: Lang) => string, yes: () => void): Question {
+  return { words: (lang) => ({ title: title(lang), message: message(lang), no: text(lang, 'cancel'), yes: text(lang, 'deleteConfirm'), primary: true }), yes };
 }
 
 export function confirmText(impact: DeleteImpact, lang: Lang): string {

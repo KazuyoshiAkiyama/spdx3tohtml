@@ -17,7 +17,7 @@ import type { Report } from './report.ts';
 import type { Card } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { buildCascadeDialog, buildDeleteConfirmDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
+import { buildCascadeDialog, buildQuestionDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
 import { giveBack } from './focus.ts';
 
 interface EditPort {
@@ -63,7 +63,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   });
   const cascadeDialog = buildCascadeDialog(owner, lang);
   const rootDialog = buildRootDialog(owner, lang);
-  const confirmDialog = buildDeleteConfirmDialog(owner, lang);
+  const confirmDialog = buildQuestionDialog(owner, lang, { dialog: 'confirm-dialog', text: 'confirm-text', no: 'confirm-cancel', yes: 'confirm-yes' }, 'primary', deleteQuestion(() => '', () => '', () => {}));
   let chooserOpen = false;
 
   function closeChooser(): void {
@@ -169,7 +169,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     const referrers = deleteReferrers(asked, index);
     if (referrers.length === 0) {
       if (impact.removed + impact.changed === 0) removeIfStillAsked(asked, index, name, false);
-      else confirmDialog.ask({ title: (current) => text(current, 'cascadeTitle', { name }), message: (current) => confirmText(impact, current), yes: () => removeIfStillAsked(asked, index, name, false) });
+      else confirmDialog.ask(deleteQuestion((current) => text(current, 'cascadeTitle', { name }), (current) => confirmText(impact, current), () => removeIfStillAsked(asked, index, name, false)));
       return;
     }
     cascadeDialog.ask({
@@ -189,7 +189,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
       select(index);
       removeAt(index);
     };
-    if (rows > 1) confirmDialog.ask({ title: (current) => text(current, 'deleteRows', { count: rows }), message: (current) => text(current, 'deleteRowsAsk', { count: rows }), yes: remove });
+    if (rows > 1) confirmDialog.ask(deleteQuestion((current) => text(current, 'deleteRows', { count: rows }), (current) => text(current, 'deleteRowsAsk', { count: rows }), remove));
     else remove();
   }
 

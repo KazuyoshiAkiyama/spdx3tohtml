@@ -5,6 +5,7 @@ import { TOOL_VERSION } from '../model/version.ts';
 import { exportedPage, type Lang, type PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { blobInBatches, download } from './download.ts';
+import { buildQuestionDialog, type Question, type QuestionDialog } from './delete-dialog.ts';
 
 interface ExportTarget {
   name: string;
@@ -65,56 +66,19 @@ export function browserHost(view: Window): ExportHost {
   };
 }
 
-type ExportedKind = 'other' | 'same';
-
-export interface ExportedDialog {
-  dialog: HTMLDialogElement;
-  ask(kind: ExportedKind, name: string, open: () => void): void;
-  apply(): void;
-}
-
-export function buildExportedDialog(owner: Document, lang: () => Lang): ExportedDialog {
-  const dialog = owner.createElement('dialog');
-  dialog.dataset['role'] = 'exported-dialog';
-  const heading = owner.createElement('h2');
-  const body = owner.createElement('p');
-  body.dataset['role'] = 'exported-text';
-  const menu = owner.createElement('menu');
-  const decline = owner.createElement('button');
-  decline.type = 'button';
-  decline.className = 'action';
-  decline.dataset['role'] = 'exported-decline';
-  const accept = owner.createElement('button');
-  accept.type = 'button';
-  accept.dataset['role'] = 'exported-open';
-  menu.append(decline, accept);
-  dialog.append(heading, body, menu);
-  let asked: { kind: ExportedKind; name: string; open: () => void } | null = null;
-  const apply = (): void => {
-    const kind = asked?.kind ?? 'other';
-    const same = kind === 'same';
-    dialog.dataset['kind'] = kind;
-    heading.textContent = text(lang(), 'exportedTitle');
-    body.textContent = text(lang(), same ? 'exportedSameText' : 'exportedOtherText', { name: asked?.name ?? '' });
-    decline.textContent = text(lang(), same ? 'exportedKeepPage' : 'exportedDoNotOpen');
-    accept.textContent = text(lang(), same ? 'exportedReopen' : 'exportedOpen');
-    accept.className = same ? 'primary' : 'action';
-  };
-  decline.addEventListener('click', () => dialog.close());
-  accept.addEventListener('click', () => {
-    const open = asked?.open;
-    dialog.close();
-    open?.();
-  });
+function exportedQuestion(kind: 'other' | 'same', name: string, open: () => void): Question {
+  const same = kind === 'same';
   return {
-    dialog,
-    ask(kind, name, open) {
-      asked = { kind, name, open };
-      apply();
-      if (!dialog.open) dialog.showModal();
-      if (kind === 'same') accept.focus();
-    },
-    apply,
+    kind,
+    words: (lang) => ({
+      title: text(lang, 'exportedTitle'),
+      message: text(lang, same ? 'exportedSameText' : 'exportedOtherText', { name }),
+      no: text(lang, same ? 'exportedKeepPage' : 'exportedDoNotOpen'),
+      yes: text(lang, same ? 'exportedReopen' : 'exportedOpen'),
+      primary: same,
+    }),
+    focusYes: same,
+    yes: open,
   };
 }
 
@@ -135,7 +99,7 @@ export interface ExportNotice {
 }
 
 interface ExportCommands {
-  dialog: ExportedDialog;
+  dialog: QuestionDialog;
   notExported(): boolean;
   notice(): ExportNotice;
   received(): void;
@@ -147,7 +111,7 @@ interface ExportCommands {
 }
 
 export function exportCommands({ owner, original, pageParts, now, host, state, validated, render }: ExportPort): ExportCommands {
-  const dialog = buildExportedDialog(owner, () => state.lang);
+  const dialog = buildQuestionDialog(owner, () => state.lang, { dialog: 'exported-dialog', text: 'exported-text', no: 'exported-decline', yes: 'exported-open' }, null, exportedQuestion('other', '', () => {}));
   let exportedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;
   let exportedUnvalidated = false;
@@ -209,10 +173,10 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     else if (!delivered(name, await page, held, stamp)) return;
     const html = await page;
     const same = picked && chosen === current;
-    dialog.ask(same ? 'same' : 'other', chosen, () => {
+    dialog.ask(exportedQuestion(same ? 'same' : 'other', chosen, () => {
       if (same && host.location.protocol === 'file:') host.location.reload();
       else host.open(URL.createObjectURL(html));
-    });
+    }));
   }
 
   return {
