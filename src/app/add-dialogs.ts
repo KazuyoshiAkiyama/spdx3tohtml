@@ -79,8 +79,7 @@ export function buildBulkDialog(
   allow: () => boolean,
   onApply: (result: AssignmentResult) => void,
 ): { dialog: HTMLDialogElement; refresh(): void; apply(): void } {
-  const dialog = el(owner, 'dialog');
-  dialog.dataset['role'] = 'bulk-dialog';
+  const dialog = el(owner, 'dialog', { dataRole: 'bulk-dialog' });
   const heading = el(owner, 'h2');
   const typeLabel = el(owner, 'label');
   const relationshipType = relationshipTypeSelect(owner, 'bulk-type');
@@ -92,8 +91,7 @@ export function buildBulkDialog(
   target.size = 6;
   target.dataset['role'] = 'bulk-target';
   const directionLabel = el(owner, 'label');
-  const direction = el(owner, 'select');
-  direction.dataset['role'] = 'bulk-direction';
+  const direction = el(owner, 'select', { dataRole: 'bulk-direction' });
   const outward = el(owner, 'option');
   outward.value = 'out';
   outward.dataset['label'] = 'bulkDirectionOut';
@@ -196,8 +194,7 @@ export function buildRelationshipDialog(
   allow: () => boolean,
   onCreate: (from: string, to: string[], relationshipType: string) => void,
 ): { dialog: HTMLDialogElement; refresh(): void; apply(): void } {
-  const dialog = el(owner, 'dialog');
-  dialog.dataset['role'] = 'relationship-dialog';
+  const dialog = el(owner, 'dialog', { dataRole: 'relationship-dialog' });
   const heading = el(owner, 'h2');
   const search = el(owner, 'input');
   search.type = 'search';
@@ -264,8 +261,7 @@ export function buildRelationshipDialog(
 }
 
 function relationshipTypeSelect(owner: Document, role: string): HTMLSelectElement {
-  const select = el(owner, 'select');
-  select.dataset['role'] = role;
+  const select = el(owner, 'select', { dataRole: role });
   for (const value of relationshipTypeValues()) {
     const option = el(owner, 'option', { text: value });
     option.value = value;

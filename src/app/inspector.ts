@@ -66,8 +66,7 @@ export function renderInspector(
     return;
   }
   const typeName = primaryType(obj);
-  const badge = el(owner, 'p', { className: 'inspector-type' });
-  badge.dataset['role'] = 'inspector-type';
+  const badge = el(owner, 'p', { className: 'inspector-type', dataRole: 'inspector-type' });
   badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
   section.append(badge);
   const bindCopy = (click: HTMLButtonElement, value: () => string, done: string): void => {
@@ -81,16 +80,14 @@ export function renderInspector(
   section.append(copyRow);
   const relations = popupCard(doc, index)?.relations ?? [];
   if (relations.length > 0) {
-    const list = el(owner, 'ul', { className: 'inspector-relations' });
-    list.dataset['role'] = 'inspector-relations';
+    const list = el(owner, 'ul', { className: 'inspector-relations', dataRole: 'inspector-relations' });
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
     section.append(list);
   }
   if (changes.length > 0) {
     const list = el(owner, 'ul');
     for (const line of changes) list.append(patchLine(owner, line, 'li'));
-    const part = el(owner, 'div', { className: 'inspector-changes' });
-    part.dataset['role'] = 'inspector-changes';
+    const part = el(owner, 'div', { className: 'inspector-changes', dataRole: 'inspector-changes' });
     part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
     section.append(part);
   }
@@ -106,14 +103,12 @@ export function renderInspector(
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {
-    const note = el(owner, 'p', { text: text(lang, 'shown-only') });
-    note.dataset['role'] = 'shown-only';
+    const note = el(owner, 'p', { text: text(lang, 'shown-only'), dataRole: 'shown-only' });
     section.append(note);
   }
   const warning = shownOnly ? '' : referenceWarning(doc, index, lang);
   if (warning !== '') {
-    const note = el(owner, 'p', { text: warning, className: 'warn' });
-    note.dataset['role'] = 'reference-warning';
+    const note = el(owner, 'p', { text: warning, className: 'warn', dataRole: 'reference-warning' });
     section.append(note);
   }
   for (const key of Object.keys(obj)) {
@@ -123,8 +118,7 @@ export function renderInspector(
     const label = el(owner, 'label', { text: key });
     const former = spdx2Field(typeName, key);
     if (former !== undefined) {
-      const note = el(owner, 'small', { text: text(lang, 'spdx2Field', { field: former }), className: 'property-spdx2' });
-      note.dataset['role'] = 'spdx2-field';
+      const note = el(owner, 'small', { text: text(lang, 'spdx2Field', { field: former }), className: 'property-spdx2', dataRole: 'spdx2-field' });
       note.title = text(lang, 'spdx2FieldHint', { field: former });
       label.append(note);
     }
@@ -172,10 +166,8 @@ export function renderInspector(
 
 function listedTextPart(owner: Document, { license, version, text: content }: ListedText, lang: Lang): HTMLElement {
   const title = text(lang, 'listedText', { license });
-  const part = el(owner, 'div', { className: 'listed-text' });
-  part.dataset['role'] = 'listed-text';
-  const source = el(owner, 'p', { text: text(lang, 'listedTextSource', { version }) });
-  source.dataset['role'] = 'listed-text-source';
+  const part = el(owner, 'div', { className: 'listed-text', dataRole: 'listed-text' });
+  const source = el(owner, 'p', { text: text(lang, 'listedTextSource', { version }), dataRole: 'listed-text-source' });
   const body = el(owner, 'pre', { text: content });
   body.tabIndex = 0;
   body.setAttribute('role', 'region');
@@ -185,8 +177,7 @@ function listedTextPart(owner: Document, { license, version, text: content }: Li
 }
 
 function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {
-  const list = el(owner, 'ul', { className: 'inspector-licenses' });
-  list.dataset['role'] = 'inspector-licenses';
+  const list = el(owner, 'ul', { className: 'inspector-licenses', dataRole: 'inspector-licenses' });
   for (const note of notes) {
     const item = el(owner, 'li');
     item.dataset['type'] = note.type;
@@ -197,8 +188,7 @@ function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang,
     open.addEventListener('click', () => onSelect(note.relationship));
     item.append(open);
     if (note.comment !== '') {
-      const comment = el(owner, 'p', { text: note.comment, className: 'inspector-license-comment' });
-      comment.dataset['role'] = 'license-comment';
+      const comment = el(owner, 'p', { text: note.comment, className: 'inspector-license-comment', dataRole: 'license-comment' });
       item.append(comment);
     }
     list.append(item);
@@ -344,8 +334,7 @@ function classFieldList(
   fields: readonly ClassField[],
   onAdd: (field: ClassField) => void,
 ): HTMLElement {
-  const box = el(owner, 'div', { className: 'class-fields' });
-  box.dataset['role'] = 'class-fields';
+  const box = el(owner, 'div', { className: 'class-fields', dataRole: 'class-fields' });
   box.append(el(owner, 'p', { text: text(lang, 'classFields') }));
   for (const field of fields) {
     const add = button(owner, `+ ${field.key}`);

@@ -103,8 +103,7 @@ export function renderValidation(
   if (status.textContent !== said) status.textContent = said;
   if (validation.kind !== 'done') return;
   const issueList = (role: string, title: string, ok: string, items: readonly { label: string; role: string; place: IssuePlace }[]): void => {
-    const box = el(owner, 'div');
-    box.dataset['role'] = role;
+    const box = el(owner, 'div', { dataRole: role });
     box.append(el(owner, 'h3', { text: title }));
     if (items.length === 0) {
       box.append(el(owner, 'p', { text: ok }));
