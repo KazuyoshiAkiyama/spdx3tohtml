@@ -96,5 +96,5 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
   cell.classList.add('cell-editing');
   cell.replaceChildren(input);
   input.focus();
-  if (editor.kind !== 'boolean' && typeof input.select === 'function') input.select();
+  if (editor.kind !== 'boolean') input.select();
 }

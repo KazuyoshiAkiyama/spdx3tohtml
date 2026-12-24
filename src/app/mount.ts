@@ -395,7 +395,7 @@ export function mount(options: MountOptions): Mounted {
     const field = [...fields].find((entry) => entry.dataset['key'] === key);
     if (!field) return;
     field.focus();
-    if (typeof field.scrollIntoView === 'function') field.scrollIntoView({ block: 'nearest' });
+    field.scrollIntoView({ block: 'nearest' });
   }
 
   function renderGraph(api: GraphHosts, center: number | null, relatives: Relatives): NodeActions {
@@ -702,7 +702,7 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'panelRequested' });
       render();
       const lists = shell?.validation;
-      if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
+      lists?.scrollIntoView({ block: 'start' });
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
     exportJson: exporting.exportJson,

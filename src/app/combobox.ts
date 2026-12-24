@@ -59,7 +59,7 @@ export function attachCombobox(input: HTMLInputElement | HTMLTextAreaElement, op
       return;
     }
     input.setAttribute('aria-activedescendant', item.id);
-    if (typeof item.scrollIntoView === 'function') item.scrollIntoView({ block: 'nearest' });
+    item.scrollIntoView({ block: 'nearest' });
   }
 
   function place(): void {

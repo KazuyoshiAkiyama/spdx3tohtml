@@ -105,7 +105,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     reveal(key, focus = false) {
       const found = drawn.find((entry) => entry.row.key === key)?.element;
       if (focus && found) walkTo(cause, found);
-      if (found && typeof found.scrollIntoView === 'function') found.scrollIntoView({ block: 'center' });
+      found?.scrollIntoView({ block: 'center' });
     },
     redraw() {},
     focusHead(column) {

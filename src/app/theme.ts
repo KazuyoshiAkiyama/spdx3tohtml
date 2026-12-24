@@ -31,9 +31,7 @@ const FAMILIES: readonly TypeFamily[] = ['software', 'security', 'license', 'age
 const FAMILY_OF_COLOR = new Map<string, TypeFamily>(FAMILIES.map((family) => [FAMILY_COLOR[family], family]));
 
 function variable(owner: Document, name: string): string | null {
-  const view = owner.defaultView;
-  if (typeof view?.getComputedStyle !== 'function' || !owner.documentElement) return null;
-  const value = view.getComputedStyle(owner.documentElement).getPropertyValue(name).trim();
+  const value = owner.defaultView?.getComputedStyle(owner.documentElement).getPropertyValue(name).trim() ?? '';
   return /^#[0-9a-f]{6}$/i.test(value) ? value : null;
 }
 

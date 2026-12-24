@@ -26,6 +26,10 @@ for (const name of names) {
   const value = window[name];
   if (typeof value === 'function') globalThis[name] = value;
 }
+// linkedom has none of these three, and every browser that the page supports has them, so the page calls them without a check.
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+window.HTMLElement.prototype.scrollIntoView = () => {};
+window.HTMLInputElement.prototype.select = window.HTMLTextAreaElement.prototype.select = () => {};
 // The window of a browser tab is its own top, and the page tells a frame by that.
 window.top = window;
 globalThis.window = window;

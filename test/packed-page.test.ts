@@ -87,8 +87,8 @@ async function opened(html: string, name: string, worker: unknown = InProcessBlo
   const shown: string[] = [];
   const status = document.querySelector('#app [role="status"]');
   if (status) Object.defineProperty(status, 'textContent', { set: (value: string) => void shown.push(value), get: () => shown.at(-1) ?? '' });
-  // main.ts imports the graph, whose library reads WebGL constants when it loads, and mounts Tabulator, which reads computed styles.
-  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
+  // main.ts imports the graph, whose library reads WebGL constants when it loads.
+  Object.assign(globalThis, { WebGL2RenderingContext: {}, Worker: worker });
   await import(`../src/app/main.ts?${name}`);
   const app = document.getElementById('app');
   await until(() => !status?.isConnected);

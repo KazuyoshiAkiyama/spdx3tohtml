@@ -280,10 +280,10 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
         name: text(state.lang, 'newElementName', { type }),
         ...(state.selected === null ? {} : { about: state.selected }),
       }), 'none');
-      const name = shellOf()?.inspector.querySelector('textarea[data-key="name"]');
-      if (name instanceof HTMLElement) {
+      const name = shellOf()?.inspector.querySelector<HTMLTextAreaElement>('textarea[data-key="name"]');
+      if (name) {
         name.focus();
-        if ('select' in name && typeof name.select === 'function') name.select();
+        name.select();
       }
     },
     removeAt,
