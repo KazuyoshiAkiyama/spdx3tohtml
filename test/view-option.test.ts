@@ -239,7 +239,7 @@ describe('a page written with --view table', () => {
     assert.notEqual(page.root.querySelector('#table-wrap'), null);
   });
 
-  it('writes a saved page that keeps its view', async () => {
+  it('writes an exported page that keeps its view', async () => {
     const page = open({ view: 'table', edit: false });
     page.click('header button[data-role="save-as"]');
     await page.settle();
@@ -314,7 +314,7 @@ describe('a page written with --view graph', () => {
     assert.deepEqual(present(readOnly, TABLE_ENTRY_POINTS), []);
   });
 
-  it('writes a saved page that keeps its view', async () => {
+  it('writes an exported page that keeps its view', async () => {
     const page = open({ view: 'graph', edit: false });
     page.click('header button[data-role="save-as"]');
     await page.settle();

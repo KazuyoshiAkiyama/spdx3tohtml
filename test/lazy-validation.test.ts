@@ -61,20 +61,20 @@ describe('a page that validates after it is shown', () => {
     return saved;
   }
 
-  it('saves the same document before the validation ends, and says that the result was not known', async (t) => {
+  it('exports the same document before the validation ends, and says that the result was not known', async (t) => {
     const page = openPage(SOURCE, t);
     assert.equal(await save(page), indented(page.doc));
-    assert.match(page.find('[data-role="save-notice-text"]').textContent ?? '', /saved before the validation finished/);
+    assert.match(page.find('[data-role="save-notice-text"]').textContent ?? '', /exported before the validation finished/);
     page.run(page.soon);
     await Promise.resolve();
     assert.equal(page.find('[data-role="save-notice"]').hidden, true);
   });
 
-  it('says nothing of the validation when it saves after the validation ends', async (t) => {
+  it('says nothing of the validation when it exports after the validation ends', async (t) => {
     const page = openPage(SOURCE, t);
     page.run(page.soon);
     assert.equal(await save(page), indented(page.doc));
-    assert.doesNotMatch(page.find('[data-role="save-notice-text"]').textContent ?? '', /saved before the validation finished/);
+    assert.doesNotMatch(page.find('[data-role="save-notice-text"]').textContent ?? '', /exported before the validation finished/);
     assert.equal(page.find('[data-role="save-notice"]').hidden, true);
   });
 });

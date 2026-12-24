@@ -79,7 +79,7 @@ node scripts/tests.mjs test/connect.test.ts
 
 A test that runs the command or reads `dist` needs `npm run build` before it. A test name pattern goes in the `=` form, `--test-name-pattern=<pattern>`, because a bare value that ends in `.test.ts` reads as a file name. A missing test file stops the run with exit 2.
 
-`test/corpus.test.ts` runs the command, the page, and a save on every committed document of `fixtures/corpus/manifest.json`, and `test/corpus.heavy.test.ts` on every fetched one. The fetched ones are not in the repository, and their tests skip until you fetch them:
+`test/corpus.test.ts` runs the command, the page, and an export on every committed document of `fixtures/corpus/manifest.json`, and `test/corpus.heavy.test.ts` on every fetched one. The fetched ones are not in the repository, and their tests skip until you fetch them:
 
 ```sh
 node scripts/fetch-samples.mjs   # needs the network; exits 1 when a file is missing or has other bytes
@@ -98,7 +98,7 @@ node scripts/browser-smoke.mjs "$VERIFY_DIR/rich.html" "$VERIFY_DIR/smoke-rich"
 
 It prints one line of facts per check and ends with `SMOKE OK`, or with `SMOKE FAIL` and one line per problem and exit code 1.
 
-For a behavior the smoke does not reach, drive the page with a short Playwright script kept in `VERIFY_DIR`, not in the repository. Load Playwright the way the smoke does (`createRequire` on `scripts/browser/package.json`), open `pathToFileURL(html).href`, and use the `data-role` handles that each feature file lists. The page marks its controls with `data-role`; prefer those to text, because the text follows the language switch. The page holds the embedded document in parts (docs/parts-format.md) and removes each part once it has read it, so read the document from an HTML file, not from the open page: `embeddedJson(html)` of `test/fixture.ts` decodes the parts of a file, as `embeddedDocument` of `scripts/browser-smoke.mjs` does. This is the way to check that an edit reached the data and not only the screen: decode the file that Save HTML wrote, or read the downloaded JSON-LD.
+For a behavior the smoke does not reach, drive the page with a short Playwright script kept in `VERIFY_DIR`, not in the repository. Load Playwright the way the smoke does (`createRequire` on `scripts/browser/package.json`), open `pathToFileURL(html).href`, and use the `data-role` handles that each feature file lists. The page marks its controls with `data-role`; prefer those to text, because the text follows the language switch. The page holds the embedded document in parts (docs/parts-format.md) and removes each part once it has read it, so read the document from an HTML file, not from the open page: `embeddedJson(html)` of `test/fixture.ts` decodes the parts of a file, as `embeddedDocument` of `scripts/browser-smoke.mjs` does. This is the way to check that an edit reached the data and not only the screen: decode the file that Export HTML wrote, or read the downloaded JSON-LD.
 
 For the command, run `node dist/cli.js` in a shell and record the arguments, standard output, standard error, and the exit code.
 
@@ -110,7 +110,7 @@ The standard of proof:
 
 - Exercise the path a user takes. Click the control; do not call a function of the bundle.
 - Capture the action and the resulting state, not only the final screen.
-- For an edit, check the side effect as well as the screen: the `@graph` of the file that Save HTML wrote, or the downloaded JSON-LD.
+- For an edit, check the side effect as well as the screen: the `@graph` of the file that Export HTML wrote, or the downloaded JSON-LD.
 - `npm test` passing is evidence for logic only. A claim about what the user sees needs the browser.
 - Say what you did not drive. A skipped entry point is not verified through another one.
 

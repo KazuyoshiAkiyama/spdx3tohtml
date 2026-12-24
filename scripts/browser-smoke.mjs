@@ -2163,7 +2163,7 @@ async function keyboard(page, name, shotPrefix) {
   await goTo('[data-role="save-json"]', 'Shift+Tab');
   const [saved] = await Promise.all([page.waitForEvent('download'), press('Enter')]);
   steps.push(['saved', saved.suggestedFilename()]);
-  if ((await focus()).lost) fail('the save loses the focus');
+  if ((await focus()).lost) fail('the export loses the focus');
   const pointers = await page.evaluate(() => window.smoke.pointers);
   if (pointers !== 0) fail(`the run without a pointer had ${pointers} pointer events`);
   for (const [what, value] of steps) console.log(name, `keyboard, ${what}:`, JSON.stringify(value));
@@ -2174,7 +2174,7 @@ async function diff(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await audit(page, name, 'diff');
   const saves = await page.locator('[data-role="save-as"], [data-role="save-json"], [data-role="save-html"], [data-role="modes"]').count();
-  if (saves > 0) fail(`the page of a diff has ${saves} controls that edit or save`);
+  if (saves > 0) fail(`the page of a diff has ${saves} controls that edit or export`);
   const tabs = await page.locator('[data-role="tab"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.tab).filter((tab) => tab !== 'document'));
   for (const change of ['added', 'removed', 'changed']) {
     let found = null;
@@ -2385,7 +2385,7 @@ async function backForward(page, name, shotPrefix) {
     await expect('Forward after the delete', filesTab);
     await page.click('[data-role="undo"]');
     await settle(page);
-    if (await page.locator('[data-role="unsaved"]').isVisible()) fail('Undo of the delete left the document unsaved');
+    if (await page.locator('[data-role="unsaved"]').isVisible()) fail('Undo of the delete left the document marked as not exported');
   } finally {
     page.off('dialog', accept);
   }

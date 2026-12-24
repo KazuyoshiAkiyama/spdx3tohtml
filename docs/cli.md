@@ -88,7 +88,7 @@ The lines follow the files in the order given, each file in the order of its sta
 
 Version 0.10.0 wrote the lines in the order of the rows of the Vulnerabilities tab. Within one vulnerability, it also named every spelling of one package URL by the first one, so `pkg:npm/foo@1` after `pkg:npm/Foo@1` got no line of its own. In the same way, it wrote one line for a package URL that cannot be decoded, such as `pkg:npm/f@1%x`, and a valid one that decodes to the same text, such as `pkg:npm/f@1%25x`. Now each spelling has its own line. The Vulnerabilities tab still joins the two spellings in one row.
 
-The statements stay beside the document. They do not become elements, so Save JSON-LD writes the document as the command read it, and the page does not count as edited. Save HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
+The statements stay beside the document. They do not become elements, so Export JSON-LD writes the document as the command read it, and the page does not count as edited. Export HTML keeps the statements, and it holds the base name of each file and not its path. Two files with the same base name therefore look like one source.
 
 The cells of the Vulnerabilities tab have no editor. The page shows elements of the Security profile but does not change or delete them, in Edit mode too. It creates only `security_Vulnerability`, from **Add row** of the Vulnerabilities tab or from the element dialog, and only with a name. If you delete a package, the page takes it out of the assessments that name it, and it removes an assessment that names no other product.
 
@@ -153,7 +153,7 @@ These differences do not count as a change:
 
 With `--vex`, the statements apply to both documents. A change of the OpenVEX files alone is therefore not a change in this page.
 
-The page is for reading. It has no Edit mode, whatever `--edit` says, and it does not save.
+The page is for reading. It has no Edit mode, whatever `--edit` says, and it does not export.
 
 The HTML file holds both documents. `--diff` needs a table, so with `--view graph` the command exits with code 2. The exit code is also 2 when the file cannot be read or is not an SPDX 3 document.
 
@@ -167,7 +167,7 @@ The page adds a text only if one identifier of the list names the license, such 
 - The expression combines licenses with `AND` or `OR`, or adds an exception with `WITH`.
 - The license is a `LicenseRef`.
 
-The text is not a part of the document. **Save JSON-LD** does not write it, and the Text column of the Licenses tab stays blank, because it says what the document holds. **Save HTML** keeps it in the page.
+The text is not a part of the document. **Export JSON-LD** does not write it, and the Text column of the Licenses tab stays blank, because it says what the document holds. **Export HTML** keeps it in the page.
 
 The command holds all texts of the list and puts only those into the page that the document uses. It does not use the network. A license that you add in Edit mode gets a text only if the page already holds it. To write a page without these texts, use `--license-texts off`.
 
@@ -179,7 +179,7 @@ spdx3tohtml input.spdx3.json --edit off
 
 A page written with `--edit off` has no Edit mode. The page leaves out the switch between View and Edit, the palette, the Relate controls, and Undo and Redo. A double-click on a cell opens no editor, and Delete, Ctrl+Z, and Ctrl+Y do nothing. The tables, the graph, the details panel, the search, the filters, the validation lists, and the language switch work as they do in View.
 
-**Save JSON-LD**, **Save HTML**, and **Save as** stay. They write the document as the command read it, and the HTML that they write has no Edit mode either.
+**Export JSON-LD**, **Export HTML**, and **Export as** stay. They write the document as the command read it, and the HTML that they write has no Edit mode either.
 
 The option removes the Edit controls. It does not protect the file. The page still carries the code of Edit mode, and a person who changes the HTML source can turn Edit mode back on.
 
@@ -197,7 +197,7 @@ A page written with `--view graph` opens on the graph and has the details panel.
 
 `--view` and `--edit` combine. With `--edit on`, Edit mode works in the view that the page has. A `--view table` page has no palette and no Relate controls, because they are part of the Graph page. Create Element and Create Relationship stay in the menu.
 
-**Save HTML** and **Save as** write a page with the same view.
+**Export HTML** and **Export as** write a page with the same view.
 
 The option removes the other view from the page. It does not remove data. The page still carries the whole document and the code of both views.
 
@@ -205,9 +205,9 @@ The option removes the other view from the page. It does not remove data. The pa
 
 The page stores the document, and the older document of `--diff`, in parts. A part holds elements of one table tab, compressed with gzip and written in base64. Each part but the last of its tab holds at least 3.3 million characters of JSON. [The parts format](parts-format.md) describes them. When it opens, the page reads the parts and shows `Reading part 3 of 40…` while it reads. It then puts the elements back in the order of the input. A document that fits the memory that the browser gives the page is read on the main thread. A larger document is read in background threads of the browser (Web Workers), one fewer than the computer has cores and at most 8, and the page shows its tables and the Document tab. Sort, filter, search, the details of a row, the graph and the comparison of `--diff` are not available yet for a document of that size. The page starts the workers from its own script, so its Content Security Policy allows `worker-src blob:`. The page still makes no network request.
 
-Save HTML and Save as write the parts again. Their parts hold the same JSON as the command's, but the browser compresses them with its own gzip, so a saved page is not byte-identical to the page that the command wrote, also without an edit. Save JSON-LD writes the document as indented JSON, the same bytes as earlier versions, in pieces, so it needs no string as long as the document.
+Export HTML and Export as write the parts again. Their parts hold the same JSON as the command's, but the browser compresses them with its own gzip, so an exported page is not byte-identical to the page that the command wrote, also without an edit. Export JSON-LD writes the document as indented JSON, the same bytes as earlier versions, in pieces, so it needs no string as long as the document.
 
-The page removes each part once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no parts and shows `Cannot read the input: The parts of the document are incomplete or damaged`. Use Save HTML or Save as.
+The page removes each part once it has read it, to save memory. A copy of the open page that the browser saves itself, such as with "Save page as, complete", therefore has no parts and shows `Cannot read the input: The parts of the document are incomplete or damaged`. Use Export HTML or Export as.
 
 A large document gets much smaller: the AGL image SBOM of 107,566 elements makes a page of 11 MB in place of 98 MB.
 

@@ -53,7 +53,7 @@ Every setting of a column works on a property column. `level` is never taken fro
 
 Sorting, filtering, and searching work on the text of the cell, as for every column.
 
-A property column edits as a known column of the same value does. A double click edits a single text, number, or true/false value in place, and adds the property to an element that lacks it. A list, an object, and a text of several lines open the inspector. A page written with `--edit off` edits nothing. A column that only shows a property never changes the saved document.
+A property column edits as a known column of the same value does. A double click edits a single text, number, or true/false value in place, and adds the property to an element that lacks it. A list, an object, and a text of several lines open the inspector. A page written with `--edit off` edits nothing. A column that only shows a property never changes the exported document.
 
 ## Errors
 
@@ -140,7 +140,7 @@ Config tables.packages.columns.name.minWidth: must not be greater than maxWidth 
 
 ## Hide a column in the page
 
-Hiding is a feature of the page. The file has no setting for it, and `hidable` is an unknown setting. A right click on a heading opens a menu with Filter, Hide column, and Select column. Hide column leaves the column as a thin strip, and a click on the strip, or Enter on the strip, shows the column again. The first column cannot be hidden. Its Hide column is disabled. Show all in the Columns picker opens every strip. The page does not keep the state, a reload shows every column, and the saved document never holds it. A touch screen has no way to hide a column.
+Hiding is a feature of the page. The file has no setting for it, and `hidable` is an unknown setting. A right click on a heading opens a menu with Filter, Hide column, and Select column. Hide column leaves the column as a thin strip, and a click on the strip, or Enter on the strip, shows the column again. The first column cannot be hidden. Its Hide column is disabled. Show all in the Columns picker opens every strip. The page does not keep the state, a reload shows every column, and the exported document never holds it. A touch screen has no way to hide a column.
 
 ## A file for one job
 

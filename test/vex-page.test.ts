@@ -378,7 +378,7 @@ function pressBadge(page: ReturnType<typeof open>, name: string, status: string)
   page.fire(page.cell(page.rowWhere('name', name), 'vex').querySelector(`button[data-status="${status}"]`) as Element, 'click');
 }
 
-describe('saving a page that has statements', () => {
+describe('exporting a page that has statements', () => {
   const plain = `${JSON.stringify(JSON.parse(SBOM), null, 2)}\n`;
 
   it('writes the document with no OpenVEX data and no new identity, and leaves the page unedited', async () => {

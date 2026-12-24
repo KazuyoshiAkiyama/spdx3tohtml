@@ -79,7 +79,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
         URL.createObjectURL = create;
       }
       assert.equal(blobs.length, 1);
-      return blobs[0]?.text() ?? Promise.reject(new Error('Nothing was saved'));
+      return blobs[0]?.text() ?? Promise.reject(new Error('Nothing was exported'));
     }
 
     samples.forEach((sample, index) => {
@@ -135,7 +135,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
           assert.deepEqual(seen, []);
         });
 
-        it('is saved as JSON-LD with the same meaning, again after it is read again', async (t) => {
+        it('is exported as JSON-LD with the same meaning, again after it is read again', async (t) => {
           if (!presentOrSkip(sample, t)) return;
           const read = sampleText(sample);
           const first = await saveJson(await embedded(sample, index));

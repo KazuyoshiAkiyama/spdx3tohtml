@@ -130,7 +130,7 @@ describe('the page', () => {
     }
   });
 
-  it('reads parts of each tab, removes them, and Save JSON-LD and Save HTML write the document in input order', async () => {
+  it('reads parts of each tab, removes them, and Export JSON-LD and Export HTML write the document in input order', async () => {
     const html = await written(RICH, { partCharacters: 4000 });
     const groups = partsOf(html).map((part) => part.group);
     assert.ok(groups.length > 10 && new Set(groups).size >= 5, groups.join(' '));
@@ -232,7 +232,7 @@ describe('the page', () => {
   });
 });
 
-describe('Save JSON-LD', () => {
+describe('Export JSON-LD', () => {
   const wholeText = (doc: SpdxDocument): string => `${JSON.stringify(doc.root, null, 2)}\n`;
   const pieces = (source: string): string[] => {
     const doc = parseDocument(source, { onInexactNumber: () => {} });
@@ -264,7 +264,7 @@ describe('Save JSON-LD', () => {
   });
 });
 
-describe('Save HTML', () => {
+describe('Export HTML', () => {
   function open(): { click(role: string): void; root: HTMLElement; picks: string[] } {
     const document = globalThis.document;
     const root = freshRoot();
@@ -291,7 +291,7 @@ describe('Save HTML', () => {
   }
 
 
-  it('writes a page that holds the document that Save JSON-LD writes', async () => {
+  it('writes a page that holds the document that Export JSON-LD writes', async () => {
     const page = open();
     const [json, html] = await downloads(() => {
       page.click('save-json');
@@ -301,7 +301,7 @@ describe('Save HTML', () => {
     assert.equal(await embeddedJson(html ?? ''), json);
   });
 
-  it('writes the page of Save as', async () => {
+  it('writes the page of Export as', async () => {
     const page = open();
     page.click('save-as');
     await until(() => page.picks.length > 0);

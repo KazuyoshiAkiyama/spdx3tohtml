@@ -141,7 +141,7 @@ describe('a table page with a layout', () => {
   });
 });
 
-describe('Save as from a page with a column configuration', () => {
+describe('Export as from a page with a column configuration', () => {
   const saved = async (columns: string | undefined): Promise<string> => {
     const picks: string[] = [];
     const root = open(undefined, 'packages', columns, picks);

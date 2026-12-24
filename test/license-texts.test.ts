@@ -161,7 +161,7 @@ describe('the details of a license', () => {
     choose('MIT');
     assert.equal(root.querySelector('[data-role="listed-text"]'), null);
   });
-  it('are not written by Save JSON-LD, and stay in the page of Save HTML', async () => {
+  it('are not written by Export JSON-LD, and stay in the page of Export HTML', async () => {
     const { choose, save } = open(true);
     choose('MIT');
     assert.equal(await save('save-json'), `${JSON.stringify(JSON.parse(doc), null, 2)}\n`);

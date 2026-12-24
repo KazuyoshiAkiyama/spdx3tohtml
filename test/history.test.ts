@@ -82,8 +82,8 @@ describe('undo and redo', () => {
       'mode-edit': ['Edit', '編集'],
       undo: ['Undo', '元に戻す'],
       redo: ['Redo', 'やり直す'],
-      'save-json': ['Save JSON-LD', 'JSON-LD を保存'],
-      'save-html': ['Save HTML', 'HTML を保存'],
+      'save-json': ['Export JSON-LD', 'JSON-LD をエクスポート'],
+      'save-html': ['Export HTML', 'HTML をエクスポート'],
       'view-human': ['Human', '見やすく'],
       'view-graph': ['Graph', '厳密'],
       'zoom-in': ['Zoom in', '拡大'],
@@ -139,7 +139,7 @@ describe('undo and redo', () => {
     assert.equal(seen.at(-1)?.layout, 'detail');
   });
 
-  it('brings back a deleted element with one undo and clears the unsaved mark', () => {
+  it('brings back a deleted element with one undo and clears the Not exported mark', () => {
     const { find, click, select, nodeOf, names, key } = page();
     click('button[data-role="mode-edit"]');
     select(nodeOf('etc/fstab'));

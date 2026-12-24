@@ -305,7 +305,7 @@ describe('a property column in the table', () => {
     assert.equal(page.mounted.getDocument(), page.source);
   });
 
-  it('saves the document as it was when the column only displays, sorts, filters, and hides', () => {
+  it('leaves the document as it was when the column only displays, sorts, filters, and hides', () => {
     const page = open(PACKAGES, 'packages');
     page.fire(page.find('thead button[data-column="property:builtTime"]'), 'click');
     page.fire(page.find('thead button[data-column="property:software_sourceInfo"]').parentElement as Element, 'contextmenu');

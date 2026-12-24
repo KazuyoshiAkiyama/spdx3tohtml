@@ -9,7 +9,7 @@ import { validateDocument } from './support/validation.ts';
 
 editProperty([1, 2], 'test/edit-property.test.ts');
 
-it('edit property: one seed gives one saved text, and two seeds give two', () => {
+it('edit property: one seed gives one exported text, and two seeds give two', () => {
   assert.equal(runCase(FIRST, 1).text, runCase(FIRST, 1).text);
   assert.notEqual(runCase(FIRST, 1).text, runCase(FIRST, 2).text);
 });

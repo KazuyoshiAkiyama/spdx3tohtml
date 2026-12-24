@@ -23,7 +23,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Capture the user action and the resulting state, not only the final screen.
 - A browser proof includes a screenshot, and the values read from the DOM that the recipe names.
 - A command proof includes the arguments, standard output, standard error, and the exit code.
-- An edit proof includes a second view of the stored value: the document of the saved HTML, or the downloaded JSON-LD.
+- An edit proof includes a second view of the stored value: the document of the exported HTML, or the downloaded JSON-LD.
 - Record the feature file and the sub-feature ID with every artifact.
 - Report an entry point that could not be reached with the attempted step and the unmet precondition. Do not report it as verified through another path.
 
@@ -31,8 +31,8 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - [Convert, serve, and rehash from the command line](./cli.md) covers conversion, the output name, standard input, the exit codes, `--serve`, the offline page, `--title`, `--icon`, `--theme`, `--edit`, `--view`, the `rehash` subcommand, and the samples under `examples/`.
 - [Table page](./table.md) covers the seven tabs, the package rollup, the SPDX headings and their level tints, the column picker, sorting, the row menu and its Add row and Delete row, the package scope, the jump to the graph and the return from it, the column filters, the search inside a table, the SPDX 2.3 field names and the license relationships of the inspector, and editing a cell with its candidate list.
-- [Vulnerabilities and OpenVEX](./vex.md) covers `--vex`, the Vulnerabilities tab, the status filter, the VEX badges of the Packages tab, the Unmatched mark, the warnings, and the way the statements stay out of the saved JSON-LD.
+- [Vulnerabilities and OpenVEX](./vex.md) covers `--vex`, the Vulnerabilities tab, the status filter, the VEX badges of the Packages tab, the Unmatched mark, the warnings, and the way the statements stay out of the exported JSON-LD.
 - [Diff of two documents](./diff.md) covers `--diff`, the Change column, the basis of a match, the switch, the removed rows, and the read-only page.
 - [Graph page](./graph.md) covers the two views, the layouts, the legend, the property card, the depth control with its fading depth, Expand and Collapse, the jump to a parent or child, drill-down, and dragging a node in Edit.
 - [Edit mode](./edit.md) covers the View and Edit switch, the palette, the creation skeleton, the inspector, connect, Relate, delete, the Add row icon of the status line, Add row and Delete row of the row menu, and Undo and Redo.
-- [Page shell, validation, and saving](./save-and-shell.md) covers the start page, the navigation menu, the language switch, the details panel and its fold, the title and the icon of the header and its fold, the schema list and the model conformance list, Save JSON-LD, Save HTML, Save as, the new identity of an edited document, and the Back and Forward buttons of the browser.
+- [Page shell, validation, and exporting](./save-and-shell.md) covers the start page, the navigation menu, the language switch, the details panel and its fold, the title and the icon of the header and its fold, the schema list and the model conformance list, Export JSON-LD, Export HTML, Export as, the new identity of an edited document, and the Back and Forward buttons of the browser.

@@ -18,7 +18,7 @@ A user runs `spdx3tohtml` with one or more `--vex <file>` options and reads, in 
 - `vex-unmatched` writes a product that matches no package as text with an Unmatched mark, and writes one warning line for each such product on standard error, in the order of the files, their statements, and their products: `Warning: <file>: <product> matches no package`. Each line names the product as its statement wrote it, so two spellings of one package URL get two lines. A product that has no package URL and no `@id` has no name, and its line reads `a product without a package URL matches no package`.
 - `vex-no-element` keeps a row that only OpenVEX names out of selection: a click selects nothing, and the row menu does not open. The search finds the row, and a type filter hides it.
 - `vex-no-edit` has no editor in the tab: a double click on a cell opens none, in Edit as in View.
-- `vex-save` keeps the statements out of the document. Save JSON-LD writes the document as the command read it, with no OpenVEX data and no new identity, and the page is not marked as edited. Save HTML keeps `#vex-statements`.
+- `vex-save` keeps the statements out of the document. Export JSON-LD writes the document as the command read it, with no OpenVEX data and no new identity, and the page is not marked as edited. Export HTML keeps `#vex-statements`.
 
 ## How to get to it (user POV)
 
@@ -41,7 +41,7 @@ Handles: `[data-role="tab"][data-tab=vulnerabilities]` with `.tab-count`, a cell
 - **From a package.** In Packages scroll to the Vulnerabilities column. The row of `alpha` has three entries, `CVE-2026-2001 under_investigation`, `CVE-2026-1002 fixed`, and `CVE-2026-1001 not_affected`, and none is cut off. Its first line reads `Total 3 · No status 0`, and the line of `epsilon` reads `Total 1 · No status 1`. Click the first. The Vulnerabilities tab opens, one row has `aria-selected="true"`, its product is `alpha`, and it lies inside the grid.
 - **Unmatched.** The row of `CVE-2026-1002` and `pkg:npm/zeta` has `.mark-unmatched` and no `[data-role="package-graph"]`.
 - **Follow.** Click `[data-role="package-graph"]` in the product cell of a matched row. `.shell` has `data-page="graph"`. The Table switch of the header returns to the grid.
-- **Saved data.** Click Save JSON-LD and read the file: it holds no `CVE-2026-2001`, which only OpenVEX names. Click Save HTML and read `#vex-statements` of the file: it holds the statements.
+- **Exported data.** Click Export JSON-LD and read the file: it holds no `CVE-2026-2001`, which only OpenVEX names. Click Export HTML and read `#vex-statements` of the file: it holds the statements.
 
 `test/vulnerabilities.test.ts`, `test/vex-page.test.ts`, and `test/vex-cli.test.ts` cover the same behavior in Node. `scripts/browser-smoke.mjs` filters the Status column of any page that has vulnerability rows, follows a product to its package, and follows an entry of a package to a row.
 
@@ -57,4 +57,4 @@ The mode `vex` of the smoke first runs the checks that every mode runs. Then it 
 - A match needs a package URL with a version. A product without a version matches nothing, and the package URL of a package comes from `software_packageUrl` and from `externalIdentifier` of the type `packageUrl`. The package `eta` of the fixture has only the first, and the row of `CVE-2026-1001` and `eta` shows `not_affected`.
 - The Vulnerabilities count is the number of rows, not the number of Security elements.
 - A file that cannot be read is named as typed in its error, and a parse error names the base name of the file.
-- The statements are data of the page, not of the document. Edit mode never changes them, and Save JSON-LD never writes them.
+- The statements are data of the page, not of the document. Edit mode never changes them, and Export JSON-LD never writes them.

@@ -23,5 +23,5 @@ export function assertSameMeaning(saved: string, read: string): void {
   if (a === b) return;
   let at = 0;
   while (a[at] === b[at]) at += 1;
-  assert.fail(`The saved document does not mean the same as the one that was read. They differ at character ${at}:\nsaved: ...${a.slice(Math.max(0, at - 60), at + 120)}\nread:  ...${b.slice(Math.max(0, at - 60), at + 120)}`);
+  assert.fail(`The exported document does not mean the same as the one that was read. They differ at character ${at}:\nexported: ...${a.slice(Math.max(0, at - 60), at + 120)}\nread:  ...${b.slice(Math.max(0, at - 60), at + 120)}`);
 }

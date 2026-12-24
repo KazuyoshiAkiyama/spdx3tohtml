@@ -156,7 +156,7 @@ describe('the page of a diff', () => {
     assert.deepEqual(page.names(), []);
   });
 
-  it('has no Edit mode and no control that saves, also when Edit is asked for', () => {
+  it('has no Edit mode and no control that exports, also when Edit is asked for', () => {
     const page = open({ mode: 'edit' });
     const forbidden = ['modes', 'history', 'mode-edit', 'save-as', 'save-json', 'save-html', 'open-relationship', 'unsaved'].map((role) => `[data-role="${role}"]`).join();
     assert.deepEqual(page.all(forbidden), []);

@@ -156,7 +156,7 @@ describe('a view-only page', () => {
     assert.equal(page.root.querySelector('[data-role="palette"]'), null);
   });
 
-  it('builds no dialog that edits, and keeps the dialog of Save as', () => {
+  it('builds no dialog that edits, and keeps the dialog of Export as', () => {
     const page = open({ edit: false });
     assert.deepEqual([...page.root.querySelectorAll('dialog')].map((dialog) => dialog.getAttribute('data-role')), ['saved-dialog', 'license-dialog']);
     assert.equal(open({ edit: true }).root.querySelectorAll('dialog').length > 1, true);
@@ -250,7 +250,7 @@ describe('a view-only page', () => {
     assert.equal(page.find('#table-wrap').hidden, true);
   });
 
-  it('writes a view-only page from Save as, with the document as it was read', async () => {
+  it('writes a view-only page from Export as, with the document as it was read', async () => {
     const page = open({ edit: false });
     page.click('header button[data-role="save-as"]');
     await page.settle();
@@ -259,7 +259,7 @@ describe('a view-only page', () => {
     assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off"><p role="status">/);
   });
 
-  it('marks the HTML that Save HTML writes as view-only and leaves the stamp off', async () => {
+  it('marks the HTML that Export HTML writes as view-only and leaves the stamp off', async () => {
     const page = open({ edit: false });
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;

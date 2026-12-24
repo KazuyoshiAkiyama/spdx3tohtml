@@ -905,7 +905,7 @@ describe('Back and Forward with edits', () => {
     Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => field });
   }
 
-  it('keeps an edit, the unsaved mark, and the undo of the edit when it goes back', () => {
+  it('keeps an edit, the Not exported mark, and the undo of the edit when it goes back', () => {
     const page = edit();
     page.choose('firmware');
     page.rename('renamed');

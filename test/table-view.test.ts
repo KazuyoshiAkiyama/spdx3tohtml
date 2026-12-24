@@ -765,7 +765,7 @@ describe('hiding a column from its heading', () => {
     assert.equal(strips(page).length, 0);
   });
 
-  it('keeps the hidden columns of one tab out of the others and out of the saved document', () => {
+  it('keeps the hidden columns of one tab out of the others and out of the exported document', () => {
     const page = open();
     const before = JSON.stringify(graphOf(page.mounted.getDocument()));
     menuOf(page, 'supplier');
