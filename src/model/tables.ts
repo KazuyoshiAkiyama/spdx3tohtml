@@ -677,7 +677,7 @@ function relationshipRows(lookup: NodeLookup, obj: JsonObject, at: number, place
   }));
 }
 
-function withoutSource(cell: Cell): Cell {
+export function withoutSource(cell: Cell): Cell {
   if (!('source' in cell)) return cell;
   const { source: _source, ...rest } = cell;
   return rest;

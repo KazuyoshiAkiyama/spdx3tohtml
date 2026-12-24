@@ -2,7 +2,7 @@ import { diffDocuments, type Change, type Detail, type DocumentDiff, type PatchL
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { Cells } from './table-cells.ts';
-import { cellText, tabCounts, tableFacts, tabRows, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
+import { cellText, tabCounts, tableFacts, tabRows, withoutSource, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
 import { GRID_TABS, type GridTab, type TabId } from './tabs.ts';
 import type { Cell } from './cell.ts';
 import type { VexStatement } from './vex.ts';
@@ -72,11 +72,8 @@ function cellOfRemovedRow(cell: Cell, match: DocumentDiff['newPositionOf']): Cel
     case 'jump':
     case 'statuses':
       return { kind: 'text', text: cellText(cell), ...(cell.kind === 'jump' && cell.identifier ? { identifier: true as const } : {}) };
-    default: {
-      if (!('source' in cell)) return cell;
-      const { source: _source, ...rest } = cell;
-      return rest;
-    }
+    default:
+      return withoutSource(cell);
   }
 }
 
