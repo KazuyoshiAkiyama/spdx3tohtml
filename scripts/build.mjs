@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { COMMAND_NOT_BUNDLED } from '../src/notice/declared.ts';
 import { collectNotices } from '../src/notice/collect.ts';
-import { bundle } from './bundle.ts';
+import { bundle, noticeFiles, slashed } from './bundle.ts';
 
 const node = { bundle: true, format: 'esm', platform: 'node', target: 'es2022', legalComments: 'none', logLevel: 'warning', metafile: true };
 const { metafile } = bundle({ ...node, entryPoints: ['src/cli/main.ts'], outfile: 'dist/cli.js', banner: { js: '#!/usr/bin/env node' } });
@@ -21,25 +21,11 @@ try {
 copyFileSync('docs/config-reference.yaml', 'dist/default-columns.yaml');
 copyFileSync('src/cli/license-texts.json.br', 'dist/license-texts.json.br');
 
-const root = resolve('.').replaceAll('\\', '/');
-const read = (path) => {
-  try {
-    return readFileSync(path, 'utf8');
-  } catch {
-    return undefined;
-  }
-};
-const list = (dir) => {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
-};
+const root = slashed('.');
 const commandNotices = collectNotices({
   moduleIds: [...new Set([...Object.keys(metafile.inputs), ...Object.keys(api.inputs)])].map((input) => `${root}/${input}`),
   root,
-  source: { read, list },
+  source: noticeFiles,
   declared: { inlined: [], generated: [], notBundled: COMMAND_NOT_BUNDLED },
 });
 writeFileSync('dist/command-notices.json', JSON.stringify(commandNotices.packages));

@@ -1,8 +1,7 @@
 import vue from '@vitejs/plugin-vue';
-import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { bundle } from './scripts/bundle.ts';
+import { bundle, noticeFiles, slashed } from './scripts/bundle.ts';
 import { PART_WORKER_FILE, PART_WORKER_MODULE } from './src/app/part-worker-asset.ts';
 import { escapeEmbeddedSource } from './src/html/escape.ts';
 import { GRAPH_SCRIPT } from './src/html/page.ts';
@@ -28,24 +27,9 @@ function noticesPlugin(graphInputs: readonly string[]): Plugin {
     apply: 'build',
     generateBundle() {
       const notices = collectNotices({
-        moduleIds: [...this.getModuleIds(), ...graphInputs.map((input) => resolve(input).replaceAll('\\', '/'))],
-        root: resolve('.').replaceAll('\\', '/'),
-        source: {
-          read: (path) => {
-            try {
-              return readFileSync(path, 'utf8');
-            } catch {
-              return undefined;
-            }
-          },
-          list: (dir) => {
-            try {
-              return readdirSync(dir);
-            } catch {
-              return [];
-            }
-          },
-        },
+        moduleIds: [...this.getModuleIds(), ...graphInputs.map(slashed)],
+        root: slashed('.'),
+        source: noticeFiles,
       });
       this.emitFile({ type: 'asset', fileName: 'notices.json', source: JSON.stringify(notices) });
     },
