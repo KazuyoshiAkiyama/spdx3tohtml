@@ -154,14 +154,17 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     }
   }
 
-  function removeAt(index: number | null): void {
-    if (index === null) return;
-    const asked = state.doc;
-    if (shownOnlyAt(asked, index)) {
+  function mayRemove(index: number): boolean {
+    if (shownOnlyAt(state.doc, index)) {
       refuseShownOnly();
-      return;
+      return false;
     }
-    if (!allowEdit()) return;
+    return allowEdit();
+  }
+
+  function removeAt(index: number | null): void {
+    if (index === null || !mayRemove(index)) return;
+    const asked = state.doc;
     const graph = graphOf(asked);
     const target = graph[index];
     if (!target) return;
@@ -190,8 +193,8 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
       select(index);
       removeAt(index);
     };
-    if (rows > 1) confirmDialog.ask(deleteQuestion((current) => text(current, 'deleteRows', { count: rows }), (current) => text(current, 'deleteRowsAsk', { count: rows }), remove));
-    else remove();
+    if (rows <= 1) remove();
+    else if (mayRemove(index)) confirmDialog.ask(deleteQuestion((current) => text(current, 'deleteRows', { count: rows }), (current) => text(current, 'deleteRowsAsk', { count: rows }), remove));
   }
 
   function removeIfStillAsked(asked: SpdxDocument, index: number, name: string, withReferrers: boolean): void {

@@ -536,6 +536,29 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
     }
   });
 
+  it('asks nothing in View, where the key deletes nothing', () => {
+    const page = open({ source: FANOUT, mode: 'view' });
+    page.tab('relationships');
+    press(page, 'Delete');
+    assert.equal(confirm(page).open, false);
+    assert.equal(page.rows().length, 3);
+  });
+
+  it('asks nothing about an element of the Security profile, which the page does not delete', () => {
+    const graph = [...JSON.parse(EVERY_TAB)['@graph'], { type: 'security_VexAffectedVulnAssessmentRelationship', spdxId: 'urn:s', from: 'urn:v', to: ['urn:fw', 'urn:tool'], relationshipType: 'affects' }];
+    const page = open({ source: JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }) });
+    page.tab('relationships');
+    const rows = page.rows().filter((row) => row.textContent?.includes('affects'));
+    assert.equal(rows.length, 2);
+    for (const act of [(): void => page.fire(rows[0] as Element, 'keydown', 'Delete'), (): void => { page.fire(rows[0] as Element, 'contextmenu'); page.click('[data-role="menu-delete-row"]'); }]) {
+      page.fire(rows[0] as Element, 'click');
+      act();
+      assert.equal(confirm(page).open, false);
+      assert.match(page.root.textContent ?? '', /does not change or delete them/);
+      assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:s'), true);
+    }
+  });
+
   it('asks in Japanese on a Japanese page', () => {
     const page = open({ source: FANOUT, lang: 'ja' });
     page.tab('relationships');
