@@ -83,9 +83,7 @@ function longestPathRanks(elements: GraphElements): Map<string, number> {
       }
     }
   }
-  for (let at = finished.length - 1; at >= 0; at -= 1) {
-    const id = finished[at];
-    if (id === undefined) continue;
+  for (const id of finished.reverse()) {
     const next = (ranks.get(id) ?? 0) + 1;
     const skipped = back.get(id);
     (out.get(id) ?? []).forEach((target, place) => {
