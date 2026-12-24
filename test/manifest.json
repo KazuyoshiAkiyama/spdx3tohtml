@@ -47,7 +47,7 @@
     { "match": "src/convert/**", "categories": ["stream", "cli"] },
     { "match": "src/cli/output.ts", "categories": ["stream", "cli"] },
     { "match": "src/cli/**", "categories": ["cli"] },
-    { "match": "src/assets.ts", "categories": ["cli"] },
+    { "match": "src/{assets,index}.ts", "categories": ["cli"] },
     { "match": "schema/openvex*", "categories": ["vex"] },
     { "match": "schema/**", "categories": ["validate", "model"] },
     { "match": "config/**", "categories": ["config"] },

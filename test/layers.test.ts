@@ -22,6 +22,7 @@ const LAYERS: readonly Layer[] = [
   { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
+  { name: 'the API', folders: ['src/index.ts'], mayImport: [CONVERT, ASSETS, ...CORE], node: ['node:fs', 'node:path', 'node:url', 'node:zlib'] },
   { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ASSETS, ...CORE, 'src/parts/'], node: 'any' },
 ];
 
