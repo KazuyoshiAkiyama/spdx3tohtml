@@ -6,8 +6,9 @@ import { depthOf } from '../src/model/depth.ts';
 import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
 import { graphElements, type CanvasKind } from '../src/model/presentation.ts';
-import { documentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
+import { documentElements, letGoDocumentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
 import { scopeElements } from '../src/model/scope.ts';
+import { beforeCellsBuild } from '../src/model/table-cells.ts';
 import { tableFacts, tabRows } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 
@@ -16,6 +17,8 @@ const CANVASES: readonly CanvasKind[] = ['human', 'graph'];
 setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;
 const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
+
+beforeCellsBuild(letGoDocumentElements);
 
 function fromScratch(doc: SpdxDocument, scope: number, canvas: CanvasKind) {
   const fresh = parseDocument(JSON.stringify(doc.root));

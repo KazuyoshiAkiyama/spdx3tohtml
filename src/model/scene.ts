@@ -4,7 +4,6 @@ import type { SpdxDocument } from './document.ts';
 import { graphElements, type CanvasKind, type GraphElements } from './presentation.ts';
 import type { Filter } from './query.ts';
 import { scopeElements } from './scope.ts';
-import { whenCellsAreBuilt } from './table-cells.ts';
 
 export interface DrawnView {
   doc: SpdxDocument;
@@ -32,11 +31,9 @@ export function documentElements(doc: SpdxDocument, canvas: CanvasKind): GraphEl
   return elements;
 }
 
-function letGoDocumentElements(): void {
+export function letGoDocumentElements(): void {
   shownDocument = null;
 }
-
-whenCellsAreBuilt(letGoDocumentElements);
 
 export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
   if (scopedCache?.root === doc.root && scopedCache.scope === scope && scopedCache.canvas === canvas) return scopedCache.elements;

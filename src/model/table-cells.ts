@@ -20,7 +20,7 @@ let kept: WeakRef<TableCells>[] = [];
 let keptRows = 0;
 let beforeCells = (): void => {};
 
-export function whenCellsAreBuilt(run: () => void): void {
+export function beforeCellsBuild(run: () => void): void {
   beforeCells = run;
 }
 
