@@ -32,20 +32,8 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   const graph = graphOf(doc);
   const current = graph[index];
   if (!current) return doc;
-  const next = bareObject();
-  let replaced = false;
-  for (const existing of Object.keys(current)) {
-    if (existing === key) {
-      next[existing] = cloneJson(value);
-      replaced = true;
-    } else {
-      const kept = current[existing];
-      if (kept !== undefined) next[existing] = kept;
-    }
-  }
-  if (!replaced) next[key] = cloneJson(value);
   const copied = graph.slice();
-  copied[index] = next;
+  copied[index] = withKey(current, key, cloneJson(value));
   const before = referenceIds(key, current[key]);
   const arisen = referenceIds(key, value).filter((id) => !before.includes(id));
   return mapExternal(withGraph(doc, copied), arisen);
