@@ -67,7 +67,7 @@ function nearest(name: string, candidates: readonly string[]): string[] {
 }
 
 function carriedBy(tab: GridTab, name: string): GridTab[] {
-  return GRID_TABS.filter((other) => other !== tab && [...tabProperties(other).keys()].some((key) => key === name || bareName(key) === bareName(name)));
+  return GRID_TABS.filter((other) => other !== tab && [...tabProperties(other).keys()].some((key) => bareName(key) === bareName(name)));
 }
 
 export interface ResolvedColumn {
