@@ -114,7 +114,11 @@ export function mount(options: MountOptions): Mounted {
     screen: startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view),
   };
   let shell: ShellHandle | null = null;
-  const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null, countsText: '', popupKey: null, graphLoad: 'idle', graphReady: [] };
+  const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null };
+  let countsText = '';
+  let popupKey: PaneKey | null = null;
+  let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
+  let graphReady: (() => void)[] = [];
   const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, jump: null };
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
@@ -223,21 +227,21 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function onGraph(task: () => void): void {
-    if (session.graphLoad === 'preparing') session.graphReady.push(task);
+    if (graphLoad === 'preparing') graphReady.push(task);
     else task();
   }
 
   function prepareGraph(api: GraphHosts, wait: Schedule): void {
-    session.graphLoad = 'preparing';
+    graphLoad = 'preparing';
     renderPreparing(api.emptyHost, state.lang);
     api.graphHost.setAttribute('aria-busy', 'true');
     wait.afterPaint(() => {
-      session.graphLoad = 'prepared';
+      graphLoad = 'prepared';
       api.graphHost.removeAttribute('aria-busy');
       render();
-      session.graphLoad = 'idle';
-      const tasks = session.graphReady;
-      session.graphReady = [];
+      graphLoad = 'idle';
+      const tasks = graphReady;
+      graphReady = [];
       for (const task of tasks) task();
     });
   }
@@ -305,7 +309,7 @@ export function mount(options: MountOptions): Mounted {
     const current = state.lang;
     const bulkText = reportText(state.report, current);
     shell?.patch({
-      counts: session.countsText,
+      counts: countsText,
       backHidden: state.trail.length === 0,
       sideLabel: sideLabel(),
       undoDisabled: history.undoStack.length === 0,
@@ -415,7 +419,7 @@ export function mount(options: MountOptions): Mounted {
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
-    if (!samePane(session.popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, relatives, current, {
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, relatives, current, {
       close() {
         closeCard();
         render();
@@ -440,8 +444,8 @@ export function mount(options: MountOptions): Mounted {
         },
       }),
     });
-    session.popupKey = paneKey;
-    session.countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
+    popupKey = paneKey;
+    countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
     return actions;
   }
 
@@ -493,9 +497,9 @@ export function mount(options: MountOptions): Mounted {
     if (session.jumpReturn && session.jumpReturn.to !== state.scope) session.jumpReturn = null;
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.jumpReturn ? user(returnFromJump) : null);
     const drawn = state.screen.page.kind === 'graph' ? shell.graph : null;
-    if (drawn && schedule && !session.graph && session.graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
+    if (drawn && schedule && !session.graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const relatives = relativesFor(state.doc, state.selected);
-    const actions = drawn && session.graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
+    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;

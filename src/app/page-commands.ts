@@ -13,7 +13,6 @@ import { activeColumns, NO_FILTERS, scopeIndex, tableFacts, tabRows, withFilter,
 import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
-import type { PaneKey } from './node-actions.ts';
 import type { GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import { cardWanted, type Card, type PageName, type Screen, type ScreenEvent } from './screen.ts';
 import type { LayoutName } from './shell.ts';
@@ -64,10 +63,6 @@ export interface Session {
   pendingView: GraphView | null;
   jumpReturn: JumpReturn | null;
   tablePage: TablePage | null;
-  countsText: string;
-  popupKey: PaneKey | null;
-  graphLoad: 'idle' | 'preparing' | 'prepared';
-  graphReady: (() => void)[];
 }
 
 export interface UndoHistory {
