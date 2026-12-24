@@ -1,18 +1,9 @@
-import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, type ColumnAlign, type ColumnLevel } from '../model/tables.ts';
+import { COLUMN_LEVELS, DEFAULT_COLUMN_WIDTH, type Column } from '../model/tables.ts';
 import { GRID_TABS, type GridTab } from '../model/tabs.ts';
 
 const COLUMN_ALIGNS = ['left', 'center', 'right'] as const;
 
-export interface ColumnSettings {
-  level?: ColumnLevel;
-  width?: number;
-  minWidth?: number;
-  maxWidth?: number;
-  align?: ColumnAlign;
-  help?: string;
-  monospace?: boolean;
-  wrap?: boolean;
-}
+export type ColumnSettings = Omit<Column, 'id' | 'kind'>;
 
 export interface TableSettings {
   pinned?: boolean;
