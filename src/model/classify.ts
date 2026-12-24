@@ -207,7 +207,7 @@ function isAncestor(ancestor: string, descendant: string): boolean {
   return chain(descendant).includes(ancestor);
 }
 
-function chain(name: string): string[] {
+function ancestry(name: string): string[] {
   const ordered: string[] = [];
   const seen = new Set<string>();
   const queue = [name];
@@ -219,4 +219,10 @@ function chain(name: string): string[] {
     for (const parent of classes.get(current) ?? []) queue.push(parent);
   }
   return ordered;
+}
+
+const chains = new Map<string, readonly string[]>([...classes.keys()].map((name) => [name, ancestry(name)]));
+
+function chain(name: string): readonly string[] {
+  return chains.get(name) ?? [name];
 }
