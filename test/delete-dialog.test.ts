@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { ClipboardApi } from '../src/app/clipboard.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
@@ -30,7 +31,7 @@ function sample(more: Obj[] = []): SpdxDocument {
   ]);
 }
 
-function open(source: SpdxDocument) {
+function open(source: SpdxDocument, clipboard?: ClipboardApi) {
   const document = globalThis.document;
   const root = freshRoot();
   const view = document.defaultView;
@@ -44,6 +45,7 @@ function open(source: SpdxDocument) {
     page: 'graph',
     mode: 'edit',
     searchDelay: 0,
+    ...(clipboard ? { clipboard } : {}),
     attachGraph: (_container, _elements, _layout, select, _box, _wheel, connect) => {
       onSelect = select;
       hooks = connect;
@@ -167,6 +169,26 @@ describe('the dialog of a delete that other objects name', () => {
     declined.remove('urn:a');
     declined.click('[data-role="confirm-cancel"]');
     assert.equal(declined.written(), indented(source));
+  });
+
+  it('deletes nothing when the document changed while it asked', async () => {
+    const source = sample();
+    let copied = '';
+    let grant: (text: string) => void = () => {};
+    const page = open(source, { writeText: async (text) => void (copied = text), readText: () => new Promise((resolve) => void (grant = resolve)) });
+    page.select('urn:b');
+    page.click('[data-role="graph-copy"]');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    page.click('[data-role="graph-paste"]');
+    page.remove('urn:a');
+    assert.notEqual(page.asked(), null);
+    grant(copied);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const pasted = page.written();
+    assert.notEqual(pasted, indented(source));
+    page.click('[data-role="confirm-yes"]');
+    assert.equal(page.asked(), null);
+    assert.equal(page.written(), pasted);
   });
 
   it('asks about a CreationInfo as about any other object', () => {
