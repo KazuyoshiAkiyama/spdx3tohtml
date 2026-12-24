@@ -1,5 +1,5 @@
 import { refIds } from './document.ts';
-import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
 import type { Basis } from './diff-match.ts';
 import type { ChangeKind, PatchLine } from './diff.ts';
@@ -78,7 +78,7 @@ function summarized(item: JsonObject, extent: Extent): string {
 function shown(item: Json, extent: Extent): string {
   const scalar = scalarText(item);
   if (scalar !== undefined) return scalar;
-  if (isJsonObject(item)) return summarized(item, extent);
+  if (isNode(item)) return summarized(item, extent);
   if (Array.isArray(item)) return `[${item.map((entry) => shown(entry, extent)).join(', ')}]`;
   return '';
 }

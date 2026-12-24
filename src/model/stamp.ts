@@ -2,7 +2,7 @@ import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, rootJson, withGraph, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { followIds, withKey } from './integrity.ts';
-import { bareObject, isJsonObject, type JsonObject } from './json.ts';
+import { bareObject, isNode, type JsonObject } from './json.ts';
 import { saveStem } from './save-name.ts';
 
 export const TOOL_NAME = 'spdx3tohtml';
@@ -50,7 +50,7 @@ function addedId(wanted: string, taken: Set<string>): string {
 
 function specVersionOf(graph: readonly JsonObject[], holder: JsonObject | undefined): string {
   const named = holder?.['creationInfo'];
-  const info = isJsonObject(named) ? named : graph.find((obj) => typeof named === 'string' && obj['@id'] === named);
+  const info = isNode(named) ? named : graph.find((obj) => typeof named === 'string' && obj['@id'] === named);
   const version = info?.['specVersion'];
   return typeof version === 'string' && version !== '' ? version : FALLBACK_SPEC_VERSION;
 }

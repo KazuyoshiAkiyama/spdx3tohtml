@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { isKindOf, primaryType } from '../model/classify.ts';
 import { elementId, endpoints, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
 import { documentIndex, firstById, inlineOrReferencedNodes, referenceOf, type DocumentIndex } from '../model/index.ts';
-import { bareObject, isJsonObject, type Json, type JsonObject } from '../model/json.ts';
+import { bareObject, isNode, type Json, type JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/tabs.ts';
 
 function verificationCode(fileSha1: readonly string[]): string {
@@ -70,7 +70,7 @@ export function recomputeVerificationCodes(doc: SpdxDocument): Recomputed {
         if (inlineOrReferencedNodes(index, method)[0]?.['type'] === 'PackageVerificationCode') skipped.push(`${label}: the code is a reference to ${reference}, and only a code written in the package is computed`);
         return method;
       }
-      if (!isJsonObject(method) || method['type'] !== 'PackageVerificationCode') return method;
+      if (!isNode(method) || method['type'] !== 'PackageVerificationCode') return method;
       if (method['algorithm'] !== 'sha1') {
         skipped.push(`${label}: the code uses ${String(method['algorithm'])}, and only a sha1 code is computed`);
         return method;

@@ -1,6 +1,6 @@
 import type { Hold, PartStore } from '../parts/index.ts';
 import type { Facts } from './facts.ts';
-import { bareObject, isJsonObject, parseJsonText, type Json, type JsonObject, type ParseOptions } from './json.ts';
+import { bareObject, isNode, parseJsonText, type Json, type JsonObject, type ParseOptions } from './json.ts';
 
 export class DocumentError extends Error {
   constructor(message: string) {
@@ -16,14 +16,14 @@ export interface SpdxDocument {
 const graphs = new WeakMap<JsonObject, JsonObject[]>();
 
 export function parseDocument(text: string, options: ParseOptions = {}): SpdxDocument {
-  let value: unknown;
+  let value: Json;
   try {
     const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
     value = parseJsonText(source, options);
   } catch {
     throw new DocumentError('The input is not JSON');
   }
-  if (!isJsonObject(value)) {
+  if (!isNode(value)) {
     throw new DocumentError('The root must be an object');
   }
   const root = rehydrateObject(value);
@@ -31,7 +31,7 @@ export function parseDocument(text: string, options: ParseOptions = {}): SpdxDoc
   if (!Array.isArray(graph)) {
     throw new DocumentError('@graph must be an array');
   }
-  const objects = graph.filter(isJsonObject);
+  const objects = graph.filter(isNode);
   if (objects.length !== graph.length) {
     throw new DocumentError('Each element of @graph must be an object');
   }
@@ -81,7 +81,7 @@ export function graphOf(doc: SpdxDocument): JsonObject[] {
   const known = graphs.get(doc.root);
   if (known) return known;
   const graph = doc.root['@graph'];
-  const objects = Array.isArray(graph) ? graph.filter(isJsonObject) : [];
+  const objects = Array.isArray(graph) ? graph.filter(isNode) : [];
   graphs.set(doc.root, objects);
   return objects;
 }
@@ -112,7 +112,7 @@ export function refIds(value: Json | undefined): string[] {
   const ids: string[] = [];
   for (const item of Array.isArray(value) ? value : [value]) {
     if (typeof item === 'string') ids.push(item);
-    else if (isJsonObject(item)) {
+    else if (isNode(item)) {
       const id = elementId(item);
       if (id !== undefined) ids.push(id);
     }
@@ -135,7 +135,7 @@ export function rehydrateObject(value: JsonObject): JsonObject {
 
 function rehydrate(value: Json): Json {
   if (Array.isArray(value)) return value.map((item) => rehydrate(item));
-  if (isJsonObject(value)) return rehydrateObject(value);
+  if (isNode(value)) return rehydrateObject(value);
   return value;
 }
 

@@ -3,7 +3,7 @@ import { requiredSkeleton } from './catalog.ts';
 import { CREATABLE_SECURITY_CLASS, isKindOf, isShownOnly, isShownOnlyClass, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
 import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
-import { bareObject, cloneJson, isJsonObject, type Json, type JsonObject } from './json.ts';
+import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
 import type { Renames } from './stamp.ts';
 import { nodeLabel } from './tabs.ts';
 
@@ -67,7 +67,7 @@ export function renameElement(doc: SpdxDocument, index: number, key: 'spdxId' | 
 // An element can also stand inline in a property of another one.
 function shownOnlyText(value: Json): string {
   if (Array.isArray(value)) return value.map(shownOnlyText).join('');
-  if (!isJsonObject(value)) return '';
+  if (!isNode(value)) return '';
   return isShownOnly(value) ? JSON.stringify(value) : shownOnlyText(Object.values(value));
 }
 
@@ -387,7 +387,7 @@ export function creationInfoValue(doc: SpdxDocument): Json | undefined {
   let inline: JsonObject | undefined;
   for (const obj of graph) {
     const value = obj['creationInfo'];
-    if (isJsonObject(value)) {
+    if (isNode(value)) {
       inline = value;
       break;
     }

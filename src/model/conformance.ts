@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, type SpdxDocument } from './document.ts';
-import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { MODEL_CARDINALITY_UPDATES } from './model-cardinality.generated.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from './schema-facts.generated.ts';
 
@@ -134,7 +134,7 @@ function inlineElements(top: JsonObject): { holder: string; element: JsonObject 
       for (const item of value) walk(item, holder);
       return;
     }
-    if (!isJsonObject(value)) return;
+    if (!isNode(value)) return;
     if (typeof value['spdxId'] === 'string') found.push({ holder, element: value });
     for (const child of Object.values(value)) walk(child, holder);
   };

@@ -1,6 +1,6 @@
 import { isRelationship, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
-import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 
 export interface Filter {
   query: string;
@@ -109,7 +109,7 @@ function containsText(value: Json, needle: string): boolean {
     return String(value).toLowerCase().includes(needle);
   }
   if (Array.isArray(value)) return value.some((item) => containsText(item, needle));
-  if (isJsonObject(value)) {
+  if (isNode(value)) {
     return Object.keys(value).some((key) => {
       const child = value[key];
       return child !== undefined && containsText(child, needle);

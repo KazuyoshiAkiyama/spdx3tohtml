@@ -4,7 +4,7 @@ import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
-import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
@@ -916,7 +916,7 @@ export function panelOf(source: PanelSource): readonly PanelSection[] {
       ],
     });
     const named = obj['creationInfo'];
-    const info = isJsonObject(named) ? named : refIds(named).map((id) => firstNode(source.lookup, id)).find((found) => found !== undefined);
+    const info = isNode(named) ? named : refIds(named).map((id) => firstNode(source.lookup, id)).find((found) => found !== undefined);
     if (info) {
       sections.push({
         id: 'creation',
@@ -958,5 +958,5 @@ function rootText(value: Json | undefined): string {
 }
 
 function listOf(value: Json | undefined): JsonObject[] {
-  return Array.isArray(value) ? value.filter(isJsonObject) : [];
+  return Array.isArray(value) ? value.filter(isNode) : [];
 }

@@ -3,7 +3,7 @@ import { nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } fro
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, propertyRefs, referenceOf, valueNode, type DocumentIndex } from './index.ts';
 import { nodeLabel } from './tabs.ts';
-import { isJsonObject, type Json, type JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { HUMAN_LINK_KEYS, objectMatches, visibleGraph, type Filter } from './query.ts';
 
 export const FAMILY_COLOR: Record<TypeFamily, string> = {
@@ -768,7 +768,7 @@ function dictionaryLines(obj: JsonObject, key: string): PopupLine[] {
   if (!Array.isArray(value)) return [];
   const lines: PopupLine[] = [];
   for (const item of value) {
-    if (!isJsonObject(item)) {
+    if (!isNode(item)) {
       lines.push(line(key, formatPopupValue(item)));
       continue;
     }
@@ -827,7 +827,7 @@ function checksumLines(graph: DocumentIndex, obj: JsonObject, key: string): Popu
   if (value === undefined) return [];
   const lines: PopupLine[] = [];
   for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
-    if (!isJsonObject(item)) {
+    if (!isNode(item)) {
       const text = formatPopupValue(item);
       lines.push(line(key, text));
       continue;
@@ -857,7 +857,7 @@ function identifierLines(graph: DocumentIndex, obj: JsonObject, key: string): Po
   if (value === undefined) return [];
   const lines: PopupLine[] = [];
   for (const item of (Array.isArray(value) ? value : [value]).map((written) => dereferenced(graph, written))) {
-    if (!isJsonObject(item)) {
+    if (!isNode(item)) {
       const text = formatPopupValue(item);
       lines.push(line(key, text));
       continue;
@@ -877,7 +877,7 @@ function identifierLines(graph: DocumentIndex, obj: JsonObject, key: string): Po
 function creationLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   const value = obj['creationInfo'];
   let info: JsonObject | undefined;
-  if (isJsonObject(value)) info = value;
+  if (isNode(value)) info = value;
   else if (typeof value === 'string' && value !== '') {
     info = firstById(graph, value);
     if (!info) return [line('creationInfo', value)];

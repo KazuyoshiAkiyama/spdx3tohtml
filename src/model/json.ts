@@ -11,6 +11,7 @@ export function isNode(value: Json | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// Walks the whole value, so it is for a value of unknown origin; a value typed Json holds nothing else, and isNode suffices.
 export function isJsonObject(value: unknown): value is JsonObject {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   for (const key of Object.keys(value)) {
@@ -90,7 +91,7 @@ export function parseExactJson(text: string): ExactJson {
 
 export function cloneJson(value: Json): Json {
   if (Array.isArray(value)) return value.map((item) => cloneJson(item));
-  if (isJsonObject(value)) return cloneObject(value);
+  if (isNode(value)) return cloneObject(value);
   return value;
 }
 

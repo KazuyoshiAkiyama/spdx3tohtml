@@ -2,7 +2,7 @@ import { TODO_IRI } from './catalog.ts';
 import { classAssignment, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { elementId, graphOf, withGraph, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
-import { bareObject, isJsonObject, type Json, type JsonObject } from './json.ts';
+import { bareObject, isNode, type Json, type JsonObject } from './json.ts';
 import { CLASS_PROPERTIES, REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 export const MEMBER_KEYS: ReadonlySet<string> = new Set(['element', 'rootElement']);
@@ -93,7 +93,7 @@ export function followIds(doc: SpdxDocument, names: ReadonlyMap<string, string>)
       const items = value.map((item) => follow(item, reference));
       return items.some((item, at) => item !== value[at]) ? items : value;
     }
-    if (!isJsonObject(value)) return value;
+    if (!isNode(value)) return value;
     let copy: JsonObject | undefined;
     for (const key of Object.keys(value)) {
       const child = value[key];
@@ -125,7 +125,7 @@ export function needsNoMap(id: string): boolean {
 
 function definedInside(value: Json, id: string): boolean {
   if (Array.isArray(value)) return value.some((item) => definedInside(item, id));
-  if (!isJsonObject(value)) return false;
+  if (!isNode(value)) return false;
   if (value['spdxId'] === id) return true;
   return Object.keys(value).some((key) => {
     const child = value[key];
@@ -142,7 +142,7 @@ export function mapExternal(doc: SpdxDocument, ids: readonly string[]): SpdxDocu
   if (!holder) return doc;
   const imports = holder['import'];
   if (imports !== undefined && !Array.isArray(imports)) return doc;
-  const mapped = new Set((imports ?? []).map((entry) => (isJsonObject(entry) ? entry['externalSpdxId'] : undefined)));
+  const mapped = new Set((imports ?? []).map((entry) => (isNode(entry) ? entry['externalSpdxId'] : undefined)));
   const defined = documentIndex(doc).byId;
   const added = candidates.filter((id) => !mapped.has(id) && !defined.has(id) && !definedInside(graph, id));
   if (added.length === 0) return doc;

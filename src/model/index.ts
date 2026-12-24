@@ -1,6 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
-import { isJsonObject, isNode, type Json, type JsonObject } from './json.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 export interface PropertyRef {
@@ -150,7 +150,7 @@ function collectValueRefs(value: Json, key: string, found: PropertyRef[]): void 
     for (const item of value) collectValueRefs(item, key, found);
     return;
   }
-  if (!isJsonObject(value)) return;
+  if (!isNode(value)) return;
   const id = elementId(value);
   if (id !== undefined) found.push({ key, id });
   collectObjectRefs(value, found);
@@ -162,7 +162,7 @@ function countInline(value: Json, top: boolean): number {
     for (const item of value) total += countInline(item, false);
     return total;
   }
-  if (!isJsonObject(value)) return 0;
+  if (!isNode(value)) return 0;
   let total = !top && isInlineNode(value) ? 1 : 0;
   for (const key of Object.keys(value)) {
     const child = value[key];

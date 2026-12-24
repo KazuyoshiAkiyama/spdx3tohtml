@@ -4,7 +4,7 @@ import { countOf, requiredCount } from './conformance.ts';
 import { created, creationInfoValue, mintSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
 import { ELEMENT_REFERENCE_KEYS, NODE_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
-import { bareObject, cloneJson, isJsonObject, parseJsonText, type Json, type JsonObject } from './json.ts';
+import { bareObject, cloneJson, isNode, parseJsonText, type Json, type JsonObject } from './json.ts';
 
 export const CLIPBOARD_KEY = 'spdx3tohtmlClipboard';
 
@@ -24,7 +24,7 @@ function blankIds(value: Json, found: Set<string>): void {
     if (value.startsWith('_:')) found.add(value);
   } else if (Array.isArray(value)) {
     for (const item of value) blankIds(item, found);
-  } else if (isJsonObject(value)) {
+  } else if (isNode(value)) {
     for (const key of Object.keys(value)) {
       const child = value[key];
       if (child !== undefined) blankIds(child, found);
@@ -100,10 +100,10 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   } catch {
     return { refused: 'format' };
   }
-  if (!isJsonObject(root)) return { refused: 'format' };
+  if (!isNode(root)) return { refused: 'format' };
   const meta = root[CLIPBOARD_KEY];
   const items = root['@graph'];
-  if (!isJsonObject(meta) || meta['version'] !== 1 || !Array.isArray(items) || !items.every(isJsonObject)) return { refused: 'format' };
+  if (!isNode(meta) || meta['version'] !== 1 || !Array.isArray(items) || !items.every(isNode)) return { refused: 'format' };
   const blanks: JsonObject[] = [];
   const elements: JsonObject[] = [];
   let skipped = 0;
@@ -118,7 +118,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   const minted = new Map<string, string>();
   const collect = (value: Json): void => {
     if (Array.isArray(value)) value.forEach(collect);
-    else if (isJsonObject(value)) {
+    else if (isNode(value)) {
       const id = value['spdxId'];
       if (typeof id === 'string' && id !== '' && !minted.has(id)) minted.set(id, newId());
       for (const key of Object.keys(value)) collect(value[key] ?? null);
@@ -151,7 +151,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
       });
       return kept.length === 0 && value.length > 0 ? undefined : kept;
     }
-    if (!isJsonObject(value)) return value;
+    if (!isNode(value)) return value;
     const copy = bareObject();
     for (const field of Object.keys(value)) {
       const next = rewrite(value[field] ?? null, field);
@@ -176,7 +176,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
       const id = String(obj['spdxId']);
       if (leftOut.has(id)) continue;
       const next = rewrite(obj, '');
-      if (!isJsonObject(next)) continue;
+      if (!isNode(next)) continue;
       if (losesRequired(obj, next)) {
         leftOut.add(id);
         grew = true;
