@@ -11,6 +11,8 @@ export const GRAPH_SCRIPT = { file: 'graph.js', global: 'Spdx3ToHtmlGraph', id: 
 
 export type Lang = 'en' | 'ja';
 
+export type Views = 'both' | 'table' | 'graph';
+
 export interface PageInput {
   title: string;
   css: string;
@@ -20,7 +22,7 @@ export interface PageInput {
   lang?: Lang;
   icon?: string;
   edit?: boolean;
-  view?: 'both' | 'table' | 'graph';
+  view?: Views;
   columns?: string;
   vex?: string;
   licenseTexts?: string;

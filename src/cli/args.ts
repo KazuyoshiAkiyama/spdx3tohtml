@@ -1,6 +1,6 @@
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { basename, isAbsolute, join } from 'node:path';
-import type { Lang, PageInput } from '../html/page.ts';
+import type { Lang, Views } from '../html/page.ts';
 import { isThemeName, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 
 const DEFAULT_TITLE = 'spdx3tohtml';
@@ -25,7 +25,7 @@ export type ParsedCli =
     theme: ThemeName;
     edit: boolean;
     licenseTexts: boolean;
-    view: NonNullable<PageInput['view']>;
+    view: Views;
     config: string | null;
     vex: string[];
     diff: string | null;

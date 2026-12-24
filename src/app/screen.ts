@@ -1,3 +1,4 @@
+import type { Views } from '../html/page.ts';
 import type { TabId } from '../model/tabs.ts';
 
 export type InteractionMode = 'view' | 'edit';
@@ -16,8 +17,6 @@ interface ScreenBase {
   readonly header: 'open' | 'folded';
   readonly menu: 'open' | 'closed';
 }
-
-export type Views = 'both' | PageName;
 
 export type Screen = ScreenBase & (
   | { readonly views: 'both'; readonly page: TablePage | GraphPage }

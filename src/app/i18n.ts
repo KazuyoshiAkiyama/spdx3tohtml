@@ -1,5 +1,4 @@
-import type { Lang } from '../html/page.ts';
-import type { Views } from './screen.ts';
+import type { Lang, Views } from '../html/page.ts';
 
 const en = {
   product: 'spdx3tohtml',
