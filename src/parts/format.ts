@@ -81,7 +81,6 @@ export const notEncoded = (): never => {
   throw new PartsError(`A part is not valid ${ENCODING}`);
 };
 
-// A reader may binary-search the keys of a part, so they must rise.
 export function checkedPart(text: string, count: number): CheckedPart {
   const [gaps, ...elements] = parsedBody(text);
   if (!Array.isArray(gaps) || gaps.length !== elements.length || elements.length !== count) throw new PartsError(DAMAGED);
