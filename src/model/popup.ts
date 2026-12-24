@@ -3,6 +3,7 @@ import { primaryType, typeFamily, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstById, referenceOf, valueNode, type DocumentIndex } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
+import { relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
 import { HUMAN_LINK_KEYS } from './query.ts';
 import { nodeLabel } from './tabs.ts';
@@ -228,7 +229,7 @@ function licenseLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   const id = elementId(obj);
   if (!id) return [];
   const lines: PopupLine[] = [];
-  const touching = graph.relationshipsById.get(id) ?? [];
+  const touching = relationshipsOf(graph, id);
   for (const type of ['hasConcludedLicense', 'hasDeclaredLicense']) {
     for (const position of touching) {
       const item = graph.graph[position];
@@ -333,7 +334,7 @@ function relationLines(graph: DocumentIndex, obj: JsonObject): PopupRelation[] {
 }
 
 function relationsOf(graph: DocumentIndex, id: string): { type: string; from: string[]; to: string[] }[] {
-  return (graph.relationshipsById.get(id) ?? []).flatMap((position) => {
+  return relationshipsOf(graph, id).flatMap((position) => {
     const item = graph.graph[position];
     const type = item?.['relationshipType'];
     return item && typeof type === 'string' && type !== '' ? [{ type, ...endpoints(item) }] : [];
