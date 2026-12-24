@@ -15,7 +15,6 @@ import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import type { Clip } from '../model/tsv.ts';
 import { activeColumns, ADD_ROW, columnFacets, documentPanel, layoutPropertyKeys, filterRows, scopeIndex, searchRows, shownRows, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PanelSection, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
@@ -40,8 +39,7 @@ import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } fro
 import { browserHost, createSaving, type SaveHost } from './save-as.ts';
 import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
-import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
-import { buildClipStatus, buildPasteDialog, copyClip, copyText, type ClipboardApi } from './clipboard.ts';
+import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { columnCheck, createTablePage, type TablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
@@ -271,7 +269,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function openDialogs(): HTMLDialogElement[] {
-    return [elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
+    return [elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, clips.dialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
   }
 
   function setCard(card: Card): void {
@@ -925,7 +923,7 @@ export function mount(options: MountOptions): Mounted {
     bulkDialog?.apply();
     cascadeDialog?.apply();
     rootDialog?.apply();
-    pasteDialog?.apply();
+    clips.dialog?.apply();
   }
 
   function countsLine(elements: GraphElements, replaced: boolean): string {
@@ -1219,57 +1217,6 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
-  function copiedSelection(): Copied {
-    return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
-  }
-
-  function copiedText(copied: Copied): string {
-    return text(state.lang, 'clipCopied', { elements: copied.elements, relationships: copied.relationships })
-      + (copied.skipped > 0 ? text(state.lang, 'clipLeftOut', { count: copied.skipped }) : '');
-  }
-
-  function reportCopy(ok: boolean, done: string): boolean {
-    clip.notify(ok ? done : text(state.lang, 'copyFailed'));
-    return ok;
-  }
-
-  function copy(value: string, done: string): Promise<boolean> {
-    return copyText(doc, value, board()).then((ok) => reportCopy(ok, done));
-  }
-
-  async function copySelection(): Promise<void> {
-    const copied = copiedSelection();
-    if (copied.text === '') clip.notify(text(state.lang, 'clipNothing'));
-    else await copy(copied.text, copiedText(copied));
-  }
-
-  async function pasteSelection(): Promise<void> {
-    if (!allowEdit()) {
-      render();
-      return;
-    }
-    const pasted = await pasteDialog?.read();
-    if (pasted) applyPaste(pasted);
-  }
-
-  function applyPaste(pasted: string): void {
-    if (!allowEdit()) {
-      render();
-      return;
-    }
-    const result = pasteFragment(state.doc, pasted);
-    if ('refused' in result) {
-      clip.notify(result.refused === 'number' ? text(state.lang, 'clipRefusedNumber', { number: result.number }) : text(state.lang, result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
-      return;
-    }
-    edited(result.document);
-    adopt(result.added, result.added.length === 0 ? 'none' : 'element');
-    render();
-    clip.notify(text(state.lang, 'clipPasted', { elements: result.elements, relationships: result.relationships })
-      + (result.dropped > 0 ? text(state.lang, 'clipDropped', { count: result.dropped }) : '')
-      + (result.skipped > 0 ? text(state.lang, 'clipSkipped', { count: result.skipped }) : ''));
-  }
-
   function identifierTaken(index: number, id: string): boolean {
     return (documentIndex(state.doc).byId.get(id) ?? []).some((position) => position !== index);
   }
@@ -1417,7 +1364,7 @@ export function mount(options: MountOptions): Mounted {
       attempt() {
         allowEdit();
       },
-      copy,
+      copy: clips.copy,
       ...(shell.graph ? {
         graph: {
           drill: user(() => {
@@ -1510,10 +1457,10 @@ export function mount(options: MountOptions): Mounted {
         setValue(source.index, source.key, value);
         return state.doc !== before;
       },
-      copy,
-      copyClip: (block: Clip, done: string) => copyClip(doc, block, board()).then((ok) => reportCopy(ok, done)),
+      copy: clips.copy,
+      copyClip: clips.copyClip,
       notify: clip.notify,
-      paste: async () => (await pasteDialog?.read()) ?? null,
+      paste: clips.read,
       inspect: user((source: CellSource) => {
         send({ type: 'panelFolded', folded: false });
         select(source.index);
@@ -1528,7 +1475,7 @@ export function mount(options: MountOptions): Mounted {
         removeAt(index);
       }),
     });
-    api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, pasteDialog].flatMap((built) => (built ? [built.dialog] : [])));
+    api.dialogHost.append(clip.element, ...[elementDialog, relationshipDialog, bulkDialog, saving.dialog, licenseDialog, cascadeDialog, rootDialog, clips.dialog].flatMap((built) => (built ? [built.dialog] : [])));
     const busy = (): boolean => openDialogs().length > 0;
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
@@ -1580,18 +1527,18 @@ export function mount(options: MountOptions): Mounted {
       const selection = doc.getSelection();
       if (screen.page.kind !== 'graph' || busy() || isTextTarget(event.target) || !event.clipboardData || state.picked.length === 0) return;
       if (selection && !selection.isCollapsed) return;
-      const copied = copiedSelection();
+      const copied = clips.copied();
       if (copied.text === '') return;
       event.preventDefault();
       event.clipboardData.setData('text/plain', copied.text);
-      clip.notify(copiedText(copied));
+      clip.notify(clips.copiedText(copied));
     };
     const onPasteEvent = (event: ClipboardEvent): void => {
       if (screen.page.kind !== 'graph' || screen.mode.kind === 'viewOnly' || busy() || isTextTarget(event.target)) return;
       const pasted = event.clipboardData?.getData('text/plain');
       if (!pasted) return;
       event.preventDefault();
-      applyPaste(pasted);
+      clips.applyPaste(pasted);
     };
     doc.addEventListener('keydown', onKeyDown);
     doc.addEventListener('copy', onCopyEvent);
@@ -1704,10 +1651,10 @@ export function mount(options: MountOptions): Mounted {
       bulkDialog?.dialog.showModal();
     },
     copy() {
-      void copySelection();
+      void clips.copySelection();
     },
     paste() {
-      void pasteSelection();
+      void clips.pasteSelection();
     },
     back() {
       leaveTo(state.trail.length - 1);
@@ -1749,6 +1696,7 @@ export function mount(options: MountOptions): Mounted {
   };
 
   const viewOnly = screen.mode.kind === 'viewOnly';
+  const port = { owner: doc, state, lang, viewOnly, clip, board, allowEdit, edited, adopt, render };
   const elementDialog = viewOnly ? null : buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
   const relationshipDialog = viewOnly ? null : buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
     addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
@@ -1763,7 +1711,7 @@ export function mount(options: MountOptions): Mounted {
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const cascadeDialog = viewOnly ? null : buildCascadeDialog(doc, lang);
   const rootDialog = viewOnly ? null : buildRootDialog(doc, lang);
-  const pasteDialog = viewOnly ? null : buildPasteDialog(doc, lang, board);
+  const clips = clipCommands(port);
 
   options.root.replaceChildren();
   const app = createApp(App, {

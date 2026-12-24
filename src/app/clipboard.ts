@@ -1,6 +1,9 @@
+import type { SpdxDocument } from '../model/document.ts';
+import { copyFragment, pasteFragment, type Copied } from '../model/fragment.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
 import type { Clip } from '../model/tsv.ts';
+import type { Card } from './screen.ts';
 
 export type ClipboardApi = Pick<Clipboard, 'writeText' | 'readText'> & Partial<Pick<Clipboard, 'write'>>;
 
@@ -146,5 +149,97 @@ export function buildClipStatus(owner: Document): ClipStatus {
         element.textContent = '';
       }, STATUS_DELAY);
     },
+  };
+}
+
+interface ClipPort {
+  owner: Document;
+  state: { readonly doc: SpdxDocument; readonly lang: Lang; readonly selected: number | null; readonly picked: readonly number[] };
+  lang: () => Lang;
+  viewOnly: boolean;
+  clip: ClipStatus;
+  board(): ClipboardApi | undefined;
+  allowEdit(): boolean;
+  edited(next: SpdxDocument): void;
+  adopt(picked: number[], card: Card): void;
+  render(): void;
+}
+
+interface ClipCommands {
+  dialog: PasteDialog | null;
+  copy(value: string, done: string): Promise<boolean>;
+  copyClip(block: Clip, done: string): Promise<boolean>;
+  copySelection(): Promise<void>;
+  copied(): Copied;
+  copiedText(copied: Copied): string;
+  pasteSelection(): Promise<void>;
+  applyPaste(pasted: string): void;
+  read(): Promise<string | null>;
+}
+
+export function clipCommands({ owner, state, lang, viewOnly, clip, board, allowEdit, edited, adopt, render }: ClipPort): ClipCommands {
+  const dialog = viewOnly ? null : buildPasteDialog(owner, lang, board);
+
+  function copiedSelection(): Copied {
+    return copyFragment(state.doc, state.picked.length > 0 ? state.picked : state.selected === null ? [] : [state.selected]);
+  }
+
+  function copiedText(copied: Copied): string {
+    return text(state.lang, 'clipCopied', { elements: copied.elements, relationships: copied.relationships })
+      + (copied.skipped > 0 ? text(state.lang, 'clipLeftOut', { count: copied.skipped }) : '');
+  }
+
+  function reportCopy(ok: boolean, done: string): boolean {
+    clip.notify(ok ? done : text(state.lang, 'copyFailed'));
+    return ok;
+  }
+
+  function copy(value: string, done: string): Promise<boolean> {
+    return copyText(owner, value, board()).then((ok) => reportCopy(ok, done));
+  }
+
+  async function copySelection(): Promise<void> {
+    const copied = copiedSelection();
+    if (copied.text === '') clip.notify(text(state.lang, 'clipNothing'));
+    else await copy(copied.text, copiedText(copied));
+  }
+
+  async function pasteSelection(): Promise<void> {
+    if (!allowEdit()) {
+      render();
+      return;
+    }
+    const pasted = await dialog?.read();
+    if (pasted) applyPaste(pasted);
+  }
+
+  function applyPaste(pasted: string): void {
+    if (!allowEdit()) {
+      render();
+      return;
+    }
+    const result = pasteFragment(state.doc, pasted);
+    if ('refused' in result) {
+      clip.notify(result.refused === 'number' ? text(state.lang, 'clipRefusedNumber', { number: result.number }) : text(state.lang, result.refused === 'format' ? 'clipRefusedFormat' : result.refused === 'empty' ? 'clipRefusedEmpty' : 'clipRefusedReadonly'));
+      return;
+    }
+    edited(result.document);
+    adopt(result.added, result.added.length === 0 ? 'none' : 'element');
+    render();
+    clip.notify(text(state.lang, 'clipPasted', { elements: result.elements, relationships: result.relationships })
+      + (result.dropped > 0 ? text(state.lang, 'clipDropped', { count: result.dropped }) : '')
+      + (result.skipped > 0 ? text(state.lang, 'clipSkipped', { count: result.skipped }) : ''));
+  }
+
+  return {
+    dialog,
+    copy,
+    copyClip: (block, done) => copyClip(owner, block, board()).then((ok) => reportCopy(ok, done)),
+    copySelection,
+    copied: copiedSelection,
+    copiedText,
+    pasteSelection,
+    applyPaste,
+    read: async () => (await dialog?.read()) ?? null,
   };
 }
