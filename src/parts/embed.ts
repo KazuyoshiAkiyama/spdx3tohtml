@@ -58,7 +58,7 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
       await put(await oldest.script);
     }
   };
-  // partText builds the text in its own scope, so the closure given to then holds numbers only and the text goes once it is packed.
+  // A closure that named batch here would keep its texts alive in the context it shares with the closure given to then, until the pack ends.
   const flush = async (group: string, batch: { keys: number[]; texts: string[] }): Promise<void> => {
     const text = partText(batch);
     const count = batch.keys.length;

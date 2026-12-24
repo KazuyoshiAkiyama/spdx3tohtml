@@ -38,7 +38,6 @@ type Item =
   | { kind: 'graph' }
   | { kind: 'element'; value: JsonObject };
 
-// mayBeInexact is false only for a text that cannot hold a number which a double changes.
 type CutValue = { text: string; mayBeInexact: boolean };
 
 export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
