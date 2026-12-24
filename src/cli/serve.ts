@@ -1,12 +1,7 @@
 import type { Server } from 'node:http';
 import { CONTENT_SECURITY_POLICY } from '../html/page.ts';
 
-export class ServeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ServeError';
-  }
-}
+export class ServeError extends Error {}
 
 export interface ServerHandle {
   port: number;
