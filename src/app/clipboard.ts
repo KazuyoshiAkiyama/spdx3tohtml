@@ -166,7 +166,7 @@ interface ClipPort {
 }
 
 interface ClipCommands {
-  dialog: PasteDialog | null;
+  dialogs: readonly PasteDialog[];
   copy(value: string, done: string): Promise<boolean>;
   copyClip(block: Clip, done: string): Promise<boolean>;
   copySelection(): Promise<void>;
@@ -232,7 +232,7 @@ export function clipCommands({ owner, state, lang, viewOnly, clip, board, allowE
   }
 
   return {
-    dialog,
+    dialogs: dialog ? [dialog] : [],
     copy,
     copyClip: (block, done) => copyClip(owner, block, board()).then((ok) => reportCopy(ok, done)),
     copySelection,

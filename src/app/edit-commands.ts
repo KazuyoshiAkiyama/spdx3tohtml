@@ -16,7 +16,7 @@ import { renderChooser, type Report } from './graph-chrome.ts';
 import type { Card } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
+import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText } from './delete-dialog.ts';
 import { giveBack } from './focus.ts';
 
 interface EditPort {
@@ -37,11 +37,7 @@ interface EditPort {
 }
 
 interface EditCommands {
-  elementDialog: ReturnType<typeof buildElementDialog> | null;
-  relationshipDialog: ReturnType<typeof buildRelationshipDialog> | null;
-  bulkDialog: ReturnType<typeof buildBulkDialog> | null;
-  cascadeDialog: CascadeDialog | null;
-  rootDialog: RootDialog | null;
+  dialogs: readonly { dialog: HTMLDialogElement; apply(): void }[];
   connectHooks: ConnectHooks;
   closeChooser(): void;
   addForTab(tab: GridTab): void;
@@ -260,11 +256,7 @@ export function editCommands({ owner, root, state, lang, viewOnly, shell: shellO
   }
 
   return {
-    elementDialog,
-    relationshipDialog,
-    bulkDialog,
-    cascadeDialog,
-    rootDialog,
+    dialogs: [elementDialog, relationshipDialog, bulkDialog, cascadeDialog, rootDialog].flatMap((built) => (built ? [built] : [])),
     connectHooks,
     closeChooser,
     addForTab,

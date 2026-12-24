@@ -223,6 +223,7 @@ export function mount(options: MountOptions): Mounted {
   const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks.done(), render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const clips = clipCommands(port);
+  const dialogs = [...edits.dialogs, saving.dialog, licenseDialog, ...clips.dialogs];
 
   function send(event: ScreenEvent): void {
     const next = nextScreen(screen, event);
@@ -286,11 +287,7 @@ export function mount(options: MountOptions): Mounted {
   function leaveInput(): void {
     const active = doc.activeElement;
     if (active instanceof HTMLElement && options.root.contains(active)) active.blur();
-    for (const dialog of openDialogs()) dialog.close();
-  }
-
-  function openDialogs(): HTMLDialogElement[] {
-    return [edits.elementDialog, edits.relationshipDialog, edits.bulkDialog, saving.dialog, licenseDialog, edits.cascadeDialog, edits.rootDialog, clips.dialog].flatMap((built) => (built?.dialog.open === true ? [built.dialog] : []));
+    for (const { dialog } of dialogs.filter((built) => built.dialog.open)) dialog.close();
   }
 
   function setCard(card: Card): void {
@@ -937,14 +934,7 @@ export function mount(options: MountOptions): Mounted {
 
   function applyLabels(): void {
     typeFilter?.setAttribute('aria-label', text(state.lang, 'typeFilter'));
-    edits.elementDialog?.apply();
-    edits.relationshipDialog?.apply();
-    saving.dialog.apply();
-    licenseDialog.apply();
-    edits.bulkDialog?.apply();
-    edits.cascadeDialog?.apply();
-    edits.rootDialog?.apply();
-    clips.dialog?.apply();
+    for (const built of dialogs) built.apply();
   }
 
   function countsLine(elements: GraphElements, replaced: boolean): string {
@@ -1300,8 +1290,8 @@ export function mount(options: MountOptions): Mounted {
         edits.removeAt(index);
       }),
     });
-    api.dialogHost.append(clip.element, ...[edits.elementDialog, edits.relationshipDialog, edits.bulkDialog, saving.dialog, licenseDialog, edits.cascadeDialog, edits.rootDialog, clips.dialog].flatMap((built) => (built ? [built.dialog] : [])));
-    const busy = (): boolean => openDialogs().length > 0;
+    api.dialogHost.append(clip.element, ...dialogs.map((built) => built.dialog));
+    const busy = (): boolean => dialogs.some((built) => built.dialog.open);
     const onKeyDown = (event: KeyboardEvent): void => {
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
