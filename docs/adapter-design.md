@@ -17,22 +17,22 @@ The owner did not decide the other points. The design settles some of them, argu
 
 ## What the page does today
 
-The design changes the behavior in this table. Each row names the file that holds the behavior at 0.6.0.
+The design changes the behavior in this table. Each row names the file that holds the behavior now.
 
 | Behavior at 0.6.0 | Where |
 | --- | --- |
-| The command embeds the document as JSON in `<script type="application/ld+json" id="spdx-data">`. Since 2026-12-22 it embeds the document in parts, which [the parts format](parts-format.md) describes. | `renderPage` in `src/html/page.ts` |
+| The command embeds the document as JSON in `<script type="application/ld+json" id="spdx-data">`. Since 2026-12-22 it embeds the document in parts, which [the parts format](parts-format.md) describes. | `spdxWriter` in `src/html/page.ts` |
 | The page reads that element once and gives the text to `parseDocument`. A failure replaces the page with one line of text. | `src/app/main.ts` |
 | `parseDocument` calls `JSON.parse` and copies the result into objects that have no prototype. | `src/model/document.ts`, `bareObject` in `src/model/json.ts` |
-| The page saves through **Save as**, **Save JSON-LD**, and **Save HTML**. Each one writes a file through the browser. | `saveAs`, `saveJson`, and `saveHtml` in `src/app/mount.ts`, `src/app/save-as.ts` |
-| A save of an edited document first gives the document a new identity. | `written` in `src/app/mount.ts`, `stampEdited` in `src/model/stamp.ts` |
-| The page holds an unsaved mark, and `beforeunload` warns while the mark is set. | `noteDirty` and `onBeforeUnload` in `src/app/mount.ts` |
+| The page saves through **Save as**, **Save JSON-LD**, and **Save HTML**. Each one writes a file through the browser. | `exportAs`, `exportJson`, and `exportHtml` in `src/app/export-as.ts` |
+| A save of an edited document first gives the document a new identity. | `written` in `src/app/export-as.ts`, `stampEdited` in `src/model/stamp.ts` |
+| The page holds an unsaved mark, and `beforeunload` warns while the mark is set. | `notExported` in `src/app/export-as.ts`, `onBeforeUnload` in `src/app/mount.ts` |
 | The validation panel shows the schema issues and the model issues of the open document. An invalid document still opens. | `checking` in `src/model/validate.ts`, `conforming` in `src/model/conformance.ts` |
 | The Content Security Policy of the page is one constant. It has `connect-src 'none'`, so the page can reach no server. | `CONTENT_SECURITY_POLICY` in `src/html/page.ts` |
 | The source under `src/` never assigns `innerHTML`, and the bundle holds no `eval(` and no `new Function(`. | `test/view.test.ts`, `test/bundle.test.ts` |
-| Without an input file the command reads standard input. | `readDocument` in `src/cli/run.ts` |
+| Without an input file the command reads standard input. | `inputSource` in `src/cli/run.ts` |
 | `--serve` answers only with the page, and it sends the policy as a response header. | `startServer` in `src/cli/serve.ts` |
-| **Save as** takes the stem of the suggested file name from the address of the page when that address names an HTML file, and from the title otherwise. | `saveAs` in `src/app/mount.ts` |
+| **Save as** takes the stem of the suggested file name from the address of the page when that address names an HTML file, and from the title otherwise. | `exportAs` in `src/app/export-as.ts` |
 
 ## The interface
 
@@ -189,7 +189,7 @@ The rule of the design is that no path leads from a document to a script. Each p
 | Loaded text changes a prototype | `parseDocument` copies every object into one without a prototype. | A loaded document with a `__proto__` key leaves `Object.prototype` unchanged. |
 | An error message or a title runs | The page writes both through `textContent` and `document.title`. | A rejection whose message holds markup shows the markup as text. |
 | A loaded document reaches a saved page | **Save HTML** and **Save as** write the document into its part scripts and its root script through `documentWriter` of `src/parts/`, as they do for an embedded document since 2026-12-22. The root script is escaped for a script element, and the parts are base64. | A loaded document full of `</script><script>` gives a saved page with the script elements of 0.6.0 and no other. |
-| A loaded title reaches a saved page | At 0.6.0 the title comes from the operator. With an adapter it can come from a server. **Save HTML** and **Save as** write it through `escapeHtmlText` in `renderPage`. | A loaded title that holds `</title><script>` gives a saved page with no added script element. |
+| A loaded title reaches a saved page | At 0.6.0 the title comes from the operator. With an adapter it can come from a server. **Save HTML** and **Save as** write it through `escapeHtmlText` in `pageHead`. | A loaded title that holds `</title><script>` gives a saved page with no added script element. |
 | The adapter spreads through a saved page | **Save HTML** and **Save as** write a page without the adapter. See [Saved pages](#a-saved-page-is-a-standalone-copy). | A page saved from an adapter page has no `adapter-script` element and has the policy of 0.6.0. |
 
 The adapter can read the address of the page, and the page cannot stop it. The user documentation must tell the author to treat the query string as an identifier and never as a URL to fetch or as text to run.
@@ -295,7 +295,7 @@ While the adapter saves, the status line says so. After a success the status lin
 
 With `adapter.save`, only a successful `save` clears the unsaved mark. A file save does not clear it. A reader who exported a file and closes the tab has not stored the document on the server, and the warning must say so.
 
-A reader can edit while a `save` is pending. The mark then stays after the `save` succeeds, because the page compares the document on the screen with the document that it sent. `rememberSave` in `src/app/mount.ts` makes this comparison for **Save as** at 0.6.0.
+A reader can edit while a `save` is pending. The mark then stays after the `save` succeeds, because the page compares the document on the screen with the document that it sent. `notExported` in `src/app/export-as.ts` makes this comparison for **Save as**.
 
 Without `adapter.save` the mark works as it does at 0.6.0, where each file save clears it.
 
@@ -385,7 +385,7 @@ globalThis.spdx3tohtmlAdapter = {
 };
 ```
 
-The sample revokes the address of the download after one second, as `download` in `src/app/mount.ts` does at 0.6.0. The page is generated with `--adapter-connect self`.
+The sample revokes the address of the download after one second, as `download` in `src/app/download.ts` does. The page is generated with `--adapter-connect self`.
 
 The design holds no sample that calls a REST server, because the owner decided on 2026-12-13 to leave that sample out.
 
