@@ -101,7 +101,7 @@ describe('table page', () => {
     assert.deepEqual(panelRows(panel, 'profiles'), [['Core', '15'], ['Software', '8'], ['Simple Licensing', '2'], ['Expanded Licensing', '1'], ['AI', '1'], ['Dataset', '1']]);
   });
 
-  it('shows an element of two unrelated classes as one of them, whichever the document lists first', () => {
+  it('shows an element of two unrelated classes as the same one of them, in whatever order the document lists them', () => {
     const shownAs = (...type: string[]): string[] => {
       const page = open(docOf([{ type, spdxId: 'urn:x', name: 'both' }]));
       const tab = Object.entries(page.counts()).find(([, count]) => count === '1')?.[0] ?? '';
