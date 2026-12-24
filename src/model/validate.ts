@@ -2,7 +2,7 @@ import type { ErrorObject } from 'ajv';
 import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
-import { conforming, drain, type ModelIssue } from './conformance.ts';
+import { conforming, type ModelIssue } from './conformance.ts';
 import validateSpdx from './validate-spdx.generated.js';
 
 export interface ValidationIssue {
@@ -14,10 +14,6 @@ export interface ValidationIssue {
 }
 
 const issuesByRoot = new WeakMap<JsonObject, ValidationIssue[]>();
-
-export function validateDocument(doc: SpdxDocument): ValidationIssue[] {
-  return drain(validating(doc, Infinity));
-}
 
 const IN_GRAPH = /^\/@graph\/(\d+)/;
 

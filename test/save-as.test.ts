@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
 import { describe, it } from 'node:test';
-import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import { renameElement, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

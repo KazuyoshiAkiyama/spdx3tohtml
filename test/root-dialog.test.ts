@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ROOT_LIST_LIMIT } from '../src/app/delete-dialog.ts';
 import { mount } from '../src/app/mount.ts';
-import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { removeElementCascade } from '../src/model/edit.ts';
 import { noticesJson, indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { checkModelConformance } from './support/validation.ts';
 
 type Obj = Record<string, unknown>;
 

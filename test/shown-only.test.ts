@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { cellEditor } from '../src/model/cell-edit.ts';
 import { primaryType } from '../src/model/classify.ts';
-import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import { fixture, noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const held = parseDocument(SBOM);

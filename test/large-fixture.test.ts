@@ -4,10 +4,9 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
-import { checkModelConformance } from '../src/model/conformance.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 for (const edition of ['new', 'old']) it(`writes a valid document with exactly the number of elements that was asked for, in the ${edition} edition`, () => {
   const dir = tempDir('large-');

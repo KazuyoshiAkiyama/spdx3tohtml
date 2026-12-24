@@ -19,9 +19,9 @@ import { DETAIL_SIDE_LIMIT, detailElements, detailGraph } from '../src/model/det
 import { popupCard, relativesOf } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { validateDocument } from './support/validation.ts';
 
 const ALL = { query: '', type: '' };
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/ExpandedLicensing/NoAssertionLicense';

@@ -5,14 +5,14 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { parseDocument } from '../../src/model/document.ts';
-import { checkModelConformance, drain } from '../../src/model/conformance.ts';
-import { validateDocument, validating } from '../../src/model/validate.ts';
+import { validating } from '../../src/model/validate.ts';
 import { mount } from '../../src/app/mount.ts';
 import { embeddedJson, noticesJson, repoPath } from '../fixture.ts';
 import { isValid, presentOrSkip, sampleText, type Sample } from '../corpus.ts';
 import { assertSameMeaning } from '../meaning.ts';
 import { tempDir } from './temp.ts';
 import { fakeGraph } from './fake-graph.ts';
+import { checkModelConformance, drain, validateDocument } from './validation.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;

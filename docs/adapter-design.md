@@ -244,7 +244,7 @@ A person saves a page to send it to someone. The receiver opens it from a disk, 
 
 ### Loaded data passes the checks of an embedded document
 
-A loaded document takes the path of an embedded one: `parseDocument`, then the page, then the validation panel with `validateDocument` and `checkModelConformance`. The adapter cannot skip a check, because it never hands the page anything but text.
+A loaded document takes the path of an embedded one: `parseDocument`, then the page, then the validation panel, which runs `checking` in `src/model/validate.ts`. The adapter cannot skip a check, because it never hands the page anything but text.
 
 The checks report, and they do not block. An invalid document opens with its issues listed, as it does at 0.6.0.
 

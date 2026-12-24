@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { checkModelConformance } from '../src/model/conformance.ts';
 import { SCENE_BUDGET } from '../src/model/depth.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { tableFacts } from '../src/model/tables.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { fixture, noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 const INCOMPLETE = fixture('incomplete-sample.spdx.json');
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };

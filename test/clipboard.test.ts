@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { checkModelConformance } from '../src/model/conformance.ts';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { copyClip, type ClipboardApi } from '../src/app/clipboard.ts';
 import { CLIPBOARD_KEY } from '../src/model/fragment.ts';
@@ -12,6 +10,7 @@ import { resolveLayout } from '../src/config/columns.ts';
 import { UUID, fixture, noticesJson, indented } from './fixture.ts';
 import { docOf, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',

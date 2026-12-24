@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { PALETTE_CLASSES } from '../src/model/catalog.ts';
 import { describe, it } from 'node:test';
-import { checkModelConformance } from '../src/model/conformance.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { mount } from '../src/app/mount.ts';
 import type { ConnectHooks } from '../src/app/graph-binding.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { UUID, fixture, noticesJson } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
+import { checkModelConformance, validateDocument } from './support/validation.ts';
 
 function page(source = fixture('agl-base-files.spdx.json')) {
   const document = globalThis.document;

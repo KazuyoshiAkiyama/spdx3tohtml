@@ -4,8 +4,8 @@ import { describe, it } from 'node:test';
 import { IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { primaryType } from '../src/model/classify.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
-import { validateDocument } from '../src/model/validate.ts';
 import { fixture, repoPath } from './fixture.ts';
+import { validateDocument } from './support/validation.ts';
 
 describe('rich sample', () => {
   const doc = parseDocument(fixture('rich-sample.spdx.json'));

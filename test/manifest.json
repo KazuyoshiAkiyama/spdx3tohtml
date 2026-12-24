@@ -71,6 +71,7 @@
     { "match": "test/support/table-page.ts", "categories": ["table", "page"] },
     { "match": "test/support/temp.ts", "categories": ["cli", "model", "release"] },
     { "match": "test/support/imports.ts", "categories": ["release"] },
+    { "match": "test/support/validation.ts", "categories": ["validate", "model", "page"] },
     { "match": "test/support/**", "categories": ["save-and-shell"] },
     { "match": "scripts/fetch-samples.mjs", "categories": ["corpus"] },
     { "match": "scripts/browser/**", "categories": ["page", "release"] },
