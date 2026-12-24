@@ -1,5 +1,5 @@
 import type { SpdxDocument } from '../model/document.ts';
-import type { Findings, ValidationIssue } from '../model/validate.ts';
+import { checking, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
@@ -11,6 +11,74 @@ export type Validation =
   | { kind: 'failed'; root: SpdxDocument['root'] };
 
 export type IssuePlace = Pick<ValidationIssue, 'graphIndex' | 'field'>;
+
+const VALIDATION_CHUNK = 64;
+const VALIDATION_SLICE_MS = 12;
+
+interface PanelHost {
+  owner: Document;
+  host: HTMLElement;
+  lang: () => Lang;
+  schedule: { soon(task: () => void): void } | null;
+  jump(place: IssuePlace): void;
+  paint(): void;
+}
+
+export function validationPanel({ owner, host, lang, schedule, jump, paint }: PanelHost): { draw(doc: SpdxDocument): void; done(): boolean } {
+  let validation: Validation | null = null;
+  let validationShown: Validation | null = null;
+  let validationKey: { root: SpdxDocument['root']; lang: Lang } | null = null;
+
+  function validate(held: SpdxDocument): void {
+    const run = checking(held, VALIDATION_CHUNK);
+    const pending: Validation = { kind: 'pending', root: held.root };
+    validation = pending;
+    const superseded = (): boolean => validation !== pending;
+    const advance = (first: boolean): void => {
+      if (superseded()) return;
+      const until = performance.now() + VALIDATION_SLICE_MS;
+      try {
+        for (;;) {
+          const step = run.next();
+          if (step.done) {
+            validation = { kind: 'done', root: held.root, ...step.value };
+            break;
+          }
+          if (schedule && performance.now() >= until) {
+            schedule.soon(() => advance(false));
+            return;
+          }
+        }
+      } catch {
+        validation = { kind: 'failed', root: held.root };
+      }
+      if (!first) showValidation();
+    };
+    advance(true);
+  }
+
+  function showValidation(): void {
+    if (!validation) return;
+    const held = host.contains(owner.activeElement);
+    renderValidation(host, validation, lang(), jump);
+    validationShown = validation;
+    if (held && !host.contains(owner.activeElement)) host.querySelector('h2')?.focus({ preventScroll: true });
+    paint();
+  }
+
+  return {
+    draw(doc) {
+      const current = lang();
+      if (validation?.root !== doc.root) validate(doc);
+      if (validation && (validationKey === null || validationKey.root !== doc.root || validationKey.lang !== current || validationShown !== validation)) {
+        renderValidation(host, validation, current, jump);
+        validationShown = validation;
+      }
+      validationKey = { root: doc.root, lang: current };
+    },
+    done: () => validation?.kind === 'done',
+  };
+}
 
 export function renderValidation(
   section: HTMLElement,

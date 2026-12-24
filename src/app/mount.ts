@@ -20,7 +20,6 @@ import { activeColumns, ADD_ROW, columnFacets, documentPanel, layoutPropertyKeys
 import type { GridTab, TabId } from '../model/tabs.ts';
 import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
-import { checking } from '../model/validate.ts';
 import type { Lang, PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
@@ -32,7 +31,7 @@ import App from './App.vue';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
-import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
+import { validationPanel, type IssuePlace } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, reportText, scopeName, type EmptyReason, type Report } from './graph-chrome.ts';
 import { renderInspector } from './inspector.ts';
@@ -85,9 +84,6 @@ interface PageState {
   report: Report | null;
   graphFailed: boolean;
 }
-
-const VALIDATION_CHUNK = 64;
-const VALIDATION_SLICE_MS = 12;
 
 interface Schedule {
   soon(task: () => void): void;
@@ -194,9 +190,7 @@ export function mount(options: MountOptions): Mounted {
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
-  let validationKey: PaneKey | null = null;
-  let validation: Validation | null = null;
-  let validationShown: Validation | null = null;
+  let checks: ReturnType<typeof validationPanel> | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
   let graphReady: (() => void)[] = [];
   const schedule = options.schedule ?? null;
@@ -417,44 +411,6 @@ export function mount(options: MountOptions): Mounted {
       graphReady = [];
       for (const task of tasks) task();
     });
-  }
-
-  function validate(): void {
-    const held = state.doc;
-    const run = checking(held, VALIDATION_CHUNK);
-    const pending: Validation = { kind: 'pending', root: held.root };
-    validation = pending;
-    const superseded = (): boolean => validation !== pending;
-    const advance = (first: boolean): void => {
-      if (superseded()) return;
-      const until = performance.now() + VALIDATION_SLICE_MS;
-      try {
-        for (;;) {
-          const step = run.next();
-          if (step.done) {
-            validation = { kind: 'done', root: held.root, ...step.value };
-            break;
-          }
-          if (schedule && performance.now() >= until) {
-            schedule.soon(() => advance(false));
-            return;
-          }
-        }
-      } catch {
-        validation = { kind: 'failed', root: held.root };
-      }
-      if (!first) showValidation();
-    };
-    advance(true);
-  }
-
-  function showValidation(): void {
-    if (!shell || !validation) return;
-    const held = shell.validation.contains(doc.activeElement);
-    renderValidation(shell.validation, validation, state.lang, user(jumpTo));
-    validationShown = validation;
-    if (held && !shell.validation.contains(doc.activeElement)) shell.validation.querySelector('h2')?.focus({ preventScroll: true });
-    paint();
   }
 
   function openPackageGraph(index: number): void {
@@ -1477,18 +1433,13 @@ export function mount(options: MountOptions): Mounted {
       select: user((index: number) => select(index)),
     });
     inspectorKey = inspectorPane;
-    const validationPane: PaneKey = { root: state.doc.root, selected: null, lang: current, popup: false, externalId: null, ...nodeActionsKey(NO_NODE_ACTIONS), mode: 'view' };
-    if (validation?.root !== state.doc.root) validate();
-    if (validation && (!samePane(validationKey, validationPane) || validationShown !== validation)) {
-      renderValidation(shell.validation, validation, current, user(jumpTo));
-      validationShown = validation;
-    }
-    validationKey = validationPane;
+    checks?.draw(state.doc);
     paint();
   }
 
   function wire(api: ShellHandle): void {
     shell = api;
+    checks = validationPanel({ owner: doc, host: api.validation, lang, schedule, jump: user(jumpTo), paint });
     typeFilter = el(doc, 'select');
     typeFilter.dataset['role'] = 'type-filter';
     api.typeHost.append(typeFilter);
@@ -1808,7 +1759,7 @@ export function mount(options: MountOptions): Mounted {
     state.report = { kind: 'bulk', created: result.created, skipped: result.skipped };
     render();
   });
-  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => validation?.kind === 'done', render });
+  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks?.done() ?? false, render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const cascadeDialog = viewOnly ? null : buildCascadeDialog(doc, lang);
   const rootDialog = viewOnly ? null : buildRootDialog(doc, lang);
