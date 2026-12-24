@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty, type DeleteImpact } from '../model/edit.ts';
+import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
 import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
@@ -24,7 +24,7 @@ import type { CellSource } from '../model/cell.ts';
 import { DEFAULT_LAYOUT } from '../config/columns.ts';
 import { checking } from '../model/validate.ts';
 import { savedPage, type Lang, type PageInput } from '../html/page.ts';
-import { text, type CopyKey } from './i18n.ts';
+import { text } from './i18n.ts';
 import { createDepthControl, type DepthControl } from './depth-control.ts';
 import { el } from './dom.ts';
 import { blobInBatches, download } from './download.ts';
@@ -37,7 +37,7 @@ import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
 import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
+import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, reportText, scopeName, type EmptyReason, type Report } from './graph-chrome.ts';
 import { renderInspector } from './inspector.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
@@ -1938,42 +1938,6 @@ export function mount(options: MountOptions): Mounted {
   app.mount(options.root);
   activeApp = app;
   return { getDocument: () => state.doc };
-}
-
-type Report =
-  | { kind: 'shownOnly' }
-  | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
-  | { kind: 'rootNotDrawn' }
-  | { kind: 'noMatch' }
-  | { kind: 'found'; at: number; count: number; name: string }
-  | { kind: 'bulk'; created: number; skipped: number }
-  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
-  | { kind: 'rooted'; name: string; count: number }
-  | { kind: 'connected'; type: string; from: string; to: string };
-
-const CANVAS_LABEL = { human: 'viewHuman', graph: 'viewGraph' } as const satisfies Record<CanvasKind, CopyKey>;
-
-function reportText(report: Report | null, lang: Lang): string {
-  if (report === null) return '';
-  if (report.kind === 'shownOnly') return text(lang, 'shown-only');
-  if (report.kind === 'noMatch') return text(lang, 'noMatch');
-  if (report.kind === 'found') return text(lang, 'found', { at: report.at, count: report.count, name: report.name });
-  if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');
-  if (report.kind === 'notDrawn') {
-    if (report.other === null) return text(lang, 'notDrawn', { type: report.type });
-    return text(lang, 'notDrawnHere', { type: report.type, here: text(lang, CANVAS_LABEL[report.here]), other: text(lang, CANVAS_LABEL[report.other]) });
-  }
-  if (report.kind === 'bulk') return text(lang, 'bulkResult', { created: report.created, skipped: report.skipped });
-  if (report.kind === 'connected') return text(lang, 'connected', { type: report.type, from: report.from, to: report.to });
-  if (report.kind === 'rooted') return text(lang, 'rooted', { name: report.name, count: report.count });
-  const parts = [text(lang, 'deleted', { name: report.name })];
-  const { removed, changed, properties, listed } = report.impact;
-  if (report.referrers > 0) parts.push(text(lang, 'deletedReferrers', { referrers: report.referrers }));
-  if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
-  if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
-  if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
-  if (report.rootless > 0) parts.push(text(lang, 'deletedRootless', { rootless: report.rootless }));
-  return parts.join(' ');
 }
 
 interface PaneKey {
