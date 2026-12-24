@@ -15,13 +15,15 @@ interface Layer {
 const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
 const CONVERT = 'src/convert/';
+const ASSETS = 'src/assets.ts';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
   // The reader checks UTF-8 and sizes strings with node:buffer.
   { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
-  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ...CORE, 'src/parts/'], node: 'any' },
+  { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
+  { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ASSETS, ...CORE, 'src/parts/'], node: 'any' },
 ];
 
 const within = (path: string, prefixes: readonly string[]): boolean => prefixes.some((prefix) => path.startsWith(prefix));

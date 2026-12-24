@@ -5,7 +5,6 @@ import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import type { SpdxDocument } from '../model/document.ts';
-import type { LicenseTexts } from '../model/license-texts.ts';
 import { TOOL_VERSION } from '../model/version.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
@@ -19,6 +18,7 @@ import { ServeError, startServer } from './serve.ts';
 import { readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
 import { inputWarnings, pageInput, streamPage, unmatchedWarnings, writeDocument, type Extras } from '../convert/page.ts';
 import { openOutput, OutputError, put, type Output } from './output.ts';
+import type { Assets } from '../assets.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -79,7 +79,6 @@ interface StopSignal extends AbortSignal {
   readonly reason: 'SIGINT' | 'SIGTERM';
 }
 
-type Assets = { css: string; js: string; graph: string; notices: string; defaultConfig: string; licenseTexts: () => LicenseTexts };
 type Convert = Extract<ParsedCli, { kind: 'convert' }>;
 
 export async function run(argv: string[], io: CliIo, assets: Assets): Promise<number> {

@@ -144,7 +144,7 @@ The check that remains keeps the table, catalog and validator modules out of the
 
 ## license-texts.json.br
 
-`pageTail` in `src/html/page.ts` writes the notices, the license texts, the graph code and the app script into one string, and `src/cli/main.ts` decompresses the file into one string. A V8 string holds at most 536,870,888 characters on 64-bit (S1). Node.js reports the same figure as `buffer.constants.MAX_STRING_LENGTH`.
+`pageTail` in `src/html/page.ts` writes the notices, the license texts, the graph code and the app script into one string, and `src/assets.ts` decompresses the file into one string. A V8 string holds at most 536,870,888 characters on 64-bit (S1). Node.js reports the same figure as `buffer.constants.MAX_STRING_LENGTH`.
 
 The test calls `pageTail` with `dist/app.js`, `dist/graph.js`, `dist/notices.json` and every license text, and checks the length of the result. After the cut it has 6,991,489 characters, 76.8 times below the limit.
 
