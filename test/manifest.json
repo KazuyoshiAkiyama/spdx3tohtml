@@ -92,6 +92,7 @@
     { "match": ".gitignore", "categories": ["release"] }
   ],
   "tests": {
+    "test/api.test.ts": { "categories": ["cli", "page"] },
     "test/assert-dom.test.ts": { "categories": ["release"] },
     "test/browser-smoke.test.ts": { "categories": ["page"], "reads": ["scripts/*.mjs"] },
     "test/bundle.test.ts": { "categories": ["release", "page", "cli"], "reads": ["scripts/*", "test/*"] },

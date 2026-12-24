@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { describe, it } from 'node:test';
+import { loadAssets } from '../src/assets.ts';
+import { run } from '../src/cli/run.ts';
+import { repoPath } from './fixture.ts';
+import { tempDir } from './support/temp.ts';
+
+// The API is tested as a consumer imports it: the built bundle, beside the built assets.
+const listeners = (): number[] => ['SIGINT', 'SIGTERM', 'exit', 'uncaughtException', 'unhandledRejection'].map((event) => process.listenerCount(event));
+const before = listeners();
+const api: typeof import('../src/index.ts') = await import(repoPath('dist/index.js'));
+const imported = listeners();
+const { convert, InputError } = api;
+
+const assets = loadAssets(repoPath('dist'));
+const folder = tempDir('api');
+const file = (name: string, bytes: string | Buffer): string => {
+  writeFileSync(join(folder, name), bytes);
+  return name;
+};
+const SBOM = readFileSync(repoPath('fixtures/vex/sbom.spdx.json'));
+const AFTER = readFileSync(repoPath('fixtures/diff/after.spdx.json'));
+const BEFORE = readFileSync(repoPath('fixtures/diff/before.spdx.json'));
+const VENDOR = readFileSync(repoPath('fixtures/vex/vendor.openvex.json'), 'utf8');
+const DISTRIBUTOR = readFileSync(repoPath('fixtures/vex/distributor.openvex.json'), 'utf8');
+const CONFIG = readFileSync(repoPath('docs/config-reference.yaml'), 'utf8');
+const ICON = readFileSync(repoPath('examples/s-bomb-icon.png'));
+const INEXACT = Buffer.from(SBOM.toString('utf8').replace('{', '{"n":12345678901234567890,'));
+file('vendor.openvex.json', VENDOR);
+file('distributor.openvex.json', DISTRIBUTOR);
+file('columns.yaml', CONFIG);
+file('icon.png', ICON);
+file('icon.gif', ICON);
+file('before.spdx.json', BEFORE);
+file('broken.json', '{"@graph":[');
+const BAD_YAML = 'columns: [\n';
+file('bad.yaml', BAD_YAML);
+
+async function command(argv: string[], input: Buffer): Promise<{ code: number; out: string; err: string }> {
+  const stdout = new PassThrough();
+  const stderr = new PassThrough();
+  const out: Buffer[] = [];
+  const err: Buffer[] = [];
+  stdout.on('data', (chunk: Buffer) => out.push(chunk));
+  stderr.on('data', (chunk: Buffer) => err.push(chunk));
+  const code = await run(['-o', '-', ...argv], { stdin: [input], stdout, stderr, cwd: folder, stdinIsTTY: false }, assets);
+  return { code, out: Buffer.concat(out).toString('utf8'), err: Buffer.concat(err).toString('utf8') };
+}
+
+async function page(input: Buffer, options: Parameters<typeof convert>[2]): Promise<{ html: string; warnings: string[] }> {
+  const pieces: string[] = [];
+  const { warnings } = await convert([input], (piece) => { pieces.push(piece); }, options);
+  return { html: pieces.join(''), warnings };
+}
+
+async function refusal(input: Buffer, options: Parameters<typeof convert>[2]): Promise<string> {
+  const error: unknown = await convert([input], () => {}, options).then(() => null, (thrown: unknown) => thrown);
+  assert.ok(error instanceof InputError, `convert refused with ${String(error)}`);
+  assert.equal(error.name, 'InputError');
+  return `${error.message}\n`;
+}
+
+const warningLines = (warnings: readonly string[]): string => warnings.map((line) => `Warning: ${line}\n`).join('');
+
+describe('convert', () => {
+  const pages: [name: string, input: Buffer, argv: string[], options: Parameters<typeof convert>[2]][] = [
+    ['the defaults', SBOM, [], {}],
+    ['a title, a language, a theme, an icon, no edit, the table only', SBOM, ['-t', 'T <&>', '--lang', 'ja', '--theme', 'dracula', '--icon', 'icon.png', '--edit', 'off', '--view', 'table'], { title: 'T <&>', lang: 'ja', theme: 'dracula', icon: { name: 'icon.png', bytes: ICON }, edit: false, view: 'table' }],
+    ['the graph only', SBOM, ['--view', 'graph'], { view: 'graph' }],
+    ['a column configuration', SBOM, ['--config', 'columns.yaml'], { config: CONFIG }],
+    ['two OpenVEX files', SBOM, ['--vex', 'vendor.openvex.json', '--vex', 'distributor.openvex.json'], { vex: [{ name: 'vendor.openvex.json', text: VENDOR }, { name: 'distributor.openvex.json', text: DISTRIBUTOR }] }],
+    ['an older document', AFTER, ['--diff', 'before.spdx.json'], { diff: { name: 'before.spdx.json', input: [BEFORE] } }],
+    ['no license texts', SBOM, ['--license-texts', 'off'], { licenseTexts: false }],
+    ['an inexact number in the input and in the older document', INEXACT, ['--diff', file('inexact.json', INEXACT)], { diff: { name: 'inexact.json', input: [INEXACT] } }],
+  ];
+  for (const [name, input, argv, options] of pages) {
+    it(`writes the page of the command, and returns its warning lines: ${name}`, async () => {
+      const cli = await command(argv, input);
+      assert.equal(cli.code, 0, cli.err);
+      const { html, warnings } = await page(input, options);
+      assert.ok(html === cli.out, `the page of convert differs from the page of the command (${html.length} and ${cli.out.length} characters)`);
+      assert.equal(warningLines(warnings), cli.err);
+    });
+  }
+
+  const refused: [name: string, input: Buffer, argv: string[], options: Parameters<typeof convert>[2], code: number][] = [
+    ['an unknown theme', SBOM, ['--theme', 'nope'], { theme: 'nope' }, 1],
+    ['a language that is not ja or en', SBOM, ['--lang', 'fr'], { lang: 'fr' as 'en' }, 1],
+    ['a view that is not both, table or graph', SBOM, ['--view', 'all'], { view: 'all' as 'both' }, 1],
+    ['an icon that is not png, svg, jpg or ico', SBOM, ['--icon', 'icon.gif'], { icon: { name: 'icon.gif', bytes: ICON } }, 1],
+    ['a configuration that is not YAML', SBOM, ['--config', 'bad.yaml'], { config: BAD_YAML }, 2],
+    ['OpenVEX with the graph only', SBOM, ['--vex', 'vendor.openvex.json', '--view', 'graph'], { vex: [{ name: 'vendor.openvex.json', text: VENDOR }], view: 'graph' }, 2],
+    ['a file that is not OpenVEX', SBOM, ['--vex', 'bad.yaml'], { vex: [{ name: 'bad.yaml', text: BAD_YAML }] }, 2],
+    ['an older document with the graph only', SBOM, ['--diff', 'before.spdx.json', '--view', 'graph'], { diff: { name: 'before.spdx.json', input: [BEFORE] }, view: 'graph' }, 2],
+    ['an older document that is not JSON', SBOM, ['--diff', 'broken.json'], { diff: { name: 'broken.json', input: ['{"@graph":['] } }, 2],
+    ['an input that is not JSON', Buffer.from('{"@graph":['), [], {}, 2],
+    ['the first error of the command when two options are wrong', SBOM, ['--icon', 'icon.gif', '--config', 'bad.yaml'], { icon: { name: 'icon.gif', bytes: ICON }, config: BAD_YAML }, 1],
+  ];
+  for (const [name, input, argv, options, code] of refused) {
+    it(`refuses with the message of the command: ${name}`, async () => {
+      const cli = await command(argv, input);
+      assert.equal(cli.code, code);
+      assert.equal(await refusal(input, options), cli.err);
+    });
+  }
+
+  it('waits for each write, and passes the pieces in order', async () => {
+    let active = 0;
+    const pieces: string[] = [];
+    await convert([SBOM], async (piece) => {
+      active += 1;
+      assert.equal(active, 1, 'write was called before the last write finished');
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      pieces.push(piece);
+      active -= 1;
+    });
+    assert.ok(pieces.length > 2);
+    assert.ok(pieces.join('') === (await page(SBOM, {})).html);
+  });
+
+  it('rejects with the error that write throws', async () => {
+    const failure = new Error('the disk is full');
+    await assert.rejects(convert([SBOM], () => Promise.reject(failure)), (error) => error === failure);
+  });
+
+  it('returns the warning lines and prints nothing', async (t) => {
+    const write = t.mock.method(process.stderr, 'write');
+    const { warnings } = await page(INEXACT, {});
+    assert.equal(warnings.length, 1);
+    assert.equal(write.mock.callCount(), 0);
+  });
+
+  it('adds no listener to the process when it is imported', () => {
+    assert.deepEqual(imported, before);
+  });
+});
+
+describe('the declaration file', () => {
+  it('imports nothing, and types a consumer that imports the package by its name', () => {
+    const declarations = readFileSync(repoPath('dist/index.d.ts'), 'utf8');
+    assert.doesNotMatch(declarations, /\bfrom\s*['"]|\bimport\s*\(/);
+    const consumer = tempDir('api-consumer');
+    mkdirSync(join(consumer, 'node_modules'));
+    symlinkSync(repoPath(), join(consumer, 'node_modules', 'spdx3tohtml'), 'dir');
+    writeFileSync(join(consumer, 'consumer.mts'), [
+      "import { convert, InputError, type Chunks, type ConvertOptions, type Converted } from 'spdx3tohtml';",
+      "const input: Chunks = ['{}'];",
+      "const options: ConvertOptions = { title: 't', lang: 'ja', theme: 'nord', edit: false, view: 'table', icon: { name: 'a.png', bytes: new Uint8Array() }, config: '', vex: [{ name: 'v', text: '' }], diff: { name: 'd', input }, licenseTexts: false };",
+      'const done: Promise<Converted> = convert(input, async (piece: string) => { void piece; }, options);',
+      'void done.catch((error: unknown) => error instanceof InputError ? error.message : error);',
+      "// @ts-expect-error: view takes both, table or graph",
+      "void convert(input, () => {}, { view: 'all' });",
+      '',
+    ].join('\n'));
+    execFileSync(process.execPath, [repoPath('node_modules/typescript/bin/tsc'), '--ignoreConfig', 'consumer.mts', '--noEmit', '--strict', '--module', 'nodenext', '--target', 'es2022'], { cwd: consumer, encoding: 'utf8' });
+  });
+});
