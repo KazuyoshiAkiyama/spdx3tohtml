@@ -49,6 +49,8 @@ function trackPending() {
     cancelFrame(id);
   };
   window.setTimeout = (run, delay, ...args) => {
+    // A timer of more than a second takes away a notice that has been read, as the copy status goes after 6 s. No step reads the page after that.
+    if (delay > 1000) return timer(run, delay, ...args);
     const id = timer(() => {
       pending.delete(`timer ${id}`);
       run(...args);
