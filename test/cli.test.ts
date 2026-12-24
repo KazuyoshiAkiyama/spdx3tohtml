@@ -12,23 +12,10 @@ import { run } from '../src/cli/run.ts';
 import { CONTENT_SECURITY_POLICY } from '../src/html/page.ts';
 import packageJson from '../package.json' with { type: 'json' };
 import { defaultConfigText, embeddedJson, licenseTexts, noticesJson, repoPath } from './fixture.ts';
+import { streams } from './support/cli.ts';
 import { tempDir } from './support/temp.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
-
-function streams(): { stdout: PassThrough; stderr: PassThrough; out(): string; err(): string } {
-  let outText = '';
-  let errText = '';
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  stdout.on('data', (chunk: Buffer) => {
-    outText += chunk.toString();
-  });
-  stderr.on('data', (chunk: Buffer) => {
-    errText += chunk.toString();
-  });
-  return { stdout, stderr, out: () => outText, err: () => errText };
-}
 
 describe('run', () => {
   it('writes help and version without reading an input', async () => {

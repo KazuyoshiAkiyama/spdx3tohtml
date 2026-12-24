@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { gunzipSync } from 'node:zlib';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { streamPage } from '../src/convert/page.ts';
-import { run } from '../src/cli/run.ts';
 import { mount } from '../src/app/mount.ts';
 import { tabCounts } from '../src/model/tables.ts';
 import { savedPage } from '../src/html/page.ts';
@@ -15,14 +13,15 @@ import { ROOT_ID } from '../src/html/documents.ts';
 import { DocumentError, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { createElement, removeElementCascade, setProperty } from '../src/model/edit.ts';
 import { stampEdited } from '../src/model/stamp.ts';
-import { embeddedJson, fixture, licenseTexts, repoPath, indented } from './fixture.ts';
+import { loadAssets } from '../src/assets.ts';
+import { embeddedJson, fixture, repoPath, indented } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { runCli, type Outcome } from './support/cli.ts';
 
-const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
+const assets = loadAssets(repoPath('dist'));
 const RICH = fixture('rich-sample.spdx.json');
 const RICH_PACKAGES = tabCounts(parseDocument(RICH), null).packages;
 const BEFORE = fixture('diff/before.spdx.json');
@@ -40,16 +39,7 @@ before(() => {
 });
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
-async function command(argv: string[], stdin: string[] = []): Promise<{ code: number; out: string; err: string }> {
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  let out = '';
-  let err = '';
-  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run([...argv, '-o', '-'], { stdin, stdout, stderr, cwd, stdinIsTTY: false }, assets);
-  return { code, out, err };
-}
+const command = (argv: string[], stdin: string[] = []): Promise<Outcome> => runCli([...argv, '-o', '-'], assets, { stdin, cwd });
 
 async function convert(argv: string[]): Promise<string> {
   const { code, out, err } = await command(argv);

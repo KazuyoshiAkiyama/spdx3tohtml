@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
 import { nodeColor } from '../src/app/theme.ts';
-import { run } from '../src/cli/run.ts';
 import { THEME_NAMES, themeCss, themeVariables } from '../src/html/themes.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { FAMILY_COLOR } from '../src/model/presentation.ts';
@@ -13,6 +11,7 @@ import { defaultConfigText, licenseTexts, noticesJson, repoPath } from './fixtur
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { runCli } from './support/cli.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -29,14 +28,7 @@ async function call(argv: string[]): Promise<{ code: number; out: string; err: s
   await writeFile(join(cwd, 'icon.png'), PNG);
   await writeFile(join(cwd, 'icon.SVG'), SVG);
   await writeFile(join(cwd, 'icon.gif'), 'GIF89a');
-  let out = '';
-  let err = '';
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(argv, { stdin: [], stdout, stderr, cwd, stdinIsTTY: true }, assets);
-  return { code, out, err, cwd };
+  return { ...await runCli(argv, assets, { cwd, stdinIsTTY: true }), cwd };
 }
 
 function distance(left: string, right: string): number {

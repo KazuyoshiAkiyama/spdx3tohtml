@@ -13,6 +13,7 @@ import { pageHead, pageTail } from '../src/html/page.ts';
 import { run } from '../src/cli/run.ts';
 import { defaultConfigText, licenseTexts, noticesJson } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { runCli, type Outcome } from './support/cli.ts';
 
 const assets = { css: 'body{}', js: 'globalThis.X = 1;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 
@@ -21,24 +22,11 @@ const INPUT = JSON.stringify({
   '@graph': [{ type: 'software_Package', spdxId: 'urn:p', name: 'pkg' }],
 });
 
-interface Outcome {
-  code: number;
-  out: string;
-  err: string;
-}
-
 async function convert(args: string[], config?: string): Promise<Outcome> {
   const cwd = tempDir('spdx3-config-');
   await writeFile(join(cwd, 'in.json'), INPUT);
   if (config !== undefined) await writeFile(join(cwd, 'columns.yaml'), config);
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  let out = '';
-  let err = '';
-  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(['in.json', '-o', '-', ...args], { stdin: [], stdout, stderr, cwd, stdinIsTTY: false }, assets);
-  return { code, out, err };
+  return runCli(['in.json', '-o', '-', ...args], assets, { cwd });
 }
 
 function embedded(html: string): ColumnConfig | null {

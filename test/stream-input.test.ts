@@ -3,13 +3,12 @@ import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, createWriteStream, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
-import { run } from '../src/cli/run.ts';
 import { readDocument } from '../src/convert/input.ts';
 import { parseJsonText } from '../src/model/json.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { runCli, type Outcome } from './support/cli.ts';
 
 const assets = { css: 'body{color:#111}', js: 'globalThis.EMBEDDED = true;', graph: '', notices: noticesJson(), defaultConfig: defaultConfigText(), licenseTexts };
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
@@ -18,18 +17,7 @@ let cwd = '';
 before(() => { cwd = tempDir('spdx3-stream-'); });
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
-interface Result { code: number; out: string; err: string }
-
-async function convert(argv: string[], options: { stdin?: Iterable<Uint8Array> } = {}): Promise<Result> {
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  let out = '';
-  let err = '';
-  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(argv, { stdin: options.stdin ?? [], stdout, stderr, cwd, stdinIsTTY: false }, assets);
-  return { code, out, err };
-}
+const convert = (argv: string[], options: { stdin?: Iterable<Uint8Array> } = {}): Promise<Outcome> => runCli(argv, assets, { stdin: options.stdin ?? [], cwd });
 
 const bytesOf = (text: string | Buffer): Buffer => typeof text === 'string' ? Buffer.from(text) : text;
 const oneByteChunks = (bytes: Buffer): Buffer[] => Array.from(bytes, (byte) => Buffer.from([byte]));
@@ -41,7 +29,7 @@ const write = (bytes: Buffer): string => {
   return path;
 };
 
-async function page(bytes: Buffer, how: 'file' | 'one-byte chunks', argv: string[] = []): Promise<Result> {
+async function page(bytes: Buffer, how: 'file' | 'one-byte chunks', argv: string[] = []): Promise<Outcome> {
   return how === 'file' ? convert([write(bytes), ...argv, '--title', 'T', '-o', '-']) : convert([...argv, '--title', 'T', '-o', '-'], { stdin: oneByteChunks(bytes) });
 }
 
@@ -526,7 +514,7 @@ describe('the output', () => {
     const directory = folder();
     writeFileSync(join(directory, 'protected.json'), 'old');
     chmodSync(join(directory, 'protected.json'), 0o444);
-    const cases: [string, string, Result][] = [
+    const cases: [string, string, Outcome][] = [
       ['a folder as the output', directory, { code: 3, out: '', err: 'Cannot write the output\n' }],
       ['a write-protected file', join(directory, 'protected.json'), { code: 3, out: '', err: 'Cannot write the output\n' }],
       ['a new file in a folder that cannot be written', join(locked, 'new.json'), { code: 3, out: '', err: `Cannot create a temporary file next to ${join(locked, 'new.json')}\n` }],

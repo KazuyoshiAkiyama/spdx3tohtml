@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { run } from '../src/cli/run.ts';
-import { embeddedJson, fixture, licenseTexts, repoPath } from './fixture.ts';
+import { embeddedJson, fixture, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { runCli, type Outcome } from './support/cli.ts';
+import { loadAssets } from '../src/assets.ts';
 
-const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
+const assets = loadAssets(repoPath('dist'));
 const BEFORE = fixture('diff/before.spdx.json');
 const AFTER = fixture('diff/after.spdx.json');
 
@@ -23,16 +22,7 @@ before(() => {
 });
 after(() => rmSync(cwd, { recursive: true, force: true }));
 
-async function convert(argv: string[], stdin: string[] = []): Promise<{ code: number; out: string; err: string }> {
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  let out = '';
-  let err = '';
-  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(argv, { stdin, stdout, stderr, cwd, stdinIsTTY: false }, assets);
-  return { code, out, err };
-}
+const convert = (argv: string[], stdin: string[] = []): Promise<Outcome> => runCli(argv, assets, { stdin, cwd });
 
 describe('--diff', () => {
   it('embeds the old document with its base name, and shows the input as the document', async () => {

@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
-import { tmpdir } from 'node:os';
-import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { mount } from '../src/app/mount.ts';
-import { run } from '../src/cli/run.ts';
 import { parseDocument } from '../src/model/document.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
+import { runCli, type Outcome } from './support/cli.ts';
 
 const LIST = licenseTexts();
 const MIT = LIST.texts['MIT'] ?? '';
@@ -29,14 +27,7 @@ describe('the list in the package', () => {
 });
 
 describe('--license-texts', () => {
-  async function convert(argv: string[], input: string): Promise<{ code: number; out: string; err: string }> {
-    const held = { out: '', err: '' };
-    const [stdout, stderr] = [new PassThrough(), new PassThrough()];
-    stdout.on('data', (chunk: Buffer) => { held.out += chunk.toString(); });
-    stderr.on('data', (chunk: Buffer) => { held.err += chunk.toString(); });
-    const code = await run([...argv, '-o', '-'], { stdin: [input], stdout, stderr, cwd: tmpdir(), stdinIsTTY: false }, { css: '', js: '', graph: '', notices: noticesJson(), defaultConfig: '', licenseTexts });
-    return { code, ...held };
-  }
+  const convert = (argv: string[], input: string): Promise<Outcome> => runCli([...argv, '-o', '-'], { css: '', js: '', graph: '', notices: noticesJson(), defaultConfig: '', licenseTexts }, { stdin: [input] });
   const embedded = (html: string): unknown => JSON.parse(/<script type="application\/json" id="license-texts">(.*?)<\/script>/s.exec(html)?.[1] ?? 'null');
 
   it('is on by default, and embeds the texts that the document uses and no other', async () => {

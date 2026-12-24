@@ -4,32 +4,20 @@ import { once } from 'node:events';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { after, before, describe, it } from 'node:test';
-import { run } from '../src/cli/run.ts';
 import { assertGolden } from './golden.ts';
-import { fixture, licenseTexts, repoPath } from './fixture.ts';
+import { fixture, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { runCli, type Outcome } from './support/cli.ts';
+import { loadAssets } from '../src/assets.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 60_000;
 const EXIT = { arguments: 1, input: 2, writing: 3 } as const;
-const dist = (name: string): string => readFileSync(repoPath('dist', name), 'utf8');
-const assets = { css: dist('app.css'), js: dist('app.js'), graph: dist('graph.js'), notices: dist('notices.json'), defaultConfig: dist('default-columns.yaml'), licenseTexts };
+const assets = loadAssets(repoPath('dist'));
 const SOURCE = JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'Person', spdxId: 'urn:p', name: 'p' }] });
 
-interface Outcome { code: number; out: string; err: string }
-
-async function runInProcess(argv: string[], cwd: string, stdin: string[]): Promise<Outcome> {
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  let out = '';
-  let err = '';
-  stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
-  const code = await run(argv, { stdin, stdout, stderr, cwd, stdinIsTTY: false }, assets);
-  return { code, out, err };
-}
+const runInProcess = (argv: string[], cwd: string, stdin: string[]): Promise<Outcome> => runCli(argv, assets, { stdin, cwd });
 
 const page = (argv: string[]): Promise<Outcome> => runInProcess([...argv, '-o', '-'], tmpdir(), [SOURCE]);
 

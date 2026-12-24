@@ -3,15 +3,14 @@ import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { loadAssets } from '../src/assets.ts';
-import { run } from '../src/cli/run.ts';
 import type { ChunkSource } from '../src/convert/input.ts';
 import type { Chunks } from '../src/index.ts';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
+import { runCli, type Outcome } from './support/cli.ts';
 
 const listeners = (): number[] => ['SIGINT', 'SIGTERM', 'exit', 'uncaughtException', 'unhandledRejection'].map((event) => process.listenerCount(event));
 const before = listeners();
@@ -43,16 +42,7 @@ file('broken.json', '{"@graph":[');
 const BAD_YAML = 'columns: [\n';
 file('bad.yaml', BAD_YAML);
 
-async function command(argv: string[], input: Buffer): Promise<{ code: number; out: string; err: string }> {
-  const stdout = new PassThrough();
-  const stderr = new PassThrough();
-  const out: Buffer[] = [];
-  const err: Buffer[] = [];
-  stdout.on('data', (chunk: Buffer) => out.push(chunk));
-  stderr.on('data', (chunk: Buffer) => err.push(chunk));
-  const code = await run(['-o', '-', ...argv], { stdin: [input], stdout, stderr, cwd: folder, stdinIsTTY: false }, assets);
-  return { code, out: Buffer.concat(out).toString('utf8'), err: Buffer.concat(err).toString('utf8') };
-}
+const command = (argv: string[], input: Buffer): Promise<Outcome> => runCli(['-o', '-', ...argv], assets, { stdin: [input], cwd: folder });
 
 async function page(input: Buffer | Chunks, options: Parameters<typeof convert>[2]): Promise<{ html: string; warnings: string[] }> {
   const pieces: string[] = [];
