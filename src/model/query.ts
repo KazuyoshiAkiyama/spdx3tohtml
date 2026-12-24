@@ -13,9 +13,13 @@ interface GraphEdgeRef {
   target: number;
 }
 
+export function needleOf(query: string): string {
+  return query.trim().toLowerCase();
+}
+
 export function objectMatches(obj: JsonObject, filter: Filter): boolean {
   if (filter.type !== '' && !typeNames(obj).includes(filter.type)) return false;
-  const needle = filter.query.trim().toLowerCase();
+  const needle = needleOf(filter.query);
   if (needle === '') return true;
   return containsText(obj, needle);
 }

@@ -1,7 +1,7 @@
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { JsonObject } from './json.ts';
-import { objectMatches, type Filter } from './query.ts';
+import { needleOf, objectMatches, type Filter } from './query.ts';
 import type { Cell } from './cell.ts';
 import { activeColumns, cellText, showsIdentifier, type ColumnFilters, type ColumnId, type Facet, type Row, type TableSort } from './tables.ts';
 
@@ -13,7 +13,7 @@ const MISSES = 2;
 
 export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filter, sort: TableSort | null): readonly Row[] {
   const graph = documentIndex(doc).graph;
-  const needle = filter.query.trim().toLowerCase();
+  const needle = needleOf(filter.query);
   let kept = rows;
   if (needle !== '' || filter.type !== '') {
     const typed = { query: '', type: filter.type };
@@ -77,7 +77,7 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
 }
 
 export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
-  const needle = query.trim().toLowerCase();
+  const needle = needleOf(query);
   if (needle === '') return rows;
   return rows.filter((row) => Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle)));
 }
@@ -95,7 +95,7 @@ export function columnFacets(rows: readonly Row[], column: ColumnId): readonly F
     .sort((left, right) => (left.value === '' ? 1 : 0) - (right.value === '' ? 1 : 0) || CELL_ORDER.compare(left.value, right.value));
 }
 
-const narrows = (before: string, after: string): boolean => after.trim().toLowerCase().includes(before.trim().toLowerCase());
+const narrows = (before: string, after: string): boolean => needleOf(after).includes(needleOf(before));
 
 interface Stage<P> {
   from: readonly Row[];
