@@ -57,7 +57,7 @@ export const SHAPE_OUTLINE: Record<NodeShape, string> = {
   rhomboid: 'M6 5h13l-5 10H1z',
 };
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+export const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function shapeIcon(owner: Document, shape: NodeShape, color: string): Element {
   const svg = owner.createElementNS(SVG_NS, 'svg');

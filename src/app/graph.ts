@@ -10,7 +10,7 @@ import { chooseLabels, comparePriority, LABEL_EDGE, LABEL_SIZE, type LabelBox, t
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
 import { DASH, FADED, HALO_COLOR, labelDepth, STAGE_INSET_LEFT } from './paint.ts';
 import { graphColors, haloFill, nodeColor } from './theme.ts';
-import { NODE_SHAPES, shapeName } from './shapes.ts';
+import { NODE_SHAPES, shapeName, SVG_NS } from './shapes.ts';
 
 const STAGE_PADDING = 28;
 const BADGE_MIN_RADIUS = 7;
@@ -592,8 +592,6 @@ function badgeLayer(container: HTMLElement, badges: () => Badge[]): { draw(): vo
 interface Located extends Point {
   radius: number;
 }
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 interface NodeDragLayer {
   enable(on: boolean): void;

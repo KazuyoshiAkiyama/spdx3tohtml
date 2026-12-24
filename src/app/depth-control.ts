@@ -2,6 +2,7 @@ import type { Lang } from '../html/page.ts';
 import { NO_EXPANSION, sameDepthScene, snapDepth, stepLimit, wholeIfNear, type DepthInfo, type Expansion } from '../model/depth.ts';
 import type { CanvasKind } from '../model/presentation.ts';
 import { text } from './i18n.ts';
+import { SVG_NS } from './shapes.ts';
 
 const DEPTH_STEPS_MAX = 7;
 
@@ -27,8 +28,6 @@ const DEPTH_NUDGE = 0.25;
 interface DepthControl {
   update(model: DepthModel, lang: Lang): void;
 }
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function depthSteps(max: number): (number | null)[] {
   const numbered = Math.max(0, Math.min(max - 1, DEPTH_STEPS_MAX));

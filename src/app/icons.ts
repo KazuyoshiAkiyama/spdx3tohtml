@@ -1,3 +1,5 @@
+import { SVG_NS } from './shapes.ts';
+
 function ring(cx: number, cy: number, r: number): string {
   return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 }
@@ -29,8 +31,6 @@ export const ICON = {
 } as const;
 
 export type IconName = keyof typeof ICON;
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function icon(owner: Document, name: IconName): Element {
   const svg = owner.createElementNS(SVG_NS, 'svg');
