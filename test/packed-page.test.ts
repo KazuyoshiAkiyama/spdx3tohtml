@@ -80,10 +80,8 @@ async function downloads(act: () => void, count: number): Promise<string[]> {
 }
 
 async function written(json: string, options: { partCharacters?: number; lang?: 'ja' } = {}): Promise<string> {
-  const sink = new PassThrough();
   let out = '';
-  sink.on('data', (chunk: Buffer) => { out += chunk.toString(); });
-  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', graph: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], sink, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
+  await streamPage({ source: [json], page: { title: 'rich', css: '', js: '', graph: '', notices: noticesJson(), ...(options.lang ? { lang: options.lang } : {}) }, list: null, vex: [], put: (text) => { out += text; }, ...(options.partCharacters ? { partCharacters: options.partCharacters } : {}) });
   return out;
 }
 

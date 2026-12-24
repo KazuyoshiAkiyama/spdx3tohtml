@@ -130,8 +130,10 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
       ...(diff === undefined ? {} : { diff }),
       list: parsed.licenseTexts ? assets.licenseTexts : null,
       vex: extras.vex,
-      sink: output.sink,
+      put: (text) => put(output.sink, text),
     });
+    output.sink.end();
+    await finished(output.sink);
     return { read, html: parsed.serve ? await readFile(output.temporary).catch(() => null) : null };
   });
   if (typeof written === 'number') return written;
