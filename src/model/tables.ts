@@ -1,7 +1,7 @@
 import { classFields, IN_SCOPE_CLASSES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type ChangeKind } from './diff.ts';
-import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
+import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
