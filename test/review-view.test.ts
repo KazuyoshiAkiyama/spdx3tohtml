@@ -197,6 +197,7 @@ describe('type filter', () => {
     type.dispatchEvent(event(page.document, 'change'));
     assert.equal(find<HTMLSelectElement>(page.root, 'select[data-role="type-filter"]').value, '');
     assert.equal(rowCount(page), 2);
+    click(page, 'button[data-role="page-graph"]');
     assert.equal(page.seen.at(-1)?.nodes.length, 2);
   });
 });
@@ -400,13 +401,21 @@ describe('interface language', () => {
 describe('search', () => {
   for (const role of ['search', 'table-search']) {
     it(`waits for typing to pause before it filters, in ${role}`, async () => {
+      let updates = 0;
       const page = open(documentOf([
         { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
         { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
-      ]), { searchDelay: 20 });
+      ]), {
+        searchDelay: 20,
+        grid: (host, spec, handlers) => {
+          const grid = mountPlainGrid(host, spec, handlers);
+          return { ...grid, update: (model) => void (updates++, grid.update(model)) };
+        },
+      });
       click(page, 'button[data-role="page-table"]');
       const search = find<HTMLInputElement>(page.root, `input[data-role="${role}"]`);
       assert.equal(rowsOf(page, 'packages').length, 1);
+      const before = updates;
       for (const value of ['b', 'be', 'bet']) {
         search.value = value;
         search.dispatchEvent(event(page.document, 'input'));
@@ -415,6 +424,7 @@ describe('search', () => {
       assert.equal(search.value, 'bet');
       await new Promise((resolve) => setTimeout(resolve, 60));
       assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
+      assert.equal(updates, before + 1);
     });
 
     it(`filters at once on Enter and on an empty query, in ${role}`, () => {
