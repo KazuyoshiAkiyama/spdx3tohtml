@@ -1,28 +1,30 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { boxesCollide, chooseLabels, labelBox, LABEL_GAP, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, SHORTEST_LABEL, type LabelBox, type LabelCandidate } from '../src/app/labels.ts';
+import { chooseLabels, comparePriority, LABEL_GAP, LABEL_SIZE, SHORTEST_LABEL, type LabelBox, type LabelCandidate, type LabelPriority } from '../src/app/labels.ts';
 import { layoutPositions } from '../src/app/layout.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { repoPath } from './fixture.ts';
 
 const STAGE = { left: 48, right: 386 };
+const PLANE = { left: -Infinity, right: Infinity };
 
-function labelCollisions(boxes: readonly LabelBox[]): [string, string][] {
+function labelsCloserThan(boxes: readonly LabelBox[], gap: number): [string, string][] {
   const found: [string, string][] = [];
-  const byLeft = [...boxes].sort((left, right) => left.left - right.left);
-  byLeft.forEach((box, place) => {
-    for (let next = place + 1; next < byLeft.length; next += 1) {
-      const other = byLeft[next];
-      if (!other || other.left >= box.right) break;
-      if (boxesCollide(box, other)) found.push([box.id, other.id]);
+  for (const [place, box] of boxes.entries()) {
+    for (const other of boxes.slice(place + 1)) {
+      if (box.left < other.right + gap && other.left < box.right + gap && box.top < other.bottom + gap && other.top < box.bottom + gap) found.push([box.id, other.id]);
     }
-  });
+  }
   return found;
 }
 
+function boxOf(entry: LabelCandidate, stage: { left: number; right: number }): LabelBox | undefined {
+  return chooseLabels([entry], stage)[0];
+}
+
 function candidate(id: string, x: number, y: number, more: Partial<LabelCandidate> = {}): LabelCandidate {
-  return { id, x, y, radius: 6, width: 80, rank: RANK_PLAIN, depth: 2, degree: 1, ...more };
+  return { id, x, y, radius: 6, width: 80, ...more };
 }
 
 function column(zoom: number): LabelCandidate[] {
@@ -30,7 +32,7 @@ function column(zoom: number): LabelCandidate[] {
   for (let lane = 0; lane < 12; lane += 1) {
     for (let row = 0; row < 40; row += 1) {
       const place = lane * 40 + row;
-      found.push(candidate(`f${place}`, lane * 37 * zoom, row * 9 * zoom, { radius: 3 * zoom, width: 40 + (place % 7) * 23, depth: 1 + (place % 4), degree: place % 5 }));
+      found.push(candidate(`f${place}`, lane * 37 * zoom, row * 9 * zoom, { radius: 3 * zoom, width: 40 + (place % 7) * 23 }));
     }
   }
   return found;
@@ -38,79 +40,70 @@ function column(zoom: number): LabelCandidate[] {
 
 describe('label selection', () => {
   it('draws a label below its node with room for the background', () => {
-    const box = labelBox(candidate('a', 100, 50));
+    const box = boxOf(candidate('a', 100, 50), PLANE);
     assert.deepEqual(box, { id: 'a', side: 'below', width: 80, left: 58, top: 59, right: 142, bottom: 59 + LABEL_SIZE + 4 });
   });
 
   it('draws a label that the left edge of the stage would cut to the right of its node', () => {
-    const box = labelBox(candidate('a', 72, 50), STAGE);
+    const box = boxOf(candidate('a', 72, 50), STAGE);
     assert.deepEqual(box, { id: 'a', side: 'right', width: 80, left: 81, top: 42, right: 165, bottom: 58 });
-    assert.equal(labelBox(candidate('a', 100, 50), STAGE).side, 'below');
+    assert.equal(boxOf(candidate('a', 100, 50), STAGE)?.side, 'below');
   });
 
   it('draws a label that the right edge of the stage would cut to the left of its node', () => {
-    const box = labelBox(candidate('a', 370, 50), STAGE);
+    const box = boxOf(candidate('a', 370, 50), STAGE);
     assert.deepEqual(box, { id: 'a', side: 'left', width: 80, left: 277, top: 42, right: 361, bottom: 58 });
   });
 
   it('gives a label that no side holds whole the widest room, and that room is inside the stage', () => {
-    const box = labelBox(candidate('wide', 120, 50, { width: 400 }), STAGE);
-    assert.equal(box.side, 'right');
-    assert.equal(box.left, 129);
-    assert.equal(box.right, STAGE.right);
-    assert.equal(box.width, STAGE.right - 129 - 4);
-    const centered = labelBox(candidate('wide', 217, 50, { width: 400 }), STAGE);
-    assert.deepEqual([centered.side, centered.left, centered.right], ['below', STAGE.left, STAGE.right]);
+    const box = boxOf(candidate('wide', 120, 50, { width: 400 }), STAGE);
+    assert.deepEqual([box?.side, box?.left, box?.right, box?.width], ['right', 129, STAGE.right, STAGE.right - 129 - 4]);
+    const centered = boxOf(candidate('wide', 217, 50, { width: 400 }), STAGE);
+    assert.deepEqual([centered?.side, centered?.left, centered?.right], ['below', STAGE.left, STAGE.right]);
   });
 
   it('leaves the label of a node outside the stage below it, at its whole width', () => {
-    const box = labelBox(candidate('gone', -30, 50), STAGE);
-    assert.deepEqual([box.side, box.width], ['below', 80]);
+    const box = boxOf(candidate('gone', -30, 50), STAGE);
+    assert.deepEqual([box?.side, box?.width], ['below', 80]);
   });
 
   it('keeps every chosen label of a node on the stage inside the stage, without a collision', () => {
-    const boxes = chooseLabels(column(1), false, STAGE);
+    const boxes = chooseLabels(column(1), STAGE);
     const onStage = new Set(column(1).filter((entry) => entry.x >= STAGE.left + SHORTEST_LABEL && entry.x <= STAGE.right - SHORTEST_LABEL).map((entry) => entry.id));
     assert.ok(boxes.some((box) => box.side !== 'below'));
     assert.ok(boxes.some((box) => onStage.has(box.id)));
     for (const box of boxes.filter((entry) => onStage.has(entry.id))) assert.ok(box.left >= STAGE.left && box.right <= STAGE.right, box.id);
-    assert.deepEqual(labelCollisions(boxes), []);
+    assert.deepEqual(labelsCloserThan(boxes, 0), []);
   });
 
   it('never draws two labels that collide, at any zoom', () => {
     for (const zoom of [0.05, 0.2, 0.5, 1, 2, 4, 8, 16, 50]) {
-      const boxes = chooseLabels(column(zoom));
+      const boxes = chooseLabels(column(zoom), PLANE);
       assert.ok(boxes.length > 0, `no label at zoom ${zoom}`);
-      assert.deepEqual(labelCollisions(boxes), [], `zoom ${zoom}`);
-      for (const [place, box] of boxes.entries()) {
-        for (const other of boxes.slice(place + 1)) assert.equal(boxesCollide(box, other, LABEL_GAP - 0.001), false, `zoom ${zoom}: ${box.id} and ${other.id}`);
-      }
+      assert.deepEqual(labelsCloserThan(boxes, LABEL_GAP - 0.001), [], `zoom ${zoom}`);
     }
-    assert.equal(chooseLabels(column(50)).length, column(50).length);
-    assert.ok(chooseLabels(column(0.05)).length < 10);
+    assert.equal(chooseLabels(column(50), PLANE).length, column(50).length);
+    assert.ok(chooseLabels(column(0.05), PLANE).length < 10);
   });
 
-  it('hides the label of lower priority when two collide', () => {
-    const drawn = (candidates: LabelCandidate[]): string[] => chooseLabels(candidates).map((box) => box.id);
-    assert.deepEqual(drawn([candidate('deep', 0, 0, { depth: 3 }), candidate('shallow', 10, 4, { depth: 1 })]), ['shallow']);
-    assert.deepEqual(drawn([candidate('leaf', 0, 0, { degree: 1 }), candidate('hub', 10, 4, { degree: 9 })]), ['hub']);
-    assert.deepEqual(drawn([candidate('b', 0, 0), candidate('a', 10, 4)]), ['a']);
-    assert.deepEqual(drawn([candidate('shallow', 0, 0, { depth: 0, degree: 9 }), candidate('near', 10, 4, { rank: RANK_NEIGHBOR, depth: 5 })]), ['near']);
-    assert.deepEqual(drawn([candidate('near', 0, 0, { rank: RANK_NEIGHBOR, depth: 0 }), candidate('hover', 10, 4, { rank: RANK_HOVERED, depth: 5 })]), ['hover']);
-    assert.deepEqual(drawn([candidate('hover', 0, 0, { rank: RANK_HOVERED, depth: 0, degree: 9 }), candidate('picked', 10, 4, { rank: RANK_SELECTED, depth: 5, degree: 0 })]), ['picked']);
+  it('hides the later label when two collide', () => {
+    const drawn = (candidates: LabelCandidate[]): string[] => chooseLabels(candidates, PLANE).map((box) => box.id);
+    assert.deepEqual(drawn([candidate('first', 10, 4), candidate('second', 0, 0)]), ['first']);
+    assert.deepEqual(drawn([candidate('second', 0, 0), candidate('first', 10, 4)]), ['second']);
     assert.deepEqual(drawn([candidate('left', 0, 0), candidate('right', 200, 0)]), ['left', 'right']);
   });
 
-  it('always draws the label of the selected node', () => {
-    const crowd = column(0.2).map((entry) => ({ ...entry, depth: 0, degree: 99 }));
-    const boxes = chooseLabels([...crowd, candidate('picked', 60, 40, { rank: RANK_SELECTED, depth: 9, degree: 0 })]);
-    assert.equal(boxes[0]?.id, 'picked');
-    assert.deepEqual(labelCollisions(boxes), []);
+  it('orders the labels by depth, then by degree, then by id', () => {
+    const ordered = (...entries: LabelPriority[]): string[] => entries.sort(comparePriority).map((entry) => entry.id);
+    assert.deepEqual(ordered({ id: 'deep', depth: 3, degree: 9 }, { id: 'shallow', depth: 1, degree: 1 }), ['shallow', 'deep']);
+    assert.deepEqual(ordered({ id: 'leaf', depth: 2, degree: 1 }, { id: 'hub', depth: 2, degree: 9 }), ['hub', 'leaf']);
+    assert.deepEqual(ordered({ id: 'b', depth: 2, degree: 1 }, { id: 'a', depth: 2, degree: 1 }), ['a', 'b']);
   });
 
-  it('reports the boxes that overlap', () => {
-    const boxes = [labelBox(candidate('a', 0, 0)), labelBox(candidate('b', 10, 4)), labelBox(candidate('c', 400, 0))];
-    assert.deepEqual(labelCollisions(boxes), [['a', 'b']]);
+  it('always draws the label of the first candidate', () => {
+    const boxes = chooseLabels([candidate('picked', 60, 40), ...column(0.2)], PLANE);
+    assert.equal(boxes[0]?.id, 'picked');
+    assert.deepEqual(labelsCloserThan(boxes, 0), []);
   });
 
   it('hands every node label to the page and sets one label size', async () => {

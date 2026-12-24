@@ -8,19 +8,16 @@ const LABEL_PADDING = 2;
 export const LABEL_GAP = 3;
 export const LABEL_EDGE = 4;
 
-export const RANK_SELECTED = 0;
-export const RANK_HOVERED = 1;
-export const RANK_NEIGHBOR = 2;
-export const RANK_PLAIN = 3;
-export type LabelRank = typeof RANK_SELECTED | typeof RANK_HOVERED | typeof RANK_NEIGHBOR | typeof RANK_PLAIN;
-
 export interface LabelCandidate {
   id: string;
   x: number;
   y: number;
   radius: number;
   width: number;
-  rank: LabelRank;
+}
+
+export interface LabelPriority {
+  id: string;
   depth: number;
   degree: number;
 }
@@ -42,12 +39,11 @@ interface LabelStage {
   right: number;
 }
 
-const WHOLE_PLANE: LabelStage = { left: -Infinity, right: Infinity };
 const SIDES: readonly LabelSide[] = ['below', 'right', 'left'];
 const NODE_GAP = LABEL_MARGIN - LABEL_PADDING;
 export const SHORTEST_LABEL = 48;
 
-export function labelBox(candidate: LabelCandidate, stage: LabelStage = WHOLE_PLANE): LabelBox {
+function labelBox(candidate: LabelCandidate, stage: LabelStage): LabelBox {
   const rooms = SIDES.map((side) => ({ side, room: roomAt(candidate, side, stage) }));
   const widest = rooms.find((entry) => entry.room >= candidate.width) ?? rooms.reduce((best, entry) => (entry.room > best.room ? entry : best));
   if (widest.room < Math.min(candidate.width, SHORTEST_LABEL)) return boxAt(candidate, 'below', candidate.width);
@@ -71,13 +67,12 @@ function boxAt(candidate: LabelCandidate, side: LabelSide, width: number): Label
   return { id, side, width, left, top: y - high / 2, right: left + wide, bottom: y + high / 2 };
 }
 
-export function boxesCollide(left: LabelBox, right: LabelBox, gap = 0): boolean {
+function boxesCollide(left: LabelBox, right: LabelBox, gap: number): boolean {
   return left.left < right.right + gap && right.left < left.right + gap && left.top < right.bottom + gap && right.top < left.bottom + gap;
 }
 
-function comparePriority(left: LabelCandidate, right: LabelCandidate): number {
-  return left.rank - right.rank
-    || left.depth - right.depth
+export function comparePriority(left: LabelPriority, right: LabelPriority): number {
+  return left.depth - right.depth
     || right.degree - left.degree
     || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
 }
@@ -85,11 +80,11 @@ function comparePriority(left: LabelCandidate, right: LabelCandidate): number {
 const CELL_WIDTH = 96;
 const CELL_HEIGHT = 24;
 
-export function chooseLabels(candidates: readonly LabelCandidate[], sorted = false, stage: LabelStage = WHOLE_PLANE): LabelBox[] {
-  const order = sorted ? candidates : [...candidates].sort(comparePriority);
+// The earlier of two candidates keeps its label when the two collide.
+export function chooseLabels(candidates: readonly LabelCandidate[], stage: LabelStage): LabelBox[] {
   const cells = new Map<string, LabelBox[]>();
   const chosen: LabelBox[] = [];
-  for (const candidate of order) {
+  for (const candidate of candidates) {
     if (!(candidate.width > 0)) continue;
     const box = labelBox(candidate, stage);
     const firstColumn = Math.floor((box.left - LABEL_GAP) / CELL_WIDTH);

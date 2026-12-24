@@ -6,7 +6,7 @@ import type { GraphElements } from '../model/presentation.ts';
 import type { ConnectHooks, GraphAttach } from './graph-binding.ts';
 import type { MouseCoords } from 'sigma/types';
 import { indexesInRect, isClick, isDragPress, nearestNode, layoutPlace, nodeDrag, nodeUnder, PICK_PADDING, type DragEnd, type PlacedNode, type Point } from './hit.ts';
-import { chooseLabels, LABEL_EDGE, LABEL_SIZE, RANK_HOVERED, RANK_NEIGHBOR, RANK_PLAIN, RANK_SELECTED, type LabelBox, type LabelCandidate, type LabelRank, type LabelSide } from './labels.ts';
+import { chooseLabels, comparePriority, LABEL_EDGE, LABEL_SIZE, type LabelBox, type LabelCandidate, type LabelSide } from './labels.ts';
 import { flowDirection, layoutPositions, type FlowDirection } from './layout.ts';
 import { DASH, FADED, HALO_COLOR, labelDepth, STAGE_INSET_LEFT } from './paint.ts';
 import { graphColors, haloFill, nodeColor } from './theme.ts';
@@ -359,7 +359,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const unitY = sigma.graphToViewport({ x: 0, y: 1 });
     const scale = Math.abs(unitX.x - origin.x);
     const candidates: LabelCandidate[] = [];
-    const offer = (id: string, rank: LabelRank): void => {
+    const offer = (id: string): void => {
       const attributes = graph.getNodeAttributes(id);
       if (attributes.label === '' || clarity(attributes) < 1) return;
       const x = origin.x + attributes.x * (unitX.x - origin.x) + attributes.y * (unitY.x - origin.x);
@@ -368,25 +368,25 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
       if (y + radius < -LABEL_SIZE * 2 || y - radius > height || x < -LABEL_REACH || x > width + LABEL_REACH) return;
       const labelWidth = measure(attributes.label);
       if (x + labelWidth / 2 < 0 || x - labelWidth / 2 > width) return;
-      candidates.push({ id, x, y, radius, width: labelWidth, rank, depth: Math.max(0, attributes.depth), degree: attributes.degree });
+      candidates.push({ id, x, y, radius, width: labelWidth });
     };
     const special = new Set<string>();
-    const first = (ids: Iterable<string>, rank: LabelRank): void => {
+    const first = (ids: Iterable<string>): void => {
       for (const id of ids) {
         if (special.has(id) || !graph.hasNode(id)) continue;
         special.add(id);
-        offer(id, rank);
+        offer(id);
       }
     };
-    first(selectedNodes, RANK_SELECTED);
-    if (hovered !== null) first([hovered], RANK_HOVERED);
-    first(labelOrder.filter((id) => focus.has(id)), RANK_NEIGHBOR);
+    first(selectedNodes);
+    if (hovered !== null) first([hovered]);
+    first(labelOrder.filter((id) => focus.has(id)));
     if (focus.size === 0) {
       for (const id of labelOrder) {
-        if (!special.has(id) && graph.getNodeAttribute(id, 'depth') <= labelLimit) offer(id, RANK_PLAIN);
+        if (!special.has(id) && graph.getNodeAttribute(id, 'depth') <= labelLimit) offer(id);
       }
     }
-    labelBoxes = chooseLabels(candidates, true, { left: STAGE_INSET_LEFT + LABEL_EDGE, right: width - LABEL_EDGE });
+    labelBoxes = chooseLabels(candidates, { left: STAGE_INSET_LEFT + LABEL_EDGE, right: width - LABEL_EDGE });
     const next = new Map(labelBoxes.map((box): [string, ShownLabel] => [box.id, { side: box.side, text: shorten(graph.getNodeAttribute(box.id, 'label'), box.width) }]));
     const changed = [...next].filter(([id, shown]) => {
       const before = labelsShown.get(id);
@@ -486,9 +486,7 @@ function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAtt
 const LABEL_REACH = 600;
 
 function priorityOrder(graph: MultiDirectedGraph<NodeAttributes, EdgeAttributes>): string[] {
-  const depth = (id: string): number => Math.max(0, graph.getNodeAttribute(id, 'depth'));
-  const degree = (id: string): number => graph.getNodeAttribute(id, 'degree');
-  return graph.nodes().sort((left, right) => depth(left) - depth(right) || degree(right) - degree(left) || (left < right ? -1 : left > right ? 1 : 0));
+  return graph.mapNodes((id, attributes) => ({ id, depth: Math.max(0, attributes.depth), degree: attributes.degree })).sort(comparePriority).map((entry) => entry.id);
 }
 
 // Measures label text in the font Sigma draws it in.
