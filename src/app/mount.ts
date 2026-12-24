@@ -111,6 +111,13 @@ interface Session {
   graphReady: (() => void)[];
 }
 
+interface UndoHistory {
+  undoStack: Snapshot[];
+  redoStack: Snapshot[];
+  restoring: boolean;
+  jump: { before: Snapshot; recorded: boolean } | null;
+}
+
 export interface MountOptions {
   root: HTMLElement;
   document: SpdxDocument;
@@ -178,10 +185,7 @@ export function mount(options: MountOptions): Mounted {
   };
   let shell: ShellHandle | null = null;
   const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null, countsText: '', popupKey: null, graphLoad: 'idle', graphReady: [] };
-  let undoStack: Snapshot[] = [];
-  let redoStack: Snapshot[] = [];
-  let restoring = false;
-  let jump: { before: Snapshot; recorded: boolean } | null = null;
+  const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, jump: null };
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let typeFilter: HTMLSelectElement | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
@@ -253,7 +257,7 @@ export function mount(options: MountOptions): Mounted {
     const find = (id: string | null): number => (id === null ? -1 : graphOf(state.doc).findIndex((obj) => elementId(obj) === id));
     applyTyped();
     leaveInput();
-    restoring = true;
+    history.restoring = true;
     try {
       send({ type: 'offerClosed' });
       send({ type: 'tab', tab: want.tab });
@@ -277,7 +281,7 @@ export function mount(options: MountOptions): Mounted {
         else if (index >= 0) session.tablePage?.reveal(index);
       }
     } finally {
-      restoring = false;
+      history.restoring = false;
     }
   }
 
@@ -309,11 +313,11 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function record(): void {
-    if (restoring || jump?.recorded) return;
-    undoStack.push(jump?.before ?? snapshot());
-    if (jump) jump.recorded = true;
-    if (undoStack.length > HISTORY_LIMIT) undoStack = undoStack.slice(-HISTORY_LIMIT);
-    redoStack = [];
+    if (history.restoring || history.jump?.recorded) return;
+    history.undoStack.push(history.jump?.before ?? snapshot());
+    if (history.jump) history.jump.recorded = true;
+    if (history.undoStack.length > HISTORY_LIMIT) history.undoStack = history.undoStack.slice(-HISTORY_LIMIT);
+    history.redoStack = [];
   }
 
   function restore(saved: Snapshot): void {
@@ -331,17 +335,17 @@ export function mount(options: MountOptions): Mounted {
 
   function undo(): void {
     applyTyped();
-    const saved = undoStack.pop();
+    const saved = history.undoStack.pop();
     if (!saved) return;
-    redoStack.push(snapshot());
+    history.redoStack.push(snapshot());
     restore(saved);
   }
 
   function redo(): void {
     applyTyped();
-    const saved = redoStack.pop();
+    const saved = history.redoStack.pop();
     if (!saved) return;
-    undoStack.push(snapshot());
+    history.undoStack.push(snapshot());
     restore(saved);
   }
 
@@ -581,14 +585,14 @@ export function mount(options: MountOptions): Mounted {
       return;
     }
     const before = snapshot();
-    jump = { before, recorded: false };
+    history.jump = { before, recorded: false };
     try {
       select(index);
       if (state.screen.page.kind === 'table') showInTable();
       else centerInGraph(index);
       if (state.expansion !== before.expansion) record();
     } finally {
-      jump = null;
+      history.jump = null;
     }
     if (graphIndex !== null && field !== null) focusField(field);
   }
@@ -859,8 +863,8 @@ export function mount(options: MountOptions): Mounted {
       counts: session.countsText,
       backHidden: state.trail.length === 0,
       sideLabel: sideLabel(),
-      undoDisabled: undoStack.length === 0,
-      redoDisabled: redoStack.length === 0,
+      undoDisabled: history.undoStack.length === 0,
+      redoDisabled: history.redoStack.length === 0,
       bulkStatus: bulkText,
       boxSelect: state.boxSelect,
       bulkDisabled: state.picked.length === 0,
