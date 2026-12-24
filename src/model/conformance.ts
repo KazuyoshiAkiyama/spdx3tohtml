@@ -117,16 +117,16 @@ const issuesByRoot = new WeakMap<JsonObject, ModelIssue[]>();
 
 function inlineElements(top: JsonObject): { holder: string; element: JsonObject }[] {
   const found: { holder: string; element: JsonObject }[] = [];
-  const walk = (value: Json, holder: string): void => {
+  const walk = (value: Json | undefined, holder: string): void => {
     if (Array.isArray(value)) {
       for (const item of value) walk(item, holder);
       return;
     }
     if (!isNode(value)) return;
     if (typeof value['spdxId'] === 'string') found.push({ holder, element: value });
-    for (const child of Object.values(value)) walk(child, holder);
+    for (const key of Object.keys(value)) walk(value[key], holder);
   };
-  for (const [key, child] of Object.entries(top)) walk(child, key);
+  for (const key of Object.keys(top)) walk(top[key], key);
   return found;
 }
 
