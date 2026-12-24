@@ -368,7 +368,7 @@ async function linkTarget(path: string): Promise<string> {
 export async function openOutput(destination: string | null, stdout: NodeJS.WritableStream): Promise<Output> {
   const existing = destination === null ? null : await stat(destination).catch(() => null);
   if (existing?.isDirectory()) throw new OutputError('Cannot write the output');
-  // The rename would replace a write-protected file, which a write in place refuses, as 0.10.0 and rehash do.
+  // The rename would replace a write-protected file, which a write in place refuses.
   if (destination !== null && existing?.isFile()) await access(destination, fsConstants.W_OK).catch(() => { throw new OutputError('Cannot write the output'); });
   const target = destination !== null && (existing === null || existing.isFile()) ? await realpath(destination).catch(() => linkTarget(destination)) : null;
   const temporary = target === null ? join(tmpdir(), `spdx3tohtml.${randomUUID()}.tmp`) : join(dirname(target), `.${basename(target)}.${randomUUID()}.tmp`);

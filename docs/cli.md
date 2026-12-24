@@ -248,6 +248,7 @@ The rename has these effects:
 
 - A symbolic link as the output path is followed, so the link stays and the file that it names is replaced. When that file does not exist yet, the command creates it.
 - The new file has the mode of the file that it replaces.
+- The new file belongs to the user who runs the command. It does not keep the owner, the ACL, or the extended attributes of the file that it replaces.
 - A hard link to the output file is broken. The other names keep the old content.
 - A write-protected output file is not replaced. The command ends with exit code 3 and `Cannot write the output` before it converts, and the file stays as it was.
 - The folder of the output must be writable, also when the output file exists and is writable. Otherwise the command ends with exit code 3 before it converts, and the error is `Cannot create a temporary file next to <output>`. Version 0.10.0 wrote over such a file in place.
@@ -259,7 +260,7 @@ When the output path is a folder, the command ends with exit code 3 and `Cannot 
 
 A named pipe or a process substitution as the input file, such as `<(zcat big.json.gz)`, has no size. The command reads it like standard input.
 
-`rehash` and the older document of `--diff` are read in parts by the reader of the conversion, so they have the same checks, limits, and errors. An error in the older document of `--diff` starts with its file name and a colon. `--serve` and the input of `--diff` are converted like any other input. `--serve` holds the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
+`rehash` and the older document of `--diff` are read in parts by the reader of the conversion. So they have the same checks of the input, the same limits for reading it, and the same error messages and exit codes for a wrong input. An error in the older document of `--diff` starts with its file name and a colon. The warnings come at another time. `rehash` and the older document of `--diff` write their warnings when the input is read, before the output, so the warnings stay on standard error when a later step fails. The conversion writes its warnings after the page, and none when a check or the write fails. `--serve` and the input of `--diff` are converted like any other input. `--serve` holds the page in memory and serves a page smaller than 2 GiB. With a page of 2 GiB or more, it writes the output file and ends with exit code 3 and `Serving failed`.
 
 `rehash` and the older document of `--diff` hold the whole document in memory. For the AGL SBOM 7 times by `scripts/gen-agl-scale.mjs`, 591 MB, `rehash` took 11.4 s with a peak of 1,465 MiB in one run, measured on the computer of the table above with Node.js 22.24.0. When the heap limit of Node.js is lower than the memory that a document needs, the process aborts with exit code 134 and the error `JavaScript heap out of memory`. To raise the limit, give its size in MiB in `NODE_OPTIONS`:
 
@@ -267,7 +268,14 @@ A named pipe or a process substitution as the input file, such as `<(zcat big.js
 NODE_OPTIONS=--max-old-space-size=8192 spdx3tohtml rehash large.spdx3.json -o output.spdx3.json
 ```
 
-`rehash` writes its output in pieces to a temporary file, as the conversion writes the page, so the effects that this section lists apply to `rehash` too. One element of `@graph`, and the root without `@graph`, must each fit in one string when indented. A larger one ends with exit code 2, no output, and `An element of @graph or the root without @graph is too large to write as one string. A string holds at most 536870888 characters`.
+`rehash` writes its output in pieces to a temporary file, as the conversion writes the page, so the effects that this section lists apply to `rehash` too. Version 0.12.0 wrote the output of `rehash` in place, so these effects are new for `rehash`:
+
+- The folder of `-o` must exist and be writable, also when the output file exists and is writable. Otherwise the command ends with exit code 3 and `Cannot create a temporary file next to <output>`, and an old output file stays as it was.
+- Standard output and an output that is not a regular file need the folder for temporary files that `TMPDIR` sets. When that folder is missing or cannot be written, the command ends with exit code 3 and `Cannot create a temporary file in <folder>. Set TMPDIR to a folder that can be written`.
+- A hard link to the output file is broken. The other names keep the old content.
+- The new file belongs to the user who runs the command. It keeps the mode of the file that it replaces, but not the owner, the ACL, or the extended attributes.
+
+`rehash` checks the output after it has read the input and computed the codes, not before it reads the input as the conversion does. So its warnings about the input come before an error about the output. One element of `@graph`, and the root without `@graph`, must each fit in one string when indented. A larger one ends with exit code 2, no output, and `An element of @graph or the root without @graph is too large to write as one string. A string holds at most 536870888 characters`.
 
 ## Recompute the package verification codes
 
