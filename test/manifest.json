@@ -165,6 +165,7 @@
     "test/root-dialog.test.ts": { "categories": ["edit", "page"] },
     "test/rules.test.ts": { "categories": ["edit", "validate", "table"] },
     "test/export-as.test.ts": { "categories": ["export-and-shell", "page"] },
+    "test/jump-return-after-edit.test.ts": { "categories": ["table", "edit", "page"] },
     "test/scene.test.ts": { "categories": ["graph", "model", "page"] },
     "test/scene-page.test.ts": { "categories": ["graph", "model", "page"] },
     "test/screen.test.ts": { "categories": ["page"] },
