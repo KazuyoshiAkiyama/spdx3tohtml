@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { loadAssets } from '../src/assets.ts';
 import type { ChunkSource } from '../src/convert/input.ts';
 import type { Chunks } from '../src/index.ts';
-import { repoPath } from './fixture.ts';
+import { fixture, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
@@ -27,8 +27,8 @@ const file = (name: string, bytes: string | Buffer): string => {
 const SBOM = readFileSync(repoPath('fixtures/vex/sbom.spdx.json'));
 const AFTER = readFileSync(repoPath('fixtures/diff/after.spdx.json'));
 const BEFORE = readFileSync(repoPath('fixtures/diff/before.spdx.json'));
-const VENDOR = readFileSync(repoPath('fixtures/vex/vendor.openvex.json'), 'utf8');
-const DISTRIBUTOR = readFileSync(repoPath('fixtures/vex/distributor.openvex.json'), 'utf8');
+const VENDOR = fixture('vex/vendor.openvex.json');
+const DISTRIBUTOR = fixture('vex/distributor.openvex.json');
 const CONFIG = readFileSync(repoPath('docs/config-reference.yaml'), 'utf8');
 const ICON = readFileSync(repoPath('examples/s-bomb-icon.png'));
 const INEXACT = Buffer.from(SBOM.toString('utf8').replace('{', '{"n":12345678901234567890,'));
