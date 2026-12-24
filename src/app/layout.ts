@@ -122,7 +122,6 @@ export function layoutPositions(elements: GraphElements, layout: string, directi
 function hierarchy(elements: GraphElements, direction: FlowDirection): Map<string, Point> {
   const graph = new dagre.graphlib.Graph({ multigraph: true });
   graph.setGraph({ rankdir: direction, align: 'UL', nodesep: NODE_GAP, ranksep: RANK_GAP, edgesep: 16 });
-  graph.setDefaultEdgeLabel(() => ({}));
   const ordered = [...elements.nodes].sort((left, right) => left.data.order - right.data.order || left.data.index - right.data.index);
   for (const node of ordered) {
     const label = Math.min(LABEL_MAX, node.data.label.length * LABEL_CHAR);
