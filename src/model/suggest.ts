@@ -1,6 +1,6 @@
 import { classFields } from './catalog.ts';
-import type { SpdxDocument } from './document.ts';
-import { documentIndex, type DocumentIndex } from './index.ts';
+import { graphOf, type SpdxDocument } from './document.ts';
+import type { JsonObject } from './json.ts';
 
 const SUGGESTION_LIMIT = 100;
 
@@ -35,7 +35,7 @@ const CANDIDATE_LENGTH_LIMIT = 200;
 
 const IDENTITY_KEYS = new Set(['spdxId', '@id']);
 const NONE: readonly Candidate[] = [];
-const known = new WeakMap<DocumentIndex, Map<string, readonly Candidate[]>>();
+const known = new WeakMap<JsonObject, Map<string, readonly Candidate[]>>();
 
 export function propertyVocabulary(type: string, key: string): readonly string[] {
   const field = classFields(type).find((entry) => entry.key === key);
@@ -44,29 +44,37 @@ export function propertyVocabulary(type: string, key: string): readonly string[]
 
 export function propertyCandidates(doc: SpdxDocument, type: string, key: string): readonly Candidate[] {
   if (IDENTITY_KEYS.has(key)) return NONE;
-  const index = documentIndex(doc);
-  let cache = known.get(index);
+  let cache = known.get(doc.root);
   if (!cache) {
     cache = new Map();
-    known.set(index, cache);
+    known.set(doc.root, cache);
   }
   const mark = `${type}\0${key}`;
   const cached = cache.get(mark);
   if (cached) return cached;
   const vocabulary = propertyVocabulary(type, key);
-  const counts = index.valuesByKey.get(key);
-  const built: Candidate[] = vocabulary.map((value) => ({ value, count: counts?.get(value) ?? 0 }));
-  if (counts) {
-    const listed = new Set(vocabulary);
-    const stored: Candidate[] = [];
-    for (const [value, count] of counts) {
-      if (listed.has(value) || value === '' || value.length > CANDIDATE_LENGTH_LIMIT || value.includes('\n')) continue;
-      stored.push({ value, count });
-    }
-    stored.sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
-    built.push(...stored);
+  const counts = valueCounts(graphOf(doc), key);
+  const built: Candidate[] = vocabulary.map((value) => ({ value, count: counts.get(value) ?? 0 }));
+  const listed = new Set(vocabulary);
+  const stored: Candidate[] = [];
+  for (const [value, count] of counts) {
+    if (listed.has(value) || value === '' || value.length > CANDIDATE_LENGTH_LIMIT || value.includes('\n')) continue;
+    stored.push({ value, count });
   }
+  stored.sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+  built.push(...stored);
   const result = built.length > 0 ? built : NONE;
   cache.set(mark, result);
   return result;
+}
+
+function valueCounts(graph: readonly JsonObject[], key: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const obj of graph) {
+    const value = obj[key];
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (typeof item === 'string') counts.set(item, (counts.get(item) ?? 0) + 1);
+    }
+  }
+  return counts;
 }

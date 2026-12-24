@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { attachCombobox } from '../src/app/combobox.ts';
 import { parseDocument } from '../src/model/document.ts';
+import { setProperty } from '../src/model/edit.ts';
 import { filterCandidates, propertyCandidates, propertyVocabulary } from '../src/model/suggest.ts';
 
 const PURPOSES = ['application', 'archive', 'container', 'install', 'library', 'operatingSystem', 'other'];
@@ -69,6 +70,14 @@ describe('candidates of a property', () => {
     const vocabulary = propertyVocabulary('software_Package', 'software_primaryPurpose');
     assert.deepEqual(purposes.map((candidate) => candidate.value), [...vocabulary, 'homemade']);
     assert.deepEqual(purposes.filter((candidate) => candidate.count > 0), [{ value: 'install', count: 1 }, { value: 'library', count: 2 }, { value: 'homemade', count: 1 }]);
+  });
+
+  it('counts the values of the document it is given, so an edit moves a count in the edited document and in no other', () => {
+    const versions = [{ value: '1.0', count: 2 }, { value: '2.0', count: 1 }];
+    assert.deepEqual(propertyCandidates(DOC, 'software_Package', 'software_packageVersion'), versions);
+    const edited = setProperty(DOC, 1, 'software_packageVersion', '3.0');
+    assert.deepEqual(propertyCandidates(edited, 'software_Package', 'software_packageVersion'), [{ value: '1.0', count: 1 }, { value: '2.0', count: 1 }, { value: '3.0', count: 1 }]);
+    assert.deepEqual(propertyCandidates(DOC, 'software_Package', 'software_packageVersion'), versions);
   });
 
   it('leaves out an empty text, a text of several lines, and a long text', () => {

@@ -22,7 +22,6 @@ export interface DocumentIndex extends NodeLookup {
   graph: JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
   relationships: readonly number[];
-  valuesByKey: ReadonlyMap<string, ReadonlyMap<string, number>>;
   inlineObjects: number;
 }
 
@@ -79,32 +78,14 @@ export function identifiersOf(lookup: NodeLookup, value: Json | undefined, types
 function buildIndex(graph: JsonObject[]): DocumentIndex {
   const byId = new Map<string, number[]>();
   const relationships: number[] = [];
-  const valuesByKey = new Map<string, Map<string, number>>();
   let inlineObjects = 0;
   graph.forEach((obj, index) => {
-    countValues(obj, valuesByKey);
     const id = elementId(obj);
     if (id !== undefined) push(byId, id, index);
     if (isRelationship(obj)) relationships.push(index);
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, at: (position) => graph[position], first: (id) => byId.get(id)?.[0], relationships, valuesByKey, inlineObjects };
-}
-
-function countValues(obj: JsonObject, valuesByKey: Map<string, Map<string, number>>): void {
-  for (const key of Object.keys(obj)) {
-    const value = obj[key];
-    const items = Array.isArray(value) ? value : [value];
-    for (const item of items) {
-      if (typeof item !== 'string') continue;
-      let counts = valuesByKey.get(key);
-      if (!counts) {
-        counts = new Map();
-        valuesByKey.set(key, counts);
-      }
-      counts.set(item, (counts.get(item) ?? 0) + 1);
-    }
-  }
+  return { graph, byId, at: (position) => graph[position], first: (id) => byId.get(id)?.[0], relationships, inlineObjects };
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {
