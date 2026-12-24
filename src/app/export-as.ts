@@ -165,12 +165,15 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   }
 
   // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
-  function sent(name: string, content: Blob, held: SpdxDocument): boolean {
+  function delivered(name: string, content: Blob, held: SpdxDocument, stamp: Stamp | null): boolean {
     download(owner, name, content);
-    if (!host.framed || held === exportedDocument) return true;
-    unconfirmed = name;
-    render();
-    return false;
+    if (host.framed && held !== exportedDocument) {
+      unconfirmed = name;
+      render();
+      return false;
+    }
+    noteExported(held, stamp);
+    return true;
   }
 
   async function exportAs(): Promise<void> {
@@ -189,12 +192,11 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
         await target.write(await page);
         chosen = target.name;
         picked = true;
-      } catch {
-        if (!sent(name, await page, held)) return;
-      }
-    } else if (!sent(name, await page, held)) return;
+      } catch {}
+    }
+    if (picked) noteExported(held, stamp);
+    else if (!delivered(name, await page, held, stamp)) return;
     const html = await page;
-    noteExported(held, stamp);
     const same = picked && chosen === current;
     dialog.ask(same ? 'same' : 'other', chosen, () => {
       if (same && host.location.protocol === 'file:') host.location.reload();
@@ -230,15 +232,13 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     exportAs,
     exportJson() {
       const { exported, stamp } = written();
-      if (sent(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc)) noteExported(state.doc, stamp);
+      delivered(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc, stamp);
     },
     exportHtml() {
       const held = state.doc;
       const { exported, stamp } = written();
       const name = `${fileStem(pageParts.title)}.html`;
-      void pageBlob(exported).then((page) => {
-        if (sent(name, page, held)) noteExported(held, stamp);
-      });
+      void pageBlob(exported).then((page) => delivered(name, page, held, stamp));
     },
   };
 }
