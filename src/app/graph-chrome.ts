@@ -195,9 +195,10 @@ export function renderLegend(
       row.dataset['shape'] = entry.shape;
       row.disabled = activeType === null;
       row.setAttribute('aria-pressed', activeType === entry.type ? 'true' : 'false');
-      const partial = entry.total !== undefined && entry.total > entry.count;
-      const count = el(owner, 'span', { text: partial ? `${number.format(entry.count)} / ${number.format(entry.total ?? 0)}` : number.format(entry.count), className: 'legend-count' });
-      if (partial) count.title = text(lang, 'legendShown', { shown: number.format(entry.count), total: number.format(entry.total ?? 0) });
+      const total = entry.total;
+      const partial = total !== undefined && total > entry.count;
+      const count = el(owner, 'span', { text: partial ? `${number.format(entry.count)} / ${number.format(total)}` : number.format(entry.count), className: 'legend-count' });
+      if (partial) count.title = text(lang, 'legendShown', { shown: number.format(entry.count), total: number.format(total) });
       row.append(shapeIcon(owner, entry.shape, nodeColor(owner, entry.color)), el(owner, 'span', { text: entry.type }), count);
       row.addEventListener('click', () => onType(entry.type));
       item.append(row);
