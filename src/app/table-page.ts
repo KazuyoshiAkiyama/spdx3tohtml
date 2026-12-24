@@ -111,6 +111,10 @@ const DOUBLE_CLICK = 600;
 // A touch that lifts after a long press clicks where the finger was, so the menu starts below that point.
 const TOUCH_CLEARANCE = 12;
 
+function inView(at: number, room: number, size: number): number {
+  return Math.max(4, room > 0 ? Math.min(at, room - size) : at);
+}
+
 export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | null }>;
 
 export interface ScopeName {
@@ -281,6 +285,11 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
   let closeFloating: (() => void) | null = null;
   let opener: (() => HTMLElement | null) | null = null;
 
+  function viewSize(): { width: number; height: number } {
+    const view = owner.defaultView;
+    return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
+  }
+
   function dismiss(): boolean {
     if (!closeFloating) return false;
     closeFloating();
@@ -405,11 +414,9 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       }
     }
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const view = owner.defaultView;
-      const width = view?.innerWidth ?? 0;
-      const height = view?.innerHeight ?? 0;
-      menu.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - 232) : at.x)}px`;
-      menu.style.top = `${Math.max(4, height > 0 ? Math.min(at.y + TOUCH_CLEARANCE, height - 24 - 38 * menu.children.length) : at.y + TOUCH_CLEARANCE)}px`;
+      const { width, height } = viewSize();
+      menu.style.left = `${inView(at.x, width, 232)}px`;
+      menu.style.top = `${inView(at.y + TOUCH_CLEARANCE, height, 24 + 38 * menu.children.length)}px`;
     }
     float(menu, focusedInGrid());
     menu.querySelector('button')?.focus();
@@ -459,12 +466,10 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', text(lang, 'filterColumn', { column: columnTitle(lang, column) }));
     box.dataset['column'] = column;
-    const view = owner.defaultView;
-    const width = view?.innerWidth ?? 0;
-    const height = view?.innerHeight ?? 0;
+    const { width, height } = viewSize();
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const top = Math.max(4, height > 0 ? Math.min(at.y, height - 260) : at.y);
-      box.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - FILTER_WIDTH - 4) : at.x)}px`;
+      const top = inView(at.y, height, 260);
+      box.style.left = `${inView(at.x, width, FILTER_WIDTH + 4)}px`;
       box.style.top = `${top}px`;
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - top - 8)}px`;
     }
@@ -585,11 +590,9 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', text(lang, 'columnMenu', { column: columnTitle(lang, column) }));
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      const view = owner.defaultView;
-      const width = view?.innerWidth ?? 0;
-      const height = view?.innerHeight ?? 0;
-      menu.style.left = `${Math.max(4, width > 0 ? Math.min(at.x, width - 232) : at.x)}px`;
-      menu.style.top = `${Math.max(4, height > 0 ? Math.min(at.y, height - 100) : at.y)}px`;
+      const { width, height } = viewSize();
+      menu.style.left = `${inView(at.x, width, 232)}px`;
+      menu.style.top = `${inView(at.y, height, 100)}px`;
     }
     const filter = action(owner, 'column-menu-filter', text(lang, 'columnFilter'), () => {
       dismiss();
@@ -623,11 +626,9 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', text(lang, 'columnsPick'));
     const at = anchor.getBoundingClientRect();
-    const view = owner.defaultView;
-    const width = view?.innerWidth ?? 0;
-    const height = view?.innerHeight ?? 0;
+    const { width, height } = viewSize();
     if (Number.isFinite(at.left) && Number.isFinite(at.bottom)) {
-      box.style.left = `${Math.max(4, width > 0 ? Math.min(at.left, width - FILTER_WIDTH - 4) : at.left)}px`;
+      box.style.left = `${inView(at.left, width, FILTER_WIDTH + 4)}px`;
       box.style.top = `${at.bottom}px`;
       if (height > 0) box.style.maxHeight = `${Math.max(200, height - at.bottom - 8)}px`;
     }
