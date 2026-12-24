@@ -163,7 +163,7 @@ export function writeStrip<R extends GridRow>(strip: HTMLButtonElement, model: G
   const label = model.stripTitles[column] ?? column;
   strip.title = label;
   strip.setAttribute('aria-label', label);
-  strip.closest('th, .tabulator-col')?.classList.toggle('column-filtered', model.filtered.has(column));
+  strip.closest('.tabulator-col')?.classList.toggle('column-filtered', model.filtered.has(column));
 }
 
 export function cellClasses(column: GridColumn): string[] {
@@ -183,7 +183,7 @@ export function writeHead<R extends GridRow>(head: Head, model: GridModel<R>, co
   head.funnel.setAttribute('aria-label', label);
   head.funnel.setAttribute('aria-pressed', active ? 'true' : 'false');
   head.title.title = model.hints[column] ?? '';
-  const cell = head.funnel.closest('th, .tabulator-col');
+  const cell = head.funnel.closest('.tabulator-col');
   const sorted = model.sort?.column === column ? model.sort.direction : null;
   cell?.setAttribute('aria-sort', sorted === null ? 'none' : sorted === 'asc' ? 'ascending' : 'descending');
   cell?.classList.toggle('column-filtered', active);
@@ -195,10 +195,8 @@ function opensMenu(event: KeyboardEvent): boolean {
 }
 
 function columnOf(target: EventTarget | null): string | undefined {
-  const cell = target instanceof Element ? target.closest('[tabulator-field], td[data-column]') : null;
-  const field = cell?.getAttribute('tabulator-field');
-  if (field === null || field === undefined) return cell?.getAttribute('data-column') ?? undefined;
-  return field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : undefined;
+  const field = target instanceof Element ? target.closest('[tabulator-field]')?.getAttribute('tabulator-field') : null;
+  return field?.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : undefined;
 }
 
 export interface FocusCause {

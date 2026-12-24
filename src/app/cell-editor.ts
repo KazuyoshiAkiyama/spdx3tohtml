@@ -59,7 +59,7 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     open = false;
     combobox?.close();
     const value = commit ? changed() : null;
-    const back = cell.closest<HTMLElement>('.tabulator-tableholder') ?? cell.closest<HTMLElement>('[tabindex]');
+    const back = cell.closest<HTMLElement>('.tabulator-tableholder');
     cell.classList.remove('cell-editing');
     cell.replaceChildren(...shown);
     if (refocus) back?.focus({ preventScroll: true });
