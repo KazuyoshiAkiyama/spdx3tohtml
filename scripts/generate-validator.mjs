@@ -8,7 +8,7 @@ import { renderSchemaFacts } from './schema-facts.mjs';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false, code: { source: true, esm: true } });
 const validate = ajv.compile(schemaJson);
-const REWRITES = [appendErrorsInPlace, copyEvaluatedProps, resetPropsPerPass, dispatchAnyClass];
+const REWRITES = [appendErrorsInPlace, copyEvaluatedProps, resetPropsPerPass, dispatchAnyClass, referenceFirst];
 writeFileSync(new URL('../src/model/validate-spdx.generated.js', import.meta.url), REWRITES.reduce((source, rewrite) => rewrite(source), standaloneCode(ajv, validate)));
 console.log('wrote src/model/validate-spdx.generated.js');
 writeFileSync(new URL('../src/model/schema-facts.generated.ts', import.meta.url), renderSchemaFacts(schemaJson));
@@ -114,4 +114,31 @@ function dispatchAnyClass(source) {
     + `${name}.errors = null;${name}.evaluated.props = branch.evaluated.props;${name}.evaluated.items = branch.evaluated.items;return true;}`;
   const table = `const anyClass = new Map([${classes.map((type, at) => `[${JSON.stringify(type)},${branches[at]}]`).join(',')}]);`;
   return `${source.replace(header, header + fast)}${table}`;
+}
+
+// Each *_derived anyOf puts its inline classes, 41 for Element, before its BlankNodeOrIRI branch, so Ajv runs every class on a reference.
+function referenceFirst(source) {
+  const pattern = source.indexOf('schemaPath:"#/$defs/IRI/pattern"');
+  const reference = /^function (validate\d+)\(/.exec(source.slice(source.lastIndexOf('function ', pattern)))?.[1];
+  if (reference === undefined || !source.includes('schemaPath:"#/$defs/BlankNode/pattern"', pattern)) throw new Error('cannot find the check of a reference');
+  const call = `${reference}(data, {instancePath,parentData,parentDataProperty,rootData,dynamicAnchors})`;
+  const last = `if(!(${call})){if(vErrors === null){vErrors = ${reference}.errors;}else {for(const e of ${reference}.errors){vErrors.push(e);}}errors = vErrors.length;}var _valid0 = `;
+  for (const [name, def] of Object.entries(schemaJson.$defs)) {
+    if (def.anyOf?.at(-1)?.$ref === '#/$defs/BlankNodeOrIRI' && def.anyOf.length > 1 && def.anyOf[0].type !== 'object') throw new Error(`${name} lets a string pass a branch before BlankNodeOrIRI, so a reference could evaluate properties`);
+  }
+  const names = [];
+  let rewritten = source;
+  for (let at = source.indexOf(last); at >= 0; at = source.indexOf(last, at + 1)) {
+    if (!/^_errs\d+ === errors;valid0 = valid0 \|\| _valid0;if\(!valid0\)\{const err\d+ = \{instancePath,schemaPath:"#\/anyOf",keyword:"anyOf"/.test(source.slice(at + last.length))) continue;
+    const name = /^function (validate\d+)\(/.exec(source.slice(source.lastIndexOf('function ', at)))?.[1];
+    if (name === undefined) throw new Error('cannot find the function of a reference branch');
+    names.push(name);
+  }
+  for (const name of names) {
+    const head = `function ${name}(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){let vErrors = null;let errors = 0;const evaluated0 = ${name}.evaluated;if(evaluated0.dynamicProps){evaluated0.props = undefined;}if(evaluated0.dynamicItems){evaluated0.items = undefined;}`;
+    if (!rewritten.includes(head)) throw new Error(`${name} does not start as a function with evaluated properties`);
+    rewritten = rewritten.replace(head, `${head}if(typeof data === "string" && ${call}){${name}.errors = null;return true;}`);
+  }
+  if (names.length === 0) throw new Error('found no property that takes a reference');
+  return rewritten;
 }
