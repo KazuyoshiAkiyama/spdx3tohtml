@@ -530,8 +530,8 @@ async function labelPriority(page, name) {
   if (!chosen) return fail('the graph has no node to click');
   await page.mouse.click(chosen.x, chosen.y);
   await settle(page);
-  // Picked after the click, whose inspector can cover a node. A label this far away cannot collide with the label of the selected node, which would drop it.
-  const pointed = (await nodesByRoom(page)).find((node) => Math.hypot(node.x - chosen.x, node.y - chosen.y) > 300);
+  // Picked after the click, whose inspector can cover a node. A label on another line cannot collide with the label of the selected node, which would drop it.
+  const pointed = (await nodesByRoom(page)).find((node) => node.index !== chosen.index && Math.abs(node.y - chosen.y) > 120);
   if (!pointed) return fail('the graph has no second node far from the selected one');
   await page.mouse.move(pointed.x, pointed.y);
   await settle(page);
@@ -3029,7 +3029,7 @@ async function largeView(page, name, shotPrefix) {
   await page.click('[data-role="page-next"]');
   if (!(await rowsOfPage('2', first))) fail('the next page button did not show other rows as page 2');
 
-  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell:not(.tabulator-range-row-header)').nth(1);
+  const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-id"]');
   const wanted = await cell.textContent();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   try {
@@ -3055,6 +3055,13 @@ async function largeView(page, name, shotPrefix) {
 }
 
 const problems = [];
+// On exit, so that a step that throws still reports what the steps before it found.
+process.on('exit', () => {
+  if (problems.length === 0) return;
+  console.error('SMOKE FAIL');
+  for (const p of problems) console.error(' -', p);
+  process.exitCode = 1;
+});
 const browser = await chromium.launch();
 for (const view of [
   { name: 'desktop', width: 1280, height: 800 },
@@ -3142,9 +3149,4 @@ for (const view of [
   await page.close();
 }
 await browser.close();
-if (problems.length > 0) {
-  console.error('SMOKE FAIL');
-  for (const p of problems) console.error(' -', p);
-  process.exit(1);
-}
-console.log('SMOKE OK');
+if (problems.length === 0) console.log('SMOKE OK');
