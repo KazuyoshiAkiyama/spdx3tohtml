@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import { elementId, graphOf, isRelationship, relatableId, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, startLimit, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
+import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, startLimit, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
@@ -8,7 +8,7 @@ import { detailElements } from '../model/detail-graph.ts';
 import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { scopeElements } from '../model/scope.ts';
+import { drawnElements, scopeDepth, scopedElements } from '../model/scene.ts';
 import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
@@ -168,8 +168,6 @@ export function mount(options: MountOptions): Mounted {
   let redoStack: Snapshot[] = [];
   let restoring = false;
   let jump: { before: Snapshot; recorded: boolean } | null = null;
-  let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
-  let wholeCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
   let pendingView: GraphView | null = null;
   let jumpReturn: JumpReturn | null = null;
   let tablePage: TablePage | null = null;
@@ -354,25 +352,12 @@ export function mount(options: MountOptions): Mounted {
     return scopeIndex(state.doc, state.scope);
   }
 
-  function inScope(elements: GraphElements): GraphElements {
-    const scope = scopeAt();
-    return scope === null ? elements : scopeElements(state.doc, elements, scope);
-  }
-
   function depthInfo(): DepthInfo {
-    const scope = scopeAt();
-    if (depthCache?.root === state.doc.root && depthCache.scope === scope) return depthCache.info;
-    const info = depthOf(wholeElements('human'));
-    depthCache = { root: state.doc.root, scope, info };
-    return info;
+    return scopeDepth(state.doc, scopeAt());
   }
 
   function wholeElements(canvas: CanvasKind): GraphElements {
-    const scope = scopeAt();
-    if (wholeCache?.root === state.doc.root && wholeCache.scope === scope && wholeCache.canvas === canvas) return wholeCache.elements;
-    const elements = inScope(graphElements(state.doc, { query: '', type: '' }, { canvas }));
-    wholeCache = { root: state.doc.root, scope, canvas, elements };
-    return elements;
+    return scopedElements(state.doc, scopeAt(), canvas);
   }
 
   function setScope(index: number | null): void {
@@ -710,15 +695,8 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function currentElements(): GraphElements {
-    const center = detailOf();
-    if (center !== null) return detailElements(state.doc, center);
-    const filtered = state.query.trim() !== '' || state.type !== '';
-    const drawn = filtered ? inScope(graphElements(state.doc, { query: state.query, type: state.type }, { canvas: state.canvas })) : wholeElements(state.canvas);
-    if (state.canvas !== 'human') return drawn;
-    const info = depthInfo();
-    const sized = withDepth(drawn, info);
-    if (!depth.active()) return sized;
-    return limitDepth(sized, info, depth.at(), state.expansion).elements;
+    const filter = { query: state.query, type: state.type };
+    return drawnElements({ doc: state.doc, scope: scopeAt(), canvas: state.canvas, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
   }
 
   function clearElements(): GraphElements {
