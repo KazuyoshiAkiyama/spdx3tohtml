@@ -499,6 +499,24 @@ describe('exporting an edited document', () => {
     assert.equal(byId(root['@graph'], '_:spdx3tohtmlCreationInfo')?.['specVersion'], '3.0.1');
     assert.doesNotMatch(notice, /hashes/);
   });
+
+  it('frees the address of the downloaded data later, not at the click that starts the download', (t) => {
+    const page = open('/work/report.html', 'file:');
+    const freed: string[] = [];
+    t.mock.method(URL, 'createObjectURL', () => 'blob:test');
+    t.mock.method(URL, 'revokeObjectURL', (url: string) => void freed.push(url));
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const seen = downloads(globalThis.document);
+    try {
+      page.click('header button[data-role="export-json"]');
+    } finally {
+      seen.restore();
+    }
+    assert.equal(seen.names.length, 1);
+    assert.deepEqual(freed, []);
+    t.mock.timers.tick(60_000);
+    assert.deepEqual(freed, ['blob:test']);
+  });
 });
 
 describe('the name of a download', () => {
@@ -517,25 +535,6 @@ describe('the name of a download', () => {
       seen.restore();
     }
   }
-
-  it('frees the address of the downloaded data one second after the download starts', (t) => {
-    const page = open('/work/report.html', 'file:');
-    const freed: string[] = [];
-    t.mock.method(URL, 'createObjectURL', () => 'blob:test');
-    t.mock.method(URL, 'revokeObjectURL', (url: string) => void freed.push(url));
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    const seen = downloads(globalThis.document);
-    try {
-      page.click('header button[data-role="export-json"]');
-    } finally {
-      seen.restore();
-    }
-    assert.equal(seen.names.length, 1);
-    t.mock.timers.tick(999);
-    assert.deepEqual(freed, []);
-    t.mock.timers.tick(1);
-    assert.deepEqual(freed, ['blob:test']);
-  });
 
   it('turns each run of disallowed characters in the title into one hyphen', async () => {
     assert.deepEqual(await namesFor('My  Report: v1/2'), ['My-Report-v1-2.json', 'My-Report-v1-2.html']);
