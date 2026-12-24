@@ -914,7 +914,7 @@ export function mount(options: MountOptions): Mounted {
     edits.elementDialog?.apply();
     edits.relationshipDialog?.apply();
     saving.dialog.apply();
-    licenseDialog?.apply();
+    licenseDialog.apply();
     edits.bulkDialog?.apply();
     edits.cascadeDialog?.apply();
     edits.rootDialog?.apply();
@@ -1421,7 +1421,7 @@ export function mount(options: MountOptions): Mounted {
       send({ type: 'menu', open });
     },
     licenses() {
-      licenseDialog?.open();
+      licenseDialog.open();
     },
     validation() {
       send({ type: 'panelRequested' });

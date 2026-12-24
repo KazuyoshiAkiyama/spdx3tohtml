@@ -137,7 +137,7 @@ interface Saving {
   saveHtml(): void;
 }
 
-export function createSaving({ owner, original, parts, now, save: host, state, validated, render }: SavingHost): Saving {
+export function createSaving({ owner, original, parts: pageParts, now, save: host, state, validated, render }: SavingHost): Saving {
   const dialog = buildSavedDialog(owner, () => state.lang);
   let savedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;
@@ -149,7 +149,7 @@ export function createSaving({ owner, original, parts, now, save: host, state, v
   }
 
   function pageBlob(saved: SpdxDocument): Promise<Blob> {
-    const page = savedPage({ ...parts, lang: state.lang }, saved);
+    const page = savedPage({ ...pageParts, lang: state.lang }, saved);
     return page.then((parts) => blobInBatches(parts, 'text/html'));
   }
 
@@ -166,7 +166,7 @@ export function createSaving({ owner, original, parts, now, save: host, state, v
     // The picker opens before the compression ends, while the click still counts as a user activation.
     const page = pageBlob(edited);
     const current = locationFileName(host.location.pathname);
-    const name = `${saveStem(htmlStem(current) ?? fileStem(parts.title), !sameDocument(original, held))}.html`;
+    const name = `${saveStem(htmlStem(current) ?? fileStem(pageParts.title), !sameDocument(original, held))}.html`;
     let saved = name;
     let picked = false;
     if (host.pick) {
@@ -215,13 +215,13 @@ export function createSaving({ owner, original, parts, now, save: host, state, v
     saveAs,
     saveJson() {
       const { saved, stamp } = written();
-      download(owner, `${fileStem(parts.title)}.json`, blobInBatches(indentedPieces(saved), 'application/ld+json'));
+      download(owner, `${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(saved), 'application/ld+json'));
       noteSaved(state.doc, stamp);
     },
     saveHtml() {
       const held = state.doc;
       const { saved, stamp } = written();
-      const name = `${fileStem(parts.title)}.html`;
+      const name = `${fileStem(pageParts.title)}.html`;
       void pageBlob(saved).then((page) => {
         download(owner, name, page);
         noteSaved(held, stamp);
