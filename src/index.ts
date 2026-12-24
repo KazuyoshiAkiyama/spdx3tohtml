@@ -40,7 +40,7 @@ export interface Converted {
 
 /** The input or an option is refused. The message is the line that the command prints. */
 export class InputError extends Error {
-  override name = 'InputError';
+  override readonly name = 'InputError';
 }
 
 type Check = readonly [valid: (value: unknown) => boolean, message: (value: unknown) => string];

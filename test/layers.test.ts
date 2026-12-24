@@ -16,14 +16,14 @@ const CORE = ['src/model/', 'src/html/', 'src/config/', 'src/notice/'];
 const PARTS_ENTRY = 'src/parts/index.ts';
 const CONVERT = 'src/convert/';
 const ASSETS = 'src/assets.ts';
-const PARTS_OWN_TEST = 'src/parts/';
 
 const LAYERS: readonly Layer[] = [
   { name: 'core', folders: CORE, mayImport: [...CORE, PARTS_ENTRY], node: [] },
   { name: 'the conversion', folders: [CONVERT], mayImport: [CONVERT, ...CORE, PARTS_ENTRY, 'src/parts/node.ts'], node: ['node:buffer'] },
   { name: 'the page', folders: ['src/app/'], mayImport: ['src/app/', ...CORE, PARTS_ENTRY], node: [] },
   { name: 'the assets', folders: [ASSETS], mayImport: CORE, node: ['node:fs', 'node:path', 'node:zlib'] },
-  { name: 'the API', folders: ['src/index.ts'], mayImport: [CONVERT, ASSETS, ...CORE], node: ['node:fs', 'node:path', 'node:url', 'node:zlib'] },
+  { name: 'the API', folders: ['src/index.ts'], mayImport: [CONVERT, ASSETS, ...CORE], node: ['node:path', 'node:url'] },
+  { name: 'the parts', folders: ['src/parts/'], mayImport: ['src/parts/'], node: ['node:zlib'] },
   { name: 'the command', folders: ['src/cli/'], mayImport: ['src/cli/', CONVERT, ASSETS, ...CORE, 'src/parts/'], node: 'any' },
 ];
 
@@ -44,7 +44,7 @@ function breaches(): string[] {
 
 function unplaced(): string[] {
   return [...repoSources('src')].flatMap((file) => {
-    const rows = LAYERS.filter((layer) => within(file, layer.folders)).length + (file.startsWith(PARTS_OWN_TEST) ? 1 : 0);
+    const rows = LAYERS.filter((layer) => within(file, layer.folders)).length;
     return rows === 1 ? [] : [`${file} lies in ${rows} rows: each file of src lies in one`];
   });
 }

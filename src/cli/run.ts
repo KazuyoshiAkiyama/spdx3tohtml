@@ -61,7 +61,7 @@ Options:
 `;
 
 export interface CliIo {
-  stdin: AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
+  stdin: ChunkSource;
   stdout: NodeJS.WritableStream;
   stderr: NodeJS.WritableStream;
   cwd: string;

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { loadAssets } from '../src/assets.ts';
 import { run } from '../src/cli/run.ts';
+import type { ChunkSource } from '../src/convert/input.ts';
+import type { Chunks } from '../src/index.ts';
 import { repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
@@ -51,11 +53,14 @@ async function command(argv: string[], input: Buffer): Promise<{ code: number; o
   return { code, out: Buffer.concat(out).toString('utf8'), err: Buffer.concat(err).toString('utf8') };
 }
 
-async function page(input: Buffer, options: Parameters<typeof convert>[2]): Promise<{ html: string; warnings: string[] }> {
+async function page(input: Buffer | Chunks, options: Parameters<typeof convert>[2]): Promise<{ html: string; warnings: string[] }> {
   const pieces: string[] = [];
-  const { warnings } = await convert([input], (piece) => { pieces.push(piece); }, options);
+  const { warnings } = await convert(Buffer.isBuffer(input) ? [input] : input, (piece) => { pieces.push(piece); }, options);
   return { html: pieces.join(''), warnings };
 }
+
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+void (true satisfies Same<Chunks, ChunkSource>);
 
 async function refusal(input: Buffer, options: Parameters<typeof convert>[2]): Promise<string> {
   const error: unknown = await convert([input], () => {}, options).then(() => null, (thrown: unknown) => thrown);
@@ -200,6 +205,22 @@ describe('convert', () => {
     assert.equal(await refusal(Buffer.from('{"x":"large root","@graph":[{"a":1}]}'), {}), `The root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`);
   });
 
+  it('reads a Node.js Readable, a web ReadableStream and pieces of one byte as it reads one buffer', async () => {
+    const { html } = await page(SBOM, {});
+    const inputs: [name: string, input: Chunks][] = [
+      ['Readable', createReadStream(repoPath('fixtures/vex/sbom.spdx.json'), { highWaterMark: 64 })],
+      ['ReadableStream', new Blob([SBOM]).stream()],
+      ['pieces of one byte', [...SBOM].map((byte) => Uint8Array.of(byte))],
+    ];
+    for (const [name, input] of inputs) assert.ok((await page(input, {})).html === html, name);
+  });
+
+  it('writes two pages at once as it writes each alone', async () => {
+    const alone = [(await page(SBOM, {})).html, (await page(AFTER, { diff: { name: 'before.spdx.json', input: [BEFORE] }, theme: 'nord' })).html];
+    const together = await Promise.all([page(SBOM, {}), page(AFTER, { diff: { name: 'before.spdx.json', input: [BEFORE] }, theme: 'nord' })]);
+    assert.ok(together.every(({ html }, at) => html === alone[at]));
+  });
+
   it('returns the warning lines and prints nothing', async (t) => {
     const write = t.mock.method(process.stderr, 'write');
     const { warnings } = await page(INEXACT, {});
@@ -225,6 +246,8 @@ describe('the declaration file', () => {
       "const options: ConvertOptions = { title: 't', lang: 'ja', theme: 'nord', edit: false, view: 'table', icon: { name: 'a.png', bytes: new Uint8Array() }, config: '', vex: [{ name: 'v', text: '' }], diff: { name: 'd', input }, licenseTexts: false };",
       'const done: Promise<Converted> = convert(input, async (piece: string) => { void piece; }, options);',
       'void done.catch((error: unknown) => error instanceof InputError ? error.message : error);',
+      "const name: 'InputError' = new InputError('x').name;",
+      'void name;',
       "// @ts-expect-error: view takes both, table or graph",
       "void convert(input, () => {}, { view: 'all' });",
       '',
