@@ -85,8 +85,14 @@ function trackPending() {
   window.addEventListener('wheel', () => { window.smoke.wheels += 1; }, { capture: true, passive: true });
 }
 
-async function documentInFile() {
-  const read = await readParts(partsInHtml(readFileSync(target, 'utf8'), 'main', ROOT_ID.main), (value) => value);
+// The page takes the save picker when it starts, so the stand-in is there before it. Until a step sets another answer, the picker closes, as headless Chromium closes its own.
+function standInPicker() {
+  window.smoke.pick = () => Promise.reject(new DOMException('', 'AbortError'));
+  window.showSaveFilePicker = (options) => window.smoke.pick(options);
+}
+
+async function documentInFile(html = readFileSync(target, 'utf8')) {
+  const read = await readParts(partsInHtml(html, 'main', ROOT_ID.main), (value) => value);
   return { ...JSON.parse(read.root), '@graph': read.elements };
 }
 
@@ -2125,9 +2131,57 @@ async function keyboard(page, name, shotPrefix) {
       if ((await scrollTop()) !== scrolled) fail('the edit of a cell scrolls the table');
       await press('F2');
       await page.keyboard.type('zzz');
-      await page.evaluate(() => (window.showSaveFilePicker = () => Promise.reject(new DOMException('', 'AbortError'))));
       await press('Control+s');
       await expectOn(grid, 'after Ctrl+S in the cell editor');
+
+      // Headless Chromium shows no save picker, so a handle of the page's own making stands in for the chosen file.
+      const pickFile = (failing) => page.evaluate((failing) => {
+        window.smoke.saved = [];
+        window.smoke.pick = async () => ({
+          name: 'picked.html',
+          createWritable: async () => {
+            const chunks = [];
+            return {
+              write: async (chunk) => {
+                if (failing) throw new DOMException('', 'NotAllowedError');
+                chunks.push(chunk);
+              },
+              // As on a disk, the file holds only what was written before close.
+              close: async () => { window.smoke.saved.push(await new Blob(chunks).text()); },
+            };
+          },
+        });
+      }, failing);
+      const marked = () => page.isVisible('[data-role="not-exported"]');
+      const asked = page.locator('dialog[data-role="exported-dialog"][open]');
+      const exportedTo = async (file, html, how) => {
+        const cell = await page.evaluate(() => document.getElementById('grid-active-cell')?.textContent);
+        if (!html.toLowerCase().startsWith('<!doctype html>')) fail(`${how} is not a page: it starts with ${JSON.stringify(html.slice(0, 40))}`);
+        else if (!(await documentInFile(html))['@graph'].some((element) => Object.values(element).includes(cell))) fail(`${how} does not hold the edited cell "${cell}"`);
+        const said = await asked.locator('[data-role="exported-text"]').innerText();
+        if (!said.includes(file)) fail(`the dialog after ${how} says "${said}" and does not name ${file}`);
+        steps.push([how, { file, characters: html.length }]);
+        if (await marked()) fail(`the document is marked as not exported after ${how}`);
+        await goTo('[data-role="exported-decline"]');
+        await press('Enter');
+        await expectOn(grid, `after the dialog of ${how} closes`);
+      };
+      if (!(await marked())) fail('an edited cell does not mark the document as not exported');
+      await pickFile(false);
+      await page.keyboard.press('Control+s');
+      await asked.waitFor();
+      const saved = await page.evaluate(() => window.smoke.saved);
+      if (saved.length !== 1) fail(`Ctrl+S wrote and closed the picked file ${saved.length} times, not once`);
+      await exportedTo('picked.html', saved[0] ?? '', 'the export through the save picker');
+
+      await press('F2');
+      await page.keyboard.type('y');
+      await press('Enter');
+      if (!(await marked())) fail('an edit after an export does not mark the document as not exported');
+      await pickFile(true);
+      const [fallback] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+      await asked.waitFor();
+      await exportedTo(fallback.suggestedFilename(), readFileSync(await fallback.path(), 'utf8'), 'the download after the picked file refused the write');
     }
 
     const finding = page.locator('[data-role="package-finding"]');
@@ -3072,6 +3126,7 @@ for (const view of [
   const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true, hasTouch: view.isMobile === true });
   page.setDefaultTimeout(DEADLINE);
   await page.addInitScript(trackPending);
+  if (mode === 'keyboard') await page.addInitScript(standInPicker);
   page.on('console', (msg) => {
     if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
   });

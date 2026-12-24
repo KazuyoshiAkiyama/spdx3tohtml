@@ -198,7 +198,7 @@
     "Write the page of the AGL base files": ["page", "cli", "graph", "edit"],
     "The page of the rich sample in a browser": ["page", "cli", "table", "graph", "edit", "export-and-shell"],
     "The page of the AGL base files in a browser, with each interaction": ["page", "cli", "graph", "edit"],
-    "Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation": ["page", "cli", "table", "graph", "edit"],
+    "Every task with the keyboard alone, and axe-core, which fails on a serious or critical violation": ["page", "cli", "table", "graph", "edit", "export-and-shell"],
     "The jump from a validation issue, on a page with both views and on a page with one": ["validate", "page", "cli"],
     "The VEX column, which only a configuration shows": ["vex", "config", "page", "cli"],
     "The page of a diff, with one element of each change": ["diff", "page", "cli"]
