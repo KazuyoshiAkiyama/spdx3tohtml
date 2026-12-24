@@ -1,4 +1,4 @@
-import { isJsonObject } from '../model/json.ts';
+import { isJsonObjectDeep } from '../model/json.ts';
 import { activeColumns, type ColumnFilter, type ColumnFilters, type ColumnId } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { PageName } from './screen.ts';
@@ -53,7 +53,7 @@ export function encodeNav(nav: Nav): string {
 }
 
 function isFilter(value: unknown): value is ColumnFilter {
-  return isJsonObject(value) && typeof value['contains'] === 'string'
+  return isJsonObjectDeep(value) && typeof value['contains'] === 'string'
     && (value['values'] === null || (Array.isArray(value['values']) && value['values'].every((item) => typeof item === 'string')));
 }
 
@@ -64,11 +64,11 @@ function decodedFilters(raw: string | null, isColumn: IsColumn): Nav['filters'] 
   } catch {
     return {};
   }
-  if (!isJsonObject(parsed)) return {};
+  if (!isJsonObjectDeep(parsed)) return {};
   const result: Partial<Record<TabId, ColumnFilters>> = {};
   for (const tab of GRID_TABS) {
     const byColumn = parsed[tab];
-    if (!isJsonObject(byColumn)) continue;
+    if (!isJsonObjectDeep(byColumn)) continue;
     const columns: Partial<Record<ColumnId, ColumnFilter>> = {};
     for (const [column, filter] of Object.entries(byColumn)) {
       if (isColumn(tab, column) && isFilter(filter)) columns[column] = { contains: filter.contains, values: filter.values === null ? null : [...filter.values] };
@@ -112,7 +112,7 @@ export function browserNavHost(view: Window): NavHost {
     hash: () => view.location.hash,
     position() {
       const state: unknown = view.history.state;
-      const position = isJsonObject(state) ? state['nav'] : undefined;
+      const position = isJsonObjectDeep(state) ? state['nav'] : undefined;
       return typeof position === 'number' ? position : null;
     },
     push: (hash, position) => write(hash, false, position),

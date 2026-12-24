@@ -11,8 +11,7 @@ export function isNode(value: Json | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// Walks the whole value, so it is for a value of unknown origin; a value typed Json holds nothing else, and isNode suffices.
-export function isJsonObject(value: unknown): value is JsonObject {
+export function isJsonObjectDeep(value: unknown): value is JsonObject {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   for (const key of Object.keys(value)) {
     if (!isJson(Reflect.get(value, key))) return false;
@@ -25,7 +24,7 @@ function isJson(value: unknown): value is Json {
     return true;
   }
   if (Array.isArray(value)) return value.every((item) => isJson(item));
-  return isJsonObject(value);
+  return isJsonObjectDeep(value);
 }
 
 export interface ParseOptions {
