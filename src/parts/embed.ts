@@ -51,22 +51,25 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
   const packing: { json: number; script: Promise<string> }[] = [];
   let packingCharacters = 0;
   let key = 0;
+  const writeOldestWhile = async (more: () => boolean): Promise<void> => {
+    for (let oldest = packing[0]; oldest !== undefined && more(); oldest = packing[0]) {
+      packing.shift();
+      packingCharacters -= oldest.json;
+      await put(await oldest.script);
+    }
+  };
   // partText builds the text in its own scope, so the closure given to then holds numbers only and the text goes once it is packed.
   const flush = async (group: string, batch: { keys: number[]; texts: string[] }): Promise<void> => {
     const text = partText(batch);
     const count = batch.keys.length;
     const json = text.length;
     const script = pack(text).then((data) => partScript(doc, { group, count, json, data }));
-    // A failed pack throws when its turn to be written comes; until then nothing awaits it.
+    // Marks the rejection handled; it is rethrown when this part's turn to be written comes.
     script.catch(() => {});
     packing.push({ json, script });
     packingCharacters += json;
     // The characters bound the packs too, so a part of that size or more is written before the next element is read, as with one pack at a time.
-    for (let oldest = packing[0]; oldest !== undefined && (packing.length >= PACKS_IN_FLIGHT || packingCharacters >= PACKS_IN_FLIGHT * partCharacters); oldest = packing[0]) {
-      packing.shift();
-      packingCharacters -= oldest.json;
-      await put(await oldest.script);
-    }
+    await writeOldestWhile(() => packing.length >= PACKS_IN_FLIGHT || packingCharacters >= PACKS_IN_FLIGHT * partCharacters);
   };
   return {
     async add(element) {
@@ -85,7 +88,7 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
     async end(root, extra = {}) {
       for (const [group, batch] of open) await flush(group, batch);
       open.clear();
-      for (const { script } of packing.splice(0)) await put(await script);
+      await writeOldestWhile(() => true);
       await put(rootScript(rootId, root, key, extra));
       return key;
     },
