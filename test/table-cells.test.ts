@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { diffRows } from '../src/model/diff-rows.ts';
 import { parseDocument } from '../src/model/document.ts';
 import { cellText, scopeIndex, tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
@@ -65,6 +66,21 @@ describe('the cells of the table rows', () => {
     await turn();
     collect();
     assert.equal(held.deref(), undefined);
+  });
+
+  it('of a diff tab are let go once the tabs read after it hold more than 1,000,000 rows', async () => {
+    const text = fixture('rich-sample.spdx.json');
+    const base = { name: 'base', doc: parseDocument(text) };
+    const doc = parseDocument(text);
+    const [file] = diffRows(base, doc, 'files', null, [], []);
+    assert.ok(file?.change);
+    const shown = JSON.stringify(file.cells());
+    const held = new WeakRef(file.cells());
+    await turn();
+    assert.ok(tabRows(parseDocument(MANY_ROWS), 'relationships', null)[0]?.cells());
+    collect();
+    assert.equal(held.deref(), undefined);
+    assert.equal(JSON.stringify(file.cells()), shown);
   });
 
   it('of every tab stay when the document has fewer rows', () => {
