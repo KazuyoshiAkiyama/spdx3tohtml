@@ -122,7 +122,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     const clash = await outputClash(io, destination, parsed.input, named);
     if (clash !== null) return clash;
   }
-  const written = await writeOutput(io, destination, async (output) => {
+  const written = await writeAtomically(io, destination, async (output) => {
     const read = await streamPage({
       source: inputSource(io, parsed.input),
       page: pageInput(parsed, assets, extras),
@@ -277,15 +277,14 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   const destination = output === null ? null : resolveInput(io.cwd, output);
   const clash = destination === null ? null : await outputClash(io, destination, input, []);
   if (clash !== null) return clash;
-  const written = await writeOutput(io, destination, ({ sink }) => writeDocument(result.document, sink));
+  const written = await writeAtomically(io, destination, ({ sink }) => writeDocument(result.document, sink));
   if (typeof written === 'number') return written;
   for (const line of result.skipped) io.stderr.write(`Warning: skipped ${line}\n`);
   io.stderr.write(`Recomputed ${result.recomputed} package verification ${result.recomputed === 1 ? 'code' : 'codes'}, ${result.changed} changed, ${result.skipped.length} skipped\n`);
   return 0;
 }
 
-// The output goes to a temporary file, so a failed or stopped write leaves no partial output.
-async function writeOutput<T>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
+async function writeAtomically<T>(io: CliIo, destination: string | null, write: (output: Output) => Promise<T>): Promise<T | number> {
   let output;
   try {
     output = await openOutput(destination, io.stdout);
