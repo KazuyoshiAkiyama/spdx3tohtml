@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
+import { buildLinks, edgesFrom, edgesTo, FROM, idOf, keyOf, linksOf, sourceOf, TO, type Links } from '../src/model/links.ts';
+import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
+
+interface Derived {
+  relationships: Map<string, number[]>;
+  referrers: Map<string, { index: number; key: string }[]>;
+}
+
+function derive(links: Links, graph: DocumentIndex['graph']): Derived {
+  const relationships = new Map<string, number[]>();
+  const referrers = new Map<string, { index: number; key: string }[]>();
+  for (let source = 0; source < graph.length; source++) {
+    const { start, end } = edgesFrom(links, source);
+    for (let edge = start; edge < end; edge++) {
+      const id = idOf(links, graph, links.target[edge]!)!;
+      const code = links.code[edge]!;
+      if (code === FROM || code === TO) {
+        const list = relationships.get(id) ?? [];
+        if (list.at(-1) !== source) list.push(source);
+        relationships.set(id, list);
+      } else {
+        const list = referrers.get(id) ?? [];
+        list.push({ index: source, key: keyOf(code) });
+        referrers.set(id, list);
+      }
+    }
+  }
+  return { relationships, referrers };
+}
+
+function positionOf(links: Links, index: DocumentIndex, id: string): number {
+  return index.first(id) ?? index.graph.length + links.unknown.indexOf(id);
+}
+
+function assertSameAsMaps(doc: SpdxDocument): void {
+  const index = documentIndex(doc);
+  const links = linksOf(index);
+  const derived = derive(links, index.graph);
+  assert.deepEqual(derived.relationships, index.relationshipsById);
+  assert.deepEqual(derived.referrers, index.referrersById);
+  for (const id of [...index.relationshipsById.keys(), ...index.referrersById.keys()].slice(0, 30)) {
+    const scanned = [...edgesTo(links, positionOf(links, index, id))];
+    const sources = scanned.map((edge) => sourceOf(links, edge));
+    const expected = [...new Set([...(index.relationshipsById.get(id) ?? []), ...(index.referrersById.get(id) ?? []).map((ref) => ref.index)])].sort((a, b) => a - b);
+    assert.deepEqual([...new Set(sources)], expected, id);
+  }
+}
+
+function inline(graph: object[]): SpdxDocument {
+  return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
+}
+
+const info = { type: 'CreationInfo', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:t:ann'] };
+
+describe('the links of a document', () => {
+  it('carry what relationshipsById and referrersById carry, for every document of the corpus', (t) => {
+    for (const sample of SAMPLES) {
+      if (sample.expect.exit === 0 && presentOrSkip(sample, t)) assertSameAsMaps(parseDocument(sampleText(sample)));
+    }
+  });
+
+  it('keep one edge per end, repeats and self-relationships included, and number unknown ids in edge order', () => {
+    const doc = inline([
+      { type: 'Person', spdxId: 'urn:t:ann', name: 'Ann', creationInfo: info },
+      { type: 'Relationship', spdxId: 'urn:t:r1', creationInfo: info, relationshipType: 'contains', from: 'urn:t:ann', to: ['urn:t:zed', 'urn:t:zed', 'urn:t:abe'] },
+      { type: 'Relationship', spdxId: 'urn:t:r2', creationInfo: info, relationshipType: 'other', from: 'urn:t:r2', to: ['urn:t:r2'] },
+    ]);
+    const index = documentIndex(doc);
+    const links = linksOf(index);
+    const n = index.graph.length;
+    const r1 = index.first('urn:t:r1')!;
+    const { start, end } = edgesFrom(links, r1);
+    assert.deepEqual([...links.target.subarray(start, end)], [index.first('urn:t:ann'), n, n, n + 1, index.first('urn:t:ann')]);
+    assert.deepEqual([...links.code.subarray(start, end)].map(keyOf), ['from', 'to', 'to', 'to', 'createdBy']);
+    assert.deepEqual(links.unknown, ['urn:t:zed', 'urn:t:abe']);
+    assert.equal(idOf(links, index.graph, n + 1), 'urn:t:abe');
+    const r2 = index.first('urn:t:r2')!;
+    assert.deepEqual([...edgesTo(links, r2)].map((edge) => sourceOf(links, edge)), [r2, r2]);
+    assertSameAsMaps(doc);
+  });
+
+  it('point a duplicate spdxId at its first carrier, and byId expands it to every carrier', () => {
+    const doc = inline([
+      { type: 'Person', spdxId: 'urn:t:twin', name: 'One', creationInfo: info },
+      { type: 'Person', spdxId: 'urn:t:twin', name: 'Two', creationInfo: info },
+      { type: 'Relationship', spdxId: 'urn:t:r', creationInfo: info, relationshipType: 'other', from: 'urn:t:twin', to: ['urn:t:twin'] },
+    ]);
+    const index = documentIndex(doc);
+    const links = linksOf(index);
+    const r = index.first('urn:t:r')!;
+    const { start } = edgesFrom(links, r);
+    const first = links.target[start]!;
+    assert.equal(first, index.byId.get('urn:t:twin')![0]);
+    assert.deepEqual(index.byId.get(idOf(links, index.graph, first)!), index.byId.get('urn:t:twin'));
+    assert.equal(index.byId.get('urn:t:twin')!.length, 2);
+    assertSameAsMaps(doc);
+  });
+
+  it('give a nested reference to its top element, and one edge to each element an SpdxDocument lists', () => {
+    const elements = ['urn:t:ann', 'urn:t:pkg', 'urn:t:doc'];
+    const doc = inline([
+      { type: 'Person', spdxId: 'urn:t:ann', name: 'Ann', creationInfo: info },
+      { type: 'software_Package', spdxId: 'urn:t:pkg', name: 'p', creationInfo: { ...info, createdBy: ['urn:t:ann', 'urn:t:ann'] }, originatedBy: ['urn:t:ann'] },
+      { type: 'SpdxDocument', spdxId: 'urn:t:doc', creationInfo: info, element: elements, rootElement: ['urn:t:pkg'] },
+    ]);
+    const index = documentIndex(doc);
+    const links = linksOf(index);
+    const pkg = index.first('urn:t:pkg')!;
+    const { start, end } = edgesFrom(links, pkg);
+    assert.deepEqual([...links.code.subarray(start, end)].map(keyOf).sort(), ['createdBy', 'originatedBy']);
+    const docAt = index.first('urn:t:doc')!;
+    const listed = edgesFrom(links, docAt);
+    const elementEdges = [...links.code.subarray(listed.start, listed.end)].flatMap((code, at) => (keyOf(code) === 'element' ? [links.target[listed.start + at]] : []));
+    assert.deepEqual(elementEdges, elements.map((id) => index.first(id)));
+    assertSameAsMaps(doc);
+  });
+
+  it('build the same arrays twice', () => {
+    const doc = parseDocument(sampleText(SAMPLES.find((sample) => sample.file.endsWith('cycles.json'))!));
+    const index = documentIndex(doc);
+    assert.deepEqual(buildLinks(graphOf(doc), index.byId), buildLinks(graphOf(doc), index.byId));
+  });
+});
