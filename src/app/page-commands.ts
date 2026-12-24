@@ -160,7 +160,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function depthInfo(): DepthInfo {
-    return scopeDepth(state.doc, scopeAt());
+    return scopeDepth(state.doc, scopeAt(), state.canvas);
   }
 
   function elementsOfScope(): GraphElements {
@@ -430,7 +430,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
-    const whole = depthElements(state.doc, scopeAt());
+    const whole = depthElements(state.doc, scopeAt(), state.canvas);
     const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
     const shown = drawnAt(whole, info, limit, state.expansion);
     const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];

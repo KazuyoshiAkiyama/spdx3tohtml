@@ -38,7 +38,7 @@ describe('scene', () => {
       for (const current of [doc, edited, doc]) {
         for (const [canvas, scopes] of passes) {
           for (const scope of scopes) {
-            if (canvas === 'human') assert.deepEqual(scopeDepth(current, scope), depthOf(fromScratch(current, scope, 'human')));
+            assert.deepEqual(scopeDepth(current, scope, canvas), depthOf(fromScratch(current, scope, 'human')));
             const elements = scopedElements(current, scope, canvas);
             assert.ok(elements.nodes.length > 0);
             assert.deepEqual(elements, fromScratch(current, scope, canvas));
@@ -55,7 +55,7 @@ describe('scene', () => {
     const [a] = positionsIn(tableFacts(doc), 'packages');
     assert.ok(a !== undefined);
     const drawn = documentElements(doc, 'graph');
-    assert.deepEqual(scopeDepth(doc, a), depthOf(fromScratch(doc, a, 'human')));
+    assert.deepEqual(scopeDepth(doc, a, 'graph'), depthOf(fromScratch(doc, a, 'human')));
     assert.equal(documentElements(doc, 'graph'), drawn);
   });
 

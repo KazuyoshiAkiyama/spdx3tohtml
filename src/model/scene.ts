@@ -48,15 +48,14 @@ export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: 
   return cut(doc, scope, canvas, () => documentElements(doc, canvas));
 }
 
-export function depthElements(doc: SpdxDocument, scope: number | null): GraphElements {
-  const graphCanvasHoldsItsWhole = documentCache?.root === doc.root && documentCache.canvas === 'graph';
-  if (scope === null || !graphCanvasHoldsItsWhole) return scopedElements(doc, scope, 'human');
+export function depthElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
+  if (scope === null || canvas === 'human') return scopedElements(doc, scope, 'human');
   return cut(doc, scope, 'human', () => humanElements(doc, { query: '', type: '' }, scopeMembers(doc, scope)));
 }
 
-export function scopeDepth(doc: SpdxDocument, scope: number | null): DepthInfo {
+export function scopeDepth(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): DepthInfo {
   if (depthCache?.root === doc.root && depthCache.scope === scope) return depthCache.info;
-  const info = depthOf(depthElements(doc, scope));
+  const info = depthOf(depthElements(doc, scope, canvas));
   depthCache = { root: doc.root, scope, info };
   return info;
 }
@@ -67,6 +66,6 @@ export function sceneElements(view: SceneView): GraphElements {
   const filtered = filter.query.trim() !== '' || filter.type !== '';
   const drawn = filtered ? inScope(doc, scope, graphElements(doc, filter, { canvas })) : scopedElements(doc, scope, canvas);
   if (canvas !== 'human') return drawn;
-  const info = scopeDepth(doc, scope);
+  const info = scopeDepth(doc, scope, canvas);
   return limitDepth(withDepth(drawn, info), info, depth, expansion).elements;
 }
