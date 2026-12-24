@@ -518,6 +518,25 @@ describe('the name of a download', () => {
     }
   }
 
+  it('frees the address of the downloaded data one second after the download starts', (t) => {
+    const page = open('/work/report.html', 'file:');
+    const freed: string[] = [];
+    t.mock.method(URL, 'createObjectURL', () => 'blob:test');
+    t.mock.method(URL, 'revokeObjectURL', (url: string) => void freed.push(url));
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const seen = downloads(globalThis.document);
+    try {
+      page.click('header button[data-role="export-json"]');
+    } finally {
+      seen.restore();
+    }
+    assert.equal(seen.names.length, 1);
+    t.mock.timers.tick(999);
+    assert.deepEqual(freed, []);
+    t.mock.timers.tick(1);
+    assert.deepEqual(freed, ['blob:test']);
+  });
+
   it('turns each run of disallowed characters in the title into one hyphen', async () => {
     assert.deepEqual(await namesFor('My  Report: v1/2'), ['My-Report-v1-2.json', 'My-Report-v1-2.html']);
     assert.deepEqual(await namesFor('a.b_c-d'), ['a.b_c-d.json', 'a.b_c-d.html']);

@@ -205,6 +205,19 @@ describe('cell menu', () => {
     assert.deepEqual(edit.items(), ['menu-package-graph', 'menu-scope', 'menu-details', 'menu-copy-cell', ...ROW_ITEMS]);
   });
 
+  it('shows the status of a copy for six seconds', async (t) => {
+    const page = open('view', 'table');
+    page.fire(cellOf(page, 'firmware', 'version'), 'contextmenu');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    page.fire(page.find('[data-role="menu-copy-cell"]'), 'click');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.status(), 'Cell copied.');
+    t.mock.timers.tick(5999);
+    assert.equal(page.status(), 'Cell copied.');
+    t.mock.timers.tick(1);
+    assert.equal(page.status(), '');
+  });
+
   it('keeps the row menu as it was on the row and the button', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'contextmenu');
