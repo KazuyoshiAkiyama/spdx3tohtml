@@ -17,19 +17,18 @@ const VALIDATION_SLICE_MS = 12;
 
 interface PanelHost {
   owner: Document;
-  host: HTMLElement;
   lang: () => Lang;
   schedule: { soon(task: () => void): void } | null;
   jump(place: IssuePlace): void;
   paint(): void;
 }
 
-export function validationPanel({ owner, host, lang, schedule, jump, paint }: PanelHost): { draw(doc: SpdxDocument): void; done(): boolean } {
+export function validationPanel({ owner, lang, schedule, jump, paint }: PanelHost): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
   let validation: Validation | null = null;
   let validationShown: Validation | null = null;
   let validationKey: { root: SpdxDocument['root']; lang: Lang } | null = null;
 
-  function validate(held: SpdxDocument): void {
+  function validate(host: HTMLElement, held: SpdxDocument): void {
     const run = checking(held, VALIDATION_CHUNK);
     const pending: Validation = { kind: 'pending', root: held.root };
     validation = pending;
@@ -52,12 +51,12 @@ export function validationPanel({ owner, host, lang, schedule, jump, paint }: Pa
       } catch {
         validation = { kind: 'failed', root: held.root };
       }
-      if (!first) showValidation();
+      if (!first) showValidation(host);
     };
     advance(true);
   }
 
-  function showValidation(): void {
+  function showValidation(host: HTMLElement): void {
     if (!validation) return;
     const held = host.contains(owner.activeElement);
     renderValidation(host, validation, lang(), jump);
@@ -67,9 +66,9 @@ export function validationPanel({ owner, host, lang, schedule, jump, paint }: Pa
   }
 
   return {
-    draw(doc) {
+    draw(host, doc) {
       const current = lang();
-      if (validation?.root !== doc.root) validate(doc);
+      if (validation?.root !== doc.root) validate(host, doc);
       if (validation && (validationKey === null || validationKey.root !== doc.root || validationKey.lang !== current || validationShown !== validation)) {
         renderValidation(host, validation, current, jump);
         validationShown = validation;

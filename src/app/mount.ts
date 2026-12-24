@@ -183,7 +183,6 @@ export function mount(options: MountOptions): Mounted {
   let searchTimer: ReturnType<typeof setTimeout> | null = null;
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
-  let checks: ReturnType<typeof validationPanel> | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
   let graphReady: (() => void)[] = [];
   const schedule = options.schedule ?? null;
@@ -220,7 +219,8 @@ export function mount(options: MountOptions): Mounted {
     render,
   };
   const edits = editCommands(port);
-  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks?.done() ?? false, render });
+  const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
+  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks.done(), render });
   const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
   const clips = clipCommands(port);
 
@@ -1211,13 +1211,12 @@ export function mount(options: MountOptions): Mounted {
       select: user((index: number) => select(index)),
     });
     inspectorKey = inspectorPane;
-    checks?.draw(state.doc);
+    checks.draw(shell.validation, state.doc);
     paint();
   }
 
   function wire(api: ShellHandle): void {
     shell = api;
-    checks = validationPanel({ owner: doc, host: api.validation, lang, schedule, jump: user(jumpTo), paint });
     typeFilter = el(doc, 'select');
     typeFilter.dataset['role'] = 'type-filter';
     api.typeHost.append(typeFilter);
