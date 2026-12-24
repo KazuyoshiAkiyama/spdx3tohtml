@@ -4,7 +4,7 @@ import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { constants as osConstants } from 'node:os';
 import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
-import { DocumentError, parseDocument, serializeWhole, type SpdxDocument } from '../model/document.ts';
+import { DocumentError, serializeWhole, type SpdxDocument } from '../model/document.ts';
 import type { PageInput } from '../html/page.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { TOOL_VERSION } from '../model/version.ts';
@@ -14,14 +14,10 @@ import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from './config.ts';
 import { oneLine } from './one-line.ts';
 import { parseOpenVex, VexError } from './openvex.ts';
-import { rootKeyProblem, scanWholeText, TOO_DEEP } from './whole-text.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { themeCss, THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { openOutput, OutputError, streamPage, StreamError, toBytes, type ChunkSource, type InputFacts } from './stream.ts';
-
-// MAX_STRING_LENGTH counts UTF-16 units, and N bytes of UTF-8 decode to at most N units.
-const WHOLE_UP_TO = constants.MAX_STRING_LENGTH;
+import { openOutput, OutputError, readDocument, streamPage, StreamError, type ChunkSource, type InputFacts } from './stream.ts';
 
 const HELP = `Usage: spdx3tohtml [input file] [options]
 
@@ -106,7 +102,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   if (parsed.kind === 'error') return fail(io, 1, parsed.message);
   if (parsed.kind === 'recompute') {
     if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, RECOMPUTE_HELP);
-    const document = await readDocument(io, parsed.input, 'the rehash command', 'the output', '');
+    const document = await documentFrom(io, parsed.input, 'the output', '');
     return typeof document === 'number' ? document : recompute(io, parsed.input, parsed.output, document);
   }
   if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
@@ -117,7 +113,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   if (parsed.diff !== null) {
     if (parsed.view === 'graph') return fail(io, 2, '--diff needs a table, and --view graph writes none');
     const prefix = `${oneLine(basename(parsed.diff))}: `;
-    const base = await readDocument(io, parsed.diff, '--diff', 'the page', prefix);
+    const base = await documentFrom(io, parsed.diff, 'the page', prefix);
     if (typeof base === 'number') return base;
     diff = { name: basename(parsed.diff), document: base };
   }
@@ -271,59 +267,16 @@ async function stopped(io: CliIo): Promise<number | null> {
   return io.signal?.aborted ? 128 + osConstants.signals[io.signal.reason] : null;
 }
 
-async function readDocument(io: CliIo, input: string | null, reader: string, holder: string, prefix: string): Promise<SpdxDocument | number> {
-  let read: Whole;
+async function documentFrom(io: CliIo, input: string | null, holder: string, prefix: string): Promise<SpdxDocument | number> {
+  let read;
   try {
-    read = await readWhole(inputSource(io, input));
-  } catch {
-    return await stopped(io) ?? fail(io, 2, `${prefix}Cannot read the input`);
-  }
-  if (read.kind === 'tooLarge') {
-    return fail(io, 2, `${prefix}The input is too large for ${reader}. It has at least ${read.atLeast} bytes, and ${reader} reads at most ${WHOLE_UP_TO} bytes, because it holds the whole document as one string`);
-  }
-  return parseInput(io, read.bytes, holder, prefix);
-}
-
-type Whole = { kind: 'whole'; bytes: Uint8Array } | { kind: 'tooLarge'; atLeast: number };
-
-async function readWhole(source: ChunkSource): Promise<Whole> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of source) {
-    const bytes = toBytes(chunk);
-    size += bytes.length;
-    if (size > WHOLE_UP_TO) return { kind: 'tooLarge', atLeast: size };
-    chunks.push(bytes);
-  }
-  return { kind: 'whole', bytes: Buffer.concat(chunks) };
-}
-
-function parseInput(io: CliIo, bytes: Uint8Array, holder: string, prefix: string): SpdxDocument | number {
-  const decoded = decodeInput(bytes);
-  const scan = scanWholeText(decoded.text);
-  if (scan.tooDeep) return fail(io, 2, `${prefix}${TOO_DEEP}`);
-
-  let document;
-  let inexactNumbers = 0;
-  try {
-    document = parseDocument(decoded.text, { onInexactNumber: () => { inexactNumbers += 1; } });
+    read = await readDocument(inputSource(io, input));
   } catch (error) {
-    if (!(error instanceof DocumentError)) return fail(io, 2, `${prefix}The input is not JSON`);
-    return fail(io, 2, `${prefix}${(isObjectText(decoded.text) ? rootKeyProblem(scan.rootKeys) : null) ?? error.message}`);
+    if (!(error instanceof StreamError)) throw error;
+    return await stopped(io) ?? fail(io, 2, `${prefix}${error.message}`);
   }
-  const problem = rootKeyProblem(scan.rootKeys);
-  if (problem !== null) return fail(io, 2, `${prefix}${problem}`);
-  warnInput(io, { replaced: decoded.replaced, inexactNumbers }, holder, prefix);
-  return document;
-}
-
-function isObjectText(text: string): boolean {
-  try {
-    const value: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-  } catch {
-    return false;
-  }
+  warnInput(io, read.facts, holder, prefix);
+  return read.document;
 }
 
 function warnInput(io: CliIo, { replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): void {
@@ -396,14 +349,6 @@ async function sameFile(left: string, right: string): Promise<boolean> {
     return one.dev === other.dev && one.ino === other.ino;
   } catch {
     return false;
-  }
-}
-
-function decodeInput(bytes: Uint8Array): { text: string; replaced: boolean } {
-  try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), replaced: false };
-  } catch {
-    return { text: new TextDecoder('utf-8', { fatal: false }).decode(bytes), replaced: true };
   }
 }
 

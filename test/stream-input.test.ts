@@ -215,13 +215,6 @@ const WRONG: Record<string, string | Buffer> = {
   'an element that is not an object and a non-array second @graph': '{"@graph":[1],"@graph":5}',
 };
 
-// The whole read of rehash and of the older document of --diff reports these rows in its own words.
-const WHOLE_READ: Record<string, [number, string]> = {
-  'a value nested 2001 levels after a syntax error': [2, 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n'],
-  'a number at the root before a value nested 2001 levels': [2, 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n'],
-  'trailing bytes nested 2001 levels after the root': [2, 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n'],
-};
-
 describe('one input, read by the conversion, by rehash, and as the older document of --diff', () => {
   const good = (): string => write(Buffer.from(fixture('diff/before.spdx.json')));
   const inputs: [string, () => string][] = [
@@ -233,7 +226,6 @@ describe('one input, read by the conversion, by rehash, and as the older documen
     it(`${name}: the conversion, rehash, and --diff exit and report alike`, async () => {
       const path = input();
       const conversion = await convert([path, '-o', join(cwd, 'never.html')]);
-      const [code, err] = WHOLE_READ[name] ?? [conversion.code, conversion.err];
       const rehash = await convert(['rehash', path]);
       const diff = await convert([good(), '--diff', path, '-o', '-']);
       assert.deepEqual({
@@ -242,8 +234,8 @@ describe('one input, read by the conversion, by rehash, and as the older documen
         diff: [diff.code, diff.out, diff.err],
       }, {
         conversion: [2, '', conversion.err],
-        rehash: [code, '', err],
-        diff: [code, '', `${basename(path)}: ${err}`],
+        rehash: [2, '', conversion.err],
+        diff: [2, '', `${basename(path)}: ${conversion.err}`],
       });
       assert.equal(readdirSync(cwd).includes('never.html'), false);
     });

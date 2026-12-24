@@ -5,7 +5,7 @@ import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { graphOf, stringLimit, type SpdxDocument } from '../model/document.ts';
+import { graphOf, stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
@@ -38,7 +38,7 @@ type Item =
 
 export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Array | string>;
 
-export const toBytes = (chunk: Uint8Array | string): Uint8Array => typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+const toBytes = (chunk: Uint8Array | string): Uint8Array => typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
 
 async function* decodeChunks(source: ChunkSource, facts: InputFacts): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
@@ -267,6 +267,27 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   if (!seenGraph) problem ??= NOT_ARRAY;
   for (const count of inexactOfRootValue.values()) facts.inexactNumbers += count;
   return rootKeyProblem(keys) ?? problem;
+}
+
+export async function readDocument(source: ChunkSource): Promise<{ document: SpdxDocument; facts: InputFacts }> {
+  const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
+  const reader = new Reader(decodeChunks(source, facts));
+  const items = scanRoot(reader, facts);
+  const root = bareObject();
+  const graph: JsonObject[] = [];
+  try {
+    let next = await items.next();
+    for (; !next.done; next = await items.next()) {
+      const item = next.value;
+      if (item.kind === 'entry') root[item.key] = item.value;
+      else if (item.kind === 'graph') root['@graph'] = graph;
+      else graph.push(item.value);
+    }
+    if (next.value !== null) throw new StreamError(next.value);
+  } finally {
+    await reader.close();
+  }
+  return { document: withGraph({ root }, graph), facts };
 }
 
 const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
