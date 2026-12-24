@@ -71,7 +71,7 @@
     { "match": "scripts/{browser-smoke.mjs,shoot-themes.mjs}", "categories": ["page"] },
     { "match": "scripts/{generate-columns.mjs,columns-source.*}", "categories": ["config"] },
     { "match": "scripts/generate-validator.mjs", "categories": ["validate", "vex", "config"] },
-    { "match": "scripts/{model-cardinality.*,schema-facts.mjs,sbom-shape.*,gen-large-fixture.mjs,gen-rich-sample.mjs}", "categories": ["model"] },
+    { "match": "scripts/{model-cardinality.*,schema-facts.mjs,gen-large-fixture.mjs,gen-rich-sample.mjs}", "categories": ["model"] },
     { "match": "scripts/{gen-examples.*,gen-rich-sample-old.*,publish-examples.sh}", "categories": ["docs"] },
     { "match": "scripts/**", "categories": ["release"] },
     { "match": "docs/config-reference.yaml", "categories": ["config", "cli", "docs"] },

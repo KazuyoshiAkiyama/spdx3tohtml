@@ -4,7 +4,7 @@ This report records how spdx3tohtml 0.10.0 measured a real large SBOM, compared 
 
 ## The document that was measured
 
-The reference document is the SPDX 3 output of the AGL image `agl-ivi-demo-flutter-qemux86-64`, built on 2026-12-13. The repository does not hold it, because its license is not stated. [scripts/measure-samples.json](../scripts/measure-samples.json) names its address and its SHA-256. `node scripts/sbom-shape.mjs <document>` printed every number in this section.
+The reference document is the SPDX 3 output of the AGL image `agl-ivi-demo-flutter-qemux86-64`, built on 2026-12-13. The repository does not hold it, because its license is not stated. [scripts/measure-samples.json](../scripts/measure-samples.json) names its address and its SHA-256. The script `sbom-shape.mjs` printed every number in this section. The repository held it under `scripts/` up to 0.12.0.
 
 The document has 107,566 elements in 82.7 MB of compact JSON. Relationships are 19.7% of the elements and 51.0% of the bytes. One `contains` relationship lists 75,570 files in its `to`. Files are the largest tab by count, with 72.7% of the elements and 40.9% of the bytes.
 
