@@ -165,14 +165,16 @@ describe('a view-only page', () => {
     const page = open({ edit: false, page: 'graph' });
     page.click('button[data-role="page-table"]');
     choose(page, 'pkg');
-    page.click('button[data-role="page-graph"]');
     for (const language of ['en', 'ja'] as const) {
       page.click(`button[data-lang="${language}"]`);
-      const copy = page.root.cloneNode(true) as HTMLElement;
-      copy.querySelector('dialog[data-role="license-dialog"]')?.remove();
-      const shown = copy.innerHTML;
-      assert.doesNotMatch(shown, language === 'en' ? /\b(edit|edits|editing|undo|redo|palette)\b/i : /編集|元に戻す|やり直|部品/, language);
-      assert.doesNotMatch(shown, /Ctrl\+Z|Delete object|switch to edit/i, language);
+      for (const shown of ['table', 'graph'] as const) {
+        page.click(`button[data-role="page-${shown}"]`);
+        const copy = page.root.cloneNode(true) as HTMLElement;
+        copy.querySelector('dialog[data-role="license-dialog"]')?.remove();
+        const markup = copy.innerHTML;
+        assert.doesNotMatch(markup, language === 'en' ? /\b(edit|edits|editing|undo|redo|palette)\b/i : /編集|元に戻す|やり直|部品/, `${language} ${shown}`);
+        assert.doesNotMatch(markup, /Ctrl\+Z|Delete object|switch to edit/i, `${language} ${shown}`);
+      }
     }
   });
 
