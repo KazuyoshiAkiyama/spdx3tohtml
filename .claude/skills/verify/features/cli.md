@@ -72,7 +72,7 @@ Preconditions:
 - A wrong port exits 1 even without `--serve`.
 - `--edit off` removes controls and is not a protection: deleting `data-edit="off"` from the HTML source gives Edit mode back.
 - `--view` removes a view and is not a filter of the data: the page of `--view table` still carries the whole document and the code of the graph, and deleting `data-view` from the HTML source gives the other view back.
-- The message for an unknown option and for an option that lacks its value is the same, "Unknown option".
+- An unknown option prints `Unknown option`. An option that lacks its value prints a line that names it, such as `-o needs a value`.
 - An output path that resolves to the input file is refused with exit code 1, so the command cannot overwrite its input.
 - `--serve` keeps running until a signal. Stop the PID you started. Do not stop it by name: the user may have their own instance on port 4173, which is the default.
 - An unexpected exception also exits 3.
