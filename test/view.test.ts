@@ -278,7 +278,7 @@ describe('mount', () => {
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent, 'etc/fstab を削除します。あわせて Relationship 0 件を削除し、1 件を変更します。');
+    assert.equal(root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent, 'このオブジェクトを削除すると、Relationship 0 件を削除し、1 件を変更します。');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
     const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;

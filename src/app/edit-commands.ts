@@ -169,7 +169,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     const referrers = deleteReferrers(asked, index);
     if (referrers.length === 0) {
       if (impact.removed + impact.changed === 0) removeNow(asked, index, name, false);
-      else confirmDialog.ask({ title: (current) => text(current, 'cascadeTitle', { name }), message: (current) => confirmText(name, impact, current), yes: () => removeNow(asked, index, name, false) });
+      else confirmDialog.ask({ title: (current) => text(current, 'cascadeTitle', { name }), message: (current) => confirmText(impact, current), yes: () => removeNow(asked, index, name, false) });
       return;
     }
     cascadeDialog.ask({

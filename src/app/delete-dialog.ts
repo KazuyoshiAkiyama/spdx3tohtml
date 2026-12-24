@@ -260,9 +260,8 @@ export function buildRootDialog(owner: Document, lang: () => Lang): RootDialog {
   };
 }
 
-export function confirmText(name: string, impact: DeleteImpact, lang: Lang): string {
-  const parts = [text(lang, 'deleteCascade', { name, removed: impact.removed, changed: impact.changed })];
-  if (impact.listed > 0) parts.push(text(lang, 'listsTrim', { listed: impact.listed }));
+export function confirmText(impact: DeleteImpact, lang: Lang): string {
+  const parts = [consequenceText(impact, lang)];
   if (impact.properties > 0) parts.push(text(lang, 'propertiesRemain', { properties: impact.properties }));
   return parts.join(' ');
 }

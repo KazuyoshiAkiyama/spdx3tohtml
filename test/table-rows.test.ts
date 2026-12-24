@@ -528,7 +528,7 @@ describe('the confirmation of a delete', () => {
     const dialog = page.dialog('confirm-dialog');
     assert.equal(dialog.open, true);
     assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete tool');
-    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Delete tool\. This also removes 1 relationships/);
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Deleting this object removes 1 relationships/);
     assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'Cancel');
     assert.equal(page.find('[data-role="confirm-yes"]').textContent, 'Delete');
     assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);

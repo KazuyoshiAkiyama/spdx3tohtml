@@ -158,7 +158,7 @@ describe('the dialog of a delete that other objects name', () => {
     const page = open(source);
     page.remove('urn:a');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.asked(), 'Delete alpha. This also removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.');
+    assert.equal(page.asked(), 'Deleting this object removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.');
     page.click('[data-role="confirm-yes"]');
     assert.equal(page.at('urn:a'), -1);
     page.remove('urn:n2');
