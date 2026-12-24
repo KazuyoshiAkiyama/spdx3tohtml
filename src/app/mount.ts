@@ -10,7 +10,7 @@ import { letGoDocumentElements } from '../model/scene.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { documentPanel, layoutPropertyKeys, tabCounts, tableFacts, type Row, type TableLayout } from '../model/tables.ts';
+import { documentPanel, layoutPropertyKeys, NO_FILTERS, tabCounts, tableFacts, type Row, type TableLayout } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, viewRows } from '../model/table-view.ts';
 import type { TabId } from '../model/tabs.ts';
@@ -39,7 +39,7 @@ import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
-import { NO_FILTERS, pageCommands, type PageState, type Session, type UndoHistory } from './page-commands.ts';
+import { pageCommands, type PageState, type Session, type UndoHistory } from './page-commands.ts';
 import { columnCheck, createTablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
 

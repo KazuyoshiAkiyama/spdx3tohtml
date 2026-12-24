@@ -776,6 +776,8 @@ export interface ColumnFilter {
 
 export type ColumnFilters = Readonly<Partial<Record<ColumnId, ColumnFilter>>>;
 
+export const NO_FILTERS: ColumnFilters = {};
+
 export interface Facet {
   value: string;
   count: number;
