@@ -1186,8 +1186,7 @@ export function mount(options: MountOptions): Mounted {
     label: (key) => text(state.lang, key),
   };
 
-  // Selects the element that the edit to next added last.
-  function adopt(next: SpdxDocument, card: Card): void {
+  function selectAdded(next: SpdxDocument, card: Card): void {
     edited(next);
     dropTrail();
     state.externalId = null;
@@ -1198,7 +1197,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function createTyped(type: string, name: string | undefined): void {
-    adopt(createElement(state.doc, { type, name }), 'element');
+    selectAdded(createElement(state.doc, { type, name }), 'element');
     showNewRow();
   }
 
@@ -1684,7 +1683,7 @@ export function mount(options: MountOptions): Mounted {
     const viewOnly = screen.mode.kind === 'viewOnly';
     if (!viewOnly) elementDialog = buildElementDialog(doc, () => state.doc, lang, allowEdit, createTyped);
     if (!viewOnly) relationshipDialog = buildRelationshipDialog(doc, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
-      adopt(createRelationship(state.doc, { from, to, relationshipType }), 'none');
+      selectAdded(createRelationship(state.doc, { from, to, relationshipType }), 'none');
       showNewRow();
     });
     if (!viewOnly) bulkDialog = buildBulkDialog(doc, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
@@ -1902,7 +1901,7 @@ export function mount(options: MountOptions): Mounted {
     },
     palette(type) {
       if (!allowEdit()) return;
-      adopt(createElement(state.doc, {
+      selectAdded(createElement(state.doc, {
         type,
         name: text(state.lang, 'newElementName', { type }),
         ...(state.selected === null ? {} : { about: state.selected }),

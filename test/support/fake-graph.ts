@@ -1,6 +1,5 @@
 import type { GraphBinding } from '../../src/app/graph-binding.ts';
 
-// A graph that draws nothing, with the camera Sigma starts with.
 export function fakeGraph(overrides: Partial<GraphBinding> = {}): GraphBinding {
   return {
     update() {},

@@ -434,7 +434,6 @@ export interface RootCandidate {
   name: string;
 }
 
-// The model does not let an SpdxDocument be a root.
 export function rootCandidates(doc: SpdxDocument, collection: JsonObject): RootCandidate[] {
   const found = documentIndex(doc);
   const candidates: RootCandidate[] = [];

@@ -24,7 +24,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
     attachGraph: (_container, elements, _layout, select, _box, onDepthWheel) => {
       seen.push(elements);
       onSelect = select;
-      if (onDepthWheel) onWheel = onDepthWheel;
+      onWheel = onDepthWheel;
       return fakeGraph({
         update(next) {
           seen.push(next);

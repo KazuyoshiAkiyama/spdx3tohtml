@@ -27,7 +27,7 @@ export function buildElementDialog(
   const list = el(owner, 'datalist');
   list.id = 'element-types';
   const name = el(owner, 'input');
-  const { error, showError, applyError } = failureLine(owner, lang);
+  const { error, showError, retranslateError } = failureLine(owner, lang);
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
   const create = button(owner, '', 'primary');
@@ -66,7 +66,7 @@ export function buildElementDialog(
       name.setAttribute('aria-label', text(lang(), 'columnName'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'create');
-      applyError();
+      retranslateError();
     },
   };
 }
@@ -101,7 +101,7 @@ export function buildBulkDialog(
   inward.value = 'in';
   inward.dataset['label'] = 'bulkDirectionIn';
   direction.append(outward, inward);
-  const { error, showError, applyError } = failureLine(owner, lang);
+  const { error, showError, retranslateError } = failureLine(owner, lang);
   error.dataset['role'] = 'bulk-error';
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
@@ -184,7 +184,7 @@ export function buildBulkDialog(
       inward.textContent = text(lang(), 'bulkDirectionIn');
       cancel.textContent = text(lang(), 'close');
       applyButton.textContent = text(lang(), 'bulkApply');
-      applyError();
+      retranslateError();
     },
   };
 }
@@ -213,7 +213,7 @@ export function buildRelationshipDialog(
   to.dataset['role'] = 'relationship-to';
   const relationshipLabel = el(owner, 'label');
   const relationshipType = relationshipTypeSelect(owner, 'relationship-type');
-  const { error, showError, applyError } = failureLine(owner, lang);
+  const { error, showError, retranslateError } = failureLine(owner, lang);
   const menu = el(owner, 'menu');
   const cancel = button(owner, '', 'action');
   const create = button(owner, '', 'primary');
@@ -258,7 +258,7 @@ export function buildRelationshipDialog(
       relationshipType.setAttribute('aria-label', text(lang(), 'bulkType'));
       cancel.textContent = text(lang(), 'close');
       create.textContent = text(lang(), 'add');
-      applyError();
+      retranslateError();
     },
   };
 }
@@ -275,8 +275,7 @@ function relationshipTypeSelect(owner: Document, role: string): HTMLSelectElemen
   return select;
 }
 
-// The error line of a dialog, which keeps its failure to say it again in another language.
-function failureLine(owner: Document, lang: () => Lang): { error: HTMLParagraphElement; showError(next: DialogFailure | null): void; applyError(): void } {
+function failureLine(owner: Document, lang: () => Lang): { error: HTMLParagraphElement; showError(next: DialogFailure | null): void; retranslateError(): void } {
   const error = el(owner, 'p', { className: 'warn' });
   let failure: DialogFailure | null = null;
   return {
@@ -285,7 +284,7 @@ function failureLine(owner: Document, lang: () => Lang): { error: HTMLParagraphE
       failure = next;
       error.textContent = next === null ? '' : failureText(lang(), next);
     },
-    applyError() {
+    retranslateError() {
       if (failure) error.textContent = failureText(lang(), failure);
     },
   };
