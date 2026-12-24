@@ -391,7 +391,8 @@ describe('the items of the row menu', () => {
       page.fire(page.active() as Element, 'keydown', key);
       return items.indexOf(page.active() as HTMLElement);
     });
-    assert.deepEqual(reached, [1, 2, 4, 0, 4, 0, 4]);
+    const last = items.length - 1;
+    assert.deepEqual(reached, [1, 2, last, 0, last, 0, last]);
   });
 });
 

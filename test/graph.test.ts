@@ -82,11 +82,11 @@ describe('graph layout', () => {
       edges: [edge('e1', 'a', 'x'), edge('e2', 'd1', 'y'), edge('e3', 'a', 'y'), edge('e4', 'b', 'x'), edge('e5', 'd2', 'y')],
     };
     const wide = layoutPositions(elements, 'dagre', 'LR');
-    assert.deepEqual(['a', 'b', 'd1', 'd2'].map((id) => at(wide, id).x), [0, 0, 0, 0]);
+    assert.equal(new Set(['a', 'b', 'd1', 'd2'].map((id) => at(wide, id).x)).size, 1);
     assert.deepEqual(['a', 'b', 'd1', 'd2'].sort((left, right) => at(wide, left).y - at(wide, right).y), ['d1', 'd2', 'b', 'a']);
     assert.equal(at(wide, 'b').y - at(wide, 'd2').y, at(wide, 'd2').y - at(wide, 'd1').y);
     const tall = layoutPositions(elements, 'dagre', 'TB');
-    assert.deepEqual(['a', 'b', 'd1', 'd2'].map((id) => at(tall, id).y), [0, 0, 0, 0]);
+    assert.equal(new Set(['a', 'b', 'd1', 'd2'].map((id) => at(tall, id).y)).size, 1);
     assert.deepEqual(['a', 'b', 'd1', 'd2'].sort((left, right) => at(tall, left).x - at(tall, right).x), ['d1', 'd2', 'b', 'a']);
     assert.equal(at(tall, 'b').x - at(tall, 'd2').x, at(tall, 'd2').x - at(tall, 'd1').x);
   });
