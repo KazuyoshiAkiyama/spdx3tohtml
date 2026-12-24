@@ -54,11 +54,10 @@ npm run test:all                    # both tiers
 
 `test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. A test that lists a folder also has `reads`, the globs of the files that it can see.
 
-`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
+`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. It also lists the steps of the CI job `browser-smoke` that the files select, with the command that runs them, because no test of either tier drives the browser smoke. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
 
 - `--list` prints the selection and runs nothing.
 - `--heavy` adds the heavy tests.
-- `--smoke` also lists the steps of the CI job `browser-smoke` that the files select.
 - A commit as the last argument, such as `HEAD~3`, replaces the merge base with `main`.
 
 `node scripts/ci-smoke.mjs --only <category>` runs only the steps of `browser-smoke` that share a category with the one you name.

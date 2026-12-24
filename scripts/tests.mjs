@@ -134,9 +134,11 @@ function runChanged(args) {
   const files = changedFiles(args.find((arg) => !arg.startsWith('--')));
   const { reasons, unmapped, tests } = select(manifest, files, heavy);
   for (const { file, category, test } of reasons) console.log(`${file} → ${category} → ${test}${isHeavy(test) && !heavy ? ' (heavy: add --heavy to run it)' : ''}`);
-  if (flags.includes('--smoke')) {
-    for (const step of smokeSelected(manifest, files.flatMap((file) => categoriesOf(manifest, file) ?? []))) console.log(`smoke: ${step}`);
-  }
+  const categories = [...new Set(files.flatMap((file) => categoriesOf(manifest, file) ?? []))];
+  const buildsOnly = (step) => manifest.smoke[step].includes('all');
+  const smoke = smokeSelected(manifest, categories).filter((step) => !buildsOnly(step));
+  for (const step of smoke) console.log(`smoke: ${step}`);
+  if (smoke.length > 0) console.log(`These files also select ${smoke.length} steps of the CI job browser-smoke, which no test above runs: node scripts/ci-smoke.mjs --only ${categories.join(' ')}`);
   if (unmapped.length > 0) {
     console.error(`No entry of "tests" and no rule of "sources" in test/manifest.json matches these files, so they select no test. Add one:\n${unmapped.map((file) => `  ${file}`).join('\n')}`);
     return 1;
