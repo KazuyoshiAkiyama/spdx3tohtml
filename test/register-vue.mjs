@@ -25,6 +25,8 @@ for (const name of names) {
   const value = window[name];
   if (typeof value === 'function') globalThis[name] = value;
 }
+// The window of a browser tab is its own top, and the page tells a frame by that.
+window.top = window;
 globalThis.window = window;
 globalThis.document = document;
 // With no hook, the dev build of Vue keeps every app for devtools until a 3 s timer, which does not fire while node:test runs synchronous tests back to back.

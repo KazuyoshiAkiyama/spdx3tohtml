@@ -159,7 +159,7 @@ The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json
 | --- | --- | --- |
 | `sandbox=""` | Nothing. | The frame shows "Loading the document…", because the browser blocks the scripts. |
 | `sandbox="allow-scripts"` | The tables, the graph, Edit with the question before a delete, Copy, and the paste dialog. A document past the heap limit of the tab shows its tabs and its Document panel without an error. | Export JSON-LD, Export HTML, and Export as write no file. The browser does not warn before the frame closes with changes that are not exported. Open after Export as does nothing. |
-| `+ allow-downloads` | Export JSON-LD, Export HTML, and Export as download the file. Export as cannot show the file picker in the frame, so it downloads the file. | The warning before closing, and Open, as above. |
+| `+ allow-downloads` | Export JSON-LD, Export HTML, and Export as download the file. Export as cannot show the file picker in the frame, so it downloads the file. The Not exported mark stays, as described below. | The warning before closing, and Open, as above. |
 | `+ allow-modals` | The browser warns before the frame closes with changes that are not exported. | Open, as above. |
 | `+ allow-popups` | Open after Export as opens the exported page in a new tab. | |
 | `allow="clipboard-read; clipboard-write"` | Copy writes through the Clipboard API, and Paste in the graph reads the clipboard without the paste dialog. | |
@@ -168,7 +168,7 @@ Without the `allow` attribute, Copy still works, because the page falls back to 
 
 These limits matter:
 
-- **Exporting without `allow-downloads`.** The browser blocks the download without a message, but the page shows that it exported and clears the Not exported mark. A person can then leave the page and lose the edits. Give the frame `allow-downloads`, or write the page with `edit: false`.
+- **Exporting from a frame.** The browser blocks the download of a frame without `allow-downloads` and tells the page nothing. No event fires and no error is thrown. Chromium only writes a message to the console. The page cannot read the tokens of its `sandbox` attribute either. So in any frame, the page does not clear the Not exported mark after a download of an edited document. It says which file it asked the browser to download, that the embedding page can block downloads, and that the mark stays. Only an Export as that writes through the file picker clears the mark. In the check, Chromium tried to open the picker only in a frame without a `sandbox` attribute that came from the origin of the host page. Give the frame `allow-downloads` so that the file arrives, and tell the people who use it that the mark stays. A `sandbox` directive in a `Content-Security-Policy` header blocks downloads in the same way outside a frame, and there the page clears the mark. Step 4 above already rules out such a header.
 - **Closing without `allow-modals`.** The browser shows no warning before the frame closes or reloads with changes that are not exported.
 - **Export as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. There, Export as never writes back to the file that the person opened.
 

@@ -743,6 +743,9 @@ describe('exporting from a page in a frame', () => {
     const { click, edit, find, settle, unload, dialog } = framed();
     const seen = downloads(globalThis.document);
     try {
+      click('header button[data-role="export-json"]');
+      await settle();
+      assert.equal(notice(find), null, 'a download of the document as it was read loses nothing, so the page says nothing');
       edit('2.0');
       for (const [role, name] of [['export-json', 'sbom.json'], ['export-html', 'sbom.html'], ['export-as', 'sbom.edited.html']] as const) {
         click(`header button[data-role="${role}"]`);

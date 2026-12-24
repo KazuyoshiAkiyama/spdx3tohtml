@@ -13,6 +13,7 @@ interface ExportTarget {
 
 export interface ExportHost {
   pick?: (suggestedName: string) => Promise<ExportTarget | null>;
+  framed: boolean;
   location: { protocol: string; pathname: string; reload(): void };
   open(url: string): void;
 }
@@ -56,6 +57,7 @@ export function browserHost(view: Window): ExportHost {
   const pick = nativePicker(view);
   return {
     ...(pick ? { pick } : {}),
+    framed: view.top !== view,
     location: view.location,
     open: (url) => {
       view.open(url, '_blank', 'noopener');
@@ -142,6 +144,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
   let exportedDocument = state.doc;
   let stamped: Omit<Stamp, 'document'> | null = null;
   let exportedUnvalidated = false;
+  let unconfirmed: string | null = null;
 
   function written(): { exported: SpdxDocument; stamp: Stamp | null } {
     const stamp = stampEdited(original, state.doc, { now: now(), version: TOOL_VERSION, renames: state.renames });
@@ -155,9 +158,19 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
 
   function noteExported(exported: SpdxDocument, stamp: Stamp | null): void {
     exportedDocument = exported;
+    unconfirmed = null;
     exportedUnvalidated = !validated();
     stamped = stamp ? { newInfo: stamp.newInfo, documentId: stamp.documentId, verified: stamp.verified, references: stamp.references } : null;
     render();
+  }
+
+  // A frame cannot see whether its embedding page blocked the download, so there an edited document stays not exported.
+  function sent(name: string, content: Blob, held: SpdxDocument): boolean {
+    download(owner, name, content);
+    if (!host.framed || held === exportedDocument) return true;
+    unconfirmed = name;
+    render();
+    return false;
   }
 
   async function exportAs(): Promise<void> {
@@ -177,9 +190,9 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
         chosen = target.name;
         picked = true;
       } catch {
-        download(owner, name, await page);
+        if (!sent(name, await page, held)) return;
       }
-    } else download(owner, name, await page);
+    } else if (!sent(name, await page, held)) return;
     const html = await page;
     noteExported(held, stamp);
     const same = picked && chosen === current;
@@ -193,6 +206,7 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     dialog,
     notExported: () => state.doc !== exportedDocument,
     notice() {
+      if (unconfirmed !== null) return text(state.lang, 'exportUnconfirmed', { name: unconfirmed });
       const parts: string[] = [];
       if (stamped) {
         if (stamped.newInfo === 'none') parts.push(text(state.lang, 'exportedUnstamped'));
@@ -211,20 +225,19 @@ export function exportCommands({ owner, original, pageParts, now, host, state, v
     forget() {
       stamped = null;
       exportedUnvalidated = false;
+      unconfirmed = null;
     },
     exportAs,
     exportJson() {
       const { exported, stamp } = written();
-      download(owner, `${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'));
-      noteExported(state.doc, stamp);
+      if (sent(`${fileStem(pageParts.title)}.json`, blobInBatches(indentedPieces(exported), 'application/ld+json'), state.doc)) noteExported(state.doc, stamp);
     },
     exportHtml() {
       const held = state.doc;
       const { exported, stamp } = written();
       const name = `${fileStem(pageParts.title)}.html`;
       void pageBlob(exported).then((page) => {
-        download(owner, name, page);
-        noteExported(held, stamp);
+        if (sent(name, page, held)) noteExported(held, stamp);
       });
     },
   };
