@@ -63,24 +63,20 @@ function packageNotice(entry: unknown, where: string): PackageNotice {
   };
 }
 
-export function parsePackageNotices(json: string): PackageNotice[] {
-  let top: unknown;
+function parsed(json: string): unknown {
   try {
-    top = JSON.parse(json);
+    return JSON.parse(json);
   } catch {
     throw new Error('Notices: the text is not JSON');
   }
-  return list(top, 'the packages').map((entry, at) => packageNotice(entry, `packages[${at}]`));
+}
+
+export function parsePackageNotices(json: string): PackageNotice[] {
+  return list(parsed(json), 'the packages').map((entry, at) => packageNotice(entry, `packages[${at}]`));
 }
 
 export function parseNotices(json: string): Notices {
-  let top: Shape;
-  try {
-    top = record(JSON.parse(json), 'the document');
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new Error('Notices: the text is not JSON');
-    throw error;
-  }
+  const top = record(parsed(json), 'the document');
   const product = record(top['product'], 'product');
   return {
     product: {
