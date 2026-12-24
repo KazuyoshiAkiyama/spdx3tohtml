@@ -25,7 +25,7 @@ interface CellActions {
   overflow(): void;
   finding(key: string, narrowed: boolean): void;
   status?(status: VexStatus): void;
-  editing?(): boolean;
+  editing(): boolean;
 }
 
 export function drawCell(owner: Document, cell: Cell | undefined, actions: CellActions): HTMLElement {
@@ -39,7 +39,7 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         link.addEventListener('click', (event) => {
           // In Edit a plain click selects the cell, and a second one opens its editor.
           const pointer = event.detail > 0;
-          if (pointer && (event.detail > 1 || (actions.editing?.() === true && !event.ctrlKey && !event.metaKey))) event.preventDefault();
+          if (pointer && (event.detail > 1 || (actions.editing() && !event.ctrlKey && !event.metaKey))) event.preventDefault();
         });
         node.append(link);
       } else node.textContent = cell.text;
