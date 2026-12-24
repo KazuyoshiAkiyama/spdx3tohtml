@@ -14,8 +14,8 @@ import { parseOpenVex, VexError } from '../model/openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
-import { readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
-import { inputWarnings, pageInput, streamPage, unmatchedWarnings, writeDocument, type Extras } from '../convert/page.ts';
+import { inputWarnings, readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
+import { pageInput, streamPage, unmatchedWarnings, writeDocument, type Extras } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
 import type { Assets } from '../assets.ts';
 

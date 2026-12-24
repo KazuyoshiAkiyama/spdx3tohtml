@@ -63,13 +63,6 @@ export function pageInput(options: { title: string; theme: ThemeName; lang: Lang
   };
 }
 
-export function inputWarnings({ replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): string[] {
-  return [
-    ...(replaced ? [`${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
-    ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value`] : []),
-  ];
-}
-
 export function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {
   return [...new Set(unmatched.map(({ source, label }) => `${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package`))];
 }
