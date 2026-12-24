@@ -153,6 +153,7 @@
     "test/parts-boundary.test.ts": { "categories": ["release"], "reads": ["src/**", "scripts/**"] },
     "test/parts.test.ts": { "categories": ["page", "cli"] },
     "test/property-column.test.ts": { "categories": ["table", "page"] },
+    "test/question-dialog.test.ts": { "categories": ["edit", "export-and-shell", "page"] },
     "test/reference-check.test.ts": { "categories": ["validate", "model", "vex"] },
     "test/release.test.ts": { "categories": ["release"], "reads": ["src/html/escape.ts"] },
     "test/reproducibility.test.ts": { "categories": ["cli", "release", "page"] },

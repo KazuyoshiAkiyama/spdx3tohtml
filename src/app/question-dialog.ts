@@ -43,7 +43,8 @@ export function buildQuestionDialog(owner: Document, lang: () => Lang, roles: { 
   let asked = idle;
   const apply = (): void => {
     const words = asked.words(lang());
-    if (asked.kind !== undefined) dialog.dataset['kind'] = asked.kind;
+    if (asked.kind === undefined) delete dialog.dataset['kind'];
+    else dialog.dataset['kind'] = asked.kind;
     heading.textContent = words.title;
     body.textContent = words.message;
     no.textContent = words.no;
