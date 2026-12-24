@@ -147,6 +147,8 @@ The page is one self-contained HTML file. It loads nothing from the network, and
 3. If your application sets a `Content-Security-Policy`, allow the URL of the page in `frame-src`.
 4. Do not send a `Content-Security-Policy` header on the route that serves the page. The browser applies the header together with the meta element of the page, and a header such as `script-src 'self'` blocks the inline scripts of the page, which then shows only "Loading the document…".
 
+The `allow` attribute is optional. Without it, Copy still works, and Paste in the graph opens the paste dialog.
+
 Do not add `allow-same-origin` when the page comes from the origin of your application. With both `allow-scripts` and `allow-same-origin`, the script of the page can reach the DOM of your application, and Chromium warns that the frame can escape its sandbox. Without `allow-same-origin`, the page has an opaque origin. It cannot read the cookies or the storage of your application, and your application cannot reach into its DOM. The page does not use `localStorage`, so the opaque origin costs it nothing.
 
 ### What works with which tokens
@@ -156,9 +158,9 @@ The table gives what Chromium did with a page of `fixtures/rich-sample.spdx.json
 | Attributes | What works | What does not work |
 | --- | --- | --- |
 | `sandbox=""` | Nothing. | The frame shows "Loading the document…", because the browser blocks the scripts. |
-| `sandbox="allow-scripts"` | The tables, the graph, Edit, Copy, and the paste dialog. A document past the heap limit of the tab reads its parts in workers that start from `blob:` URLs. | Save JSON-LD, Save HTML, and Save as write no file. Delete of an element that removes or changes other objects does nothing. The browser does not warn before the frame closes with unsaved changes. Open after Save as does nothing. |
+| `sandbox="allow-scripts"` | The tables, the graph, Edit, Copy, and the paste dialog. A document past the heap limit of the tab shows its tabs and its Document panel without an error. | Save JSON-LD, Save HTML, and Save as write no file. Delete of an element that removes or changes other objects does nothing. The browser does not warn before the frame closes with unsaved changes. Open after Save as does nothing. |
 | `+ allow-downloads` | Save JSON-LD, Save HTML, and Save as download the file. Save as cannot show the file picker in the frame, so it downloads the file. | Delete with removals, the warning before closing, and Open, as above. |
-| `+ allow-modals` | Delete asks for confirmation and then deletes. The browser warns before the frame closes with unsaved changes. | Open, as above. |
+| `+ allow-modals` | Delete asks for confirmation. The browser warns before the frame closes with unsaved changes. | Open, as above. |
 | `+ allow-popups` | Open after Save as opens the saved page in a new tab. | |
 | `allow="clipboard-read; clipboard-write"` | Copy writes through the Clipboard API, and Paste in the graph reads the clipboard without the paste dialog. | |
 
@@ -167,6 +169,7 @@ Without the `allow` attribute, Copy still works, because the page falls back to 
 These limits matter:
 
 - **Saving without `allow-downloads`.** The browser blocks the download without a message, but the page shows that it saved and clears the mark of unsaved changes. A person can then leave the page and lose the edits. Give the frame `allow-downloads`, or write the page with `edit: false`.
+- **Deleting without `allow-modals`.** Delete of an element that removes or changes other objects does nothing, without a message. Give the frame `allow-modals`.
 - **Closing without `allow-modals`.** The browser shows no warning before the frame closes or reloads with unsaved changes.
 - **Save as.** In a sandboxed frame, Chromium refuses the file picker with a `SecurityError` ("Sandboxed documents aren't allowed to show a file picker"), and the page downloads the file instead. Save as never writes back to the file that the person opened.
 

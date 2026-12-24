@@ -5,6 +5,7 @@ import { createReadStream, mkdirSync, readFileSync, symlinkSync, writeFileSync }
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { loadAssets } from '../src/assets.ts';
 import { run } from '../src/cli/run.ts';
 import type { ChunkSource } from '../src/convert/input.ts';
@@ -124,6 +125,7 @@ describe('convert', () => {
     ['a theme that is not a string', [SBOM], () => {}, { theme: 123 }, 'Unknown theme: 123. Use one of: '],
     ['a theme that names a property of every object', [SBOM], () => {}, { theme: 'constructor' }, 'Unknown theme: constructor. Use one of: '],
     ['an edit that is not a boolean', [SBOM], () => {}, { edit: 'no' }, 'Invalid edit. Use true or false.'],
+    ['an edit that the options inherit', [SBOM], () => {}, Object.create({ edit: 'no' }), 'Invalid edit. Use true or false.'],
     ['a view that is null', [SBOM], () => {}, { view: null }, 'Invalid view. Use both, table or graph.'],
     ['an icon without bytes', [SBOM], () => {}, { icon: { name: 'a.png' } }, 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
     ['an icon whose bytes are a string', [SBOM], () => {}, { icon: { name: 'a.png', bytes: 'abc' } }, 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
@@ -144,6 +146,15 @@ describe('convert', () => {
       assert.equal(calls, 0);
     });
   }
+
+  it('takes the bytes of an icon from another realm', async () => {
+    const foreign: Uint8Array = runInNewContext('new Uint8Array(bytes)', { bytes: [...ICON] });
+    const pieces: string[] = [];
+    await convert([SBOM], (piece) => void pieces.push(piece), { icon: { name: 'icon.png', bytes: foreign } });
+    const own: string[] = [];
+    await convert([SBOM], (piece) => void own.push(piece), { icon: { name: 'icon.png', bytes: ICON } });
+    assert.ok(pieces.join('') === own.join(''));
+  });
 
   it('waits for each write, and passes the pieces in order', async () => {
     let active = 0;

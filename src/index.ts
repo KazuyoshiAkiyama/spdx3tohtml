@@ -48,6 +48,8 @@ type Check = readonly [valid: (value: unknown) => boolean, message: (value: unkn
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const string = (value: unknown): value is string => typeof value === 'string';
 const boolean = (value: unknown): boolean => typeof value === 'boolean';
+// Not instanceof: a Uint8Array of another realm is one too.
+const bytes = (value: unknown): boolean => Object.prototype.toString.call(value) === '[object Uint8Array]';
 const iterable = (value: unknown): boolean => [Symbol.asyncIterator, Symbol.iterator].some((key) => typeof (Object(value) as Record<symbol, unknown>)[key] === 'function');
 const optional = (valid: (value: unknown) => boolean) => (value: unknown): boolean => value === undefined || valid(value);
 
@@ -60,7 +62,7 @@ const CHECKS: { readonly [K in 'input' | 'write' | 'options' | keyof ConvertOpti
   theme: [optional((value) => string(value) && isThemeName(value)), (value) => unknownTheme(String(value))],
   edit: [optional(boolean), () => 'Invalid edit. Use true or false.'],
   view: [optional((value) => value === 'both' || value === 'table' || value === 'graph'), () => INVALID_VIEW],
-  icon: [optional((value) => record(value) && string(value['name']) && value['bytes'] instanceof Uint8Array), () => 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
+  icon: [optional((value) => record(value) && string(value['name']) && bytes(value['bytes'])), () => 'Invalid icon. Use { name: string, bytes: Uint8Array }.'],
   config: [optional(string), () => 'Invalid config. Use a string.'],
   vex: [optional((value) => Array.isArray(value) && value.every((file) => record(file) && string(file['name']) && string(file['text']))), () => 'Invalid vex. Use an array of { name: string, text: string }.'],
   diff: [optional((value) => record(value) && string(value['name']) && iterable(value['input'])), () => 'Invalid diff. Use { name: string, input: Chunks }.'],
@@ -69,9 +71,11 @@ const CHECKS: { readonly [K in 'input' | 'write' | 'options' | keyof ConvertOpti
 
 /** Writes one page to write, in pieces and in order, and waits for each promise that write returns. When convert rejects, write may have received part of a page. */
 export async function convert(input: Chunks, write: (piece: string) => void | Promise<void>, options: ConvertOptions = {}): Promise<Converted> {
-  const values: Record<string, unknown> = { ...options, input, write, options };
+  const given: Record<string, unknown> = { input, write, options };
   for (const [key, [valid, message]] of Object.entries(CHECKS)) {
-    if (!valid(values[key])) throw new InputError(message(values[key]));
+    // Read as convert reads it below, so that an inherited option is checked too.
+    const value = key in given ? given[key] : (options as Record<string, unknown>)[key];
+    if (!valid(value)) throw new InputError(message(value));
   }
   let own: { error: unknown } | undefined;
   const keep = (error: unknown): never => {

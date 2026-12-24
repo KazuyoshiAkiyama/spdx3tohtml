@@ -135,6 +135,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
 
 async function readOptions(io: CliIo, parsed: Convert): Promise<PageOptions | number> {
   const { icon, config, diff, theme, lang, edit, view, licenseTexts } = parsed;
+  // pageOptions checks this too, but the command ends with 1 here and with 2 for what pageOptions refuses.
   if (icon !== null && iconType(icon) === null) return fail(io, 1, NOT_AN_ICON);
   const text = (path: string, message: string) => (): Promise<string> => readFile(resolveInput(io.cwd, path), 'utf8').catch(() => {
     throw new OptionError(message);
