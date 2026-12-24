@@ -282,24 +282,29 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   return rootKeyProblem(keys) ?? problem;
 }
 
-export async function readDocument(source: ChunkSource): Promise<{ document: SpdxDocument; facts: InputFacts }> {
+async function readInput(source: ChunkSource, onElement: (element: JsonObject) => Promise<void> | void): Promise<{ root: JsonObject; facts: InputFacts; problem: string | null }> {
   const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
   const reader = new Reader(decodeChunks(source, facts));
   const items = scanRoot(reader, facts);
   const root = bareObject();
-  const graph: JsonObject[] = [];
   try {
     let next = await items.next();
     for (; !next.done; next = await items.next()) {
       const item = next.value;
       if (item.kind === 'entry') root[item.key] = item.value;
-      else if (item.kind === 'graph') root['@graph'] = graph;
-      else graph.push(item.value);
+      else if (item.kind === 'graph') root['@graph'] = [];
+      else await onElement(item.value);
     }
-    if (next.value !== null) throw new StreamError(next.value);
+    return { root, facts, problem: next.value };
   } finally {
     await reader.close();
   }
+}
+
+export async function readDocument(source: ChunkSource): Promise<{ document: SpdxDocument; facts: InputFacts }> {
+  const graph: JsonObject[] = [];
+  const { root, facts, problem } = await readInput(source, (element) => { graph.push(element); });
+  if (problem !== null) throw new StreamError(problem);
   return { document: withGraph({ root }, graph), facts };
 }
 
@@ -308,42 +313,28 @@ const put = (sink: NodeJS.WritableStream, text: string): Promise<void> =>
 
 export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
-  const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
-  const reader = new Reader(decodeChunks(input.source, facts));
-  const items = scanRoot(reader, facts);
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
-  const root = bareObject();
   const write = (text: string): Promise<void> => put(sink, text);
-  try {
-    await put(sink, pageHead(page));
-    const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
-    let next = await items.next();
-    for (; !next.done; next = await items.next()) {
-      const item = next.value;
-      if (item.kind === 'entry') root[item.key] = item.value;
-      else if (item.kind === 'graph') root['@graph'] = [];
-      else {
-        collector?.add(item.value);
-        fromInput(() => unmatched.add(item.value));
-        await writing('An element of @graph', writer.add(item.value));
-      }
-    }
-    await writing('The root without @graph', writer.end(root));
-    if (next.value !== null) throw new StreamError(next.value);
-    if (input.diff !== undefined) {
-      const { name, document } = input.diff;
-      const prefix = `${oneLine(name)}: `;
-      const base = spdxWriter('base', gzipBase64PackLevel9, write);
-      for (const element of graphOf(document)) await writing(`${prefix}An element of @graph`, base.add(element));
-      await writing(`${prefix}The root without @graph`, base.end(document.root, { 'data-name': name }));
-    }
-    const texts = collector?.texts() ?? null;
-    sink.end(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
-    await finished(sink);
-  } finally {
-    await reader.close();
+  await put(sink, pageHead(page));
+  const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
+  const { root, facts, problem } = await readInput(input.source, async (element) => {
+    collector?.add(element);
+    fromInput(() => unmatched.add(element));
+    await writing('An element of @graph', writer.add(element));
+  });
+  await writing('The root without @graph', writer.end(root));
+  if (problem !== null) throw new StreamError(problem);
+  if (input.diff !== undefined) {
+    const { name, document } = input.diff;
+    const prefix = `${oneLine(name)}: `;
+    const base = spdxWriter('base', gzipBase64PackLevel9, write);
+    for (const element of graphOf(document)) await writing(`${prefix}An element of @graph`, base.add(element));
+    await writing(`${prefix}The root without @graph`, base.end(document.root, { 'data-name': name }));
   }
+  const texts = collector?.texts() ?? null;
+  sink.end(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
+  await finished(sink);
   return { facts, unmatched: unmatched.products() };
 }
 
