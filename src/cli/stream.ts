@@ -127,13 +127,15 @@ class Reader {
     this.at += 1;
   }
 
-  async cutValueText(maxDepth: number): Promise<string> {
+  async cutValueText(maxDepth: number): Promise<{ text: string; mayBeInexact: boolean }> {
     const parts: string[] = [];
     let depth = 0;
     let inString = false;
     let escaped = false;
     const first = this.chunk.charCodeAt(this.at);
     const literal = first !== 34 && first !== 123 && first !== 91;
+    let mayBeInexact = literal;
+    let digits = 0;
     for (;;) {
       const chunk = this.chunk;
       const from = this.at;
@@ -162,23 +164,30 @@ class Reader {
                 break;
               }
             }
-          } else if (c === 34) inString = true;
-          else if (c === 123 || c === 91) {
-            depth += 1;
-            if (depth > maxDepth) throw new StreamError(TOO_DEEP);
-          } else if (c === 125 || c === 93) {
-            depth -= 1;
-            if (depth === 0) {
-              i += 1;
-              done = true;
-              break;
+          } else if (c >= 48 && c <= 57) {
+            digits += 1;
+            if (digits === 8) mayBeInexact = true;
+          } else if ((c === 101 || c === 69) && digits > 0) mayBeInexact = true;
+          else {
+            digits = 0;
+            if (c === 34) inString = true;
+            else if (c === 123 || c === 91) {
+              depth += 1;
+              if (depth > maxDepth) throw new StreamError(TOO_DEEP);
+            } else if (c === 125 || c === 93) {
+              depth -= 1;
+              if (depth === 0) {
+                i += 1;
+                done = true;
+                break;
+              }
             }
           }
         }
       }
       parts.push(from === 0 && i === end ? chunk : chunk.slice(from, i));
       this.at = i;
-      if (done || !(await this.refill())) return parts.length === 1 ? parts[0] ?? '' : fromInput(() => parts.join(''));
+      if (done || !(await this.refill())) return { text: parts.length === 1 ? parts[0] ?? '' : fromInput(() => parts.join('')), mayBeInexact };
     }
   }
 }
@@ -197,10 +206,10 @@ function rootKeyProblem(keys: readonly string[]): string | null {
 async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item, string | null> {
   let inexact = 0;
   const options = { onInexactNumber: () => { inexact += 1; } };
-  const parse = (text: string): Json => {
+  const parse = ({ text, mayBeInexact }: { text: string; mayBeInexact: boolean }): Json => {
     inexact = 0;
     try {
-      return parseJsonText(text, options);
+      return mayBeInexact ? parseJsonText(text, options) : JSON.parse(text);
     } catch (error) {
       throw error instanceof RangeError ? rangeFault() : new StreamError(NOT_JSON);
     }

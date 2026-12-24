@@ -6,6 +6,7 @@ import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, before, describe, it, type TestContext } from 'node:test';
 import { run } from '../src/cli/run.ts';
+import { readDocument } from '../src/cli/stream.ts';
 import { defaultConfigText, embeddedJson, fixture, indentedByJsonParse, licenseTexts, noticesJson, repoPath } from './fixture.ts';
 import { tempDir } from './support/temp.ts';
 
@@ -83,6 +84,35 @@ describe('a conversion of edge inputs', () => {
     assert.match((await page(EDGES['inexact numbers'], 'file')).err, /^Warning: \d+ numbers in the input cannot be carried exactly, and the page holds a different value\n$/);
     assert.equal((await page(EDGES['the character U+FFFD'], 'file')).err, '');
   });
+});
+
+describe('the count of numbers that a double does not carry, wherever a read chunk ends', () => {
+  const table: [string, number][] = [
+    ['"a":9007199254740993', 1],
+    ['"a":9007199254740992', 0],
+    ['"a":-12345678901234567890', 1],
+    ['"a":72083725.48143371', 1],
+    ['"a":1234567.1234567', 0],
+    ['"a":0.12345678901234567890', 1],
+    ['"a":[1e400,1E400,1e+400,1E+400,-1e400]', 5],
+    ['"a":[1e-400,1E-400,-1e-400]', 3],
+    ['"a":[1.5e3,1E2,0e0,1e-5]', 0],
+    ['"a":[true,false,1e400]', 1],
+    ['"12345678901234567":1,"1e400":2', 0],
+    ['"a":"12345678901234567","b":"x:1e400,"', 0],
+    ['"a":"\\"12345678901234567"', 0],
+    ['"a":"\\\\","b":12345678901234567', 1],
+    ['"a":"\\"","b":1e400', 1],
+  ];
+  for (const [members, count] of table) {
+    it(`counts ${count} in {${members}}`, async () => {
+      const text = `{"@graph":[{${members}}],"x":0}`;
+      for (let cut = 0; cut <= text.length; cut += 1) {
+        const { facts } = await readDocument([text.slice(0, cut), text.slice(cut)]);
+        assert.equal(facts.inexactNumbers, count, `cut at ${cut}`);
+      }
+    });
+  }
 });
 
 const NOT_JSON = 'The input is not JSON\n';
