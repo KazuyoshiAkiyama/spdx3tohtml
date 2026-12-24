@@ -983,32 +983,6 @@ header input[type="search"] {
   .palette button { flex: none; overflow-wrap: normal; white-space: nowrap; }
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th, td {
-  text-align: left;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-  max-width: 28rem;
-  overflow-wrap: anywhere;
-}
-
-th button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-tr[aria-selected="true"] { background: var(--selected); }
-
-tbody tr { cursor: pointer; }
-
 #side h2 {
   margin: 16px 0 8px;
   font-size: 15px;
@@ -1427,7 +1401,7 @@ header > .tool[data-role="header-collapse"] {
 
 .cell-muted { color: var(--muted); font-style: italic; }
 
-td.cell-editing, .tabulator-row .tabulator-cell.cell-editing { padding: 2px; }
+.tabulator-row .tabulator-cell.cell-editing { padding: 2px; }
 
 input.cell-editor {
   width: 100%;
@@ -1731,9 +1705,9 @@ ul:has(> li.patch-line) { padding-left: 0; }
 
 .menu-cell { text-align: center; }
 
-td.cell-mono, .tabulator-row .tabulator-cell.cell-mono { font-family: var(--mono); font-size: 0.93em; }
+.tabulator-row .tabulator-cell.cell-mono { font-family: var(--mono); font-size: 0.93em; }
 
-td.cell-wrap, .tabulator-row .tabulator-cell.cell-wrap { white-space: normal; overflow-wrap: anywhere; }
+.tabulator-row .tabulator-cell.cell-wrap { white-space: normal; overflow-wrap: anywhere; }
 
 .cell-wrap .cell-text, .cell-wrap .cell-chips, .cell-wrap .cell-overflow, .cell-wrap .cell-jump,
 .cell-wrap .cell-overflow button, .cell-wrap .cell-jump button, .cell-wrap .chip {
@@ -1892,14 +1866,7 @@ td.cell-wrap, .tabulator-row .tabulator-cell.cell-wrap { white-space: normal; ov
 
 .column-strip:hover, .column-strip:focus-visible, .column-filtered .column-strip { background: var(--accent); }
 
-th.column-collapsed, td.column-collapsed {
-  width: 6px;
-  min-width: 6px;
-  max-width: 6px;
-  padding: 0;
-}
-
-td.column-collapsed, .tabulator-row .tabulator-cell.column-collapsed {
+.tabulator-row .tabulator-cell.column-collapsed {
   background: color-mix(in srgb, var(--line) 55%, transparent);
 }
 
@@ -2020,7 +1987,7 @@ header > .tool[data-role="menu"] {
 /* iOS Safari zooms the page on focus of a field under 16px. */
 @media (pointer: coarse) {
   input, textarea, select { font-size: 16px !important; }
-  .tabulator-row, .grid-host tbody tr { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .tabulator-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .grip, .table-status .tool { flex: none; padding: 8px; }
 }
 
