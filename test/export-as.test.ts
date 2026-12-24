@@ -26,7 +26,7 @@ interface Picked {
   written: string | null;
 }
 
-function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE) {
+function open(pathname: string, protocol: string, choose?: (proposed: string) => string | null, title = 'spdx3tohtml', source = SOURCE, framed = false) {
   const document = globalThis.document;
   const view = document.defaultView;
   if (!view) throw new Error('The document has no window');
@@ -34,7 +34,9 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   const picks: Picked[] = [];
   const opened: string[] = [];
   let reloads = 0;
+  const frame = framed ? { framed: true } : {};
   const host: MountOptions['host'] = {
+    ...frame,
     location: { protocol, pathname, reload: () => { reloads += 1; } },
     open: (url) => opened.push(url),
     ...(choose ? {
@@ -729,5 +731,53 @@ describe('Export as', () => {
     await settle();
     dialog.close();
     assert.equal(unload().defaultPrevented, false);
+  });
+});
+
+describe('exporting from a page in a frame', () => {
+  // An embedding page that sandboxes the frame without allow-downloads blocks the download, and the page sees no sign of it.
+  const framed = (choose?: (proposed: string) => string | null) => open('/sbom.html', 'http:', choose, 'sbom', SOURCE, true);
+  const notice = (find: ReturnType<typeof open>['find']): string | null => (find('[data-role="export-notice"]').hidden ? null : find('[data-role="export-notice-text"]').textContent);
+
+  it('keeps the Not exported mark after a download and says that the embedding page can block it', async () => {
+    const { click, edit, find, settle, unload, dialog } = framed();
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      for (const [role, name] of [['export-json', 'sbom.json'], ['export-html', 'sbom.html'], ['export-as', 'sbom.edited.html']] as const) {
+        click(`header button[data-role="${role}"]`);
+        await settle();
+        assert.equal(seen.names.at(-1), name);
+        assert.equal(find('[data-role="not-exported"]').hidden, false, role);
+        assert.equal(notice(find), `The browser was asked to download ${name}. This page runs inside another page, which can block downloads without a sign, so the Not exported mark stays. Check that the file arrived.`);
+        assert.equal(dialog.hasAttribute('open'), false, role);
+        assert.equal(unload().defaultPrevented, true, role);
+      }
+    } finally {
+      seen.restore();
+    }
+  });
+
+  it('says so in Japanese on a Japanese page', async () => {
+    const { click, edit, find, settle } = framed();
+    const seen = downloads(globalThis.document);
+    try {
+      click('button[data-lang="ja"]');
+      edit('2.0');
+      click('header button[data-role="export-json"]');
+      await settle();
+      assert.equal(notice(find), 'sbom.json のダウンロードをブラウザに依頼しました。このページは別のページの中で動いており、そのページはダウンロードを知らせずに止められるため、未エクスポートの表示は消しません。ファイルが届いたか確かめてください。');
+    } finally {
+      seen.restore();
+    }
+  });
+
+  it('clears the mark when Export as wrote the file through the picker', async () => {
+    const { click, edit, find, settle, dialog } = framed((name) => name);
+    edit('2.0');
+    click('header button[data-role="export-as"]');
+    await settle();
+    assert.equal(find('[data-role="not-exported"]').hidden, true);
+    assert.equal(dialog.hasAttribute('open'), true);
   });
 });
