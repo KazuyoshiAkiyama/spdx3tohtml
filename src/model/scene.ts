@@ -15,6 +15,7 @@ export interface DrawnView {
   expansion: Expansion;
 }
 
+let shownDocument: { root: SpdxDocument['root']; byCanvas: Map<CanvasKind, GraphElements> } | null = null;
 let scopedCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
 let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
 
@@ -22,9 +23,16 @@ function inScope(doc: SpdxDocument, scope: number | null, elements: GraphElement
   return scope === null ? elements : scopeElements(doc, elements, scope);
 }
 
+export function documentElements(doc: SpdxDocument, canvas: CanvasKind): GraphElements {
+  if (shownDocument?.root !== doc.root) shownDocument = { root: doc.root, byCanvas: new Map<CanvasKind, GraphElements>() };
+  const elements = shownDocument.byCanvas.get(canvas) ?? graphElements(doc, { query: '', type: '' }, { canvas });
+  shownDocument.byCanvas.set(canvas, elements);
+  return elements;
+}
+
 export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
   if (scopedCache?.root === doc.root && scopedCache.scope === scope && scopedCache.canvas === canvas) return scopedCache.elements;
-  const elements = inScope(doc, scope, graphElements(doc, { query: '', type: '' }, { canvas }));
+  const elements = inScope(doc, scope, documentElements(doc, canvas));
   scopedCache = { root: doc.root, scope, canvas, elements };
   return elements;
 }

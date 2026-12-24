@@ -5,10 +5,10 @@ import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import { detailElements } from '../model/detail-graph.ts';
-import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
+import { draws, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { drawnElements, scopeDepth, scopedElements } from '../model/scene.ts';
+import { documentElements, drawnElements, scopeDepth, scopedElements } from '../model/scene.ts';
 import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
@@ -517,7 +517,7 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function drawnWithoutScope(canvas: CanvasKind, index: number): boolean {
-    return draws(graphElements(state.doc, { query: '', type: '' }, { canvas }), index);
+    return draws(documentElements(state.doc, canvas), index);
   }
 
   function centerInGraph(index: number): void {
