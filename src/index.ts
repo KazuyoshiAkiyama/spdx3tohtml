@@ -1,12 +1,8 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAssets } from './assets.ts';
-import { ConfigError } from './config/columns.ts';
-import { parseColumnConfig } from './config/yaml.ts';
-import { StreamError } from './convert/input.ts';
-import { DEFAULT_TITLE, DIFF_NEEDS_TABLE, iconType, iconUrl, INVALID_LANG, INVALID_VIEW, NOT_AN_ICON, readBase, unknownTheme, VEX_NEEDS_TABLE, writePage, type Base, type PageOptions } from './convert/page.ts';
+import { DEFAULT_TITLE, INVALID_LANG, INVALID_VIEW, isRefusal, pageOptions, unknownTheme, writePage } from './convert/page.ts';
 import { isThemeName } from './html/themes.ts';
-import { parseOpenVex, VexError } from './model/openvex.ts';
 
 const assets = loadAssets(dirname(fileURLToPath(import.meta.url)));
 
@@ -69,34 +65,25 @@ export async function convert(input: Chunks, write: (piece: string) => void | Pr
     }
   }
   try {
-    const { page, warnings } = await pageOptions(options, from);
+    const { lang = 'en', theme = 'default', view = 'both', icon, config, diff } = options;
+    if (lang !== 'en' && lang !== 'ja') throw new InputError(INVALID_LANG);
+    if (!isThemeName(theme)) throw new InputError(unknownTheme(theme));
+    if (view !== 'both' && view !== 'table' && view !== 'graph') throw new InputError(INVALID_VIEW);
+    const { page, warnings } = await pageOptions({
+      title: options.title ?? DEFAULT_TITLE,
+      theme,
+      lang,
+      edit: options.edit ?? true,
+      view,
+      licenseTexts: options.licenseTexts ?? true,
+      icon: icon === undefined ? null : { name: icon.name, bytes: async () => icon.bytes },
+      config: config === undefined ? null : async () => config,
+      vex: (options.vex ?? []).map(({ name, text }) => ({ name, text: async () => text })),
+      diff: diff === undefined ? null : { name: diff.name, input: () => from(diff.input) },
+    });
     return { warnings: [...warnings, ...await writePage(from(input), put, page, assets)] };
   } catch (error) {
     if (own !== undefined) throw own.error;
-    throw error instanceof StreamError || error instanceof ConfigError || error instanceof VexError ? new InputError(error.message) : error;
+    throw isRefusal(error) ? new InputError(error.message) : error;
   }
-}
-
-async function pageOptions(options: ConvertOptions, from: (source: Chunks) => Chunks): Promise<{ page: PageOptions; warnings: string[] }> {
-  const { lang = 'en', theme = 'default', view = 'both', vex: files = [] } = options;
-  if (lang !== 'en' && lang !== 'ja') throw new InputError(INVALID_LANG);
-  if (!isThemeName(theme)) throw new InputError(unknownTheme(theme));
-  if (view !== 'both' && view !== 'table' && view !== 'graph') throw new InputError(INVALID_VIEW);
-  let icon: string | null = null;
-  if (options.icon !== undefined) {
-    const type = iconType(options.icon.name);
-    if (type === null) throw new InputError(NOT_AN_ICON);
-    icon = iconUrl(type, options.icon.bytes);
-  }
-  const columns = options.config === undefined ? null : parseColumnConfig(options.config);
-  if (files.length > 0 && view === 'graph') throw new InputError(VEX_NEEDS_TABLE);
-  const vex = files.flatMap(({ name, text }) => parseOpenVex(text, name));
-  let diff: Base | null = null;
-  let warnings: string[] = [];
-  if (options.diff !== undefined) {
-    if (view === 'graph') throw new InputError(DIFF_NEEDS_TABLE);
-    ({ base: diff, warnings } = await readBase(options.diff.name, from(options.diff.input)));
-  }
-  const page = { title: options.title ?? DEFAULT_TITLE, theme, lang, edit: options.edit ?? true, view, licenseTexts: options.licenseTexts ?? true, icon, columns, vex, diff };
-  return { page, warnings };
 }

@@ -5,17 +5,12 @@ import { basename } from 'node:path';
 import { addAbortSignal, Readable } from 'node:stream';
 import type { SpdxDocument } from '../model/document.ts';
 import { TOOL_VERSION } from '../model/version.ts';
-import type { VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
-import { ConfigError } from '../config/columns.ts';
-import type { ColumnConfig } from '../config/schema.ts';
-import { parseColumnConfig } from '../config/yaml.ts';
-import { parseOpenVex, VexError } from '../model/openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';
 import { ServeError, startServer } from './serve.ts';
 import { inputWarnings, readDocument, StreamError, type ChunkSource } from '../convert/input.ts';
-import { DIFF_NEEDS_TABLE, iconType, iconUrl, NOT_AN_ICON, readBase, VEX_NEEDS_TABLE, writeDocument, writePage, type Base, type PageOptions } from '../convert/page.ts';
+import { iconType, isRefusal, NOT_AN_ICON, OptionError, pageOptions, writeDocument, writePage, type PageOptions } from '../convert/page.ts';
 import { openOutput, OutputError, type Output } from './output.ts';
 import type { Assets } from '../assets.ts';
 
@@ -108,7 +103,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
   if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
 
-  const options = await pageOptions(io, parsed);
+  const options = await readOptions(io, parsed);
   if (typeof options === 'number') return options;
   const destination = outputPath(io.cwd, parsed.input, parsed.output);
   if (destination !== null) {
@@ -138,59 +133,27 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
   }
 }
 
-async function pageOptions(io: CliIo, parsed: Convert): Promise<PageOptions | number> {
-  let icon: string | null = null;
-  if (parsed.icon !== null) {
-    const type = iconType(parsed.icon);
-    if (type === null) return fail(io, 1, NOT_AN_ICON);
-    try {
-      icon = iconUrl(type, await readFile(resolveInput(io.cwd, parsed.icon)));
-    } catch {
-      return fail(io, 2, 'Cannot read the icon');
-    }
-  }
-  let columns: ColumnConfig | null = null;
-  if (parsed.config !== null) {
-    let source: string;
-    try {
-      source = await readFile(resolveInput(io.cwd, parsed.config), 'utf8');
-    } catch {
-      return fail(io, 2, 'Cannot read the config file');
-    }
-    try {
-      columns = parseColumnConfig(source);
-    } catch (error) {
-      if (error instanceof ConfigError) return fail(io, 2, error.message);
-      throw error;
-    }
-  }
-  let vex: readonly VexStatement[] = [];
-  if (parsed.vex.length > 0 && parsed.view === 'graph') return fail(io, 2, VEX_NEEDS_TABLE);
-  for (const path of parsed.vex) {
-    let source: string;
-    try {
-      source = await readFile(resolveInput(io.cwd, path), 'utf8');
-    } catch {
-      return fail(io, 2, `Cannot read the OpenVEX file ${path}`);
-    }
-    try {
-      vex = vex.concat(parseOpenVex(source, basename(path)));
-    } catch (error) {
-      if (error instanceof VexError) return fail(io, 2, error.message);
-      throw error;
-    }
-  }
-  let diff: Base | null = null;
-  if (parsed.diff !== null) {
-    if (parsed.view === 'graph') return fail(io, 2, DIFF_NEEDS_TABLE);
-    const path = parsed.diff;
-    const read = await refusedInput(io, () => readBase(basename(path), inputSource(io, path)));
-    if (typeof read === 'number') return read;
-    warn(io, read.warnings);
-    diff = read.base;
-  }
-  const { theme, lang, edit, view, licenseTexts } = parsed;
-  return { title: parsed.title ?? defaultTitle(parsed.input), theme, lang, edit, view, licenseTexts, icon, columns, vex, diff };
+async function readOptions(io: CliIo, parsed: Convert): Promise<PageOptions | number> {
+  const { icon, config, diff, theme, lang, edit, view, licenseTexts } = parsed;
+  if (icon !== null && iconType(icon) === null) return fail(io, 1, NOT_AN_ICON);
+  const text = (path: string, message: string) => (): Promise<string> => readFile(resolveInput(io.cwd, path), 'utf8').catch(() => {
+    throw new OptionError(message);
+  });
+  const read = await refusedInput(io, () => pageOptions({
+    title: parsed.title ?? defaultTitle(parsed.input),
+    theme,
+    lang,
+    edit,
+    view,
+    licenseTexts,
+    icon: icon === null ? null : { name: icon, bytes: () => readFile(resolveInput(io.cwd, icon)) },
+    config: config === null ? null : text(config, 'Cannot read the config file'),
+    vex: parsed.vex.map((path) => ({ name: basename(path), text: text(path, `Cannot read the OpenVEX file ${path}`) })),
+    diff: diff === null ? null : { name: basename(diff), input: () => inputSource(io, diff) },
+  }));
+  if (typeof read === 'number') return read;
+  warn(io, read.warnings);
+  return read.page;
 }
 
 function inputSource(io: CliIo, input: string | null): ChunkSource {
@@ -212,8 +175,8 @@ async function refusedInput<T extends object>(io: CliIo, read: () => Promise<T>)
   try {
     return await read();
   } catch (error) {
-    if (!(error instanceof StreamError)) throw error;
-    return await stopped(io) ?? fail(io, 2, error.message);
+    if (!isRefusal(error)) throw error;
+    return (error instanceof StreamError ? await stopped(io) : null) ?? fail(io, 2, error.message);
   }
 }
 

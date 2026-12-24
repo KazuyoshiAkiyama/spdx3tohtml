@@ -1,7 +1,10 @@
 import { Buffer, constants } from 'node:buffer';
+import { ConfigError } from '../config/columns.ts';
 import type { ColumnConfig } from '../config/schema.ts';
+import { parseColumnConfig } from '../config/yaml.ts';
 import { graphOf, indentedPieces, stringLimit, type SpdxDocument } from '../model/document.ts';
 import { textCollector, type LicenseTexts } from '../model/license-texts.ts';
+import { parseOpenVex, VexError } from '../model/openvex.ts';
 import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../model/vex.ts';
 import { pageHead, pageTail, spdxWriter, type Lang, type PageInput, type Views } from '../html/page.ts';
 import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
@@ -59,8 +62,8 @@ export const INVALID_LANG = 'Invalid language. Use ja or en.';
 export const unknownTheme = (theme: string): string => `Unknown theme: ${theme}. Use one of: ${THEME_NAMES.join(', ')}`;
 export const INVALID_VIEW = 'Invalid view. Use both, table or graph.';
 export const NOT_AN_ICON = 'The icon is not a png, svg, jpg or ico file';
-export const VEX_NEEDS_TABLE = '--vex needs a table, and --view graph writes none';
-export const DIFF_NEEDS_TABLE = '--diff needs a table, and --view graph writes none';
+const VEX_NEEDS_TABLE = '--vex needs a table, and --view graph writes none';
+const DIFF_NEEDS_TABLE = '--diff needs a table, and --view graph writes none';
 
 const ICON_TYPE: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -75,11 +78,11 @@ export function iconType(name: string): string | null {
   return Object.hasOwn(ICON_TYPE, extension) ? ICON_TYPE[extension] ?? null : null;
 }
 
-export const iconUrl = (type: string, bytes: Uint8Array): string => `data:${type};base64,${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')}`;
+const iconUrl = (type: string, bytes: Uint8Array): string => `data:${type};base64,${Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')}`;
 
-export type Base = { name: string; document: SpdxDocument };
+type Base = { name: string; document: SpdxDocument };
 
-export async function readBase(name: string, source: ChunkSource): Promise<{ base: Base; warnings: string[] }> {
+async function readBase(name: string, source: ChunkSource): Promise<{ base: Base; warnings: string[] }> {
   const prefix = `${oneLine(name)}: `;
   const { document, facts } = await readDocument(source).catch((error: unknown) => {
     throw error instanceof StreamError ? new StreamError(`${prefix}${error.message}`) : error;
@@ -98,6 +101,42 @@ export interface PageOptions {
   vex: readonly VexStatement[];
   diff: Base | null;
   licenseTexts: boolean;
+}
+
+export interface PageSources extends Pick<PageOptions, 'title' | 'theme' | 'lang' | 'edit' | 'view' | 'licenseTexts'> {
+  icon: { name: string; bytes: () => Promise<Uint8Array> } | null;
+  config: (() => Promise<string>) | null;
+  vex: readonly { name: string; text: () => Promise<string> }[];
+  diff: { name: string; input: () => ChunkSource } | null;
+}
+
+export class OptionError extends Error {}
+
+export const isRefusal = (error: unknown): error is Error => error instanceof StreamError || error instanceof ConfigError || error instanceof VexError || error instanceof OptionError;
+
+export async function pageOptions(sources: PageSources): Promise<{ page: PageOptions; warnings: string[] }> {
+  const { title, theme, lang, edit, view, licenseTexts } = sources;
+  let icon: string | null = null;
+  if (sources.icon !== null) {
+    const type = iconType(sources.icon.name);
+    if (type === null) throw new OptionError(NOT_AN_ICON);
+    try {
+      icon = iconUrl(type, await sources.icon.bytes());
+    } catch {
+      throw new OptionError('Cannot read the icon');
+    }
+  }
+  const columns = sources.config === null ? null : parseColumnConfig(await sources.config());
+  if (sources.vex.length > 0 && view === 'graph') throw new OptionError(VEX_NEEDS_TABLE);
+  let vex: readonly VexStatement[] = [];
+  for (const { name, text } of sources.vex) vex = vex.concat(parseOpenVex(await text(), name));
+  let diff: Base | null = null;
+  let warnings: string[] = [];
+  if (sources.diff !== null) {
+    if (view === 'graph') throw new OptionError(DIFF_NEEDS_TABLE);
+    ({ base: diff, warnings } = await readBase(sources.diff.name, sources.diff.input()));
+  }
+  return { page: { title, theme, lang, edit, view, licenseTexts, icon, columns, vex, diff }, warnings };
 }
 
 export type PageAssets = Pick<PageInput, 'css' | 'js' | 'graph' | 'notices'> & { licenseTexts: () => LicenseTexts };
