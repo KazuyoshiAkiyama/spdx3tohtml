@@ -163,5 +163,5 @@ export async function writePage(source: ChunkSource, put: Put, options: PageOpti
 }
 
 function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {
-  return [...new Set(unmatched.map(({ source, label }) => `${source}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package`))];
+  return [...new Set(unmatched.map(({ source, label }) => `${oneLine(source)}: ${label === '' ? 'a product without a package URL' : oneLine(label)} matches no package`))];
 }

@@ -221,6 +221,12 @@ describe('convert', () => {
     assert.ok(together.every(({ html }, at) => html === alone[at]));
   });
 
+  it('writes a control character of an OpenVEX name as an escape in its warning line', async () => {
+    const unmatched = JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-0001' }, products: [{ '@id': 'pkg:npm/missing@1' }], status: 'under_investigation' }] });
+    const { warnings } = await page(SBOM, { vex: [{ name: 'a\n\u001b[31mb.json', text: unmatched }] });
+    assert.deepEqual(warnings, ['a\\u000a\\u001b[31mb.json: pkg:npm/missing@1 matches no package']);
+  });
+
   it('returns the warning lines and prints nothing', async (t) => {
     const write = t.mock.method(process.stderr, 'write');
     const { warnings } = await page(INEXACT, {});
