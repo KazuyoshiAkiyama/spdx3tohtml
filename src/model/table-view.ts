@@ -104,7 +104,6 @@ interface Stage<P> {
   rows: readonly Row[];
 }
 
-// A stage runs again only when its rows or its setting changed, and on the rows it kept last when the new setting narrows the old one.
 function stage<P>(was: Stage<P> | undefined, from: readonly Row[], by: P, run: (rows: readonly Row[], by: P) => readonly Row[], narrowing: (before: P, after: P) => boolean = () => false): Stage<P> {
   if (was?.from !== from) return { from, by, rows: run(from, by) };
   if (was.by === by) return was;
@@ -127,12 +126,10 @@ interface Stages {
   shown: Stage<ColumnFilters>;
 }
 
-// Keyed by the rows of a tab, so the stages go when the document that built those rows goes.
 const stagesOf = new WeakMap<readonly Row[], Stages>();
 
 export function viewRows(doc: SpdxDocument, all: readonly Row[], view: TableView): { searched: readonly Row[]; rows: readonly Row[] } {
   const was = stagesOf.get(all);
-  // The header query narrows the rows before the sort, so that the sort always gets the rows in the order of the tab.
   const typed = stage(was?.typed, all, view.type, (rows, type) => shownRows(doc, rows, { query: '', type }, null));
   const found = stage(was?.found, typed.rows, view.query, (rows, query) => shownRows(doc, rows, { query, type: '' }, null), narrows);
   const sorted = stage(was?.sorted, found.rows, view.sort, (rows, sort) => shownRows(doc, rows, { query: '', type: '' }, sort));

@@ -6,7 +6,6 @@ export interface SearchField {
   pending(): string | null;
 }
 
-// An empty value applies at once; any other value waits for typing to pause for `delay` ms.
 export function searchField(delay: number): SearchField {
   let held: { value: string; apply: (value: string) => void; timer: ReturnType<typeof setTimeout> } | null = null;
   const stop = (): void => {

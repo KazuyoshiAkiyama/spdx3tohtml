@@ -224,7 +224,6 @@ export function mount(options: MountOptions): Mounted {
     shell?.show(screen);
   }
 
-  // Text that waits in a search field is applied before any other command, as if the typing had paused.
   function applyTyped(): void {
     headerField.flush();
     tableField.flush();
