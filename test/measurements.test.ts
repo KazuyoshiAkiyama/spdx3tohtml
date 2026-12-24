@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { it } from 'node:test';
+import { describe, it } from 'node:test';
+import { readRows, type Ceiling } from '../scripts/check-ceilings.mjs';
 import { repoPath } from './fixture.ts';
 
 it('names the machine, the versions, the document and the number of runs of every recorded measurement', () => {
@@ -12,5 +13,19 @@ it('names the machine, the versions, the document and the number of runs of ever
     assert.ok(row.every((field) => field !== ''), row.join(' '));
     const [median, min, max, runs] = row.slice(-4).map(Number) as [number, number, number, number];
     assert.ok(min <= median && median <= max && runs >= 5, `${row.join(' ')}: a recorded number needs at least 5 runs`);
+  }
+});
+
+const ceilings: Ceiling[] = JSON.parse(readFileSync(repoPath('scripts/measure-ceilings.json'), 'utf8'));
+const rows = readRows(readFileSync(repoPath('docs/measurements.tsv'), 'utf8'));
+
+describe('the time ceilings of scripts/measure-ceilings.json', () => {
+  for (const c of ceilings) {
+    it(`${c.document}, ${c.metric}: is twice a baseline that docs/measurements.tsv holds from a CI runner`, () => {
+      const row = rows.find((r) => r.document === c.document && r.metric === c.metric && r.measured === c.measured);
+      if (!row?.machine?.startsWith('GitHub runner')) assert.fail(`${c.document}, ${c.metric}: no row from a GitHub runner measured at ${c.measured} in docs/measurements.tsv`);
+      assert.equal(Number(row.median), c.baseline, `${c.document}, ${c.metric}: the baseline is not the median of that row`);
+      assert.equal(c.ceiling, 2 * c.baseline, `${c.document}, ${c.metric}: the ceiling is not 2 x the baseline of ${c.baseline} ${c.unit}. Raising a ceiling needs the owner (open question 36 of docs/roadmap-v1.md).`);
+    });
   }
 });
