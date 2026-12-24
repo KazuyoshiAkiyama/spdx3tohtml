@@ -50,24 +50,34 @@ export class InputError extends Error {
 /** Writes one page to write, in pieces and in order, and waits for each promise that write returns. When convert rejects, write may have received part of a page. */
 export async function convert(input: Chunks, write: (piece: string) => void | Promise<void>, options: ConvertOptions = {}): Promise<Converted> {
   let own: { error: unknown } | undefined;
+  const keep = (error: unknown): never => {
+    own ??= { error };
+    throw error;
+  };
   const put = async (piece: string): Promise<void> => {
     try {
       await write(piece);
     } catch (error) {
-      own ??= { error };
-      throw error;
+      keep(error);
     }
   };
+  async function* from(source: Chunks): AsyncGenerator<Uint8Array | string> {
+    try {
+      yield* source;
+    } catch (error) {
+      keep(error);
+    }
+  }
   try {
-    const { page, warnings } = await pageOptions(options);
-    return { warnings: [...warnings, ...await writePage(input, put, page, assets)] };
+    const { page, warnings } = await pageOptions(options, from);
+    return { warnings: [...warnings, ...await writePage(from(input), put, page, assets)] };
   } catch (error) {
     if (own !== undefined) throw own.error;
     throw error instanceof StreamError || error instanceof ConfigError || error instanceof VexError ? new InputError(error.message) : error;
   }
 }
 
-async function pageOptions(options: ConvertOptions): Promise<{ page: PageOptions; warnings: string[] }> {
+async function pageOptions(options: ConvertOptions, from: (source: Chunks) => Chunks): Promise<{ page: PageOptions; warnings: string[] }> {
   const { lang = 'en', theme = 'default', view = 'both', vex: files = [] } = options;
   if (lang !== 'en' && lang !== 'ja') throw new InputError(INVALID_LANG);
   if (!isThemeName(theme)) throw new InputError(unknownTheme(theme));
@@ -85,7 +95,7 @@ async function pageOptions(options: ConvertOptions): Promise<{ page: PageOptions
   let warnings: string[] = [];
   if (options.diff !== undefined) {
     if (view === 'graph') throw new InputError(DIFF_NEEDS_TABLE);
-    ({ base: diff, warnings } = await readBase(options.diff.name, options.diff.input));
+    ({ base: diff, warnings } = await readBase(options.diff.name, from(options.diff.input)));
   }
   const page = { title: options.title ?? DEFAULT_TITLE, theme, lang, edit: options.edit ?? true, view, licenseTexts: options.licenseTexts ?? true, icon, columns, vex, diff };
   return { page, warnings };
