@@ -614,7 +614,7 @@ These later units of the page in parts remain. The owner has given them no relea
 
 ## 0.13.0: Export, the JavaScript API, and a very large page
 
-**Status.** TODO(lead): released on <yyyy-mm-dd>. The owner decided on 2026-12-24 to release 0.13.0 once the round of 2026-12-24 was done. 0.13.0 contains none of the later units of the page in parts, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../CHANGELOG.md) lists what 0.13.0 contains.
+**Status.** The owner decided on 2026-12-24 to release 0.13.0 once the round of 2026-12-24 was done. 0.13.0 contains none of the later units of the page in parts, so [open question 46](#open-questions) stays open. [CHANGELOG.md](../CHANGELOG.md) lists what 0.13.0 contains.
 
 0.13.0 delivers these parts:
 

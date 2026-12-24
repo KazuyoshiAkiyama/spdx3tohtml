@@ -221,16 +221,16 @@ The page reads the document part by part, so its size is not bound by the longes
 
 Before it reads the parts, the page estimates the memory of the whole document at 3 bytes for each character of JSON. Chromium tells a page how much JS heap it may use. A document within that limit opens as before, with every view. A larger document opens without the whole document in the JS heap. Its tabs show their rows, except the Vulnerabilities tab, and the Document tab shows the document. A page of a table reads only the parts that hold its rows and the elements that they name. The columns that need the relationships of the whole document, such as the files of a package and its licenses, are left out. Sort, filter, search, the details of a row, the graph, and the comparison of `--diff` are not available for such a document yet, and the page says so. In Chromium 160, the AGL SBOM 223 times (23,986,552 elements, 18.5 GB of JSON, a page of 1.9 GB) opened in 45 to 55 s, with a peak of 5.6 GB of memory for the tab and 3.4 GB after the read, almost all of it outside the JS heap. A computer without that much free memory cannot open such a page: the tab crashes. Firefox and Safari tell a page no heap limit, so they open every document whole.
 
-These are the times and the peak memory of the command for some inputs, for version 0.11.0 as published, built from its tag, and for version 0.12.0. Version 0.11.0 read an input smaller than 256 MiB whole and wrote the document as one packed string. Each is the median of 8 runs, and of 2 runs for the input of 337 MB, with the two versions run in turn in one session. They were measured on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0.
+These are the times and the peak memory of the command for some inputs, for version 0.12.0 as published, built from its tag, and for version 0.13.0. Each is the median of 8 runs, and of 2 runs for the input of 337 MB, with the two versions run in turn in one session. They were measured on an Intel Core i7-12700K with 15 GiB of memory, under WSL2, with Node.js 22.24.0.
 
-| Input | 0.11.0 | 0.12.0 |
+| Input | 0.12.0 | 0.13.0 |
 | --- | --- | --- |
-| `fixtures/agl-base-files.spdx.json`, 17 kB | 76 ms, 84 MiB | 73 ms, 78 MiB |
-| A generated document of 10,000 elements, 2.8 MB | 186 ms, 158 MiB | 198 ms, 138 MiB |
-| The AGL SBOM, 83 MB | 1.61 s, 822 MiB | 1.73 s, 295 MiB |
-| The AGL SBOM 4 times by `scripts/gen-agl-scale.mjs`, 337 MB, from standard input | 4.6 s, 630 MiB | 6.5 s, 408 MiB |
+| `fixtures/agl-base-files.spdx.json`, 17 kB | 87 ms, 79 MiB | 71 ms, 71 MiB |
+| A generated document of 10,000 elements, 2.8 MB | 245 ms, 144 MiB | 185 ms, 132 MiB |
+| The AGL SBOM, 83 MB | 1.99 s, 305 MiB | 1.32 s, 286 MiB |
+| The AGL SBOM 4 times by `scripts/gen-agl-scale.mjs`, 337 MB, from standard input | 7.4 s, 423 MiB | 4.6 s, 405 MiB |
 
-The AGL SBOM takes about 7 % more time than in 0.11.0 and about a third of the memory. The input of 337 MB, which 0.11.0 also read in parts, takes about 40 % more time, because the command writes each element again as compact JSON for its part and compresses the parts at gzip level 9. The level makes the page about 5 % smaller, 10.9 MB in place of 11.4 MB for the AGL SBOM.
+The AGL SBOM and the input of 337 MB take about two thirds of the time of 0.12.0, because the command compresses up to four parts at once while it reads the input. The memory is about the same. The command writes each element again as compact JSON for its part and compresses the parts at gzip level 9. The level makes the page about 5 % smaller, 10.9 MB in place of 11.4 MB for the AGL SBOM.
 
 The conversion has these limits:
 
