@@ -86,9 +86,6 @@ export function resolveColumnName(tab: GridTab, name: string, path: string): Res
   const keys = [...tabProperties(tab).keys()];
   const sharing = keys.filter((key) => bareName(key) === bare);
   const chosen = sharing.length === 1 ? sharing[0] : sharing.find((key) => key === name);
-  if (chosen === undefined && sharing.length > 1) {
-    throw new ConfigError(`${path}: ambiguous column. Several properties of this table are called ${bare}. Write one of ${sharing.join(', ')}`);
-  }
   if (chosen !== undefined) {
     const backing = [...COLUMN_NAMES[tab]].find(([, id]) => COLUMN_PROPERTY[id] === chosen);
     if (backing !== undefined) throw new ConfigError(`${path}: ${chosen} is the property of the known column ${backing[0]}. Write ${backing[0]}`);
