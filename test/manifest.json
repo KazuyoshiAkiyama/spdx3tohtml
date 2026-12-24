@@ -37,6 +37,7 @@
     { "match": "src/app/{table,table-page,table-pager,table-status,cells}.ts", "categories": ["table", "page"] },
     { "match": "src/app/clipboard.ts", "categories": ["table", "edit", "page"] },
     { "match": "src/app/{add-dialogs,cell-editor,delete-dialog,edit-commands,inspector}.ts", "categories": ["edit", "page"] },
+    { "match": "src/app/question-dialog.ts", "categories": ["edit", "export-and-shell", "page"] },
     { "match": "src/app/{export-as,nav-history,shell,screen}.ts", "categories": ["export-and-shell", "page"] },
     { "match": "src/app/validation-view.ts", "categories": ["validate", "page"] },
     { "match": "src/app/**", "categories": ["page"] },

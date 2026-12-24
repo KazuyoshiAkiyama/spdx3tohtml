@@ -5,7 +5,7 @@ import { TOOL_VERSION } from '../model/version.ts';
 import { exportedPage, type Lang, type PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { blobInBatches, download } from './download.ts';
-import { buildQuestionDialog, type Question, type QuestionDialog } from './delete-dialog.ts';
+import { buildQuestionDialog, type Question, type QuestionDialog } from './question-dialog.ts';
 
 interface ExportTarget {
   name: string;

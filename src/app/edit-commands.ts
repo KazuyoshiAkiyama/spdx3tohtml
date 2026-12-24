@@ -17,7 +17,8 @@ import type { Report } from './report.ts';
 import type { Card } from './screen.ts';
 import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
-import { buildCascadeDialog, buildQuestionDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
+import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
+import { buildQuestionDialog } from './question-dialog.ts';
 import { giveBack } from './focus.ts';
 
 interface EditPort {
