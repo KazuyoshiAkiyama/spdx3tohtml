@@ -40,6 +40,14 @@ function breaches(): string[] {
   });
 }
 
+// test/parts-boundary.test.ts holds the rules of src/parts.
+function unplaced(): string[] {
+  return [...repoSources('src')].flatMap((file) => {
+    const rows = LAYERS.filter((layer) => within(file, layer.folders)).length + (file.startsWith('src/parts/') ? 1 : 0);
+    return rows === 1 ? [] : [`${file} lies in ${rows} rows: each file of src lies in one`];
+  });
+}
+
 function processUsers(): string[] {
   return LAYERS.filter((layer) => layer.node !== 'any').flatMap((layer) =>
     [...repoSources('src')].filter((file) => within(file, layer.folders) && /\bprocess\./.test(readFileSync(repoPath(file), 'utf8')))
@@ -49,6 +57,10 @@ function processUsers(): string[] {
 describe('layers', () => {
   it('lets each layer import only what its row allows', () => {
     assert.deepEqual(breaches(), []);
+  });
+
+  it('places each file of src in one row', () => {
+    assert.deepEqual(unplaced(), []);
   });
 
   it('keeps the process global in the command', () => {
