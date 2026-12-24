@@ -755,16 +755,27 @@ export interface TableSort {
 
 const CELL_ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
+const UNTESTED = 0;
+const MATCHES = 1;
+const MISSES = 2;
+
 export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filter, sort: TableSort | null): readonly Row[] {
   const graph = documentIndex(doc).graph;
   const needle = filter.query.trim().toLowerCase();
   let kept = rows;
   if (needle !== '' || filter.type !== '') {
     const typed = { query: '', type: filter.type };
+    const query = { query: needle, type: '' };
+    const tested = new Uint8Array(graph.length);
+    const matches = (row: Row, obj: JsonObject): boolean => {
+      if (row.index === null) return objectMatches(obj, query);
+      if (tested[row.index] === UNTESTED) tested[row.index] = objectMatches(obj, query) ? MATCHES : MISSES;
+      return tested[row.index] === MATCHES;
+    };
     kept = rows.filter((row) => {
       const obj = row.index === null ? row.removedElement : graph[row.index];
       if (obj ? !objectMatches(obj, typed) : filter.type !== '') return false;
-      if (needle === '' || (obj && objectMatches(obj, { query: needle, type: '' }))) return true;
+      if (needle === '' || (obj && matches(row, obj))) return true;
       return Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle));
     });
   }
