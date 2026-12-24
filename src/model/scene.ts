@@ -5,7 +5,7 @@ import { graphElements, type CanvasKind, type GraphElements } from './presentati
 import type { Filter } from './query.ts';
 import { scopeElements } from './scope.ts';
 
-export interface DrawnView {
+export interface SceneView {
   doc: SpdxDocument;
   scope: number | null;
   canvas: CanvasKind;
@@ -15,7 +15,7 @@ export interface DrawnView {
   expansion: Expansion;
 }
 
-let shownDocument: { root: SpdxDocument['root']; canvas: CanvasKind; elements: GraphElements } | null = null;
+let documentCache: { root: SpdxDocument['root']; canvas: CanvasKind; elements: GraphElements } | null = null;
 let scopedCache: { root: SpdxDocument['root']; scope: number | null; canvas: CanvasKind; elements: GraphElements } | null = null;
 let depthCache: { root: SpdxDocument['root']; scope: number | null; info: DepthInfo } | null = null;
 
@@ -24,15 +24,15 @@ function inScope(doc: SpdxDocument, scope: number | null, elements: GraphElement
 }
 
 export function documentElements(doc: SpdxDocument, canvas: CanvasKind): GraphElements {
-  if (shownDocument?.root === doc.root && shownDocument.canvas === canvas) return shownDocument.elements;
+  if (documentCache?.root === doc.root && documentCache.canvas === canvas) return documentCache.elements;
   letGoDocumentElements();
   const elements = graphElements(doc, { query: '', type: '' }, { canvas });
-  shownDocument = { root: doc.root, canvas, elements };
+  documentCache = { root: doc.root, canvas, elements };
   return elements;
 }
 
 export function letGoDocumentElements(): void {
-  shownDocument = null;
+  documentCache = null;
 }
 
 export function scopedElements(doc: SpdxDocument, scope: number | null, canvas: CanvasKind): GraphElements {
@@ -49,12 +49,12 @@ export function scopeDepth(doc: SpdxDocument, scope: number | null): DepthInfo {
   return info;
 }
 
-export function drawnElements(view: DrawnView): GraphElements {
-  const { doc, scope, canvas, filter } = view;
-  if (view.center !== null) return detailElements(doc, view.center);
+export function sceneElements(view: SceneView): GraphElements {
+  const { doc, scope, canvas, filter, center, depth, expansion } = view;
+  if (center !== null) return detailElements(doc, center);
   const filtered = filter.query.trim() !== '' || filter.type !== '';
   const drawn = filtered ? inScope(doc, scope, graphElements(doc, filter, { canvas })) : scopedElements(doc, scope, canvas);
   if (canvas !== 'human') return drawn;
   const info = scopeDepth(doc, scope);
-  return limitDepth(withDepth(drawn, info), info, view.depth, view.expansion).elements;
+  return limitDepth(withDepth(drawn, info), info, depth, expansion).elements;
 }

@@ -8,7 +8,7 @@ import { detailElements } from '../model/detail-graph.ts';
 import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { documentElements, drawnElements, letGoDocumentElements, scopeDepth, scopedElements } from '../model/scene.ts';
+import { documentElements, letGoDocumentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
 import type { Renames } from '../model/stamp.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
@@ -358,7 +358,7 @@ export function mount(options: MountOptions): Mounted {
     return scopeDepth(state.doc, scopeAt());
   }
 
-  function wholeElements(canvas: CanvasKind): GraphElements {
+  function elementsOfScope(canvas: CanvasKind): GraphElements {
     return scopedElements(state.doc, scopeAt(), canvas);
   }
 
@@ -514,7 +514,7 @@ export function mount(options: MountOptions): Mounted {
 
   function showInGraph(): void {
     const selected = state.selected;
-    if (selected !== null && scopeAt() !== null && !draws(wholeElements(state.canvas), selected)) setScope(null);
+    if (selected !== null && scopeAt() !== null && !draws(elementsOfScope(state.canvas), selected)) setScope(null);
     goPage('graph');
   }
 
@@ -522,13 +522,13 @@ export function mount(options: MountOptions): Mounted {
   function centerInGraph(index: number): void {
     const obj = graphOf(state.doc)[index];
     if (!obj) return;
-    if (!draws(wholeElements(state.canvas), index) && !draws(documentElements(state.doc, state.canvas), index)) {
+    if (!draws(elementsOfScope(state.canvas), index) && !draws(documentElements(state.doc, state.canvas), index)) {
       const other = state.canvas === 'human' ? 'graph' : 'human';
       state.report = { kind: 'notDrawn', type: primaryType(obj), here: state.canvas, other: draws(graphElements(state.doc, { query: '', type: '' }, { canvas: other }), index) ? other : null };
       paint();
       return;
     }
-    if (!draws(wholeElements(state.canvas), index)) setScope(null);
+    if (!draws(elementsOfScope(state.canvas), index)) setScope(null);
     const center = detailOf();
     if (center !== null && !draws(detailElements(state.doc, center), index)) {
       record();
@@ -544,7 +544,7 @@ export function mount(options: MountOptions): Mounted {
   function showMatch(step: 1 | -1): void {
     const filter = { query: state.query, type: state.type };
     const objects = graphOf(state.doc);
-    const elements = detailOf() === null ? wholeElements(state.canvas) : currentElements();
+    const elements = detailOf() === null ? elementsOfScope(state.canvas) : currentElements();
     const found = elements.nodes.flatMap(({ data }) => {
       const obj = data.index === undefined ? undefined : objects[data.index];
       return obj && data.index !== undefined && objectMatches(obj, filter) ? [data.index] : [];
@@ -593,7 +593,7 @@ export function mount(options: MountOptions): Mounted {
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
-    const whole = wholeElements('human');
+    const whole = elementsOfScope('human');
     const links = info.depth.has(`n${index}`) ? [] : whole.edges.filter((edge) => edge.data.index === index).map((edge) => [edge.data.source, edge.data.target]);
     const shown = drawnAt(whole, info, limit, state.expansion);
     const ends = links.some((pair) => pair.every(shown)) ? [] : links[0] ?? [`n${index}`];
@@ -695,7 +695,7 @@ export function mount(options: MountOptions): Mounted {
 
   function currentElements(): GraphElements {
     const filter = { query: state.query, type: state.type };
-    return drawnElements({ doc: state.doc, scope: scopeAt(), canvas: state.canvas, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
+    return sceneElements({ doc: state.doc, scope: scopeAt(), canvas: state.canvas, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
   }
 
   function clearElements(): GraphElements {
@@ -972,7 +972,7 @@ export function mount(options: MountOptions): Mounted {
     const elements = withoutGhosts(scene);
     depth.update();
     const layoutName = center === null ? state.layout : 'detail';
-    renderLegend(api.legendHost, elements, center === null ? wholeElements(state.canvas) : null, current, center === null ? state.type : null, user(chooseType));
+    renderLegend(api.legendHost, elements, center === null ? elementsOfScope(state.canvas) : null, current, center === null ? state.type : null, user(chooseType));
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, scene, layoutName);
