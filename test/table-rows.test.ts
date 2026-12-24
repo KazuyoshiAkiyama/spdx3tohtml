@@ -648,3 +648,27 @@ describe('the header search on a relationship with many targets', () => {
     assert.equal(commentReads(3000), commentReads(1));
   });
 });
+
+describe('a query typed one key at a time', () => {
+  const QUERIES = ['s', 'st', 'str', 'stray', 'st', 'u', 'ur', 'urn:m', ''];
+  const sorted = (): ReturnType<typeof open> => {
+    const page = open({ source: FANOUT });
+    page.tab('relationships');
+    page.click('thead button[data-column="to"]');
+    return page;
+  };
+  const type = (page: ReturnType<typeof open>, selector: string, query: string): string[] => {
+    const field = page.find<HTMLInputElement>(selector);
+    field.value = query;
+    page.fire(field, 'input');
+    return page.rows().map((row) => row.textContent ?? '');
+  };
+
+  for (const selector of ['input[data-role="search"]', 'input[data-role="table-search"]']) {
+    it(`shows the rows of the query typed at once, in ${selector}`, () => {
+      const direct = QUERIES.map((query) => type(sorted(), selector, query));
+      const keyed = sorted();
+      assert.deepEqual(QUERIES.map((query) => type(keyed, selector, query)), direct);
+    });
+  }
+});

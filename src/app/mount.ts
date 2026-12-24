@@ -52,6 +52,8 @@ const LAYOUTS = [
 
 const NO_FILTERS: ColumnFilters = {};
 
+const narrows = (before: string, after: string): boolean => after.trim().toLowerCase().includes(before.trim().toLowerCase());
+
 type LayoutValue = (typeof LAYOUTS)[number]['value'];
 
 interface PageState {
@@ -176,7 +178,7 @@ export function mount(options: MountOptions): Mounted {
   let pendingView: GraphView | null = null;
   let jumpReturn: JumpReturn | null = null;
   let tablePage: TablePage | null = null;
-  const shownCaches = new Map<GridTab, { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; searched: readonly Row[]; rows: readonly Row[] }>();
+  const shownCaches = new Map<GridTab, { base: readonly Row[]; query: string; type: string; sort: TableSort | null; filters: ColumnFilters; within: string; found: readonly Row[]; searched: readonly Row[]; rows: readonly Row[] }>();
   let panelCache: { root: SpdxDocument['root']; panel: readonly PanelSection[] } | null = null;
   let countsText = '';
   let typeFilter: HTMLSelectElement | null = null;
@@ -707,8 +709,11 @@ export function mount(options: MountOptions): Mounted {
     const within = state.tableSearch[screen.tab] ?? '';
     let shownCache = shownCaches.get(screen.tab);
     if (shownCache?.base !== all || shownCache.query !== state.query || shownCache.type !== state.type || shownCache.sort !== sort || shownCache.filters !== filters || shownCache.within !== within) {
-      const searched = searchRows(shownRows(state.doc, all, { query: state.query, type: state.type }, sort), within);
-      shownCache = { base: all, query: state.query, type: state.type, sort, filters, within, searched, rows: filterRows(searched, filters) };
+      const prior = shownCache?.base === all && shownCache.type === state.type && shownCache.sort === sort ? shownCache : undefined;
+      const found = prior?.query === state.query ? prior.found : shownRows(state.doc, prior && narrows(prior.query, state.query) ? prior.found : all, { query: state.query, type: state.type }, sort);
+      const kept = prior?.found === found ? prior : undefined;
+      const searched = kept?.within === within ? kept.searched : searchRows(kept && narrows(kept.within, within) ? kept.searched : found, within);
+      shownCache = { base: all, query: state.query, type: state.type, sort, filters, within, found, searched, rows: filterRows(searched, filters) };
       shownCaches.set(screen.tab, shownCache);
     }
     const searched = shownCache.searched;
