@@ -804,6 +804,71 @@ describe('exporting from a page in a frame', () => {
     }
   });
 
+  it('clears the mark when the person says the file arrived, and then tells what a top-level page tells', async () => {
+    const { click, edit, find, settle, unload } = framed();
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      click('header button[data-role="export-html"]');
+      await settle();
+      const received = find('button[data-role="export-notice-received"]');
+      assert.equal(received.hidden, false);
+      assert.equal(received.textContent, 'I have the file');
+      click('button[data-role="export-notice-received"]');
+      assert.equal(find('[data-role="not-exported"]').hidden, true);
+      assert.equal(unload().defaultPrevented, false);
+      assert.equal(notice(find), STAMPED);
+      assert.equal(received.hidden, true);
+      click('button[data-role="undo"]');
+      assert.equal(find('[data-role="not-exported"]').hidden, false);
+      click('button[data-role="redo"]');
+      assert.equal(find('[data-role="not-exported"]').hidden, true);
+      assert.equal(notice(find), STAMPED);
+      edit('3.0');
+      assert.equal(find('[data-role="not-exported"]').hidden, false);
+    } finally {
+      seen.restore();
+    }
+  });
+
+  it('offers the button only while the notice of an unconfirmed download shows', async () => {
+    const { click, edit, find, settle } = framed();
+    const seen = downloads(globalThis.document);
+    try {
+      edit('2.0');
+      click('header button[data-role="export-json"]');
+      await settle();
+      click('button[data-role="undo"]');
+      assert.equal(find('[data-role="export-notice"]').hidden, true);
+      click('button[data-role="redo"]');
+      assert.equal(find('button[data-role="export-notice-received"]').hidden, false);
+      edit('3.0');
+      assert.equal(find('[data-role="export-notice"]').hidden, true);
+      click('header button[data-role="export-json"]');
+      await settle();
+      click('button[data-role="export-notice-close"]');
+      assert.equal(find('[data-role="export-notice"]').hidden, true);
+      assert.equal(find('[data-role="not-exported"]').hidden, false, 'Close is no confirmation');
+      click('button[data-lang="ja"]');
+      click('header button[data-role="export-json"]');
+      await settle();
+      assert.equal(find('button[data-role="export-notice-received"]').textContent, 'ファイルを受け取りました');
+    } finally {
+      seen.restore();
+    }
+    const top = open('/sbom.html', 'http:', undefined, 'sbom');
+    const topSeen = downloads(globalThis.document);
+    try {
+      top.edit('2.0');
+      top.click('header button[data-role="export-json"]');
+      await top.settle();
+      assert.equal(notice(top.find), STAMPED);
+      assert.equal(top.find('button[data-role="export-notice-received"]').hidden, true);
+    } finally {
+      topSeen.restore();
+    }
+  });
+
   it('clears the mark when Export as wrote the file through the picker', async () => {
     const { click, edit, find, settle, dialog } = framed((name) => name);
     edit('2.0');
