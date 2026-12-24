@@ -143,7 +143,7 @@ export function themeVariables(name: ThemeName): Record<string, string> {
     '--accent': p.accent,
     '--accent-ink': p.accentInk,
     '--selected': mix(p.accent, p.panel, 0.22),
-    '--warn': dark ? mix(p.red, p.ink, 0.45) : mix(p.red, p.ink, 0.85),
+    '--warn': mix(p.red, p.ink, dark ? 0.45 : 0.85),
     '--warn-bg': mix(p.red, p.panel, 0.16),
     '--ok': p.green,
     '--danger': p.red,
