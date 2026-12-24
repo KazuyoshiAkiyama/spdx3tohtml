@@ -4,7 +4,7 @@ import { access, open, readlink, realpath, rename, rm, stat } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { oneLine } from '../convert/one-line.ts';
+import { oneLine } from '../model/one-line.ts';
 
 export interface Output {
   sink: NodeJS.WritableStream;

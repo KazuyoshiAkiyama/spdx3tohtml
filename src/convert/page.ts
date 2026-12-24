@@ -6,7 +6,7 @@ import { pageHead, pageTail, spdxWriter, type Lang, type PageInput, type Views }
 import { themeCss, type ThemeName } from '../html/themes.ts';
 import { gzipBase64PackLevel9 } from '../parts/node.ts';
 import { fromInput, readInput, StreamError, type ChunkSource, type InputFacts } from './input.ts';
-import { oneLine } from './one-line.ts';
+import { oneLine } from '../model/one-line.ts';
 
 export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; put: (text: string) => void | Promise<void>; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, put: write } = input;

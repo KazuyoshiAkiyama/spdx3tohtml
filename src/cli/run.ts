@@ -10,7 +10,7 @@ import type { VexStatement } from '../model/vex.ts';
 import { defaultTitle, outputPath, parseCli, RECOMPUTE_COMMAND, resolveInput, type ParsedCli } from './args.ts';
 import { ConfigError } from '../config/columns.ts';
 import { parseColumnConfig } from '../config/yaml.ts';
-import { oneLine } from '../convert/one-line.ts';
+import { oneLine } from '../model/one-line.ts';
 import { parseOpenVex, VexError } from '../model/openvex.ts';
 import { recomputeVerificationCodes } from './verification-code.ts';
 import { THEME_NAMES } from '../html/themes.ts';

@@ -43,6 +43,7 @@
     { "match": "index.html", "categories": ["page"] },
     { "match": "src/config/yaml.ts", "categories": ["config", "cli"] },
     { "match": "src/config/**", "categories": ["config", "page", "cli"] },
+    { "match": "src/model/one-line.ts", "categories": ["stream", "cli"] },
     { "match": "src/convert/**", "categories": ["stream", "cli"] },
     { "match": "src/cli/output.ts", "categories": ["stream", "cli"] },
     { "match": "src/cli/**", "categories": ["cli"] },

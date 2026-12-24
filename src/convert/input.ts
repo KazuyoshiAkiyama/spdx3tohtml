@@ -1,7 +1,7 @@
 import { constants, isUtf8 } from 'node:buffer';
 import { stringLimit, withGraph, type SpdxDocument } from '../model/document.ts';
 import { bareObject, INEXACT_DIGIT_RUN, isNode, parseJsonText, type Json, type JsonObject } from '../model/json.ts';
-import { oneLine } from './one-line.ts';
+import { oneLine } from '../model/one-line.ts';
 
 export class StreamError extends Error {}
 
