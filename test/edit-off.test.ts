@@ -5,7 +5,7 @@ import type { ConnectHooks, GraphSelect } from '../src/app/graph-binding.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { embeddedJson, compressionsSettled, indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SOURCE = JSON.stringify({
@@ -86,11 +86,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
       return fakeGraph({ setConnect: (from) => void connectSources.push(from) });
     },
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   openableDialogs(root);
   return {
     root,

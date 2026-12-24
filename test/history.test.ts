@@ -5,7 +5,7 @@ import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 function page() {
@@ -29,11 +29,7 @@ function page() {
     },
   });
   openableDialogs(root);
-  const find = <T extends Element>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const click = (selector: string): void => {
     find(selector).dispatchEvent(new view.Event('click', { bubbles: true }));
   };

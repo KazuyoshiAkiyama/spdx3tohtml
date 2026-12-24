@@ -3,7 +3,7 @@ import { graphOf, parseDocument } from '../../src/model/document.ts';
 import type { GraphElements } from '../../src/model/presentation.ts';
 import { mount, type MountOptions } from '../../src/app/mount.ts';
 import { fakeGraph } from './fake-graph.ts';
-import { freshRoot, pageParts } from './page.ts';
+import { freshRoot, pageParts, finder } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
 
 export const docOf = (graph: unknown[]): string => JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph });
@@ -150,11 +150,7 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     },
     ...extra,
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const click = (selector: string): void => {
     fire(find(selector), 'click');
   };

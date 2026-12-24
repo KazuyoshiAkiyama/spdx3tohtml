@@ -11,7 +11,7 @@ import { UUID, fixture, indented } from './fixture.ts';
 import { docOf, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SAMPLE = JSON.stringify({
@@ -90,11 +90,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
     },
   } satisfies MountOptions);
   openableDialogs(root);
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const fire = (target: Element | Document, type: string, extra: Record<string, unknown> = {}): Event => {
     const event = new view.Event(type, { bubbles: true, cancelable: true });
     for (const key of Object.keys(extra)) Object.defineProperty(event, key, { value: extra[key] });

@@ -8,7 +8,7 @@ import type { GridTab } from '../src/model/tabs.ts';
 import { indented } from './fixture.ts';
 import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SOURCE = JSON.stringify({
@@ -40,11 +40,7 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
     mode,
   });
   root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const cell = (name: string, column: string): HTMLElement => {
     const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
     const found = row?.querySelector<HTMLElement>(`td[data-column="${column}"]`);

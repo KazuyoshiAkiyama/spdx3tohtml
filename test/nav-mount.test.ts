@@ -9,7 +9,7 @@ import { fixture } from './fixture.ts';
 import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
 import { largeGraph } from './support/large-graph.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
@@ -71,11 +71,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     },
     ...extra,
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const fire = (target: Element, type: string, key?: string): void => {
     const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
     if (key !== undefined) Object.defineProperty(event, 'key', { value: key });

@@ -9,7 +9,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SOURCE = JSON.stringify({
@@ -58,11 +58,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const dialog = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
   openableDialogs(root);
   const click = (selector: string): void => {

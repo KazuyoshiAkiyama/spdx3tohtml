@@ -7,7 +7,7 @@ import { shortcutsText } from '../src/app/i18n.ts';
 import { compressionsSettled } from './fixture.ts';
 import { fakeHistory } from './support/fake-history.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SOURCE = JSON.stringify({
@@ -112,11 +112,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
       return fakeGraph();
     },
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new view.Event(type, { bubbles: true, cancelable: true }));
   openableDialogs(root);
   return {

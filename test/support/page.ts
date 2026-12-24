@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { Lang, PageInput } from '../../src/html/page.ts';
 import { noticesJson } from '../fixture.ts';
 
@@ -34,4 +35,12 @@ export function openableDialogs(root: Element): void {
 
 export function question(root: Element): string | null {
   return root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent ?? null;
+}
+
+export function finder(root: ParentNode) {
+  return <T extends Element = HTMLElement>(selector: string): T => {
+    const found = root.querySelector<T>(selector);
+    assert.ok(found, selector);
+    return found;
+  };
 }

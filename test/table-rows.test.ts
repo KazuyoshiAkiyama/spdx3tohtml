@@ -6,7 +6,7 @@ import { shownRows, viewRows } from '../src/model/table-view.ts';
 import { tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
-import { openableDialogs, question } from './support/page.ts';
+import { openableDialogs, question, finder } from './support/page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
@@ -80,11 +80,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }
     attachGraph: () => fakeGraph(),
   });
   openableDialogs(root);
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const fire = (target: Element, type: string, key?: string): void => {
     const event = new view.Event(type, { bubbles: type !== 'focus', cancelable: true });
     if (key !== undefined) Object.defineProperty(event, 'key', { value: key });

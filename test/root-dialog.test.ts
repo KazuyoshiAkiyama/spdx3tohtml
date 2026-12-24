@@ -7,7 +7,7 @@ import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance } from './support/validation.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 type Obj = Record<string, unknown>;
@@ -49,11 +49,7 @@ function open(source: SpdxDocument) {
       return fakeGraph();
     },
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   openableDialogs(root);
   const fire = (selector: string, type: string): void => {
     find(selector).dispatchEvent(new view.Event(type, { bubbles: true }));

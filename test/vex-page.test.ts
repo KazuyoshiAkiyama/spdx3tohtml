@@ -7,7 +7,7 @@ import type { VexStatement } from '../src/model/vex.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
@@ -42,11 +42,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     grid: mountPlainGrid,
     attachGraph: () => fakeGraph(),
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new owner.Event(type, { bubbles: true, cancelable: true }));
   const tab = (id: string): void => fire(find(`button[data-role="tab"][data-tab="${id}"]`), 'click');
   const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];

@@ -7,7 +7,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, question, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
 
 type Obj = Record<string, unknown>;
@@ -54,11 +54,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
       return fakeGraph();
     },
   });
-  const find = <T extends Element = HTMLElement>(selector: string): T => {
-    const found = root.querySelector<T>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   openableDialogs(root);
   const click = (target: string | Element): void => {
     (typeof target === 'string' ? find(target) : target).dispatchEvent(new view.Event('click', { bubbles: true }));
