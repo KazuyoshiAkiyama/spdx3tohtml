@@ -201,7 +201,6 @@ interface SliderPort {
 
 interface DepthSlider {
   active(): boolean;
-  at(): number | null;
   fade(): number | null;
   step(delta: number): void;
   forget(): void;
@@ -282,7 +281,6 @@ export function depthSlider({ state, info, detail, record, keepDrawnSelection, r
 
   return {
     active,
-    at,
     fade,
     step,
     forget() {
