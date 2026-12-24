@@ -1,6 +1,6 @@
 import type { NodeShape } from '../model/presentation.ts';
 
-export interface ShapeSource {
+interface ShapeSource {
   name: string;
   glsl: string;
   uniforms: [];

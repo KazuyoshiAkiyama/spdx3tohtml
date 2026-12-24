@@ -12,7 +12,7 @@ interface DepthModel {
   disabled: boolean;
 }
 
-export interface DepthHandlers {
+interface DepthHandlers {
   set(limit: number | null): void;
   step(delta: number): void;
   slide(value: number): void;
@@ -24,7 +24,7 @@ export interface DepthHandlers {
 
 const DEPTH_NUDGE = 0.25;
 
-export interface DepthControl {
+interface DepthControl {
   update(model: DepthModel, lang: Lang): void;
 }
 
@@ -82,7 +82,7 @@ function layerGlyph(owner: Document, layers: number, full: boolean): Element {
   return svg;
 }
 
-export function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthControl {
+function createDepthControl(host: HTMLElement, handlers: DepthHandlers): DepthControl {
   const owner = host.ownerDocument;
   const slider = owner.createElement('div');
   slider.className = 'depth-control';
@@ -202,7 +202,7 @@ interface SliderPort {
   setFade(at: number | null): void;
 }
 
-export interface DepthSlider {
+interface DepthSlider {
   active(): boolean;
   at(): number | null;
   fade(): number | null;

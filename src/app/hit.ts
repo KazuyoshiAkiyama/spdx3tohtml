@@ -62,7 +62,7 @@ export function isDragPress(original: { target: EventTarget | null; button?: num
 
 export type DragEnd = 'dragged' | 'clicked' | 'idle';
 
-export interface NodeDrag {
+interface NodeDrag {
   press(id: string, at: Point, origin: Point): void;
   held(): boolean;
   move(to: Point): { id: string; at: Point } | null;
