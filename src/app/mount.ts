@@ -197,6 +197,32 @@ export function mount(options: MountOptions): Mounted {
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   const liveTable = canMountTabulator(doc.defaultView);
   doc.documentElement.lang = state.lang;
+  const viewOnly = screen.mode.kind === 'viewOnly';
+  const port = {
+    owner: doc,
+    root: options.root,
+    state,
+    lang,
+    viewOnly,
+    clip,
+    board,
+    shell: () => shell,
+    ask,
+    allowEdit,
+    edited,
+    adopt,
+    relatableId,
+    revealNew: showNewRow,
+    redrawInspector() {
+      inspectorKey = null;
+      render();
+    },
+    render,
+  };
+  const edits = editCommands(port);
+  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks?.done() ?? false, render });
+  const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
+  const clips = clipCommands(port);
 
   function send(event: ScreenEvent): void {
     const next = nextScreen(screen, event);
@@ -1391,12 +1417,8 @@ export function mount(options: MountOptions): Mounted {
       state.boxSelect = value;
       render();
     },
-    canvas(value) {
-      chooseCanvas(value);
-    },
-    lang(value) {
-      chooseLang(value);
-    },
+    canvas: chooseCanvas,
+    lang: chooseLang,
     mode(next) {
       send({ type: 'mode', mode: next });
       render();
@@ -1420,9 +1442,7 @@ export function mount(options: MountOptions): Mounted {
     menu(open) {
       send({ type: 'menu', open });
     },
-    licenses() {
-      licenseDialog.open();
-    },
+    licenses: licenseDialog.open,
     validation() {
       send({ type: 'panelRequested' });
       render();
@@ -1430,24 +1450,16 @@ export function mount(options: MountOptions): Mounted {
       if (lists && typeof lists.scrollIntoView === 'function') lists.scrollIntoView({ block: 'start' });
       lists?.querySelector('h2')?.focus({ preventScroll: true });
     },
-    saveJson() {
-      saving.saveJson();
-    },
-    saveHtml() {
-      saving.saveHtml();
-    },
+    saveJson: saving.saveJson,
+    saveHtml: saving.saveHtml,
     saveAs() {
       void saving.saveAs();
     },
     openElement() {
       edits.openElement();
     },
-    openRelationship() {
-      edits.openRelationship();
-    },
-    bulk() {
-      edits.openBulk();
-    },
+    openRelationship: edits.openRelationship,
+    bulk: edits.openBulk,
     copy() {
       void clips.copySelection();
     },
@@ -1466,9 +1478,7 @@ export function mount(options: MountOptions): Mounted {
     zoom(kind) {
       graph?.zoom(kind);
     },
-    palette(type) {
-      edits.palette(type);
-    },
+    palette: edits.palette,
     show: user((next: PageName) => {
       if (next === 'table') showInTable();
       else showInGraph();
@@ -1482,33 +1492,6 @@ export function mount(options: MountOptions): Mounted {
       render();
     },
   };
-
-  const viewOnly = screen.mode.kind === 'viewOnly';
-  const port = {
-    owner: doc,
-    root: options.root,
-    state,
-    lang,
-    viewOnly,
-    clip,
-    board,
-    shell: () => shell,
-    ask,
-    allowEdit,
-    edited,
-    adopt,
-    relatableId,
-    revealNew: showNewRow,
-    redrawInspector() {
-      inspectorKey = null;
-      render();
-    },
-    render,
-  };
-  const edits = editCommands(port);
-  const saving = createSaving({ owner: doc, original: options.document, parts: options.parts, now: options.now ?? (() => new Date()), save: { ...browserHost(window), ...options.host }, state, validated: () => checks?.done() ?? false, render });
-  const licenseDialog = buildLicenseDialog(doc, lang, parseNotices(options.parts.notices));
-  const clips = clipCommands(port);
 
   options.root.replaceChildren();
   const app = createApp(App, {
