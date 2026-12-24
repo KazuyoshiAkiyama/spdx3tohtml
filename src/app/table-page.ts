@@ -147,7 +147,8 @@ export interface TablePageHandlers {
   sort(column: ColumnId): void;
   filter(column: ColumnId, filter: ColumnFilter | null): void;
   clearFilters(): void;
-  search(query: string, now?: boolean): void;
+  search(query: string): void;
+  searchNow(query: string): void;
   packageGraph?(index: number): void;
   scope(index: number): void;
   clearScope(): void;

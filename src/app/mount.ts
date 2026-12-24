@@ -40,6 +40,7 @@ import { canMountTabulator } from './table.ts';
 import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
+import { searchField } from './search-field.ts';
 import { columnCheck, createTablePage, type TablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
 
@@ -182,28 +183,8 @@ export function mount(options: MountOptions): Mounted {
   let typeFilter: HTMLSelectElement | null = null;
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
-  const debounced = (): { run(query: string, apply: () => void): void; stop(): void } => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const stop = (): void => {
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-    };
-    return {
-      run(query, apply) {
-        stop();
-        const delay = options.searchDelay ?? SEARCH_DELAY;
-        if (delay <= 0 || query === '') apply();
-        else timer = setTimeout(() => {
-          timer = null;
-          apply();
-        }, delay);
-      },
-      stop,
-    };
-  };
-  const headerDelay = debounced();
-  const tableDelay = debounced();
-  let pendingTableSearch: { tab: TabId; query: string } | null = null;
+  const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
+  const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   let inspectorKey: PaneKey | null = null;
   let popupKey: PaneKey | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
@@ -696,6 +677,14 @@ export function mount(options: MountOptions): Mounted {
     if (missing.length > 0) state.expansion = { counts: state.expansion.counts, pinned: new Set([...state.expansion.pinned, ...missing]) };
   }
 
+  function tableSearch(tab: TabId): (query: string) => void {
+    return (query) => {
+      if ((state.tableSearch[tab] ?? '') === query) return;
+      state.tableSearch = { ...state.tableSearch, [tab]: query };
+      render();
+    };
+  }
+
   function toggleSort(column: ColumnId): void {
     const current = state.sorts[screen.tab];
     const direction = current?.column === column && current.direction === 'asc' ? 'desc' : 'asc';
@@ -734,7 +723,7 @@ export function mount(options: MountOptions): Mounted {
       diff: base ? { oldName: base.name, counts: changeCounts(all) } : null,
       sort,
       filters,
-      search: pendingTableSearch?.tab === screen.tab ? pendingTableSearch.query : within,
+      search: tableField.pending() ?? within,
       facets: (column) => columnFacets(filterRows(searched, filters, column), column),
       panel: [],
     };
@@ -1259,21 +1248,8 @@ export function mount(options: MountOptions): Mounted {
         state.filters = { ...state.filters, [screen.tab]: NO_FILTERS };
         render();
       }),
-      search(query, now) {
-        const tab = screen.tab;
-        pendingTableSearch = { tab, query };
-        const apply = (): void => {
-          pendingTableSearch = null;
-          if ((state.tableSearch[tab] ?? '') === query) return;
-          state.tableSearch = { ...state.tableSearch, [tab]: query };
-          render();
-        };
-        if (!now) tableDelay.run(query, apply);
-        else {
-          tableDelay.stop();
-          apply();
-        }
-      },
+      search: (query) => tableField.type(query, tableSearch(screen.tab)),
+      searchNow: (query) => tableField.now(query, tableSearch(screen.tab)),
       ...(api.graph ? { packageGraph: user(openPackageGraph) } : {}),
       scope(index) {
         setScope(index);
@@ -1381,8 +1357,8 @@ export function mount(options: MountOptions): Mounted {
       doc.removeEventListener('copy', onCopyEvent);
       doc.removeEventListener('paste', onPasteEvent);
       view?.removeEventListener('beforeunload', onBeforeUnload);
-      headerDelay.stop();
-      tableDelay.stop();
+      headerField.stop();
+      tableField.stop();
     };
     applyLabels();
     if (!nav.start()) render();
@@ -1391,21 +1367,22 @@ export function mount(options: MountOptions): Mounted {
   const bus: ShellBus = {
     search(value) {
       send({ type: 'offerClosed' });
-      headerDelay.run(value, () => {
-        if (value === state.query) return;
+      headerField.type(value, (query) => {
+        if (query === state.query) return;
         record();
-        state.query = value;
+        state.query = query;
         render();
       });
     },
     searchNext(value, step) {
-      headerDelay.stop();
-      if (value !== state.query) {
-        record();
-        state.query = value;
-      }
-      render();
-      if (screen.page.kind === 'graph') showMatch(step);
+      headerField.now(value, (query) => {
+        if (query !== state.query) {
+          record();
+          state.query = query;
+        }
+        render();
+        if (screen.page.kind === 'graph') showMatch(step);
+      });
     },
     layout(value) {
       if (value !== state.layout) record();

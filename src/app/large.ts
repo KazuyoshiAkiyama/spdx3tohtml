@@ -159,6 +159,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     filter: tooLarge,
     clearFilters() {},
     search: tooLarge,
+    searchNow: tooLarge,
     scope: tooLarge,
     clearScope() {},
     canEdit: () => false,

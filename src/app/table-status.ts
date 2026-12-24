@@ -34,7 +34,7 @@ export interface TableStatus {
   draw(next: TablePageModel, read: PageRows): void;
 }
 
-export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<TablePageHandlers, 'search' | 'clearScope' | 'clearFilters' | 'filter' | 'add' | 'editing'>, columns: ColumnControls): TableStatus {
+export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<TablePageHandlers, 'search' | 'searchNow' | 'clearScope' | 'clearFilters' | 'filter' | 'add' | 'editing'>, columns: ColumnControls): TableStatus {
   const status = el(owner, 'div', { className: 'table-status' });
   const statusLead = el(owner, 'span', { className: 'table-status-part' });
   const statusTrail = el(owner, 'span', { className: 'table-status-part' });
@@ -46,7 +46,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
   });
   search.addEventListener('compositionend', () => handlers.search(search.value));
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing) handlers.search(search.value, true);
+    if (event.key === 'Enter' && !event.isComposing) handlers.searchNow(search.value);
     if (event.key !== 'Escape' || search.value === '') return;
     event.stopPropagation();
     search.value = '';
