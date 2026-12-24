@@ -1343,11 +1343,7 @@ export function mount(options: MountOptions): Mounted {
       const selection = doc.getSelection();
       if (screen.page.kind !== 'graph' || busy() || isTextTarget(event.target) || !event.clipboardData || state.picked.length === 0) return;
       if (selection && !selection.isCollapsed) return;
-      const copied = clips.copied();
-      if (copied.text === '') return;
-      event.preventDefault();
-      event.clipboardData.setData('text/plain', copied.text);
-      clip.notify(clips.copiedText(copied));
+      if (clips.copyTo(event.clipboardData)) event.preventDefault();
     };
     const onPasteEvent = (event: ClipboardEvent): void => {
       if (screen.page.kind !== 'graph' || screen.mode.kind === 'viewOnly' || busy() || isTextTarget(event.target)) return;

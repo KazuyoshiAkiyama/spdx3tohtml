@@ -169,8 +169,7 @@ interface ClipCommands {
   copy(value: string, done: string): Promise<boolean>;
   copyClip(block: Clip, done: string): Promise<boolean>;
   copySelection(): Promise<void>;
-  copied(): Copied;
-  copiedText(copied: Copied): string;
+  copyTo(data: DataTransfer): boolean;
   pasteSelection(): Promise<void>;
   applyPaste(pasted: string): void;
   read(): Promise<string | null>;
@@ -235,8 +234,13 @@ export function clipCommands({ owner, state, viewOnly, clip, board, allowEdit, e
     copy,
     copyClip: (block, done) => copyClip(owner, block, board()).then((ok) => reportCopy(ok, done)),
     copySelection,
-    copied: copiedSelection,
-    copiedText,
+    copyTo(data) {
+      const copied = copiedSelection();
+      if (copied.text === '') return false;
+      data.setData('text/plain', copied.text);
+      clip.notify(copiedText(copied));
+      return true;
+    },
     pasteSelection,
     applyPaste,
     read: async () => (await dialog?.read()) ?? null,
