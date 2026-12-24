@@ -141,6 +141,7 @@ export function visibleColumns(columns: readonly Column[], hidden: ReadonlySet<C
 
 export interface Row {
   key: string;
+  // The position in the graph of the document the rows were built from; null for a removed row of the diff, which carries removedElement.
   index: number | null;
   cells: Readonly<Partial<Record<ColumnId, Cell>>>;
   marked: boolean;

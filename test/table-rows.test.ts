@@ -646,6 +646,7 @@ describe('the header search on a relationship with many targets', () => {
   }
 
   it('examines the relationship once, not once per row', () => {
+    assert.ok(commentReads(1) > 0);
     assert.equal(commentReads(3000), commentReads(1));
   });
 });

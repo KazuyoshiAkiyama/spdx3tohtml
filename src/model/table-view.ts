@@ -18,9 +18,10 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
   if (needle !== '' || filter.type !== '') {
     const typed = { query: '', type: filter.type };
     const query = { query: needle, type: '' };
-    const tested = new Uint8Array(graph.length);
+    let tested: Uint8Array | undefined;
     const matches = (row: Row, obj: JsonObject): boolean => {
       if (row.index === null) return objectMatches(obj, query);
+      tested ??= new Uint8Array(graph.length);
       if (tested[row.index] === UNTESTED) tested[row.index] = objectMatches(obj, query) ? MATCHES : MISSES;
       return tested[row.index] === MATCHES;
     };
