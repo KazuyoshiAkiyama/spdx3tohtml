@@ -206,7 +206,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
     const id = graph.findNode((_node, attributes) => attributes.index === index);
     return id === undefined ? null : onScreen(graph.getNodeAttributes(id));
   };
-  const linker = connectLayer(container, connect, locate, () => placed());
+  const linker = connectLayer(container, connect, locate, placed);
   Object.defineProperty(container, 'labelBoxes', { value: () => labelBoxes.map((box) => ({ ...box })), configurable: true });
   Object.defineProperty(container, 'nodeAt', { value: locate, configurable: true });
   Object.defineProperty(container, 'nodePlaces', {
@@ -263,7 +263,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   }) : null;
   watcher?.observe(container);
 
-  const box = boxLayer(container, () => placed(), choose, () => onSelect(null, 'canvas'), onBox, dragLayer);
+  const box = boxLayer(container, placed, choose, () => onSelect(null, 'canvas'), onBox, dragLayer);
 
   return {
     update(next, nextLayout) {
