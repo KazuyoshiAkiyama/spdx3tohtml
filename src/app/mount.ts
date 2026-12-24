@@ -2,12 +2,12 @@ import { createApp } from 'vue';
 import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, setProperty, type DeleteImpact } from '../model/edit.ts';
 import { elementId, graphOf, indentedPieces, isRelatable, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, depthOf, drawnAt, expandMore, limitDepth, NO_EXPANSION, sameDepthScene, snapDepth, startLimit, stepLimit, wholeIfNear, withDepth, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
-import { isShownOnly, primaryType } from '../model/classify.ts';
+import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
-import { cellEditor } from '../model/cell-edit.ts';
+import { cellEditor, PROTECTED } from '../model/cell-edit.ts';
 import type { Json } from '../model/json.ts';
 import { legalRelationshipClasses, legalRelationshipTypes } from '../model/relationship-rules.ts';
-import { detailElements, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
+import { detailElements, draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
 import { htmlStem, locationFileName, saveStem } from '../model/save-name.ts';
@@ -38,7 +38,7 @@ import { buildLicenseDialog, type LicenseDialog } from './license-dialog.ts';
 import { renderValidation, type IssuePlace, type Validation } from './validation-view.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { fillTypeFilter, renderChooser, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
-import { PROTECTED, renderInspector } from './inspector.ts';
+import { renderInspector } from './inspector.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, rootCandidates, type CascadeDialog, type RootDialog } from './delete-dialog.ts';
 import { browserHost, buildSavedDialog, type SavedDialog, type SaveHost } from './save-as.ts';
@@ -2054,11 +2054,6 @@ export function mount(options: MountOptions): Mounted {
   return { getDocument: () => state.doc };
 }
 
-function shownOnlyAt(doc: SpdxDocument, index: number): boolean {
-  const obj = graphOf(doc)[index];
-  return obj !== undefined && isShownOnly(obj);
-}
-
 type Report =
   | { kind: 'shownOnly' }
   | { kind: 'notDrawn'; type: string; here: CanvasKind; other: CanvasKind | null }
@@ -2071,10 +2066,6 @@ type Report =
   | { kind: 'connected'; type: string; from: string; to: string };
 
 const CANVAS_LABEL = { human: 'viewHuman', graph: 'viewGraph' } as const satisfies Record<CanvasKind, CopyKey>;
-
-function draws(elements: GraphElements, index: number): boolean {
-  return elements.nodes.some((node) => node.data.index === index) || elements.edges.some((edge) => edge.data.index === index);
-}
 
 function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';

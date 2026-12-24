@@ -1,7 +1,7 @@
 import { graphOf, type SpdxDocument } from '../model/document.ts';
-import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
+import { primaryType, shownOnlyAt, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
-import { parseNumber } from '../model/cell-edit.ts';
+import { parseNumber, PROTECTED } from '../model/cell-edit.ts';
 import { propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
 import { parseExactJson, type Json } from '../model/json.ts';
 import { nodeShape, popupCard } from '../model/presentation.ts';
@@ -24,8 +24,6 @@ import { referenceWarning } from './delete-dialog.ts';
 import { patchLine, webLink } from './cells.ts';
 import { webAddress } from '../model/web-address.ts';
 import { copyFragment } from '../model/fragment.ts';
-
-export const PROTECTED = new Set(['type', 'spdxId', '@id']);
 
 const TEXT_COLUMNS = 16;
 
@@ -55,7 +53,7 @@ export function renderInspector(
 ): void {
   clear(section);
   const obj = index === null ? undefined : graphOf(doc)[index];
-  const shownOnly = obj !== undefined && isShownOnly(obj);
+  const shownOnly = index !== null && shownOnlyAt(doc, index);
   const editable = mode === 'edit' && !shownOnly;
   const offersEdit = mode !== 'viewOnly' && !shownOnly;
   section.dataset['editable'] = editable ? 'true' : 'false';

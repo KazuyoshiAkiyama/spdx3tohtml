@@ -13,6 +13,8 @@ export type CellEditor =
 
 export type CellValue = string | number | boolean;
 
+export const PROTECTED = new Set(['type', 'spdxId', '@id']);
+
 const IN_INSPECTOR: CellEditor = { kind: 'inspector' };
 
 export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {

@@ -62,6 +62,10 @@ export interface GraphElements {
   edges: { data: GraphEdgeData }[];
 }
 
+export function draws(elements: GraphElements, index: number): boolean {
+  return elements.nodes.some((node) => node.data.index === index) || elements.edges.some((edge) => edge.data.index === index);
+}
+
 const SHAPE_BY_TIER: Record<NodeTier, NodeShape> = {
   primary: 'round-rectangle',
   file: 'rectangle',
