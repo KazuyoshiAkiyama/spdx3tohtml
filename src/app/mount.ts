@@ -28,7 +28,7 @@ import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
 import App from './App.vue';
 import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
-import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
+import type { GraphHosts, LayoutName, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel, type IssuePlace } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
@@ -47,14 +47,7 @@ import type { SelectHow } from './table.ts';
 
 const SEARCH_DELAY = 200;
 const HISTORY_LIMIT = 100;
-const LAYOUTS = [
-  { value: 'dagre', key: 'layoutHierarchy' },
-  { value: 'concentric', key: 'layoutRadial' },
-] as const;
-
 const NO_FILTERS: ColumnFilters = {};
-
-type LayoutValue = (typeof LAYOUTS)[number]['value'];
 
 interface PageState {
   doc: SpdxDocument;
@@ -67,7 +60,7 @@ interface PageState {
   filters: Partial<Record<TabId, ColumnFilters>>;
   tableSearch: Partial<Record<TabId, string>>;
   scope: string | null;
-  layout: LayoutValue;
+  layout: LayoutName;
   lang: Lang;
   trail: number[];
   savedSelection: number | null;

@@ -4,7 +4,7 @@ import type { TabId } from '../model/tabs.ts';
 import type { ExportNotice } from './export-as.ts';
 import type { InteractionMode, PageName, Screen } from './screen.ts';
 
-type LayoutName = 'dagre' | 'concentric';
+export type LayoutName = 'dagre' | 'concentric';
 
 export interface ShellPatch {
   counts: string;
