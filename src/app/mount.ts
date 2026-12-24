@@ -1,19 +1,17 @@
 import { createApp } from 'vue';
-import { elementId, graphOf, isRelationship, relatableId, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, startLimit, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
+import { elementId, graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
+import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, startLimit, withoutGhosts, type ExpansionLink } from '../model/depth.ts';
 import { primaryType, shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import { detailElements } from '../model/detail-graph.ts';
 import { draws, graphElements, type CanvasKind, type GraphElements } from '../model/presentation.ts';
-import { nodeLabel } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { depthElements, documentElements, letGoDocumentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
-import type { Renames } from '../model/stamp.ts';
+import { depthElements, documentElements, letGoDocumentElements } from '../model/scene.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
-import { changeCounts, diffCounts, diffRows, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { activeColumns, documentPanel, layoutPropertyKeys, scopeIndex, tabCounts, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { changeCounts, diffCounts, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
+import { activeColumns, documentPanel, layoutPropertyKeys, scopeIndex, tabCounts, tableFacts, withFilter, type ColumnFilter, type ColumnId, type Row, type TableLayout } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, searchRows, shownRows, viewRows } from '../model/table-view.ts';
 import type { GridTab, TabId } from '../model/tabs.ts';
@@ -25,10 +23,10 @@ import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
 import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, samePane, type NodeActions, type PaneKey, type Relatives } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
-import type { GraphAttach, GraphBinding, GraphSelectOrigin, GraphView } from './graph-binding.ts';
+import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
-import { cardOpen, cardWanted, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type Screen, type ScreenEvent } from './screen.ts';
-import type { GraphHosts, LayoutName, ShellBus, ShellHandle } from './shell.ts';
+import { cardOpen, nextScreen, offerShown, startScreen, type Card, type InteractionMode, type PageName, type ScreenEvent } from './screen.ts';
+import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel, type IssuePlace } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
@@ -42,73 +40,18 @@ import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type Nav, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
-import { columnCheck, createTablePage, type TablePage, type TablePageModel } from './table-page.ts';
+import { NO_FILTERS, pageCommands, type GraphShown, type JumpReturn, type PageState, type Session, type UndoHistory } from './page-commands.ts';
+import { columnCheck, createTablePage, type TablePageModel } from './table-page.ts';
 import type { SelectHow } from './table.ts';
 
 const SEARCH_DELAY = 200;
-const HISTORY_LIMIT = 100;
-const NO_FILTERS: ColumnFilters = {};
-
-interface PageState {
-  doc: SpdxDocument;
-  selected: number | null;
-  // The chosen row of the Vulnerabilities tab, or a removed row. It counts only while the selection stays.
-  entry: { tab: TabId; key: string; selected: number | null } | null;
-  query: string;
-  type: string;
-  sorts: Partial<Record<TabId, TableSort>>;
-  filters: Partial<Record<TabId, ColumnFilters>>;
-  tableSearch: Partial<Record<TabId, string>>;
-  scope: string | null;
-  layout: LayoutName;
-  lang: Lang;
-  trail: number[];
-  savedSelection: number | null;
-  depthLimit: number | null;
-  depthAuto: boolean;
-  expansion: Expansion;
-  boxSelect: boolean;
-  canvas: CanvasKind;
-  picked: number[];
-  renames: Renames;
-  externalId: string | null;
-  report: Report | null;
-  graphFailed: boolean;
-  screen: Screen;
-}
-
 interface Schedule {
   soon(task: () => void): void;
   afterPaint(task: () => void): void;
 }
 
-type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
-
-type JumpReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
-
 function freshShown(scope: string | null, selected: number | null): GraphShown {
   return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, trail: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
-}
-
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'canvas' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
-
-interface Session {
-  graph: GraphBinding | null;
-  savedView: GraphView | null;
-  pendingView: GraphView | null;
-  jumpReturn: JumpReturn | null;
-  tablePage: TablePage | null;
-  countsText: string;
-  popupKey: PaneKey | null;
-  graphLoad: 'idle' | 'preparing' | 'prepared';
-  graphReady: (() => void)[];
-}
-
-interface UndoHistory {
-  undoStack: Snapshot[];
-  redoStack: Snapshot[];
-  restoring: boolean;
-  jump: { before: Snapshot; recorded: boolean } | null;
 }
 
 export interface MountOptions {
@@ -183,6 +126,19 @@ export function mount(options: MountOptions): Mounted {
   let noticeFrom: (() => HTMLElement | null) | null = null;
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
+  const { cardOfSelection, snapshot, record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, idAt, rowsOf, shownEntry, currentElements, clearElements, rowsBehind } = pageCommands({
+    state,
+    session,
+    history,
+    base,
+    propertyKeysOf,
+    vex,
+    depth: { fade: () => depth.fade(), forget: () => depth.forget() },
+    setCard,
+    render,
+    showQuery,
+    applyTyped,
+  });
   const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
   let inspectorKey: PaneKey | null = null;
   const schedule = options.schedule ?? null;
@@ -289,28 +245,9 @@ export function mount(options: MountOptions): Mounted {
     send({ type: 'card', card });
   }
 
-  function cardOfSelection(): Card {
-    if (state.externalId !== null) return 'outside';
-    const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
-    return obj !== undefined && !isRelationship(obj) ? 'element' : 'none';
-  }
-
   function allowEdit(): boolean {
     send({ type: 'editAttempted' });
     return state.screen.mode.kind === 'edit';
-  }
-
-  function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames } = state;
-    return { doc, query, type, scope, layout, canvas, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
-  }
-
-  function record(): void {
-    if (history.restoring || history.jump?.recorded) return;
-    history.undoStack.push(history.jump?.before ?? snapshot());
-    if (history.jump) history.jump.recorded = true;
-    if (history.undoStack.length > HISTORY_LIMIT) history.undoStack = history.undoStack.slice(-HISTORY_LIMIT);
-    history.redoStack = [];
   }
 
   function showQuery(): void {
@@ -318,62 +255,8 @@ export function mount(options: MountOptions): Mounted {
     if (search instanceof HTMLInputElement) search.value = state.query;
   }
 
-  function restore(saved: Snapshot): void {
-    const { card, ...rest } = saved;
-    Object.assign(state, rest);
-    setCard(card);
-    depth.forget();
-    state.report = null;
-    session.savedView = null;
-    session.pendingView = null;
-    showQuery();
-    render();
-  }
-
-  function undo(): void {
-    applyTyped();
-    const saved = history.undoStack.pop();
-    if (!saved) return;
-    history.redoStack.push(snapshot());
-    restore(saved);
-  }
-
-  function redo(): void {
-    applyTyped();
-    const saved = history.redoStack.pop();
-    if (!saved) return;
-    history.undoStack.push(snapshot());
-    restore(saved);
-  }
-
-  function detailOf(): number | null {
-    return state.trail.at(-1) ?? null;
-  }
-
-  function sideLabel(): string {
-    const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
-    return obj ? `${nodeLabel(obj)} · ${primaryType(obj)}` : text(state.lang, 'noneSelected');
-  }
-
-  function scopeAt(): number | null {
-    return scopeIndex(state.doc, state.scope);
-  }
-
-  function depthInfo(): DepthInfo {
-    return scopeDepth(state.doc, scopeAt());
-  }
-
-  function elementsOfScope(): GraphElements {
-    return scopedElements(state.doc, scopeAt(), state.canvas);
-  }
-
   function setScope(index: number | null): void {
     if (scopeIndex(state.doc, idAt(index)) !== scopeAt()) startScope(index);
-  }
-
-  function idAt(index: number | null): string | null {
-    const obj = index === null ? undefined : graphOf(state.doc)[index];
-    return (obj ? elementId(obj) : undefined) ?? null;
   }
 
   function startScope(index: number | null): void {
@@ -463,10 +346,6 @@ export function mount(options: MountOptions): Mounted {
     goPage('table');
   }
 
-  function rowsOf(tab: GridTab, scope: number | null): readonly Row[] {
-    return base ? diffRows(base, state.doc, tab, scope, propertyKeysOf[tab], vex) : tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
-  }
-
   function uncover(tab: GridTab, asked: (row: Row) => boolean): void {
     if (scopeAt() !== null && !rowsOf(tab, scopeAt()).some(asked)) setScope(null);
     const rows = rowsOf(tab, scopeAt()).filter(asked);
@@ -478,10 +357,6 @@ export function mount(options: MountOptions): Mounted {
     // Each of them alone can leave another row of the same relationship.
     if (hidden()) state.tableSearch = { ...state.tableSearch, [tab]: '' };
     if (hidden()) state.filters = { ...state.filters, [tab]: NO_FILTERS };
-  }
-
-  function shownEntry(): string | null {
-    return state.entry?.tab === state.screen.tab && state.entry.selected === state.selected ? state.entry.key : null;
   }
 
   function selectEntry(row: Row): void {
@@ -693,15 +568,6 @@ export function mount(options: MountOptions): Mounted {
     state.selected = null;
     state.picked = [];
     setCard('none');
-  }
-
-  function currentElements(): GraphElements {
-    const filter = { query: state.query, type: state.type };
-    return sceneElements({ doc: state.doc, scope: scopeAt(), canvas: state.canvas, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
-  }
-
-  function clearElements(): GraphElements {
-    return withoutGhosts(currentElements());
   }
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
@@ -916,10 +782,6 @@ export function mount(options: MountOptions): Mounted {
     const made = state.selected;
     const key = made === null || state.screen.tab === 'document' ? undefined : rowsOf(state.screen.tab, scopeAt()).find((row) => row.index === made)?.key;
     if (key !== undefined) session.tablePage?.revealEntry(key);
-  }
-
-  function rowsBehind(index: number): number {
-    return state.screen.tab === 'document' ? 0 : rowsOf(state.screen.tab, scopeAt()).filter((row) => row.index === index).length;
   }
 
   function removeSelected(): void {
