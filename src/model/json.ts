@@ -7,6 +7,7 @@ export function bareObject(): JsonObject {
   return value;
 }
 
+// Shallow: it trusts the type. A value that JSON.parse did not make goes through isJsonObjectDeep or parseExactJson first.
 export function isNode(value: Json | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
