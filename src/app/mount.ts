@@ -189,7 +189,6 @@ export function mount(options: MountOptions): Mounted {
   const doc = options.root.ownerDocument;
   const isColumn = columnCheck(tableLayout);
   const nav = navSync(navHostOf(options.nav, doc.defaultView), currentNav, applyNav);
-  const attach = options.attachGraph;
   const lang = (): Lang => state.lang;
   const clip = buildClipStatus(doc);
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
@@ -884,7 +883,7 @@ export function mount(options: MountOptions): Mounted {
 
   function drawGraph(host: HTMLElement, elements: GraphElements, layoutName: string): void {
     try {
-      if (!graph) graph = attach(host, elements, layoutName, pickInGraph, applyBox, depth.step, edits.connectHooks);
+      if (!graph) graph = options.attachGraph(host, elements, layoutName, pickInGraph, applyBox, depth.step, edits.connectHooks);
       else graph.update(elements, layoutName);
       graph.show(state.picked);
       graph.setBoxSelect(state.boxSelect);
