@@ -265,10 +265,12 @@ describe('table page', () => {
 });
 
 describe('table pages', () => {
+  // The validation of 2,500 packages takes as long as their rows. A schedule that drops its tasks stops it after its first slice.
+  const UNCHECKED = { schedule: { soon() {}, afterPaint() {} } };
   const MANY = docOf(Array.from({ length: 2500 }, (_, at) => ({ type: 'software_Package', spdxId: `urn:p${at}`, name: `p${String(at).padStart(4, '0')}` })));
 
   it('shows 1,000 rows a page, turns pages with the buttons and the page field, and goes back to the first page on a new sort', () => {
-    const { names, click, find, root } = open(MANY);
+    const { names, click, find, root } = open(MANY, UNCHECKED);
     const shown = (): string[] => [names().length, names()[0]].map(String);
     assert.deepEqual(shown(), ['1000', 'p0000']);
     assert.equal(find('[data-role="table-pager"]').textContent, '‹of 3›');
@@ -288,7 +290,7 @@ describe('table pages', () => {
   });
 
   it('walks past the edge of a page with the arrow keys onto the next and the previous page', () => {
-    const { row, names, inspected } = open(MANY);
+    const { row, names, inspected } = open(MANY, UNCHECKED);
     fire(row('p0999'), 'keydown', 'ArrowDown');
     assert.deepEqual([names()[0], inspected()], ['p1000', 'p1000']);
     fire(row('p1000'), 'keydown', 'ArrowUp');
@@ -296,7 +298,7 @@ describe('table pages', () => {
   });
 
   it('keeps the focus on the pager control that turned the page, and on the page field when that control ends', () => {
-    const { find, click, document } = open(MANY);
+    const { find, click, document } = open(MANY, UNCHECKED);
     // linkedom's focus() only sends an event and never moves activeElement, so this spy tracks the focus.
     const { focus } = globalThis.HTMLElement.prototype;
     let focused: HTMLElement | null = null;
@@ -318,7 +320,7 @@ describe('table pages', () => {
   });
 
   it('keeps the page for a page field left empty or not a whole number', () => {
-    const { find, click, names } = open(MANY);
+    const { find, click, names } = open(MANY, UNCHECKED);
     click('button[data-role="page-next"]');
     const field = find<HTMLInputElement>('input[data-role="page-number"]');
     for (const typed of ['', '1.5', '-1']) {
@@ -329,7 +331,7 @@ describe('table pages', () => {
   });
 
   it('goes back to the first page on another tab and on a new query of the graph', () => {
-    const { click, names, tab, search } = open(MANY);
+    const { click, names, tab, search } = open(MANY, UNCHECKED);
     click('button[data-role="page-next"]');
     tab('files');
     tab('packages');
