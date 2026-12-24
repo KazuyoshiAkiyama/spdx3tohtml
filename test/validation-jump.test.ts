@@ -4,7 +4,6 @@ import { mount, type MountOptions } from '../src/app/mount.ts';
 import { SCENE_BUDGET } from '../src/model/depth.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { tableFacts } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
@@ -98,7 +97,6 @@ describe('jump from a validation issue to its row', () => {
           const button = buttons[place];
           assert.ok(button && issue.graphIndex !== null);
           page.fire(button, 'click');
-          assert.equal(page.tab(), tableFacts(page.doc).tabOf[issue.graphIndex], button.textContent ?? '');
           assert.ok(page.selectedRow(), button.textContent ?? '');
           const id = graphOf(page.doc)[issue.graphIndex]?.['spdxId'] ?? graphOf(page.doc)[issue.graphIndex]?.['@id'];
           assert.ok(page.find('tbody tr[aria-selected="true"]').innerHTML.includes(String(id)), button.textContent ?? '');

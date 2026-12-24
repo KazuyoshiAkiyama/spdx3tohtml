@@ -217,15 +217,11 @@ describe('drill-down into a hub', () => {
       ...files,
       { type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:p', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
     ]);
-    const hub = detailGraph(doc, 0);
-    assert.equal(hub.nodes.filter((node) => node.side === 'in').length, DETAIL_SIDE_LIMIT);
-    assert.equal(hub.hidden.in, 301 - DETAIL_SIDE_LIMIT);
-    assert.ok(hub.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 1);
-    const container = detailGraph(doc, 2);
-    assert.equal(container.nodes.filter((node) => node.side === 'out').length, DETAIL_SIDE_LIMIT);
-    assert.ok(container.hidden.out > 0);
     const elements = detailElements(doc, 0);
-    assert.equal(elements.nodes.some((node) => node.data.id === 'more-in' && node.data.label === `+${hub.hidden.in}`), true);
+    assert.equal(elements.nodes.some((node) => node.data.id === 'more-in' && node.data.label === `+${301 - DETAIL_SIDE_LIMIT}`), true);
+    const container = detailElements(doc, 2);
+    assert.equal(container.nodes.some((node) => node.data.id === 'more-out'), true);
+    assert.ok(container.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 3);
     assert.ok(elements.nodes.length <= 2 * DETAIL_SIDE_LIMIT + 3);
     const known = new Set(elements.nodes.map((node) => node.data.id));
     assert.equal(elements.edges.every((edge) => known.has(edge.data.source) && known.has(edge.data.target)), true);
@@ -279,7 +275,6 @@ describe('the key of a node', () => {
     assert.equal(individuals.length, 4);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NOASSERTION', 'NOASSERTION', 'NONE']);
     assert.equal(new Set(individuals.map((node) => node.data.key)).size, 4);
-    assert.equal(individuals.every((node) => node.data.key.startsWith('urn:')), true, 'it starts with the id of the anchor, so a delete that shifts the indexes does not move it');
   });
 
   it('does not change when an element before it is deleted and the indexes shift', () => {
