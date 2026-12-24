@@ -438,6 +438,47 @@ describe('search', () => {
     });
   }
 
+  it('undoes a query typed just before Ctrl+Z as its own step, and keeps Redo', async () => {
+    const page = open(documentOf([
+      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+      { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
+    ]), { searchDelay: 20 });
+    const search = find<HTMLInputElement>(page.root, 'input[data-role="search"]');
+    search.value = 'alp';
+    search.dispatchEvent(keyEvent(page.document, 'Enter'));
+    search.value = 'bet';
+    search.dispatchEvent(event(page.document, 'input'));
+    const undo = keyEvent(page.document, 'z');
+    Object.defineProperty(undo, 'ctrlKey', { value: true });
+    page.document.dispatchEvent(undo);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(search.value, 'alp');
+    assert.equal(find<HTMLButtonElement>(page.root, 'button[data-role="redo"]').disabled, false);
+    click(page, 'button[data-role="redo"]');
+    assert.equal(search.value, 'bet');
+  });
+
+  it('keeps the table search typed in one tab when another tab opens before the pause', async () => {
+    const page = open(documentOf([
+      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+      { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
+      { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
+    ]), { searchDelay: 20 });
+    const field = (): HTMLInputElement => find<HTMLInputElement>(page.root, 'input[data-role="table-search"]');
+    rowsOf(page, 'packages');
+    field().value = 'alp';
+    field().dispatchEvent(event(page.document, 'input'));
+    rowsOf(page, 'files');
+    field().value = 'bet';
+    field().dispatchEvent(event(page.document, 'input'));
+    field().dispatchEvent(keyEvent(page.document, 'Enter'));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(rowsOf(page, 'packages').length, 1);
+    assert.equal(field().value, 'alp');
+    assert.equal(rowsOf(page, 'files').length, 1);
+    assert.equal(field().value, 'bet');
+  });
+
   it('does not filter while an input method is composing', () => {
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },

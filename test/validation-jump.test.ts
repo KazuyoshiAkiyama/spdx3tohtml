@@ -17,7 +17,7 @@ function source(objects: readonly object[], root: object = { '@context': 'https:
   return JSON.stringify({ ...root, '@graph': [INFO, ANN, ...objects] });
 }
 
-function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOptions['page']; mode?: MountOptions['mode'] } = {}) {
+function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOptions['page']; mode?: MountOptions['mode']; searchDelay?: number } = {}) {
   const document = globalThis.document;
   const view = document.defaultView;
   assert.ok(view);
@@ -33,7 +33,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     parts: pageParts(options.view ? { view: options.view } : {}),
     ...(options.page ? { page: options.page } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
-    searchDelay: 0,
+    searchDelay: options.searchDelay ?? 0,
     confirm: () => false,
     attachGraph: (_container, elements) => {
       scene = elements;
@@ -104,6 +104,17 @@ describe('jump from a validation issue to its row', () => {
       });
     }
   }
+
+  it('applies a table search typed just before the jump, and then takes it away', async () => {
+    const page = open(INCOMPLETE, { searchDelay: 20 });
+    page.fire(page.find('[data-tab="files"]'), 'click');
+    page.type('input[data-role="table-search"]', 'orphan');
+    page.issue('software_File https://example.org/spdx/incomplete-sample/file/unnamed: name is missing');
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(page.tab(), 'files');
+    assert.ok(page.selectedRow());
+    assert.equal((page.find('input[data-role="table-search"]') as HTMLInputElement).value, '');
+  });
 
   it('takes away each search and filter that hides the row', () => {
     const page = open(INCOMPLETE);
