@@ -6,6 +6,9 @@ const JSON_ESCAPE: Readonly<Record<string, string>> = { '<': '\\u003c', '>': '\\
 
 const PART_CHARACTERS = 3_300_000;
 
+// Packs overlap with reading the next elements. Against 1 at a time: the CLI on AGL 1590 to 1056 ms; Save HTML of AGL in Chromium 948 to 913 ms.
+const PACKS_IN_FLIGHT = 4;
+
 const attribute = (name: string, value: string | number): string => ` ${name}="${String(value).replace(/[&<>"]/g, (char) => HTML_ESCAPE[char] ?? char)}"`;
 
 function checkedName(name: string): string {
@@ -40,8 +43,8 @@ export interface DocumentWriter {
 
 const partText = (batch: { keys: number[]; texts: string[] }): string => `[${JSON.stringify(batch.keys.map((at, index) => at - (batch.keys[index - 1] ?? 0)))},${batch.texts.join(',')}]`;
 
-export function documentWriter(options: { doc: string; rootId: string; groupOf: (element: JsonObject) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number; packsInFlight?: number }): DocumentWriter {
-  const { groupOf, pack, put, partCharacters = PART_CHARACTERS, packsInFlight = 1 } = options;
+export function documentWriter(options: { doc: string; rootId: string; groupOf: (element: JsonObject) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number }): DocumentWriter {
+  const { groupOf, pack, put, partCharacters = PART_CHARACTERS } = options;
   const doc = checkedName(options.doc);
   const rootId = checkedName(options.rootId);
   const open = new Map<string, { keys: number[]; texts: string[]; size: number }>();
@@ -59,7 +62,7 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
     packing.push({ json, script });
     packingCharacters += json;
     // The characters bound the packs too, so a part of that size or more is written before the next element is read, as with one pack at a time.
-    for (let oldest = packing[0]; oldest !== undefined && (packing.length >= packsInFlight || packingCharacters >= packsInFlight * partCharacters); oldest = packing[0]) {
+    for (let oldest = packing[0]; oldest !== undefined && (packing.length >= PACKS_IN_FLIGHT || packingCharacters >= PACKS_IN_FLIGHT * partCharacters); oldest = packing[0]) {
       packing.shift();
       packingCharacters -= oldest.json;
       await put(await oldest.script);

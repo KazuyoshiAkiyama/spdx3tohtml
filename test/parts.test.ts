@@ -10,9 +10,9 @@ const root = (count: number) => ({ version: '1', count: String(count), attribute
 const body = async (gaps: unknown, elements: unknown[], count = elements.length): Promise<RawPart> =>
   ({ group: 'g', encoding: 'gzip+base64', count: String(count), data: await gzipBase64PackLevel9(JSON.stringify([gaps, ...elements])) });
 
-async function written(elements: JsonObject[], options: { doc?: string; rootId?: string; groupOf?: (element: JsonObject) => string; pack?: Pack; partCharacters?: number; packsInFlight?: number; root?: JsonObject; extra?: Record<string, string> } = {}): Promise<{ html: string; count: number }> {
+async function written(elements: JsonObject[], options: { doc?: string; rootId?: string; groupOf?: (element: JsonObject) => string; pack?: Pack; partCharacters?: number; root?: JsonObject; extra?: Record<string, string> } = {}): Promise<{ html: string; count: number }> {
   let html = '';
-  const writer = documentWriter({ doc: options.doc ?? 'd', rootId: options.rootId ?? 'r', groupOf: options.groupOf ?? (() => 'g'), pack: options.pack ?? gzipBase64PackLevel9, put: (text) => { html += text; }, partCharacters: options.partCharacters, packsInFlight: options.packsInFlight });
+  const writer = documentWriter({ doc: options.doc ?? 'd', rootId: options.rootId ?? 'r', groupOf: options.groupOf ?? (() => 'g'), pack: options.pack ?? gzipBase64PackLevel9, put: (text) => { html += text; }, partCharacters: options.partCharacters });
   for (const element of elements) await writer.add(element);
   const count = await writer.end(options.root ?? { '@graph': elements }, options.extra);
   return { html, count };
@@ -101,7 +101,7 @@ describe('the parts', () => {
       return gzipBase64PackLevel9(text);
     };
     const serial = await written(elements, options);
-    const overlapped = await written(elements, { ...options, pack: slowFirst, packsInFlight: 4 });
+    const overlapped = await written(elements, { ...options, pack: slowFirst });
     assert.equal(overlapped.html, serial.html);
     assert.equal(most, 4);
     assert.notDeepEqual(finished, [...finished].sort((left, right) => left - right));
@@ -119,7 +119,7 @@ describe('the parts', () => {
       inFlight -= text.length;
       return '';
     };
-    const writer = documentWriter({ doc: 'd', rootId: 'r', groupOf: () => 'g', pack, put: () => {}, partCharacters: 100, packsInFlight: 4 });
+    const writer = documentWriter({ doc: 'd', rootId: 'r', groupOf: () => 'g', pack, put: () => {}, partCharacters: 100 });
     for (const element of elements) {
       await writer.add(element);
       mostAfterAdd = Math.max(mostAfterAdd, inFlight);
@@ -146,7 +146,7 @@ describe('the parts', () => {
           return gzipBase64PackLevel9(text);
         };
         const put = (): unknown => (++puts === 2 && failing === 'put' ? Promise.reject(failure) : undefined);
-        const writer = documentWriter({ doc: 'd', rootId: 'r', groupOf: () => 'g', pack, put, partCharacters: 100, packsInFlight: 4 });
+        const writer = documentWriter({ doc: 'd', rootId: 'r', groupOf: () => 'g', pack, put, partCharacters: 100 });
         await assert.rejects((async () => {
           for (const element of elements) await writer.add(element);
           await writer.end({});
