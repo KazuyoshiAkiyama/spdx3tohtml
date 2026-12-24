@@ -422,8 +422,8 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   return new TableCells(order, (at) => placesOf(index, tab, at, context), (at) => builtRows(index, tab, at, keys, context)).rows;
 }
 
-export function rowsOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], context: RowContext | null): Row[] {
-  return builtRows(lookup, tab, at, keys, context).map(asRow);
+export function rowsOf(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[]): Row[] {
+  return builtRows(lookup, tab, at, keys, null).map(asRow);
 }
 
 function builtRows(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>, at: number, keys: readonly string[], context: RowContext | null): BuiltRow[] {

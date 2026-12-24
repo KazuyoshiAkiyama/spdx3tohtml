@@ -35,12 +35,12 @@ function firstRelationshipEndingAfter(ends: Float64Array, row: number): number {
 
 function rowsBetween(doc: StoredDocument, tab: StoredTab, order: Uint32Array, keys: readonly string[], start: number, end: number, read: ReadElement): Row[] {
   const lookup = storedLookup(doc, read);
-  if (tab !== 'relationships') return [...order.subarray(start, end)].flatMap((position) => rowsOf(lookup, tab, position, keys, null));
+  if (tab !== 'relationships') return [...order.subarray(start, end)].flatMap((position) => rowsOf(lookup, tab, position, keys));
   const ends = doc.facts.relationshipRowEnds;
   const rows: Row[] = [];
   for (let at = firstRelationshipEndingAfter(ends, start); at < ends.length && (ends[at - 1] ?? 0) < end; at += 1) {
     const first = ends[at - 1] ?? 0;
-    rows.push(...rowsOf(lookup, tab, order[at] ?? 0, keys, null).slice(Math.max(0, start - first), end - first));
+    rows.push(...rowsOf(lookup, tab, order[at] ?? 0, keys).slice(Math.max(0, start - first), end - first));
   }
   return rows;
 }
