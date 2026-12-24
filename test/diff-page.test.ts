@@ -32,9 +32,9 @@ function open({ old = BEFORE, next = AFTER, diff = true, lang = 'en', mode }: { 
     return found;
   };
   const click = (target: string | Element): void => void (typeof target === 'string' ? find(target) : target).dispatchEvent(new owner.Event('click', { bubbles: true, cancelable: true }));
-  const names = (): string[] => all('tbody tr').map((row) => `${row.querySelector('td[data-column="name"]')?.textContent} ${row.querySelector('.change-mark')?.textContent?.split(':')[0] ?? ''}`);
+  const names = (): string[] => all('.tabulator-tableholder .tabulator-row').map((row) => `${row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent} ${row.querySelector('.change-mark')?.textContent?.split(':')[0] ?? ''}`);
   const row = (name: string): HTMLElement => {
-    const found = all('tbody tr').find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    const found = all('.tabulator-tableholder .tabulator-row').find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
     assert.ok(found, name);
     return found;
   };
@@ -66,13 +66,13 @@ describe('the page of a diff', () => {
 
   it('shows the first change of a row as signed lines, a value change as a removed and an added line', () => {
     const page = open();
-    const summary = (name: string): string[] => [...page.row(name).querySelectorAll<HTMLElement>('[data-column="change"] button .patch-line')].map((line) => `${line.dataset['sign']}|${line.textContent}`);
+    const summary = (name: string): string[] => [...page.row(name).querySelectorAll<HTMLElement>('[tabulator-field=\"c-change\"] button .patch-line')].map((line) => `${line.dataset['sign']}|${line.textContent}`);
     assert.deepEqual(summary('alpha'), ['-|- software_packageVersion: 1.0.0', '+|+ software_packageVersion: 1.1.0']);
     assert.equal(page.row('alpha').querySelector('.cell-more'), null);
     assert.deepEqual(summary('delta'), ['-|- contains gone.c']);
     assert.deepEqual(summary('eta'), ['-|- software_homePage: https://example.org/eta']);
     assert.equal(page.row('beta').querySelector('.cell-more')?.textContent, '+1');
-    assert.equal((page.row('beta').querySelector('[data-column="change"] button') as HTMLElement).title, ['- software_packageVersion: 1.0.0', '+ software_packageVersion: 2.0.0', '- externalIdentifier: packageUrl pkg:npm/beta@1.0.0', '+ externalIdentifier: packageUrl pkg:npm/beta@2.0.0'].join('\n'));
+    assert.equal((page.row('beta').querySelector('[tabulator-field=\"c-change\"] button') as HTMLElement).title, ['- software_packageVersion: 1.0.0', '+ software_packageVersion: 2.0.0', '- externalIdentifier: packageUrl pkg:npm/beta@1.0.0', '+ externalIdentifier: packageUrl pkg:npm/beta@2.0.0'].join('\n'));
   });
 
   it('keeps the rows of the chosen changes, and all rows again when none is chosen', () => {
@@ -91,27 +91,27 @@ describe('the page of a diff', () => {
   it('lists the changes of a row in a popup and in the details of the element', () => {
     const page = open();
     assert.equal(page.row('delta').querySelector('.cell-more')?.textContent, '+2');
-    page.click(page.row('delta').querySelector('[data-column="change"] button') as Element);
+    page.click(page.row('delta').querySelector('[tabulator-field=\"c-change\"] button') as Element);
     const expected = ['-|- contains gone.c', '+|+ contains new.c', '+|+ CVE-2026-3001: affected'];
     const lines = (selector: string): string[] => page.all(selector).map((item) => `${item.dataset['sign']}|${item.textContent}`);
     assert.deepEqual(lines('[data-role="cell-popup"] li.patch-line'), expected);
     page.click('[data-role="cell-popup-close"]');
-    page.click(page.row('delta').querySelector('[data-column="version"]') as Element);
+    page.click(page.row('delta').querySelector('[tabulator-field=\"c-version\"]') as Element);
     assert.deepEqual(lines('[data-role="inspector-changes"] li.patch-line'), expected);
-    page.click(page.row('zeta').querySelector('[data-column="version"]') as Element);
+    page.click(page.row('zeta').querySelector('[tabulator-field=\"c-version\"]') as Element);
     assert.deepEqual(lines('[data-role="inspector-changes"] li'), ['-|- CVE-2026-3001: affected', '+|+ CVE-2026-3001: fixed']);
-    page.click(page.row('gamma').querySelector('[data-column="version"]') as Element);
+    page.click(page.row('gamma').querySelector('[tabulator-field=\"c-version\"]') as Element);
     assert.equal(page.root.querySelector('[data-role="inspector-changes"]'), null);
   });
 
   it('shows a removed row without a link, and a click on it marks the row and clears the details', () => {
     const page = open();
-    page.click(page.row('delta').querySelector('[data-column="version"]') as Element);
+    page.click(page.row('delta').querySelector('[tabulator-field=\"c-version\"]') as Element);
     const old = page.row('old-lib');
     assert.deepEqual([...old.querySelectorAll('[data-role="package-graph"], button.chip')], []);
-    page.click(old.querySelector('[data-column="version"]') as Element);
+    page.click(old.querySelector('[tabulator-field=\"c-version\"]') as Element);
     assert.equal(page.find('#inspector').textContent?.includes('No object is selected'), true);
-    assert.deepEqual(page.all('tbody tr[aria-selected="true"] td[data-column="name"]').map((cell) => cell.textContent), ['old-lib']);
+    assert.deepEqual(page.all('.tabulator-tableholder .tabulator-row[aria-selected="true"] .tabulator-cell[tabulator-field="c-name"]').map((cell) => cell.textContent), ['old-lib']);
   });
 
   it('links a removed row only to the elements that the newer document still has', () => {
@@ -120,12 +120,12 @@ describe('the page of a diff', () => {
       ...(names.includes('gone') ? [{ type: 'Relationship', spdxId: 'urn:link', from: 'urn:gone', relationshipType: 'dependsOn', to: ['urn:lost', 'urn:kept'] }] : []),
     ] });
     const page = open({ old: doc('gone', 'lost', 'kept'), next: doc('other', 'kept', 'more') });
-    const cell = page.row('gone').querySelector('[data-column="dependencies"]');
+    const cell = page.row('gone').querySelector('[tabulator-field=\"c-dependencies\"]');
     assert.match(cell?.textContent ?? '', /lost/);
     const links = [...cell?.querySelectorAll('button.chip') ?? []];
     assert.deepEqual(links.map((link) => link.textContent), ['kept']);
     page.click(links[0] as Element);
-    assert.deepEqual(page.all('tbody tr[aria-selected="true"] td[data-column="name"]').map((name) => name.textContent), ['kept']);
+    assert.deepEqual(page.all('.tabulator-tableholder .tabulator-row[aria-selected="true"] .tabulator-cell[tabulator-field="c-name"]').map((name) => name.textContent), ['kept']);
   });
 
   it('keeps the total and the names of the vulnerabilities of a removed package, without links', () => {
@@ -135,11 +135,11 @@ describe('the page of a diff', () => {
         ...names.map((name) => ({ type: 'Relationship', spdxId: `urn:${name}:${cve}`, from: `urn:${name}`, relationshipType: 'hasAssociatedVulnerability', to: [`urn:cve:${cve}`] }))]),
     ] });
     const page = open({ old: vulnerable('gone', 'kept'), next: vulnerable('kept') });
-    const cell = page.row('gone').querySelector('[data-column="vulnerabilities"]');
+    const cell = page.row('gone').querySelector('[tabulator-field=\"c-vulnerabilities\"]');
     assert.equal(cell?.querySelector('[data-role="package-findings-total"]')?.textContent, 'Total 4 · No status 4');
     assert.match(cell?.textContent ?? '', /CVE-1.*\+1$/);
     assert.equal(cell?.querySelector('button'), null);
-    assert.ok(page.row('kept').querySelector('[data-column="vulnerabilities"] button'));
+    assert.ok(page.row('kept').querySelector('[tabulator-field=\"c-vulnerabilities\"] button'));
   });
 
   it('filters a removed row by its type, like the others', () => {
@@ -181,8 +181,8 @@ describe('the page of a diff', () => {
 describe('a page without a second document', () => {
   it('has no mark, no switch, and no change column, and keeps its controls', () => {
     const page = open({ diff: false });
-    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [data-change], .patch-line, [data-role="inspector-changes"]'), []);
-    page.click(page.row('alpha').querySelector('[data-column="version"]') as Element);
+    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [tabulator-field="c-change"], [data-change], .patch-line, [data-role="inspector-changes"]'), []);
+    page.click(page.row('alpha').querySelector('[tabulator-field=\"c-version\"]') as Element);
     assert.deepEqual(page.all('.patch-line, [data-role="inspector-changes"]'), []);
     assert.equal(page.all('[data-role="export-json"]').length, 1);
     assert.equal(page.all('[data-role="mode-edit"]').length, 1);

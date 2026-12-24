@@ -88,8 +88,8 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }
   };
   const click = (selector: string): void => fire(find(selector), 'click');
   const tab = (id: string): void => click(`button[data-role="tab"][data-tab="${id}"]`);
-  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
-  const nameOf = (row: Element): string => row.querySelector('td[data-column="name"]')?.textContent ?? '';
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')];
+  const nameOf = (row: Element): string => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent ?? '';
   const names = (): string[] => rows().map(nameOf);
   const row = (name: string): HTMLElement => {
     const found = rows().find((item) => nameOf(item) === name);
@@ -130,7 +130,7 @@ describe('Add row of the row menu', () => {
   it('edits the new row like any other, in place', () => {
     const page = open();
     page.choose('tool', 'menu-add-row');
-    const cell = page.row('New software_Package').querySelector<HTMLElement>('td[data-column="version"]');
+    const cell = page.row('New software_Package').querySelector<HTMLElement>('.tabulator-cell[tabulator-field="c-version"]');
     assert.ok(cell);
     for (const type of ['click', 'click', 'dblclick']) page.fire(cell, type);
     const input = cell.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
@@ -194,7 +194,7 @@ describe('the Add row icon of the table', () => {
     field.value = query;
     page.fire(field, 'input');
   };
-  const vulnerabilities = (page: ReturnType<typeof open>): string[] => page.rows().map((row) => row.querySelector('td[data-column="vulnerability"]')?.textContent ?? '');
+  const vulnerabilities = (page: ReturnType<typeof open>): string[] => page.rows().map((row) => row.querySelector('.tabulator-cell[tabulator-field="c-vulnerability"]')?.textContent ?? '');
 
   it('is on every tab of the table in Edit mode, when the tab has no row and when a search hides every row', () => {
     const empty = open({ source: EMPTY });
@@ -253,7 +253,7 @@ describe('the Add row icon of the table', () => {
   it('edits the row it made like any other', () => {
     const page = open({ source: EMPTY });
     page.click('button[data-role="table-add"]');
-    const cell = page.row('New software_Package').querySelector<HTMLElement>('td[data-column="version"]');
+    const cell = page.row('New software_Package').querySelector<HTMLElement>('.tabulator-cell[tabulator-field="c-version"]');
     assert.ok(cell);
     for (const type of ['click', 'click', 'dblclick']) page.fire(cell, type);
     const input = cell.querySelector<HTMLInputElement>('input[data-role="cell-editor"]');
@@ -784,7 +784,7 @@ describe('a query typed one key at a time', () => {
   const sorted = (): ReturnType<typeof open> => {
     const page = open({ source: FANOUT });
     page.tab('relationships');
-    page.click('thead button[data-column="to"]');
+    page.click('.tabulator-header button[data-column="to"]');
     return page;
   };
   const type = (page: ReturnType<typeof open>, selector: string, query: string): string[] => {

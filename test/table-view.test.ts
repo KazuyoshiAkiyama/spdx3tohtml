@@ -41,7 +41,7 @@ describe('table page', () => {
     tab('other');
     assert.deepEqual(names(), ['Ann']);
     tab('document');
-    assert.equal(root.querySelector('tbody'), null);
+    assert.equal(root.querySelector('.tabulator-tableholder'), null);
     const panel = find('[data-role="document-panel"]');
     assert.match(panel.textContent ?? '', /sample document/);
     assert.equal(panel.querySelector('section[data-section="profiles"]') !== null, true);
@@ -60,8 +60,8 @@ describe('table page', () => {
       ['library', 'software_Package', '', '', 'MIT', 'NOASSERTION', 'pkg:generic/lib@2', '', 'Thanks to the library authors\nCopyright lib', '2', '1', 'model'],
       ['model', 'ai_AIPackage', '', '', '', '', PURL_GIVEN_TWICE, '', '', '0', '0', ''],
     ]);
-    click('thead button[data-column="files"]');
-    click('thead button[data-column="files"]');
+    click('.tabulator-header button[data-column="files"]');
+    click('.tabulator-header button[data-column="files"]');
     assert.deepEqual(names(), ['library', 'firmware', 'model']);
     tab('files');
     assert.deepEqual(table('name', 'kind', 'package', 'fromFile'), [
@@ -189,7 +189,7 @@ describe('table page', () => {
     assert.deepEqual(shown(cell('Ann', 'name').firstElementChild), [false, 'Ann', 'Ann']);
     assert.deepEqual(filterValues('name'), [[false, 'Ann', 'Ann'], [true, 'urn:custom', 'urn:custom']]);
     tab('relationships');
-    const chips = rows().flatMap((row) => [...row.querySelectorAll('td[data-column="from"] .chip, td[data-column="to"] .chip')]);
+    const chips = rows().flatMap((row) => [...row.querySelectorAll('.tabulator-cell[tabulator-field="c-from"] .chip, .tabulator-cell[tabulator-field="c-to"] .chip')]);
     assert.deepEqual(chips.map(shown).slice(0, 4), [
       [false, 'named', 'urn:named'],
       [true, 'urn:bare-file', 'urn:bare-file'],
@@ -218,7 +218,7 @@ describe('table page', () => {
     assert.equal(inspected(), 'Ann');
     assert.equal(rows().some((item) => item.hasAttribute('aria-selected')), false);
     tab('relationships');
-    const targets = rows().filter((item) => item.querySelector('td[data-column="id"]')?.textContent === 'urn:r3');
+    const targets = rows().filter((item) => item.querySelector('.tabulator-cell[tabulator-field="c-id"]')?.textContent === 'urn:r3');
     assert.equal(targets.length, 2);
     fire(targets[1] ?? targets[0]!, 'click');
     assert.deepEqual(rows().filter((item) => item.hasAttribute('aria-selected')), targets);
@@ -248,23 +248,23 @@ describe('table page', () => {
 
   it('sorts each tab by a clicked heading and keeps the sort of another tab', () => {
     const { click, names, tab, find } = open();
-    click('thead button[data-column="name"]');
-    click('thead button[data-column="name"]');
+    click('.tabulator-header button[data-column="name"]');
+    click('.tabulator-header button[data-column="name"]');
     assert.deepEqual(names(), ['tool', 'library', 'firmware']);
-    assert.equal(find('thead button[data-column="name"]').textContent, 'name ↓');
-    click('thead button[data-column="files"]');
+    assert.equal(find('.tabulator-header button[data-column="name"]').textContent, 'name ↓');
+    click('.tabulator-header button[data-column="files"]');
     assert.deepEqual(names(), ['tool', 'firmware', 'library']);
     tab('files');
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
     tab('packages');
-    assert.equal(find('thead button[data-column="files"]').textContent, 'Files ↑');
+    assert.equal(find('.tabulator-header button[data-column="files"]').textContent, 'Files ↑');
   });
 
   it('puts a blank cell last in both directions of a sort', () => {
     const { click, names } = open();
-    click('thead button[data-column="supplier"]');
+    click('.tabulator-header button[data-column="supplier"]');
     assert.equal(names()[0], 'firmware');
-    click('thead button[data-column="supplier"]');
+    click('.tabulator-header button[data-column="supplier"]');
     assert.equal(names()[0], 'firmware');
   });
 
@@ -299,8 +299,8 @@ describe('table pages', () => {
     fire(field, 'change');
     assert.deepEqual(shown(), ['500', 'p2000']);
     assert.equal(find<HTMLButtonElement>('button[data-role="page-next"]').disabled, true);
-    click('thead button[data-column="name"]');
-    click('thead button[data-column="name"]');
+    click('.tabulator-header button[data-column="name"]');
+    click('.tabulator-header button[data-column="name"]');
     assert.deepEqual(shown(), ['1000', 'p2499']);
     assert.equal(find<HTMLInputElement>('input[data-role="page-number"]').value, '1');
     assert.match(root.querySelector('[data-role="table-shown"]')?.textContent ?? '', /Showing 2500 of 2500/);
@@ -365,12 +365,12 @@ describe('table pages', () => {
 });
 
 describe('headings and the column picker', () => {
-  const headings = (root: Element): string[] => [...root.querySelectorAll('thead button[data-column]')].map((item) => item.getAttribute('data-column') ?? '');
-  const levelOf = (root: Element, column: string): string | null => root.querySelector(`thead button[data-column="${column}"]`)?.closest('th')?.getAttribute('data-level') ?? null;
+  const headings = (root: Element): string[] => [...root.querySelectorAll('.tabulator-header button[data-column]')].map((item) => item.getAttribute('data-column') ?? '');
+  const levelOf = (root: Element, column: string): string | null => root.querySelector(`.tabulator-header button[data-column="${column}"]`)?.closest('.tabulator-col')?.getAttribute('data-level') ?? null;
 
   it('heads a column with its SPDX name in both languages and translates only a derived heading and the tooltip', () => {
     const { find, click } = open();
-    const title = (column: string): HTMLElement => find(`thead button[data-column="${column}"]`);
+    const title = (column: string): HTMLElement => find(`.tabulator-header button[data-column="${column}"]`);
     assert.equal(title('version').textContent, 'software_packageVersion');
     assert.equal(title('version').title, 'Version · Required');
     assert.equal(title('files').textContent, 'Files');
@@ -457,7 +457,7 @@ describe('headings and the column picker', () => {
     assert.ok(root.querySelector('[data-role="column-picker"]'));
     assert.equal(headings(root).includes('id'), false);
     assert.equal(headings(root).includes('cpe'), false);
-    assert.equal(root.querySelector('td[data-column="id"]'), null);
+    assert.equal(root.querySelector('.tabulator-cell[tabulator-field="c-id"]'), null);
     assert.equal(cell('firmware', 'supplier').textContent, 'Ann');
     assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
     toggle('id');
@@ -676,7 +676,7 @@ describe('row menu and package scope', () => {
   it('opens the row menu from the button, a right click, and the context menu key', () => {
     const { row, fire, find, root, document, tab } = open();
     const items = (): (string | undefined)[] => [...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']);
-    fire(find('tbody tr button[data-role="row-menu-open"]'), 'click');
+    fire(find('.tabulator-tableholder .tabulator-row button[data-role="row-menu-open"]'), 'click');
     assert.deepEqual(items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
     assert.equal(find('[data-role="row-menu"]').getAttribute('role'), 'menu');
     fire(document.body, 'keydown', 'Escape');
@@ -699,7 +699,7 @@ describe('row menu and package scope', () => {
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
     assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
-    assert.equal(row('library').className, 'row-marked');
+    assert.equal(row('library').className, 'tabulator-row row-marked');
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
     tab('files');
     assert.deepEqual(names(), ['lib.c']);
@@ -718,13 +718,13 @@ describe('row menu and package scope', () => {
 });
 
 describe('hiding a column from its heading', () => {
-  const menuOf = (page: ReturnType<typeof open>, column: string): boolean => page.fire(page.find(`thead button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
-  const heads = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
-  const strips = (page: ReturnType<typeof open>): HTMLButtonElement[] => [...page.root.querySelectorAll<HTMLButtonElement>('thead button[data-role="column-strip"]')];
+  const menuOf = (page: ReturnType<typeof open>, column: string): boolean => page.fire(page.find(`.tabulator-header button[data-column="${column}"]`).parentElement as Element, 'contextmenu');
+  const heads = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('.tabulator-header button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
+  const strips = (page: ReturnType<typeof open>): HTMLButtonElement[] => [...page.root.querySelectorAll<HTMLButtonElement>('.tabulator-header button[data-role="column-strip"]')];
 
   it('opens a menu with the filter and the hide item, and prevents the browser menu on the heading only', () => {
     const page = open();
-    const heading = page.find('thead button[data-column="supplier"]').parentElement as Element;
+    const heading = page.find('.tabulator-header button[data-column="supplier"]').parentElement as Element;
     const event = new (page.document.defaultView as Window & typeof globalThis).Event('contextmenu', { bubbles: true, cancelable: true });
     heading.dispatchEvent(event);
     assert.equal(event.defaultPrevented, true);
@@ -755,7 +755,7 @@ describe('hiding a column from its heading', () => {
     const [strip] = strips(page);
     assert.equal(strips(page).length, 1);
     assert.equal(strip?.getAttribute('aria-label'), 'Show column: suppliedBy');
-    assert.equal(page.root.querySelectorAll('tbody tr').length, 3);
+    assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 3);
     page.fire(strip as Element, 'click');
     assert.deepEqual(heads(page), before);
     assert.equal(strips(page).length, 0);

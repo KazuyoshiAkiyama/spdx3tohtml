@@ -99,7 +99,7 @@ describe('the details of a license', () => {
       target.dispatchEvent(new owner.Event('click', { bubbles: true, cancelable: true }));
     };
     click(root.querySelector('button[data-role="tab"][data-tab="licenses"]'));
-    const choose = (name: string): void => click([...root.querySelectorAll('tbody tr')].find((row) => row.querySelector('td[data-column="name"]')?.textContent === name)?.querySelector('td[data-column="kind"]'));
+    const choose = (name: string): void => click([...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((row) => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name)?.querySelector('.tabulator-cell[tabulator-field="c-kind"]'));
     openableDialogs(root);
     const exportFile = async (button: string): Promise<string> => {
       const blobs: Blob[] = [];
@@ -141,10 +141,10 @@ describe('the details of a license', () => {
   it('keep the license when Delete is pressed in its text', () => {
     const { root, choose, press } = open(true, true);
     choose('MIT');
-    const licenses = (): number => root.querySelectorAll('tbody tr').length;
+    const licenses = (): number => root.querySelectorAll('.tabulator-tableholder .tabulator-row').length;
     for (const key of ['Delete', 'Backspace']) press(root.querySelector('[data-role="listed-text"] pre'), key);
     assert.equal(licenses(), 2);
-    press(root.querySelector('tbody tr[aria-selected="true"]'), 'Delete');
+    press(root.querySelector('.tabulator-tableholder .tabulator-row[aria-selected="true"]'), 'Delete');
     assert.equal(licenses(), 1);
   });
 

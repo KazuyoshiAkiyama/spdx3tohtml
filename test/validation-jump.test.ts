@@ -64,7 +64,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
       fire(found, 'click');
     },
     tab: (): string | null => find('[data-role="tab"][aria-selected="true"]').getAttribute('data-tab'),
-    selectedRow: (): string | undefined => all('tbody tr[aria-selected="true"]')[0]?.dataset['key'],
+    selectedRow: (): string | undefined => all('.tabulator-tableholder .tabulator-row[aria-selected="true"]')[0]?.dataset['key'],
     page: (): string | null => find('.shell').getAttribute('data-page'),
     status: (): string => find('[data-role="bulk-status"]').textContent ?? '',
     focused: (): DOMStringMap => focused?.dataset ?? {},
@@ -82,7 +82,7 @@ describe('jump from a validation issue to its row', () => {
     page.type('[data-role="filter-contains"]', 'q3');
     page.fire(page.find('[data-role="filter-popup"]'), 'submit');
     page.type('[data-role="table-search"]', 'q2');
-    assert.equal(page.all('tbody tr').length, 0);
+    assert.equal(page.all('.tabulator-tableholder .tabulator-row').length, 0);
     page.issue('/@graph/5');
     assert.ok(page.selectedRow());
   });
@@ -101,7 +101,7 @@ describe('jump from a validation issue to its row', () => {
           page.fire(button, 'click');
           assert.ok(page.selectedRow(), button.textContent ?? '');
           const id = graphOf(page.doc)[issue.graphIndex]?.['spdxId'] ?? graphOf(page.doc)[issue.graphIndex]?.['@id'];
-          assert.ok(page.find('tbody tr[aria-selected="true"]').innerHTML.includes(String(id)), button.textContent ?? '');
+          assert.ok(page.find('.tabulator-tableholder .tabulator-row[aria-selected="true"]').innerHTML.includes(String(id)), button.textContent ?? '');
         });
       });
     }
@@ -145,7 +145,7 @@ describe('jump from a validation issue to its row', () => {
     ]));
     page.issue('software_Package urn:inline: name is missing');
     assert.equal(page.tab(), 'packages');
-    assert.ok(page.find('tbody tr[aria-selected="true"]').textContent?.includes('holder'));
+    assert.ok(page.find('.tabulator-tableholder .tabulator-row[aria-selected="true"]').textContent?.includes('holder'));
     assert.equal(page.focused()['key'], 'suppliedBy');
   });
 });

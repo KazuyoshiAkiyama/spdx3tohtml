@@ -53,9 +53,9 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
   return root;
 }
 
-const heads = (root: Element): string[] => [...root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
+const heads = (root: Element): string[] => [...root.querySelectorAll('.tabulator-header button[data-column]')].map((button) => button.getAttribute('data-column') ?? '');
 const head = (root: Element, column: string): Element => {
-  const found = root.querySelector(`thead button[data-column="${column}"]`);
+  const found = root.querySelector(`.tabulator-header button[data-column="${column}"]`);
   assert.ok(found, column);
   return found;
 };
@@ -85,9 +85,9 @@ describe('a table page with a layout', () => {
 
   it('colors a column by its level, a property column included, and leaves a column without one uncolored', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'recommended' }, cpe: {}, builtTime: { level: 'optional' } } } } }));
-    assert.equal(head(root, 'name').closest('th')?.getAttribute('data-level'), 'recommended');
-    assert.equal(head(root, 'property:builtTime').closest('th')?.getAttribute('data-level'), 'optional');
-    assert.equal(head(root, 'cpe').closest('th')?.hasAttribute('data-level'), false);
+    assert.equal(head(root, 'name').closest('.tabulator-col')?.getAttribute('data-level'), 'recommended');
+    assert.equal(head(root, 'property:builtTime').closest('.tabulator-col')?.getAttribute('data-level'), 'optional');
+    assert.equal(head(root, 'cpe').closest('.tabulator-col')?.hasAttribute('data-level'), false);
   });
 
   it('shows the help under the label and the level in the tooltip', () => {
@@ -99,22 +99,22 @@ describe('a table page with a layout', () => {
 
   it('aligns the cells of a column that sets align, numbers included', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, files: { align: 'left' }, cpe: { align: 'center' } } } } }));
-    const style = (column: string): string | undefined => root.querySelector<HTMLElement>(`tbody td[data-column="${column}"]`)?.style.textAlign;
+    const style = (column: string): string | undefined => root.querySelector<HTMLElement>(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`)?.style.textAlign;
     assert.equal(style('files'), 'left');
     assert.equal(style('cpe'), 'center');
-    assert.equal(style('name'), '');
-    assert.equal(root.querySelector<HTMLElement>('tbody td[data-column="files"] .cell-number')?.style.textAlign, 'left');
+    assert.equal(style('name'), 'left');
+    assert.equal(root.querySelector<HTMLElement>('.tabulator-tableholder .tabulator-cell[tabulator-field="c-files"] .cell-number')?.style.textAlign, 'left');
   });
 
   it('draws the cells of a monospace column in the monospace style and no other', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, spdxId: { monospace: true }, cpe: { monospace: false } } } } }));
-    const mono = (column: string): boolean => root.querySelector(`tbody td[data-column="${column}"]`)?.classList.contains('cell-mono') ?? false;
+    const mono = (column: string): boolean => root.querySelector(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`)?.classList.contains('cell-mono') ?? false;
     assert.deepEqual(['name', 'id', 'cpe'].map(mono), [false, true, false]);
   });
 
   it('lets the cells of a wrap column wrap and keeps every other column truncated', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, copyrightText: { wrap: true }, cpe: {} } } } }));
-    const wraps = (column: string): boolean => root.querySelector(`tbody td[data-column="${column}"]`)?.classList.contains('cell-wrap') ?? false;
+    const wraps = (column: string): boolean => root.querySelector(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`)?.classList.contains('cell-wrap') ?? false;
     assert.deepEqual(['name', 'copyright', 'cpe'].map(wraps), [false, true, false]);
   });
 
@@ -125,7 +125,7 @@ describe('a table page with a layout', () => {
   });
 
   it('pins the first column unless the table says pinned: false, and keeps pinned: false with a property column', () => {
-    const pinned = (layout: TableLayout | undefined): string | null | undefined => open(layout).querySelector('table')?.getAttribute('data-pinned');
+    const pinned = (layout: TableLayout | undefined): string => String(open(layout).querySelector('.tabulator-col:not(.menu-cell)')?.classList.contains('tabulator-frozen'));
     assert.equal(pinned(undefined), 'true');
     assert.equal(pinned(resolveLayout({ version: 1, tables: { packages: { columns: { name: {} } } } })), 'true');
     assert.equal(pinned(resolveLayout({ version: 1, tables: { packages: { pinned: false, columns: { name: {} } } } })), 'false');

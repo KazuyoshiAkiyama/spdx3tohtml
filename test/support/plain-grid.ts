@@ -1,72 +1,87 @@
 import { aligned, cellClasses, funnelButton, isMarked, menuButton, stripButton, walkTo, wireRow, writeHead, writeStrip, type FocusCause, type Grid, type GridHandlers, type GridModel, type GridRow, type GridSpec, type Head } from '../../src/app/table.ts';
 
+// Draws every row at once and without a wait, in the elements, classes and attributes that Tabulator gives the table of the page.
+// test/grid-contract.test.ts holds the two to the same picture and the same answers to a gesture.
 export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, columns, scrollLeft }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const cause: FocusCause = { how: 'press' };
   const strips = new Map<string, HTMLButtonElement>();
-  const table = owner.createElement('table');
-  table.dataset['pinned'] = String(pinned);
-  const head = owner.createElement('tr');
-  head.append(owner.createElement('th'));
   const heads = new Map<string, Head>();
-  for (const column of columns) {
-    const cell = owner.createElement('th');
+  const box = (className: string, role: string, ...children: Node[]): HTMLElement => {
+    const made = owner.createElement('div');
+    made.className = className;
+    made.setAttribute('role', role);
+    made.append(...children);
+    return made;
+  };
+  const classes = (...names: (string | false)[]): string => names.filter(Boolean).join(' ');
+  const fieldOf = (id: string): string => `c-${id}`;
+  const frozen = (place: number): string | false => pinned && place === 0 && 'tabulator-frozen';
+  const heading = (field: string, className: string, content: Node): HTMLElement => {
+    const title = owner.createElement('div');
+    title.className = 'tabulator-col-title';
+    title.append(content);
+    const made = box(classes('tabulator-col', className), 'columnheader', title);
+    made.setAttribute('tabulator-field', field);
+    made.setAttribute('aria-sort', 'none');
+    return made;
+  };
+
+  const menuHead = owner.createElement('span');
+  menuHead.className = 'sr-only';
+  const headers = box('tabulator-headers', 'row', heading('key', 'menu-cell tabulator-frozen', menuHead));
+  columns.forEach((column, place) => {
     if (column.collapsed) {
       const strip = stripButton(owner, column.id, handlers);
       strips.set(column.id, strip);
-      cell.className = 'column-collapsed';
-      cell.append(strip);
-      head.append(cell);
-      continue;
+      headers.append(heading(fieldOf(column.id), 'column-collapsed', strip));
+      return;
     }
-    const sort = owner.createElement('button');
-    sort.type = 'button';
-    sort.dataset['column'] = column.id;
-    sort.addEventListener('click', () => handlers.sort(column.id));
+    const holder = owner.createElement('span');
+    holder.className = 'column-head';
+    const title = owner.createElement('button');
+    title.type = 'button';
+    title.className = 'column-title';
+    title.dataset['column'] = column.id;
     const funnel = funnelButton(owner, column.id, handlers);
+    holder.append(title, funnel);
+    heads.set(column.id, { title, funnel, level: column.level });
+    const cell = heading(fieldOf(column.id), classes(...cellClasses(column), frozen(place)), holder);
+    cell.addEventListener('click', () => handlers.sort(column.id));
     cell.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       handlers.columnMenu(column.id, { x: event.clientX, y: event.clientY }, funnel);
     });
-    heads.set(column.id, { title: sort, funnel, level: column.level });
-    cell.append(sort, funnel);
-    head.append(cell);
-  }
-  const thead = owner.createElement('thead');
-  thead.append(head);
-  const body = owner.createElement('tbody');
-  table.append(thead, body);
-  host.append(table);
-  const scroller = host.closest('.table-body');
-  if (scroller && scrollLeft > 0) scroller.scrollLeft = scrollLeft;
+    headers.append(cell);
+  });
+  const body = box('tabulator-table', 'rowgroup');
+  const tableHolder = box('tabulator-tableholder', 'grid', body);
+  tableHolder.tabIndex = 0;
+  const header = box('tabulator-header', 'rowgroup', headers);
+  host.append(header, tableHolder);
+  if (scrollLeft > 0) tableHolder.scrollLeft = scrollLeft;
   let shown: readonly R[] | null = null;
-  let drawn: { row: R; element: HTMLTableRowElement }[] = [];
+  let drawn: { row: R; element: HTMLElement }[] = [];
 
   function draw(model: GridModel<R>): void {
     body.replaceChildren();
     drawn = model.rows.map((row) => {
-      const element = owner.createElement('tr');
+      const menu = box('tabulator-cell menu-cell tabulator-frozen', 'gridcell', menuButton(owner, model.menuLabel, () => row, handlers));
+      menu.setAttribute('tabulator-field', 'key');
+      const element = box(classes('tabulator-row', row.marked && 'row-marked'), 'row', menu);
       element.dataset['key'] = row.key;
-      if (row.marked) element.className = 'row-marked';
       if (row.change !== undefined) element.dataset['change'] = row.change;
-      const menu = owner.createElement('td');
-      menu.className = 'menu-cell';
-      menu.append(menuButton(owner, model.menuLabel, () => row, handlers));
-      element.append(menu);
-      for (const column of columns) {
-        const cell = owner.createElement('td');
-        cell.dataset['column'] = column.id;
+      columns.forEach((column, place) => {
+        const cell = box(classes('tabulator-cell', ...(column.collapsed ? ['column-collapsed'] : [...cellClasses(column), frozen(place)])), 'gridcell');
+        cell.setAttribute('tabulator-field', fieldOf(column.id));
         element.append(cell);
-        if (column.collapsed) {
-          cell.className = 'column-collapsed';
-          continue;
-        }
-        cell.classList.add(...cellClasses(column));
+        if (column.collapsed) return;
+        cell.style.textAlign = column.align ?? (column.numeric ? 'right' : 'left');
         cell.append(aligned(handlers.cell(row, column.id), column));
-        if (column.align) cell.style.textAlign = column.align;
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
-      }
-      element.tabIndex = 0;
+      });
+      // The table of the page keeps one tab stop, which moves to the row that takes the focus. This grid has none in its rows.
+      for (const stop of [element, ...element.querySelectorAll<HTMLElement>('button, a[href]')]) stop.tabIndex = -1;
       wireRow(element, () => row, handlers, cause, (step) => handlers.walkPast(step));
       body.append(element);
       return { row, element };
@@ -75,6 +90,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
 
   return {
     update(model) {
+      menuHead.textContent = model.menuLabel;
       for (const [id, entry] of heads) writeHead(entry, model, id);
       for (const [id, strip] of strips) writeStrip(strip, model, id);
       if (model.rows !== shown) {
@@ -98,7 +114,8 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     selectColumn() {},
     rangeLinesAround: () => null,
     destroy() {
-      table.remove();
+      header.remove();
+      tableHolder.remove();
     },
   };
 }

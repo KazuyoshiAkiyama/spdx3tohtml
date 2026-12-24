@@ -277,7 +277,7 @@ describe('editing a cell in place', () => {
   it('edits the type of a relationship with its vocabulary, counted in the document, and the source as a reference, and leaves the targets to the inspector', () => {
     const page = edit();
     page.tab('relationships');
-    const cellOf = (column: string): HTMLElement => page.find(`tbody td[data-column="${column}"]`);
+    const cellOf = (column: string): HTMLElement => page.find(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`);
     const input = openEditor(cellOf('relationshipType'));
     assert.ok(input);
     assert.equal(input.value, 'contains');
@@ -301,7 +301,7 @@ describe('editing a cell in place', () => {
     const page = editableWith(rel('urn:r2', 'urn:fw', 'dependsOn', ['urn:ann', 'urn:bob']));
     page.tab('relationships');
     const cellOf = (column: string): HTMLElement => {
-      const found = page.rows()[2]?.querySelector<HTMLElement>(`td[data-column="${column}"]`);
+      const found = page.rows()[2]?.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
       assert.ok(found, column);
       return found;
     };
@@ -324,12 +324,12 @@ describe('editing a cell in place', () => {
     ]), { mode: 'edit' });
     page.tab('other');
     const rowWith = (column: string, shown: string): HTMLElement => {
-      const found = page.rows().find((row) => row.querySelector(`td[data-column="${column}"]`)?.textContent === shown);
+      const found = page.rows().find((row) => row.querySelector(`.tabulator-cell[tabulator-field="c-${column}"]`)?.textContent === shown);
       assert.ok(found, shown);
       return found;
     };
     const editorAt = (row: HTMLElement, column: string): HTMLInputElement | null => {
-      const cell = row.querySelector(`td[data-column="${column}"]`);
+      const cell = row.querySelector(`.tabulator-cell[tabulator-field="c-${column}"]`);
       assert.ok(cell);
       return openEditor(cell);
     };
@@ -430,7 +430,7 @@ describe('editing a cell in place', () => {
 
   it('takes the double click that the popup of an overflow cell received', () => {
     const page = edit();
-    page.click('td[data-column="hashes"] button[data-role="cell-overflow"]');
+    page.click('.tabulator-cell[tabulator-field="c-hashes"] button[data-role="cell-overflow"]');
     page.fire(page.find('[data-role="cell-popup"]'), 'dblclick');
     assert.equal(page.root.querySelectorAll('[data-role="cell-popup"]').length, 0);
     assert.equal(page.row('firmware').getAttribute('aria-selected'), 'true');
@@ -439,7 +439,7 @@ describe('editing a cell in place', () => {
 
   it('selects the row again when a chip of the cell took the clicks', () => {
     const page = edit();
-    page.click('td[data-column="supplier"] button[data-role="chip"]');
+    page.click('.tabulator-cell[tabulator-field="c-supplier"] button[data-role="chip"]');
     assert.equal(page.inspected(), 'Ann');
     page.fire(page.cell('firmware', 'supplier'), 'dblclick');
     assert.ok(editorIn(page.cell('firmware', 'supplier')));
@@ -458,7 +458,7 @@ describe('editing a cell in place', () => {
     }
     const derived = (tab: string, column: string): void => {
       page.tab(tab);
-      const cell = page.find(`tbody td[data-column="${column}"]`);
+      const cell = page.find(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`);
       page.fire(cell, 'dblclick');
       assert.equal(editorIn(cell), null, column);
       assert.equal(folded(), 'on', column);
@@ -466,7 +466,7 @@ describe('editing a cell in place', () => {
     for (const column of ['name', 'kind', 'package', 'declared']) derived('files', column);
     derived('relationships', 'class');
     page.tab('packages');
-    const menu = page.row('firmware').querySelector<HTMLElement>('td.menu-cell');
+    const menu = page.row('firmware').querySelector<HTMLElement>('.tabulator-cell.menu-cell');
     assert.ok(menu);
     page.fire(menu, 'dblclick');
     assert.equal(page.root.querySelector('input[data-role="cell-editor"]'), null);
@@ -669,7 +669,7 @@ describe('editing a cell in place', () => {
       const scored = docOf([...EDITABLE_GRAPH.slice(0, 4), { ...rel('urn:r1', 'urn:fw', 'contains', ['urn:file']), security_score: 7.5 }]);
       const page = open(scored, { mode: 'edit', layout: resolveLayout({ version: 1, tables: { relationships: { columns: { from: {}, score: {} } } } }) });
       page.tab('relationships');
-      const input = openEditor(page.find('tbody td[data-column="property:security_score"]'));
+      const input = openEditor(page.find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"]'));
       assert.ok(input);
       input.value = typed;
       page.fire(input, 'keydown', 'Enter');
@@ -683,7 +683,7 @@ describe('editing a cell in place', () => {
     const doc = docOf([{ type: 'dataset_DatasetPackage', spdxId: 'urn:d', name: 'ds', dataset_datasetType: ['text'], dataset_datasetSize: 1.5 }]);
     const page = open(doc, { mode: 'edit', layout: resolveLayout({ version: 1, tables: { other: { columns: { name: {}, datasetSize: {} } } } }) });
     page.tab('other');
-    const input = openEditor(page.find('tbody td[data-column="property:dataset_datasetSize"]'));
+    const input = openEditor(page.find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:dataset_datasetSize"]'));
     assert.ok(input);
     page.fire(input, 'keydown', 'Enter');
     assert.equal(stored(page, 0, 'dataset_datasetSize'), 1.5);

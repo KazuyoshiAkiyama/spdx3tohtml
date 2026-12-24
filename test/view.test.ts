@@ -64,7 +64,7 @@ describe('mount', () => {
     search.dispatchEvent(domEvent(document, 'input'));
     showPage(root, document, 'table');
     openTab(root, document, 'files');
-    const rows = [...root.querySelectorAll('tbody tr')];
+    const rows = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')];
     assert.equal(rows.length, 1);
     assert.match(rows[0]?.textContent ?? '', /etc\/fstab/);
     const focused = seen.at(-1);
@@ -227,8 +227,8 @@ describe('mount', () => {
       grid: mountPlainGrid,
       attachGraph: () => fakeGraph(),
     });
-    const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`tbody td[data-column="${column}"]`));
-    root.querySelector('tbody td[data-column="hashes"] button[data-role="cell-overflow"]')?.dispatchEvent(domEvent(document, 'click'));
+    const cells = ['name', 'supplier', 'originator', 'copyright', 'hashes', 'vulnerabilities'].map((column) => root.querySelector(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`));
+    root.querySelector('.tabulator-tableholder .tabulator-cell[tabulator-field="c-hashes"] button[data-role="cell-overflow"]')?.dispatchEvent(domEvent(document, 'click'));
     cells.push(root.querySelector('[data-role="cell-popup"]'));
     openTab(root, document, 'document');
     for (const cell of [...cells, root.querySelector('[data-role="document-panel"]')]) {
@@ -286,7 +286,7 @@ describe('mount', () => {
     search.dispatchEvent(domEvent(document, 'input'));
     showPage(root, document, 'table');
     openTab(root, document, 'files');
-    const row = root.querySelector('tbody tr');
+    const row = root.querySelector('.tabulator-tableholder .tabulator-row');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
@@ -325,7 +325,7 @@ describe('mount', () => {
     assert.equal(root.querySelector('button[data-role="mode-view"]')?.getAttribute('aria-pressed'), 'true');
     const before = JSON.stringify(mounted.getDocument());
     showPage(root, document, 'table');
-    const row = root.querySelector('tbody tr');
+    const row = root.querySelector('.tabulator-tableholder .tabulator-row');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const blocked = root.querySelector('textarea[data-key="name"]') as HTMLInputElement;
     blocked.value = 'fstab-renamed';
@@ -372,7 +372,7 @@ describe('mount', () => {
     });
     editMode(root, document);
     showPage(root, document, 'table');
-    const beta = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('beta'));
+    const beta = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((row) => row.textContent?.includes('beta'));
     beta?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     const before = JSON.stringify(mounted.getDocument());
     const field = root.querySelector('textarea[data-key="spdxId"]') as HTMLTextAreaElement;
@@ -478,7 +478,7 @@ describe('graph controls', () => {
     search.dispatchEvent(domEvent(document, 'input'));
     showPage(root, document, 'table');
     openTab(root, document, 'files');
-    const row = root.querySelector('tbody tr');
+    const row = root.querySelector('.tabulator-tableholder .tabulator-row');
     row?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     showPage(root, document, 'graph');
     const popup = root.querySelector('[data-role="graph-popup"]');
@@ -585,7 +585,7 @@ describe('graph controls', () => {
     for (const t of ['contains', 'dependsOn', 'hasDeclaredLicense']) assert.ok(bulkTypes.includes(t), t);
     assert.equal(bulk.disabled, true);
     showPage(root, document, 'table');
-    const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
+    const alpha = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((row) => row.textContent?.includes('alpha'));
     alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     showPage(root, document, 'graph');
     assert.equal(bulk.disabled, false);
@@ -622,7 +622,7 @@ describe('graph controls', () => {
     assert.match(root.querySelector('[data-role="bulk-status"]')?.textContent ?? '', /Created 0\. Skipped 1\./);
     showPage(root, document, 'table');
     openTab(root, document, 'relationships');
-    assert.deepEqual([...root.querySelectorAll('tbody tr')].map((row) => /dependsOn/.test(row.textContent ?? '')), [true]);
+    assert.deepEqual([...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].map((row) => /dependsOn/.test(row.textContent ?? '')), [true]);
   });
 
   it('closes a pure-view card that the human overview cannot draw as a node', () => {
@@ -804,12 +804,12 @@ describe('navigation', () => {
     assert.ok(labels.includes('base-files') && labels.includes('etc/fstab'), labels.join());
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
-    click('thead button[data-column="name"]');
-    const files = [...root.querySelectorAll('tbody tr')];
+    click('.tabulator-header button[data-column="name"]');
+    const files = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')];
     assert.equal(files.length, 12);
     assert.match(files[0]?.textContent ?? '', /etc\/fstab/);
     click('button[data-role="tab"][data-tab="packages"]');
-    assert.equal(root.querySelectorAll('tbody tr').length, 0);
+    assert.equal(root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 0);
   });
 
   it('names the filter that matches nothing and clears it', () => {

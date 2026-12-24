@@ -135,12 +135,12 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
       document.dispatchEvent(event);
     },
     row(name) {
-      const found = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+      const found = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
       assert.ok(found, name);
       return found;
     },
     cell: (name, column) => {
-      const found = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name)?.querySelector<HTMLElement>(`td[data-column="${column}"]`);
+      const found = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name)?.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
       assert.ok(found, `${name}.${column}`);
       return found;
     },
@@ -224,7 +224,7 @@ describe('a page written with --view table', () => {
     page.fire(page.row('lone'), 'click');
     page.key('Delete');
     assert.notEqual(page.mounted.getDocument(), page.source);
-    assert.equal([...page.root.querySelectorAll('tbody td[data-column="name"]')].some((name) => name.textContent === 'lone'), false);
+    assert.equal([...page.root.querySelectorAll('.tabulator-tableholder .tabulator-cell[tabulator-field="c-name"]')].some((name) => name.textContent === 'lone'), false);
   });
 
   it('has neither graph entry points nor edit controls with --edit off', () => {
@@ -255,7 +255,7 @@ describe('a page written with --view graph', () => {
     assert.equal(shownPage(page), 'graph');
     assert.equal(page.attached(), 1);
     assert.equal(page.find('#graph-pane').hidden, false);
-    assert.equal(page.root.querySelector('tbody'), null);
+    assert.equal(page.root.querySelector('.tabulator-tableholder'), null);
   });
 
   it('drops the tab of a restored address and keeps its element', () => {

@@ -75,7 +75,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   };
   const edit = (value: string, key = 'software_packageVersion'): void => {
     click('button[data-role="mode-edit"]');
-    const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === 'pkg');
+    const row = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === 'pkg');
     assert.ok(row);
     row.dispatchEvent(new view.Event('click', { bubbles: true }));
     const field = find<HTMLTextAreaElement>(`#inspector textarea[data-key="${key}"]`);

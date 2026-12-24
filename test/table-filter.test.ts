@@ -18,7 +18,7 @@ describe('column filters', () => {
   function openFiltered(source: string = FILTERED) {
     const page = open(source);
     const { root, find, fire } = page;
-    const funnel = (column: string): HTMLElement => find(`thead button[data-role="column-filter"][data-filter-column="${column}"]`);
+    const funnel = (column: string): HTMLElement => find(`.tabulator-header button[data-role="column-filter"][data-filter-column="${column}"]`);
     const popup = (): HTMLElement | null => root.querySelector<HTMLElement>('[data-role="filter-popup"]');
     const values = (): string[] => [...root.querySelectorAll<HTMLElement>('[data-role="filter-values"] li')].filter((item) => !item.hidden).map((item) => item.textContent ?? '');
     const check = (value: string, on: boolean): void => {
@@ -41,7 +41,7 @@ describe('column filters', () => {
     assert.deepEqual(values(), ['install1', 'library2']);
     fire(document.body, 'keydown', 'Escape');
     assert.equal(popup(), null);
-    const heading = find('thead button[data-column="supplier"]').parentElement;
+    const heading = find('.tabulator-header button[data-column="supplier"]').parentElement;
     assert.ok(heading);
     fire(heading, 'contextmenu');
     assert.equal(popup(), null);

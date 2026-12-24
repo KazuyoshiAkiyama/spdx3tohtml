@@ -35,7 +35,7 @@ describe('the graph card of a selected relationship', () => {
     const page = open('table');
     page.click(page.root.querySelector('[role="tab"][data-tab="relationships"]'));
     page.click(page.root.querySelector('button[data-role="page-graph"]'));
-    page.click(page.root.querySelector('tbody tr'));
+    page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
     assert.match(page.root.querySelector('#inspector')?.textContent ?? '', /Relationship/);
     assert.equal(page.popup(), 0);
   });

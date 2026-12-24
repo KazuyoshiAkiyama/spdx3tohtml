@@ -68,7 +68,7 @@ describe('the names of controls', () => {
   it('gives each field of the details the name of its property', () => {
     for (const mode of ['view', 'edit'] as const) {
       const page = open({ mode });
-      page.find('tbody tr').click();
+      page.find('.tabulator-tableholder .tabulator-row').click();
       const fields = [...page.root.querySelectorAll<HTMLElement>('#inspector .property :is(textarea, input)[data-key]')];
       assert.deepEqual(fields.map((field) => field.dataset['key']), ['type', 'spdxId', 'name']);
       for (const field of fields) assert.ok(page.find(`label[for="${field.id}"]`).textContent?.startsWith(field.dataset['key'] ?? '-'));
@@ -78,11 +78,11 @@ describe('the names of controls', () => {
 
   it('says which heading sorts the table', () => {
     const page = open();
-    const sorts = (): (string | null)[] => [...page.root.querySelectorAll('thead th[aria-sort]')].slice(0, 2).map((head) => head.getAttribute('aria-sort'));
+    const sorts = (): (string | null)[] => [...page.root.querySelectorAll('.tabulator-header .tabulator-col[aria-sort]:not(.menu-cell)')].slice(0, 2).map((head) => head.getAttribute('aria-sort'));
     assert.deepEqual(sorts(), ['none', 'none']);
-    page.find('thead button[data-column="name"]').click();
+    page.find('.tabulator-header button[data-column="name"]').click();
     assert.deepEqual(sorts(), ['ascending', 'none']);
-    page.find('thead button[data-column="name"]').click();
+    page.find('.tabulator-header button[data-column="name"]').click();
     assert.deepEqual(sorts(), ['descending', 'none']);
   });
 

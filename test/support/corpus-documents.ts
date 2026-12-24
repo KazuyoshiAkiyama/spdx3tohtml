@@ -119,8 +119,8 @@ export function describeDocuments(samples: readonly Sample[]): void {
           try {
             const table = open(text, 'table');
             assert.doesNotMatch(table.root.textContent ?? '', /Cannot read the input/);
-            assert.ok(table.root.querySelector('table'));
-            const rows = table.root.querySelectorAll<HTMLElement>('tbody tr');
+            assert.ok(table.root.querySelector('.tabulator-tableholder'));
+            const rows = table.root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row');
             if (isValid(sample) && rows.length > 0) {
               assert.match(table.root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
               rows[0]?.dispatchEvent(new globalThis.Event('click', { bubbles: true }));

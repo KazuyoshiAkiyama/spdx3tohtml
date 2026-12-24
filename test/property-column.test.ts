@@ -42,12 +42,12 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
   root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
   const find = finder(root);
   const cell = (name: string, column: string): HTMLElement => {
-    const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
-    const found = row?.querySelector<HTMLElement>(`td[data-column="${column}"]`);
+    const row = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
+    const found = row?.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
     assert.ok(found, `${name}.${column}`);
     return found;
   };
-  const names = (): string[] => [...root.querySelectorAll('tbody tr')].map((row) => row.querySelector('td[data-column="name"]')?.textContent ?? '');
+  const names = (): string[] => [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].map((row) => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent ?? '');
   const begin = (name: string, column: string): HTMLInputElement | null => openEditor(cell(name, column));
   return { root, source, mounted, find, fire, cell, names, begin };
 }
@@ -57,9 +57,9 @@ const PACKAGES = config('packages', { columns: { name: {}, builtTime: { monospac
 describe('a property column in the table', () => {
   it('is headed with the full SPDX key and no level, in the order of the file, and shows the value of each element', () => {
     const page = open(PACKAGES, 'packages');
-    assert.deepEqual([...page.root.querySelectorAll('thead button[data-column]')].map((button) => button.getAttribute('data-column')), ['name', 'property:builtTime', 'property:software_attributionText', 'property:software_sourceInfo']);
-    assert.equal(page.find('thead button[data-column="property:software_attributionText"]').textContent?.includes('software_attributionText'), true);
-    assert.equal(page.find('thead button[data-column="property:builtTime"]').closest('th')?.hasAttribute('data-level'), false);
+    assert.deepEqual([...page.root.querySelectorAll('.tabulator-header button[data-column]')].map((button) => button.getAttribute('data-column')), ['name', 'property:builtTime', 'property:software_attributionText', 'property:software_sourceInfo']);
+    assert.equal(page.find('.tabulator-header button[data-column="property:software_attributionText"]').textContent?.includes('software_attributionText'), true);
+    assert.equal(page.find('.tabulator-header button[data-column="property:builtTime"]').closest('.tabulator-col')?.hasAttribute('data-level'), false);
     assert.equal(page.cell('alpha', 'property:builtTime').textContent, '2026-03-01T00:00:00Z');
     assert.equal(page.cell('gamma', 'property:builtTime').textContent, '');
     assert.equal(page.cell('alpha', 'property:software_attributionText').textContent, 'Thanks to A+1');
@@ -75,9 +75,9 @@ describe('a property column in the table', () => {
 
   it('draws a reference as a chip of the element it names, and a number as a number', () => {
     const notes = open(config('other', { columns: { statement: {}, subject: {} } }), 'other');
-    assert.equal(notes.root.querySelector('tbody td[data-column="property:subject"] button[data-role="chip"]')?.textContent, 'alpha');
+    assert.equal(notes.root.querySelector('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:subject"] button[data-role="chip"]')?.textContent, 'alpha');
     const scores = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships');
-    assert.equal(scores.root.querySelector('tbody td[data-column="property:security_score"] .cell-number')?.textContent, '7.5');
+    assert.equal(scores.root.querySelector('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"] .cell-number')?.textContent, '7.5');
   });
 
   it('shows a boolean, an object, and a value whose shape the schema does not expect, and keeps an outside reference as text', () => {
@@ -99,33 +99,33 @@ describe('a property column in the table', () => {
       licenses: { columns: { name: {}, isOsiApproved: {} } },
       other: { columns: { name: {}, subject: {}, rootElement: {} } },
     } }, 'packages', 'view', odd);
-    const shown = (column: string): string[] => [...page.root.querySelectorAll<HTMLElement>(`tbody td[data-column="property:${column}"]`)].map((held) => held.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held.textContent ?? '');
+    const shown = (column: string): string[] => [...page.root.querySelectorAll<HTMLElement>(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:${column}"]`)].map((held) => held.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held.textContent ?? '');
     assert.deepEqual(shown('builtTime'), ['2024-01-01\n2024-02-02', '{when: yesterday}']);
     assert.deepEqual(shown('releaseTime'), ['20240101', '']);
     assert.deepEqual(shown('ai_energyConsumption'), ['{…}', '']);
     assert.deepEqual(shown('software_contentIdentifier'), ['software_ContentIdentifier (software_contentIdentifierType: gitoid, software_contentIdentifierValue: gitoid:blob:sha1:abc)', '']);
     assert.deepEqual(shown('software_attributionText'), ['', 'Only one notice']);
-    assert.deepEqual([...page.root.querySelectorAll('tbody td[data-column="property:software_attributionText"] button[data-role="cell-overflow"]')].map((button) => button.textContent), ['Only one notice']);
+    assert.deepEqual([...page.root.querySelectorAll('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:software_attributionText"] button[data-role="cell-overflow"]')].map((button) => button.textContent), ['Only one notice']);
     page.fire(page.find('button[data-tab="files"]'), 'click');
     assert.deepEqual(shown('software_byteRange'), ['PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b])']);
     page.fire(page.find('button[data-tab="licenses"]'), 'click');
     assert.deepEqual(shown('expandedlicensing_isOsiApproved'), ['true', 'false']);
     page.fire(page.find('button[data-tab="other"]'), 'click');
-    const chips = (column: string): [boolean, string][] => [...page.root.querySelectorAll(`tbody td[data-column="property:${column}"] .chip`)].map((chip) => [chip.matches('[data-role="chip"]'), chip.textContent ?? '']);
+    const chips = (column: string): [boolean, string][] => [...page.root.querySelectorAll(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:${column}"] .chip`)].map((chip) => [chip.matches('[data-role="chip"]'), chip.textContent ?? '']);
     assert.deepEqual(chips('subject'), [[false, 'urn:nowhere']]);
     assert.deepEqual(chips('rootElement'), [[true, 'one'], [false, 'urn:gone']]);
   });
 
   it('sorts by the heading, and hides from its column menu like any other column', () => {
     const page = open(PACKAGES, 'packages');
-    page.fire(page.find('thead button[data-column="property:builtTime"]'), 'click');
+    page.fire(page.find('.tabulator-header button[data-column="property:builtTime"]'), 'click');
     assert.deepEqual(page.names(), ['beta', 'alpha', 'gamma']);
-    page.fire(page.find('thead button[data-column="property:builtTime"]'), 'click');
+    page.fire(page.find('.tabulator-header button[data-column="property:builtTime"]'), 'click');
     assert.deepEqual(page.names(), ['alpha', 'beta', 'gamma']);
-    page.fire(page.find('thead button[data-column="property:software_sourceInfo"]').parentElement as Element, 'contextmenu');
+    page.fire(page.find('.tabulator-header button[data-column="property:software_sourceInfo"]').parentElement as Element, 'contextmenu');
     page.fire(page.find('button[data-role="column-menu-hide"]'), 'click');
-    assert.equal(page.root.querySelector('thead button[data-column="property:software_sourceInfo"]'), null);
-    assert.ok(page.root.querySelector('thead button[data-role="column-strip"]'));
+    assert.equal(page.root.querySelector('.tabulator-header button[data-column="property:software_sourceInfo"]'), null);
+    assert.ok(page.root.querySelector('.tabulator-header button[data-role="column-strip"]'));
   });
 
   it('offers the elements a list of references names as filter values', () => {
@@ -135,14 +135,14 @@ describe('a property column in the table', () => {
       { type: 'software_File', spdxId: 'urn:b', name: 'b.c' },
     ]);
     const page = open(config('files', { columns: { name: {}, originatedBy: {} } }), 'files', 'edit', people);
-    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:originatedBy"]'), 'click');
+    page.fire(page.find('.tabulator-header button[data-role="column-filter"][data-filter-column="property:originatedBy"]'), 'click');
     assert.deepEqual([...page.root.querySelectorAll('[data-role="filter-values"] li')].map((item) => item.textContent), ['Ann1', '(blank)1']);
   });
 
   it('filters by the values of a text column, offers none for a list of text, and searches its text', () => {
     const page = open(PACKAGES, 'packages');
     const filter = (column: string): void => {
-      page.fire(page.find(`thead button[data-role="column-filter"][data-filter-column="${column}"]`), 'click');
+      page.fire(page.find(`.tabulator-header button[data-role="column-filter"][data-filter-column="${column}"]`), 'click');
     };
     filter('property:software_attributionText');
     assert.equal(page.root.querySelector('[data-role="filter-values"]'), null);
@@ -165,9 +165,9 @@ describe('a property column in the table', () => {
   it('offers filter values for an object column but none for a list of objects', () => {
     const energy = docOf([{ type: 'ai_AIPackage', spdxId: 'urn:m', name: 'model', ai_energyConsumption: { type: 'ai_EnergyConsumption' }, software_contentIdentifier: [{ type: 'software_ContentIdentifier', software_contentIdentifierType: 'gitoid', software_contentIdentifierValue: 'abc' }] }]);
     const page = open(config('packages', { columns: { name: {}, energyConsumption: {}, contentIdentifier: {} } }), 'packages', 'edit', energy);
-    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:ai_energyConsumption"]'), 'click');
+    page.fire(page.find('.tabulator-header button[data-role="column-filter"][data-filter-column="property:ai_energyConsumption"]'), 'click');
     assert.ok(page.root.querySelector('[data-role="filter-values"]'));
-    page.fire(page.find('thead button[data-role="column-filter"][data-filter-column="property:software_contentIdentifier"]'), 'click');
+    page.fire(page.find('.tabulator-header button[data-role="column-filter"][data-filter-column="property:software_contentIdentifier"]'), 'click');
     assert.ok(page.root.querySelector('[data-role="filter-popup"]'));
     assert.equal(page.root.querySelector('[data-role="filter-values"]'), null);
   });
@@ -205,7 +205,7 @@ describe('a property column in the table', () => {
 
   it('edits a number as a number, writes a whole number and then a fraction, and commits nothing for the same number or for text that is not one', () => {
     const scores = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships');
-    const score = (): HTMLElement => scores.find('tbody td[data-column="property:security_score"]');
+    const score = (): HTMLElement => scores.find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"]');
     const typed = (text: string): void => {
       const input = openEditor(score());
       assert.ok(input);
@@ -304,8 +304,8 @@ describe('a property column in the table', () => {
 
   it('leaves the document as it was when the column only displays, sorts, filters, and hides', () => {
     const page = open(PACKAGES, 'packages');
-    page.fire(page.find('thead button[data-column="property:builtTime"]'), 'click');
-    page.fire(page.find('thead button[data-column="property:software_sourceInfo"]').parentElement as Element, 'contextmenu');
+    page.fire(page.find('.tabulator-header button[data-column="property:builtTime"]'), 'click');
+    page.fire(page.find('.tabulator-header button[data-column="property:software_sourceInfo"]').parentElement as Element, 'contextmenu');
     page.fire(page.find('button[data-role="column-menu-hide"]'), 'click');
     assert.equal(indented(page.mounted.getDocument()), indented(parseDocument(SOURCE)));
   });
@@ -322,7 +322,7 @@ describe('a header query typed one key at a time on a sorted column of numbers a
   });
   const scores = (queries: readonly string[], sortFirst: boolean): string[] => {
     const page = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships', 'view', text);
-    const sort = (): boolean => page.fire(page.find('thead button[data-column="property:security_score"]'), 'click');
+    const sort = (): boolean => page.fire(page.find('.tabulator-header button[data-column="property:security_score"]'), 'click');
     if (sortFirst) sort();
     const search = page.find<HTMLInputElement>('input[data-role="search"]');
     for (const query of queries) {
@@ -330,7 +330,7 @@ describe('a header query typed one key at a time on a sorted column of numbers a
       page.fire(search, 'input');
     }
     if (!sortFirst) sort();
-    return [...page.root.querySelectorAll('tbody td[data-column="property:security_score"]')].map((cell) => cell.textContent ?? '');
+    return [...page.root.querySelectorAll('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"]')].map((cell) => cell.textContent ?? '');
   };
 
   it('shows the rows in the order of a sort after the query', () => {

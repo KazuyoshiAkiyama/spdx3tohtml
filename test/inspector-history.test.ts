@@ -37,7 +37,7 @@ function open() {
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new view.Event(type, { bubbles: true, cancelable: true }));
   const click = (selector: string): void => fire(find(selector), 'click');
   const choose = (name: string): void => {
-    const row = [...root.querySelectorAll<HTMLElement>('tbody tr')].find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    const row = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
     assert.ok(row, name);
     fire(row, 'click');
   };

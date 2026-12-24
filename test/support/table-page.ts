@@ -121,8 +121,8 @@ export const stored = (page: Pick<Page, 'mounted'>, at: number, key: string): un
 export const undoDisabled = (page: Pick<Page, 'find'>): boolean => page.find<HTMLButtonElement>('button[data-role="undo"]').disabled;
 
 export function shownCellTexts(root: Element, columns: readonly string[]): string[][] {
-  return [...root.querySelectorAll('tbody tr')].map((item) => columns.map((column) => {
-    const held = item.querySelector(`td[data-column="${column}"]`);
+  return [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].map((item) => columns.map((column) => {
+    const held = item.querySelector(`.tabulator-cell[tabulator-field="c-${column}"]`);
     const chips = [...(held?.querySelectorAll('.chip') ?? [])].map((chip) => chip.textContent);
     return chips.length > 0 ? chips.join(', ') : held?.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held?.textContent ?? '';
   }));
@@ -155,18 +155,18 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
     fire(find(selector), 'click');
   };
   const tab = (id: string): void => click(`button[data-role="tab"][data-tab="${id}"]`);
-  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')];
   const row = (name: string): HTMLElement => {
-    const found = rows().find((item) => item.querySelector('td[data-column="name"]')?.textContent === name);
+    const found = rows().find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
     assert.ok(found, name);
     return found;
   };
   const cell = (name: string, column: string): HTMLElement => {
-    const found = row(name).querySelector<HTMLElement>(`td[data-column="${column}"]`);
+    const found = row(name).querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
     assert.ok(found, `${name}.${column}`);
     return found;
   };
-  const names = (): string[] => rows().map((item) => item.querySelector('td[data-column="name"]')?.textContent ?? '');
+  const names = (): string[] => rows().map((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent ?? '');
   const table = (...columns: string[]): string[][] => shownCellTexts(root, columns);
   const counts = (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('button[data-role="tab"]')].map((button) => [button.getAttribute('data-tab') ?? '', button.querySelector('.tab-count')?.textContent ?? '']));
   const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';

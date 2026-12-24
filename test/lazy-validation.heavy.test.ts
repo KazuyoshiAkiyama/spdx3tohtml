@@ -9,7 +9,7 @@ describe('a page that validates after it is shown', () => {
   it('keeps one validation running when undo and redo return to a document that is still being checked', (t) => {
     const page = openPage(SOURCE, t);
     page.click('button[data-role="mode-edit"]');
-    page.find('tbody tr').dispatchEvent(new (globalThis.document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true }));
+    page.find('.tabulator-tableholder .tabulator-row').dispatchEvent(new (globalThis.document.defaultView as Window & typeof globalThis).Event('click', { bubbles: true }));
     page.click('button[data-role="delete-object"]');
     for (let round = 0; round < 3; round += 1) {
       page.click('button[data-role="undo"]');

@@ -61,7 +61,7 @@ describe('graph of a package', () => {
       { ...rel('urn:r6', 'urn:lib', 'hasDeclaredLicense', ['urn:mit']), comment: 'From the manifest' },
     );
     const { row, fire, root, find, tab, inspected } = open(JSON.stringify(source));
-    assert.equal(root.querySelector('thead button[data-column="declaredComment"], thead button[data-column="concludedComment"]'), null);
+    assert.equal(root.querySelector('.tabulator-header button[data-column="declaredComment"], .tabulator-header button[data-column="concludedComment"]'), null);
     fire(row('firmware'), 'click');
     assert.equal(root.querySelector('#inspector [data-role="inspector-licenses"]'), null);
     fire(row('library'), 'click');
@@ -276,7 +276,7 @@ describe('graph of a package', () => {
     click('button[data-role="mode-edit"]');
     tab('files');
     fire(cell('lib.c', 'name'), 'dblclick');
-    assert.equal(root.querySelector('td[data-column="name"] input, td[data-column="name"] textarea'), null);
+    assert.equal(root.querySelector('.tabulator-cell[tabulator-field="c-name"] input, .tabulator-cell[tabulator-field="c-name"] textarea'), null);
     assert.equal(page(), 'table');
   });
 

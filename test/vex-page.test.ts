@@ -45,14 +45,14 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
   const find = finder(root);
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new owner.Event(type, { bubbles: true, cancelable: true }));
   const tab = (id: string): void => fire(find(`button[data-role="tab"][data-tab="${id}"]`), 'click');
-  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody tr')];
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')];
   const rowWhere = (column: string, text: string, other?: [string, string]): HTMLElement => {
-    const found = rows().find((item) => item.querySelector(`td[data-column="${column}"]`)?.textContent === text && (other === undefined || item.querySelector(`td[data-column="${other[0]}"]`)?.textContent?.endsWith(other[1])));
+    const found = rows().find((item) => item.querySelector(`.tabulator-cell[tabulator-field="c-${column}"]`)?.textContent === text && (other === undefined || item.querySelector(`.tabulator-cell[tabulator-field="c-${other[0]}"]`)?.textContent?.endsWith(other[1])));
     assert.ok(found, `${column} ${text}`);
     return found;
   };
   const cell = (row: HTMLElement, column: string): HTMLElement => {
-    const found = row.querySelector<HTMLElement>(`td[data-column="${column}"]`);
+    const found = row.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
     assert.ok(found, column);
     return found;
   };
@@ -208,7 +208,7 @@ const WITH_VEX = resolveLayout({ version: 1, tables: { packages: { columns: { na
 
 describe('the VEX column of the Packages tab', () => {
   it('is absent by default, and draws one badge for each status of a package when a configuration names it', () => {
-    assert.equal(open().root.querySelector('[data-column="vex"]'), null);
+    assert.equal(open().root.querySelector('[data-column="vex"], [tabulator-field="c-vex"]'), null);
     const page = open({ layout: WITH_VEX });
     const badges = [...page.cell(page.rowWhere('name', 'alpha'), 'vex').querySelectorAll('.vex-badge')];
     assert.deepEqual(badges.map((badge) => [badge.getAttribute('data-status'), badge.textContent]), [
@@ -273,7 +273,7 @@ describe('the Vulnerabilities column of the Packages tab', () => {
   });
 
   it('stands after the dependencies, and a configuration can leave it out or move it', () => {
-    const columns = (page: ReturnType<typeof open>): (string | null)[] => [...(page.rows()[0]?.querySelectorAll('td[data-column]') ?? [])].map((cell) => cell.getAttribute('data-column'));
+    const columns = (page: ReturnType<typeof open>): (string | null)[] => [...(page.rows()[0]?.querySelectorAll('.tabulator-cell[tabulator-field^="c-"]') ?? [])].map((cell) => cell.getAttribute('tabulator-field')?.slice(2) ?? null);
     assert.deepEqual(columns(open()).slice(-2), ['dependencies', 'vulnerabilities']);
     const layoutOf = (names: object): MountOptions['layout'] => resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, ...names } } } });
     assert.deepEqual(columns(open({ layout: layoutOf({ vulnerabilities: { width: 400 }, vex: {} }) })), ['name', 'vulnerabilities', 'vex']);

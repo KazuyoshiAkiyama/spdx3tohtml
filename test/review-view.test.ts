@@ -102,7 +102,7 @@ const GRID_TABS = ['packages', 'files', 'licenses', 'relationships', 'other'] as
 
 function rowsOf(page: Page, tab: (typeof GRID_TABS)[number]): Element[] {
   click(page, `button[data-role="tab"][data-tab="${tab}"]`);
-  return [...page.root.querySelectorAll('tbody tr')];
+  return [...page.root.querySelectorAll('.tabulator-tableholder .tabulator-row')];
 }
 
 function rowCount(page: Page): number {
@@ -110,7 +110,7 @@ function rowCount(page: Page): number {
 }
 
 function rowNamed(page: Page, name: string): Element {
-  const named = (row: Element): boolean => row.querySelector('td[data-column="name"]')?.textContent === name;
+  const named = (row: Element): boolean => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name;
   for (const matches of [named, (row: Element) => row.textContent?.includes(name) === true]) {
     for (const tab of GRID_TABS) {
       const row = rowsOf(page, tab).find(matches);
@@ -385,7 +385,7 @@ describe('interface language', () => {
   it('keeps the SPDX headings, and localizes the derived headings and the dialog labels', () => {
     const page = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
     click(page, 'button[data-role="page-table"]');
-    const headings = (): string[] => [...page.root.querySelectorAll('thead button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
+    const headings = (): string[] => [...page.root.querySelectorAll('.tabulator-header button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
     assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
     assert.deepEqual(headings().slice(-4), ['Files', 'Dependencies #', 'Depends on', 'Vulnerabilities']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
@@ -426,10 +426,10 @@ describe('search', () => {
         search.value = value;
         search.dispatchEvent(event(page.document, 'input'));
       }
-      assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 1);
       assert.equal(search.value, 'bet');
       await new Promise((resolve) => setTimeout(resolve, 60));
-      assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
+      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 0);
       assert.equal(updates, before + 1);
     });
 
@@ -442,14 +442,14 @@ describe('search', () => {
       const search = find<HTMLInputElement>(page.root, `input[data-role="${role}"]`);
       search.value = 'bet';
       search.dispatchEvent(event(page.document, 'input'));
-      assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 1);
       const enter = event(page.document, 'keydown');
       Object.defineProperty(enter, 'key', { value: 'Enter' });
       search.dispatchEvent(enter);
-      assert.equal(page.root.querySelectorAll('tbody tr').length, 0);
+      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 0);
       search.value = '';
       search.dispatchEvent(event(page.document, 'input'));
-      assert.equal(page.root.querySelectorAll('tbody tr').length, 1);
+      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 1);
     });
   }
 
@@ -614,7 +614,7 @@ describe('table keyboard access', () => {
     ]));
     click(page, 'button[data-role="page-table"]');
     const row = rowNamed(page, 'beta');
-    assert.equal(row.getAttribute('tabindex'), '0');
+    assert.equal(row.getAttribute('tabindex'), '-1');
     row.dispatchEvent(keyEvent(page.document, 'Enter'));
     assert.equal(find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]').value, 'beta');
   });

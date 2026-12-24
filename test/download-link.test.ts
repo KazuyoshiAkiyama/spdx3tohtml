@@ -40,39 +40,39 @@ describe('the download location of a package', () => {
 
   it('is a link with safe attributes in the table cell and in the details', () => {
     const page = open(ADDRESS);
-    page.click(page.root.querySelector('tbody tr'));
-    for (const scope of ['td[data-column="download"]', '#inspector']) {
+    page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
+    for (const scope of ['.tabulator-cell[tabulator-field="c-download"]', '#inspector']) {
       const [link, ...more] = page.links(scope);
       assert.deepEqual([link?.textContent, link?.getAttribute('href'), link?.getAttribute('target'), link?.getAttribute('rel'), more.length], [ADDRESS, ADDRESS, '_blank', 'noopener noreferrer', 0], scope);
     }
-    assert.equal(page.links('td[data-column="homePage"]').length, 0);
+    assert.equal(page.links('.tabulator-cell[tabulator-field="c-homePage"]').length, 0);
     const odd = open('HTTPS://Example.org/p-1.0.tgz?x=1#y');
-    assert.equal(odd.links('td[data-column="download"]')[0]?.getAttribute('href'), 'https://example.org/p-1.0.tgz?x=1#y');
+    assert.equal(odd.links('.tabulator-cell[tabulator-field="c-download"]')[0]?.getAttribute('href'), 'https://example.org/p-1.0.tgz?x=1#y');
   });
 
   it('stays plain text in both places when it is not a web address', () => {
     for (const value of PLAIN) {
       const page = open(value);
-      page.click(page.root.querySelector('tbody tr'));
+      page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
       assert.equal(page.links('').length, 0, value);
-      assert.equal(page.root.querySelector('td[data-column="download"]')?.textContent, value);
+      assert.equal(page.root.querySelector('.tabulator-cell[tabulator-field="c-download"]')?.textContent, value);
       assert.equal(page.root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="software_downloadLocation"]')?.value, value);
     }
   });
 
   it('keeps its field in Edit, with the link under it', () => {
     const page = open(ADDRESS, { mode: 'edit' });
-    page.click(page.root.querySelector('tbody tr'));
+    page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
     assert.equal(page.root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="software_downloadLocation"]')?.value, ADDRESS);
     assert.equal(page.links('#inspector').length, 1);
   });
 
   it('opens on a click or the Enter key in View, and in Edit leaves a plain click to the cell', () => {
     const viewPage = open(ADDRESS);
-    const link = viewPage.links('tbody')[0];
+    const link = viewPage.links('.tabulator-tableholder')[0];
     assert.deepEqual([viewPage.click(link, 1), viewPage.click(link, 2), viewPage.click(link, 0)], [true, false, true]);
     const editPage = open(ADDRESS, { mode: 'edit' });
-    const held = editPage.links('tbody')[0];
+    const held = editPage.links('.tabulator-tableholder')[0];
     assert.deepEqual([editPage.click(held, 1), editPage.click(held, 1, true), editPage.click(held, 0)], [false, true, true]);
   });
 
@@ -80,6 +80,6 @@ describe('the download location of a package', () => {
     const layout = resolveLayout({ version: 1, tables: { other: { columns: { name: {}, downloadLocation: {} } } } });
     const page = open(ADDRESS, { layout }, 'dataset_DatasetPackage');
     page.click(page.root.querySelector('button[data-tab="other"]'));
-    assert.equal(page.links('tbody').length, 1);
+    assert.equal(page.links('.tabulator-tableholder').length, 1);
   });
 });

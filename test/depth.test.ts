@@ -172,7 +172,7 @@ describe('depth control', () => {
     assert.ok(node('file-7-4'));
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
-    const fileRow = root.querySelector('tbody tr');
+    const fileRow = root.querySelector('.tabulator-tableholder .tabulator-row');
     assert.ok(fileRow);
     fileRow.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     click('button[data-role="page-graph"]');
@@ -214,7 +214,7 @@ describe('depth control', () => {
     click('[data-role="depth-step"][data-step="1"]');
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="packages"]');
-    const row = [...root.querySelectorAll('tbody tr')].find((entry) => entry.textContent?.includes('p5'));
+    const row = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((entry) => entry.textContent?.includes('p5'));
     assert.ok(row);
     row.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     click('button[data-role="page-graph"]');
@@ -303,7 +303,7 @@ describe('depth on the graph page', () => {
     assert.equal(node('r')?.badge, 1);
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
-    const row = [...root.querySelectorAll('tbody tr')].find((entry) => entry.textContent?.includes('pair-child'));
+    const row = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((entry) => entry.textContent?.includes('pair-child'));
     assert.ok(row);
     row.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     click('button[data-role="page-graph"]');
