@@ -1,6 +1,7 @@
-import { register } from 'node:module';
+import { registerHooks } from 'node:module';
 import { parseHTML } from 'linkedom';
 import './assert-dom.mjs';
+import { load, resolve } from './vue-loader.mjs';
 
 const { window, document } = parseHTML('<!DOCTYPE html><html lang="en"><body></body></html>');
 const names = [
@@ -40,4 +41,5 @@ globalThis.setTimeout = (task, delay, ...args) => {
   return delay >= 1000 ? timer.unref() : timer;
 };
 
-register('./vue-loader.mjs', import.meta.url);
+// Hooks in this thread: a loader thread costs each test file its start and a round trip per import.
+registerHooks({ load, resolve });
