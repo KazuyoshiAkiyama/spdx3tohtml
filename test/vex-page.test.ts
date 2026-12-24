@@ -236,6 +236,19 @@ describe('the Vulnerabilities column of the Packages tab', () => {
     assert.equal(total(open({ lang: 'ja' }), 'epsilon'), '合計 1 · 状態なし 1');
   });
 
+  it('offers the vulnerabilities of the packages as the values of the filter, and keeps the packages that have a chosen one', () => {
+    const page = open();
+    page.fire(page.find('[data-role="column-filter"][data-filter-column="vulnerabilities"]'), 'click');
+    const values = [...page.root.querySelectorAll<HTMLInputElement>('input[data-role="filter-value"]')];
+    assert.deepEqual(values.map((value) => value.dataset['value']), ['CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-1005', 'CVE-2026-2001', 'VULN-1003', '']);
+    for (const value of values) {
+      value.checked = value.dataset['value'] === 'VULN-1003';
+      page.fire(value, 'change');
+    }
+    page.fire(page.find('[data-role="filter-popup"]'), 'submit');
+    assert.deepEqual(page.rows().map((row) => page.cell(row, 'name').textContent), ['gamma', 'delta']);
+  });
+
   it('shows three vulnerabilities of a package and leads from the count of the others to all of them', () => {
     const graph = JSON.parse(SBOM);
     const zeta = 'https://example.org/spdx/vex/package/zeta';

@@ -37,6 +37,15 @@ function details(diff: DocumentDiff, doc: SpdxDocument, name: string): string[] 
   return change?.kind === 'changed' ? change.details.flatMap(detailLines).map(patchText) : [];
 }
 
+describe('a property whose two values read the same', () => {
+  it('shows the identifiers of the two elements when a reference moves to another element of the same name', () => {
+    const people = [{ type: 'Person', spdxId: 'urn:ann', creationInfo: '_:info', name: 'Ann' }, { type: 'Person', spdxId: 'urn:ann-2', creationInfo: '_:info', name: 'Ann' }];
+    const old = docOf(...people, pkg('urn:p', 'p', { suppliedBy: 'urn:ann' }));
+    const doc = docOf(...people, pkg('urn:p', 'p', { suppliedBy: 'urn:ann-2' }));
+    assert.deepEqual(details(diffDocuments(old, doc, NO_VEX), doc, 'p'), ['- suppliedBy: urn:ann', '+ suppliedBy: urn:ann-2']);
+  });
+});
+
 describe('the diff of the fixture pair', () => {
   it('holds exactly the known elements in each set, with the basis that matched them', () => {
     assert.deepEqual(outcome(before, after), {

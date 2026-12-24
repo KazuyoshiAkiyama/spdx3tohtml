@@ -101,6 +101,23 @@ describe('table page', () => {
     assert.deepEqual(panelRows(panel, 'profiles'), [['Core', '15'], ['Software', '8'], ['Simple Licensing', '2'], ['Expanded Licensing', '1'], ['AI', '1'], ['Dataset', '1']]);
   });
 
+  it('shows an element of two unrelated classes as one of them, whichever the document lists first', () => {
+    const shownAs = (...type: string[]): string[] => {
+      const page = open(docOf([{ type, spdxId: 'urn:x', name: 'both' }]));
+      const tab = Object.entries(page.counts()).find(([, count]) => count === '1')?.[0] ?? '';
+      page.tab(tab);
+      return [tab, ...(tab === 'other' ? page.table('type')[0] ?? [] : [])];
+    };
+    for (const [types, shown] of [
+      [['security_Vulnerability', 'expandedlicensing_CustomLicense'], ['vulnerabilities']],
+      [['Person', 'Organization'], ['other', 'Organization']],
+      [['aaa', 'extension_Unknown'], ['other', 'extension_Unknown']],
+    ] as const) {
+      assert.deepEqual(shownAs(...types), shown);
+      assert.deepEqual(shownAs(...[...types].reverse()), shown);
+    }
+  });
+
   it('shows only the profiles and the roots on the Document tab of a file without an SpdxDocument', () => {
     const { tab, find } = open(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }] }));
     tab('document');
