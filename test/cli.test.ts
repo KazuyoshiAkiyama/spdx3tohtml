@@ -618,6 +618,28 @@ describe('built cli', () => {
     assert.deepEqual(await readdir(cwd), []);
   });
 
+  it('stops rehash at SIGTERM while it writes the temporary file for standard output, and reports nothing', { skip: process.platform === 'win32' && 'POSIX signals only' }, async () => {
+    const { spawn, spawnSync } = await import('node:child_process');
+    const input = join(tempDir('spdx3-signal-in-'), 'large.json');
+    const made = spawnSync(process.execPath, [repoPath('scripts', 'gen-large-fixture.mjs'), input, '100000'], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    const temporary = tempDir('spdx3-signal-tmp-');
+    const child = spawn(process.execPath, [repoPath('dist', 'cli.js'), 'rehash', input], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TMPDIR: temporary } });
+    let stderr = '';
+    let stdout = 0;
+    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString(); });
+    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.length; });
+    const closed = new Promise<number | null>((resolve) => child.on('close', (status) => resolve(status)));
+    const deadline = Date.now() + 10_000;
+    while ((await readdir(temporary)).length === 0) {
+      assert.ok(Date.now() < deadline, 'no temporary file within 10 s');
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    child.kill('SIGTERM');
+    assert.deepEqual([await closed, stderr, stdout], [143, '', 0]);
+    assert.deepEqual(await readdir(temporary), []);
+  });
+
   it('embeds the AGL fixture without external references', async () => {
     const { spawnSync } = await import('node:child_process');
     const cwd = tempDir('spdx3-bin-');
