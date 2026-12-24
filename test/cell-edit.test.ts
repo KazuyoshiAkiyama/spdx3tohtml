@@ -17,7 +17,7 @@ const DOC = parseDocument(JSON.stringify({
 
 describe('cell source', () => {
   const sourceOf = (tab: Parameters<typeof tabRows>[1], row: number, column: string) => {
-    const cells: Record<string, Parameters<typeof cellSource>[0]> = tabRows(DOC, tab, null)[row]?.cells ?? {};
+    const cells: Record<string, Parameters<typeof cellSource>[0]> = tabRows(DOC, tab, null)[row]?.cells() ?? {};
     return cellSource(cells[column]);
   };
 
@@ -26,7 +26,7 @@ describe('cell source', () => {
     assert.deepEqual(sourceOf('relationships', 1, 'to'), { index: 3, key: 'to' });
     const other = tabRows(DOC, 'other', null);
     const custom = other.find((row) => row.index === 4);
-    assert.deepEqual(cellSource(custom?.cells.id), { index: 4, key: '@id' });
+    assert.deepEqual(cellSource(custom?.cells().id), { index: 4, key: '@id' });
   });
 });
 

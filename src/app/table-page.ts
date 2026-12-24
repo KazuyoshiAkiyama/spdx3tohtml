@@ -384,14 +384,14 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const cell = column !== undefined && model.tab !== 'document' && isColumn(model.tab, column) ? column : undefined;
     if (cell !== undefined) {
       const lines = grid?.grid.rangeLinesAround(row.key, cell);
-      const copied = wholeText(row.cells[cell]);
+      const copied = wholeText(row.cells()[cell]);
       if (lines) {
         item('menu-copy-cells', 'menuCopyBlock', () => {
           const clip = clipOf(lines);
           void handlers.copyClip(clip, text(lang, 'blockCopied', { count: clip.count }));
         });
       } else if (copied !== '') item('menu-copy-cell', 'menuCopyCell', () => void handlers.copy(copied, text(lang, 'cellCopied')));
-      const source = cellSource(row.cells[cell]);
+      const source = cellSource(row.cells()[cell]);
       if (source && handlers.editing() && model.editor(source).kind !== 'inspector') item('menu-paste-cell', 'menuPasteCell', () => void pasteCell(source));
     }
     const { showInGraph } = handlers;
@@ -421,7 +421,8 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
     const popup = el(owner, 'div', { className: 'cell-popup', dataRole: 'cell-popup' });
     popup.setAttribute('role', 'dialog');
     const title = el(owner, 'h3', { text: columnTitle(lang, column) });
-    const name = el(owner, 'p', { className: 'cell-popup-row', text: cellText(row.cells.name ?? row.cells.vulnerability ?? row.cells.id) });
+    const cells = row.cells();
+    const name = el(owner, 'p', { className: 'cell-popup-row', text: cellText(cells.name ?? cells.vulnerability ?? cells.id) });
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
     const list = el(owner, 'ul');
     if (cell.kind === 'change') for (const line of cell.details.flat()) list.append(patchLine(owner, line, 'li'));
@@ -681,7 +682,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   function editCell(row: Row, column: ColumnId, holder: HTMLElement): void {
     if (!model || holder.classList.contains('cell-editing')) return;
     const label = text(model.lang, 'editCell', { column: columnTitle(model.lang, column) });
-    const source = cellSource(row.cells[column]);
+    const source = cellSource(row.cells()[column]);
     if (!source) return;
     const editor = model.editor(source);
     dismiss();
@@ -713,7 +714,7 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
   }
 
   function openStatus(row: Row, status: VexStatus): void {
-    const cell = row.cells.vulnerabilities;
+    const cell = row.cells().vulnerabilities;
     const first = cell?.kind === 'findings' ? cell.findings.find((finding) => finding.status === status)?.key : undefined;
     if (first) handlers.finding(first, row.index);
   }
@@ -763,11 +764,11 @@ export function createTablePage(host: HTMLElement, live: boolean, layout: TableL
         if (isColumn(tab, column)) editCell(row, column, holder);
       },
       text(row, column) {
-        return isColumn(tab, column) ? wholeText(row.cells[column]) : '';
+        return isColumn(tab, column) ? wholeText(row.cells()[column]) : '';
       },
       cell(row, column) {
         if (!isColumn(tab, column)) return owner.createTextNode('');
-        const cell = row.cells[column];
+        const cell = row.cells()[column];
         const { packageGraph } = handlers;
         const aimed = cell?.kind === 'jump' ? cell.target : undefined;
         const target = aimed === undefined ? row.index : aimed;

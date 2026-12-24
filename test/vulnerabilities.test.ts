@@ -25,13 +25,13 @@ function indexOf(of: SpdxDocument, name: string): number {
 }
 
 function overflow(row: Row, column: 'conflict' | 'details' | 'assessments'): string[] {
-  const cell = row.cells[column];
+  const cell = row.cells()[column];
   assert.equal(cell?.kind, 'overflow');
   return cell?.kind === 'overflow' ? [...cell.values] : [];
 }
 
 function summary(row: Row): string {
-  const [vulnerability, product, status, conflict, source] = (['vulnerability', 'product', 'status', 'conflict', 'source'] as const).map((column) => cellText(row.cells[column]).replaceAll('\n', ' ; '));
+  const [vulnerability, product, status, conflict, source] = (['vulnerability', 'product', 'status', 'conflict', 'source'] as const).map((column) => cellText(row.cells()[column]).replaceAll('\n', ' ; '));
   return [vulnerability, product, status, conflict, source].join(' | ');
 }
 
@@ -40,9 +40,9 @@ const rows = tabRows(doc, 'vulnerabilities', null, [], vex);
 describe('the Vulnerabilities tab', () => {
   it('stands right after Packages, and holds no Security element in Other', () => {
     assert.deepEqual(TAB_IDS, ['packages', 'vulnerabilities', 'files', 'licenses', 'relationships', 'document', 'other']);
-    const other = tabRows(doc, 'other', null).map((row) => cellText(row.cells.type));
+    const other = tabRows(doc, 'other', null).map((row) => cellText(row.cells().type));
     assert.equal(other.includes('security_Vulnerability'), false);
-    assert.equal(tabRows(doc, 'relationships', null).some((row) => cellText(row.cells.class).startsWith('security_Vex')), true);
+    assert.equal(tabRows(doc, 'relationships', null).some((row) => cellText(row.cells().class).startsWith('security_Vex')), true);
   });
 
   it('is there, and empty, for a document without a vulnerability', () => {
@@ -74,7 +74,7 @@ describe('the Vulnerabilities tab', () => {
     assert.equal(tabCounts(doc, null, BOTH_KEYS).vulnerabilities, 5);
     const alpha = scopeIndex(doc, 'https://example.org/spdx/vex/package/alpha');
     assert.equal(alpha, indexOf(doc, 'alpha'));
-    assert.deepEqual(tabRows(doc, 'vulnerabilities', alpha, [], vex).map((row) => cellText(row.cells.vulnerability)), ['CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-2001']);
+    assert.deepEqual(tabRows(doc, 'vulnerabilities', alpha, [], vex).map((row) => cellText(row.cells().vulnerability)), ['CVE-2026-1001', 'CVE-2026-1002', 'CVE-2026-2001']);
     assert.equal(tabCounts(doc, alpha, BOTH_KEYS, vex).vulnerabilities, 3);
   });
 
@@ -82,36 +82,38 @@ describe('the Vulnerabilities tab', () => {
     const [, fromTwoFiles, , , fromDocument] = rows;
     assert.ok(fromTwoFiles && fromDocument);
     assert.deepEqual(overflow(fromTwoFiles, 'conflict'), ['affected · vendor.openvex.json']);
-    assert.equal(fromTwoFiles.cells.conflict?.kind === 'overflow' ? fromTwoFiles.cells.conflict.first : '', '⚠ affected · vendor.openvex.json');
+    const conflict = fromTwoFiles.cells().conflict;
+    assert.equal(conflict?.kind === 'overflow' ? conflict.first : '', '⚠ affected · vendor.openvex.json');
     assert.deepEqual(overflow(fromDocument, 'conflict'), ['affected · SPDX']);
-    assert.equal(rows[0]?.cells.conflict?.kind === 'overflow' ? rows[0].cells.conflict.first : 'x', '');
+    const none = rows[0]?.cells().conflict;
+    assert.equal(none?.kind === 'overflow' ? none.first : 'x', '');
   });
 
   it('gives the other order of the files the other winner', () => {
     const swapped = tabRows(doc, 'vulnerabilities', null, [], [...vex.filter((statement) => statement.source === 'distributor.openvex.json'), ...vex.filter((statement) => statement.source === 'vendor.openvex.json')]);
-    const alpha = swapped.find((row) => cellText(row.cells.vulnerability) === 'CVE-2026-1001' && cellText(row.cells.product) === 'alpha');
-    assert.equal(cellText(alpha?.cells.status), 'affected');
+    const alpha = swapped.find((row) => cellText(row.cells().vulnerability) === 'CVE-2026-1001' && cellText(row.cells().product) === 'alpha');
+    assert.equal(cellText(alpha?.cells().status), 'affected');
     assert.deepEqual(alpha ? overflow(alpha, 'conflict') : [], ['not_affected · distributor.openvex.json']);
   });
 
   it('shows the justification, the details, and the assessments of the pair', () => {
     const detail = (name: string, product: string): Row => {
-      const found = rows.find((row) => cellText(row.cells.vulnerability) === name && cellText(row.cells.product) === product);
+      const found = rows.find((row) => cellText(row.cells().vulnerability) === name && cellText(row.cells().product) === product);
       assert.ok(found, `${name} ${product}`);
       return found;
     };
-    assert.equal(cellText(detail('CVE-2026-1001', 'beta').cells.justification), 'vulnerableCodeNotPresent');
+    assert.equal(cellText(detail('CVE-2026-1001', 'beta').cells().justification), 'vulnerableCodeNotPresent');
     assert.deepEqual(overflow(detail('CVE-2026-1001', 'beta'), 'details'), ['The parser is not linked.']);
-    assert.equal(cellText(detail('VULN-1003', 'gamma').cells.justification), 'component_not_present');
+    assert.equal(cellText(detail('VULN-1003', 'gamma').cells().justification), 'component_not_present');
     assert.deepEqual(overflow(detail('VULN-1003', 'delta'), 'details'), ['Apply the distributor patch 4.0.0-1.']);
     assert.deepEqual(overflow(detail('CVE-2026-1005', 'epsilon'), 'assessments'), ['CVSS v3 7.5 high', 'EPSS 0.04 percentile 0.87', 'SSVC attend', 'Exploit catalog kev exploited']);
   });
 
   it('points a jump at the package, and marks a product that matches no package', () => {
-    const jump = (product: string): Cell | undefined => rows.find((row) => cellText(row.cells.product) === product)?.cells.product;
+    const jump = (product: string): Cell | undefined => rows.find((row) => cellText(row.cells().product) === product)?.cells().product;
     assert.deepEqual(jump('alpha'), { kind: 'jump', text: 'alpha', target: indexOf(doc, 'alpha') });
     assert.deepEqual(jump('pkg:npm/zeta'), { kind: 'jump', text: 'pkg:npm/zeta', target: null });
-    assert.deepEqual(rows.find((row) => cellText(row.cells.vulnerability) === 'CVE-2026-1004')?.cells.product, { kind: 'text', text: '' });
+    assert.deepEqual(rows.find((row) => cellText(row.cells().vulnerability) === 'CVE-2026-1004')?.cells().product, { kind: 'text', text: '' });
   });
 
   it('writes a product that is no package as text, and an element outside the document as an identifier', () => {
@@ -123,7 +125,7 @@ describe('the Vulnerabilities tab', () => {
         { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r1', from: 'urn:v', relationshipType: 'fixedIn', to: ['urn:ann', 'urn:elsewhere'] },
       ],
     }));
-    assert.deepEqual(tabRows(odd, 'vulnerabilities', null).map((row) => row.cells.product), [
+    assert.deepEqual(tabRows(odd, 'vulnerabilities', null).map((row) => row.cells().product), [
       { kind: 'text', text: 'Ann' },
       { kind: 'text', text: 'urn:elsewhere', identifier: true },
     ]);
@@ -134,13 +136,13 @@ describe('the Vulnerabilities tab', () => {
     assert.deepEqual(indexes.slice(0, 4), new Array<number>(4).fill(indexOf(doc, 'CVE-2026-1001')));
     assert.equal(indexes[7], indexOf(doc, 'VULN-1003'));
     assert.equal(indexes[12], null);
-    assert.deepEqual(rows.map((row) => cellText(row.cells.id)).slice(10, 13), ['https://example.org/spdx/vex/vulnerability/CVE-2026-1004', 'https://example.org/spdx/vex/vulnerability/CVE-2026-1005', '']);
+    assert.deepEqual(rows.map((row) => cellText(row.cells().id)).slice(10, 13), ['https://example.org/spdx/vex/vulnerability/CVE-2026-1004', 'https://example.org/spdx/vex/vulnerability/CVE-2026-1005', '']);
   });
 
   it('has no cell with a source, property columns included', () => {
     const withProperties = tabRows(doc, 'vulnerabilities', null, ['summary', 'security_publishedTime', 'externalIdentifier'], vex);
-    assert.ok(withProperties.some((row) => cellText(row.cells[propertyColumnId('summary')]) === 'Heap overflow in the parser'));
-    for (const row of withProperties) for (const cell of Object.values(row.cells)) assert.equal(cellSource(cell), undefined);
+    assert.ok(withProperties.some((row) => cellText(row.cells()[propertyColumnId('summary')]) === 'Heap overflow in the parser'));
+    for (const row of withProperties) for (const cell of Object.values(row.cells())) assert.equal(cellSource(cell), undefined);
   });
 
   it('gives each row a key of its own', () => {
@@ -150,7 +152,7 @@ describe('the Vulnerabilities tab', () => {
 
 describe('the VEX column of the Packages tab', () => {
   const packages = tabRows(doc, 'packages', null, [], vex);
-  const badge = (name: string): string => cellText(packages.find((row) => cellText(row.cells.name) === name)?.cells.vex);
+  const badge = (name: string): string => cellText(packages.find((row) => cellText(row.cells().name) === name)?.cells().vex);
 
   it('counts the pairs of a package by the status of the last claim, the most severe first', () => {
     assert.equal(badge('alpha'), 'under_investigation 1, fixed 1, not_affected 1');
@@ -162,19 +164,19 @@ describe('the VEX column of the Packages tab', () => {
 
   it('is empty for a package that no claim names, and for every package when there is no statement', () => {
     for (const name of ['epsilon', 'zeta', 'theta']) assert.equal(badge(name), '', name);
-    const plain = tabRows(doc, 'packages', null).map((row) => cellText(row.cells.vex));
+    const plain = tabRows(doc, 'packages', null).map((row) => cellText(row.cells().vex));
     assert.deepEqual(plain.filter((text) => text !== ''), ['affected 1', 'not_affected 1']);
   });
 
   it('filters by status', () => {
-    const named = (status: string): string[] => filterRows(packages, { vex: { contains: '', values: [status] } }).map((row) => cellText(row.cells.name));
+    const named = (status: string): string[] => filterRows(packages, { vex: { contains: '', values: [status] } }).map((row) => cellText(row.cells().name));
     assert.deepEqual(named('affected'), ['delta']);
     assert.deepEqual(named('under_investigation'), ['alpha', 'beta']);
     assert.deepEqual(named('not_affected'), ['alpha', 'beta', 'gamma', 'eta']);
   });
 
   it('keeps the whole text of a badge for a copy', () => {
-    assert.equal(wholeText(packages.find((row) => cellText(row.cells.name) === 'delta')?.cells.vex), 'affected 1');
+    assert.equal(wholeText(packages.find((row) => cellText(row.cells().name) === 'delta')?.cells().vex), 'affected 1');
   });
 
   it('reads the package URL and the hashes of a package that writes them as references', () => {
@@ -185,7 +187,7 @@ describe('the VEX column of the Packages tab', () => {
     ] }));
     const statements = parseOpenVex(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-1001' }, products: [{ '@id': 'pkg:npm/lib@2.0' }], status: 'fixed' }] }), 'v.json');
     const [lib] = tabRows(referring, 'packages', null, [], statements);
-    assert.deepEqual([cellText(lib?.cells.purl), cellText(lib?.cells.hashes), cellText(lib?.cells.vex)], ['pkg:npm/lib@2.0', 'sha256: ab', 'fixed 1']);
+    assert.deepEqual([cellText(lib?.cells().purl), cellText(lib?.cells().hashes), cellText(lib?.cells().vex)], ['pkg:npm/lib@2.0', 'sha256: ab', 'fixed 1']);
     assert.deepEqual(popupCard(referring, 0)?.core.filter(({ key }) => key !== 'spdxId').map(({ text }) => text), ['sha256: ab', 'packageUrl: pkg:npm/lib@2.0']);
   });
 
@@ -195,7 +197,7 @@ describe('the VEX column of the Packages tab', () => {
     ] }));
     const statements = parseOpenVex(JSON.stringify({ '@context': 'https://openvex.dev/ns/v0.2.0', '@id': 'https://example.org/vex', author: 'a', timestamp: '2026-01-01T00:00:00Z', version: 1, statements: [{ vulnerability: { name: 'CVE-2026-1001' }, products: [{ '@id': 'pkg:npm/lib@2.0' }], status: 'fixed' }] }), 'v.json');
     const [lib] = tabRows(purlTyped, 'packages', null, [], statements);
-    assert.deepEqual([cellText(lib?.cells.purl), cellText(lib?.cells.vex)], ['pkg:npm/lib@2.0', 'fixed 1']);
+    assert.deepEqual([cellText(lib?.cells().purl), cellText(lib?.cells().vex)], ['pkg:npm/lib@2.0', 'fixed 1']);
   });
 
   it('is no column of the default layout, and a configuration can name it', () => {
@@ -218,14 +220,14 @@ describe('a row with no element of the document', () => {
 
   it('sorts with the others', () => {
     const sorted = shownRows(doc, rows, { query: '', type: '' }, { column: 'status', direction: 'asc' });
-    assert.deepEqual(sorted.slice(0, 2).map((row) => cellText(row.cells.status)), ['affected', 'affected']);
-    assert.deepEqual(sorted.slice(-2).map((row) => cellText(row.cells.status)), ['', '']);
+    assert.deepEqual(sorted.slice(0, 2).map((row) => cellText(row.cells().status)), ['affected', 'affected']);
+    assert.deepEqual(sorted.slice(-2).map((row) => cellText(row.cells().status)), ['', '']);
   });
 });
 
 describe('a document without a statement', () => {
   it('still lists the vulnerabilities, with the claims of the document', () => {
-    assert.deepEqual(tabRows(doc, 'vulnerabilities', null, [], NO_VEX).map((row) => `${cellText(row.cells.vulnerability)} | ${cellText(row.cells.product)} | ${cellText(row.cells.status)}`), [
+    assert.deepEqual(tabRows(doc, 'vulnerabilities', null, [], NO_VEX).map((row) => `${cellText(row.cells().vulnerability)} | ${cellText(row.cells().product)} | ${cellText(row.cells().status)}`), [
       'CVE-2026-1001 | beta | not_affected',
       'CVE-2026-1002 | alpha | affected',
       'VULN-1003 |  | ',

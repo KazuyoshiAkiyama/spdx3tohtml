@@ -91,19 +91,22 @@ export function diffRows(base: DiffBase, doc: SpdxDocument, tab: GridTab, scope:
   const { graph } = documentIndex(base.doc);
   const shown = rows.map((row): Row => {
     const change = changeOf(diff.after, tab, row);
-    return change ? { ...row, change: change.kind, cells: { ...row.cells, change: changeCell(change) } } : row;
+    if (!change) return row;
+    const cell = changeCell(change);
+    return { ...row, change: change.kind, cells: () => ({ ...row.cells(), change: cell }) };
   });
   const oldScope = scope === null || !SCOPED.has(tab) ? null : [...diff.newPositionOf].find(([, at]) => at === scope)?.[0];
   const gone = oldScope === undefined ? [] : tabRows(base.doc, tab, oldScope, keys, vex).filter((row) => changeOf(diff.before, tab, row)?.kind === 'removed');
   const ghosts = gone.map((row): Row => {
     const old = row.index === null ? undefined : graph[row.index];
+    const cells = { ...Object.fromEntries(Object.entries(row.cells()).map(([id, cell]) => [id, cell && cellOfRemovedRow(cell, diff.newPositionOf)])), change: changeCell({ kind: 'removed' }) };
     return {
       key: `old:${row.key}`,
       index: null,
       marked: false,
       change: 'removed',
       ...(old ? { removedElement: old } : {}),
-      cells: { ...Object.fromEntries(Object.entries(row.cells).map(([id, cell]) => [id, cell && cellOfRemovedRow(cell, diff.newPositionOf)])), change: changeCell({ kind: 'removed' }) },
+      cells: () => cells,
     };
   });
   const built = [...shown, ...ghosts];

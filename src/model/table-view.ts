@@ -29,12 +29,15 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
       const obj = row.index === null ? row.removedElement : graph[row.index];
       if (obj ? !objectMatches(obj, typed) : filter.type !== '') return false;
       if (needle === '' || (obj && matches(row, obj))) return true;
-      return Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle));
+      return Object.values(row.cells()).some((cell) => cellText(cell).toLowerCase().includes(needle));
     });
   }
   if (sort === null) return kept;
   const flip = sort.direction === 'asc' ? 1 : -1;
-  const keyed = kept.map((row, at) => ({ row, at, cell: row.cells[sort.column], text: cellText(row.cells[sort.column]) }));
+  const keyed = kept.map((row, at) => {
+    const cell = row.cells()[sort.column];
+    return { row, at, cell, text: cellText(cell) };
+  });
   return keyed.sort((left, right) => {
     const a = left.cell;
     const b = right.cell;
@@ -68,7 +71,7 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
     const needle = filter?.contains.trim().toLowerCase() ?? '';
     const allowed = filter?.values ? new Set(filter.values) : null;
     return (row: Row): boolean => {
-      const cell = row.cells[column];
+      const cell = row.cells()[column];
       if (needle !== '' && !cellText(cell).toLowerCase().includes(needle)) return false;
       return allowed === null || filterValues(cell).some((value) => allowed.has(value));
     };
@@ -80,14 +83,14 @@ export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?
 export function searchRows(rows: readonly Row[], query: string): readonly Row[] {
   const needle = needleOf(query);
   if (needle === '') return rows;
-  return rows.filter((row) => Object.values(row.cells).some((cell) => cellText(cell).toLowerCase().includes(needle)));
+  return rows.filter((row) => Object.values(row.cells()).some((cell) => cellText(cell).toLowerCase().includes(needle)));
 }
 
 export function columnFacets(rows: readonly Row[], column: ColumnId): readonly Facet[] {
   const tally = new Map<string, number>();
   const identifiers = new Set<string>();
   for (const row of rows) {
-    const cell = row.cells[column];
+    const cell = row.cells()[column];
     for (const value of filterValues(cell)) tally.set(value, (tally.get(value) ?? 0) + 1);
     for (const value of identifierValues(cell)) identifiers.add(value);
   }

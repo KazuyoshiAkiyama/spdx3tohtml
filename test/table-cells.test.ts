@@ -11,7 +11,6 @@ setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;
 const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
-// 1,000 relationships of 1,001 targets each: 1,001,000 rows on Relationships.
 const MANY_ROWS = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
   '@graph': [
@@ -26,23 +25,23 @@ describe('the cells of the table rows', () => {
     const doc = parseDocument(MANY_ROWS);
     const [file] = tabRows(doc, 'files', null);
     assert.ok(file);
-    const shown = JSON.stringify(file.cells);
-    const held = new WeakRef(file.cells);
+    const shown = JSON.stringify(file.cells());
+    const held = new WeakRef(file.cells());
     await turn();
     const relationships = tabRows(doc, 'relationships', null);
     assert.equal(relationships.length, 1_001_000);
-    assert.ok(relationships[0]?.cells);
+    assert.ok(relationships[0]?.cells());
     collect();
     assert.equal(held.deref(), undefined);
-    assert.equal(JSON.stringify(file.cells), shown);
+    assert.equal(JSON.stringify(file.cells()), shown);
   });
 
   it('of every tab stay when the document has fewer rows', () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [file] = tabRows(doc, 'files', null);
     assert.ok(file);
-    const cells = file.cells;
-    for (const tab of GRID_TABS) for (const row of tabRows(doc, tab, null)) assert.ok(row.cells);
-    assert.equal(file.cells, cells);
+    const cells = file.cells();
+    for (const tab of GRID_TABS) for (const row of tabRows(doc, tab, null)) assert.ok(row.cells());
+    assert.equal(file.cells(), cells);
   });
 });

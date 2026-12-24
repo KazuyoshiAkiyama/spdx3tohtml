@@ -379,11 +379,11 @@ describe('the rows of a diff', () => {
   const rows = (tab: GridTab, scope: number | null = null) => diffRows(base, after, tab, scope, KEYS[tab], NO_VEX);
 
   it('add the removed elements to the rows of the new document', () => {
-    const names = rows('packages').map((row) => `${cellText(row.cells.name)} ${row.change}`);
+    const names = rows('packages').map((row) => `${cellText(row.cells().name)} ${row.change}`);
     assert.deepEqual(names, ['alpha changed', 'new-lib added', 'beta changed', 'gamma same', 'delta changed', 'zeta changed', 'eta changed', 'old-lib removed']);
     const old = rows('packages').at(-1);
     assert.equal(old?.index, null);
-    assert.equal(cellText(old?.cells.version), '0.9.0');
+    assert.equal(cellText(old?.cells().version), '0.9.0');
   });
 
   it('count the changes of each tab', () => {
@@ -404,6 +404,6 @@ describe('the rows of a diff', () => {
       const counts = diffCounts(base, after, scope, KEYS, NO_VEX);
       for (const tab of GRID_TABS) assert.equal(counts[tab], rows(tab, scope).length, `${tab} in the scope ${String(scope)}`);
     }
-    assert.deepEqual(rows('files', delta).map((row) => `${cellText(row.cells.name)} ${row.change}`), ['new.c added', 'gone.c removed']);
+    assert.deepEqual(rows('files', delta).map((row) => `${cellText(row.cells().name)} ${row.change}`), ['new.c added', 'gone.c removed']);
   });
 });
