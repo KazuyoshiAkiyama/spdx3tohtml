@@ -9,7 +9,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { embeddedJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -63,10 +63,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     return found;
   };
   const dialog = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
-  dialog.showModal = () => dialog.setAttribute('open', '');
-  dialog.close = () => dialog.removeAttribute('open');
-  // The DOM of the tests does not reflect the attribute in the property.
-  Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
+  openableDialogs(root);
   const click = (selector: string): void => {
     find(selector).dispatchEvent(new view.Event('click', { bubbles: true, cancelable: true }));
   };

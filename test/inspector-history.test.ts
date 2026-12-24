@@ -4,7 +4,7 @@ import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { mount } from '../src/app/mount.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -30,10 +30,7 @@ function open() {
     searchDelay: 0,
     attachGraph: () => fakeGraph(),
   });
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => dialog.removeAttribute('open');
-  }
+  openableDialogs(root);
   const find = <T extends Element = HTMLElement>(selector: string): T => {
     const found = root.querySelector<T>(selector);
     assert.ok(found, selector);

@@ -9,7 +9,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture, repoPath } from './fixture.ts';
 import { domEvent, NEUTRAL, page } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 
 describe('mount', () => {
   it('draws a package document without its relationships as nodes, narrows the graph and the rows to a match in any case, and keeps extension keys after a rename', () => {
@@ -239,7 +239,7 @@ describe('mount', () => {
       searchDelay: 0,
       attachGraph: () => fakeGraph(),
     });
-    for (const dialog of root.querySelectorAll('dialog')) dialog.showModal = () => dialog.setAttribute('open', '');
+    openableDialogs(root);
     const before = JSON.stringify(mounted.getDocument());
     const search = root.querySelector('input[data-role="search"]') as HTMLInputElement;
     const hierarchy = root.querySelector('option[data-label="layoutHierarchy"]') as HTMLOptionElement;
@@ -278,7 +278,7 @@ describe('mount', () => {
     editMode(root, document);
     const remove = root.querySelector('button[data-role="delete-object"]') as HTMLButtonElement;
     remove.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent, 'このオブジェクトを削除すると、Relationship 0 件を削除し、1 件を変更します。');
+    assert.equal(question(root), 'このオブジェクトを削除すると、Relationship 0 件を削除し、1 件を変更します。');
     assert.equal(JSON.stringify(mounted.getDocument()), before);
 
     const create = root.querySelector('button[data-role="create-element"]') as HTMLButtonElement;
@@ -565,13 +565,7 @@ describe('graph controls', () => {
     const alpha = [...root.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('alpha'));
     alpha?.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     assert.equal(bulk.disabled, false);
-    const dialog = root.querySelector('dialog[data-role="bulk-dialog"]') as HTMLDialogElement;
-    dialog.showModal = () => {
-      dialog.setAttribute('open', '');
-    };
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-    };
+    openableDialogs(root);
     editMode(root, document);
     bulk.dispatchEvent(domEvent(document, 'click'));
     const target = root.querySelector('select[data-role="bulk-target"]') as HTMLSelectElement;
@@ -729,9 +723,7 @@ describe('navigation', () => {
       ['menu-open-element', 'menu-open-relationship'],
     );
     click('button[data-role="mode-edit"]');
-    for (const dialog of root.querySelectorAll('dialog')) {
-      dialog.showModal = () => dialog.setAttribute('open', '');
-    }
+    openableDialogs(root);
     pick('[data-role="menu-open-element"]');
     assert.ok(root.querySelector('dialog[open]'));
     for (const role of ['menu-search', 'menu-open-relationship', 'menu-export-json', 'menu-export-html']) {

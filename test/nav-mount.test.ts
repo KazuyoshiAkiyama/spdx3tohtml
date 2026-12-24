@@ -9,7 +9,7 @@ import { fixture } from './fixture.ts';
 import { fakeHistory, type FakeHistory } from './support/fake-history.ts';
 import { largeGraph } from './support/large-graph.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -87,15 +87,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     assert.ok(found, name);
     return found;
   };
-  // The DOM of the tests has no modal dialog.
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-      dialog.dispatchEvent(new view.Event('close'));
-    };
-    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
-  }
+  openableDialogs(root);
   return {
     root, mounted, past, find, fire, click, rowWhere,
     row: (name: string): HTMLElement => rowWhere('name', name),

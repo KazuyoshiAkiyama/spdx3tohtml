@@ -7,7 +7,7 @@ import { shortcutsText } from '../src/app/i18n.ts';
 import { compressionsSettled } from './fixture.ts';
 import { fakeHistory } from './support/fake-history.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -116,9 +116,7 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
     return found;
   };
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new view.Event(type, { bubbles: true, cancelable: true }));
-  const exported = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
-  exported.showModal = () => exported.setAttribute('open', '');
-  exported.close = () => exported.removeAttribute('open');
+  openableDialogs(root);
   return {
     root,
     view,

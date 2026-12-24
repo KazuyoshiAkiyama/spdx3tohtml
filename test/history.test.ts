@@ -5,7 +5,7 @@ import { mount } from '../src/app/mount.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 function page() {
   const document = globalThis.document;
@@ -26,10 +26,7 @@ function page() {
       return fakeGraph({ update: (next, nextLayout) => void seen.push({ elements: next, layout: nextLayout }) });
     },
   });
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => dialog.removeAttribute('open');
-  }
+  openableDialogs(root);
   const find = <T extends Element>(selector: string): T => {
     const found = root.querySelector<T>(selector);
     assert.ok(found, selector);

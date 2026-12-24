@@ -11,7 +11,7 @@ import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -46,11 +46,7 @@ function open(layout: TableLayout | undefined, tab: GridTab = 'packages', column
     attachGraph: () => fakeGraph(),
     ...(layout === undefined ? {} : { layout }),
   });
-  const exported = root.querySelector<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
-  if (exported) {
-    exported.showModal = () => exported.setAttribute('open', '');
-    exported.close = () => exported.removeAttribute('open');
-  }
+  openableDialogs(root);
   root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
   return root;
 }

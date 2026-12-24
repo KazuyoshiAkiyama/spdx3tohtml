@@ -18,7 +18,7 @@ import { embeddedJson, fixture, repoPath, indented } from './fixture.ts';
 import { InProcessBlobWorker } from './support/in-process-blob-worker.ts';
 import { tempDir } from './support/temp.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
 const assets = loadAssets(repoPath('dist'));
@@ -281,11 +281,7 @@ describe('Export HTML', () => {
       },
       attachGraph: () => fakeGraph(),
     });
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
-    if (dialog) {
-      dialog.showModal = () => dialog.setAttribute('open', '');
-      dialog.close = () => dialog.removeAttribute('open');
-    }
+    openableDialogs(root);
     const view = document.defaultView as Window & typeof globalThis;
     return { root, picks, click: (role) => void root.querySelector(`header button[data-role="${role}"]`)?.dispatchEvent(new view.Event('click', { bubbles: true, cancelable: true })) };
   }

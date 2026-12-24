@@ -6,7 +6,7 @@ import type { JsonObject } from '../src/model/json.ts';
 import { DATA_CREDITS, LICENSE_LIST } from '../src/notice/declared.ts';
 import { embeddedJson, licenseTexts, noticesJson, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 
 const LIST = licenseTexts();
@@ -98,11 +98,7 @@ describe('the details of a license', () => {
     };
     click(root.querySelector('button[data-role="tab"][data-tab="licenses"]'));
     const choose = (name: string): void => click([...root.querySelectorAll('tbody tr')].find((row) => row.querySelector('td[data-column="name"]')?.textContent === name)?.querySelector('td[data-column="kind"]'));
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
-    if (dialog) {
-      dialog.showModal = () => dialog.setAttribute('open', '');
-      dialog.close = () => dialog.removeAttribute('open');
-    }
+    openableDialogs(root);
     const exportFile = async (button: string): Promise<string> => {
       const blobs: Blob[] = [];
       const create = URL.createObjectURL;

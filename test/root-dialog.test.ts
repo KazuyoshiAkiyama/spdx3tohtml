@@ -7,7 +7,7 @@ import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance } from './support/validation.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -52,15 +52,7 @@ function open(source: SpdxDocument) {
     assert.ok(found, selector);
     return found;
   };
-  // The DOM of the tests has no modal dialog.
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-      dialog.dispatchEvent(new view.Event('close'));
-    };
-    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
-  }
+  openableDialogs(root);
   const fire = (selector: string, type: string): void => {
     find(selector).dispatchEvent(new view.Event(type, { bubbles: true }));
   };

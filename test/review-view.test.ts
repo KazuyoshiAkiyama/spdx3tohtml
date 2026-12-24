@@ -6,7 +6,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import { fixture } from './fixture.ts';
 import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -56,13 +56,7 @@ function open(source: SpdxDocument, extra: Partial<MountOptions> = {}): Page {
     },
     ...extra,
   });
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-      dialog.dispatchEvent(event(document, 'close'));
-    };
-  }
+  openableDialogs(root);
   return {
     document,
     root,
@@ -299,7 +293,7 @@ describe('inspector editing', () => {
     const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
     assert.match(warning, /^Deleting this object removes \d+ relationships and changes \d+\. 2 properties of other objects name it/);
     click(page, 'button[data-role="delete-object"]');
-    assert.equal(page.root.querySelector('dialog[data-role="confirm-dialog"][open]'), null);
+    assert.equal(question(page.root), null);
     assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), true);
     assert.match(find(page.root, '[data-role="cascade-text"]').textContent ?? '', /other objects name it in a property\. A delete of Ann alone/);
     click(page, 'button[data-role="cascade-cancel"]');
@@ -309,7 +303,7 @@ describe('inspector editing', () => {
     rowNamed(page, 'urn:r').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(page.root.querySelector('#inspector [data-role="reference-warning"]') === null, true);
     click(page, 'button[data-role="delete-object"]');
-    assert.equal(page.root.querySelector('dialog[data-role="confirm-dialog"][open]'), null);
+    assert.equal(question(page.root), null);
     assert.match(find(page.root, '[data-role="bulk-status"]').textContent ?? '', /^Deleted /);
   });
 });

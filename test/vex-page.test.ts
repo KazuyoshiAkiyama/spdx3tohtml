@@ -7,7 +7,7 @@ import type { VexStatement } from '../src/model/vex.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -60,9 +60,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
   };
   const tabs = (): string[] => [...root.querySelectorAll('button[data-role="tab"]')].map((button) => button.getAttribute('data-tab') ?? '');
   const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
-  const exported = find<HTMLDialogElement>('dialog[data-role="exported-dialog"]');
-  exported.showModal = () => exported.setAttribute('open', '');
-  exported.close = () => exported.removeAttribute('open');
+  openableDialogs(root);
   const exportFiles = async (...buttons: string[]): Promise<string[]> => {
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;

@@ -7,7 +7,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { removeElementCascade } from '../src/model/edit.ts';
 import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -57,15 +57,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
     assert.ok(found, selector);
     return found;
   };
-  // The DOM of the tests has no modal dialog.
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-      dialog.dispatchEvent(new view.Event('close'));
-    };
-    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
-  }
+  openableDialogs(root);
   const click = (target: string | Element): void => {
     (typeof target === 'string' ? find(target) : target).dispatchEvent(new view.Event('click', { bubbles: true }));
   };
@@ -74,7 +66,7 @@ function open(source: SpdxDocument, clipboard?: ClipboardApi) {
     root,
     find,
     click,
-    asked: (): string | null => root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent ?? null,
+    asked: (): string | null => question(root),
     at,
     written: (): string => indented(mounted.getDocument()),
     remove(id: string): void {

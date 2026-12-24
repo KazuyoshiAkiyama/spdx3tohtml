@@ -11,7 +11,7 @@ import { UUID, fixture, indented } from './fixture.ts';
 import { docOf, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -87,14 +87,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
       return fakeGraph({ update: (next) => void seen.push(next) });
     },
   } satisfies MountOptions);
-  for (const dialog of root.querySelectorAll('dialog')) {
-    dialog.showModal = () => dialog.setAttribute('open', '');
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-      dialog.dispatchEvent(new view.Event('close'));
-    };
-    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
-  }
+  openableDialogs(root);
   const find = <T extends Element = HTMLElement>(selector: string): T => {
     const found = root.querySelector<T>(selector);
     assert.ok(found, selector);

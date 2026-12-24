@@ -11,7 +11,7 @@ import { BUILD_ONLY_LICENSES } from '../src/notice/declared.ts';
 import { THEME_NAMES } from '../src/html/themes.ts';
 import { noticesJson, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
-import { freshRoot, pageParts } from './support/page.ts';
+import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 
 const ROOT = '/repo';
 const MIT = (holder: string): string => `MIT License\n\nCopyright (c) ${holder}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy`;
@@ -186,9 +186,7 @@ function mountPage(parts: Partial<MountOptions['parts']>) {
     return found;
   };
   const dialog = find<HTMLDialogElement>('dialog[data-role="license-dialog"]');
-  dialog.showModal = () => dialog.setAttribute('open', '');
-  dialog.close = () => dialog.removeAttribute('open');
-  Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
+  openableDialogs(root);
   const click = (selector: string): void => void find(selector).dispatchEvent(new view.Event('click', { bubbles: true, cancelable: true }));
   return { find, click, dialog };
 }

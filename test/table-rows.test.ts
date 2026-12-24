@@ -6,6 +6,7 @@ import { shownRows, viewRows } from '../src/model/table-view.ts';
 import { tabRows } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { noticesJson } from './fixture.ts';
+import { openableDialogs, question } from './support/page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 
 const rel = (id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> => ({ type: 'Relationship', spdxId: id, from, relationshipType, to });
@@ -76,20 +77,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }
     searchDelay: 0,
     attachGraph: () => fakeGraph(),
   });
-  // The DOM of the tests has no modal dialog. A browser gives the focus back to the element that had it when the dialog opened, before the close event.
-  for (const dialog of root.querySelectorAll('dialog')) {
-    let before: Element | null = null;
-    dialog.showModal = () => {
-      before = document.activeElement;
-      dialog.setAttribute('open', '');
-    };
-    dialog.close = () => {
-      dialog.removeAttribute('open');
-      if (before?.isConnected) (before as HTMLElement).focus();
-      dialog.dispatchEvent(new view.Event('close'));
-    };
-    Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
-  }
+  openableDialogs(root);
   const find = <T extends Element = HTMLElement>(selector: string): T => {
     const found = root.querySelector<T>(selector);
     assert.ok(found, selector);
@@ -122,7 +110,7 @@ function open({ source = SAMPLE, mode = 'edit', edit = true, lang = 'en', diff }
   const dialog = (role: string): HTMLDialogElement => find<HTMLDialogElement>(`dialog[data-role="${role}"]`);
   const undo = (): void => click('button[data-role="undo"]');
   const active = (): Element | null => document.activeElement;
-  const asked = (): string | null => root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent ?? null;
+  const asked = (): string | null => question(root);
   return { root, mounted, asked, find, fire, click, tab, rows, names, row, items, menu, choose, objects, typed, selected, dialog, undo, active, view };
 }
 

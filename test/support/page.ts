@@ -13,3 +13,25 @@ export function freshRoot(lang: Lang = 'en'): HTMLElement {
   document.body.append(root);
   return root;
 }
+
+// The DOM of the tests has no modal dialog. A browser gives the focus back to the element that had it when the dialog opened, before the close event.
+export function openableDialogs(root: Element): void {
+  const owner = root.ownerDocument;
+  for (const dialog of root.querySelectorAll('dialog')) {
+    let before: Element | null = null;
+    dialog.showModal = () => {
+      before = owner.activeElement;
+      dialog.setAttribute('open', '');
+    };
+    dialog.close = () => {
+      dialog.removeAttribute('open');
+      if (before?.isConnected) (before as HTMLElement).focus();
+      dialog.dispatchEvent(new globalThis.Event('close'));
+    };
+    Object.defineProperty(dialog, 'open', { configurable: true, get: () => dialog.hasAttribute('open') });
+  }
+}
+
+export function question(root: Element): string | null {
+  return root.querySelector('dialog[data-role="confirm-dialog"][open] [data-role="confirm-text"]')?.textContent ?? null;
+}
