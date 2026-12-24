@@ -10,9 +10,9 @@ const root = (count: number) => ({ version: '1', count: String(count), attribute
 const body = async (gaps: unknown, elements: unknown[], count = elements.length): Promise<RawPart> =>
   ({ group: 'g', encoding: 'gzip+base64', count: String(count), data: await gzipBase64PackLevel9(JSON.stringify([gaps, ...elements])) });
 
-async function written(elements: JsonObject[], options: { doc?: string; rootId?: string; groupOf?: (element: JsonObject) => string; pack?: Pack; partCharacters?: number; root?: JsonObject; extra?: Record<string, string> } = {}): Promise<{ html: string; count: number }> {
+async function written(elements: JsonObject[], options: { doc?: string; rootId?: string; groupOf?: (element: JsonObject) => string; pack?: Pack; partCharacters?: number; packsInFlight?: number; root?: JsonObject; extra?: Record<string, string> } = {}): Promise<{ html: string; count: number }> {
   let html = '';
-  const writer = documentWriter({ doc: options.doc ?? 'd', rootId: options.rootId ?? 'r', groupOf: options.groupOf ?? (() => 'g'), pack: options.pack ?? gzipBase64PackLevel9, put: (text) => { html += text; }, partCharacters: options.partCharacters });
+  const writer = documentWriter({ doc: options.doc ?? 'd', rootId: options.rootId ?? 'r', groupOf: options.groupOf ?? (() => 'g'), pack: options.pack ?? gzipBase64PackLevel9, put: (text) => { html += text; }, partCharacters: options.partCharacters, packsInFlight: options.packsInFlight });
   for (const element of elements) await writer.add(element);
   const count = await writer.end(options.root ?? { '@graph': elements }, options.extra);
   return { html, count };
@@ -82,6 +82,60 @@ describe('the parts', () => {
     await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, data: btoa('not gzip') }] }, asObject), invalid);
     await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, encoding: 'br' }] }, asObject), new PartsError('A part has an unknown encoding: br'));
     await assert.rejects(readParts({ root: root(1), parts: [{ ...valid, encoding: undefined }] }, asObject), new PartsError('A part has an unknown encoding: undefined'));
+  });
+
+  it('are written in the order of one pack at a time when four pack at once and later packs finish first', async () => {
+    const elements = Array.from({ length: 40 }, (_, at) => ({ at, group: 'ab'.charAt(at % 2), text: 'x'.repeat(at) }));
+    const options = { groupOf: (element: JsonObject) => String(element['group']), partCharacters: 100 };
+    let started = 0;
+    let running = 0;
+    let most = 0;
+    const finished: number[] = [];
+    const slowFirst: Pack = async (text) => {
+      const call = started++;
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 4 * (4 - (call % 4))));
+      running -= 1;
+      finished.push(call);
+      return gzipBase64PackLevel9(text);
+    };
+    const serial = await written(elements, options);
+    const overlapped = await written(elements, { ...options, pack: slowFirst, packsInFlight: 4 });
+    assert.equal(overlapped.html, serial.html);
+    assert.equal(most, 4);
+    assert.notDeepEqual(finished, [...finished].sort((left, right) => left - right));
+  });
+
+  it('reject with the error of a failed pack or put while other packs run, write nothing after it, and leave no rejection unhandled', async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown): void => void unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      const elements = Array.from({ length: 40 }, (_, at) => ({ at, text: 'x'.repeat(50) }));
+      for (const failing of ['pack', 'put'] as const) {
+        const failure = new Error(failing);
+        let packs = 0;
+        let puts = 0;
+        const pack: Pack = async (text) => {
+          packs += 1;
+          if (packs === 1) await new Promise((resolve) => setTimeout(resolve, 20));
+          else if (failing === 'pack') throw failure;
+          return gzipBase64PackLevel9(text);
+        };
+        const put = (): unknown => (++puts === 2 && failing === 'put' ? Promise.reject(failure) : undefined);
+        const writer = documentWriter({ doc: 'd', rootId: 'r', groupOf: () => 'g', pack, put, partCharacters: 100, packsInFlight: 4 });
+        await assert.rejects((async () => {
+          for (const element of elements) await writer.add(element);
+          await writer.end({});
+        })(), failure, failing);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.equal(puts, failing === 'pack' ? 1 : 2, failing);
+      }
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+    assert.deepEqual(unhandled, []);
   });
 
   it('count the elements that they write, and write none for none', async () => {

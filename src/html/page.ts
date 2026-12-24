@@ -30,8 +30,8 @@ export interface PageInput {
 
 const LOADING: Record<Lang, string> = { en: 'Loading the document…', ja: '文書を読み込んでいます…' };
 
-export const spdxWriter = (role: DocumentRole, pack: Pack, put: (text: string) => unknown, partCharacters?: number): DocumentWriter =>
-  documentWriter({ doc: role, rootId: ROOT_ID[role], groupOf: gridTabFor, pack, put, partCharacters });
+export const spdxWriter = (role: DocumentRole, pack: Pack, put: (text: string) => unknown, partCharacters?: number, packsInFlight?: number): DocumentWriter =>
+  documentWriter({ doc: role, rootId: ROOT_ID[role], groupOf: gridTabFor, pack, put, partCharacters, packsInFlight });
 
 export function pageHead(input: PageInput): string {
   const lang = input.lang ?? 'en';

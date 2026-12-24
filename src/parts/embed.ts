@@ -38,16 +38,21 @@ export interface DocumentWriter {
   end(root: JsonObject, extra?: Readonly<Record<string, string>>): Promise<number>;
 }
 
-export function documentWriter(options: { doc: string; rootId: string; groupOf: (element: JsonObject) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number }): DocumentWriter {
-  const { groupOf, pack, put, partCharacters = PART_CHARACTERS } = options;
+export function documentWriter(options: { doc: string; rootId: string; groupOf: (element: JsonObject) => string; pack: Pack; put: (text: string) => unknown; partCharacters?: number; packsInFlight?: number }): DocumentWriter {
+  const { groupOf, pack, put, partCharacters = PART_CHARACTERS, packsInFlight = 1 } = options;
   const doc = checkedName(options.doc);
   const rootId = checkedName(options.rootId);
   const open = new Map<string, { keys: number[]; texts: string[]; size: number }>();
+  const packing: Promise<string>[] = [];
   let key = 0;
   const flush = async (group: string, batch: { keys: number[]; texts: string[] }): Promise<void> => {
     const gaps = batch.keys.map((at, index) => at - (batch.keys[index - 1] ?? 0));
     const text = `[${JSON.stringify(gaps)},${batch.texts.join(',')}]`;
-    await put(partScript(doc, { group, count: batch.keys.length, json: text.length, data: await pack(text) }));
+    const script = pack(text).then((data) => partScript(doc, { group, count: batch.keys.length, json: text.length, data }));
+    // A failed pack throws when its turn to be written comes; until then nothing awaits it.
+    script.catch(() => {});
+    packing.push(script);
+    if (packing.length >= packsInFlight) await put(await (packing.shift() as Promise<string>));
   };
   return {
     async add(element) {
@@ -66,6 +71,7 @@ export function documentWriter(options: { doc: string; rootId: string; groupOf: 
     async end(root, extra = {}) {
       for (const [group, batch] of open) await flush(group, batch);
       open.clear();
+      for (const script of packing.splice(0)) await put(await script);
       await put(rootScript(rootId, root, key, extra));
       return key;
     },

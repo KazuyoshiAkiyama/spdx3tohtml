@@ -308,13 +308,16 @@ export async function readDocument(source: ChunkSource): Promise<{ document: Spd
   return { document: withGraph({ root }, graph), facts };
 }
 
+// The parts gzip on the libuv thread pool while the input is read; it runs 4 at once by default.
+const PACKS_IN_FLIGHT = 4;
+
 export async function streamPage(input: { source: ChunkSource; page: Omit<PageInput, 'licenseTexts'>; diff?: { name: string; document: SpdxDocument }; list: (() => LicenseTexts) | null; vex: readonly VexStatement[]; sink: NodeJS.WritableStream; partCharacters?: number }): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
   const { page, sink } = input;
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
   const write = (text: string): Promise<void> => put(sink, text);
   await write(pageHead(page));
-  const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
+  const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters, PACKS_IN_FLIGHT);
   const { root, facts, problem } = await readInput(input.source, async (element) => {
     collector?.add(element);
     fromInput(() => unmatched.add(element));
@@ -325,7 +328,7 @@ export async function streamPage(input: { source: ChunkSource; page: Omit<PageIn
   if (input.diff !== undefined) {
     const { name, document } = input.diff;
     const prefix = `${oneLine(name)}: `;
-    const base = spdxWriter('base', gzipBase64PackLevel9, write);
+    const base = spdxWriter('base', gzipBase64PackLevel9, write, undefined, PACKS_IN_FLIGHT);
     for (const element of graphOf(document)) await writing(`${prefix}An element of @graph`, base.add(element));
     await writing(`${prefix}The root without @graph`, base.end(document.root, { 'data-name': name }));
   }
