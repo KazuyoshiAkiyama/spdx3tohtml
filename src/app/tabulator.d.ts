@@ -1,6 +1,5 @@
 declare module 'tabulator-tables' {
   export interface TabulatorCell {
-    getValue(): unknown;
     getField(): string;
     getElement(): HTMLElement;
     getRow(): TabulatorRow;
@@ -49,7 +48,7 @@ declare module 'tabulator-tables' {
     static registerModule(modules: unknown[]): void;
     constructor(host: HTMLElement, options: Record<string, unknown>);
     setData(data: unknown[]): unknown;
-    on(event: string, callback: (event: unknown, row: TabulatorRow) => void): void;
+    on(event: string, callback: () => void): void;
     getRow(id: unknown): TabulatorRow | false;
     getRows(): TabulatorRow[];
     getRanges(): TabulatorRange[];
