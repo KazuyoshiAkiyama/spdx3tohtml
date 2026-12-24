@@ -62,11 +62,13 @@ const DETAIL_PARAMS = ['unevaluatedProperty', 'missingProperty', 'additionalProp
 
 function toIssue(error: ErrorObject, from: number): ValidationIssue {
   const at = IN_GRAPH.exec(error.instancePath);
-  const instancePath = at ? `/@graph/${Number(at[1]) + from}${error.instancePath.slice(at[0].length)}` : error.instancePath;
+  const below = error.instancePath.slice(at?.[0].length ?? 0);
+  const graphIndex = at ? Number(at[1]) + from : null;
   return {
-    instancePath,
+    instancePath: at ? `/@graph/${graphIndex}${below}` : below,
     message: describe(error),
-    ...placeOf(instancePath, error.params),
+    graphIndex,
+    field: below.split('/', 2)[1]?.replaceAll('~1', '/').replaceAll('~0', '~') ?? namedProperty(error.params),
   };
 }
 
@@ -107,15 +109,6 @@ function isUmbrella(issue: ValidationIssue): boolean {
 }
 
 const FIELD_PARAMS = ['missingProperty', 'unevaluatedProperty', 'additionalProperty'] as const;
-
-function placeOf(instancePath: string, params: unknown): Pick<ValidationIssue, 'graphIndex' | 'field'> {
-  const steps = instancePath.split('/').slice(1).map((step) => step.replaceAll('~1', '/').replaceAll('~0', '~'));
-  const inGraph = steps[0] === '@graph' && /^\d+$/.test(steps[1] ?? '');
-  return {
-    graphIndex: inGraph ? Number(steps[1]) : null,
-    field: steps[inGraph ? 2 : 0] ?? namedProperty(params),
-  };
-}
 
 function namedProperty(params: unknown): string | null {
   if (typeof params !== 'object' || params === null) return null;
