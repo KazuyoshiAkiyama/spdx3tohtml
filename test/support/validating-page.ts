@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { mount } from '../../src/app/mount.ts';
 import { parseDocument } from '../../src/model/document.ts';
 import { fakeGraph } from './fake-graph.ts';
-import { freshRoot, pageParts } from './page.ts';
+import { finder, freshRoot, pageParts } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
 
 const INFO = { type: 'CreationInfo', '@id': '_:info', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:ann'] };
@@ -39,11 +38,7 @@ export function openPage(source: string, t: TestContext) {
       return fakeGraph();
     },
   });
-  const find = <E extends HTMLElement = HTMLElement>(selector: string): E => {
-    const found = root.querySelector<E>(selector);
-    assert.ok(found, selector);
-    return found;
-  };
+  const find = finder(root);
   const run = (tasks: (() => void)[]): void => {
     for (let task = tasks.shift(); task; task = tasks.shift()) task();
   };
