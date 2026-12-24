@@ -479,6 +479,21 @@ describe('search', () => {
     assert.equal(field().value, 'bet');
   });
 
+  it('leaves the text of an input method that composes the next word while the search of the last word is applied', async () => {
+    const page = open(documentOf([
+      { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
+      { type: 'software_Package', spdxId: 'urn:c', name: 'gamma' },
+    ]), { searchDelay: 20 });
+    const field = find<HTMLInputElement>(page.root, 'input[data-role="table-search"]');
+    field.value = 'al';
+    field.dispatchEvent(event(page.document, 'compositionend'));
+    field.dispatchEvent(event(page.document, 'compositionstart'));
+    field.value = 'alph';
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(rowCount(page), 1);
+    assert.equal(field.value, 'alph');
+  });
+
   it('does not filter while an input method is composing', () => {
     const page = open(documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
