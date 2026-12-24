@@ -22,18 +22,23 @@ export function* validating(doc: SpdxDocument, chunk: number): Generator<number,
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
   const graph = graphOf(doc);
-  const inGraph: ErrorObject[] = [];
-  const atRoot: ErrorObject[] = [];
+  const inGraph: ValidationIssue[] = [];
+  const atRoot: ValidationIssue[] = [];
   for (let from = 0; from === 0 || from < graph.length; from += chunk) {
     if (from > 0) yield from;
     if (validateSpdx({ ...doc.root, '@graph': graph.slice(from, from + chunk) })) continue;
-    for (const error of validateSpdx.errors ?? []) {
-      const at = IN_GRAPH.exec(error.instancePath);
-      if (at) inGraph.push({ ...error, instancePath: `/@graph/${Number(at[1]) + from}${error.instancePath.slice(at[0].length)}` });
-      else atRoot.push(error);
+    const found = (validateSpdx.errors ?? []).map((error) => toIssue(error, from));
+    const specific = new Set<number>();
+    for (const issue of found) {
+      if (issue.graphIndex !== null && !isUmbrella(issue)) specific.add(issue.graphIndex);
+    }
+    for (const issue of found) {
+      if (issue.graphIndex === null) atRoot.push(issue);
+      else if (!specific.has(issue.graphIndex) || !isUmbrella(issue)) inGraph.push(issue);
     }
   }
-  const issues = focusIssues([...inGraph, ...atRoot].map(toIssue));
+  const root = inGraph.length === 0 ? atRoot : atRoot.filter((issue) => !isUmbrella(issue) && !isGraphEcho(issue));
+  const issues = unique([...inGraph, ...root]);
   issuesByRoot.set(doc.root, issues);
   return issues;
 }
@@ -55,11 +60,13 @@ export function relationshipTypeValues(): string[] {
 
 const DETAIL_PARAMS = ['unevaluatedProperty', 'missingProperty', 'additionalProperty', 'allowedValues', 'allowedValue', 'pattern'] as const;
 
-function toIssue(error: ErrorObject): ValidationIssue {
+function toIssue(error: ErrorObject, from: number): ValidationIssue {
+  const at = IN_GRAPH.exec(error.instancePath);
+  const instancePath = at ? `/@graph/${Number(at[1]) + from}${error.instancePath.slice(at[0].length)}` : error.instancePath;
   return {
-    instancePath: error.instancePath,
+    instancePath,
     message: describe(error),
-    ...placeOf(error),
+    ...placeOf(instancePath, error.params),
   };
 }
 
@@ -77,23 +84,13 @@ function describe(error: ErrorObject): string {
   return message;
 }
 
-function focusIssues(issues: ValidationIssue[]): ValidationIssue[] {
+function unique(issues: ValidationIssue[]): ValidationIssue[] {
   const seen = new Set<string>();
-  const unique = issues.filter((issue) => {
+  return issues.filter((issue) => {
     const mark = `${issue.instancePath}\0${issue.message}`;
     if (seen.has(mark)) return false;
     seen.add(mark);
     return true;
-  });
-  const located = unique.filter((issue) => issue.graphIndex !== null);
-  if (located.length === 0) return unique;
-  const specific = new Set<number>();
-  for (const issue of located) {
-    if (issue.graphIndex !== null && !isUmbrella(issue)) specific.add(issue.graphIndex);
-  }
-  return unique.filter((issue) => {
-    if (issue.graphIndex === null) return !isUmbrella(issue) && !isGraphEcho(issue);
-    return !specific.has(issue.graphIndex) || !isUmbrella(issue);
   });
 }
 
@@ -111,12 +108,12 @@ function isUmbrella(issue: ValidationIssue): boolean {
 
 const FIELD_PARAMS = ['missingProperty', 'unevaluatedProperty', 'additionalProperty'] as const;
 
-function placeOf(error: ErrorObject): Pick<ValidationIssue, 'graphIndex' | 'field'> {
-  const steps = error.instancePath.split('/').slice(1).map((step) => step.replaceAll('~1', '/').replaceAll('~0', '~'));
+function placeOf(instancePath: string, params: unknown): Pick<ValidationIssue, 'graphIndex' | 'field'> {
+  const steps = instancePath.split('/').slice(1).map((step) => step.replaceAll('~1', '/').replaceAll('~0', '~'));
   const inGraph = steps[0] === '@graph' && /^\d+$/.test(steps[1] ?? '');
   return {
     graphIndex: inGraph ? Number(steps[1]) : null,
-    field: steps[inGraph ? 2 : 0] ?? namedProperty(error.params),
+    field: steps[inGraph ? 2 : 0] ?? namedProperty(params),
   };
 }
 
