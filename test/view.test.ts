@@ -200,25 +200,25 @@ describe('mount', () => {
   });
 
   it('shows markup as text in the cells of a table page, in the cell popup and in the document panel', () => {
-    const evil = '<img src="https://evil.example/x">';
+    const markup = '<img src="https://evil.example/x">';
     const root = freshRoot();
     mount({
       root,
       document: parseDocument(JSON.stringify({
         '@context': 'c',
         '@graph': [
-          { type: 'SpdxDocument', spdxId: 'urn:doc', name: evil, rootElement: ['urn:x'], namespaceMap: [{ type: 'NamespaceMap', prefix: evil, namespace: evil }] },
-          { type: 'Person', spdxId: 'urn:p', name: evil },
-          { type: 'security_Vulnerability', spdxId: 'urn:v', name: evil },
+          { type: 'SpdxDocument', spdxId: 'urn:doc', name: markup, rootElement: ['urn:x'], namespaceMap: [{ type: 'NamespaceMap', prefix: markup, namespace: markup }] },
+          { type: 'Person', spdxId: 'urn:p', name: markup },
+          { type: 'security_Vulnerability', spdxId: 'urn:v', name: markup },
           { type: 'Relationship', spdxId: 'urn:rv', from: 'urn:x', relationshipType: 'hasAssociatedVulnerability', to: ['urn:v'] },
           {
             type: 'software_Package',
             spdxId: 'urn:x',
-            name: evil,
+            name: markup,
             suppliedBy: 'urn:p',
-            originatedBy: [evil],
-            software_copyrightText: evil,
-            verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: evil }, { type: 'Hash', algorithm: 'sha512', hashValue: evil }],
+            originatedBy: [markup],
+            software_copyrightText: markup,
+            verifiedUsing: [{ type: 'Hash', algorithm: 'sha256', hashValue: markup }, { type: 'Hash', algorithm: 'sha512', hashValue: markup }],
           },
         ],
       })),

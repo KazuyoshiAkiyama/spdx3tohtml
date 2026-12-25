@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { repoPath } from './fixture.ts';
 import { SAMPLES, SOURCES, isFetched, presentOrSkip, type Sample, type Source } from './corpus.ts';
-import { assertSameMeaning } from './meaning.ts';
+import { assertSameNormalized } from './normalized.ts';
 import { describeDocuments, sha } from './support/corpus-documents.ts';
 
 const COMMITTED_BEFORE_LICENSE_RULE = ['fixtures/agl-base-files.spdx.json'];
@@ -96,12 +96,12 @@ describe('the meaning of a document', () => {
     edit(value['@graph']);
     return JSON.stringify(value);
   };
-  const differs = (other: string): void => assert.throws(() => assertSameMeaning(other, base), /does not mean the same/);
+  const differs = (other: string): void => assert.throws(() => assertSameNormalized(other, base), /does not mean the same/);
 
   it('ignores the order of the keys and of @graph', () => {
     const value = JSON.parse(base) as { '@context': string; '@graph': Record<string, unknown>[] };
     const [relationship, person] = value['@graph'];
-    assertSameMeaning(JSON.stringify({ '@graph': [{ ...person }, Object.fromEntries(Object.entries(relationship ?? {}).reverse())], '@context': 'c' }), base);
+    assertSameNormalized(JSON.stringify({ '@graph': [{ ...person }, Object.fromEntries(Object.entries(relationship ?? {}).reverse())], '@context': 'c' }), base);
   });
 
   it('keeps the order of every other array', () => {
@@ -115,15 +115,15 @@ describe('the meaning of a document', () => {
 
   it('sees a change in one of two elements that share an id, whatever their order', () => {
     const twins = (a: string, b: string): string => JSON.stringify({ '@graph': [{ spdxId: 'urn:x', name: a }, { spdxId: 'urn:x', name: b }] });
-    assertSameMeaning(twins('p', 'q'), twins('q', 'p'));
-    assert.throws(() => assertSameMeaning(twins('p', 'r'), twins('p', 'q')), /does not mean the same/);
+    assertSameNormalized(twins('p', 'q'), twins('q', 'p'));
+    assert.throws(() => assertSameNormalized(twins('p', 'r'), twins('p', 'q')), /does not mean the same/);
   });
 
   it('sees a number too large for JSON that became null', () => {
-    assert.throws(() => assertSameMeaning('{"@graph":[{"a":null}]}', '{"@graph":[{"a":1e400}]}'), /does not mean the same/);
+    assert.throws(() => assertSameNormalized('{"@graph":[{"a":null}]}', '{"@graph":[{"a":1e400}]}'), /does not mean the same/);
   });
 
   it('counts an own __proto__ key', () => {
-    assert.throws(() => assertSameMeaning('{"@graph":[],"__proto__":{"a":1}}', '{"@graph":[]}'), /does not mean the same/);
+    assert.throws(() => assertSameNormalized('{"@graph":[],"__proto__":{"a":1}}', '{"@graph":[]}'), /does not mean the same/);
   });
 });

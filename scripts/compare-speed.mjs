@@ -19,7 +19,7 @@ if (values.base === undefined || !(Number.isInteger(runs) && runs >= 1)) {
 }
 
 const METRICS = ['rows', 'usable', 'validated', 'heap', 'html'];
-const scratch = mkdtempSync(join(tmpdir(), 'spdx3tohtml-gate-'));
+const scratch = mkdtempSync(join(tmpdir(), 'spdx3tohtml-speed-'));
 const external = (path) => join(root, 'fixtures', 'external', path);
 const large = join(scratch, 'large-10000.json');
 const documents = positionals.length > 0 ? positionals.map((path) => resolve(path)) : [

@@ -203,8 +203,8 @@ describe('the step over an entry with the screen that is shown', () => {
     [2, 3, 4, 1, 'Forward goes on forward to the last entry'],
     [3, 4, 4, 0, 'Forward stops on the last entry'],
     [2, 2, 4, 0, 'no move'],
-    [0, 3, 4, 1, 'a jump of several entries forward'],
-    [4, 1, 4, -1, 'a jump of several entries back'],
+    [0, 3, 4, 1, 'a move of several entries forward'],
+    [4, 1, 4, -1, 'a move of several entries back'],
   ];
   for (const [from, to, lastPageIndex, step, why] of cases) {
     it(`is ${step} from ${from} to ${to} with ${lastPageIndex} the last entry: ${why}`, () => {

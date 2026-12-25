@@ -89,7 +89,7 @@ function trackPending() {
 }
 
 // The page takes the save picker when it starts, so the stand-in is there before it. Until a step sets another answer, the picker closes, as headless Chromium closes its own.
-function standInPicker() {
+function fakeSavePicker() {
   // Chromium opens the picker only for 5 s after a key press or a click. navigator.userActivation cannot tell here: each evaluate of this script counts as one too.
   let pressed = -Infinity;
   for (const type of ['keydown', 'mousedown']) {
@@ -115,7 +115,7 @@ async function documentInFile(html = readFileSync(target, 'utf8')) {
   return { ...JSON.parse(read.root), '@graph': read.elements };
 }
 
-async function settle(page) {
+async function waitForRender(page) {
   await page.evaluate((limit) => window.smoke.settled(limit), DEADLINE);
 }
 
@@ -124,20 +124,20 @@ async function answer(page, reply) {
   if ((await asking.count()) === 0) return null;
   const question = await asking.locator('[data-role="confirm-text"]').innerText();
   await asking.locator(`[data-role="confirm-${reply}"]`).press('Enter');
-  await settle(page);
+  await waitForRender(page);
   return question;
 }
 
-async function freshStart(page) {
+async function reloadPage(page) {
   await page.goto(pathToFileURL(target).href);
-  await settle(page);
+  await waitForRender(page);
 }
 
 async function wheel(page, deltaY) {
   const before = await page.evaluate(() => window.smoke.wheels);
   await page.mouse.wheel(0, deltaY);
   await page.waitForFunction((count) => window.smoke.wheels > count, before);
-  await settle(page);
+  await waitForRender(page);
 }
 
 function objectCount(page) {
@@ -151,31 +151,31 @@ async function interactions(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="graph-view"]');
   await page.waitForSelector('canvas');
-  await settle(page);
+  await waitForRender(page);
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const bulkBefore = await page.isDisabled('[data-role="bulk"]');
   if (!bulkBefore) fail('Create relationships is enabled before any selection');
   await page.check('[data-role="box-select"]');
-  await settle(page);
+  await waitForRender(page);
   const box = await page.locator('#graph').boundingBox();
   await page.mouse.move(box.x + 4, box.y + box.height - 4);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 8 });
   await page.mouse.move(box.x + box.width - 4, box.y + 4, { steps: 8 });
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   if (await page.isDisabled('[data-role="bulk"]')) {
     fail('Create relationships stayed disabled after a box select over the whole canvas');
     return;
   }
   await page.click('[data-role="bulk"]');
-  await settle(page);
+  await waitForRender(page);
   const offered = await page.locator('[data-role="bulk-target"] option').count();
   const total = (await documentInFile())['@graph'].length;
   if (offered >= total) fail(`the box selected nothing: ${offered} targets offered for ${total} objects`);
   await page.click('[data-role="bulk-apply"]');
-  await settle(page);
+  await waitForRender(page);
   const status = await page.textContent('[data-role="bulk-status"]');
   const created = Number(/\d+/.exec(status ?? '')?.[0] ?? 0);
   console.log(name, 'box select:', JSON.stringify({ total, offered, status }));
@@ -184,14 +184,14 @@ async function interactions(page, name) {
   await page.mouse.down();
   await page.mouse.move(box.x + 6, box.y + box.height - 6, { steps: 4 });
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   if (!(await page.isDisabled('[data-role="bulk"]'))) fail('an empty box kept the earlier selection for Create relationships');
   await page.uncheck('[data-role="box-select"]');
-  await settle(page);
+  await waitForRender(page);
 
   const beforeCreate = await objectCount(page);
   await page.click('[data-role="palette-type"][data-type="software_File"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await objectCount(page)) !== beforeCreate + 1) fail('a palette click did not create an element');
   const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-key'));
   if (focused !== 'name') fail(`the name field did not take the focus after a palette click: ${focused}`);
@@ -204,7 +204,7 @@ async function interactions(page, name) {
   for (let y = box.y + 20; y < box.y + box.height && !target; y += 16) {
     for (let x = box.x + 50; x < box.x + Math.min(box.width, 520) && !target; x += 16) {
       await page.mouse.move(x, y);
-      await settle(page);
+      await waitForRender(page);
       const state = await page.evaluate(() => {
         const ring = document.querySelector('[data-role="connect-ring"]');
         return ring && !ring.hidden ? ring.dataset.state : null;
@@ -223,7 +223,7 @@ async function interactions(page, name) {
   const drop = async () => {
     await page.mouse.down();
     await page.mouse.up();
-    await settle(page);
+    await waitForRender(page);
   };
   const before = await focusNow();
   await drop();
@@ -231,36 +231,36 @@ async function interactions(page, name) {
   for (const close of ['Escape', 'connect-cancel']) {
     if (close === 'Escape') await page.keyboard.press('Escape');
     else await page.locator('[data-role="connect-cancel"]').press('Enter');
-    await settle(page);
+    await waitForRender(page);
     const after = await focusNow();
     closed.push(after);
     if ((await page.locator('[data-role="connect-chooser"]').count()) !== 0) fail(`${close} leaves the connect chooser open`);
     if (after === null) fail(`the connect chooser closes by ${close} and loses the focus`);
     await page.click('[data-role="connect-handle"]');
     await page.mouse.move(target.x, target.y);
-    await settle(page);
+    await waitForRender(page);
     await drop();
   }
   console.log(name, 'connect chooser focus:', JSON.stringify({ before, closed }));
   const offeredTypes = await page.locator('[data-role="connect-type"]').count();
   if (offeredTypes < 2) fail(`the chooser offered ${offeredTypes} relationship types`);
   await page.locator('[data-role="connect-type"]').first().click();
-  await settle(page);
+  await waitForRender(page);
   const connected = await page.textContent('[data-role="bulk-status"]');
   console.log(name, 'connect:', JSON.stringify({ target, offeredTypes, connected }));
   if ((await objectCount(page)) !== beforeCreate + 2) fail('choosing a type did not add a relationship');
   await page.click('[data-role="undo"]');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await objectCount(page)) !== beforeCreate) fail('two undos did not remove the new element and its relationship');
 
   await page.click('[data-role="table-view"]');
-  await settle(page);
+  await waitForRender(page);
   const field = page.locator('#details-panel textarea[data-key="name"]');
   const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);
   for (let row = 0; row < rowCount && (await field.count()) === 0; row += 1) {
     await page.locator('.tabulator-row').nth(row).locator('.tabulator-cell').nth(2).click();
-    await settle(page);
+    await waitForRender(page);
   }
   if ((await field.count()) === 0) {
     fail('no table row opened an object with a name');
@@ -270,13 +270,13 @@ async function interactions(page, name) {
   const original = await field.inputValue();
   await field.fill(`${original}\nsecond line`);
   await field.blur();
-  await settle(page);
+  await waitForRender(page);
   const stored = await page.locator(`#details-panel textarea[data-key="${key}"]`).inputValue();
   console.log(name, 'multi-line edit:', JSON.stringify({ key, stored }));
   if (stored !== `${original}\nsecond line`) fail(`a line break was lost in ${key}: ${JSON.stringify(stored)}`);
   await page.locator('.tabulator-row').first().focus();
   await page.keyboard.press('Enter');
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('#details-panel textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
@@ -288,14 +288,14 @@ async function phonePaste(page, name) {
   await page.click('[data-role="table-view"]');
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-version"]');
   const before = await cell.innerText();
   const box = await cell.boundingBox();
   await cell.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: box.x + 4, clientY: box.y + 4 }] });
-  await settle(page);
+  await waitForRender(page);
   await cell.dispatchEvent('touchend');
-  await settle(page);
+  await waitForRender(page);
   const paste = page.locator('[data-role="menu-paste-cell"]');
   if ((await paste.count()) !== 1) {
     fail('a long press on a version cell in Edit offers no Paste');
@@ -303,20 +303,20 @@ async function phonePaste(page, name) {
     return;
   }
   await paste.tap();
-  await settle(page);
+  await waitForRender(page);
   const after = await cell.innerText();
   console.log(name, 'long press and paste:', JSON.stringify({ before, after }));
   if (after !== wanted) fail(`a paste from the menu of a long press left the cell at "${after}"`);
   await page.click('[data-role="undo"]');
   await page.click('[data-role="mode-view"]');
-  await settle(page);
+  await waitForRender(page);
 }
 
 async function focusReturn(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const press = async (selector, key) => {
     await page.locator(selector).press(key);
-    await settle(page);
+    await waitForRender(page);
   };
   const what = () => page.evaluate(() => {
     const node = document.activeElement;
@@ -330,19 +330,19 @@ async function focusReturn(page, name) {
 
   await page.click('[data-role="graph-view"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const opener = '[data-role="open-element"]';
   for (const close of ['Escape', 'button']) {
     await press(opener, 'Enter');
     if ((await page.locator('dialog[open] [data-role="create-element"]').count()) !== 1) fail('Enter on Other type opens no element dialog');
     if (close === 'Escape') await page.keyboard.press('Escape');
     else await page.locator('dialog[open] button').first().press('Enter');
-    await settle(page);
+    await waitForRender(page);
     await back(opener, `the element dialog closes by ${close}`);
   }
 
   await page.click('[data-role="table-view"]');
-  await settle(page);
+  await waitForRender(page);
   const grid = '.tabulator-tableholder';
   await page.click('[data-role="mode-view"]');
   await page.focus(grid);
@@ -351,11 +351,11 @@ async function focusReturn(page, name) {
     await press(grid, 'F2');
     if (close === 'Escape') await page.keyboard.press('Escape');
     else await press('[data-role="notice-close"]', 'Enter');
-    await settle(page);
+    await waitForRender(page);
     await back(grid, `the view notice closes by ${close}`);
   }
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
 
   const field = () => page.evaluate(() => document.getElementById(document.querySelector('.tabulator-tableholder').getAttribute('aria-activedescendant'))?.getAttribute('tabulator-field'));
   for (let step = 0; step < 12 && (await field()) !== 'c-version'; step += 1) await press(grid, 'ArrowRight');
@@ -373,7 +373,7 @@ async function focusReturn(page, name) {
     }
     if (close === 'Escape') await page.keyboard.press('Escape');
     else await press('[data-role="paste-cancel"]', 'Enter');
-    await settle(page);
+    await waitForRender(page);
     await back(grid, `the paste dialog closes by ${close}`);
   }
 
@@ -382,10 +382,10 @@ async function focusReturn(page, name) {
   const creatorName = graph.find((obj) => obj.spdxId === creator)?.name;
   const rowNamed = async (wanted) => {
     await page.fill('input[data-role="search"]', wanted);
-    await settle(page);
+    await waitForRender(page);
     for (const tab of await page.locator('[data-role="tab"][data-tab]').evaluateAll((tabs) => tabs.map((tab) => tab.dataset.tab))) {
       await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-      await settle(page);
+      await waitForRender(page);
       const row = page.locator('.tabulator-row').filter({ has: page.locator('[tabulator-field="c-name"]', { hasText: new RegExp(`^${wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) });
       if ((await row.count()) > 0) return row.first();
     }
@@ -397,7 +397,7 @@ async function focusReturn(page, name) {
     const selected = '.tabulator-row[aria-selected="true"]';
     await row.focus();
     await page.keyboard.press('Enter');
-    await settle(page);
+    await waitForRender(page);
     for (const close of ['Escape', 'cascade-cancel']) {
       await press(selected, 'Delete');
       if (!(await open('dialog[data-role="cascade-dialog"]'))) {
@@ -406,7 +406,7 @@ async function focusReturn(page, name) {
       }
       if (close === 'Escape') await page.keyboard.press('Escape');
       else await press('[data-role="cascade-cancel"]', 'Enter');
-      await settle(page);
+      await waitForRender(page);
       await back(selected, `the cascade dialog closes by ${close}`);
     }
     await press(selected, 'Delete');
@@ -415,7 +415,7 @@ async function focusReturn(page, name) {
     if ((await row.count()) !== 0) fail(`Delete, then Delete only this, left ${creatorName} in the table`);
     if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('the delete by keyboard loses the focus');
     await page.keyboard.press('Control+z');
-    await settle(page);
+    await waitForRender(page);
   }
 
   const collection = graph.find((obj) => obj.element?.length > 1 && obj.rootElement?.length === 1);
@@ -424,16 +424,16 @@ async function focusReturn(page, name) {
   if (root) {
     await root.focus();
     await page.keyboard.press('Enter');
-    await settle(page);
+    await waitForRender(page);
     await page.keyboard.press('Delete');
-    await settle(page);
+    await waitForRender(page);
     if (await open('dialog[data-role="cascade-dialog"]')) await press('[data-role="cascade-all"]', 'Enter');
     // Whether the page asks depends on what names the root in this fixture.
     await answer(page, 'yes');
     if (!(await open('dialog[data-role="root-dialog"]'))) fail(`the delete of the root ${rootName} opens no root dialog`);
     else {
       await page.keyboard.press('Escape');
-      await settle(page);
+      await waitForRender(page);
       facts.push(['root dialog closed', await what()]);
       if (await page.evaluate(() => !document.activeElement || document.activeElement === document.body)) fail('the root dialog closes without giving the focus back');
     }
@@ -448,7 +448,7 @@ async function palette(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="graph-view"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const area = await page.evaluate(() => {
     const box = document.querySelector('.graph-area').getBoundingClientRect();
     return { width: Math.round(box.width), height: Math.round(box.height), share: Math.round((box.height / window.innerHeight) * 100) };
@@ -457,7 +457,7 @@ async function palette(page, name) {
   if (area.share < MIN_GRAPH_AREA_SHARE) fail(`the graph stage is ${area.share}% of the height of the window in Edit, under ${MIN_GRAPH_AREA_SHARE}%`);
   const other = page.locator('[data-role="open-element"]');
   await other.scrollIntoViewIfNeeded();
-  await settle(page);
+  await waitForRender(page);
   const reached = await other.evaluate((button) => {
     const box = button.getBoundingClientRect();
     return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === button;
@@ -465,7 +465,7 @@ async function palette(page, name) {
   if (!reached) fail('the Other type control of the palette cannot be reached in Edit');
   else {
     await other.click();
-    await settle(page);
+    await waitForRender(page);
     if ((await page.locator('dialog[open]').count()) !== 1) fail('the Other type control opened no dialog');
     await page.keyboard.press('Escape');
   }
@@ -499,7 +499,7 @@ async function labels(page, name, shotPrefix) {
   for (const graphStyle of ['simplified', 'full']) {
     await page.click(`[data-role="graph-${graphStyle}"]`);
     await page.click('[data-role="zoom-fit"]');
-    await settle(page);
+    await waitForRender(page);
     const fitted = await labelFacts(page);
     if (fitted === null) {
       fail('the graph does not report its label boxes');
@@ -516,7 +516,7 @@ async function labels(page, name, shotPrefix) {
     const seen = [fitted.labels];
     for (const [fx, fy] of [[0.3, 0.3], [0.55, 0.5]]) {
       await page.click('[data-role="zoom-fit"]');
-      await settle(page);
+      await waitForRender(page);
       await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
       for (let step = 1; step <= 6; step += 1) {
         await wheel(page, -240);
@@ -531,7 +531,7 @@ async function labels(page, name, shotPrefix) {
   }
   await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
-  await settle(page);
+  await waitForRender(page);
 }
 
 const LABELS = {
@@ -541,14 +541,14 @@ const LABELS = {
 
 async function language(page, name) {
   const fail = (message) => problems.push(`[${name}] language: ${message}`);
-  await freshStart(page);
+  await reloadPage(page);
   const written = await page.evaluate(() => document.documentElement.lang);
   const other = written === 'en' ? 'ja' : 'en';
   for (const lang of [written, other, written]) {
     await page.click('[data-role="menu"]');
     await page.click(`[data-role="lang"] button[data-lang="${lang}"]`);
     await page.click('[data-role="menu-licenses"]');
-    await settle(page);
+    await waitForRender(page);
     const seen = await page.evaluate(() => ({
       html: document.documentElement.lang,
       pressed: document.querySelector('[data-role="lang"] [aria-pressed="true"]')?.dataset.lang,
@@ -557,7 +557,7 @@ async function language(page, name) {
       dialog: document.querySelector('dialog[open] h2')?.textContent,
     }));
     await page.keyboard.press('Escape');
-    await settle(page);
+    await waitForRender(page);
     const wanted = { html: lang, pressed: lang, ...LABELS[lang] };
     if (JSON.stringify(seen) !== JSON.stringify(wanted)) fail(`after the choice of ${lang} in Menu the page shows ${JSON.stringify(seen)}, not ${JSON.stringify(wanted)}`);
     if (lang !== other) continue;
@@ -583,7 +583,7 @@ async function zoomButtons(page, name, fail) {
   const zoomed = [];
   for (const role of ['zoom-in', 'zoom-out', 'zoom-out']) {
     await page.click(`[data-role="${role}"]`);
-    await settle(page);
+    await waitForRender(page);
     zoomed.push((await nodeSpread(page)) / fitted);
   }
   console.log(name, 'zoom buttons, the distance of two nodes against the fit:', JSON.stringify(zoomed));
@@ -591,7 +591,7 @@ async function zoomButtons(page, name, fail) {
   if (Math.abs(zoomed[1] - 1) > 0.01) fail(`Zoom out after Zoom in left the distance of two nodes at ${zoomed[1]} of the fit`);
   if (!(zoomed[2] < 0.85)) fail(`Zoom out changed the distance of two nodes on the screen by the factor ${zoomed[2]}`);
   await page.click('[data-role="zoom-fit"]');
-  await settle(page);
+  await waitForRender(page);
 }
 
 async function depthByWheel(page, name, fail) {
@@ -639,7 +639,7 @@ async function depthBadges(page, name, fail) {
   const none = await badges();
   if (none.drawn > 0) fail(`at all depths, where no node is hidden, the badge layer has ${none.drawn} pixels`);
   await page.click('[data-role="depth-step"][data-step="1"]');
-  await settle(page);
+  await waitForRender(page);
   const counts = await page.textContent('[data-role="counts"]');
   const nodes = /(\d+)\D+(\d+)\D+1\D*$/.exec(counts);
   const some = await badges();
@@ -648,13 +648,13 @@ async function depthBadges(page, name, fail) {
   else if (some.pill === 0) fail(`at depth 1, which shows ${nodes[1]} of ${nodes[2]} nodes, no node has a badge in the badge colour`);
   else if (some.text === 0) fail('the badges at depth 1 carry no +N text');
   await page.click('[data-role="depth-step"][data-step="all"]');
-  await settle(page);
+  await waitForRender(page);
 }
 
 async function paletteDrag(page, name, fail) {
   const before = await objectCount(page);
   await page.locator('[data-role="palette-type"][data-type="software_File"]').dragTo(page.locator('#graph'));
-  await settle(page);
+  await waitForRender(page);
   const made = await page.evaluate(() => ({ type: document.querySelector('[data-role="details-type"]')?.textContent, focus: document.activeElement?.getAttribute('data-key') }));
   console.log(name, 'palette drag:', JSON.stringify(made));
   if ((await objectCount(page)) !== before + 1) return fail('a drag from the palette onto the stage created no element');
@@ -690,7 +690,7 @@ async function refusedConnection(page, name, fail) {
   await ringAt(targets.illegal);
   await page.mouse.down();
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('[data-role="connect-chooser"]').count()) !== 0) fail('a drop on a target that cannot be connected opens the chooser of relationship types');
   if ((await objectCount(page)) !== before) fail('a drop on a target that cannot be connected created a relationship');
   if (await page.locator('.connect-note').isVisible()) fail('the note stays after the drop on a target that cannot be connected');
@@ -699,17 +699,17 @@ async function refusedConnection(page, name, fail) {
 // The gestures of the graph that no other check makes.
 async function graphGestures(page, name) {
   const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="graph-view"]');
   await page.waitForSelector('canvas');
   await page.click('[data-role="zoom-fit"]');
-  await settle(page);
+  await waitForRender(page);
   await zoomButtons(page, name, fail);
   await depthByWheel(page, name, fail);
   await depthBadges(page, name, fail);
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   await paletteDrag(page, name, fail);
   await refusedConnection(page, name, fail);
 }
@@ -731,20 +731,20 @@ function nodesByRoom(page) {
 
 async function labelPriority(page, name) {
   const fail = (message) => problems.push(`[${name}] labelPriority: ${message}`);
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="graph-view"]');
   await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
-  await settle(page);
+  await waitForRender(page);
   const [chosen] = await nodesByRoom(page);
   if (!chosen) return fail('the graph has no node to click');
   await page.mouse.click(chosen.x, chosen.y);
-  await settle(page);
+  await waitForRender(page);
   // Picked after the click, whose inspector can cover a node. A label on another line cannot collide with the label of the selected node, which would drop it.
   const pointed = (await nodesByRoom(page)).find((node) => node.index !== chosen.index && Math.abs(node.y - chosen.y) > 120);
   if (!pointed) return fail('the graph has no second node far from the selected one');
   await page.mouse.move(pointed.x, pointed.y);
-  await settle(page);
+  await waitForRender(page);
   const order = await page.evaluate(() => document.querySelector('#graph').labelBoxes().map((box) => box.id));
   console.log(name, 'labelPriority:', JSON.stringify({ chosen: chosen.index, pointed: pointed.index, order }));
   if (order[0] !== `n${chosen.index}` || order[1] !== `n${pointed.index}`) fail(`the labels are placed in the order ${order.join(' ')}, not the selected node n${chosen.index}, then the node under the pointer n${pointed.index}, then the neighbours`);
@@ -789,7 +789,7 @@ async function detailsLayout(page, name, shotPrefix, where) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   for (const mode of ['edit', 'view']) {
     await page.click(`[data-role="mode-${mode}"]`);
-    await settle(page);
+    await waitForRender(page);
     const facts = await page.evaluate(() => {
       const side = document.querySelector('#side');
       const label = (el) => `${el.tagName.toLowerCase()}[${(el.dataset.key ?? el.dataset.role ?? el.textContent ?? '').trim().slice(0, 24)}]`;
@@ -829,9 +829,9 @@ async function detailsLayout(page, name, shotPrefix, where) {
       side.scrollTop = to === 'end' ? side.scrollHeight : to === 'properties' ? Math.max(0, (side.querySelector('.property')?.offsetTop ?? 0) - side.offsetTop - 8) : 0;
     }, top);
     await scroll('properties');
-    await page.screenshot({ path: `${shotPrefix}-${name}-inspector-${where}.png` });
+    await page.screenshot({ path: `${shotPrefix}-${name}-details-${where}.png` });
     await scroll('end');
-    await page.screenshot({ path: `${shotPrefix}-${name}-inspector-${where}-end.png` });
+    await page.screenshot({ path: `${shotPrefix}-${name}-details-${where}-end.png` });
     await scroll('start');
   }
 }
@@ -844,13 +844,13 @@ async function menuAfterScroll(page, name) {
     return;
   }
   await page.locator('[data-role="row-menu-open"]').first().click();
-  await settle(page);
+  await waitForRender(page);
   const box = await page.locator('.tabulator-tableholder').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await wheel(page, 250);
   const before = await top();
   await page.locator('[data-role="table-shown"]').click();
-  await settle(page);
+  await waitForRender(page);
   const after = await top();
   console.log(name, 'table scroll around a closed row menu:', JSON.stringify({ before, after }));
   if (before === 0 || after !== before) problems.push(`[${name}] closing the row menu moved the table from ${before} to ${after}`);
@@ -867,7 +867,7 @@ async function columnFilter(page, name, shotPrefix) {
   }
   const before = await shownCount();
   await funnel.click();
-  await settle(page);
+  await waitForRender(page);
   if ((await popups()) !== 1) {
     fail('the funnel button opened no filter');
     return;
@@ -883,7 +883,7 @@ async function columnFilter(page, name, shotPrefix) {
   await page.locator('[data-role="filter-value"]').first().check();
   await page.screenshot({ path: `${shotPrefix}-${name}-filter.png` });
   await page.click('[data-role="filter-apply"]');
-  await settle(page);
+  await waitForRender(page);
   const after = await shownCount();
   const state = await page.evaluate(() => {
     const button = document.querySelector('[data-role="column-filter"][data-filter-column="purpose"]');
@@ -895,22 +895,22 @@ async function columnFilter(page, name, shotPrefix) {
   if (narrows && state.pressed !== 'true') fail('the heading does not show its filter as active');
   if (!state.focused) fail('the focus did not return to the funnel button');
   await funnel.click();
-  await settle(page);
+  await waitForRender(page);
   await page.locator('[data-role="table-shown"]').click();
-  await settle(page);
+  await waitForRender(page);
   if ((await popups()) !== 0) fail('a press outside the filter left it open');
   if (!(await funnel.evaluate((button) => button === document.activeElement))) fail('a press outside the filter did not give the focus back to the funnel button');
   await page.locator('.tabulator-col [data-column="name"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-filter"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await popups()) !== 1) fail('the filter item of the heading menu opened no filter');
   await page.keyboard.press('Escape');
-  await settle(page);
+  await waitForRender(page);
   if ((await popups()) !== 0) fail('Escape did not close the filter');
   await page.screenshot({ path: `${shotPrefix}-${name}-filtered.png` });
   if (!narrows) return;
   await page.click('[data-role="filters-clear"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await shownCount()) !== before) fail('clearing the filters did not bring every row back');
   if ((await page.locator('[data-role="filters-clear"]').count()) !== 0) fail('the clear control stayed after the filters were cleared');
 }
@@ -923,7 +923,7 @@ async function dragOverLinks(page, name) {
     return;
   }
   await cells.first().scrollIntoViewIfNeeded();
-  await settle(page);
+  await waitForRender(page);
   const from = await cells.first().locator('a').boundingBox();
   const to = await cells.nth(2).boundingBox();
   if (!from || !to) {
@@ -934,7 +934,7 @@ async function dragOverLinks(page, name) {
   await page.mouse.down();
   await page.mouse.move(to.x + 30, to.y + to.height / 2, { steps: 6 });
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   const selected = await page.locator('.tabulator-cell.tabulator-range-selected[tabulator-field="c-download"]').count();
   console.log(name, 'cells selected by a drag over links:', selected);
   if (selected !== 3) problems.push(`[${name}] a drag over three links selected ${selected} cells`);
@@ -964,13 +964,13 @@ async function packageFindings(page, name, shotPrefix) {
     const clear = page.locator('#table-view [data-role="scope-clear"]');
     if ((await clear.count()) > 0) await clear.click();
     await page.click('[data-role="tab"][data-tab="packages"]');
-    await settle(page);
+    await waitForRender(page);
     await page.waitForSelector('.tabulator-row');
   };
   await back();
   const heading = page.locator('.tabulator-col[tabulator-field="c-vulnerabilities"] .column-title');
   await heading.click();
-  await settle(page);
+  await waitForRender(page);
   const badges = (await page.locator('.tabulator-col[tabulator-field="c-vex"]').count()) > 0;
   for (const role of badges ? ['package-finding', 'package-findings'] : ['package-finding']) {
     const entry = page.locator(`[data-role="${role}"]`).first();
@@ -979,7 +979,7 @@ async function packageFindings(page, name, shotPrefix) {
       continue;
     }
     await entry.scrollIntoViewIfNeeded();
-    await settle(page);
+    await waitForRender(page);
     if (role === 'package-finding') await page.screenshot({ path: `${shotPrefix}-${name}-package-findings.png` });
     if (role === 'package-finding') {
       const hidden = await page.evaluate(() => [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-vulnerabilities"]')].flatMap((cell) => {
@@ -1000,7 +1000,7 @@ async function packageFindings(page, name, shotPrefix) {
     }
     const from = await entry.evaluate((button) => ({ label: button.firstChild.textContent, product: button.closest('.tabulator-row').querySelector('[tabulator-field="c-name"]').textContent }));
     await entry.click();
-    await settle(page);
+    await waitForRender(page);
     const facts = await landed(from);
     console.log(name, `${role}:`, JSON.stringify(facts));
     if (role === 'package-finding') unscoped = facts.count;
@@ -1013,14 +1013,14 @@ async function packageFindings(page, name, shotPrefix) {
   }
   await heading.click();
   await heading.click();
-  await settle(page);
+  await waitForRender(page);
   return badges;
 }
 
 async function vulnerabilityTab(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="vulnerabilities"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-row');
   const statuses = () => page.evaluate(() => [...document.querySelectorAll('.tabulator-cell[tabulator-field="c-status"]')].map((cell) => cell.querySelector('.vex-badge')?.dataset.status ?? ''));
   const all = await statuses();
@@ -1034,31 +1034,31 @@ async function vulnerabilityTab(page, name, shotPrefix) {
   await page.locator('[data-role="filter-all"]').uncheck();
   await page.locator(`[data-role="filter-value"][data-value="${offered[0]}"]`).check();
   await page.click('[data-role="filter-apply"]');
-  await settle(page);
+  await waitForRender(page);
   const kept = await statuses();
   console.log(name, 'vulnerabilities:', JSON.stringify({ before: all.length, after: kept.length, status: offered[0] }));
   if (kept.length < 1 || kept.some((status) => status !== offered[0])) fail(`filtering the status column by ${offered[0]} left the statuses ${[...new Set(kept)].join(', ')}`);
   await page.screenshot({ path: `${shotPrefix}-${name}-vulnerabilities.png` });
 
   await page.click('[data-role="filters-clear"]');
-  await settle(page);
+  await waitForRender(page);
   const link = page.locator('.tabulator-cell[tabulator-field="c-product"] [data-role="package-graph"]').first();
   if ((await link.count()) === 0) {
     fail('no product of the vulnerabilities tab is a link to its package');
   } else {
     const label = await link.textContent();
     await link.click();
-    await settle(page);
+    await waitForRender(page);
     await page.waitForSelector('canvas');
     const landed = await page.evaluate(() => ({ page: document.querySelector('.shell')?.getAttribute('data-shown-view'), chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null }));
     if (landed.page !== 'graph' || !landed.chip?.includes(label ?? '\u0000')) fail(`following ${label} did not open its graph: ${JSON.stringify(landed)}`);
     await page.click('#graph-view [data-role="scope-clear"]');
     await page.click('[data-role="table-view"]');
     await page.waitForSelector('.tabulator-row');
-    await settle(page);
+    await waitForRender(page);
   }
   await page.click('[data-role="tab"][data-tab="packages"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-row');
 }
 
@@ -1066,11 +1066,11 @@ async function cellEdit(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const cell = page.locator('.tabulator-row').first().locator('.tabulator-cell[tabulator-field="c-purpose"]');
   const before = await cell.innerText();
   await cell.dblclick();
-  await settle(page);
+  await waitForRender(page);
   const editor = page.locator('input[data-role="cell-editor"]');
   if ((await editor.count()) !== 1) {
     fail('a double click on a purpose cell opened no editor');
@@ -1093,18 +1093,18 @@ async function cellEdit(page, name, shotPrefix) {
   await page.screenshot({ path: `${shotPrefix}-${name}-cell-edit.png` });
   const [typed, wanted] = before === 'install' ? ['arc', 'archive'] : ['ins', 'install'];
   await page.keyboard.type(typed);
-  await settle(page);
+  await waitForRender(page);
   const narrowed = await options.allInnerTexts();
   if (narrowed[0] !== wanted) fail(`typing "${typed}" lists ${JSON.stringify(narrowed)}`);
   await options.first().click();
-  await settle(page);
+  await waitForRender(page);
   const after = await cell.innerText();
   const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_primaryPurpose"]')?.value);
   console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
   if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the inspector`);
   if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await cell.innerText()) !== before) fail('Undo did not restore the purpose');
   await page.click('[data-role="mode-view"]');
 }
@@ -1113,7 +1113,7 @@ async function cellCommitKeepsScroll(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const scroll = () => page.evaluate(() => { const holder = document.querySelector('.tabulator-tableholder'); return [holder.scrollLeft, holder.scrollTop]; });
   for (const way of name === 'desktop' ? ['editor', 'menu'] : ['touch']) {
     const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
@@ -1123,7 +1123,7 @@ async function cellCommitKeepsScroll(page, name) {
       continue;
     }
     await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
-    await settle(page);
+    await waitForRender(page);
     const before = await scroll();
     if (way === 'editor') {
       await cell.dblclick();
@@ -1147,7 +1147,7 @@ async function cellCommitKeepsScroll(page, name) {
         await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
         await page.waitForSelector('[data-role="row-menu"]');
         await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await settle(page);
+        await waitForRender(page);
       }
       if ((await page.locator('[data-role="menu-paste-cell"]').count()) !== 1) {
         fail(`the ${way} menu of a version cell has no Paste into cell`);
@@ -1157,7 +1157,7 @@ async function cellCommitKeepsScroll(page, name) {
       await page.locator('[data-role="paste-field"]').fill(value);
       await page.click('[data-role="paste-ok"]');
     }
-    await settle(page);
+    await waitForRender(page);
     const after = await scroll();
     const shown = await cell.innerText();
     console.log(name, `${way} commit into a cell at the bottom edge:`, JSON.stringify({ before, after, shown }));
@@ -1165,7 +1165,7 @@ async function cellCommitKeepsScroll(page, name) {
     if (after[0] !== before[0] || after[1] !== before[1]) fail(`the ${way} commit into a cell moved the table from ${before} to ${after}`);
     if (shown !== value) fail(`the ${way} commit left "${shown}" in the cell`);
     await page.click('[data-role="undo"]');
-    await settle(page);
+    await waitForRender(page);
   }
   await page.click('[data-role="mode-view"]');
 }
@@ -1198,7 +1198,7 @@ async function pasted(page) {
     area.focus();
   });
   await page.keyboard.press('Control+V');
-  await settle(page);
+  await waitForRender(page);
   return page.evaluate(() => {
     const area = document.querySelector('textarea[data-smoke="paste"]');
     const value = area.value;
@@ -1216,7 +1216,7 @@ async function pastedTable(page) {
     box.focus();
   });
   await page.keyboard.press('Control+V');
-  await settle(page);
+  await waitForRender(page);
   return page.evaluate(() => {
     const box = document.querySelector('[data-smoke="paste-html"]');
     const lines = box.querySelector('table') ? [...box.querySelectorAll('tr')].map((row) => [...row.cells].map((cell) => cell.innerText)) : null;
@@ -1252,7 +1252,7 @@ async function dragCells(page, from, to) {
   await page.mouse.down();
   await page.mouse.move(end.x + 6, end.y + end.height / 2, { steps: 8 });
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
 }
 
 function shownRange(page) {
@@ -1265,27 +1265,27 @@ async function copyByMenu(page, fail, role, said) {
   await page.evaluate(() => { document.querySelector('[data-role="clip-status"]').textContent = ''; });
   await page.click(`[data-role="row-menu"] [data-role="${role}"]`);
   const done = await page.waitForFunction((wanted) => document.querySelector('[data-role="clip-status"]')?.textContent === wanted, said, { timeout: 5000 }).then(() => true, () => false);
-  await settle(page);
+  await waitForRender(page);
   if (!done) fail(`${role} says "${await page.textContent('[data-role="clip-status"]')}", not "${said}"`);
 }
 
 async function tabToUnrenderedRow(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="files"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]');
   await page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]').first().click();
-  await settle(page);
+  await waitForRender(page);
   const before = await page.inputValue('#details-panel [data-key="name"]');
   await page.evaluate(() => {
     const holder = document.querySelector('.tabulator-tableholder');
     holder.scrollTop = holder.scrollHeight;
   });
-  await settle(page);
+  await waitForRender(page);
   const unrendered = (await page.locator('.tabulator-row[aria-selected="true"]').count()) === 0;
   if (unrendered) {
     await page.keyboard.press('Tab');
-    await settle(page);
+    await waitForRender(page);
     const after = await page.inputValue('#details-panel [data-key="name"]');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab to a row that is scrolled away:', JSON.stringify({ before, after, focused }));
@@ -1293,7 +1293,7 @@ async function tabToUnrenderedRow(page, name) {
     if (focused !== 'true') fail('Tab with the inspector row scrolled away did not focus that row');
   } else console.log(name, 'Tab to a row that is scrolled away: not driven, every row is rendered');
   await page.click('[data-role="tab"][data-tab="packages"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-version"]');
 }
 
@@ -1303,16 +1303,16 @@ async function copyOfCutCopyright(page, name) {
   await page.click('[data-role="mode-edit"]');
   await cell.scrollIntoViewIfNeeded();
   await cell.click();
-  await settle(page);
+  await waitForRender(page);
   const field = page.locator('#details-panel textarea[data-key="software_copyrightText"]');
   if ((await field.count()) === 0) console.log(name, 'copy of a cut copyright: not driven, the first package has none');
   else {
     const wanted = `${await field.inputValue()}\nsecond line`;
     await field.fill(wanted);
     await field.blur();
-    await settle(page);
+    await waitForRender(page);
     await cell.click();
-    await settle(page);
+    await waitForRender(page);
     const shown = await cell.innerText();
     await page.keyboard.press('Control+C');
     const copied = await pasted(page);
@@ -1322,9 +1322,9 @@ async function copyOfCutCopyright(page, name) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     try {
       await cell.click();
-      await settle(page);
+      await waitForRender(page);
       await page.keyboard.press('Shift+ArrowDown');
-      await settle(page);
+      await waitForRender(page);
       await page.keyboard.press('Control+C');
       const parts = await clipboardParts(page);
       const lines = parseTsv(parts['text/plain'] ?? '');
@@ -1336,17 +1336,17 @@ async function copyOfCutCopyright(page, name) {
       await page.context().clearPermissions();
     }
     await page.click('[data-role="undo"]');
-    await settle(page);
+    await waitForRender(page);
     await page.evaluate(() => { document.querySelector('#side').scrollTop = 0; });
   }
   await page.click('[data-role="mode-view"]');
-  await settle(page);
+  await waitForRender(page);
 }
 
 async function rangeCopy(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="tab"][data-tab="packages"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-row');
   const rows = page.locator('.tabulator-row');
   const wanted = Math.min(await rows.count(), 3);
@@ -1363,7 +1363,7 @@ async function rangeCopy(page, name, shotPrefix) {
     await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
     await page.mouse.move(to.x + 6, to.y + to.height / 2, { steps: 5 });
     await page.mouse.up();
-    await settle(page);
+    await waitForRender(page);
     await page.keyboard.press('Control+C');
     return parseTsv(await pasted(page));
   };
@@ -1393,11 +1393,11 @@ async function rangeCopy(page, name, shotPrefix) {
 
   if (wanted > 1) {
     await rows.nth(1).locator('.tabulator-cell[tabulator-field="c-version"]').click();
-    await settle(page);
+    await waitForRender(page);
     const inspected = () => page.evaluate(() => document.querySelector('.tabulator-row[aria-selected="true"] .tabulator-cell[tabulator-field="c-id"] .tail-first')?.title ?? null);
     const before = await inspected();
     await page.keyboard.press('Tab');
-    await settle(page);
+    await waitForRender(page);
     const after = await inspected();
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab from the grid:', JSON.stringify({ before, after, focused }));
@@ -1408,7 +1408,7 @@ async function rangeCopy(page, name, shotPrefix) {
 
   const search = page.locator('input[data-role="table-search"]');
   await search.fill('smoke-no-such-row');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForFunction(() => document.querySelectorAll('.tabulator-row').length === 0);
   await primeClipboard(page, 'smoke-zero-rows');
   await page.focus('.tabulator-tableholder');
@@ -1417,11 +1417,11 @@ async function rangeCopy(page, name, shotPrefix) {
   console.log(name, 'copy from a table with no rows:', JSON.stringify(empty));
   if (empty !== 'smoke-zero-rows') fail(`Ctrl+C on a table with no rows replaced the clipboard with "${empty}"`);
   await search.fill('');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-row');
 
   await page.locator('#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
-  await settle(page);
+  await waitForRender(page);
   if (await page.evaluate(() => getSelection().isCollapsed)) fail('a triple click in the inspector selected no text, so the Select column check proves less');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-select"]');
@@ -1436,7 +1436,7 @@ async function rangeCopy(page, name, shotPrefix) {
   if (width < 2) return;
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-hide"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('[data-role="column-strip"][data-strip="id"]');
   await page.waitForSelector('.tabulator-row');
   const narrowed = await copyBlock();
@@ -1449,7 +1449,7 @@ async function rangeCopy(page, name, shotPrefix) {
   await page.mouse.down();
   await page.mouse.move(bottom.x + bottom.width / 2, bottom.y + bottom.height / 2, { steps: 5 });
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   const picked = await page.evaluate(() => [...new Set([...document.querySelectorAll('.tabulator-range-selected')].map((cell) => cell.getAttribute('tabulator-field')))]);
   await page.keyboard.press('Control+C');
   const hiddenOnly = await pasted(page);
@@ -1457,18 +1457,18 @@ async function rangeCopy(page, name, shotPrefix) {
   if (picked.join() !== 'c-id') fail(`a drag down the hidden spdxId column selected ${picked.join(',')}`);
   else if (hiddenOnly !== 'smoke-hidden-only') fail(`Ctrl+C on a range of a hidden column alone replaced the clipboard with ${JSON.stringify(hiddenOnly)}`);
   await page.click('[data-role="column-strip"][data-strip="id"]');
-  await settle(page);
+  await waitForRender(page);
   await page.waitForSelector('.tabulator-col[tabulator-field="c-id"] .column-title');
 }
 
 async function rangeMenuCopy(page, name) {
-  const probe = await handleProbe(page, name);
+  const probe = await cellHandleReader(page, name);
   if (!probe) return;
   const { fail, cell, state } = probe;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const rightClick = async (target) => {
     await target.click({ button: 'right' });
-    await settle(page);
+    await waitForRender(page);
     const entry = page.locator('[data-role="row-menu"] [data-role^="menu-copy-cell"]');
     return { kept: (await state()).selected, role: await entry.getAttribute('data-role'), label: ((await entry.textContent()) ?? '').trim() };
   };
@@ -1499,7 +1499,7 @@ async function rangeMenuCopy(page, name) {
 
     await primeClipboard(page, 'smoke-menu-one');
     await cell(0, 1).click();
-    await settle(page);
+    await waitForRender(page);
     const wanted = (await shownRange(page))[0]?.[0];
     const one = await rightClick(cell(0, 1));
     await copyByMenu(page, fail, 'menu-copy-cell', 'Cell copied.');
@@ -1514,7 +1514,7 @@ async function rangeMenuCopy(page, name) {
     console.log(name, 'right click outside a block:', JSON.stringify(outside));
     if (outside.kept !== 1 || outside.role !== 'menu-copy-cell') fail(`a right click outside a block left ${outside.kept} cells selected and offers ${outside.role}`);
     await page.keyboard.press('Escape');
-    await settle(page);
+    await waitForRender(page);
   } finally {
     await page.context().clearPermissions();
   }
@@ -1523,12 +1523,12 @@ async function rangeMenuCopy(page, name) {
 const PADDING_CORNER = { position: { x: 4, y: 4 } };
 const atCorner = (s) => s.count === 1 && s.shown && Math.abs(s.dx ?? 99) <= 1 && Math.abs(s.dy ?? 99) <= 1;
 
-async function handleProbe(page, name) {
+async function cellHandleReader(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const rows = page.locator('.tabulator-row');
   for (const tab of ['packages', 'files', 'relationships', 'licenses']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-    await settle(page);
+    await waitForRender(page);
     if ((await rows.count()) >= 3) break;
   }
   if ((await rows.count()) < 3) return void fail('no tab has 3 rows, so the cell handle check proves nothing');
@@ -1559,7 +1559,7 @@ async function handleProbe(page, name) {
 }
 
 async function cellHandleMouse(page, name, shotPrefix) {
-  const probe = await handleProbe(page, name);
+  const probe = await cellHandleReader(page, name);
   if (!probe) return;
   const { fail, rows, state, handle, cell } = probe;
   const copyTsv = async () => {
@@ -1573,7 +1573,7 @@ async function cellHandleMouse(page, name, shotPrefix) {
 
   await primeClipboard(page, 'smoke-handle-drag');
   await cell(0, 1).click(PADDING_CORNER);
-  await settle(page);
+  await waitForRender(page);
   const one = await state();
   console.log(name, 'cell handle after a click:', JSON.stringify(one));
   if (!atCorner(one)) fail(`a click on a cell leaves ${one.count} cell handles, shown: ${one.shown}, ${one.dx}px from the right and ${one.dy}px from the bottom of its cell`);
@@ -1584,7 +1584,7 @@ async function cellHandleMouse(page, name, shotPrefix) {
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   const dragged = await state();
   const table = await copyTsv();
   console.log(name, 'cell handle drag:', JSON.stringify({ dragged, lines: table.length, fields: table.map((line) => line.length) }));
@@ -1601,7 +1601,7 @@ async function cellHandleMouse(page, name, shotPrefix) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   try {
     await cell(1, 1).click({ button: 'right' });
-    await settle(page);
+    await waitForRender(page);
     await copyByMenu(page, fail, 'menu-copy-cells', 'Copied 6 cells.');
     handleMenu = parseTsv(await pasted(page));
     handleMenuTable = await pastedTable(page);
@@ -1622,7 +1622,7 @@ async function cellHandleMouse(page, name, shotPrefix) {
   else {
     const scrollTo = async (end) => {
       const top = await page.evaluate((end) => { const h = document.querySelector('.tabulator-tableholder'); h.scrollTop = end === 'bottom' ? h.scrollHeight : 0; return h.scrollTop; }, end);
-      await settle(page);
+      await waitForRender(page);
       return { top, scrolled: await state() };
     };
     const bottom = await scrollTo('bottom');
@@ -1644,15 +1644,15 @@ async function cellHandleMouse(page, name, shotPrefix) {
 
   // A press on the handle is a click on its cell until the pointer leaves that cell.
   await cell(0, 2).click(PADDING_CORNER);
-  await settle(page);
+  await waitForRender(page);
   const first = await state();
   await page.keyboard.press('ArrowDown');
-  await settle(page);
+  await waitForRender(page);
   const moved = await state();
   const pressed = await rows.nth(1).evaluate((row) => row.dataset.key);
   if (moved.key !== pressed || moved.inspected !== first.inspected || moved.inspected === pressed) fail(`the keyboard did not move the range off the inspector row: ${JSON.stringify({ first, moved, pressed })}`);
   await handle.click();
-  await settle(page);
+  await waitForRender(page);
   const reselected = await state();
   console.log(name, 'cell handle click:', JSON.stringify({ pressed, before: moved.inspected, inspected: reselected.inspected }));
   if (reselected.inspected !== pressed) fail(`a click on the handle selected the inspector row ${reselected.inspected}, not ${pressed}`);
@@ -1664,11 +1664,11 @@ async function cellHandleMouse(page, name, shotPrefix) {
 
   // A release outside the host ends the drag even when the pointer left the grid straight from the corner cell.
   await page.evaluate(() => { const h = document.querySelector('.tabulator-tableholder'); h.scrollTop = h.scrollHeight; });
-  await settle(page);
+  await waitForRender(page);
   const holderBox = await page.locator('.tabulator-tableholder').boundingBox();
   const bottomRow = (await rows.count()) - 1;
   await cell(bottomRow, 1).click(PADDING_CORNER);
-  await settle(page);
+  await waitForRender(page);
   const before = await state();
   const corner = await handle.boundingBox();
   await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
@@ -1685,24 +1685,24 @@ async function cellHandleMouse(page, name, shotPrefix) {
 
   await page.click('[data-role="tab"][data-tab="packages"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const editor = page.locator('input[data-role="cell-editor"]');
   await rows.first().locator('.tabulator-cell[tabulator-field="c-version"]').click(PADDING_CORNER);
-  await settle(page);
+  await waitForRender(page);
   await handle.dblclick();
-  await settle(page);
+  await waitForRender(page);
   const opened = await editor.count();
   console.log(name, 'cell handle double click:', JSON.stringify({ editors: opened }));
   if (opened !== 1) fail(`a double click on the handle opened ${opened} cell editors, not 1`);
   await page.keyboard.press('Escape');
-  await settle(page);
+  await waitForRender(page);
   await page.click('[data-role="mode-view"]');
-  await settle(page);
+  await waitForRender(page);
 
   const redrawByCollapsingDetails = async () => {
     for (let turn = 0; turn < 2; turn += 1) {
       await page.click('[data-role="details-panel-collapse"]');
-      await settle(page);
+      await waitForRender(page);
     }
   };
   await redrawByCollapsingDetails();
@@ -1718,11 +1718,11 @@ async function cellHandleMouse(page, name, shotPrefix) {
 }
 
 async function cellHandleTouch(page, name, shotPrefix) {
-  const probe = await handleProbe(page, name);
+  const probe = await cellHandleReader(page, name);
   if (!probe) return;
   const { fail, state, handle, cell } = probe;
   await cell(0, 1).click(PADDING_CORNER);
-  await settle(page);
+  await waitForRender(page);
   const start = await state();
   console.log(name, 'cell handle after a tap:', JSON.stringify(start));
   if (!start.shown) return fail(`a tap on a cell shows no cell handle: ${JSON.stringify(start)}`);
@@ -1736,7 +1736,7 @@ async function cellHandleTouch(page, name, shotPrefix) {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(start[0] + ((end[0] - start[0]) * step) / 8, start[1] + ((end[1] - start[1]) * step) / 8)] });
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await settle(page);
+    await waitForRender(page);
   };
   await drag([at.x + at.width / 2, at.y + at.height / 2], [target.x + target.width / 2, target.y + target.height / 2]);
   const extended = await state();
@@ -1776,19 +1776,19 @@ async function tablePage(page, name, shotPrefix) {
     return {
       rows: document.querySelectorAll('.tabulator-row').length,
       images: document.querySelectorAll('img:not(header h1 > img[data-role="app-icon"][src^="data:"])').length,
-      evilInData: payload.includes('evil.example'),
-      evilAsText: text.includes('<img src="https://evil.example/x">'),
+      markupInData: payload.includes('evil.example'),
+      markupAsText: text.includes('<img src="https://evil.example/x">'),
     };
   }, payload);
   console.log(name, 'table:', JSON.stringify(tableIndexOf));
   if (tableIndexOf.rows < 1) fail('the Packages tab has no rows');
   if (tableIndexOf.images !== 0) fail('the page built an img');
-  if (tableIndexOf.evilInData && !tableIndexOf.evilAsText) fail('the evil value was not shown as text');
+  if (tableIndexOf.markupInData && !tableIndexOf.markupAsText) fail('the evil value was not shown as text');
 
   let cutIdentifiers = 0;
   for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'vulnerabilities', 'packages']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-    await settle(page);
+    await waitForRender(page);
     if (tab === 'document') {
       if ((await page.locator('[data-role="document-tab"] dt').count()) < 1) fail('the Document tab shows no panel');
       continue;
@@ -1836,7 +1836,7 @@ async function tablePage(page, name, shotPrefix) {
 
   const first = page.locator('.tabulator-row').first();
   await first.locator('.tabulator-cell').nth(2).click();
-  await settle(page);
+  await waitForRender(page);
   const picked = await first.locator('[data-role="package-graph"]').textContent();
   const detail = await page.evaluate(() => {
     const field = document.querySelector('#details-panel textarea[data-key="name"]');
@@ -1854,7 +1854,7 @@ async function tablePage(page, name, shotPrefix) {
   if (start.counts.packages > 1) {
     await first.focus();
     await page.keyboard.press('ArrowDown');
-    await settle(page);
+    await waitForRender(page);
     const moved = await page.evaluate(() => document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? null);
     if (moved === picked || moved === null) fail('the arrow key did not move the selection to the next row');
   }
@@ -1863,29 +1863,29 @@ async function tablePage(page, name, shotPrefix) {
   if ((await overflow.count()) > 0) {
     await overflow.scrollIntoViewIfNeeded();
     await overflow.click();
-    await settle(page);
+    await waitForRender(page);
     if ((await page.locator('[data-role="cell-popup"] li').count()) < 1) fail('an overflow cell opened no popup');
     await page.keyboard.press('Escape');
-    await settle(page);
+    await waitForRender(page);
     if ((await page.locator('[data-role="cell-popup"]').count()) !== 0) fail('Escape did not close the cell popup');
   }
 
   await first.locator('[data-role="row-menu-open"]').click();
-  await settle(page);
+  await waitForRender(page);
   const items = await page.locator('[data-role="row-menu"] [role="menuitem"]').count();
   if (items !== 3) fail(`the row menu of a package offers ${items} items`);
   await page.keyboard.press('Escape');
   await first.locator('.tabulator-cell').nth(2).click({ button: 'right' });
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('[data-role="row-menu"]').count()) !== 1) fail('a right click opened no row menu');
   await page.click('[data-role="menu-scope"]');
-  await settle(page);
+  await waitForRender(page);
   if (!(await page.locator('.table-status [data-role="scope-chip"]').isVisible())) fail('scoping the tables showed no scope chip');
   await page.click('.table-status [data-role="scope-clear"]');
 
   await page.locator('.tabulator-row').first().locator('[data-role="package-graph"]').click();
   await page.waitForSelector('canvas').catch(() => fail('no canvas appeared after the graph jump'));
-  await settle(page);
+  await waitForRender(page);
   const packageGraph = await page.evaluate(() => ({
     page: document.querySelector('.shell')?.getAttribute('data-shown-view'),
     chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null,
@@ -1910,20 +1910,20 @@ async function tablePage(page, name, shotPrefix) {
     await detailsLayout(page, name, shotPrefix, 'graph');
   }
   await page.click('#graph-view [data-role="scope-clear"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('[data-role="scope-chip"]').count()) !== 0) fail('the chip did not clear the scope');
 
   for (const tab of ['files', 'licenses']) {
     if (start.counts[tab] === 0) continue;
     await page.click('[data-role="table-view"]');
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-    await settle(page);
+    await waitForRender(page);
     const link = page.locator('.tabulator-row').first().locator('[data-role="package-graph"]');
     await link.waitFor().catch(() => fail(`the first cell of the ${tab} tab is not a link to the graph`));
     if ((await link.count()) === 0) continue;
     const named = await link.textContent();
     await link.click();
-    await settle(page);
+    await waitForRender(page);
     const landed = await page.evaluate(() => ({
       page: document.querySelector('.shell')?.getAttribute('data-shown-view'),
       chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null,
@@ -1961,7 +1961,7 @@ async function graphPopup(page, name, shotPrefix) {
   await page.click('[data-role="graph-view"]');
   await page.click('[data-role="graph-simplified"]');
   await page.click('[data-role="zoom-fit"]');
-  await settle(page);
+  await waitForRender(page);
   const points = await page.evaluate(() => {
     const graph = document.querySelector('#graph');
     const origin = graph.getBoundingClientRect();
@@ -1978,7 +1978,7 @@ async function graphPopup(page, name, shotPrefix) {
   let clipped = null;
   for (const point of points.slice(0, 20)) {
     await page.mouse.click(point.x, point.y);
-    await settle(page);
+    await waitForRender(page);
     if ((await popup.count()) === 0) continue;
     clipped = await popup.evaluate((element) => {
       const values = [...element.querySelectorAll('dd')];
@@ -1993,7 +1993,7 @@ async function graphPopup(page, name, shotPrefix) {
   }
   const size = page.viewportSize();
   await page.setViewportSize({ width: size.width, height: WINDOW_LOWER_THAN_POPUP });
-  await settle(page);
+  await waitForRender(page);
   const facts = await page.evaluate(() => {
     const popup = document.querySelector('[data-role="graph-popup"]');
     const box = popup.getBoundingClientRect();
@@ -2019,7 +2019,7 @@ async function graphPopup(page, name, shotPrefix) {
   console.log(name, 'card:', JSON.stringify({ clipped, ...facts }));
   await page.screenshot({ path: `${shotPrefix}-${name}-popup.png` });
   await page.setViewportSize(size);
-  await settle(page);
+  await waitForRender(page);
   if (!facts.inside) fail('the property card runs outside the graph stage');
   if (!facts.scrolls) fail('the property card does not scroll in a stage lower than its content');
   if (!facts.onTop) fail('the graph covers the property card');
@@ -2035,7 +2035,7 @@ async function graphPopup(page, name, shotPrefix) {
     }));
     const resting = await lineOf();
     await value.focus();
-    await settle(page);
+    await waitForRender(page);
     const focused = await lineOf();
     console.log(name, 'card value:', JSON.stringify({ resting, focused }));
     if (!resting.ellipsis) fail('a long value of the property card is cut without an ellipsis');
@@ -2043,7 +2043,7 @@ async function graphPopup(page, name, shotPrefix) {
   }
   await page.click('[data-role="popup-close"]');
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const handle = page.locator('[data-role="connect-handle"]');
   if (!(await handle.isVisible())) fail('the selected node shows no connect handle in Edit');
   else {
@@ -2077,7 +2077,7 @@ async function goToIssue(page, name, shotPrefix) {
   const openList = async () => {
     await page.click('[data-role="menu"]');
     await page.click('[data-role="menu-validation"]');
-    await settle(page);
+    await waitForRender(page);
   };
   const graph = (await documentInFile())['@graph'];
   const nameless = (type) => graph.findIndex((item) => item.type === type && item.name === undefined);
@@ -2089,7 +2089,7 @@ async function goToIssue(page, name, shotPrefix) {
     const at = await page.locator(`[data-role="${list}"] button`).evaluateAll((all, text) => all.findIndex((item) => item.textContent.startsWith(text)), starts);
     if (at < 0) throw new Error(`no row of ${list} starts with ${starts}`);
     await page.locator(`[data-role="${list}"] button`).nth(at).click();
-    await settle(page);
+    await waitForRender(page);
   };
   const hasTable = (await page.locator('#table-view').count()) > 0;
   const hasGraph = (await page.locator('#graph-view').count()) > 0;
@@ -2111,12 +2111,12 @@ async function goToIssue(page, name, shotPrefix) {
       if (!facts.row || !facts.right) fail(`a row of ${target.list} did not select the row of its element`);
       else if (!facts.seen) fail(`a row of ${target.list} left the row of its element outside the viewport`);
     }
-    await page.screenshot({ path: `${shotPrefix}-${name}-jump-table.png` });
+    await page.screenshot({ path: `${shotPrefix}-${name}-issue-table.png` });
   }
   if (hasGraph) {
     if (hasTable) await page.click('[data-role="graph-view"]');
     await page.waitForSelector('canvas');
-    await settle(page);
+    await waitForRender(page);
     for (const target of targets) {
       const place = () => page.evaluate((index) => {
         const graph = document.querySelector('#graph');
@@ -2145,7 +2145,7 @@ async function goToIssue(page, name, shotPrefix) {
     const status = await page.textContent('[data-role="bulk-status"]');
     console.log(name, 'jump to an object that the graph does not draw:', JSON.stringify(status));
     if (!status) fail('a jump to an object that the graph does not draw said nothing');
-    await page.screenshot({ path: `${shotPrefix}-${name}-jump-graph.png` });
+    await page.screenshot({ path: `${shotPrefix}-${name}-issue-graph.png` });
   }
 }
 
@@ -2154,7 +2154,7 @@ async function audit(page, name, where) {
   const found = await page.evaluate(() => window.axe.run(document, { resultTypes: ['violations'] }).then((result) => result.violations
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
     .map(({ id, impact, nodes }) => `${impact} ${id}: ${nodes.slice(0, 3).map((node) => node.target.join(' ')).join(' | ')}`)));
-  await settle(page);
+  await waitForRender(page);
   console.log(name, `axe, ${where}:`, found.length);
   for (const violation of found) problems.push(`[${name}] axe, ${where}: ${violation}`);
 }
@@ -2168,7 +2168,7 @@ async function keyboard(page, name, shotPrefix) {
   });
   const press = async (key) => {
     await page.keyboard.press(key);
-    await settle(page);
+    await waitForRender(page);
   };
   const focus = () => page.evaluate(() => {
     const node = document.activeElement;
@@ -2188,7 +2188,7 @@ async function keyboard(page, name, shotPrefix) {
   const expectOn = async (selector, when) => {
     if (!(await on(selector))) fail(`${when}, the focus is on ${(await focus()).what} and not on ${selector}`);
   };
-  const blind = new Set();
+  const focusProblems = new Set();
   const goTo = async (selector, key = 'Tab') => {
     const visited = [];
     for (let step = 0; step < 90; step += 1) {
@@ -2196,8 +2196,8 @@ async function keyboard(page, name, shotPrefix) {
       await press(key);
       const at = await focus();
       visited.push(at.what);
-      if (!at.lost && !at.ring) blind.add(`${at.what} shows no focus`);
-      if (!at.lost && !at.seen) blind.add(`${at.what} is focused outside the viewport`);
+      if (!at.lost && !at.ring) focusProblems.add(`${at.what} shows no focus`);
+      if (!at.lost && !at.seen) focusProblems.add(`${at.what} is focused outside the viewport`);
     }
     throw new Error(`${key} does not reach ${selector}: ${visited.slice(-12).join(' > ')}`);
   };
@@ -2480,7 +2480,7 @@ async function keyboard(page, name, shotPrefix) {
       await press('Enter');
     }
     await page.waitForSelector('canvas');
-    await settle(page);
+    await waitForRender(page);
     await goTo('[data-role="search"]', hasTable ? 'Tab' : 'Shift+Tab');
     const status = () => page.textContent('[data-role="bulk-status"]');
     await press('Enter');
@@ -2511,7 +2511,7 @@ async function keyboard(page, name, shotPrefix) {
   const pointers = await page.evaluate(() => window.smoke.pointers);
   if (pointers !== 0) fail(`the run without a pointer had ${pointers} pointer events`);
   for (const [what, value] of steps) console.log(name, `keyboard, ${what}:`, JSON.stringify(value));
-  for (const message of blind) fail(message);
+  for (const message of focusProblems) fail(message);
 }
 
 async function diff(page, name, shotPrefix) {
@@ -2524,13 +2524,13 @@ async function diff(page, name, shotPrefix) {
     let found = null;
     for (const tab of tabs) {
       await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-      await settle(page);
+      await waitForRender(page);
       const toggle = page.locator(`[data-role="show-${change}"]`);
       const count = Number((await toggle.textContent()).replace(/\D/g, ''));
       if (count === 0) continue;
       await toggle.focus();
       await page.keyboard.press('Enter');
-      await settle(page);
+      await waitForRender(page);
       const held = await page.evaluate((role) => document.activeElement?.dataset.role === role, `show-${change}`);
       if (!held) fail(`${change} in ${tab}: the switch loses the focus`);
       const rows = await page.locator('.tabulator-row').evaluateAll((drawn) => drawn.map((row) => {
@@ -2545,7 +2545,7 @@ async function diff(page, name, shotPrefix) {
         await page.screenshot({ path: `${shotPrefix}-${name}-diff-${change}.png` });
         if (change === 'changed') {
           await page.locator('.tabulator-row .cell-change button').first().click();
-          await settle(page);
+          await waitForRender(page);
           found.details = await page.locator('[data-role="cell-popup"] li').count();
           if (found.details < 1) fail('the popup of a changed row lists no change');
           const lines = await page.evaluate(() => [...document.querySelectorAll('.diff-line')].map((line) => ({ sign: line.dataset.sign, text: line.textContent, background: getComputedStyle(line).backgroundColor })));
@@ -2558,7 +2558,7 @@ async function diff(page, name, shotPrefix) {
       }
       await toggle.focus();
       await page.keyboard.press('Enter');
-      await settle(page);
+      await waitForRender(page);
     }
     console.log(name, `diff, ${change}:`, JSON.stringify(found));
     if (found === null) fail(`no tab has an element that was ${change}`);
@@ -2574,7 +2574,7 @@ async function backForward(page, name, shotPrefix) {
   }));
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
   const expect = async (label, want) => {
-    await settle(page);
+    await waitForRender(page);
     const got = await look();
     const shown = Object.fromEntries(Object.keys(want).map((key) => [key, got[key]]));
     if (!same(shown, want)) fail(`${label}: the screen is ${JSON.stringify(shown)}, not ${JSON.stringify(want)}`);
@@ -2582,18 +2582,18 @@ async function backForward(page, name, shotPrefix) {
   };
   const hashNow = () => page.evaluate(() => location.hash);
   const landed = (hash) => page.waitForFunction((want) => location.hash === want, hash, { timeout: DEADLINE });
-  await freshStart(page);
+  await reloadPage(page);
   const start = await look();
   if (start.tab !== 'packages' || start.page !== 'table' || start.inspected !== null) fail(`the page did not open on the start screen: ${JSON.stringify(start)}`);
   await page.click('[data-role="tab"][data-tab="files"]');
-  await settle(page);
+  await waitForRender(page);
   const files = await look();
   await page.locator('.tabulator-row').nth(1).click();
-  await settle(page);
+  await waitForRender(page);
   const chosen = await look();
   if (chosen.tab !== 'files' || chosen.inspected === null || chosen.inspected === '') fail(`a click on a row of Files selected nothing: ${JSON.stringify(chosen)}`);
   await page.click('[data-role="graph-view"]');
-  await settle(page);
+  await waitForRender(page);
   const graph = await look();
   if (graph.page !== 'graph' || graph.tab !== 'files' || graph.inspected !== chosen.inspected) fail(`the Graph switch gave ${JSON.stringify(graph)}`);
   const hash = await page.evaluate(() => location.hash);
@@ -2629,7 +2629,7 @@ async function backForward(page, name, shotPrefix) {
   if (!loaded.url.startsWith('file:')) fail(`the page is not on file://: ${loaded.url}`);
 
   const returnShown = () => page.locator('#graph-view [data-role="graph-return"]').isVisible();
-  await freshStart(page);
+  await reloadPage(page);
   await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
   const table = await hashNow();
   await page.click('[data-role="menu-package-graph"]');
@@ -2650,10 +2650,10 @@ async function backForward(page, name, shotPrefix) {
     await page.click('#graph-view [data-role="graph-return"]');
     await expect('Back to the table of a package graph', { tab: 'packages', page: 'table' });
   }
-  await freshStart(page);
+  await reloadPage(page);
   await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
   await page.click('[data-role="menu-scope"]');
-  await settle(page);
+  await waitForRender(page);
   const scoped = await hashNow();
   if (!scoped.includes('scope=')) fail(`the scope menu gave the hash ${scoped}`);
   await page.locator('.tabulator-row').nth(0).click({ button: 'right' });
@@ -2673,14 +2673,14 @@ async function backForward(page, name, shotPrefix) {
 
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
   const errors = problems.length;
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="mode-edit"]');
   let first = null;
   let second = null;
   const tried = [];
   for (const tab of ['packages', 'files']) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-    await settle(page);
+    await waitForRender(page);
     if ((await page.locator('.tabulator-row').count()) < 2) continue;
     await page.locator('.tabulator-row').nth(0).click();
     const one = await expect(`the first row of ${tab}`, { page: 'table' });
@@ -2707,15 +2707,15 @@ async function backForward(page, name, shotPrefix) {
   } else fail('Undo cannot take back the draft');
   if (problems.length !== errors) fail('the page threw an error or logged one while it went back with a draft in a field');
 
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="mode-edit"]');
   await page.click('[data-role="tab"][data-tab="files"]');
   const filesTab = await expect('the Files tab in Edit', { tab: 'files', page: 'table', inspected: null });
   const filesHash = await hashNow();
   await page.locator('.tabulator-row').nth(0).click();
-  await settle(page);
+  await waitForRender(page);
   await page.click('#details-panel [data-role="delete-object"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('dialog[data-role="cascade-dialog"][open]').count()) > 0) await page.click('[data-role="cascade-all"]');
   // Whether the page asks depends on what names the file in this fixture.
   await answer(page, 'yes');
@@ -2727,19 +2727,19 @@ async function backForward(page, name, shotPrefix) {
   await landed(filesHash);
   await expect('Forward after the delete', filesTab);
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if (await page.locator('[data-role="not-exported"]').isVisible()) fail('Undo of the delete left the document marked as not exported');
 }
 
-async function goToParent(page, name) {
+async function goToRelated(page, name) {
   const fail = (message) => problems.push(`[${name}] goToParent: ${message}`);
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="tab"][data-tab="files"]');
-  await settle(page);
+  await waitForRender(page);
   await page.locator('.tabulator-row').first().click({ button: 'right' });
   await page.click('[data-role="menu-show-graph"]');
   await page.waitForSelector('canvas');
-  await settle(page);
+  await waitForRender(page);
   const title = () => page.locator('[data-role="popup-title"]').textContent();
   const child = await title();
   const up = page.locator('[data-role="popup-go-to"]');
@@ -2747,21 +2747,21 @@ async function goToParent(page, name) {
   const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent, first: button.nextElementSibling?.querySelector('option')?.textContent }));
   if (facts.label !== 'Go to the chosen related element' || !facts.title.startsWith('Go to the chosen related element:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the jump icon is ${JSON.stringify(facts)}`);
   await up.click();
-  await settle(page);
+  await waitForRender(page);
   const parent = await title();
   if (parent === child) fail(`Go to parent stayed on ${child}`);
   await page.goBack();
-  await settle(page);
+  await waitForRender(page);
   if ((await title()) !== child) fail(`Back after Go to parent shows ${await title()}, not ${child}`);
   console.log(name, 'go to parent:', JSON.stringify({ child, parent, icon: facts }));
 }
 
 async function graphDrag(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] graphDrag: ${message}`);
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="graph-view"]');
   await page.waitForSelector('canvas');
-  await settle(page);
+  await waitForRender(page);
   await page.addScriptTag({ content: 'window.dragScrolls = 0; window.addEventListener("scroll", () => (window.dragScrolls += 1), true);' });
   const scrolled = () => page.evaluate(() => {
     let sum = window.scrollY + window.dragScrolls;
@@ -2782,7 +2782,7 @@ async function graphDrag(page, name, shotPrefix) {
     await page.mouse.move(from.x + by.x / 2, from.y + by.y / 2, { steps: 6 });
     await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 6 });
     await page.mouse.up();
-    await settle(page);
+    await waitForRender(page);
   };
   const touch = await page.context().newCDPSession(page);
   const touchDrag = async (from, by) => {
@@ -2792,7 +2792,7 @@ async function graphDrag(page, name, shotPrefix) {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from.x + (by.x * step) / 10, from.y + (by.y * step) / 10) });
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await settle(page);
+    await waitForRender(page);
   };
   const near = (a, b, within) => Math.abs(a.x - b.x) <= within && Math.abs(a.y - b.y) <= within;
   const same = (a, b) => a !== undefined && b !== undefined && a.x === b.x && a.y === b.y;
@@ -2803,7 +2803,7 @@ async function graphDrag(page, name, shotPrefix) {
   };
 
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   const scrollBefore = await scrolled();
   const roomToScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   const chosen = [];
@@ -2840,13 +2840,13 @@ async function graphDrag(page, name, shotPrefix) {
   await page.mouse.down();
   await page.mouse.move(flick.x + flickBy.x, flick.y + flickBy.y);
   await page.mouse.up();
-  await settle(page);
+  await waitForRender(page);
   const flicked = await screenOf(flick.index);
   if (!near({ x: flicked.x - flick.x, y: flicked.y - flick.y }, flickBy, 3)) fail(`a drag in one move moved the node by ${JSON.stringify({ x: flicked.x - flick.x, y: flicked.y - flick.y })}, not ${JSON.stringify(flickBy)}`);
   if ((await selection()) !== flickSelected) fail('the click that ends a drag in one move selected the node');
 
   await page.check('[data-role="box-select"]');
-  await settle(page);
+  await waitForRender(page);
   const beside = await page.evaluate((skip) => {
     const graph = document.querySelector('#graph');
     const area = graph.getBoundingClientRect();
@@ -2878,7 +2878,7 @@ async function graphDrag(page, name, shotPrefix) {
     await page.mouse.move(beside.to.x, beside.to.y, { steps: 4 });
     const band = await page.locator('.box-band').evaluate((element) => !element.hidden);
     await page.mouse.up();
-    await settle(page);
+    await waitForRender(page);
     console.log(name, 'press beside a node in box select:', JSON.stringify({ ...beside, band }));
     if (!band) fail(`a press ${beside.reach.toFixed(1)} px from a node of radius ${beside.radius.toFixed(1)}, outside what is drawn of it, drew no box in box select`);
     if (!unmoved(was, await places())) fail('a press beside a node, outside what is drawn of it, moved a node in box select');
@@ -2893,7 +2893,7 @@ async function graphDrag(page, name, shotPrefix) {
   if (!near({ x: boxMoved.x - boxNode.x, y: boxMoved.y - boxNode.y }, boxBy, 3)) fail('a drag from a node in box select did not move the node');
   if (!(await page.isDisabled('[data-role="bulk"]'))) fail('a drag from a node in box select picked nodes with a box');
   await page.uncheck('[data-role="box-select"]');
-  await settle(page);
+  await waitForRender(page);
 
   const far = await pick(chosen);
   if (!far) return fail('no node of the graph is free to drop beyond the edge');
@@ -2908,26 +2908,26 @@ async function graphDrag(page, name, shotPrefix) {
   const renderer = await pick(chosen);
   if (!renderer) return fail('no node of the graph is free to click for a render');
   await page.mouse.click(renderer.x, renderer.y);
-  await settle(page);
+  await waitForRender(page);
   const afterRender = await onScreen();
   const moved = [...edge].filter(([index, at]) => index !== far.index && afterRender.get(index) && !near(afterRender.get(index), at, 1));
   if ((await page.locator('#graph').boundingBox()).width !== area.width) fail('the stage changed its size at a click, so the check of the frame proves less');
   else if (moved.length > 0) fail(`a render after a node was dropped beyond the edge moved ${moved.length} other nodes on the screen, such as ${moved[0][0]} from ${JSON.stringify(edge.get(moved[0][0]))} to ${JSON.stringify(afterRender.get(moved[0][0]))}`);
   await page.click('[data-role="zoom-fit"]');
-  await settle(page);
+  await waitForRender(page);
   const fitted = await screenOf(far.index);
   const areaNow = await page.locator('#graph').boundingBox();
   if (!fitted || fitted.x < areaNow.x || fitted.x > areaNow.x + areaNow.width || fitted.y < areaNow.y || fitted.y > areaNow.y + areaNow.height) fail(`Fit left the node dropped beyond the edge at ${JSON.stringify(fitted)}, outside the stage`);
   const again = await pick(chosen);
   if (again) await page.mouse.click(again.x, again.y);
-  await settle(page);
+  await waitForRender(page);
   const refit = await screenOf(far.index);
   if (!refit || refit.x < areaNow.x || refit.x > areaNow.x + areaNow.width || refit.y < areaNow.y || refit.y > areaNow.y + areaNow.height) fail(`a render after Fit put the node dropped beyond the edge at ${JSON.stringify(refit)}, outside the stage again`);
   const clickNode = await pick(chosen);
   if (!clickNode) return fail('no node of the graph is free to click');
   const dropped = await places();
   await page.mouse.click(clickNode.x, clickNode.y);
-  await settle(page);
+  await waitForRender(page);
   const picked = await selection();
   if (picked === null) fail('a click on a node selected nothing in Edit mode');
   if (!unmoved(dropped, await places())) fail('a click moved a node');
@@ -2950,48 +2950,48 @@ async function graphDrag(page, name, shotPrefix) {
     if (!(await page.locator('select[data-role="layout"]').isVisible())) await page.click('[data-role="menu"]');
     await page.selectOption('select[data-role="layout"]', layout);
     await page.click('[data-role="menu"]');
-    await settle(page);
+    await waitForRender(page);
     const now = await keeps(`layout ${layout}`);
     if (now && layout !== layouts[0] && unmoved(before, now)) fail(`the layout ${layout} placed no other node anew, so the check proves less`);
   }
   const size = page.viewportSize();
   const tall = await page.evaluate(() => document.querySelector('#graph').clientHeight > document.querySelector('#graph').clientWidth);
   await page.setViewportSize(tall ? { width: 1280, height: 480 } : { width: 420, height: 1100 });
-  await settle(page);
+  await waitForRender(page);
   const turned = await places();
   await keeps('a resize that turns the flow');
   await page.setViewportSize(size);
-  await settle(page);
+  await waitForRender(page);
   if (unmoved(dropped, turned, grabbed)) fail('the resize turned no flow, so the check proves less');
   let hidden = 0;
   for (const type of (await page.locator('[data-role="legend-type"]').evaluateAll((items) => items.map((item) => item.getAttribute('data-node-type')))).slice(0, 8)) {
     await page.click(`[data-role="legend-type"][data-node-type="${type}"]`);
-    await settle(page);
+    await waitForRender(page);
     const filtered = await places();
     if (!chosen.every((index) => filtered.has(index))) hidden += 1;
     for (const index of chosen) if (filtered.has(index) && !same(dropped.get(index), filtered.get(index))) fail(`the filter ${type} moved the node ${index}`);
     await page.click(`[data-role="legend-type"][data-node-type="${type}"]`);
-    await settle(page);
+    await waitForRender(page);
     await keeps(`after the filter ${type} was cleared`);
   }
   console.log(name, 'graph drag, filters that left a dragged node out:', hidden);
   if (hidden === 0) fail('no filter left a dragged node out, so the return of a node that was not drawn is not checked');
 
   await page.mouse.click(...Object.values(await screenOf(grabbed)));
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('[data-role="show-neighbors"]').count()) === 0) fail('a click on the dragged node offers no drill down');
   else {
     await page.click('[data-role="show-neighbors"]');
-    await settle(page);
+    await waitForRender(page);
     const opened = await places();
     if (opened.has(grabbed) && !same(where, opened.get(grabbed))) fail(`the drill moved the dragged node to ${JSON.stringify(opened.get(grabbed))}`);
     await page.click('[data-role="graph-back"]');
-    await settle(page);
+    await waitForRender(page);
     await keeps('after the drill and the way back');
   }
 
   await page.click('[data-role="mode-view"]');
-  await settle(page);
+  await waitForRender(page);
   const viewNode = await pick([]);
   if (!viewNode) return fail('no node of the graph is free to drag in View mode');
   const viewBefore = await places();
@@ -3008,13 +3008,13 @@ async function graphDrag(page, name, shotPrefix) {
 }
 
 const ROWS_RAN = ['row menu', 'add and delete', 'cascade', 'view mode'];
-const TINY_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'the Delete key on several rows', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
+const ROWS_ON_EMPTY_TABS_RAN = ['emptied Packages', 'empty Licenses', 'empty Other', 'empty Vulnerabilities', 'add button behind a search that hides every row', 'several rows of one relationship', 'the Delete key on several rows', 'empty Relationships', 'one row of a relationship', 'focus after a cancelled Add row'];
 
 function rowTools(page, fail) {
   const counts = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-role="tab"]')].map((tab) => [tab.dataset.tab, Number((tab.querySelector('.tab-count')?.textContent ?? '').replace(/\D/g, ''))])));
   const open = async (tab) => {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
-    await settle(page);
+    await waitForRender(page);
   };
   const menuOf = async (row) => {
     await row.click({ button: 'right' });
@@ -3026,12 +3026,12 @@ function rowTools(page, fail) {
   const editVersion = async (version) => {
     const cell = newRow().locator('.tabulator-cell[tabulator-field="c-version"]');
     await cell.dblclick();
-    await settle(page);
+    await waitForRender(page);
     const editor = page.locator('input[data-role="cell-editor"]');
     if ((await editor.count()) !== 1) return fail('a double click on the version of the new row opened no editor');
     await editor.fill(version);
     await page.keyboard.press('Enter');
-    await settle(page);
+    await waitForRender(page);
     const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_packageVersion"]')?.value);
     if (stored !== version) fail(`the version typed in the new row is "${stored}" in the inspector, not "${version}"`);
   };
@@ -3046,9 +3046,9 @@ async function tableRows(page, name, shotPrefix) {
   const ran = [];
   const { counts, open, menuOf, rowItems, newRow, inspected, editVersion } = rowTools(page, fail);
 
-  await freshStart(page);
+  await reloadPage(page);
   await page.click('[data-role="mode-edit"]');
-  await settle(page);
+  await waitForRender(page);
   await open('packages');
   const start = await counts();
   const first = page.locator('.tabulator-row').first();
@@ -3062,7 +3062,7 @@ async function tableRows(page, name, shotPrefix) {
   await page.screenshot({ path: `${shotPrefix}-${name}-row-menu-edit.png` });
   ran.push('row menu');
   await page.click('[data-role="menu-add-row"]');
-  await settle(page);
+  await waitForRender(page);
   const added = await counts();
   if (added.packages !== start.packages + 1) fail(`Add row left ${added.packages} packages, not ${start.packages + 1}`);
   if ((await newRow().count()) !== 1 || (await inspected()) !== 'New software_Package') fail('the new package is not shown as a row and selected');
@@ -3071,16 +3071,16 @@ async function tableRows(page, name, shotPrefix) {
   await page.screenshot({ path: `${shotPrefix}-${name}-row-added.png` });
   await menuOf(newRow());
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   const pending = await answer(page, 'cancel');
   if (pending !== null) fail(`deleting a package that nothing names asked "${pending}"`);
   if ((await counts()).packages !== start.packages) fail('Delete row of the new package left it in the table');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await counts()).packages !== start.packages + 1 || (await inspected()) !== 'New software_Package') fail('Undo did not bring the deleted row back');
   await page.click('[data-role="undo"]');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail(`Undo left ${JSON.stringify(await counts())}, not ${JSON.stringify(start)}`);
   ran.push('add and delete');
 
@@ -3090,28 +3090,28 @@ async function tableRows(page, name, shotPrefix) {
   const label = (await target.innerText()).replace(/\s+/g, ' ').slice(0, 40);
   await menuOf(target);
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   const cascade = page.locator('dialog[data-role="cascade-dialog"][open]');
   if ((await cascade.count()) !== 1) fail(`Delete row of "${label}" opened no cascade dialog`);
   else {
     await page.screenshot({ path: `${shotPrefix}-${name}-row-cascade.png` });
     await page.click('[data-role="cascade-cancel"]');
-    await settle(page);
+    await waitForRender(page);
     if ((await counts()).other !== others) fail('the Cancel of the cascade dialog still deleted the row');
     await menuOf(target);
     await page.click('[data-role="menu-delete-row"]');
     await page.click('[data-role="cascade-all"]');
-    await settle(page);
+    await waitForRender(page);
     const total = await counts();
     if (total.other >= others && total.packages >= start.packages && total.relationships >= start.relationships) fail('Delete them too deleted nothing');
     await page.click('[data-role="undo"]');
-    await settle(page);
+    await waitForRender(page);
     if (JSON.stringify(await counts()) !== JSON.stringify(start)) fail(`one Undo of the cascade delete left ${JSON.stringify(await counts())}, not ${JSON.stringify(start)}`);
     ran.push('cascade');
   }
 
   await page.click('[data-role="mode-view"]');
-  await settle(page);
+  await waitForRender(page);
   await open('packages');
   await menuOf(page.locator('.tabulator-row').first());
   const view = (await rowItems()).map((item) => item.role);
@@ -3123,8 +3123,8 @@ async function tableRows(page, name, shotPrefix) {
   if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-table-rows-failed.png` });
 }
 
-async function tinyRows(page, name, shotPrefix) {
-  const fail = (message) => problems.push(`[${name}] tinyRows: ${message}`);
+async function rowsOnEmptyTabs(page, name, shotPrefix) {
+  const fail = (message) => problems.push(`[${name}] rowsOnEmptyTabs: ${message}`);
   if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
   const errors = problems.length;
   const ran = [];
@@ -3137,9 +3137,9 @@ async function tinyRows(page, name, shotPrefix) {
     writeFileSync(source, JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
     execFileSync(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), source, '--lang', 'en', '-o', html], { stdio: 'inherit' });
     await page.goto(pathToFileURL(html).href);
-    await settle(page);
+    await waitForRender(page);
     await page.click('[data-role="mode-edit"]');
-    await settle(page);
+    await waitForRender(page);
   };
   const button = page.locator('[data-role="table-add"]');
   const rows = page.locator('.tabulator-row');
@@ -3151,7 +3151,7 @@ async function tinyRows(page, name, shotPrefix) {
   await open('packages');
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   const onlyAsked = await answer(page, 'cancel');
   if (onlyAsked !== null) fail(`deleting the only package, which nothing names, asked "${onlyAsked}"`);
   if ((await counts()).packages !== 0) fail('the only package could not be deleted to empty the tab');
@@ -3159,7 +3159,7 @@ async function tinyRows(page, name, shotPrefix) {
   else {
     await page.screenshot({ path: `${shotPrefix}-${name}-empty-tab.png` });
     await button.click();
-    await settle(page);
+    await waitForRender(page);
     if ((await counts()).packages !== 1 || (await newRow().count()) !== 1) fail('the add button of the empty tab made no row');
     if ((await button.count()) !== 1) fail('the add button left with the first row');
     await editVersion('1.2.3');
@@ -3168,51 +3168,51 @@ async function tinyRows(page, name, shotPrefix) {
 
   await open('licenses');
   await button.click();
-  await settle(page);
+  await waitForRender(page);
   if ((await dialogs.count()) !== 1 || (await dialogs.locator('input').first().inputValue()) !== 'simplelicensing_LicenseExpression') fail('the add button of the empty Licenses tab did not open the dialog on its license type');
   await page.screenshot({ path: `${shotPrefix}-${name}-empty-dialog.png` });
   await page.keyboard.press('Escape');
-  await settle(page);
+  await waitForRender(page);
   if ((await dialogs.count()) !== 0 || (await button.count()) !== 1) fail('Escape left the dialog open or took the add button of the empty Licenses tab away');
   else if (!(await button.evaluate((add) => add === document.activeElement))) fail('Escape did not give the focus back to the add button');
   await button.click();
   await dialogs.locator('input').nth(1).fill('Apache-2.0');
   await page.click('[data-role="create-element"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await counts()).licenses !== 1 || (await rows.count()) !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]').count()) !== 1) fail('the dialog of the empty Licenses tab did not make one selected row');
   if (!(await focusedRow())) fail('the focus is not on the license that the dialog made');
   ran.push('empty Licenses');
 
   await open('other');
   await button.click();
-  await settle(page);
+  await waitForRender(page);
   if ((await dialogs.count()) !== 1 || (await dialogs.locator('input').first().inputValue()) !== '') fail('the add button of the empty Other tab did not open the dialog on no type');
   await page.keyboard.press('Escape');
-  await settle(page);
+  await waitForRender(page);
   if ((await counts()).other !== 0) fail('Escape in the dialog of the empty Other tab made an element');
   ran.push('empty Other');
 
   await open('vulnerabilities');
   await button.click();
-  await settle(page);
+  await waitForRender(page);
   if ((await dialogs.count()) !== 1 || (await dialogs.locator('input').first().inputValue()) !== 'security_Vulnerability') fail('the add button of the empty Vulnerabilities tab did not open the dialog on security_Vulnerability');
   else {
     await dialogs.locator('input').nth(1).fill('CVE-2026-0001');
     await page.click('[data-role="create-element"]');
-    await settle(page);
+    await waitForRender(page);
     if ((await counts()).vulnerabilities !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]', { hasText: 'CVE-2026-0001' }).count()) !== 1) fail('the dialog of the empty Vulnerabilities tab did not make one selected row');
     await page.click('[data-role="undo"]');
-    await settle(page);
+    await waitForRender(page);
     if ((await counts()).vulnerabilities !== 0) fail(`Undo left ${(await counts()).vulnerabilities} rows in Vulnerabilities, not 0`);
   }
   ran.push('empty Vulnerabilities');
 
   await start('rows-fan', [pkg('a'), pkg('b'), pkg('c'), { type: 'Relationship', spdxId: 'urn:rows:r', from: 'urn:rows:a', relationshipType: 'contains', to: ['urn:rows:b', 'urn:rows:c'] }]);
   await page.fill('[data-role="table-search"]', 'zzzz');
-  await settle(page);
+  await waitForRender(page);
   if ((await rows.count()) !== 0 || (await button.count()) !== 1) fail('a search that hides every package took the add button away');
   await page.fill('[data-role="table-search"]', '');
-  await settle(page);
+  await waitForRender(page);
   ran.push('add button behind a search that hides every row');
   await open('relationships');
   if ((await counts()).relationships !== 2) fail(`one relationship to two elements is ${(await counts()).relationships} rows, not 2`);
@@ -3220,53 +3220,53 @@ async function tinyRows(page, name, shotPrefix) {
   const several = (await rowItems()).find((item) => item.role === 'menu-delete-row');
   if (several?.label !== 'Delete all 2 rows') fail(`the Delete item of a relationship in 2 rows reads "${several?.label}"`);
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   const rowsAsked = await answer(page, 'cancel');
   if (rowsAsked !== 'These 2 rows are one element. Deleting it deletes all 2 rows.') fail(`Delete row of 2 rows asked ${JSON.stringify(rowsAsked)}`);
   if ((await counts()).relationships !== 2) fail('refusing the question still deleted rows');
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await answer(page, 'yes')) === null) fail('Delete row of 2 rows asked nothing the second time');
   if ((await counts()).relationships !== 0) fail('accepting the question left rows of the relationship');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await counts()).relationships !== 2) fail('one Undo did not bring back both rows');
   ran.push('several rows of one relationship');
 
   const asking = page.locator('dialog[data-role="confirm-dialog"][open]');
   await rows.first().focus();
   await page.keyboard.press('Enter');
-  await settle(page);
+  await waitForRender(page);
   await page.keyboard.press('Delete');
-  await settle(page);
+  await waitForRender(page);
   if ((await asking.count()) === 0 || (await asking.locator('h2').innerText()) !== 'Delete all 2 rows') fail('the Delete key on a relationship in 2 rows did not ask "Delete all 2 rows"');
   else if (!(await asking.locator('[data-role="confirm-cancel"]').evaluate((cancel) => cancel === document.activeElement))) fail('the question of the Delete key does not start on Cancel');
   await page.keyboard.press('Enter');
-  await settle(page);
+  await waitForRender(page);
   if ((await asking.count()) !== 0 || (await counts()).relationships !== 2) fail('Enter on Cancel of the Delete key left the question open or deleted rows');
   if (!(await focusedRow())) fail('the focus did not return to the row after the question of the Delete key was cancelled');
   await page.keyboard.press('Delete');
-  await settle(page);
+  await waitForRender(page);
   if ((await answer(page, 'yes')) === null) fail('the Delete key on a relationship in 2 rows asked nothing the second time');
   if ((await counts()).relationships !== 0) fail('accepting the question of the Delete key left rows of the relationship');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await counts()).relationships !== 2) fail('one Undo after the Delete key did not bring back both rows');
   ran.push('the Delete key on several rows');
 
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await answer(page, 'yes')) === null) fail('Delete row of 2 rows, to empty the Relationship types tab, asked nothing');
   await button.click();
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('dialog[data-role="relationship-dialog"][open]').count()) !== 1) fail('the add button of the empty Relationships tab did not open the relationship dialog');
   else {
     await page.selectOption('select[data-role="relationship-from"]', 'urn:rows:a');
     await page.selectOption('select[data-role="relationship-to"]', 'urn:rows:b');
     await page.click('[data-role="create-relationship"]');
-    await settle(page);
+    await waitForRender(page);
     if ((await counts()).relationships !== 1 || (await page.locator('.tabulator-row[aria-selected="true"]').count()) !== 1 || (await button.count()) !== 1) fail('the dialog of the empty Relationships tab did not make one selected row, or the add button left');
     ran.push('empty Relationships');
   }
@@ -3275,10 +3275,10 @@ async function tinyRows(page, name, shotPrefix) {
   const single = (await rowItems()).find((item) => item.role === 'menu-delete-row');
   if (single?.label !== 'Delete row') fail(`the Delete item of a relationship in one row reads "${single?.label}"`);
   await page.click('[data-role="menu-delete-row"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await answer(page, 'cancel')) !== null || (await counts()).relationships !== 0) fail('Delete row of a relationship in one row asked, or left the row');
   await page.click('[data-role="undo"]');
-  await settle(page);
+  await waitForRender(page);
   if ((await counts()).relationships !== 1) fail('Undo did not bring back the row');
   ran.push('one row of a relationship');
 
@@ -3287,15 +3287,15 @@ async function tinyRows(page, name, shotPrefix) {
   await page.keyboard.press('Shift+F10');
   await page.locator('[data-role="menu-add-row"]').focus();
   await page.keyboard.press('Enter');
-  await settle(page);
+  await waitForRender(page);
   if ((await dialogs.count()) !== 1) fail('Add row from the keyboard opened no dialog');
   await page.keyboard.press('Escape');
-  await settle(page);
+  await waitForRender(page);
   if (!(await row.evaluate((element) => element === document.activeElement))) fail('the focus did not return to the row after the dialog of Add row was cancelled');
   ran.push('focus after a cancelled Add row');
-  if (JSON.stringify(ran) !== JSON.stringify(TINY_RAN)) fail(`ran ${JSON.stringify(ran)}, not ${JSON.stringify(TINY_RAN)}`);
-  console.log(name, 'tinyRows ran:', JSON.stringify(ran));
-  if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-tiny-rows-failed.png` });
+  if (JSON.stringify(ran) !== JSON.stringify(ROWS_ON_EMPTY_TABS_RAN)) fail(`ran ${JSON.stringify(ran)}, not ${JSON.stringify(ROWS_ON_EMPTY_TABS_RAN)}`);
+  console.log(name, 'rowsOnEmptyTabs ran:', JSON.stringify(ran));
+  if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-rows-on-empty-tabs-failed.png` });
 }
 
 function largestBlankStripOfRoundTrip(page, step) {
@@ -3348,7 +3348,7 @@ async function largeDetails(page, fail) {
     for (const at of [1, 2]) document.querySelectorAll('.tabulator-row')[at].querySelector('[tabulator-field="c-name"]').click();
   });
   if (!(await showing(last))) fail(`two quick clicks do not end on the details of ${last}`);
-  await settle(page);
+  await waitForRender(page);
   const quick = await shown();
   if (quick.name !== last || quick.marked.join() !== await keyOf(2)) fail(`two quick clicks, on ${first} and on ${last}, show ${JSON.stringify(quick)}`);
   return { file, relative, quick };
@@ -3364,7 +3364,7 @@ async function largeView(page, name, shotPrefix) {
   // The page reads the limit when it opens.
   await page.addInitScript(() => Object.defineProperty(performance, 'memory', { get: () => ({ jsHeapSizeLimit: 1 }) }));
   await page.goto(pathToFileURL(html).href);
-  await settle(page);
+  await waitForRender(page);
   if ((await page.locator('.large-view').count()) !== 1) return fail('a document past the heap limit did not open the view of a large document');
   const notice = () => page.textContent('.large-notice');
   const firstRow = () => page.evaluate(() => document.querySelector('.tabulator-row')?.dataset.key ?? null);
@@ -3392,7 +3392,7 @@ async function largeView(page, name, shotPrefix) {
   try {
     await primeClipboard(page, 'smoke-large');
     await cell.click({ button: 'right' });
-    await settle(page);
+    await waitForRender(page);
     await copyByMenu(page, fail, 'menu-copy-cell', 'Cell copied.');
     const copied = await clipboardParts(page);
     if (!wanted || copied['text/plain'] !== wanted) fail(`the menu copy of one cell wrote ${JSON.stringify(copied)}, not the text "${wanted}"`);
@@ -3406,7 +3406,7 @@ async function largeView(page, name, shotPrefix) {
   await page.fill('[data-role="table-search"]', 'zzzz');
   await page.keyboard.press('Enter');
   const refused = await page.waitForFunction(() => document.querySelector('.large-notice').textContent === 'This is not available for a document of this size.', null, { timeout: 5000 }).then(() => true, () => false);
-  await settle(page);
+  await waitForRender(page);
   if (!refused) fail(`a search says "${await notice()}" and not that it is not available yet`);
   if ((await page.locator('.tabulator-row').count()) !== rows) fail('a search that is not available changed the rows');
   console.log(name, 'largeView:', JSON.stringify({ standing, trip, first, second: await firstRow(), wanted, details }));
@@ -3429,7 +3429,7 @@ for (const view of [
   const page = await browser.newPage({ viewport: { width: view.width, height: view.height }, isMobile: view.isMobile === true, hasTouch: view.isMobile === true });
   page.setDefaultTimeout(DEADLINE);
   await page.addInitScript(trackPending);
-  if (mode === 'keyboard') await page.addInitScript(standInPicker);
+  if (mode === 'keyboard') await page.addInitScript(fakeSavePicker);
   page.on('console', (msg) => {
     if (msg.type() === 'error') problems.push(`[${view.name}] console: ${msg.text()}`);
   });
@@ -3439,7 +3439,7 @@ for (const view of [
     if (dialog.type() !== 'beforeunload') problems.push(`[${view.name}] the page opened a browser ${dialog.type()} dialog: ${dialog.message()}`);
     void dialog.accept();
   });
-  await freshStart(page);
+  await reloadPage(page);
   const laidOut = await page.evaluate(() => window.innerWidth);
   if (laidOut !== view.width) problems.push(`[${view.name}] the page is laid out ${laidOut}px wide in a ${view.width}px viewport`);
   const validation = await page.evaluate(() => ({
@@ -3473,7 +3473,7 @@ for (const view of [
   }
   if (view.name === 'iphone') await fieldSize(page, view.name, 'on the first page');
   await tablePage(page, view.name, shotPrefix);
-  await settle(page);
+  await waitForRender(page);
   const hosts = await page.evaluate(() => {
     const pick = (sel) => {
       const el = document.querySelector(sel);
@@ -3490,7 +3490,7 @@ for (const view of [
   await graphPopup(page, view.name, shotPrefix);
   if (view.name === 'iphone' && (await page.locator('[data-role="mode-edit"]').count()) > 0) await phonePaste(page, view.name);
   if (view.name === 'desktop' && (await page.locator('[data-role="mode-edit"]').count()) > 0) {
-    await freshStart(page);
+    await reloadPage(page);
     await focusReturn(page, view.name);
   }
   if (mode === '' && view.name === 'desktop') {
@@ -3498,16 +3498,16 @@ for (const view of [
     await graphGestures(page, view.name);
   }
   if (mode === 'interact' && view.name === 'desktop') {
-    await freshStart(page);
+    await reloadPage(page);
     await interactions(page, view.name);
     await page.screenshot({ path: `${shotPrefix}-${view.name}-edited.png` });
   }
   if ((await page.locator('[data-role="mode-edit"]').count()) > 0) await graphDrag(page, view.name, shotPrefix);
-  if (view.name === 'desktop') await goToParent(page, view.name);
+  if (view.name === 'desktop') await goToRelated(page, view.name);
   if (view.name === 'desktop') await labelPriority(page, view.name);
   if (view.name === 'desktop') await backForward(page, view.name, shotPrefix);
   if (view.name === 'desktop') await tableRows(page, view.name, shotPrefix);
-  if (view.name === 'desktop') await tinyRows(page, view.name, shotPrefix);
+  if (view.name === 'desktop') await rowsOnEmptyTabs(page, view.name, shotPrefix);
   // Last on the page: every load after it is past the heap limit.
   if (view.name === 'desktop' && mode === '') await largeView(page, view.name, shotPrefix);
   await page.close();

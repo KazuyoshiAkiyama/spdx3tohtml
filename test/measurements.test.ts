@@ -25,7 +25,7 @@ describe('the time ceilings of scripts/measure-limits.json', () => {
       const row = rows.find((r) => r.document === c.document && r.metric === c.metric && r.measured === c.measured);
       if (!row?.machine?.startsWith('GitHub runner')) assert.fail(`${c.document}, ${c.metric}: no row from a GitHub runner measured at ${c.measured} in docs/measurements.tsv`);
       assert.equal(Number(row.median), c.baseline, `${c.document}, ${c.metric}: the baseline is not the median of that row`);
-      assert.equal(c.limit, 2 * c.baseline, `${c.document}, ${c.metric}: the ceiling is not 2 x the baseline of ${c.baseline} ${c.unit}. Raising a ceiling needs the owner (open question 36 of docs/roadmap-v1.md).`);
+      assert.equal(c.limit, 2 * c.baseline, `${c.document}, ${c.metric}: the limit is not 2 x the baseline of ${c.baseline} ${c.unit}. Ask a maintainer before you raise a limit.`);
     });
   }
 });

@@ -55,7 +55,7 @@
     { "match": "schema/**", "categories": ["validate", "model"] },
     { "match": "config/**", "categories": ["config"] },
     { "match": "test/manifest.json", "categories": ["release"] },
-    { "match": "test/{corpus,meaning}.ts", "categories": ["corpus"] },
+    { "match": "test/{corpus,normalized}.ts", "categories": ["corpus"] },
     { "match": "test/random-edits.ts", "categories": ["edit"] },
     { "match": "test/golden.ts", "categories": ["cli", "config"] },
     { "match": "test/golden/{help,rehash-help}.txt", "categories": ["cli"] },

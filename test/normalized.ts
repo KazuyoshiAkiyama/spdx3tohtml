@@ -17,7 +17,7 @@ function meaning(text: string): string {
   return canonical({ ...rest, '@graph': elements });
 }
 
-export function assertSameMeaning(exported: string, read: string): void {
+export function assertSameNormalized(exported: string, read: string): void {
   const a = meaning(exported);
   const b = meaning(read);
   if (a === b) return;

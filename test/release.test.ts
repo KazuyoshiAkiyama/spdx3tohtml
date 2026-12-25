@@ -129,7 +129,7 @@ describe('scripts/check-measure-limits.mjs', () => {
     assert.equal(check((c) => c.limit).status, 0);
     const over = check((c) => (c === first ? c.limit + 1 : c.limit));
     assert.equal(over.status, 1);
-    assert.match(over.stderr, new RegExp(`over the ceiling of ${first?.limit} `));
+    assert.match(over.stderr, new RegExp(`over the limit of ${first?.limit} `));
     const unmeasured = check((c) => (c === first ? undefined : c.limit));
     assert.equal(unmeasured.status, 1);
     assert.match(unmeasured.stderr, /not measured/);

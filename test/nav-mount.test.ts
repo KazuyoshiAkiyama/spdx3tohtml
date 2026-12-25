@@ -270,7 +270,7 @@ describe('Back and Forward between the screens', () => {
   it('pins the node of a jump made where the depth limit is off, so the Human view with no filter draws it, and one Undo takes the pin away', () => {
     const source = largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]);
     const contexts: [string, (page: Page) => void, (page: Page) => void][] = [
-      ['the Graph view', (page) => page.click('button[data-role="graph-full"]'), (page) => page.click('button[data-role="graph-simplified"]')],
+      ['the full graph', (page) => page.click('button[data-role="graph-full"]'), (page) => page.click('button[data-role="graph-simplified"]')],
       ['a search', (page) => page.search('bad-file'), (page) => page.search('')],
       ['a type filter', (page) => typeFilter(page, 'software_File'), (page) => typeFilter(page, '')],
       ['a neighbor graph', (page) => page.click('#details-panel button[data-role="show-neighbors"]'), (page) => page.click('[data-role="breadcrumb-root"]')],
@@ -290,7 +290,7 @@ describe('Back and Forward between the screens', () => {
     goToIssue(page, 'name must be string');
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
-    assert.equal(page.find('button[data-role="graph-full"]').getAttribute('aria-pressed'), 'true', 'the Undo takes back only the jump');
+    assert.equal(page.find('button[data-role="graph-full"]').getAttribute('aria-pressed'), 'true', 'the Undo takes back only the move');
     assert.equal(page.screen().inspected, 'pkg-3');
     page.click('button[data-role="graph-simplified"]');
     assert.equal(page.drawn().includes('bad-file'), false, 'one Undo takes the pin away');
@@ -633,7 +633,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(goToButton.getAttribute('aria-label'), 'Go to the chosen related element');
     assert.equal(goToButton.getAttribute('title'), 'Go to the chosen related element: “Referenced by” lists the elements that refer to this element by a relationship, rootElement, or subject, and “References” lists the elements that this element refers to');
     assert.equal(goToButton.textContent, '');
-    assert.deepEqual(choices(page, 'popup', '↖︎'), ['↖︎ dependsOn: pkg-0'], 'one parent still gets the list');
+    assert.deepEqual(choices(page, 'popup', '↖︎'), ['↖︎ dependsOn: pkg-0'], 'one referencing element still gets the list');
     page.click('button[data-role="popup-go-to"]');
     assert.equal(title(page), 'pkg-0');
     assert.equal(page.drawn().length, 71);
@@ -664,7 +664,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.click('button[data-role="undo"]');
     assert.equal(page.drawn().length, 72);
     page.click('button[data-role="undo"]');
-    assert.equal(shown(page, 'file-9-9'), false, 'Undo takes the pin of the parent away');
+    assert.equal(shown(page, 'file-9-9'), false, 'Undo takes the pin of the referencing element away');
     page.click('button[data-role="redo"]');
     assert.equal(shown(page, 'file-9-9'), true);
 
@@ -759,7 +759,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
   it('goes to a child by its icon, or by the choice of several children, outside the drawn depth, as one Undo step', () => {
     const page = open(largeGraph([{ type: 'Annotation', spdxId: 'urn:note', name: 'note', annotationType: 'other', subject: 'urn:pkg-9' }]), '', { page: 'graph' });
     page.pick('urn:note', 'node');
-    assert.deepEqual(choices(page, 'popup', ''), ['↘︎ subject: pkg-9'], 'one child still gets the list');
+    assert.deepEqual(choices(page, 'popup', ''), ['↘︎ subject: pkg-9'], 'one referenced element still gets the list');
     page.click('button[data-role="popup-go-to"]');
     assert.equal(title(page), 'pkg-9');
     assert.equal(shown(page, 'file-9-3'), false);
@@ -773,7 +773,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(shown(page, 'file-9-3'), true);
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
-    assert.equal(shown(page, 'file-9-3'), false, 'Undo takes the pin of the child away');
+    assert.equal(shown(page, 'file-9-3'), false, 'Undo takes the pin of the referenced element away');
     page.click('button[data-lang="ja"]');
     assert.deepEqual([...page.root.querySelectorAll<HTMLOptGroupElement>('#details-panel optgroup')].map((group) => group.label), ['参照元', '参照先']);
   });

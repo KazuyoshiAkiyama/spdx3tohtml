@@ -131,8 +131,8 @@ describe('--theme', () => {
       for (const [at, node] of nodes.entries()) {
         for (const other of nodes.slice(at + 1)) assert.ok(distance(node, other) >= 30, `${name}: ${node} and ${other} are too near`);
       }
-      for (const node of nodes) assert.ok(distance(node, v['--panel'] ?? '') >= 60, `${name}: ${node} is too near the stage`);
-      assert.ok(distance(v['--graph-selected'] ?? '', v['--panel'] ?? '') >= 60, `${name}: the selection is too near the stage`);
+      for (const node of nodes) assert.ok(distance(node, v['--panel'] ?? '') >= 60, `${name}: ${node} is too near the background of the graph`);
+      assert.ok(distance(v['--graph-selected'] ?? '', v['--panel'] ?? '') >= 60, `${name}: the selection is too near the background of the graph`);
       assert.ok(contrast(v['--graph-ink'] ?? '', v['--graph-halo'] ?? '') >= 4.5, `${name}: the label of a node`);
     }
   });
