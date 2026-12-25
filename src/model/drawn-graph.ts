@@ -5,7 +5,7 @@ import { graphElements, simplifiedElements, type GraphStyle, type GraphElements 
 import type { Filter } from './query.ts';
 import { scopeElements, scopeMembers } from './scope.ts';
 
-export interface SceneView {
+export interface DrawnGraphInput {
   doc: SpdxDocument;
   scope: number | null;
   graphStyle: GraphStyle;
@@ -25,19 +25,19 @@ function inScope(doc: SpdxDocument, scope: number | null, elements: GraphElement
 
 export function documentElements(doc: SpdxDocument, graphStyle: GraphStyle): GraphElements {
   if (documentCache?.root === doc.root && documentCache.graphStyle === graphStyle) return documentCache.elements;
-  letGoDocumentElements();
+  clearDocumentElements();
   const elements = graphElements(doc, { query: '', type: '' }, { graphStyle });
   documentCache = { root: doc.root, graphStyle, elements };
   return elements;
 }
 
-export function letGoDocumentElements(): void {
+export function clearDocumentElements(): void {
   documentCache = null;
 }
 
-function cut(doc: SpdxDocument, scope: number | null, graphStyle: GraphStyle, whole: () => GraphElements): GraphElements {
+function cachedScopedElements(doc: SpdxDocument, scope: number | null, graphStyle: GraphStyle, whole: () => GraphElements): GraphElements {
   if (scopedCache?.root === doc.root && scopedCache.scope === scope && scopedCache.graphStyle === graphStyle) return scopedCache.elements;
-  // The cut of the root scope is a whole graph: it must not stay reachable while the next whole graph is built.
+  // The elements of the null scope are the whole graph: it must not stay reachable while the next whole graph is built.
   scopedCache = null;
   const elements = inScope(doc, scope, whole());
   scopedCache = { root: doc.root, scope, graphStyle, elements };
@@ -45,12 +45,12 @@ function cut(doc: SpdxDocument, scope: number | null, graphStyle: GraphStyle, wh
 }
 
 export function scopedElements(doc: SpdxDocument, scope: number | null, graphStyle: GraphStyle): GraphElements {
-  return cut(doc, scope, graphStyle, () => documentElements(doc, graphStyle));
+  return cachedScopedElements(doc, scope, graphStyle, () => documentElements(doc, graphStyle));
 }
 
 export function depthElements(doc: SpdxDocument, scope: number | null, graphStyle: GraphStyle): GraphElements {
   if (scope === null || graphStyle === 'simplified') return scopedElements(doc, scope, 'simplified');
-  return cut(doc, scope, 'simplified', () => simplifiedElements(doc, { query: '', type: '' }, scopeMembers(doc, scope)));
+  return cachedScopedElements(doc, scope, 'simplified', () => simplifiedElements(doc, { query: '', type: '' }, scopeMembers(doc, scope)));
 }
 
 export function scopeDepth(doc: SpdxDocument, scope: number | null, graphStyle: GraphStyle): DepthInfo {
@@ -60,7 +60,7 @@ export function scopeDepth(doc: SpdxDocument, scope: number | null, graphStyle: 
   return info;
 }
 
-export function sceneElements(view: SceneView): GraphElements {
+export function elementsToDraw(view: DrawnGraphInput): GraphElements {
   const { doc, scope, graphStyle, filter, center, depth, expansion } = view;
   if (center !== null) return detailElements(doc, center);
   const filtered = filter.query.trim() !== '' || filter.type !== '';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { documentElements } from '../src/model/scene.ts';
+import { documentElements } from '../src/model/drawn-graph.ts';
 import { NESTED, open } from './support/table-page.ts';
 
 setFlagsFromString('--expose-gc');

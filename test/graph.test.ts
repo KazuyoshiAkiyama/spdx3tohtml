@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { elementId, graphOf, parseDocument } from '../src/model/document.ts';
 import { graphElements, FAMILY_COLOR, type GraphElements, type GraphNodeData } from '../src/model/presentation.ts';
 import { indexesInRect, isClick, nearestNode } from '../src/app/hit.ts';
-import { DAGRE_BUDGET, flowDirection, layoutEngine, layoutPositions } from '../src/app/layout.ts';
+import { DAGRE_NODE_LIMIT, flowDirection, layoutEngine, layoutPositions } from '../src/app/layout.ts';
 import { DASH, HALO_COLOR, HALO_OPACITY, INK } from '../src/app/paint.ts';
 import { fixture } from './fixture.ts';
 
@@ -133,8 +133,8 @@ describe('graph layout', () => {
       }
       return { nodes, edges };
     };
-    const within = star(DAGRE_BUDGET - 1);
-    const { nodes, edges } = star(DAGRE_BUDGET);
+    const within = star(DAGRE_NODE_LIMIT - 1);
+    const { nodes, edges } = star(DAGRE_NODE_LIMIT);
     assert.equal(layoutEngine('dagre', within), 'dagre');
     assert.equal(layoutEngine('dagre', { nodes, edges }), 'columns');
     assert.equal(layoutEngine('concentric', { nodes, edges }), 'columns');
@@ -148,7 +148,7 @@ describe('graph layout', () => {
   });
 
   it('counts the ranks that an edge crosses, without the edges that close a cycle, loop, or leave the graph', () => {
-    const last = DAGRE_BUDGET / 2 - 1;
+    const last = DAGRE_NODE_LIMIT / 2 - 1;
     const nodes = Array.from({ length: last + 1 }, (_, index) => node(`c${index}`, index));
     const chain = nodes.slice(1).map((_, index) => edge(`e${index}`, `c${index}`, `c${index + 1}`));
     const long = edge('long', 'c0', `c${last}`);

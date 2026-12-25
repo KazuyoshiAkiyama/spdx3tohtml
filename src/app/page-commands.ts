@@ -1,11 +1,11 @@
 import { elementId, graphOf, isRelationship, type SpdxDocument } from '../model/document.ts';
-import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, withoutGhosts, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
+import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, withoutFadingNodes, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType } from '../model/classify.ts';
 import { detailElements } from '../model/detail-graph.ts';
 import { draws, graphElements, type GraphStyle, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel, type GridTab, type TabId } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
-import { depthElements, documentElements, sceneElements, scopeDepth, scopedElements } from '../model/scene.ts';
+import { depthElements, documentElements, elementsToDraw, scopeDepth, scopedElements } from '../model/drawn-graph.ts';
 import type { Renames } from '../model/stamp.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { diffRows, type DiffBase } from '../model/diff-rows.ts';
@@ -182,11 +182,11 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function currentElements(): GraphElements {
     const filter = { query: state.query, type: state.type };
-    return sceneElements({ doc: state.doc, scope: scopeAt(), graphStyle: state.graphStyle, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
+    return elementsToDraw({ doc: state.doc, scope: scopeAt(), graphStyle: state.graphStyle, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
   }
 
   function clearElements(): GraphElements {
-    return withoutGhosts(currentElements());
+    return withoutFadingNodes(currentElements());
   }
 
   function currentNav(): Nav {

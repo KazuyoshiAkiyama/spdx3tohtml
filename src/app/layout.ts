@@ -6,7 +6,7 @@ import type { Point } from './hit.ts';
 export type FlowDirection = 'LR' | 'TB';
 type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'detail';
 
-export const DAGRE_BUDGET = 2000;
+export const DAGRE_NODE_LIMIT = 2000;
 
 const LABEL_HEIGHT = 18;
 const LABEL_CHAR = 6.2;
@@ -96,9 +96,9 @@ function longestPathRanks(elements: GraphElements): Map<string, number> {
 
 export function layoutEngine(layout: string, elements: GraphElements): LayoutEngine {
   if (layout === 'detail') return 'detail';
-  if (elements.nodes.length > DAGRE_BUDGET) return 'columns';
+  if (elements.nodes.length > DAGRE_NODE_LIMIT) return 'columns';
   if (layout === 'concentric') return 'rings';
-  return hierarchyCost(elements) > DAGRE_BUDGET ? 'columns' : 'dagre';
+  return hierarchyCost(elements) > DAGRE_NODE_LIMIT ? 'columns' : 'dagre';
 }
 
 export function layoutPositions(elements: GraphElements, layout: string, direction: FlowDirection): Map<string, Point> {

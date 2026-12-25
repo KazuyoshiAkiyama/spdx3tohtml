@@ -79,8 +79,8 @@ export function withDepth(elements: GraphElements, info: DepthInfo): GraphElemen
   return { nodes, edges: elements.edges };
 }
 
-export const SCENE_BUDGET = 1000;
-export const EXPANSION_CAP = 100;
+export const START_NODE_LIMIT = 1000;
+export const EXPANSION_LIMIT = 100;
 
 interface DepthSplit {
   whole: number;
@@ -94,7 +94,7 @@ function splitDepth(value: number): DepthSplit {
   return { whole, fraction, frontier: fraction > 0 ? whole + 1 : whole };
 }
 
-const GHOST_FADE_GAMMA = 2.2;
+const FADE_GAMMA = 2.2;
 
 export function wholeIfNear(value: number): number {
   const near = Math.round(value);
@@ -105,10 +105,10 @@ export function levelOpacity(level: number, value: number | null): number {
   if (value === null) return 1;
   const { whole, fraction } = splitDepth(value);
   if (level <= whole) return 1;
-  return level === whole + 1 ? fraction ** GHOST_FADE_GAMMA : 0;
+  return level === whole + 1 ? fraction ** FADE_GAMMA : 0;
 }
 
-export function sameDepthScene(left: number | null, right: number | null): boolean {
+export function sameDrawnDepth(left: number | null, right: number | null): boolean {
   if (left === null || right === null) return left === right;
   const from = splitDepth(left);
   const to = splitDepth(right);
@@ -142,7 +142,7 @@ export const NO_EXPANSION: Expansion = { counts: new Map(), pinned: new Set() };
 export function expandMore(expansion: Expansion, id: string, link?: ExpansionLink): Expansion {
   const counts = new Map(expansion.counts);
   const key = link ? linkKey(id, link) : id;
-  counts.set(key, (counts.get(key) ?? 0) + EXPANSION_CAP);
+  counts.set(key, (counts.get(key) ?? 0) + EXPANSION_LIMIT);
   return { counts, pinned: expansion.pinned };
 }
 
@@ -164,10 +164,10 @@ export function limitDepth(
   const { whole: limit, frontier } = splitDepth(value);
   const depthOfNode = (id: string): number => info.depth.get(id) ?? 1;
   const order = elements.nodes.map((node) => node.data.id).sort((left, right) => depthOfNode(left) - depthOfNode(right));
-  const carrier = new Map<string, string>();
-  const revealed = new Set<string>();
+  const drawnAncestor = new Map<string, string>();
+  const shownByExpansion = new Set<string>();
   const expanded = new Set<string>();
-  const ghosts = new Set<string>();
+  const fading = new Set<string>();
   const taken = new Map<string, number>();
   const collapsed = new Map<string, number>();
   const collapsedBy = new Map<string, Map<string, CollapsedLink>>();
@@ -183,24 +183,24 @@ export function limitDepth(
   }
   for (const id of order) {
     const parent = info.parent.get(id);
-    const above = parent === undefined ? undefined : carrier.get(parent);
+    const above = parent === undefined ? undefined : drawnAncestor.get(parent);
     if (depthOfNode(id) <= limit || parent === undefined || above === undefined) {
-      carrier.set(id, id);
+      drawnAncestor.set(id, id);
       continue;
     }
     const own = links.get(id) ?? [];
-    const quota = above !== parent || ghosts.has(parent) ? undefined : [parent, ...own.map((link) => linkKey(parent, link))]
+    const quota = above !== parent || fading.has(parent) ? undefined : [parent, ...own.map((link) => linkKey(parent, link))]
       .find((key) => (taken.get(key) ?? 0) < (expansion.counts.get(key) ?? 0));
     if (expansion.pinned.has(id) || quota !== undefined) {
       if (quota !== undefined) {
         taken.set(quota, (taken.get(quota) ?? 0) + 1);
         expanded.add(parent);
       }
-      carrier.set(id, id);
-      revealed.add(id);
+      drawnAncestor.set(id, id);
+      shownByExpansion.add(id);
       continue;
     }
-    carrier.set(id, above);
+    drawnAncestor.set(id, above);
     if (above === parent) {
       collapsed.set(parent, (collapsed.get(parent) ?? 0) + 1);
       const tally = collapsedBy.get(parent) ?? new Map<string, CollapsedLink>();
@@ -211,15 +211,15 @@ export function limitDepth(
       collapsedBy.set(parent, tally);
     }
     if (depthOfNode(id) <= frontier) {
-      ghosts.add(id);
-      carrier.set(id, id);
+      fading.add(id);
+      drawnAncestor.set(id, id);
     }
   }
   const badges = new Map<string, number>();
   const drawn = new Set<string>();
   for (const node of elements.nodes) {
     const id = node.data.id;
-    const at = carrier.get(id) ?? id;
+    const at = drawnAncestor.get(id) ?? id;
     if (at === id) drawn.add(id);
     else badges.set(at, (badges.get(at) ?? 0) + 1);
   }
@@ -227,16 +227,16 @@ export function limitDepth(
     const id = node.data.id;
     if (!drawn.has(id)) return [];
     const badge = badges.get(id);
-    if (ghosts.has(id)) return [{ data: { ...node.data, zone: 'ghost' as const, ...(badge === undefined ? {} : { badge }) } }];
+    if (fading.has(id)) return [{ data: { ...node.data, zone: 'fading' as const, ...(badge === undefined ? {} : { badge }) } }];
     const more = collapsed.get(id);
-    if (badge === undefined && more === undefined && !revealed.has(id) && !expanded.has(id)) return [node];
+    if (badge === undefined && more === undefined && !shownByExpansion.has(id) && !expanded.has(id)) return [node];
     return [{
       data: {
         ...node.data,
         ...(badge === undefined ? {} : { badge }),
         ...(more === undefined ? {} : { collapsed: more, collapsedBy: byCount(collapsedBy.get(id)) }),
         ...(expanded.has(id) ? { expanded: true } : {}),
-        ...(revealed.has(id) ? { zone: 'revealed' as const } : {}),
+        ...(shownByExpansion.has(id) ? { zone: 'expanded-child' as const } : {}),
       },
     }];
   });
@@ -244,17 +244,17 @@ export function limitDepth(
   return { elements: { nodes, edges } };
 }
 
-let lastWalk: { elements: GraphElements; info: DepthInfo; limit: number; counts: Expansion['counts']; expandedPins: string; drawn: ReadonlySet<string> } | undefined;
+let lastLimited: { elements: GraphElements; info: DepthInfo; limit: number; counts: Expansion['counts']; expandedPins: string; drawn: ReadonlySet<string> } | undefined;
 
 export function drawnAt(elements: GraphElements, info: DepthInfo, limit: number, expansion: Expansion): (id: string) => boolean {
   const pinned = (id: string): boolean => info.depth.has(id) && expansion.pinned.has(id);
   if (expansion.counts.size === 0) return (id) => (info.depth.get(id) ?? Infinity) <= limit || pinned(id);
   const expandedPins = [...new Set([...expansion.counts.keys()].map(nodeOfKey))].filter(pinned).join('\n');
-  if (lastWalk?.elements !== elements || lastWalk.info !== info || lastWalk.limit !== limit || lastWalk.counts !== expansion.counts || lastWalk.expandedPins !== expandedPins) {
-    const walk = limitDepth(elements, info, limit, { counts: expansion.counts, pinned: new Set(expandedPins === '' ? [] : expandedPins.split('\n')) });
-    lastWalk = { elements, info, limit, counts: expansion.counts, expandedPins, drawn: new Set(walk.elements.nodes.map((node) => node.data.id)) };
+  if (lastLimited?.elements !== elements || lastLimited.info !== info || lastLimited.limit !== limit || lastLimited.counts !== expansion.counts || lastLimited.expandedPins !== expandedPins) {
+    const limited = limitDepth(elements, info, limit, { counts: expansion.counts, pinned: new Set(expandedPins === '' ? [] : expandedPins.split('\n')) });
+    lastLimited = { elements, info, limit, counts: expansion.counts, expandedPins, drawn: new Set(limited.elements.nodes.map((node) => node.data.id)) };
   }
-  const { drawn } = lastWalk;
+  const { drawn } = lastLimited;
   return (id) => drawn.has(id) || pinned(id);
 }
 
@@ -262,23 +262,23 @@ function byCount(tally: ReadonlyMap<string, CollapsedLink> | undefined): Collaps
   return [...(tally?.values() ?? [])].sort((left, right) => right.count - left.count || left.type.localeCompare(right.type, 'en') || left.direction.localeCompare(right.direction, 'en'));
 }
 
-export function startLimit(info: DepthInfo, cap: number = SCENE_BUDGET): number | null {
-  if (info.depth.size <= cap) return null;
+export function startLimit(info: DepthInfo, most: number = START_NODE_LIMIT): number | null {
+  if (info.depth.size <= most) return null;
   const perLevel: number[] = [];
   for (const level of info.depth.values()) perLevel[level] = (perLevel[level] ?? 0) + 1;
   let total = 0;
   let limit = 0;
   for (let level = 0; level <= info.max; level += 1) {
     total += perLevel[level] ?? 0;
-    if (total > cap) break;
+    if (total > most) break;
     limit = level;
   }
   return Math.max(1, limit);
 }
 
-export function withoutGhosts(elements: GraphElements): GraphElements {
-  if (!elements.nodes.some((node) => node.data.zone === 'ghost')) return elements;
-  const nodes = elements.nodes.filter((node) => node.data.zone !== 'ghost');
+export function withoutFadingNodes(elements: GraphElements): GraphElements {
+  if (!elements.nodes.some((node) => node.data.zone === 'fading')) return elements;
+  const nodes = elements.nodes.filter((node) => node.data.zone !== 'fading');
   const kept = new Set(nodes.map((node) => node.data.id));
   return { nodes, edges: elements.edges.filter((edge) => kept.has(edge.data.source) && kept.has(edge.data.target)) };
 }

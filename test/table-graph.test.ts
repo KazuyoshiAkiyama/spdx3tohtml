@@ -289,10 +289,10 @@ describe('graph of a package', () => {
     const link = cell('base-files', 'name').querySelector('button[data-role="package-graph"]');
     assert.ok(link);
     fire(link, 'click');
-    const scene = seen.at(-1);
-    assert.equal(scene?.nodes.find((node) => node.data.label === 'base-files')?.data.depth, 0);
-    assert.equal(scene?.nodes.filter((node) => node.data.type === 'software_File').every((node) => node.data.depth === 1), true);
-    assert.equal(scene?.nodes.some((node) => node.data.type === 'SpdxDocument'), false);
+    const drawn = seen.at(-1);
+    assert.equal(drawn?.nodes.find((node) => node.data.label === 'base-files')?.data.depth, 0);
+    assert.equal(drawn?.nodes.filter((node) => node.data.type === 'software_File').every((node) => node.data.depth === 1), true);
+    assert.equal(drawn?.nodes.some((node) => node.data.type === 'SpdxDocument'), false);
     assert.match(find('[data-role="counts"]').textContent ?? '', /^Nodes 1[34] /);
   });
 

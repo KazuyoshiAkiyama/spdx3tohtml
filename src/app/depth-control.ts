@@ -1,5 +1,5 @@
 import type { Lang } from '../html/page.ts';
-import { NO_EXPANSION, sameDepthScene, snapDepth, stepLimit, wholeIfNear, type DepthInfo, type Expansion } from '../model/depth.ts';
+import { NO_EXPANSION, sameDrawnDepth, snapDepth, stepLimit, wholeIfNear, type DepthInfo, type Expansion } from '../model/depth.ts';
 import type { GraphStyle } from '../model/presentation.ts';
 import { text } from './i18n.ts';
 import { SVG_NS } from './shapes.ts';
@@ -253,7 +253,7 @@ export function depthSlider({ state, info, detail, record, keepDrawnSelection, r
     const before = fade();
     value = Math.max(1, Math.min(info().max, wholeIfNear(to)));
     const after = fade();
-    if (before !== null && sameDepthScene(before, after)) {
+    if (before !== null && sameDrawnDepth(before, after)) {
       setFade(after);
       update();
       return;

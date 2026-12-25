@@ -41,7 +41,7 @@ interface NodeAttributes {
   depth: number;
   degree: number;
   badge: number;
-  revealed: boolean;
+  shownByExpansion: boolean;
   key: string;
   home: Point;
 }
@@ -74,7 +74,7 @@ export const attachSigma: GraphAttach = (container, elements, layout, onSelect, 
   const droppedByKey = new Map<string, Point>();
   let reached: Extent | null = null;
   const clarity = (attributes: NodeAttributes): number => {
-    if (attributes.revealed || attributes.depth < 0) return 1;
+    if (attributes.shownByExpansion || attributes.depth < 0) return 1;
     return levelOpacity(attributes.depth, depthValue);
   };
   const edgeClarity = (key: string): number => Math.min(...graph.extremities(key).map((end) => clarity(graph.getNodeAttributes(end))));
@@ -466,7 +466,7 @@ function fill(owner: Document, graph: MultiDirectedGraph<NodeAttributes, EdgeAtt
       depth: data.depth ?? -1,
       degree: data.degree,
       badge: data.badge ?? 0,
-      revealed: data.zone === 'revealed',
+      shownByExpansion: data.zone === 'expanded-child',
       key: data.key,
       home,
     });

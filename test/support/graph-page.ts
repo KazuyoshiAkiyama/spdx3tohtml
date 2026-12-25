@@ -52,7 +52,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
     assert.ok(found, label);
     return found.index;
   };
-  const zoned = (ghost: boolean): number => seen.at(-1)?.nodes.filter((entry) => (entry.data.zone === 'ghost') === ghost).length ?? 0;
+  const zoned = (fading: boolean): number => seen.at(-1)?.nodes.filter((entry) => (entry.data.zone === 'fading') === fading).length ?? 0;
   return {
     document,
     root,
@@ -66,7 +66,7 @@ export function page(source: string = fixture('agl-base-files.spdx.json')) {
     pick: (label: string) => onSelect(nodeOf(label), 'node'),
     wheel: (delta: number) => onWheel(delta),
     drawn: () => zoned(false),
-    ghosts: () => zoned(true),
+    fadingNodes: () => zoned(true),
     get slider(): HTMLElement {
       const found = root.querySelector<HTMLElement>('[data-role="depth"]');
       assert.ok(found);

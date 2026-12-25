@@ -1,13 +1,13 @@
 import { createApp } from 'vue';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
-import { NO_EXPANSION, startLimit, withoutGhosts } from '../model/depth.ts';
+import { NO_EXPANSION, startLimit, withoutFadingNodes } from '../model/depth.ts';
 import { shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { inspect } from '../model/inspect.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
-import { letGoDocumentElements } from '../model/scene.ts';
+import { clearDocumentElements } from '../model/drawn-graph.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
@@ -83,7 +83,7 @@ export function mount(options: MountOptions): Mounted {
   releasePage = null;
   activeApp?.unmount();
   activeApp = null;
-  beforeCellsBuild(letGoDocumentElements);
+  beforeCellsBuild(clearDocumentElements);
   const base = options.diff ?? null;
   const tableLayout = base ? withChangeColumn(options.layout ?? DEFAULT_LAYOUT) : options.layout ?? DEFAULT_LAYOUT;
   const propertyKeysOf = layoutPropertyKeys(tableLayout);
@@ -401,14 +401,14 @@ export function mount(options: MountOptions): Mounted {
     }
     const depthMax = depthInfo().max;
     if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
-    const scene = currentElements();
-    const elements = withoutGhosts(scene);
+    const drawn = currentElements();
+    const elements = withoutFadingNodes(drawn);
     depth.update();
     const layoutName = center === null ? state.layout : 'detail';
     renderLegend(api.legendHost, elements, center === null ? elementsOfScope() : null, current, center === null ? state.type : null, user(chooseType));
     renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
-    drawGraph(api.graphHost, scene, layoutName);
+    drawGraph(api.graphHost, drawn, layoutName);
     session.graph?.setDepthFade(center === null ? depth.fade() : null);
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
@@ -439,7 +439,7 @@ export function mount(options: MountOptions): Mounted {
       }),
     });
     popupKey = paneKey;
-    countsText = countsLine(elements, layoutEngine(layoutName, scene) === 'columns');
+    countsText = countsLine(elements, layoutEngine(layoutName, drawn) === 'columns');
     return actions;
   }
 

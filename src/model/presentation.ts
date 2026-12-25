@@ -41,7 +41,7 @@ export interface GraphNodeData {
   collapsed?: number;
   collapsedBy?: { type: string; direction: 'out' | 'in'; count: number }[];
   expanded?: boolean;
-  zone?: 'ghost' | 'revealed';
+  zone?: 'fading' | 'expanded-child';
   side?: DetailSide;
   external?: string;
   key: string;

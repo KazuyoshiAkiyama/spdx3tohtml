@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mount, type MountOptions } from '../src/app/mount.ts';
-import { SCENE_BUDGET } from '../src/model/depth.ts';
+import { START_NODE_LIMIT } from '../src/model/depth.ts';
 import { graphOf, parseDocument } from '../src/model/document.ts';
 import type { GraphElements } from '../src/model/presentation.ts';
-import { documentElements } from '../src/model/scene.ts';
+import { documentElements } from '../src/model/drawn-graph.ts';
 import { fixture } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
@@ -25,7 +25,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
   const view = document.defaultView;
   assert.ok(view);
   const root = freshRoot();
-  let scene: GraphElements | null = null;
+  let drawn: GraphElements | null = null;
   let focused: HTMLElement | null = null;
   view.HTMLElement.prototype.focus = function focus(this: HTMLElement): void { focused = this; };
   const centered: number[] = [];
@@ -39,8 +39,8 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
     searchDelay: options.searchDelay ?? 0,
     grid: mountPlainGrid,
     attachGraph: (_container, elements) => {
-      scene = elements;
-      return fakeGraph({ update(next) { scene = next; }, center(index) { centered.push(index); } });
+      drawn = elements;
+      return fakeGraph({ update(next) { drawn = next; }, center(index) { centered.push(index); } });
     },
   });
   const all = (selector: string): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(selector)];
@@ -57,8 +57,8 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
   };
   return {
     doc, all, find, fire, type, centered,
-    drawn: (index: number): boolean => scene !== null && (scene.nodes.some((node) => node.data.index === index) || scene.edges.some((edge) => edge.data.index === index)),
-    nodes: (): number => scene?.nodes.length ?? 0,
+    drawn: (index: number): boolean => drawn !== null && (drawn.nodes.some((node) => node.data.index === index) || drawn.edges.some((edge) => edge.data.index === index)),
+    nodes: (): number => drawn?.nodes.length ?? 0,
     issue: (text: string): void => {
       const found = all('#validation button').find((item) => item.textContent?.includes(text));
       assert.ok(found, text);
@@ -235,22 +235,22 @@ describe('jump from a validation issue to its node', () => {
   });
 
   it('adds a node and a relationship that the scene budget left out, and not the whole level', () => {
-    const files = Array.from({ length: SCENE_BUDGET + 200 }, (_item, at) => ({ type: 'software_File', spdxId: `urn:f${at}`, creationInfo: '_:info', ...(at === SCENE_BUDGET + 100 ? {} : { name: `f${at}` }) }));
+    const files = Array.from({ length: START_NODE_LIMIT + 200 }, (_item, at) => ({ type: 'software_File', spdxId: `urn:f${at}`, creationInfo: '_:info', ...(at === START_NODE_LIMIT + 100 ? {} : { name: `f${at}` }) }));
     const page = open(source([
       { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'd', creationInfo: '_:info', rootElement: ['urn:p'] },
       { type: 'software_Package', spdxId: 'urn:p', name: 'p', creationInfo: '_:info', software_packageVersion: '1' },
       { type: 'Relationship', spdxId: 'urn:contains', creationInfo: '_:info', from: 'urn:p', to: files.map((file) => file.spdxId), relationshipType: 'contains', completeness: 'wrong' },
       ...files,
     ]), { page: 'graph' });
-    const nameless = page.at(`urn:f${SCENE_BUDGET + 100}`);
+    const nameless = page.at(`urn:f${START_NODE_LIMIT + 100}`);
     const before = page.nodes();
-    assert.ok(before < SCENE_BUDGET);
+    assert.ok(before < START_NODE_LIMIT);
     assert.equal(page.drawn(nameless), false);
     assert.equal(page.drawn(page.at('urn:contains')), false);
     page.issue('/completeness');
     assert.ok(page.drawn(page.at('urn:contains')));
     assert.equal(page.nodes(), before + 1);
-    page.issue(`urn:f${SCENE_BUDGET + 100}: name is missing`);
+    page.issue(`urn:f${START_NODE_LIMIT + 100}: name is missing`);
     assert.ok(page.drawn(nameless));
     assert.equal(page.nodes(), before + 2);
     assert.deepEqual(page.centered, [page.at('urn:contains'), nameless]);

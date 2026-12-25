@@ -6,7 +6,7 @@ import { depthOf } from '../src/model/depth.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { setProperty } from '../src/model/edit.ts';
 import { graphElements, type GraphStyle } from '../src/model/presentation.ts';
-import { documentElements, letGoDocumentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
+import { documentElements, clearDocumentElements, scopeDepth, scopedElements } from '../src/model/drawn-graph.ts';
 import { scopeElements } from '../src/model/scope.ts';
 import { beforeCellsBuild } from '../src/model/table-cells.ts';
 import { positionsIn, tableFacts } from '../src/model/table-facts.ts';
@@ -18,7 +18,7 @@ setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;
 const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
-beforeCellsBuild(letGoDocumentElements);
+beforeCellsBuild(clearDocumentElements);
 
 function fromScratch(doc: SpdxDocument, scope: number, graphStyle: GraphStyle) {
   const fresh = parseDocument(JSON.stringify(doc.root));
@@ -67,17 +67,17 @@ describe('scene', () => {
     const simplified = new WeakRef(scopedElements(doc, null, 'simplified'));
     await turn();
     const name = element['name'];
-    let heldInTheBuild: boolean | undefined;
+    let reachableInTheBuild: boolean | undefined;
     Object.defineProperty(element, 'name', {
       enumerable: true,
       get() {
         collect();
-        heldInTheBuild ??= simplified.deref() !== undefined;
+        reachableInTheBuild ??= simplified.deref() !== undefined;
         return name;
       },
     });
     scopedElements(doc, null, 'full');
-    assert.equal(heldInTheBuild, false);
+    assert.equal(reachableInTheBuild, false);
   });
 
   it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {

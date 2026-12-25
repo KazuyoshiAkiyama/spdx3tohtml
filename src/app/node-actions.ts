@@ -1,4 +1,4 @@
-import { EXPANSION_CAP, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
+import { EXPANSION_LIMIT, type CollapsedLink, type ExpansionLink } from '../model/depth.ts';
 import type { SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
 import type { JsonObject } from '../model/json.ts';
@@ -94,7 +94,7 @@ function expandControls(
   onExpand: (link: ExpansionLink | null) => void,
 ): HTMLElement[] {
   if (actions.count === 0) return [];
-  const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_CAP, count) });
+  const step = (count: number): string => text(lang, 'expandMore', { count: Math.min(EXPANSION_LIMIT, count) });
   const expand = button(owner, step(actions.count), 'primary');
   expand.dataset['role'] = role;
   let link: CollapsedLink | null = null;
