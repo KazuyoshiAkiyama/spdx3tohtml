@@ -2,7 +2,8 @@ import { diffDocuments, type Change, type Detail, type DocumentDiff, type PatchL
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { Cells } from './table-cells.ts';
-import { cellText, tabAt, tabCounts, tableFacts, tabRows, withoutSource, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
+import { cellText, tabCounts, tabRows, withoutSource, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
+import { tabAt, tableFacts } from './table-facts.ts';
 import { GRID_TABS, type GridTab, type TabId } from './tabs.ts';
 import type { Cell } from './cell.ts';
 import type { VexStatement } from './vex.ts';

@@ -9,7 +9,8 @@ import { graphElements, type CanvasKind } from '../src/model/presentation.ts';
 import { documentElements, letGoDocumentElements, scopeDepth, scopedElements } from '../src/model/scene.ts';
 import { scopeElements } from '../src/model/scope.ts';
 import { beforeCellsBuild } from '../src/model/table-cells.ts';
-import { positionsIn, tableFacts, tabRows } from '../src/model/tables.ts';
+import { positionsIn, tableFacts } from '../src/model/table-facts.ts';
+import { tabRows } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 import { NESTED } from './support/table-page.ts';
 

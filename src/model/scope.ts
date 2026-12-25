@@ -2,7 +2,7 @@ import { elementId, endpoints, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { relationshipsOf } from './links.ts';
 import type { GraphElements } from './presentation.ts';
-import { dependenciesOf, itemsOf, tableFacts } from './tables.ts';
+import { dependenciesOf, itemsOf, tableFacts } from './table-facts.ts';
 
 export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   const index = documentIndex(doc);
