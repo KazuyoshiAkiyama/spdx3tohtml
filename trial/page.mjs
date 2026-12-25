@@ -40,12 +40,12 @@ async function openKernel(wasm, packed, { lap }) {
 const SIDES = {
   async today(watch) {
     const found = takePartsFromDocument(document, 'main', document.querySelector('script[data-version]').id);
-    // The page of today opens a document whole when 3 bytes for each character of JSON fit the limit of the heap. The builder has said how.
+    // The rule of src/app/main.ts. It only records the choice of the page of today: data-form of the trial page decides here.
     watch.laps.opensWhole = found.jsonCharacters * 3 <= performance.memory.jsHeapSizeLimit ? 1 : 0;
     if (document.body.dataset.form === 'stored') {
       const stored = await openDocument(found, 256_000_000 / 3, () => {});
       watch.lap('stored');
-      return { n: stored.columns.partOf.length };
+      return { stored, n: stored.columns.partOf.length };
     }
     const whole = await readWholeDocument(found, () => {});
     watch.lap('parts');
@@ -60,6 +60,36 @@ const SIDES = {
     const side = twin.open(image);
     watch.lap('index');
     return side;
+  },
+  // The twin with its strings in workers, as the page of today has a pool for a stored document.
+  async pool(watch) {
+    const side = await SIDES.twin(watch);
+    const source = URL.createObjectURL(new Blob([document.getElementById('app').textContent]));
+    const workers = Array.from({ length: Math.max(1, Math.min(8, navigator.hardwareConcurrency - 1)) }, () => new Worker(source));
+    const strings = side.strings(), lengths = strings.map(([, start]) => start.length - 1);
+    strings.forEach(([bytes, start], kind) => {
+      let from = 0;
+      workers.forEach((worker, i) => {
+        const end = i === workers.length - 1 ? start.length - 1 : Math.max(from, start.findIndex((at) => at >= (bytes.length * (i + 1)) / workers.length));
+        const slice = { bytes: bytes.slice(start[from], start[end]), start: start.slice(from, end + 1).map((at) => at - start[from]) };
+        worker.postMessage({ kind, from, slice }, [slice.bytes.buffer, slice.start.buffer]);
+        from = end;
+      });
+    });
+    watch.lap('hand over');
+    return {
+      n: side.n,
+      // A needle with / or # needs the tails in the page, and this side answers only the others.
+      async search(needle) {
+        const scanned = lengths.map((length) => new Uint8Array(length));
+        await Promise.all(workers.map((worker) => new Promise((done, fail) => {
+          worker.onerror = fail;
+          worker.onmessage = ({ data }) => { data.forEach(({ from, hits }, kind) => scanned[kind].set(hits, from)); done(); };
+          worker.postMessage({ scan: needle });
+        })));
+        return side.search(needle, { texts: scanned[0], tails: scanned[1] });
+      },
+    };
   },
   async raw(watch) {
     const bytes = await inflated('image', watch), image = readImage(bytes.buffer, 0);
@@ -134,7 +164,17 @@ if (inPage) {
   };
 } else {
   let side;
+  const slices = [];
   onmessage = async ({ data }) => {
+    if (data.slice !== undefined) { slices[data.kind] = data; return; }
+    if (data.scan !== undefined) {
+      const found = slices.map((slice) => {
+        const { start, bytes } = slice.slice, hits = new Uint8Array(start.length - 1);
+        twin.scan((slice.lower ??= twin.lowerCase(bytes)), start, data.scan, hits);
+        return { from: slice.from, hits };
+      });
+      return postMessage(found, found.map(({ hits }) => hits.buffer));
+    }
     if (data.wasm === undefined) return postMessage(side.searchFiles(data.needle));
     side = await openKernel(data.wasm, data.packed, stopwatch());
     postMessage({ n: side.n });

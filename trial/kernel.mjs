@@ -23,12 +23,12 @@ function caller(instance) {
   const words = () => { const [at, length] = answer(); crossed.bytesOut += length * 4; return new Uint32Array(memory(), at, length).slice(); };
   const bytes = () => { const [at, length] = answer(); crossed.bytesOut += length; return new Uint8Array(memory(), at, length); };
   const section = (number, isBytes) => { call('section', number); const [at, length] = answer(); return isBytes ? new Uint8Array(memory(), at, length) : new Uint32Array(memory(), at, length / 4); };
-  return { crossed, call, put, words, bytes, section, memory, answer };
+  return { crossed, call, put, words, bytes, section, answer };
 }
 
 // The side keeps no view of the memory over a call, because a view dies when the memory grows.
 export function open(instance, packed, lap = () => {}) {
-  const { crossed, call, put, words, bytes, section, memory, answer } = caller(instance);
+  const { crossed, call, put, words, bytes, section, answer } = caller(instance);
   put(packed);
   call('unpack');
   lap('unpack');
@@ -86,7 +86,6 @@ export function open(instance, packed, lap = () => {}) {
       const n = image('groupOf').length;
       for (let from = 0; from < n;) { from = call('export', from, size); yield bytes(); }
     },
-    bytes: () => memory().byteLength,
   };
 }
 

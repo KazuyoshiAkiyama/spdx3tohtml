@@ -722,7 +722,7 @@ impl Encoder {
         }
         self.group_codes.strings = Strings::default();
         let n = self.own_of.len();
-        // Id code -> number in the image, and back. An id without an element gets its last number in `settle`.
+        // Id code -> number in the image, and back. The ids without an element get their last numbers below, by first occurrence.
         let mut order = vec![NONE; n];
         let mut number = vec![NONE; self.ids.beside.len()];
         for (element, &id) in self.own_of.iter().enumerate() {

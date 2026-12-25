@@ -1,5 +1,5 @@
 // Opens the pages of build-pages.mjs in headless Chromium, one browser for each run, the sides in turn.
-// usage: node bench.mjs <name> <runs> <side,side,...> [open|all|profile]   Writes one JSON line for each run to dist/trial/runs.jsonl.
+// usage: node bench.mjs <name> <runs> <side,side,...> [open|search|all|profile]   Writes one JSON line for each run to dist/trial/runs.jsonl.
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { loadavg } from 'node:os';
@@ -44,9 +44,13 @@ async function run(side) {
     const record = { name, side, what, load: loadavg()[0], at: new Date().toISOString() };
     record.open = await profiled('open', () => page.evaluate((side) => trial.open(side), side));
     record.afterOpen = await memory();
+    if (what === 'search') {
+      record.allFirst = await page.evaluate((needle) => trial.run('all', needle), NEEDLES[0]);
+      for (let i = 0; i < 4; i++) record.allAgain = await page.evaluate((needle) => trial.run('all', needle), NEEDLES[0]);
+    }
     // The code of today has no search, relations or export over a stored document that answer the same questions.
     const stored = await page.evaluate(() => document.body.dataset.form === 'stored');
-    if (what !== 'open' && !(stored && side === 'today')) {
+    if (!['open', 'search'].includes(what) && !(stored && side === 'today')) {
       const operation = (of, argument) => profiled(`${of} ${argument ?? ''}`, () => page.evaluate(([of, argument]) => trial.run(of, argument), [of, argument]));
       const files = [await operation('files', NEEDLES[0])];
       for (let i = 0; i < 4; i++) files.push(await operation('files', NEEDLES[0]));

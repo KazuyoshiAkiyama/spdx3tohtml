@@ -18,6 +18,21 @@ function sumStarts(start) {
   for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
 }
 
+export const lowerCase = (bytes) => latin1.decode(bytes).toLowerCase();
+
+// Marks each string that holds the needle.
+export function scan(text, start, needle, hits) {
+  const last = start.length - 2;
+  let string = 0;
+  for (let found = text.indexOf(needle); found >= 0; found = text.indexOf(needle, start[string])) {
+    let step = 1;
+    while (string + step <= last && start[string + step] <= found) { string += step; step *= 2; }
+    for (; step >= 1; step /= 2) if (string + step <= last && start[string + step] <= found) string += step;
+    hits[string] = 1;
+    if (++string > last) return;
+  }
+}
+
 // The loops over all elements are functions of their own, because a variable that a closure shares is slower in V8.
 function rowsOfGroups(groupOf, groupCount) {
   const n = groupOf.length, groupStart = new Uint32Array(groupCount + 1), rowOf = new Uint32Array(n), members = new Uint32Array(n);
@@ -324,56 +339,45 @@ export function open(image) {
 
   // ---- search
 
-  let lower = null;
-  function lowered() {
-    // Strings that are not ASCII are blanked in the one-byte strings and searched in wide. An id is wide when its prefix is, so prefixes lose only the bytes above 127.
-    const ascii = (bytes, start, space) => {
-      const copy = bytes.slice();
-      for (const word of image.wide) if (word >>> 29 === space) copy.fill(0, start[word & PAYLOAD], start[(word & PAYLOAD) + 1]);
-      return latin1.decode(copy).toLowerCase();
-    };
-    return {
-      texts: ascii(image.textBytes, image.textStart, TEXT),
-      tails: ascii(image.tailBytes, image.tailStart, ID),
-      prefixes: latin1.decode(image.prefixBytes.map((byte) => (byte > 127 ? 0 : byte))).toLowerCase(),
-      wide: Array.from(image.wide, (word) => textOf(word).toLowerCase()),
-    };
-  }
-  function scan(text, start, needle, hits) {
-    const last = start.length - 2;
-    let string = 0;
-    for (let found = text.indexOf(needle); found >= 0; found = text.indexOf(needle, start[string])) {
-      let step = 1;
-      while (string + step <= last && start[string + step] <= found) { string += step; step *= 2; }
-      for (; step >= 1; step /= 2) if (string + step <= last && start[string + step] <= found) string += step;
-      hits[string] = 1;
-      if (++string > last) return;
-    }
-  }
-  function stringHits(needle) {
-    lower ??= lowered();
-    const texts = new Uint8Array(image.textStart.length - 1), ids = new Uint8Array(idCount);
-    scan(lower.texts, image.textStart, needle, texts);
+  // Strings that are not ASCII are blanked in the one-byte strings and searched in wide. An id is wide when its prefix is, so prefixes lose only the bytes above 127.
+  const blanked = (bytes, start, space) => {
+    const copy = bytes.slice();
+    for (const word of image.wide) if (word >>> 29 === space) copy.fill(0, start[word & PAYLOAD], start[(word & PAYLOAD) + 1]);
+    return copy;
+  };
+  const once = (make) => { let made; return () => (made ??= make()); };
+  const lower = {
+    texts: once(() => lowerCase(blanked(image.textBytes, image.textStart, TEXT))),
+    tails: once(() => lowerCase(blanked(image.tailBytes, image.tailStart, ID))),
+    prefixes: once(() => lowerCase(image.prefixBytes.map((byte) => (byte > 127 ? 0 : byte)))),
+    wide: once(() => Array.from(image.wide, (word) => textOf(word).toLowerCase())),
+  };
+  // `scanned` holds the hits in the texts and the tails, when workers have looked for them.
+  function stringHits(needle, scanned) {
+    const texts = scanned?.texts ?? new Uint8Array(image.textStart.length - 1), ids = scanned?.tails ?? new Uint8Array(idCount);
     const cut = Math.max(needle.lastIndexOf('/'), needle.lastIndexOf('#')) + 1;
-    if (cut === 0) scan(lower.tails, image.tailStart, needle, ids);
+    if (scanned === undefined) {
+      scan(lower.texts(), image.textStart, needle, texts);
+      if (cut === 0) scan(lower.tails(), image.tailStart, needle, ids);
+    }
     const HOLDS = 1, ENDS_WITH_HEAD = 2;
     const prefixes = new Uint8Array(image.prefixStart.length - 1);
-    scan(lower.prefixes, image.prefixStart, needle, prefixes);
+    scan(lower.prefixes(), image.prefixStart, needle, prefixes);
     if (cut > 0 && cut < needle.length) {
       const head = needle.slice(0, cut);
       for (let i = 0; i < prefixes.length; i++) {
         const from = image.prefixStart[i + 1] - 1 - cut;
-        if (prefixes[i] === 0 && from >= image.prefixStart[i] && lower.prefixes.startsWith(head, from)) prefixes[i] = ENDS_WITH_HEAD;
+        if (prefixes[i] === 0 && from >= image.prefixStart[i] && lower.prefixes().startsWith(head, from)) prefixes[i] = ENDS_WITH_HEAD;
       }
     }
     if (prefixes.some((how) => how > 0)) {
       const rest = needle.slice(cut);
       for (let id = 0; id < idCount; id++) {
         const how = prefixes[prefixOf[id]];
-        if (how === HOLDS || (how === ENDS_WITH_HEAD && lower.tails.startsWith(rest, image.tailStart[id]))) ids[id] = 1;
+        if (how === HOLDS || (how === ENDS_WITH_HEAD && lower.tails().startsWith(rest, image.tailStart[id]))) ids[id] = 1;
       }
     }
-    lower.wide.forEach((text, i) => { if (text.includes(needle)) (image.wide[i] >>> 29 === ID ? ids : texts)[image.wide[i] & PAYLOAD] = 1; });
+    lower.wide().forEach((text, i) => { if (text.includes(needle)) (image.wide[i] >>> 29 === ID ? ids : texts)[image.wide[i] & PAYLOAD] = 1; });
     return { texts, ids };
   }
   function elementHits({ texts, ids }) {
@@ -717,9 +721,10 @@ export function open(image) {
 
   const index = () => ({ groupStart, rowOf, members, owner, start, target, code, intoStart, into, intoCode, contentStart, contentItems, ownerStart, ownerItems });
   return {
-    n, counts, document: document === n ? null : document, root: utf8.decode(image.root), textOf, tabOf, index,
-    search: (needle) => marked(elementHits(stringHits(needle))), searchFiles, packageCounts, dependencies, scope, neighbors, licenseUsers, exportPieces,
-    bytes: () => [...Object.values(image), ...Object.values(index())].reduce((sum, array) => sum + array.byteLength, 0) + (lower ? lower.texts.length + lower.tails.length + lower.prefixes.length : 0),
+    n, counts, document: document === n ? null : document, root: utf8.decode(image.root), textOf, index,
+    search: (needle, scanned) => marked(elementHits(stringHits(needle, scanned))),
+    strings: () => [[blanked(image.textBytes, image.textStart, TEXT), image.textStart], [blanked(image.tailBytes, image.tailStart, ID), image.tailStart]],
+    searchFiles, packageCounts, dependencies, scope, neighbors, licenseUsers, exportPieces,
   };
 }
 

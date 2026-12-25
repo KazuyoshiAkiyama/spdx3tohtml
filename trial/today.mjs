@@ -1,5 +1,5 @@
 // The code of today behind the interface of the two sides that read an image.
-import { graphOf, indentedPieces, elementId } from '../src/model/document.ts';
+import { graphOf, indentedPieces } from '../src/model/document.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { neighborGraph } from '../src/model/neighbor-graph.ts';
 import { objectMatches, needleOf } from '../src/model/query.ts';
@@ -28,6 +28,5 @@ export function open(document) {
     licenseUsers: (p) => licenseUsers(index, table, p),
     exportPieces: () => indentedPieces(document),
     targetName: (t) => (t < graph.length ? t : links.unknown[t - graph.length]),
-    ownIds: () => graph.map(elementId),
   };
 }
