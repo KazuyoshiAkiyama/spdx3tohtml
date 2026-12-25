@@ -174,17 +174,26 @@ const RESOLVED_ROUNDS = 32;
 
 export type ReadElement = (position: number) => JsonObject | undefined;
 
-export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: ReadElement) => T): Promise<{ value: T; hold: Hold }> {
+// whole is true until a pass of render asks for elements of more than mostParts parts. The passes after it get false and leave out what needs so many.
+export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: ReadElement, whole: boolean) => T, mostParts = Infinity): Promise<{ value: T; hold: Hold }> {
   const holds: Hold[] = [];
   const hold: Hold = { release: () => holds.splice(0).forEach((held) => held.release()) };
+  let whole = true;
   try {
     for (let round = 0; round < RESOLVED_ROUNDS; round += 1) {
+      const asked = new Set<number>();
       const missed = new Set<number>();
       const value = render((position) => {
+        const part = doc.facts.partOf[position] ?? -1;
+        asked.add(part);
         const found = heldElementAt(doc, position);
-        if (found === undefined) missed.add(doc.facts.partOf[position] ?? -1);
+        if (found === undefined) missed.add(part);
         return found;
-      });
+      }, whole);
+      if (whole && asked.size > mostParts) {
+        whole = false;
+        continue;
+      }
       if (missed.size === 0) return { value, hold };
       holds.push(await doc.store.hold(missed));
     }

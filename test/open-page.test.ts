@@ -447,20 +447,38 @@ describe('a page that opens its parts in workers', () => {
     assert.equal(root.querySelector('[data-role="inspector-relations"], [data-role="inspector-jump"]'), null);
   });
 
-  it('does not read the relations of an element that lie in more parts than the page reads for one element', async () => {
-    const users = Array.from({ length: 70 }, (_, at) => rel(`urn:use${at}`, 'urn:lib', 'hasDeclaredLicense', ['urn:mit']));
-    let holds = 0;
-    const root = await openLarge(sampleWith(users), { partCharacters: 1, store: (store) => ({ ...store, hold(parts) {
-      const wanted = [...parts];
-      holds += wanted.length;
-      return store.hold(wanted);
-    } }) });
-    await tableIn(root, 'licenses', []);
-    holds = 0;
-    fire(finder(root)(ROW), 'click');
-    await shownWhen(() => typeShown(root) !== '');
-    assert.notEqual(root.querySelector('[data-role="relations-unavailable"]'), null);
-    assert.ok(holds <= 1, String(holds));
+  it('does not read the relations of an element that need more parts than the page reads for one element', async () => {
+    const named = (id: string, name = id) => ({ type: 'software_Package', spdxId: id, name });
+    const uses = Array.from({ length: 300 }, (_, at) => rel(`urn:use${at}`, 'urn:x', 'contains', ['urn:y']));
+    const users = Array.from({ length: 300 }, (_, at) => `urn:user${at}`);
+    const cases: Record<string, { elements: Record<string, unknown>[]; row?: number }> = {
+      'relationships, own element and far end in 64 parts': { elements: [named('urn:x'), named('urn:y'), ...uses.slice(0, 62)] },
+      'many relationships': { elements: [named('urn:x'), named('urn:y'), ...uses] },
+      'many relationships, at the later of two elements with one id': { elements: [named('urn:x'), named('urn:y'), named('urn:x', 'later'), ...uses], row: 2 },
+      'many annotations': { elements: [named('urn:x'), ...users.map((id) => ({ type: 'Annotation', spdxId: id, annotationType: 'other', statement: 's', subject: 'urn:x' }))] },
+      'few relationships with many far ends': { elements: [named('urn:x'), ...users.map((id) => ({ type: 'software_File', spdxId: id, name: id })), rel('urn:r', 'urn:x', 'contains', users)] },
+    };
+    const seen: Record<string, { read: number; unavailable: boolean }> = {};
+    for (const [name, { elements, row = 0 }] of Object.entries(cases)) {
+      const wanted = new Set<number>();
+      const root = await openLarge(parseDocument(docOf(elements)), { partCharacters: 1, store: (store) => ({ ...store, hold(asked) {
+        const taken = [...asked];
+        for (const part of taken) wanted.add(part);
+        return store.hold(taken);
+      } }) });
+      await tableIn(root, 'packages', []);
+      wanted.clear();
+      fire([...root.querySelectorAll(ROW)][row] as Element, 'click');
+      await shownWhen(() => typeShown(root) !== '');
+      seen[name] = { read: wanted.size, unavailable: root.querySelector('[data-role="relations-unavailable"]') !== null };
+    }
+    assert.deepEqual(seen, {
+      'relationships, own element and far end in 64 parts': { read: 62, unavailable: false },
+      'many relationships': { read: 0, unavailable: true },
+      'many relationships, at the later of two elements with one id': { read: 0, unavailable: true },
+      'many annotations': { read: 0, unavailable: true },
+      'few relationships with many far ends': { read: 1, unavailable: true },
+    });
   });
 
   it('says once that the details cannot be read, and reads them again at the next click', async () => {

@@ -1,10 +1,9 @@
 import { primaryType } from '../model/classify.ts';
 import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } from '../model/document.ts';
-import { positionsOf, relationshipRowCount, typeCounts, type Facts } from '../model/facts.ts';
+import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
 import { hasLinks, type NodeLookup } from '../model/index.ts';
 import { inspect, type Inspected } from '../model/inspect.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
-import { eachEnd, FROM, TO, type Links } from '../model/links.ts';
 import { relativesOf } from '../model/popup.ts';
 import { needsWholeDocument, otherOrder } from '../model/tab-rules.ts';
 import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
@@ -124,29 +123,18 @@ interface Details {
 
 const NO_DETAILS: Details = { shown: null, relatives: NO_RELATIVES };
 
-// shortcut: the relations of an element in more than 64 parts are not shown, because the page reads each of them for its type (60 parts take 0.6 s and 900 MB). Upgrade when the links hold the type of each relationship.
-const RELATED_PARTS = 64;
-
-function relatedPartCount({ partOf }: Facts, links: Links, index: number): number {
-  const parts = new Set<number | undefined>();
-  for (let at = links.intoStart[index]!; at < links.intoStart[index + 1]! && links.intoCode[at]! <= TO; at += 1) {
-    parts.add(partOf[links.into[at]!]);
-    eachEnd(links, links.into[at]!, links.intoCode[at] === FROM ? TO : FROM, (end) => parts.add(partOf[end]));
-  }
-  return parts.size;
-}
+// shortcut: the relations of an element are not shown when its details need more than 64 parts, because the page reads each relationship for its type (60 parts take 0.6 s and 900 MB). Upgrade when the links hold the type of each relationship.
+const DETAILS_PARTS = 64;
 
 async function storedDetails(doc: StoredDocument, index: number, licenseTexts: LicenseTexts | null, signal: AbortSignal): Promise<Details> {
-  const { facts } = doc;
-  const links = facts.links && relatedPartCount(facts, facts.links, index) <= RELATED_PARTS ? facts.links : null;
-  const { value, hold } = await renderUntilHeld(doc, (read) => {
+  const { value, hold } = await renderUntilHeld(doc, (read, whole) => {
     signal.throwIfAborted();
-    const source = { ...storedLookup(doc, read), links };
+    const source = { ...storedLookup(doc, read), links: whole ? doc.facts.links : null };
     return {
       shown: inspect(source, index, licenseTexts),
       relatives: hasLinks(source) ? { parent: relativesOf(source, index, 'parent'), child: relativesOf(source, index, 'child') } : NO_RELATIVES,
     };
-  });
+  }, DETAILS_PARTS);
   hold.release();
   return value;
 }
