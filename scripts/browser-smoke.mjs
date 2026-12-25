@@ -626,6 +626,40 @@ async function paletteDrag(page, name, fail) {
   if (made.focus !== 'name') fail(`the name field did not take the focus after a palette drag: ${made.focus}`);
 }
 
+// Starts from the selected element, which the palette drag has just created.
+async function refusedConnection(page, name, fail) {
+  const handle = page.locator('[data-role="connect-handle"]');
+  if (!(await handle.isVisible())) return fail('the selected element shows no connect handle');
+  const ringAt = async (node) => {
+    await page.mouse.move(node.x, node.y);
+    return page.evaluate(() => {
+      const ring = document.querySelector('[data-role="connect-ring"]');
+      const note = document.querySelector('.connect-note');
+      return { state: ring.hidden ? null : ring.dataset.state, note: note.hidden ? null : note.textContent, beside: note.getBoundingClientRect().left >= ring.getBoundingClientRect().right };
+    });
+  };
+  const before = await objectCount(page);
+  await handle.click();
+  const targets = { legal: null, illegal: null };
+  for (const node of await nodesByRoom(page)) {
+    const ring = await ringAt(node);
+    if (ring.state) targets[ring.state] ??= { ...node, ...ring };
+    if (targets.legal && targets.illegal) break;
+  }
+  console.log(name, 'connect targets:', JSON.stringify(targets));
+  if (!targets.illegal || !targets.legal) return fail(`the graph has no node that the selected element can connect to, or none that it cannot: ${JSON.stringify(targets)}`);
+  if (targets.legal.note !== null) fail(`a target that can be connected carries the note "${targets.legal.note}"`);
+  if (!targets.illegal.note) fail('a target that cannot be connected carries no note that says so');
+  else if (!targets.illegal.beside) fail('the note of a target that cannot be connected is not beside its ring');
+  await ringAt(targets.illegal);
+  await page.mouse.down();
+  await page.mouse.up();
+  await settle(page);
+  if ((await page.locator('[data-role="connect-chooser"]').count()) !== 0) fail('a drop on a target that cannot be connected opens the chooser of relationship types');
+  if ((await objectCount(page)) !== before) fail('a drop on a target that cannot be connected created a relationship');
+  if (await page.locator('.connect-note').isVisible()) fail('the note stays after the drop on a target that cannot be connected');
+}
+
 // The gestures of the graph that no other check makes.
 async function graphGestures(page, name) {
   const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
@@ -641,6 +675,7 @@ async function graphGestures(page, name) {
   await page.click('[data-role="mode-edit"]');
   await settle(page);
   await paletteDrag(page, name, fail);
+  await refusedConnection(page, name, fail);
 }
 
 // The nodes that a press can hit, the one with the most room around it first.
