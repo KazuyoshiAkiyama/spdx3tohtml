@@ -4,6 +4,7 @@ import { CREATABLE_SECURITY_CLASS, isKindOf, isShownOnly, isShownOnlyClass, prim
 import { documentIndex } from './index.ts';
 import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
+import { referrersOf, relationshipsOf } from './links.ts';
 import type { Renames } from './stamp.ts';
 import { nodeLabel } from './tabs.ts';
 
@@ -151,7 +152,7 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
     const id = target ? elementId(target) : undefined;
     if (id === undefined || isSharedId(found, id)) continue;
     cascaded.push(id);
-    for (const position of found.relationshipsById.get(id) ?? []) {
+    for (const position of relationshipsOf(found, id)) {
       if (plan.drop.has(position)) continue;
       const rewritten = plan.rewrite.get(position);
       const relationship = rewritten ?? found.graph[position];
@@ -178,7 +179,7 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
       if (!rewritten) plan.impact.changed += 1;
     }
     if (!withReferrers) continue;
-    for (const referrer of found.referrersById.get(id) ?? []) {
+    for (const referrer of referrersOf(found, id)) {
       if (MEMBER_KEYS.has(referrer.key)) continue;
       if (plan.drop.has(referrer.index)) {
         plan.named.get(referrer.index)?.add(referrer.key);
@@ -192,7 +193,7 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
   }
   const trimmed = new Set<number>();
   for (const id of cascaded) {
-    for (const referrer of found.referrersById.get(id) ?? []) {
+    for (const referrer of referrersOf(found, id)) {
       if (plan.drop.has(referrer.index)) continue;
       const holder = plan.rewrite.get(referrer.index) ?? found.graph[referrer.index];
       const left = MEMBER_KEYS.has(referrer.key) && holder ? withoutMember(holder[referrer.key], id) : undefined;
