@@ -249,13 +249,13 @@ The project uses these words with one meaning each, in the page, the code, and t
 | Term | Meaning |
 | --- | --- |
 | Built-in column | A column that [docs/config-reference.yaml](docs/config-reference.yaml) lists. Its code gives it a label, a kind of cell, and a default width. |
-| Chip | A small label with the name of an element, which selects the element on a click, or with the name of the scope, which clears the scope. |
+| Chip | A small rounded label in a cell or in the status line. It names an element, a vulnerability finding, or the scope, or it counts the items that do not fit. A click selects the element, shows the finding or the items, or clears the scope. A chip for an identifier that the document does not define has no click. |
 | Claim | The status that one OpenVEX statement or one assessment in the document gives for one vulnerability in one product. The last claim is the one that counts. |
 | Column strip | The thin button in the place of a hidden column. A click on it shows the column again. |
 | Depth | The number of steps from the SpdxDocument to a node of the graph. Without an SpdxDocument, the steps start at the nodes that no edge points to. |
 | Depth limit | The greatest depth that the simplified graph draws. Expand shows nodes below it. |
 | Derived column | A built-in column whose value the page computes, such as the number of files. No SPDX property stores it. |
-| Element, object | An object is any member of `@graph`. An element is an object of the SPDX class Element or of a class below it, so a CreationInfo is an object and not an element. |
+| Element, object | An object is a JSON object with an SPDX type, usually a member of `@graph`. An element is an object of the SPDX class Element or of a class below it, so a CreationInfo is an object and not an element. |
 | Finding | One pair of a vulnerability and a product with every claim about it, or a vulnerability without a product. It is one row of the Vulnerabilities tab. |
 | Group | A name that the writer of a page gives to a set of objects so that they share parts. In spdx3tohtml it is the table tab of the objects. |
 | Heap limit | The JavaScript memory that the browser gives the page. A document over the heap limit opens without the features that need the whole document in memory. |

@@ -244,7 +244,7 @@ A person saves a page to send it to someone. The receiver opens it from a disk, 
 
 ### Loaded data passes the checks of an embedded document
 
-A loaded document takes the path of an embedded one: `parseDocument`, then the page, then the validation panel, which runs `checking` in `src/model/validate.ts`. The adapter cannot skip a check, because it never hands the page anything but text.
+A loaded document takes the path of an embedded one: `parseDocument`, then the page, then the validation panel, which runs `schemaIssuesInChunks` in `src/model/validate.ts`. The adapter cannot skip a check, because it never hands the page anything but text.
 
 The checks report, and they do not block. An invalid document opens with its issues listed, as it does at 0.6.0.
 
@@ -460,7 +460,7 @@ Mock adapters drive the page in Node, where the existing tests of `mount` run. A
 
 | Group | What it holds |
 | --- | --- |
-| Interface | A mock for each row of the table under [Asynchronous calls](#asynchronous-calls-errors-cancellation-and-reload): pending, cancelled, rejected, wrong result, unreadable text, a second `save` while the first is pending, and a rejected `save`. A mock for each case of a variable that holds no usable adapter. A `title` that is not a string. **Save as** on an adapter page suggests the loaded title. `save` receives the text that **Save JSON-LD** writes, with the new identity of an edited document. An edit while a `save` is pending leaves the unsaved mark, and so does a file save on a page with `adapter.save`. A loaded document with a schema issue, a model issue, and an inexact number shows each in the page. |
+| Interface | A mock for each row of the table under [Asynchronous calls](#asynchronous-calls-errors-cancellation-and-reload): pending, cancelled, rejected, wrong result, unreadable text, a second `save` while the first is pending, and a rejected `save`. A mock for each case of a variable that holds no usable adapter. A `title` that is not a string. **Save as** on an adapter page suggests the loaded title. `save` receives the text that **Save JSON-LD** writes, with the new identity of an edited document. An edit while a `save` is pending leaves the **Not exported** mark, and so does a file save on a page with `adapter.save`. A loaded document with a schema issue, a model issue, and an inexact number shows each in the page. |
 | Security regression | Every row of the table under [Data cannot become code](#data-cannot-become-code). |
 | Command | The refusals of `--adapter` and `--adapter-connect` with their exit codes, `</SCRIPT` in capitals and `--adapter-connect` without `--adapter` among them. The line on standard error, and the exact policy for each combination, in the page and in the header of `--serve`. A source with a semicolon, a comma, a quote, an asterisk, `%2A`, or a space is refused, and so are an empty label and a port above 65535. A command line with `--adapter` and no input file reads no standard input. A page without `--adapter` holds no `adapter-script` element and no `data-adapter` attribute, and its policy is the policy of 0.6.0 byte for byte. An adapter file that would write a marker file if it ran leaves no marker. |
 | Browser | The browser smoke opens an adapter page under its real policy. A fetch to a listed origin succeeds, and a fetch to an unlisted origin is blocked. A request from the same page in a sandboxed `<iframe>` has the origin `null`, and it contains no cookie unless the adapter asks for credentials. Only a browser enforces the policy and the sandbox, so Node cannot hold this test. |
@@ -506,7 +506,7 @@ The design settles each point below, and the linked section gives the reason. Th
 | A saved page contains no adapter. | A saved page keeps the adapter. | [A saved page is a standalone copy](#a-saved-page-is-a-standalone-copy) |
 | With `adapter.save`, Ctrl+S calls the adapter. | Ctrl+S stays **Save as**. | [Save](#save) |
 | On an adapter page, **Save as** names the file after the title. | **Save as** names the file after the address of the page, as at 0.6.0. | [load returns the text of the document](#load-returns-the-text-of-the-document) |
-| With `adapter.save`, only a save to the server clears the **Not exported** mark. | A file save clears the mark, as at 0.6.0. The page then behaves the same with and without an adapter, and a reader can lose changes that the server never received. | [The unsaved mark](#the-not-exported-mark) |
+| With `adapter.save`, only a save to the server clears the **Not exported** mark. | A file save clears the mark, as at 0.6.0. The page then behaves the same with and without an adapter, and a reader can lose changes that the server never received. | [The **Not exported** mark](#the-not-exported-mark) |
 | `--adapter-connect` refuses a wildcard such as `https://*.example.com`. | The command accepts a wildcard. Content Security Policy allows one, and one page then reaches every host of a domain. | [The Content Security Policy opens one directive](#the-content-security-policy-opens-one-directive) |
 | `load` does not receive an embedded document. | The page passes the embedded document as `context.embedded`, so that an adapter can fall back to it when the server is out of reach. No user has asked for this. | [The interface](#the-interface) |
 
