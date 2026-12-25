@@ -4,7 +4,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { diffRows } from '../src/model/diff-rows.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { cellText, scopeIndex, tabRows } from '../src/model/tables.ts';
+import { cellText, scopeIndex, tabRows, type ColumnId } from '../src/model/tables.ts';
 import { GRID_TABS } from '../src/model/tabs.ts';
 import { fixture } from './fixture.ts';
 
@@ -90,5 +90,42 @@ describe('the cells of the table rows', () => {
     const cells = file.cells();
     for (const tab of GRID_TABS) for (const row of tabRows(doc, tab, null)) assert.ok(row.cells());
     assert.equal(file.cells(), cells);
+  });
+
+  it('of packages, files and licenses follow the relationships through folders, nested packages, collections, snippets and shared ids', () => {
+    const to = (id: string, from: string, relationshipType: string, ends: string[]): object => ({ type: 'Relationship', spdxId: id, from, relationshipType, to: ends });
+    const file = (name: string, more: object = {}): object => ({ type: 'software_File', spdxId: `urn:${name}`, name, ...more });
+    const snippet = (name: string, from: string): object => ({ ...file(name), type: 'software_Snippet', software_snippetFromFile: from });
+    const doc = parseDocument(JSON.stringify({
+      '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
+      '@graph': [
+        snippet('early', 'urn:late'),
+        { type: 'software_Package', spdxId: 'urn:outer', name: 'outer' },
+        { type: 'software_Package', spdxId: 'urn:inner', name: 'inner' },
+        file('leaf', { software_copyrightText: 'second' }),
+        file('folder', { software_copyrightText: 'first' }),
+        file('deep'),
+        snippet('late', 'urn:leaf'),
+        snippet('last', 'urn:late'),
+        file('loose'),
+        file('hidden'),
+        { type: 'Bundle', spdxId: 'urn:bundle', name: 'bundle', element: ['urn:leaf', 'urn:loose', { type: 'Bundle', spdxId: 'urn:written-inside', element: ['urn:hidden'] }] },
+        { type: 'simplelicensing_LicenseExpression', spdxId: 'urn:mit', simplelicensing_licenseExpression: 'MIT' },
+        to('urn:r1', 'urn:outer', 'contains', ['urn:folder', 'urn:inner', 'urn:folder']),
+        to('urn:r2', 'urn:folder', 'contains', ['urn:leaf']),
+        to('urn:r3', 'urn:inner', 'contains', ['urn:deep']),
+        to('urn:r4', 'urn:outer', 'dependsOn', ['urn:nobody', 'urn:inner', 'urn:inner']),
+        to('urn:r5', 'urn:outer', 'hasDeclaredLicense', ['urn:unlisted', 'urn:mit']),
+        to('urn:r6', 'urn:nobody', 'hasConcludedLicense', ['urn:mit']),
+        to('urn:r6', 'urn:nobody', 'hasDeclaredLicense', ['urn:mit']),
+        { type: 'Bundle', spdxId: 'urn:twin', element: ['urn:mit'] },
+        { type: 'Bundle', spdxId: 'urn:twin', element: ['urn:mit'] },
+      ],
+    }));
+    const shown = (tab: 'packages' | 'files' | 'licenses', columns: readonly ColumnId[]): string[] =>
+      tabRows(doc, tab, null).map((row) => columns.map((column) => cellText(row.cells()[column])).join(' | '));
+    assert.deepEqual(shown('packages', ['name', 'files', 'dependencies', 'declared', 'notice']), ['outer | 4 | inner | urn:unlisted, MIT | second\nfirst', 'inner | 1 |  |  | ']);
+    assert.deepEqual(shown('files', ['name', 'package']), ['early | ', 'leaf | outer', 'folder | outer', 'deep | inner', 'late | outer', 'last | outer', 'loose | bundle', 'hidden | ']);
+    assert.deepEqual(shown('licenses', ['name', 'usedBy']), ['MIT | 3']);
   });
 });

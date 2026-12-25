@@ -9,7 +9,7 @@ import { depthElements, documentElements, sceneElements, scopeDepth, scopedEleme
 import type { Renames } from '../model/stamp.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { diffRows, type DiffBase } from '../model/diff-rows.ts';
-import { activeColumns, NO_FILTERS, scopeIndex, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../model/tables.ts';
+import { activeColumns, NO_FILTERS, scopeIndex, tabAt, tableFacts, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../model/tables.ts';
 import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
@@ -340,7 +340,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function showInTable(): void {
     endJump(true);
     const selected = state.selected;
-    const tab = selected === null ? undefined : tableFacts(state.doc).tabOf[selected];
+    const tab = selected === null ? undefined : tabAt(tableFacts(state.doc), selected);
     if (selected !== null && tab !== undefined) {
       send({ type: 'tab', tab });
       if (tab !== 'document') uncover(tab, (row) => row.index === selected);

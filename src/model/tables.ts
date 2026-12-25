@@ -5,9 +5,9 @@ import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
-import { eachReferrer, relationshipsOf } from './links.ts';
+import { eachEnd, FROM, linksOf, relationshipsOf, TO, type Links } from './links.ts';
 import { individualLabel } from './presentation.ts';
-import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
+import { displayName, nodeLabel, TAB_IDS, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
 import { otherOrder } from './tab-rules.ts';
 import { asRow, TableCells, type BuiltRow, type Cells } from './table-cells.ts';
@@ -162,17 +162,31 @@ interface RowContext extends Related {
   scope: number | null;
 }
 
-interface TableFacts {
-  tabOf: readonly TabId[];
+// The keys that have items, in ascending order: the items of keys[k] are start[k] to start[k + 1] - 1 of items.
+interface Relation {
+  readonly keys: Uint32Array;
+  readonly start: Uint32Array;
+  readonly items: Uint32Array;
+}
+
+export interface TableFacts {
+  links: Links;
+  // Of each position: the index of its tab in TAB_IDS, and of its relationship type in FACT_RELATIONSHIPS, or 255.
+  tab: Uint8Array;
+  relationship: Uint8Array;
   counts: Readonly<Record<TabId, number>>;
   document: number | null;
-  contents: ReadonlyMap<number, readonly number[]>;
-  owners: ReadonlyMap<number, readonly number[]>;
-  dependencies: ReadonlyMap<number, readonly number[]>;
-  declared: ReadonlyMap<number, readonly string[]>;
-  concluded: ReadonlyMap<number, readonly string[]>;
-  licenseUsers: ReadonlyMap<number, number>;
+  contents: Relation;
+  owners: Relation;
+  // One item for each license that something uses: the number of its users.
+  licenseUsers: Relation;
 }
+
+const FACT_RELATIONSHIPS = ['contains', 'dependsOn', 'hasDeclaredLicense', 'hasConcludedLicense'] as const;
+const CONTAINS = FACT_RELATIONSHIPS.indexOf('contains');
+const PACKAGES = TAB_IDS.indexOf('packages');
+const FILES = TAB_IDS.indexOf('files');
+const LICENSES = TAB_IDS.indexOf('licenses');
 
 const factsByRoot = new WeakMap<JsonObject, TableFacts>();
 const rowsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], Map<string, readonly Row[]>>>();
@@ -205,131 +219,187 @@ export function propertyColumnKind(tab: GridTab, key: string): CellKind | undefi
   return fact === undefined ? undefined : propertyCellKind(fact);
 }
 
-function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
-  const list = map.get(key);
-  if (!list) map.set(key, [value]);
-  else if (!list.includes(value)) list.push(value);
+export function tabAt(facts: TableFacts, at: number): TabId | undefined {
+  return TAB_IDS[facts.tab[at] ?? -1];
 }
 
-function addTo<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
-  const set = map.get(key);
-  if (set) set.add(value);
-  else map.set(key, new Set([value]));
+export function positionsIn(facts: TableFacts, tab: TabId): number[] {
+  const code = TAB_IDS.indexOf(tab);
+  const found: number[] = [];
+  for (let at = 0; at < facts.tab.length; at++) if (facts.tab[at] === code) found.push(at);
+  return found;
 }
 
-const listed = <K, V>(map: ReadonlyMap<K, ReadonlySet<V>>): Map<K, V[]> => new Map([...map].map(([key, set]) => [key, [...set]]));
+export function itemsOf({ keys, start, items }: Relation, key: number): number[] {
+  let low = 0;
+  let high = keys.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (keys[middle]! < key) low = middle + 1;
+    else high = middle;
+  }
+  const found: number[] = [];
+  if (keys[low] === key) for (let at = start[low]!; at < start[low + 1]!; at++) found.push(items[at]!);
+  return found;
+}
 
-function resolved(index: DocumentIndex, ids: readonly string[]): number[] {
+interface Pairs {
+  keys: number[];
+  items: number[];
+}
+
+function addPair(pairs: Pairs, key: number, item: number): void {
+  pairs.keys.push(key);
+  pairs.items.push(item);
+}
+
+function grouped(count: number, pairs: Pairs): Relation {
+  const next = new Uint32Array(count);
+  for (const key of pairs.keys) next[key]!++;
+  const keys: number[] = [];
+  const start = [0];
+  let end = 0;
+  for (let key = 0; key < count; key++) {
+    const size = next[key]!;
+    if (size === 0) continue;
+    keys.push(key);
+    next[key] = end;
+    end += size;
+    start.push(end);
+  }
+  const items = new Uint32Array(end);
+  pairs.keys.forEach((key, at) => {
+    items[next[key]!++] = pairs.items[at]!;
+  });
+  return { keys: Uint32Array.from(keys), start: Uint32Array.from(start), items };
+}
+
+// A target may be an id that no element carries: see Links.
+function relatedTargets({ links, relationship }: TableFacts, from: number, type: (typeof FACT_RELATIONSHIPS)[number]): number[] {
+  const wanted = FACT_RELATIONSHIPS.indexOf(type);
   const found = new Set<number>();
-  for (const id of ids) {
-    const at = index.first(id);
-    if (at !== undefined) found.add(at);
+  for (let at = links.intoStart[from]!; at < links.intoStart[from + 1]! && links.intoCode[at]! <= TO; at++) {
+    const source = links.into[at]!;
+    if (links.intoCode[at] === FROM && relationship[source] === wanted) eachEnd(links, source, TO, (target) => found.add(target));
   }
   return [...found];
 }
 
+export function dependenciesOf(facts: TableFacts, from: number): number[] {
+  return relatedTargets(facts, from, 'dependsOn').filter((target) => target < facts.tab.length);
+}
+
 function deriveFacts(index: DocumentIndex): TableFacts {
-  const graph = index.graph;
-  const tabOf: TabId[] = [];
+  const { graph } = index;
+  const n = graph.length;
+  const links = linksOf(index);
+  const tab = new Uint8Array(n);
+  const relationship = new Uint8Array(n);
   const counts: Record<TabId, number> = { packages: 0, vulnerabilities: 0, files: 0, licenses: 0, relationships: 0, document: 0, other: 0 };
-  let documentAt: number | null = null;
+  let document: number | null = null;
   graph.forEach((obj, at) => {
-    const tab = tabFor(obj, documentAt === null);
-    if (tab === 'document') documentAt = at;
-    tabOf.push(tab);
-    if (tab !== 'relationships') counts[tab] += 1;
+    const of = tabFor(obj, document === null);
+    if (of === 'document') document = at;
+    tab[at] = TAB_IDS.indexOf(of);
+    counts[of] += of === 'relationships' ? relationshipRowsOf(obj) : 1;
+    relationship[at] = (FACT_RELATIONSHIPS as readonly unknown[]).indexOf(obj['relationshipType']);
   });
+  const isPackage = (at: number): boolean => tab[at] === PACKAGES;
+  const isFile = (at: number): boolean => tab[at] === FILES;
 
-  const containsOut = new Map<number, Set<number>>();
-  const dependencies = new Map<number, Set<number>>();
-  const declared = new Map<number, Set<string>>();
-  const concluded = new Map<number, Set<string>>();
-  const users = new Map<number, Set<string>>();
+  const containsPairs: Pairs = { keys: [], items: [] };
   for (const at of index.relationships) {
-    const obj = graph[at];
-    if (!obj) continue;
-    const ends = endpoints(obj);
-    counts.relationships += relationshipRowsOf(obj);
-    const type = obj['relationshipType'];
-    const sources = resolved(index, ends.from);
-    const targets = resolved(index, ends.to);
-    for (const target of targets) {
-      if (tabOf[target] !== 'licenses') continue;
-      const set = users.get(target) ?? new Set<string>();
-      for (const id of ends.from) set.add(id);
-      users.set(target, set);
-    }
-    for (const source of sources) {
-      if (type === 'contains') for (const target of targets) addTo(containsOut, source, target);
-      if (type === 'dependsOn') for (const target of targets) addTo(dependencies, source, target);
-      if (type === 'hasDeclaredLicense') for (const id of ends.to) addTo(declared, source, id);
-      if (type === 'hasConcludedLicense') for (const id of ends.to) addTo(concluded, source, id);
-    }
+    if (relationship[at] !== CONTAINS) continue;
+    eachEnd(links, at, FROM, (from) => eachEnd(links, at, TO, (to) => {
+      if (from < n && to < n) addPair(containsPairs, from, to);
+    }));
   }
+  const contains = grouped(n, containsPairs);
 
-  const licenseUsers = new Map<number, number>();
-  tabOf.forEach((tab, at) => {
-    if (tab !== 'licenses') return;
-    const obj = graph[at];
-    const id = obj ? elementId(obj) : undefined;
-    const set = users.get(at) ?? new Set<string>();
-    if (id !== undefined) {
-      eachReferrer(index, id, (source) => {
-        if (source === at) return;
-        const from = graph[source];
-        set.add((from ? elementId(from) : undefined) ?? `#${source}`);
-      });
-      set.delete(id);
-    }
-    licenseUsers.set(at, set.size);
-  });
+  const lastWalkTo = new Uint32Array(n + links.unknown.length);
+  let walk = 0;
+  const meets = (target: number): boolean => {
+    if (lastWalkTo[target] === walk) return false;
+    lastWalkTo[target] = walk;
+    return true;
+  };
 
-  const containedOutsideNestedPackages = (start: number): number[] => {
-    const seen = new Set<number>([start]);
-    const queue = [...(containsOut.get(start) ?? [])];
-    const found: number[] = [];
-    for (let next = 0; next < queue.length; next += 1) {
-      const at = queue[next];
-      if (at === undefined || seen.has(at)) continue;
-      seen.add(at);
-      found.push(at);
-      if (tabOf[at] !== 'packages') queue.push(...(containsOut.get(at) ?? []));
+  const containedOutsideNestedPackages = (holder: number): number[] => {
+    walk += 1;
+    meets(holder);
+    const found = itemsOf(contains, holder).filter(meets);
+    for (const at of found) {
+      if (isPackage(at)) continue;
+      for (const member of itemsOf(contains, at)) if (meets(member)) found.push(member);
     }
     return found;
   };
 
-  const contents = new Map<number, number[]>();
-  const owners = new Map<number, number[]>();
-  tabOf.forEach((tab, at) => {
-    if (tab !== 'packages') return;
-    const own = containedOutsideNestedPackages(at);
-    contents.set(at, own);
-    for (const member of own) if (tabOf[member] === 'files') pushTo(owners, member, at);
-  });
+  const contentPairs: Pairs = { keys: [], items: [] };
+  const ownerPairs: Pairs = { keys: [], items: [] };
+  const inPackage = new Uint8Array(n);
+  for (let at = 0; at < n; at++) {
+    if (!isPackage(at)) continue;
+    for (const member of containedOutsideNestedPackages(at)) {
+      addPair(contentPairs, at, member);
+      if (!isFile(member)) continue;
+      addPair(ownerPairs, member, at);
+      inPackage[member] = 1;
+    }
+  }
   graph.forEach((obj, at) => {
     const type = primaryType(obj);
-    if (tabOf[at] === 'packages' || !isKindOf(type, 'ElementCollection') || isKindOf(type, 'SpdxDocument')) return;
-    const listed = resolved(index, [...refIds(obj['element']), ...refIds(obj['rootElement'])]);
-    for (const member of new Set([...containedOutsideNestedPackages(at), ...listed])) {
-      const held = owners.get(member);
-      if (tabOf[member] !== 'files' || member === at) continue;
-      if (held?.some((owner) => tabOf[owner] === 'packages')) continue;
-      pushTo(owners, member, at);
+    if (isPackage(at) || !isKindOf(type, 'ElementCollection') || isKindOf(type, 'SpdxDocument')) return;
+    const members = containedOutsideNestedPackages(at);
+    // From the element and not from the links, which also hold the references of the elements that are written inside it.
+    for (const id of [...refIds(obj['element']), ...refIds(obj['rootElement'])]) {
+      const member = index.first(id);
+      if (member !== undefined && meets(member)) members.push(member);
     }
+    for (const member of members) if (isFile(member) && inPackage[member] === 0) addPair(ownerPairs, member, at);
   });
+  const direct = grouped(n, ownerPairs);
+  const snippetHolder = new Map<number, number>();
   graph.forEach((obj, at) => {
-    if (tabOf[at] !== 'files' || owners.has(at)) return;
-    const file = resolved(index, refIds(obj['software_snippetFromFile']))[0];
-    if (file === undefined) return;
-    for (const owner of owners.get(file) ?? []) {
-      pushTo(owners, at, owner);
-      const own = contents.get(owner);
-      if (own && !own.includes(at)) own.push(at);
+    if (!isFile(at)) return;
+    const file = refIds(obj['software_snippetFromFile']).map(index.first).find((found) => found !== undefined);
+    if (file === undefined || itemsOf(direct, at).length > 0) return;
+    const holder = snippetHolder.get(file) ?? file;
+    snippetHolder.set(at, holder);
+    for (const owner of itemsOf(direct, holder)) {
+      addPair(ownerPairs, at, owner);
+      if (isPackage(owner)) addPair(contentPairs, owner, at);
     }
   });
-  for (const own of contents.values()) own.sort((left, right) => left - right);
+  const contents = grouped(n, contentPairs);
+  for (let k = 0; k < contents.keys.length; k++) contents.items.subarray(contents.start[k], contents.start[k + 1]).sort();
 
-  return { tabOf, counts, document: documentAt, contents, owners, dependencies: listed(dependencies), declared: listed(declared), concluded: listed(concluded), licenseUsers };
+  // Elements that share an id are one user.
+  const firstCarrier = (at: number): number => {
+    const id = elementId(graph[at]!);
+    return id === undefined ? at : index.first(id)!;
+  };
+  const userPairs: Pairs = { keys: [], items: [] };
+  for (let at = 0; at < n; at++) {
+    const id = tab[at] === LICENSES ? elementId(graph[at]!) : undefined;
+    if (id === undefined) continue;
+    walk += 1;
+    const license = index.first(id)!;
+    meets(license);
+    let users = 0;
+    const count = (user: number): void => {
+      if (meets(user)) users += 1;
+    };
+    for (let edge = links.intoStart[license]!; edge < links.intoStart[license + 1]!; edge++) {
+      const source = links.into[edge]!;
+      const code = links.intoCode[edge]!;
+      if (code > TO) count(firstCarrier(source));
+      else if (code === TO && license === at) eachEnd(links, source, FROM, count);
+    }
+    if (users > 0) addPair(userPairs, at, users);
+  }
+
+  return { links, tab, relationship, counts, document, contents, owners: grouped(n, ownerPairs), licenseUsers: grouped(n, userPairs) };
 }
 
 const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'licenses']);
@@ -337,11 +407,11 @@ const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'lic
 export function scopeIndex(doc: SpdxDocument, id: string | null): number | null {
   if (id === null) return null;
   const at = documentIndex(doc).first(id);
-  return at !== undefined && SCOPE_TABS.has(tableFacts(doc).tabOf[at] ?? 'other') ? at : null;
+  return at !== undefined && SCOPE_TABS.has(tabAt(tableFacts(doc), at) ?? 'other') ? at : null;
 }
 
 export function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
-  return scope !== null && tableFacts(doc).tabOf[scope] === 'packages';
+  return scope !== null && tabAt(tableFacts(doc), scope) === 'packages';
 }
 
 const LICENSE_RELATIONSHIPS = ['hasDeclaredLicense', 'hasConcludedLicense'] as const;
@@ -371,7 +441,7 @@ export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNot
 }
 
 function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<number> {
-  return new Set([scope, ...(tableFacts(doc).contents.get(scope) ?? [])]);
+  return new Set([scope, ...itemsOf(tableFacts(doc).contents, scope)]);
 }
 
 export type PropertyKeys = Readonly<Record<GridTab, readonly string[]>>;
@@ -418,7 +488,7 @@ function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: 
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
   if (tab === 'vulnerabilities') return vulnerabilityRows(doc, index, facts, within, keys, vex).map(asRow);
   const context = { facts, security: vexFacts(doc, vex), within, scope };
-  const held = tab === 'relationships' ? index.relationships : facts.tabOf.flatMap((of, at) => (of === tab ? [at] : []));
+  const held = tab === 'relationships' ? index.relationships : positionsIn(facts, tab);
   const order = tab === 'other' ? otherOrder(Uint32Array.from(held), (at) => primaryType(index.graph[at] ?? {})) : held;
   return new TableCells(order, (at) => placesOf(index, tab, at, context), (at) => builtRows(index, tab, at, keys, context)).rows;
 }
@@ -445,7 +515,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lo
       return fileCells(lookup, related, obj, at);
     case 'licenses':
       return {
-        ...(related && { usedBy: { kind: 'number', value: related.facts.licenseUsers.get(at) ?? 0 } }),
+        ...(related && { usedBy: { kind: 'number', value: itemsOf(related.facts.licenseUsers, at)[0] ?? 0 } }),
         name: { kind: 'jump', ...labelOf(obj, displayName(obj)) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
@@ -523,6 +593,12 @@ function references(lookup: NodeLookup, obj: JsonObject, at: number, key: string
   return chips(lookup, refIds(obj[key]), { index: at, key });
 }
 
+function licenseChips(lookup: NodeLookup, facts: TableFacts, at: number, type: (typeof LICENSE_RELATIONSHIPS)[number]): Cell {
+  const n = facts.tab.length;
+  const shown = relatedTargets(facts, at, type).flatMap((target) => (target < n ? chipsAt(lookup, [target]) : chipFor(lookup, facts.links.unknown[target - n]!)));
+  return { kind: 'chips', chips: shown, unowned: false };
+}
+
 function chipsAt(lookup: NodeLookup, positions: readonly number[]): Chip[] {
   return positions.flatMap((at) => {
     const obj = lookup.at(at);
@@ -579,20 +655,20 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
 }
 
 function relatedPackageCells(lookup: NodeLookup, { facts, security: { badges, byProduct } }: Related, obj: JsonObject, at: number): Cells {
-  const own = facts.contents.get(at) ?? [];
+  const own = itemsOf(facts.contents, at);
   const notices = new Set<string>();
   for (const holder of [obj, ...own.map((member) => lookup.at(member))]) {
     if (!holder) continue;
     for (const value of noticeTexts(holder)) if (!NO_TEXT.has(value.trim())) notices.add(value);
   }
   const notice = [...notices];
-  const depends = facts.dependencies.get(at) ?? [];
+  const depends = dependenciesOf(facts, at);
   return {
     vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },
-    concluded: chips(lookup, facts.concluded.get(at) ?? []),
-    declared: chips(lookup, facts.declared.get(at) ?? []),
+    concluded: licenseChips(lookup, facts, at, 'hasConcludedLicense'),
+    declared: licenseChips(lookup, facts, at, 'hasDeclaredLicense'),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
-    files: { kind: 'number', value: own.filter((member) => facts.tabOf[member] === 'files').length },
+    files: { kind: 'number', value: own.filter((member) => facts.tab[member] === FILES).length },
     dependencyCount: { kind: 'number', value: depends.length },
     dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), unowned: false },
     vulnerabilities: {
@@ -611,12 +687,12 @@ function firstLine(value: string): string {
 
 function fileCells(lookup: NodeLookup, related: Related | null, obj: JsonObject, at: number): Cells {
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
-  const owners = related?.facts.owners.get(at) ?? [];
+  const owners = related ? itemsOf(related.facts.owners, at) : [];
   return {
     ...(related && {
       package: { kind: 'chips', chips: chipsAt(lookup, owners), unowned: owners.length === 0 },
-      concluded: chips(lookup, related.facts.concluded.get(at) ?? []),
-      declared: chips(lookup, related.facts.declared.get(at) ?? []),
+      concluded: licenseChips(lookup, related.facts, at, 'hasConcludedLicense'),
+      declared: licenseChips(lookup, related.facts, at, 'hasDeclaredLicense'),
     }),
     name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
@@ -691,7 +767,7 @@ function productCell(lookup: NodeLookup, facts: TableFacts, product: Finding['pr
   const obj = lookup.at(product.index);
   if (!obj) return text('');
   const shown = labelOf(obj, displayName(obj));
-  return SCOPE_TABS.has(facts.tabOf[product.index] ?? 'other') ? { kind: 'jump', ...shown, target: product.index } : { kind: 'text', ...shown };
+  return SCOPE_TABS.has(tabAt(facts, product.index) ?? 'other') ? { kind: 'jump', ...shown, target: product.index } : { kind: 'text', ...shown };
 }
 
 function listCell(values: readonly string[], first = values[0] ?? ''): Cell {

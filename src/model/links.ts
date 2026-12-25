@@ -125,6 +125,12 @@ export function eachReferrer(index: DocumentIndex, id: string, visit: (source: n
   }
 }
 
+export function eachEnd(links: Links, relationship: number, end: typeof FROM | typeof TO, visit: (target: number) => void): void {
+  for (let edge = links.start[relationship]!; edge < links.start[relationship + 1]!; edge++) {
+    if (links.code[edge] === end) visit(links.target[edge]!);
+  }
+}
+
 export function idOf(links: Links, graph: readonly JsonObject[], target: number): string | undefined {
   const n = links.start.length - 1;
   return target < n ? elementId(graph[target]!) : links.unknown[target - n];
