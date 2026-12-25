@@ -1,0 +1,36 @@
+// Writes the page on the kernel from today's page of the same document: head, style, notices and license texts stay, and the data and the app script change.
+// usage: node build.mjs <page of dist/cli.js with --view table --edit off> <document.json> <output.html>
+import vue from '@vitejs/plugin-vue';
+import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { build } from 'vite';
+import { CONTENT_SECURITY_POLICY } from '../../src/html/page.ts';
+import { escapeEmbeddedSource } from '../../src/html/escape.ts';
+import * as kernel from '../kernel.mjs';
+import { instance } from '../kernel-node.mjs';
+import { pack } from '../pack.mjs';
+
+const [today, input, output] = process.argv.slice(2);
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+const [{ output: [app] }] = await build({
+  configFile: false, root: here('../..'), logLevel: 'warn', plugins: [vue()], define: { 'process.env.NODE_ENV': '"production"' },
+  build: { write: false, target: 'es2022', lib: { entry: here('main.ts'), name: 'KernelPage', formats: ['iife'] }, rollupOptions: { output: { charset: 'ascii' } } },
+});
+const module = readFileSync(here('../../dist/trial/kernel.wasm'));
+
+const encoding = kernel.encoding(instance());
+for await (const chunk of createReadStream(input, { highWaterMark: 1 << 20 })) encoding.add(chunk);
+const embedded = (id, bytes) => `<script type="text/plain" id="${id}">${gzipSync(bytes, { level: 9 }).toString('base64')}</script>\n`;
+
+const html = readFileSync(today, 'latin1');
+if (/id="column-config">[^<]*property:/.test(html)) throw new Error('Columns of a property are not part of this trial page');
+const data = html.search(/<script type="application\/octet-stream" class="jsonld-part"|<script type="application\/json"[^>]*data-version=/);
+const head = html.slice(0, data), tail = html.slice(html.indexOf('<script type="application/json" id="license-notices">'), html.indexOf('<script id="app-script">'));
+const policy = CONTENT_SECURITY_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace(' worker-src blob:;', '');
+writeFileSync(output, Buffer.from([
+  head.replace(CONTENT_SECURITY_POLICY, policy), embedded('kernel', module), embedded('packed', pack(encoding.end())), tail,
+  `<script id="app-script">${escapeEmbeddedSource(app.code)}</script>\n</body>\n</html>\n`,
+].join(''), 'latin1'));
+console.log(JSON.stringify({ app: app.code.length, module: module.length, embeddedModule: embedded('kernel', module).length }));
