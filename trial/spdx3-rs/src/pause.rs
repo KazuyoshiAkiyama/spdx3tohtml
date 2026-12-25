@@ -7,7 +7,7 @@ pub async fn pause() {
     core::future::poll_fn(|_| if core::mem::replace(&mut is_over, true) { Poll::Ready(()) } else { Poll::Pending }).await
 }
 
-/// Pauses when enough is done. An item is about 50 to 100 ns of work.
+/// Pauses when enough is done. An item is at most about 100 ns of work.
 #[derive(Default)]
 pub struct Pace {
     done: usize,

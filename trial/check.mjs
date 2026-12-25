@@ -165,8 +165,8 @@ const jobs = paths.length > 0 ? paths.map((path) => () => check(basename(path), 
 ];
 for (const job of jobs.filter((_, i) => i % parts === first - 1)) await job();
 if (paths.length === 0 && first === 1) {
-  const { stdout } = spawnSync('npx', ['tsc', '--noEmit', '-p', import.meta.dirname], { encoding: 'utf8' });
-  same('errors of the type check', '', stdout);
+  const { status, stdout } = spawnSync('npx', ['tsc', '--noEmit', '-p', import.meta.dirname], { encoding: 'utf8' });
+  same('errors of the type check', [0, ''], [status, stdout]);
 }
 same('facts of the schema in Rust', schema.text, readFileSync(schema.path, 'utf8'));
 same('paths of this machine in the module', [], [homedir(), import.meta.dirname].filter((path) => readFileSync(new URL('../dist/trial/kernel.wasm', import.meta.url)).includes(path)));
