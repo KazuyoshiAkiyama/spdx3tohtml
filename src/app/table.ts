@@ -711,6 +711,23 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (headToFocus !== null) focusHead(headToFocus);
   });
 
+  // Tabulator pads by an average row height, so rows of unequal height can end up outside the view and stay there.
+  table.on('scrollVertical', () => {
+    const holder = tableHolder();
+    if (!holder) return;
+    const rows = holder.querySelectorAll<HTMLElement>('.tabulator-row');
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    const { scrollTop, scrollLeft, clientHeight } = holder;
+    // scrollTop can be fractional and offsetTop is whole: hence the 1.
+    if (!first || !last) table.redraw();
+    else if (first.offsetTop > scrollTop + 1) void table.scrollToRow(first.dataset['key'], 'top', true);
+    else if (last.offsetTop + last.offsetHeight < scrollTop + clientHeight - 1) void table.scrollToRow(last.dataset['key'], 'bottom', true);
+    else return;
+    // The redraw empties the table, which moves it to the left end.
+    holder.scrollLeft = scrollLeft;
+  });
+
   function placeHandle(): void {
     const [range] = table.getRanges();
     const row = range?.getRows().at(-1);

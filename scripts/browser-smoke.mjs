@@ -3296,6 +3296,32 @@ async function tinyRows(page, name, shotPrefix) {
   if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-tiny-rows-failed.png` });
 }
 
+function largestBlankStripOfRoundTrip(page, step) {
+  return page.evaluate(async (step) => {
+    const holder = document.querySelector('.tabulator-tableholder');
+    const frame = () => new Promise(requestAnimationFrame);
+    const gap = () => {
+      const rows = holder.querySelectorAll('.tabulator-row');
+      const last = rows[rows.length - 1];
+      return last ? Math.max(rows[0].offsetTop - holder.scrollTop, holder.scrollTop + holder.clientHeight - last.offsetTop - last.offsetHeight) : holder.clientHeight;
+    };
+    holder.scrollLeft = 200;
+    const left = holder.scrollLeft;
+    let worst = gap();
+    let moves = 0;
+    for (const by of [step, -step]) {
+      for (let was = -1; holder.scrollTop !== was && moves < 1000; moves += 1) {
+        was = holder.scrollTop;
+        holder.scrollTop += by;
+        await frame();
+        await frame();
+        worst = Math.max(worst, gap());
+      }
+    }
+    return { moves, worst, top: holder.scrollTop, left, leftAfter: holder.scrollLeft };
+  }, step);
+}
+
 async function largeView(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] largeView: ${message}`);
   const errors = problems.length;
@@ -3314,8 +3340,14 @@ async function largeView(page, name, shotPrefix) {
     const key = document.querySelector('.tabulator-row')?.dataset.key;
     return document.querySelector('[data-role="page-number"]')?.value === wanted && key !== undefined && key !== old;
   }, [number, not], { timeout: 10_000 }).then(() => true, () => false);
+  await page.addStyleTag({ content: '.tabulator-row[data-key$="3"] .tabulator-cell { padding-bottom: 90px; }' });
   await page.click('[data-role="tab"][data-tab="files"]');
   if (!(await rowsOfPage('1', null))) return fail('the Files tab shows no row of page 1');
+  const trip = await largestBlankStripOfRoundTrip(page, 700);
+  await page.evaluate(() => { document.querySelector('.tabulator-tableholder').scrollLeft = 0; });
+  if (trip.top !== 0 || trip.moves < 50) fail(`the round trip through the rows did not run: ${JSON.stringify(trip)}`);
+  if (trip.left === 0 || trip.leftAfter !== trip.left) fail(`the round trip moved the table sideways: ${JSON.stringify(trip)}`);
+  if (trip.worst > 1) fail(`rows of unequal height left ${trip.worst}px of the table blank on the way down and back up`);
   const standing = await notice();
   if (!standing.includes('are not available yet for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
   const first = await firstRow();
@@ -3343,7 +3375,7 @@ async function largeView(page, name, shotPrefix) {
   await settle(page);
   if (!refused) fail(`a search says "${await notice()}" and not that it is not available yet`);
   if ((await page.locator('.tabulator-row').count()) !== rows) fail('a search that is not available changed the rows');
-  console.log(name, 'largeView:', JSON.stringify({ standing, first, second: await firstRow(), wanted }));
+  console.log(name, 'largeView:', JSON.stringify({ standing, trip, first, second: await firstRow(), wanted }));
   if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-large-failed.png` });
 }
 
