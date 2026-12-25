@@ -1,7 +1,8 @@
-//! Reads the text of a document in chunks and writes its image, as trial/encode.mjs does.
+//! Reads the text of a document in chunks and writes its image.
 
 use crate::column::pair;
 use crate::image::*;
+use crate::index::link_names;
 use core::arch::wasm32::*;
 
 const MAX_DEPTH: usize = 2000;
@@ -101,7 +102,6 @@ enum Place {
 }
 
 pub struct Encoder {
-    id_keys: Vec<Vec<u8>>,
     texts: Interned,
     prefixes: Interned,
     ids: Interned,
@@ -279,12 +279,10 @@ fn array_index(key: &[u8]) -> Option<u32> {
 }
 
 impl Encoder {
-    /// `id_keys`: the names whose strings are ids, one in each line.
-    pub fn new(id_keys: &[u8]) -> Encoder {
+    pub fn new() -> Encoder {
         let mut prefixes = Interned::new();
         prefixes.code(b"", 0);
         Encoder {
-            id_keys: id_keys.split(|&byte| byte == b'\n').map(<[u8]>::to_vec).collect(),
             texts: Interned::new(),
             prefixes,
             ids: Interned::new(),
@@ -551,7 +549,7 @@ impl Encoder {
                 let mut unescaped = core::mem::take(&mut self.unescaped);
                 let key = self.keys.code(input.string(&mut unescaped)?, 0);
                 if key as usize == self.is_id_key.len() {
-                    self.is_id_key.push(self.id_keys.contains(&unescaped));
+                    self.is_id_key.push(link_names().chain(["spdxId", "@id"]).any(|name| name.as_bytes() == unescaped));
                 }
                 self.unescaped = unescaped;
                 input.space();

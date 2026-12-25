@@ -6,6 +6,9 @@ edition = "2024"
 [lib]
 crate-type = ["cdylib"]
 
+[dependencies]
+spdx3-rs = { path = "../spdx3-rs" }
+
 [profile.release]
 panic = "abort"
 opt-level = "s"

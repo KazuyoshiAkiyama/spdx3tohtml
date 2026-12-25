@@ -1,9 +1,10 @@
 //! Search over the rows of the Files tab: the values of a file, and the texts of its cells.
 
-use crate::column::Bits;
-use crate::image::*;
-use crate::index::*;
-use crate::search::{Hits, Lowered, holds};
+use spdx3_rs::column::Bits;
+use spdx3_rs::image::*;
+use spdx3_rs::index::distinct;
+use crate::tabs::*;
+use spdx3_rs::search::{Hits, Lowered, holds};
 
 /// individualLabel of the source, in lower case, for an id that no element has.
 fn individual_label(id: &[u8]) -> Option<&'static [u8]> {
@@ -21,23 +22,23 @@ fn individual_label(id: &[u8]) -> Option<&'static [u8]> {
     }
 }
 
-impl Document {
+impl Tabs {
     pub fn search_files(&self, lowered: &Lowered, needle: &[u8]) -> Vec<u32> {
         if needle.is_empty() {
-            return self.index.files.list();
+            return self.files.list();
         }
         let hits = self.string_hits(lowered, needle);
         let mut found = self.element_hits(&hits);
-        if found.has_all(&self.index.files) {
-            return self.index.files.list();
+        if found.has_all(&self.files) {
+            return self.files.list();
         }
         let label_hit = |id: u32| match self.owner(id) {
             NONE => individual_label(&self.store.text(cell(ID, id))).map_or(hits.ids.has(id as usize), |label| holds(label, needle)),
             element => hits.has(self.label(element)),
         };
         let (mut known, mut hit) = (Bits::new(self.store.tails.count), Bits::new(self.store.tails.count));
-        for (group, program) in self.index.programs.iter().enumerate() {
-            if program.fact != DECLARED && program.fact != CONCLUDED {
+        for (group, facts) in self.index.groups.iter().enumerate() {
+            if !matches!(&self.index.kinds[facts.kind as usize].relationship_type[..], b"hasDeclaredLicense" | b"hasConcludedLicense") {
                 continue;
             }
             for relationship in self.store.places.rows(group) {
@@ -52,36 +53,36 @@ impl Document {
             }
         }
         let mut seen = Bits::new(self.len());
-        for package in self.elements_where(|program| program.tab == PACKAGES) {
+        for package in self.elements_where(|plan| plan.tab == PACKAGES) {
             if hits.has(self.label(package)) {
                 self.contents(package, &mut seen).iter().for_each(|&member| found.set(member as usize));
             }
         }
-        for pair in &self.index.extra_owners {
+        for pair in &self.extra_owners {
             if hits.has(self.label(*pair as u32)) {
                 found.set((pair >> 32) as usize);
             }
         }
         // Only a needle with a comma can reach over two chips, and only one with a colon over the two parts of a hash.
         let (joined, hashed) = (needle.contains(&b','), needle.contains(&b':'));
-        for (group, program) in self.index.programs.iter().enumerate() {
-            if program.tab != FILES {
+        for (group, plan) in self.plans.iter().enumerate() {
+            if plan.tab != FILES {
                 continue;
             }
-            let kind_slot = program.fields[FILE_KIND];
+            let kind_slot = plan.fields[FILE_KIND];
             let kind_varies = kind_slot != NONE && kind(self.store.pattern[kind_slot as usize]) == COLUMN;
-            let snippets = self.ref_slots(program.fields[SNIPPET_FROM]);
+            let snippets = self.ref_slots(plan.fields[SNIPPET_FROM]);
             let mut checks_hashes = hashed;
-            self.store.items(program.fields[HASHES], |item| {
+            self.store.items(plan.fields[HASHES], |item| {
                 checks_hashes |= match self.store.kind_at(item) {
                     ID => true,
-                    OBJECT => self.id_slot(&self.fields(item)) != NONE,
+                    OBJECT => self.id_slot(item) != NONE,
                     _ => false,
                 }
             });
             let mut rows = self.store.places.rows(group).peekable();
             let word_hit = |file: u32| {
-                let word: &[u8] = if program.flags & SNIPPET != 0 {
+                let word: &[u8] = if plan.is_snippet {
                     b"snippet"
                 } else if self.has_text(kind_slot, file) && self.store.texts.get(payload(self.at(kind_slot, file))) == b"directory" {
                     b"directory"
@@ -108,7 +109,7 @@ impl Document {
                 }
             }
         }
-        found.keep(&self.index.files);
+        found.keep(&self.files);
         found.list()
     }
 
@@ -119,8 +120,8 @@ impl Document {
         };
         let lists = [
             owners.iter().map(|&owner| self.lower(lowered, self.label(owner))).collect::<Vec<_>>(),
-            self.related(file, DECLARED).into_iter().map(label_of_id).collect(),
-            self.related(file, CONCLUDED).into_iter().map(label_of_id).collect(),
+            self.related(file, "hasDeclaredLicense").into_iter().map(label_of_id).collect(),
+            self.related(file, "hasConcludedLicense").into_iter().map(label_of_id).collect(),
             distinct(snippets.iter().map(|&slot| self.at(slot, file) & PAYLOAD)).into_iter().map(label_of_id).collect(),
         ];
         lists.iter().any(|labels| labels.len() > 1 && holds(&labels.join(&b", "[..]), needle))
@@ -128,16 +129,16 @@ impl Document {
 
     fn hash_hit(&self, hits: &Hits, lowered: &Lowered, file: u32, needle: &[u8], hashed: bool) -> bool {
         let mut hit = false;
-        self.store.items(self.program(file).fields[HASHES], |item| {
+        self.store.items(self.fields_of(file)[HASHES], |item| {
             let mut holder = file;
             let mut id = NONE;
-            let mut fields = [NONE; 14];
+            let mut fields = Fields::default();
             match self.store.kind_at(item) {
                 ID => id = item as u32,
                 OBJECT => {
                     fields = self.fields(item);
-                    if self.store.shape(self.store.pattern[item]).len() == 1 && fields[AT_ID] != NONE && self.store.kind_at(fields[AT_ID] as usize) == ID {
-                        id = fields[AT_ID];
+                    if self.store.shape(self.store.pattern[item]).len() == 1 && self.store.keys.get(self.store.shape(self.store.pattern[item])[0] as usize) == b"@id" {
+                        id = self.id_slot(item);
                     }
                 }
                 _ => return,
@@ -147,7 +148,7 @@ impl Document {
                 if holder == NONE {
                     return;
                 }
-                fields = self.program(holder).fields;
+                fields = *self.fields_of(holder);
             }
             if !self.has_text(fields[HASH_VALUE], holder) {
                 return;
@@ -166,7 +167,7 @@ impl Document {
     fn value_node(&self, id: u32) -> u32 {
         match self.owner(id) {
             NONE => NONE,
-            element if self.program(element).flags & VALUE_CLASS != 0 || self.store.text(cell(ID, id)).starts_with(b"_:") => element,
+            element if self.plan(element).is_value || self.store.text(cell(ID, id)).starts_with(b"_:") => element,
             _ => NONE,
         }
     }

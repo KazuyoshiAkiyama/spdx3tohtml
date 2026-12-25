@@ -1,7 +1,7 @@
 // The glue of the kernel. It counts the calls and the bytes that cross, without the calls of result().
-import { REFERENCE_KEYS } from '../src/model/schema-facts.generated.ts';
+import { TAB_IDS, gridTabFor } from '../src/model/tabs.ts';
 import { decodeLone, encodeText, kindOf, NONE, OBJECT, PAYLOAD, SECTIONS } from './format.mjs';
-import { LINK_KEYS, tablesOf } from './tables.mjs';
+import { LINK_KEYS } from './tables.mjs';
 import { finishNeighbors } from './twin.mjs';
 
 const LISTS = ['dependencies', 'contents', 'owners', 'linksOut', 'linksInto'];
@@ -49,16 +49,14 @@ export async function open(instance, stream, lap = () => {}) {
   const { crossed, call, put, words, bytes, answer } = caller(instance);
   await readPage(stream.getReader(), call, answer, crossed, instance.exports.memory);
   lap('read');
-  const names = (number) => { call('names', number); return { start: words(), bytes: bytes().slice() }; };
-  const keys = names(0), { link, role, kinds } = tablesOf({ keyStart: keys.start, keyBytes: keys.bytes, kinds: names(1).bytes });
-  const tables = new Uint8Array(link.length + role.length + kinds.byteLength);
-  tables.set(link);
-  tables.set(role, link.length);
-  tables.set(new Uint8Array(kinds.buffer), link.length + role.length);
-  put(tables);
+  call('kinds');
+  const kinds = JSON.parse(utf8.decode(bytes()));
+  put(Uint8Array.from(kinds, ([type]) => TAB_IDS.indexOf(gridTabFor({ type }))));
   call('build_index');
   lap('index');
-  const [n, idCount, document, ...counts] = words(), root = utf8.decode(names(2).bytes);
+  const [n, idCount, document, ...counts] = words();
+  call('root');
+  const root = utf8.decode(bytes());
 
   const putWords = (list) => put(new Uint8Array(Uint32Array.from(list).buffer));
   const textsOf = (cells) => {
@@ -123,7 +121,6 @@ export async function open(instance, stream, lap = () => {}) {
 export function encoding(instance) {
   const { call, put, bytes } = caller(instance);
   const checked = (reason) => { if (reason > 0) throw new Error(REFUSED[reason]); };
-  put(encodeText([...REFERENCE_KEYS, 'spdxId', '@id'].join('\n')));
   call('encode_start');
   return {
     add(chunk) { put(chunk); checked(call('encode_chunk')); },

@@ -26,7 +26,7 @@ impl Hits {
     }
 }
 
-/// The strings whose lower case is not the one of their ASCII letters. JS makes it, because the module has no table of cases.
+/// The strings whose lower case is not the one of their ASCII letters. The caller makes it, because the crate has no table of cases.
 #[derive(Default)]
 pub struct Lowered {
     /// Cells, in ascending order.
@@ -187,11 +187,11 @@ impl Document {
         }
         // Id code p < n is only used for the id of element p.
         let mut found = Bits::first(&hits.ids, self.len());
-        for (group, _) in self.index.programs.iter().enumerate().filter(|(_, program)| !program.holds_own) {
+        for (group, _) in self.index.groups.iter().enumerate().filter(|(_, facts)| !facts.holds_own) {
             places.rows(group).for_each(|element| found.unset(element as usize));
         }
         let summaries = Hits { texts: hits.texts.summary(), ids: hits.ids.summary() };
-        for group in 0..self.index.programs.len() {
+        for group in 0..self.index.groups.len() {
             let rows = places.range(group);
             let pattern = &store.pattern[store.groups[group * 2] as usize..store.groups[group * 2 + 2] as usize];
             if pattern.iter().any(|&word| hits.has(word)) {

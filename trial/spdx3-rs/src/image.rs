@@ -1,4 +1,4 @@
-//! The image of trial/format.mjs in linear memory, as the encoder writes it.
+//! The tables of a document, as the encoder writes them.
 
 pub const TEXT: u32 = 0;
 pub const ID: u32 = 1;

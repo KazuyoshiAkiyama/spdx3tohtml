@@ -3,6 +3,7 @@
 // usage: node check.mjs [--break] <document.json>...   (without a path: the fixtures and documents.mjs)
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { graphOf, indentedPieces, parseDocument } from '../src/model/document.ts';
 import { DOCUMENTS, NEEDLES } from './documents.mjs';
@@ -10,6 +11,7 @@ import { encoder } from './encode.mjs';
 import { cell, ID, NONE, readImage } from './format.mjs';
 import * as kernel from './kernel-node.mjs';
 import { pack, unpack } from './pack.mjs';
+import * as schema from './schema.mjs';
 import * as today from './today.mjs';
 import * as twin from './twin.mjs';
 import { wholeExport } from './whole-export.mjs';
@@ -94,5 +96,7 @@ else {
     await check(path.replace('../fixtures/', ''), readFileSync(`${import.meta.dirname}/${path}`, 'utf8').replace(/^\ufeff/, ''));
   }
 }
+same('facts of the schema in Rust', schema.text, readFileSync(schema.path, 'utf8'));
+same('paths of this machine in the module', [], [homedir(), import.meta.dirname].filter((path) => readFileSync(new URL('../dist/trial/kernel.wasm', import.meta.url)).includes(path)));
 console.log(`${checks} comparisons, ${failures} differences`);
 process.exitCode = failures > 0 ? 1 : 0;

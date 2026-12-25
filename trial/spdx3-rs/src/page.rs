@@ -1,4 +1,4 @@
-//! Reads the form of trial/pack.mjs in pieces, so that it is never whole in memory.
+//! Reads the packed form of an image in pieces, so that it is never whole in memory.
 
 use crate::column::{Column, bits_of};
 use crate::image::*;
@@ -96,7 +96,7 @@ enum Step {
 #[derive(Default)]
 pub struct Reader {
     step: Step,
-    /// The bytes that JS writes, behind `kept` bytes of the piece before.
+    /// The bytes that the caller writes, behind `kept` bytes of the piece before.
     room: Vec<u8>,
     kept: usize,
     lengths: [usize; 9],
@@ -116,7 +116,7 @@ pub struct Reader {
 }
 
 impl Reader {
-    /// Reads the room that JS filled, and gives the next one. An empty room ends the page.
+    /// Reads the room that the caller filled, and gives the next one. An empty room ends the page.
     pub fn next(&mut self) -> &mut [u8] {
         loop {
             self.kept = 0;

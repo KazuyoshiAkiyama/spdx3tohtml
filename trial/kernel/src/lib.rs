@@ -1,25 +1,20 @@
 //! The kernel of the trial: one document in linear memory. JS writes an argument into `input(length)`, calls, and reads the words of `result()`.
 
-mod column;
-mod encode;
-mod export;
 mod files;
-mod image;
-mod index;
+mod neighbors;
 mod packages;
-mod page;
-mod relations;
-mod search;
-mod store;
+mod tabs;
 
 use core::cell::UnsafeCell;
-use encode::Encoder;
-use export::Export;
-use column::Bits;
-use image::Image;
-use index::{Document, FROM, TO, Tables};
-use page::Reader;
-use search::Lowered;
+use spdx3_rs::column::Bits;
+use spdx3_rs::encode::Encoder;
+use spdx3_rs::export::Export;
+use spdx3_rs::image::Image;
+use spdx3_rs::index::{Document, FROM, TO};
+use spdx3_rs::page::Reader;
+use spdx3_rs::search::Lowered;
+use spdx3_rs::store::Store;
+use tabs::Tabs;
 
 #[derive(Default)]
 struct State {
@@ -28,7 +23,9 @@ struct State {
     bytes: Vec<u8>,
     result: [u32; 4],
     reader: Reader,
-    document: Document,
+    /// The store of the page until `build_index` takes it.
+    store: Store,
+    document: Tabs,
     lowered: Lowered,
     export: Export,
     encoder: Option<Encoder>,
@@ -78,22 +75,19 @@ extern "C" fn read_page() {
     let room = state.reader.next();
     state.result = [room.as_mut_ptr() as u32, room.len() as u32, 0, 0];
     if room.is_empty() {
-        state.document = Document { store: core::mem::take(&mut state.reader).store, ..Default::default() };
+        state.store = core::mem::take(&mut state.reader).store;
     }
 }
 
-/// The input is a link code for each key, a role for each key, then 4 words for each kind.
+/// The input is the tab of each kind.
 /// The answer is the number of elements, the number of ids, the element of the document or NONE, and the rows of each tab.
 #[unsafe(no_mangle)]
 extern "C" fn build_index() {
     let state = state();
-    let input = core::mem::take(&mut state.input);
-    let (link, rest) = input.split_at(state.document.store.keys.len());
-    let (role, kinds) = rest.split_at(link.len());
-    state.document.build_index(Tables { link: link.to_vec(), role: role.to_vec(), kinds: words_of(kinds) });
+    state.document = Tabs::new(Document::new(core::mem::take(&mut state.store)), &state.input);
     let document = &state.document;
-    let mut facts = vec![document.len() as u32, document.store.tails.count as u32, document.index.document];
-    facts.extend(document.index.counts);
+    let mut facts = vec![document.len() as u32, document.store.tails.count as u32, document.first_document];
+    facts.extend(document.counts);
     state.answer(facts);
 }
 
@@ -128,17 +122,17 @@ extern "C" fn section(number: u32) {
     };
 }
 
-/// The answer is what JS needs of an open document: 0 the starts and the bytes of the names of keys, 1 the kinds, 2 the root.
+/// The answer is the JSON of the kinds, before `build_index`.
 #[unsafe(no_mangle)]
-extern "C" fn names(number: u32) {
+extern "C" fn kinds() {
     let state = state();
-    let store = &state.document.store;
-    let bytes = |bytes: &[u8]| [0, 0, bytes.as_ptr() as u32, bytes.len() as u32];
-    state.result = match number {
-        0 => [store.keys.start.as_ptr() as u32, store.keys.start.len() as u32, store.keys.bytes.as_ptr() as u32, store.keys.bytes.len() as u32],
-        1 => bytes(&store.kinds),
-        _ => bytes(&store.root),
-    };
+    state.result = [0, 0, state.store.kinds.as_ptr() as u32, state.store.kinds.len() as u32];
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn root() {
+    let state = state();
+    state.result = [0, 0, state.document.store.root.as_ptr() as u32, state.document.store.root.len() as u32];
 }
 
 /// The input is cells. The answer is the start of the text of each and the end of the last, and the texts.
@@ -159,7 +153,7 @@ extern "C" fn texts() {
 extern "C" fn foreign() {
     let state = state();
     (state.lowered, state.bytes) = Lowered::ask(&state.document.store);
-    state.document.store.wide = Vec::new();
+    state.document.document.store.wide = Vec::new();
     state.answer(Vec::new());
 }
 
@@ -247,11 +241,10 @@ extern "C" fn export(from: u32, size: usize) -> u32 {
     next
 }
 
-/// The input is the names whose strings are ids, one in each line.
 #[unsafe(no_mangle)]
 extern "C" fn encode_start() {
     let state = state();
-    state.encoder = Some(Encoder::new(&state.input));
+    state.encoder = Some(Encoder::new());
 }
 
 /// The input is a chunk of the document. 0, or the number of a reason in Refused.

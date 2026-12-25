@@ -1,4 +1,4 @@
-//! The elements as JSON with an indent of 2, each element two levels deep, as indentedPieces of the source writes them.
+//! The elements as JSON with an indent of 2, each element two levels deep.
 
 use crate::image::*;
 use crate::index::Document;
@@ -129,8 +129,8 @@ impl Document {
     /// Writes elements from `from` on until `out` holds `size` bytes, and gives the next element.
     pub fn export(&self, state: &mut Export, out: &mut Vec<u8>, from: u32, size: usize) -> u32 {
         if from == 0 || from != state.element {
-            state.templates = self.index.programs.iter().map(|_| None).collect();
-            state.next_row = vec![0; self.index.programs.len()];
+            state.templates = self.index.groups.iter().map(|_| None).collect();
+            state.next_row = vec![0; self.index.groups.len()];
             (0..from).for_each(|element| state.next_row[self.store.places.group(element)] += 1);
         }
         out.clear();
