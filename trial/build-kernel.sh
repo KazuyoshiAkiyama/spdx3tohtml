@@ -1,3 +1,8 @@
 #!/bin/sh
-# Builds dist/trial/kernel.wasm. The stack of 4 MB carries values that are 2,000 levels deep.
-cd "$(dirname "$0")/kernel" && RUSTFLAGS="-C target-feature=+simd128,+bulk-memory -C link-arg=-zstack-size=4194304" cargo build --release --quiet --target wasm32-unknown-unknown --target-dir ../../dist/trial/target && cp ../../dist/trial/target/wasm32-unknown-unknown/release/kernel.wasm ../../dist/trial/kernel.wasm && ls -l ../../dist/trial/kernel.wasm
+# Builds dist/trial/kernel.wasm. WASM_OPT names the wasm-opt of Binaryen. The stack of 4 MB carries values that are 2,000 levels deep.
+set -e
+cd "$(dirname "$0")/kernel"
+out=../../dist/trial
+RUSTFLAGS="-C target-feature=+simd128,+bulk-memory -C link-arg=-zstack-size=4194304" cargo build --release --quiet --target wasm32-unknown-unknown --target-dir $out/target
+"${WASM_OPT:?}" -Oz --enable-simd --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals $out/target/wasm32-unknown-unknown/release/kernel.wasm -o $out/kernel.wasm
+echo "module $(wc -c < $out/kernel.wasm) bytes, $(base64 -w0 $out/kernel.wasm | wc -c) in base64"
