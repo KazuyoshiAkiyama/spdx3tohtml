@@ -3,7 +3,7 @@ import { parseNumber, type CellEditor, type CellValue, type ParsedCell } from '.
 import { text } from './i18n.ts';
 import { attachCombobox, type Combobox } from './combobox.ts';
 
-type InPlaceEditor = Exclude<CellEditor, { kind: 'inspector' }>;
+type InPlaceEditor = Exclude<CellEditor, { kind: 'detailsPanel' }>;
 
 interface CellEditorHandlers {
   lang: Lang;

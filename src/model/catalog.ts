@@ -65,17 +65,17 @@ export const PALETTE_GROUPS: readonly PaletteGroup[] = MAJOR_PROFILES.map((profi
   classes: PALETTE_CLASSES.filter((name) => classAssignment(name)?.profile === profile),
 })).filter((group) => group.classes.length > 0);
 
-export interface ClassField extends PropertyFact {
+export interface ClassProperty extends PropertyFact {
   owner: string;
   least: number;
 }
 
-const fieldCache = new Map<string, readonly ClassField[]>();
+const fieldCache = new Map<string, readonly ClassProperty[]>();
 
-export function classFields(type: string): readonly ClassField[] {
+export function classProperties(type: string): readonly ClassProperty[] {
   const known = fieldCache.get(type);
   if (known) return known;
-  const fields: ClassField[] = [];
+  const fields: ClassProperty[] = [];
   const seen = new Set<string>();
   for (const owner of chain(type)) {
     for (const fact of ownProperties.get(owner) ?? []) {
@@ -91,8 +91,8 @@ export function classFields(type: string): readonly ClassField[] {
 
 const GENERIC_OWNERS = new Set(['Element', 'ElementCollection']);
 
-export function profileFields(type: string): readonly ClassField[] {
-  return classFields(type).filter((field) => !GENERIC_OWNERS.has(field.owner));
+export function profileFields(type: string): readonly ClassProperty[] {
+  return classProperties(type).filter((field) => !GENERIC_OWNERS.has(field.owner));
 }
 
 const TODO_TEXT = 'TODO';
@@ -166,7 +166,7 @@ function placeholder(field: PropertyFact, options: SkeletonOptions, count: numbe
 export function requiredSkeleton(type: string, options: SkeletonOptions = {}): JsonObject {
   const obj = bareObject();
   const skip = new Set<string>(['creationInfo', ...(options.skip ?? [])]);
-  for (const field of classFields(type)) {
+  for (const field of classProperties(type)) {
     if (skip.has(field.key)) continue;
     if (field.least === 0) continue;
     const value = placeholder(field, options, field.least);

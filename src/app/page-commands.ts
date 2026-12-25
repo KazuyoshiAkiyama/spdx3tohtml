@@ -150,7 +150,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     return state.breadcrumb.at(-1) ?? null;
   }
 
-  function sideLabel(): string {
+  function detailsLabel(): string {
     const obj = state.selected === null ? undefined : graphOf(state.doc)[state.selected];
     return obj ? `${nodeLabel(obj)} · ${primaryType(obj)}` : text(state.lang, 'noneSelected');
   }
@@ -396,7 +396,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     }
     select(index);
     onGraph(() => session.graph?.center(index));
-    state.report = { kind: 'found', at: place + 1, count: found.length, name: sideLabel() };
+    state.report = { kind: 'found', at: place + 1, count: found.length, name: detailsLabel() };
     paint();
   }
 
@@ -677,7 +677,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   return {
-    record, undo, redo, neighborGraphCenter, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
+    record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, goPage, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,

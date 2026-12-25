@@ -42,7 +42,7 @@ describe('the download location of a package', () => {
   it('is a link with safe attributes in the table cell and in the details', () => {
     const page = open(ADDRESS);
     page.click(page.root.querySelector(ROW));
-    for (const scope of [cellSelector('download'), '#inspector']) {
+    for (const scope of [cellSelector('download'), '#details-panel']) {
       const [link, ...more] = page.links(scope);
       assert.deepEqual([link?.textContent, link?.getAttribute('href'), link?.getAttribute('target'), link?.getAttribute('rel'), more.length], [ADDRESS, ADDRESS, '_blank', 'noopener noreferrer', 0], scope);
     }
@@ -57,15 +57,15 @@ describe('the download location of a package', () => {
       page.click(page.root.querySelector(ROW));
       assert.equal(page.links('').length, 0, value);
       assert.equal(page.root.querySelector(cellSelector('download'))?.textContent, value);
-      assert.equal(page.root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="software_downloadLocation"]')?.value, value);
+      assert.equal(page.root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="software_downloadLocation"]')?.value, value);
     }
   });
 
   it('keeps its field in Edit, with the link under it', () => {
     const page = open(ADDRESS, { mode: 'edit' });
     page.click(page.root.querySelector(ROW));
-    assert.equal(page.root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="software_downloadLocation"]')?.value, ADDRESS);
-    assert.equal(page.links('#inspector').length, 1);
+    assert.equal(page.root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="software_downloadLocation"]')?.value, ADDRESS);
+    assert.equal(page.links('#details-panel').length, 1);
   });
 
   it('opens on a click or the Enter key in View, and in Edit leaves a plain click to the cell', () => {

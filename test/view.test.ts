@@ -232,7 +232,7 @@ describe('mount', () => {
     root.querySelector(`.tabulator-tableholder ${cellSelector('hashes')} button[data-role="cell-overflow"]`)?.dispatchEvent(domEvent(document, 'click'));
     cells.push(root.querySelector('[data-role="cell-popup"]'));
     openTab(root, document, 'document');
-    for (const cell of [...cells, root.querySelector('[data-role="document-panel"]')]) {
+    for (const cell of [...cells, root.querySelector('[data-role="document-tab"]')]) {
       assert.ok(cell);
       assert.ok(cell.textContent?.includes('<img src='), cell.outerHTML);
       assert.equal(cell.querySelectorAll('img').length, 0, cell.outerHTML);
@@ -492,14 +492,14 @@ describe('graph controls', () => {
     const identity = popup.querySelector('[data-role="popup-core"] dd') as HTMLElement;
     assert.equal(identity.title, identity.textContent);
     assert.ok(popup.querySelector('button[data-role="popup-edit"]'));
-    assert.ok(root.querySelector('#inspector textarea[data-key="name"]'));
+    assert.ok(root.querySelector('#details-panel textarea[data-key="name"]'));
 
     const close = popup.querySelector('button[data-role="popup-close"]') as HTMLButtonElement;
     close.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.ok(root.querySelector('#inspector textarea[data-key="name"]'));
+    assert.ok(root.querySelector('#details-panel textarea[data-key="name"]'));
 
-    const detailsNeighbors = root.querySelector('#inspector button[data-role="show-neighbors"]') as HTMLButtonElement;
+    const detailsNeighbors = root.querySelector('#details-panel button[data-role="show-neighbors"]') as HTMLButtonElement;
     detailsNeighbors.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]') !== null, true);
     assert.equal(seen.at(-1)?.layout, 'neighbors');
@@ -512,7 +512,7 @@ describe('graph controls', () => {
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
     assert.equal(seen.at(-1)?.layout, 'neighbors');
 
-    const popupNeighbors = root.querySelector('#inspector button[data-role="show-neighbors"]') as HTMLButtonElement;
+    const popupNeighbors = root.querySelector('#details-panel button[data-role="show-neighbors"]') as HTMLButtonElement;
     popupNeighbors.dispatchEvent(domEvent(document, 'click'));
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
     japanese.dispatchEvent(domEvent(document, 'click'));
@@ -523,7 +523,7 @@ describe('graph controls', () => {
     assert.equal(back.hidden, true);
     assert.equal(root.querySelector('[data-role="breadcrumb"]'), null);
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(root.querySelector('#inspector textarea[data-key="name"]') !== null, true);
+    assert.equal(root.querySelector('#details-panel textarea[data-key="name"]') !== null, true);
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係の種類');
 
     const radial = root.querySelector('option[data-label="layoutRadial"]') as HTMLOptionElement;
@@ -552,7 +552,7 @@ describe('graph controls', () => {
     assert.equal(seen.at(-1)?.layout, 'concentric');
     assert.equal((seen.at(-1)?.nodes ?? 0) > simplifiedNodes, true);
     assert.equal((seen.at(-1)?.externals ?? 0) > 0, true);
-    assert.match((root.querySelector('#inspector textarea[data-key="name"]') as HTMLTextAreaElement).value, /fstab/);
+    assert.match((root.querySelector('#details-panel textarea[data-key="name"]') as HTMLTextAreaElement).value, /fstab/);
 
     const simplifiedButton = root.querySelector('button[data-role="graph-simplified"]') as HTMLButtonElement;
     simplifiedButton.dispatchEvent(domEvent(document, 'click'));
@@ -673,11 +673,11 @@ describe('graph controls', () => {
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
     simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.equal((root.querySelector('#inspector textarea[data-key="name"]') as HTMLInputElement).value, 'link');
+    assert.equal((root.querySelector('#details-panel textarea[data-key="name"]') as HTMLInputElement).value, 'link');
 
     fullButton.dispatchEvent(domEvent(document, 'click'));
     selectNode(link, 'node');
-    const neighborGraph = root.querySelector('#inspector button[data-role="show-neighbors"]') as HTMLButtonElement;
+    const neighborGraph = root.querySelector('#details-panel button[data-role="show-neighbors"]') as HTMLButtonElement;
     neighborGraph.dispatchEvent(domEvent(document, 'click'));
     assert.equal(layouts.at(-1), 'neighbors');
     simplifiedButton.dispatchEvent(domEvent(document, 'click'));
@@ -691,7 +691,7 @@ describe('graph controls', () => {
     assert.match(root.querySelector('[data-role="popup-type"]')?.textContent ?? '', /external/);
     simplifiedButton.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.match(root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
+    assert.match(root.querySelector('#details-panel')?.textContent ?? '', /No object is selected/);
   });
 });
 
@@ -707,7 +707,7 @@ describe('navigation', () => {
     }
     const menu = root.querySelector('[data-role="menu-panel"]');
     assert.ok(menu);
-    for (const role of ['type-filter', 'layout', 'lang', 'side-toggle', 'about', 'shortcuts']) {
+    for (const role of ['type-filter', 'layout', 'lang', 'details-panel-toggle', 'about', 'shortcuts']) {
       assert.ok(menu.querySelector(`[data-role="${role}"]`), role);
     }
     assert.equal(menu.querySelector('[data-role^="export"], [data-role^="mode"], [data-role="search"]'), null);
@@ -773,7 +773,7 @@ describe('navigation', () => {
     assert.equal(shell.getAttribute('data-side'), 'off');
     click('button[data-role="popup-edit"]');
     assert.equal(shell.getAttribute('data-side'), 'on');
-    const toggle = root.querySelector('input[data-role="side-toggle"]') as HTMLInputElement;
+    const toggle = root.querySelector('input[data-role="details-panel-toggle"]') as HTMLInputElement;
     assert.equal(toggle.checked, true);
     toggle.checked = false;
     toggle.dispatchEvent(domEvent(document, 'change'));
@@ -905,7 +905,7 @@ describe('navigation', () => {
     const both = nodes.find((node) => node.data.label === 'both')?.data;
     assert.deepEqual([both?.type, both?.shape], ['ai_AIPackage', 'round-rectangle']);
     select(nodeOf('both'));
-    assert.equal(root.querySelector('[data-role="inspector-type"]')?.textContent, 'ai_AIPackage');
+    assert.equal(root.querySelector('[data-role="details-type"]')?.textContent, 'ai_AIPackage');
   });
 
   it('gives every relationship type of the schema its own color', () => {
@@ -928,7 +928,7 @@ describe('navigation', () => {
     }));
     const named = (label: string): string[] => {
       select(nodeOf(label));
-      return [...root.querySelectorAll('#inspector [data-role="spdx2-field"]')].map((field) => field.textContent ?? '');
+      return [...root.querySelectorAll('#details-panel [data-role="spdx2-field"]')].map((field) => field.textContent ?? '');
     };
     assert.deepEqual(named('p'), ['SPDX 2.3: SPDX Identifier', 'SPDX 2.3: Package Name']);
     assert.deepEqual(named('c'), []);

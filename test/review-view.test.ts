@@ -174,7 +174,7 @@ describe('graph pane failure', () => {
     assert.equal(rowCount(page), 2);
     assert.match(counts(page), /The graph cannot be drawn/);
     rowNamed(page, 'beta').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]').value, 'beta');
+    assert.equal(find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="name"]').value, 'beta');
     assert.equal(page.root.querySelector('#validation') !== null, true);
     click(page, 'button[data-role="page-graph"]');
     assert.ok(attempts >= 2);
@@ -193,7 +193,7 @@ describe('type filter', () => {
     filter.dispatchEvent(event(page.document, 'change'));
     assert.equal(rowCount(page), 1);
     rowNamed(page, 'beta').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    const type = find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="type"]');
+    const type = find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="type"]');
     type.value = 'software_Snippet';
     type.dispatchEvent(event(page.document, 'change'));
     assert.equal(find<HTMLSelectElement>(page.root, 'select[data-role="type-filter"]').value, '');
@@ -215,14 +215,14 @@ describe('inspector editing', () => {
     const page = open(source);
     click(page, 'button[data-role="page-table"]');
     rowNamed(page, 'alpha').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    const area = find<HTMLTextAreaElement>(page.root, '#inspector [data-key="software_copyrightText"]');
+    const area = find<HTMLTextAreaElement>(page.root, '#details-panel [data-key="software_copyrightText"]');
     assert.equal(area.tagName, 'TEXTAREA');
     assert.equal(area.value, 'line one\nline two');
-    assert.equal(page.root.querySelector('#inspector input[type="text"]') === null, true);
+    assert.equal(page.root.querySelector('#details-panel input[type="text"]') === null, true);
     area.value = 'line one\nline two\nline three';
     area.dispatchEvent(event(page.document, 'change'));
     assert.equal(graphOf(page.mounted.getDocument())[2]?.['software_copyrightText'], 'line one\nline two\nline three');
-    const value = find<HTMLElement>(page.root, '#inspector form.add-property textarea');
+    const value = find<HTMLElement>(page.root, '#details-panel form.add-property textarea');
     assert.equal(value.tagName, 'TEXTAREA');
   });
 
@@ -230,12 +230,12 @@ describe('inspector editing', () => {
     const page = open(source);
     click(page, 'button[data-role="page-table"]');
     rowNamed(page, 'alpha').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    const id = find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="spdxId"]');
+    const id = find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="spdxId"]');
     id.value = '  ';
     id.dispatchEvent(event(page.document, 'change'));
     assert.equal(graphOf(page.mounted.getDocument())[2]?.['spdxId'], 'urn:a');
     assert.equal(id.value, 'urn:a');
-    const form = find<HTMLFormElement>(page.root, '#inspector form.add-property');
+    const form = find<HTMLFormElement>(page.root, '#details-panel form.add-property');
     const name = find<HTMLInputElement>(form, 'input');
     const value = find<HTMLTextAreaElement>(form, 'textarea');
     name.value = 'type';
@@ -253,14 +253,14 @@ describe('inspector editing', () => {
     const page = open(source);
     click(page, 'button[data-role="page-table"]');
     rowNamed(page, 'alpha').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(page.root.querySelector('#inspector button[data-key="name"]') !== null, true);
-    assert.equal(page.root.querySelector('#inspector button[data-key="suppliedBy"]') !== null, true);
-    assert.equal(page.root.querySelector('#inspector button[data-key="type"]') === null, true);
-    assert.equal(page.root.querySelector('#inspector button[data-key="spdxId"]') === null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="name"]') !== null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="suppliedBy"]') !== null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="type"]') === null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="spdxId"]') === null, true);
     rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(page.root.querySelector('#inspector button[data-key="created"]') !== null, true);
-    assert.equal(page.root.querySelector('#inspector button[data-key="@id"]') === null, true);
-    assert.equal(page.root.querySelector('#inspector button[data-key="type"]') === null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="created"]') !== null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="@id"]') === null, true);
+    assert.equal(page.root.querySelector('#details-panel button[data-key="type"]') === null, true);
   });
 
   it('stores the value of the add-property form as a string, and as parsed JSON only when the JSON box is checked', () => {
@@ -268,7 +268,7 @@ describe('inspector editing', () => {
     click(page, 'button[data-role="page-table"]');
     rowNamed(page, 'alpha').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     const submit = (key: string, text: string, asJson: boolean): void => {
-      const form = find<HTMLFormElement>(page.root, '#inspector form.add-property');
+      const form = find<HTMLFormElement>(page.root, '#details-panel form.add-property');
       find<HTMLInputElement>(form, 'input').value = key;
       find<HTMLTextAreaElement>(form, 'textarea').value = text;
       find<HTMLInputElement>(form, 'input[type="checkbox"]').checked = asJson;
@@ -291,11 +291,11 @@ describe('inspector editing', () => {
     const page = open(source, { mode: 'view' });
     page.selectNode(2, 'node');
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') !== null, true);
-    const area = find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]');
+    const area = find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="name"]');
     area.value = 'half typed';
     page.document.dispatchEvent(keyEvent(page.document, 'Escape'));
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') === null, true);
-    const after = find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]');
+    const after = find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="name"]');
     assert.equal(after === area, true);
     assert.equal(after.value, 'half typed');
   });
@@ -305,7 +305,7 @@ describe('inspector editing', () => {
     click(page, 'button[data-role="page-table"]');
     click(page, 'button[data-role="mode-edit"]');
     rowNamed(page, 'Ann').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
+    const warning = find(page.root, '#details-panel [data-role="reference-warning"]').textContent ?? '';
     assert.match(warning, /^Deleting this object also deletes \d+ relationships and changes \d+\. 2 properties of other objects refer to it/);
     click(page, 'button[data-role="delete-object"]');
     assert.equal(question(page.root), null);
@@ -314,9 +314,9 @@ describe('inspector editing', () => {
     click(page, 'button[data-role="cascade-cancel"]');
     assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), false);
     rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects refer to it. A dialog asks whether to delete those objects too.');
+    assert.equal(find(page.root, '#details-panel [data-role="reference-warning"]').textContent, '3 properties of other objects refer to it. A dialog asks whether to delete those objects too.');
     rowNamed(page, 'urn:r').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(page.root.querySelector('#inspector [data-role="reference-warning"]') === null, true);
+    assert.equal(page.root.querySelector('#details-panel [data-role="reference-warning"]') === null, true);
     click(page, 'button[data-role="delete-object"]');
     assert.equal(question(page.root), null);
     assert.match(find(page.root, '[data-role="bulk-status"]').textContent ?? '', /^Deleted /);
@@ -568,7 +568,7 @@ describe('selection across views', () => {
     assert.equal(page.seen.at(-1)?.nodes.some((node) => node.data.index === 0), false);
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') === null, true);
     assert.deepEqual(page.shown.at(-1), []);
-    assert.match(find(page.root, '#inspector').textContent ?? '', /No object is selected/);
+    assert.match(find(page.root, '#details-panel').textContent ?? '', /No object is selected/);
     page.selectNode(2, 'node');
     click(page, 'button[data-role="graph-full"]');
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') !== null, true);
@@ -617,7 +617,7 @@ describe('table keyboard access', () => {
     const row = rowNamed(page, 'beta');
     assert.equal(row.getAttribute('tabindex'), '-1');
     row.dispatchEvent(keyEvent(page.document, 'Enter'));
-    assert.equal(find<HTMLTextAreaElement>(page.root, '#inspector textarea[data-key="name"]').value, 'beta');
+    assert.equal(find<HTMLTextAreaElement>(page.root, '#details-panel textarea[data-key="name"]').value, 'beta');
   });
 });
 
@@ -633,7 +633,7 @@ describe('graph elements and card', () => {
       head: ['popup-title', 'popup-type'].map((role) => popup.querySelector(`[data-role="${role}"]`)?.textContent ?? ''),
       core: lines('popup-core'),
       creation: lines('popup-creation'),
-      relations: [...popup.querySelectorAll('[data-role="popup-relations"] li')].map((item) => item.textContent ?? ''),
+      relations: [...popup.querySelectorAll('[data-role="popup-relationships"] li')].map((item) => item.textContent ?? ''),
       rest: lines('popup-rest'),
     };
   }

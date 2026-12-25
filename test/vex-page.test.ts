@@ -58,7 +58,7 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
     return found;
   };
   const tabs = (): string[] => [...root.querySelectorAll('button[data-role="tab"]')].map((button) => button.getAttribute('data-tab') ?? '');
-  const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
+  const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value ?? '';
   openableDialogs(root);
   const exportFiles = async (...buttons: string[]): Promise<string[]> => {
     const blobs: Blob[] = [];
@@ -343,7 +343,7 @@ describe('the Vulnerabilities column of the Packages tab', () => {
   it('marks the chosen row again after undo and redo, and no row that was not chosen after the selection moves on', () => {
     const page = open({ mode: 'edit' });
     page.fire(page.rowWhere('name', 'delta'), 'click');
-    const name = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
+    const name = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
     name.value = 'delta2';
     page.fire(name, 'change');
     const second = entries(page, 'beta').find((entry) => entry.textContent?.startsWith('CVE-2026-1002'));

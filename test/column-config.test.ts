@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { CORE_SCHEMA, load } from 'js-yaml';
 import { COLUMN_NAMES, DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
-import { classFields, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
+import { classProperties, IN_SCOPE_CLASSES } from '../src/model/catalog.ts';
 import { COLUMN_PROPERTY, type TableLayout } from '../src/model/tables.ts';
 import { GRID_TABS, tabOfClass } from '../src/model/tabs.ts';
 import { pageHead, pageTail } from '../src/html/page.ts';
@@ -71,7 +71,7 @@ describe('--config', () => {
 
   it('accepts every property of every class on the table that shows its elements', async () => {
     const tables = Object.fromEntries(GRID_TABS.map((tab) => {
-      const catalogKeys = [...new Set(IN_SCOPE_CLASSES.filter((type) => tabOfClass(type) === tab).flatMap((type) => classFields(type).map((field) => field.key)))];
+      const catalogKeys = [...new Set(IN_SCOPE_CLASSES.filter((type) => tabOfClass(type) === tab).flatMap((type) => classProperties(type).map((field) => field.key)))];
       const bare = (key: string): string => key.replace(/^[a-z]+_/, '');
       const configName = (key: string): string => {
         const column = [...COLUMN_NAMES[tab]].find(([, id]) => COLUMN_PROPERTY[id] === key);

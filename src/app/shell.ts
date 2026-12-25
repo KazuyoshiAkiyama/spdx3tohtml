@@ -9,7 +9,7 @@ export type LayoutName = 'dagre' | 'concentric';
 export interface ShellPatch {
   counts: string;
   backHidden: boolean;
-  sideLabel: string;
+  detailsLabel: string;
   undoDisabled: boolean;
   redoDisabled: boolean;
   bulkStatus: string;
@@ -40,7 +40,7 @@ export interface ShellHandle {
   typeHost: HTMLElement;
   graph: GraphHosts | null;
   table: TableHosts | null;
-  inspector: HTMLElement;
+  detailsPanel: HTMLElement;
   validation: HTMLElement;
   dialogHost: HTMLElement;
   setLang(lang: Lang): void;
@@ -59,7 +59,7 @@ export interface ShellBus {
   page(value: PageName): void;
   tab(value: TabId): void;
   collapse(value: boolean): void;
-  foldHeader(value: boolean): void;
+  collapseHeader(value: boolean): void;
   menu(open: boolean): void;
   validation(): void;
   licenses(): void;
@@ -75,7 +75,7 @@ export interface ShellBus {
   zoom(kind: 'in' | 'out' | 'fit'): void;
   palette(type: string): void;
   show(page: PageName): void;
-  side(value: boolean): void;
+  detailsPanel(value: boolean): void;
   undo(): void;
   redo(): void;
   closeOffer(): void;

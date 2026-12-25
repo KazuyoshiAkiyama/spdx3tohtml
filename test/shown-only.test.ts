@@ -40,15 +40,15 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
     },
   });
   select(graphOf(source).findIndex((obj) => primaryType(obj) === type), 'node');
-  const inspector = root.querySelector<HTMLElement>('#inspector');
-  assert.ok(inspector);
+  const detailsPanel = root.querySelector<HTMLElement>('#details-panel');
+  assert.ok(detailsPanel);
   return {
     root,
-    inspector,
+    detailsPanel,
     saved: () => JSON.stringify(mounted.getDocument().root),
     press: (key: string) => void document.dispatchEvent(Object.assign(new owner.Event('keydown', { bubbles: true, cancelable: true }), { key })),
     commit(key: string, value: string) {
-      const field = root.querySelector<HTMLTextAreaElement>(`#inspector textarea[data-key="${key}"]`);
+      const field = root.querySelector<HTMLTextAreaElement>(`#details-panel textarea[data-key="${key}"]`);
       assert.ok(field, key);
       field.value = value;
       field.dispatchEvent(new owner.Event('change', { bubbles: true }));
@@ -56,7 +56,7 @@ function open(type: string, mode: 'edit' | 'view' = 'edit', source = held) {
   };
 }
 
-const CONTROLS = ['.add-property', '[data-role="delete-object"]', '[data-role="class-fields"]', '.property button:not([data-role="copy-property"])'];
+const CONTROLS = ['.add-property', '[data-role="delete-object"]', '[data-role="class-properties"]', '.property button:not([data-role="copy-property"])'];
 
 describe('an element of the Security profile in Edit mode', () => {
   const before = JSON.stringify(held.root);
@@ -67,12 +67,12 @@ describe('an element of the Security profile in Edit mode', () => {
 
   for (const type of SECURITY) {
     it(`shows ${type} in the inspector with locked fields, no control that changes it, and the reason`, () => {
-      const { root, inspector } = open(type);
-      const fields = [...inspector.querySelectorAll('textarea, input')];
+      const { root, detailsPanel } = open(type);
+      const fields = [...detailsPanel.querySelectorAll('textarea, input')];
       assert.ok(fields.length > 0);
       for (const field of fields) assert.equal(field.hasAttribute('readonly'), true, field.getAttribute('data-key') ?? '');
-      for (const selector of CONTROLS) assert.equal(inspector.querySelector(selector), null, selector);
-      assert.match(inspector.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
+      for (const selector of CONTROLS) assert.equal(detailsPanel.querySelector(selector), null, selector);
+      assert.match(detailsPanel.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
       assert.equal(root.querySelector('[data-role="popup-edit"]'), null);
     });
 
@@ -86,7 +86,7 @@ describe('an element of the Security profile in Edit mode', () => {
 
     it(`opens no cell editor for ${type}`, () => {
       const index = indexOf(type);
-      for (const key of ['name', 'comment', 'spdxId', 'relationshipType', 'security_score']) assert.deepEqual(cellEditor(held, { index, key }), { kind: 'inspector' }, key);
+      for (const key of ['name', 'comment', 'spdxId', 'relationshipType', 'security_score']) assert.deepEqual(cellEditor(held, { index, key }), { kind: 'detailsPanel' }, key);
     });
   }
 
@@ -103,7 +103,7 @@ describe('an element of the Security profile in Edit mode', () => {
     const original = page.saved();
     page.commit('element', JSON.stringify([{ ...inline, name: 'changed' }, 'urn:p']));
     page.commit('element', '["urn:p"]');
-    page.root.querySelector<HTMLElement>('#inspector button[data-key="element"]')?.click();
+    page.root.querySelector<HTMLElement>('#details-panel button[data-key="element"]')?.click();
     assert.equal(page.saved(), original);
     page.commit('element', JSON.stringify([inline, 'urn:q']));
     assert.match(page.saved(), /"V-1".*"urn:q"/);
@@ -131,7 +131,7 @@ describe('an element of the Security profile in Edit mode', () => {
   }
 
   it('comes from the element dialog as a vulnerability, which is shown only from then on', () => {
-    const { root, saved, inspector, press } = open('software_Package');
+    const { root, saved, detailsPanel, press } = open('software_Package');
     const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
     const [field, name] = dialog?.querySelectorAll<HTMLInputElement>('input') ?? [];
     assert.ok(dialog && field && name);
@@ -143,7 +143,7 @@ describe('an element of the Security profile in Edit mode', () => {
     assert.deepEqual(made.map((obj) => obj['type']), ['security_Vulnerability']);
     assert.deepEqual(validateDocument(doc), []);
     assert.deepEqual(checkModelConformance(doc), []);
-    assert.match(inspector.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
+    assert.match(detailsPanel.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
     const after = saved();
     press('Delete');
     assert.equal(saved(), after);
@@ -164,8 +164,8 @@ describe('an element of the Security profile in Edit mode', () => {
 
 describe('an element of the Security profile in View mode', () => {
   it('shows no control that would offer a change', () => {
-    const { root, inspector } = open('security_Vulnerability', 'view');
-    for (const selector of CONTROLS) assert.equal(inspector.querySelector(selector), null, selector);
+    const { root, detailsPanel } = open('security_Vulnerability', 'view');
+    for (const selector of CONTROLS) assert.equal(detailsPanel.querySelector(selector), null, selector);
     assert.equal(root.querySelector('[data-role="popup-edit"]'), null);
   });
 });
@@ -173,8 +173,8 @@ describe('an element of the Security profile in View mode', () => {
 describe('an element of another profile', () => {
   it('stays editable in the same page', () => {
     const page = open('software_Package');
-    for (const selector of CONTROLS) assert.notEqual(page.inspector.querySelector(selector), null, selector);
-    assert.equal(page.inspector.querySelector('[data-role="shown-only"]'), null);
+    for (const selector of CONTROLS) assert.notEqual(page.detailsPanel.querySelector(selector), null, selector);
+    assert.equal(page.detailsPanel.querySelector('[data-role="shown-only"]'), null);
     page.commit('name', 'renamed');
     assert.match(page.saved(), /"renamed"/);
     assert.notEqual(open('software_Package', 'view').root.querySelector('[data-role="popup-edit"]'), null);

@@ -30,12 +30,12 @@ const STEPS = {
     field.dispatchEvent(event(page, 'input'));
   },
   pin(page: Page) {
-    const box = page.root.querySelector('input[data-role="side-toggle"]') as HTMLInputElement;
+    const box = page.root.querySelector('input[data-role="details-panel-toggle"]') as HTMLInputElement;
     box.checked = !box.checked;
     box.dispatchEvent(event(page, 'change'));
   },
-  foldHeader: (page: Page) => click(page, 'button[data-role="header-collapse"]'),
-  foldPanel: (page: Page) => click(page, 'button[data-role="side-collapse"]'),
+  collapseHeader: (page: Page) => click(page, 'button[data-role="header-collapse"]'),
+  collapsePanel: (page: Page) => click(page, 'button[data-role="details-panel-collapse"]'),
   showInGraph: (page: Page) => click(page, 'button[data-role="show-graph"]'),
   closePopup: (page: Page) => click(page, '.popup-host button[data-role="popup-close"]'),
   node: (page: Page) => page.select(0, 'node'),
@@ -53,14 +53,14 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['closes the offer when another row is selected', ['first', 'attempt', 'second'], 'view table panel'],
   ['closes the offer when a tab is chosen', ['first', 'attempt', 'files'], 'view table panel'],
   ['closes the offer when the document is searched', ['first', 'attempt', 'search'], 'view table panel'],
-  ['closes the offer when the header is folded', ['first', 'attempt', 'foldHeader'], 'view table panel header-folded'],
-  ['closes the offer when the panel is folded', ['first', 'attempt', 'foldPanel'], 'view table panel panel-folded'],
+  ['closes the offer when the header is collapsed', ['first', 'attempt', 'collapseHeader'], 'view table panel header-collapsed'],
+  ['closes the offer when the panel is collapsed', ['first', 'attempt', 'collapsePanel'], 'view table panel panel-collapsed'],
   ['closes the offer when the graph is opened', ['first', 'attempt', 'graph'], 'view graph popup'],
   ['closes the offer when the menu is opened', ['first', 'attempt', 'menu'], 'view table panel menu'],
   ['keeps the offer closed when the menu is closed again', ['first', 'attempt', 'menu', 'menu'], 'view table panel'],
   ['offers Edit over an open menu after an attempt', ['first', 'menu', 'attempt'], 'view table panel menu offer'],
   ['closes the menu when one of its entries is chosen', ['menu', 'menuGraph'], 'view graph'],
-  ['closes the menu when the header is folded', ['menu', 'foldHeader'], 'view table panel header-folded'],
+  ['closes the menu when the header is collapsed', ['menu', 'collapseHeader'], 'view table panel header-collapsed'],
   ['keeps the offer closed on the way back to the table', ['first', 'attempt', 'graph', 'table'], 'view table panel'],
   ['keeps the offer through a second attempt', ['first', 'attempt', 'attempt'], 'view table panel offer'],
   ['enters Edit from the offer, without the offer', ['first', 'attempt', 'switchToEdit'], 'edit table panel'],
@@ -70,7 +70,7 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['opens the graph in Edit beside the panel', ['edit', 'graph'], 'edit graph panel'],
   ['opens the graph in Edit without a popup over the selection that the panel shows', ['first', 'edit', 'graph'], 'edit graph panel'],
   ['does the same after the offer led to Edit', ['doubleClick', 'switchToEdit', 'graph'], 'edit graph panel'],
-  ['opens the popup in Edit when the panel is folded', ['first', 'foldPanel', 'edit', 'graph'], 'edit graph panel panel-folded popup'],
+  ['opens the popup in Edit when the panel is collapsed', ['first', 'collapsePanel', 'edit', 'graph'], 'edit graph panel panel-collapsed popup'],
   ['opens the popup in View, where the graph has no panel', ['first', 'graph'], 'view graph popup'],
   ['opens the popup from Show in graph in View', ['first', 'showInGraph'], 'view graph popup'],
   ['shows the panel alone when Edit begins over an open popup', ['first', 'graph', 'edit'], 'edit graph panel'],
@@ -82,14 +82,14 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
   ['closes the popup with its control and keeps it closed through Edit', ['first', 'graph', 'closePopup', 'edit', 'view'], 'view graph'],
   ['closes the popup with Escape', ['first', 'graph', 'escape'], 'view graph'],
   ['opens the popup that waited behind the panel when Edit ends', ['first', 'edit', 'graph', 'view'], 'view graph popup'],
-  ['opens the popup that waited behind the panel when the panel is folded', ['first', 'edit', 'graph', 'foldPanel'], 'edit graph panel panel-folded popup'],
+  ['opens the popup that waited behind the panel when the panel is collapsed', ['first', 'edit', 'graph', 'collapsePanel'], 'edit graph panel panel-collapsed popup'],
   ['opens the popup that waited behind the panel when the panel is taken away', ['first', 'graph', 'pin', 'table', 'graph', 'pin'], 'view graph popup'],
   ['keeps the popup closed beside a panel that the person asked for', ['first', 'graph', 'pin', 'table', 'graph'], 'view graph panel'],
   ['takes the panel from the graph when Edit ends', ['edit', 'graph', 'view'], 'view graph'],
   ['shows no popup and no back on the table', ['first', 'graph', 'edit', 'table'], 'edit table panel'],
   ['returns from Edit on the graph to View on the table', ['edit', 'graph', 'table', 'view'], 'view table panel'],
-  ['keeps a folded panel through the modes and the pages', ['foldPanel', 'edit', 'graph', 'view', 'table'], 'view table panel panel-folded'],
-  ['keeps a folded header through a fold of the panel', ['foldHeader', 'foldPanel', 'foldHeader'], 'view table panel panel-folded'],
+  ['keeps a collapsed panel through the modes and the views', ['collapsePanel', 'edit', 'graph', 'view', 'table'], 'view table panel panel-collapsed'],
+  ['keeps a collapsed header when the panel collapses', ['collapseHeader', 'collapsePanel', 'collapseHeader'], 'view table panel panel-collapsed'],
 ];
 
 const VIEW_ONLY_TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
@@ -104,7 +104,7 @@ const VIEW_ONLY_TRANSITIONS: readonly (readonly [name: string, steps: readonly S
   ['makes no offer after a Delete in the graph', ['first', 'graph', 'attempt'], 'viewOnly graph popup'],
   ['opens the menu over the page', ['menu'], 'viewOnly table panel menu'],
   ['closes the menu when one of its entries is chosen', ['menu', 'menuGraph'], 'viewOnly graph'],
-  ['folds the header and the panel', ['foldHeader', 'foldPanel'], 'viewOnly table panel panel-folded header-folded'],
+  ['collapses the header and the panel', ['collapseHeader', 'collapsePanel'], 'viewOnly table panel panel-collapsed header-collapsed'],
   ['keeps the tab and the search', ['files', 'search', 'table'], 'viewOnly table panel'],
 ];
 
@@ -149,8 +149,8 @@ describe('the screen', () => {
     const page = openPage(() => fitted.push(shown(page)));
     STEPS.edit(page);
     STEPS.graph(page);
-    STEPS.foldHeader(page);
-    assert.deepEqual(fitted, ['edit graph panel', 'edit graph panel header-folded']);
+    STEPS.collapseHeader(page);
+    assert.deepEqual(fitted, ['edit graph panel', 'edit graph panel header-collapsed']);
   });
 
   it('keeps the tab of the table while the graph is shown', () => {
@@ -202,8 +202,8 @@ function shown(page: Page): string {
   if (viewOnly) assert.equal(mode, 'view');
   const parts = [viewOnly ? 'viewOnly' : mode, name];
   if (side === 'on') parts.push('panel');
-  if (collapsed === 'on') parts.push('panel-folded');
-  if (header === 'folded') parts.push('header-folded');
+  if (collapsed === 'on') parts.push('panel-collapsed');
+  if (header === 'collapsed') parts.push('header-collapsed');
   if (name === 'graph' && page.root.querySelector('.popup-host')?.firstElementChild) parts.push('popup');
   const menu = page.root.querySelector('button[data-role="menu"]') as HTMLElement;
   const menuOpen = !(page.root.querySelector('[data-role="menu-panel"]') as HTMLElement).hidden;

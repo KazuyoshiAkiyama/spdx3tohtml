@@ -148,7 +148,7 @@ describe('undo and redo', () => {
     key('z', { ctrlKey: true });
     assert.equal(names().includes('etc/fstab'), true);
     assert.equal(find<HTMLElement>('[data-role="not-exported"]').hidden, true);
-    assert.match(find('[data-role="side-label"]').textContent ?? '', /fstab/);
+    assert.match(find('[data-role="details-panel-label"]').textContent ?? '', /fstab/);
     key('z', { ctrlKey: true, shiftKey: true });
     assert.equal(names().includes('etc/fstab'), false);
     key('z', { ctrlKey: true });
@@ -200,17 +200,17 @@ describe('view mode', () => {
     const { find, click, select, nodeOf, key, mounted, view } = page();
     const before = JSON.stringify(mounted.getDocument());
     select(nodeOf('etc/fstab'));
-    const name = find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
+    const name = find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
     assert.equal(name.hasAttribute('readonly'), true);
-    assert.equal(find('#inspector').getAttribute('data-editable'), 'false');
+    assert.equal(find('#details-panel').getAttribute('data-editable'), 'false');
     assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, true);
     key('x', {}, name);
     assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, false);
 
     click('button[data-role="notice-edit"]');
     assert.equal(find<HTMLElement>('[data-role="view-notice"]').hidden, true);
-    assert.equal(find('#inspector textarea[data-key="name"]').hasAttribute('readonly'), false);
-    assert.equal(find('#inspector').getAttribute('data-editable'), 'true');
+    assert.equal(find('#details-panel textarea[data-key="name"]').hasAttribute('readonly'), false);
+    assert.equal(find('#details-panel').getAttribute('data-editable'), 'true');
     click('button[data-role="mode-view"]');
 
     const blocked = key('Delete');
@@ -233,7 +233,7 @@ describe('view mode', () => {
     const { find, click, select, nodeOf, key, names } = page();
     click('button[data-role="mode-edit"]');
     select(nodeOf('etc/fstab'));
-    key('Backspace', {}, find('#inspector textarea[data-key="name"]'));
+    key('Backspace', {}, find('#details-panel textarea[data-key="name"]'));
     assert.equal(names().includes('etc/fstab'), true);
     assert.equal(find('dialog[data-role="confirm-dialog"]').hasAttribute('open'), false);
     key('Backspace');

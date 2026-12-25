@@ -18,7 +18,7 @@ import { attachCombobox } from './combobox.ts';
 import { iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
 import { goToControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
-import { emptyValue, profileFields, type ClassField } from '../model/catalog.ts';
+import { emptyValue, profileFields, type ClassProperty } from '../model/catalog.ts';
 import { shapeIcon } from './shapes.ts';
 import type { Screen } from './screen.ts';
 import { referenceWarning } from './delete-dialog.ts';
@@ -30,7 +30,7 @@ const TEXT_COLUMNS = 16;
 
 const TEXT_ROWS_LIMIT = 8;
 
-interface InspectorHandlers {
+interface DetailsHandlers {
   set(key: string, value: Json): void;
   removeKey(key: string): void;
   removeObject(): void;
@@ -42,7 +42,7 @@ interface InspectorHandlers {
 }
 
 // What the panel shows beyond the element and its links, and only a document that is in memory as a whole can answer.
-interface InspectorExtras {
+interface DetailsExtras {
   changes: readonly PatchLine[];
   copyOf?(index: number): string;
   warning(index: number): string;
@@ -50,7 +50,7 @@ interface InspectorExtras {
   candidates(typeName: string, key: string, value: Json): (() => readonly Candidate[]) | undefined;
 }
 
-export function documentExtras(doc: SpdxDocument, changes: readonly PatchLine[], lang: Lang): InspectorExtras {
+export function documentExtras(doc: SpdxDocument, changes: readonly PatchLine[], lang: Lang): DetailsExtras {
   return {
     changes,
     copyOf: (index) => copyFragment(doc, [index], false).text,
@@ -60,15 +60,15 @@ export function documentExtras(doc: SpdxDocument, changes: readonly PatchLine[],
   };
 }
 
-export function renderInspector(
+export function renderDetails(
   section: HTMLElement,
   shown: Inspected | null,
   nodeActions: NodeActions,
   related: RelatedElements,
-  extras: InspectorExtras,
+  extras: DetailsExtras,
   lang: Lang,
   mode: Screen['mode']['kind'],
-  handlers: InspectorHandlers,
+  handlers: DetailsHandlers,
 ): void {
   section.replaceChildren();
   const shownOnly = shown !== null && isShownOnly(shown.element);
@@ -84,13 +84,13 @@ export function renderInspector(
   }
   const { index, element: obj, linked, listed } = shown;
   const typeName = primaryType(obj);
-  const badge = el(owner, 'p', { className: 'inspector-type', dataRole: 'inspector-type' });
+  const badge = el(owner, 'p', { className: 'details-type', dataRole: 'details-type' });
   badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
   section.append(badge);
   const bindCopy = (click: HTMLButtonElement, value: () => string, done: string): void => {
     click.addEventListener('click', () => void handlers.copy(value(), done));
   };
-  const copyRow = el(owner, 'div', { className: 'inspector-actions' });
+  const copyRow = el(owner, 'div', { className: 'details-actions' });
   const { copyOf } = extras;
   if (copyOf) {
     const wholeCopy = iconButton(owner, 'copy', text(lang, 'copyElement'), text(lang, 'copyElementHint'));
@@ -98,19 +98,19 @@ export function renderInspector(
     bindCopy(wholeCopy, () => copyOf(index), text(lang, 'copiedElement', { name: nodeLabel(obj) }));
     copyRow.append(wholeCopy);
   }
-  if (handlers.related) copyRow.append(...goToControl(owner, lang, 'inspector', related, handlers.related));
+  if (handlers.related) copyRow.append(...goToControl(owner, lang, 'details', related, handlers.related));
   section.append(copyRow);
-  if (linked === null) section.append(el(owner, 'p', { text: text(lang, 'relationsUnavailable'), dataRole: 'relations-unavailable' }));
+  if (linked === null) section.append(el(owner, 'p', { text: text(lang, 'relationshipsUnavailable'), dataRole: 'relationships-unavailable' }));
   const { relations, licenses } = linked ?? { relations: [], licenses: [] };
   if (relations.length > 0) {
-    const list = el(owner, 'ul', { className: 'inspector-relations', dataRole: 'inspector-relations' });
+    const list = el(owner, 'ul', { className: 'details-relationships', dataRole: 'details-relationships' });
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
     section.append(list);
   }
   if (extras.changes.length > 0) {
     const list = el(owner, 'ul');
     for (const line of extras.changes) list.append(patchLine(owner, line, 'li'));
-    const part = el(owner, 'div', { className: 'inspector-changes', dataRole: 'inspector-changes' });
+    const part = el(owner, 'div', { className: 'details-changes', dataRole: 'details-changes' });
     part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
     section.append(part);
   }
@@ -120,8 +120,8 @@ export function renderInspector(
     const openNeighbors = button(owner, text(lang, 'showNeighbors'), 'action');
     openNeighbors.dataset['role'] = 'show-neighbors';
     openNeighbors.addEventListener('click', () => onGraph.openNeighbors());
-    const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, onGraph), openNeighbors);
+    const actions = el(owner, 'div', { className: 'details-actions' });
+    actions.append(...nodeControls(owner, lang, 'details', index, nodeActions, onGraph), openNeighbors);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {
@@ -186,7 +186,7 @@ export function renderInspector(
 }
 
 export function focusField(section: HTMLElement, key: string): void {
-  const fields = section.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], a[data-key], [data-role="class-field"]');
+  const fields = section.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], a[data-key], [data-role="class-property"]');
   const field = [...fields].find((entry) => entry.dataset['key'] === key);
   if (!field) return;
   field.focus();
@@ -206,7 +206,7 @@ function listedTextPart(owner: Document, { license, version, text: content }: Li
 }
 
 function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang, onSelect: (index: number) => void): HTMLElement {
-  const list = el(owner, 'ul', { className: 'inspector-licenses', dataRole: 'inspector-licenses' });
+  const list = el(owner, 'ul', { className: 'details-licenses', dataRole: 'details-licenses' });
   for (const note of notes) {
     const item = el(owner, 'li');
     item.dataset['type'] = note.type;
@@ -217,7 +217,7 @@ function licenseList(owner: Document, notes: readonly LicenseNote[], lang: Lang,
     open.addEventListener('click', () => onSelect(note.relationship));
     item.append(open);
     if (note.comment !== '') {
-      const comment = el(owner, 'p', { text: note.comment, className: 'inspector-license-comment', dataRole: 'license-comment' });
+      const comment = el(owner, 'p', { text: note.comment, className: 'details-license-comment', dataRole: 'license-comment' });
       item.append(comment);
     }
     list.append(item);
@@ -360,14 +360,14 @@ function textRows(value: string): number {
 function classFieldList(
   owner: Document,
   lang: Lang,
-  fields: readonly ClassField[],
-  onAdd: (field: ClassField) => void,
+  fields: readonly ClassProperty[],
+  onAdd: (field: ClassProperty) => void,
 ): HTMLElement {
-  const box = el(owner, 'div', { className: 'class-fields', dataRole: 'class-fields' });
-  box.append(el(owner, 'p', { text: text(lang, 'classFields') }));
+  const box = el(owner, 'div', { className: 'class-properties', dataRole: 'class-properties' });
+  box.append(el(owner, 'p', { text: text(lang, 'classProperties') }));
   for (const field of fields) {
     const add = button(owner, `+ ${field.key}`);
-    add.dataset['role'] = 'class-field';
+    add.dataset['role'] = 'class-property';
     add.dataset['key'] = field.key;
     add.title = fieldHint(field);
     add.addEventListener('click', () => onAdd(field));
@@ -376,7 +376,7 @@ function classFieldList(
   return box;
 }
 
-function fieldHint(field: ClassField): string {
+function fieldHint(field: ClassProperty): string {
   const kind = field.of ?? (field.values ? field.values.join(' | ') : field.kind);
   return `${field.owner}: ${kind}${field.many ? '[]' : ''}${field.required ? ' *' : ''}`;
 }

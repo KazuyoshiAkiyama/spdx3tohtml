@@ -1,6 +1,6 @@
 import type { Lang } from '../html/page.ts';
 import type { CellEditor, CellValue } from '../model/cell-edit.ts';
-import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type KnownColumnId, type PanelSection, type PanelSectionId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
+import { activeColumns, cellSource, cellText, wholeText, COLUMN_LEVELS, COLUMN_PROPERTY, DEFAULT_COLUMN_WIDTH, filterActive, isPropertyColumn, offersDelete, offersValues, propertyKeyOf, visibleColumns, type Column, type ColumnLevel, type ColumnFilter, type ColumnFilters, type ColumnId, type Facet, type KnownColumnId, type DocumentSection, type DocumentSectionId, type Row, type TableLayout, type TableSort } from '../model/tables.ts';
 import { GRID_TABS, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Cell, CellSource } from '../model/cell.ts';
 import type { ChangeKind, MarkedChange } from '../model/diff.ts';
@@ -97,7 +97,7 @@ const SECTION_LABEL = {
   creation: 'sectionCreation',
   root: 'sectionRoot',
   profiles: 'sectionProfiles',
-} as const satisfies Record<PanelSectionId, CopyKey>;
+} as const satisfies Record<DocumentSectionId, CopyKey>;
 
 const NARROW_SCREEN = 720;
 const NARROW_FIRST = 150;
@@ -137,7 +137,7 @@ export interface TablePageModel {
   entry: string | null;
   scope: ScopeName | null;
   graphFilter: Filter;
-  panel: readonly PanelSection[];
+  panel: readonly DocumentSection[];
   document: number | null;
   diff: { oldName: string; counts: Readonly<Record<MarkedChange, number>> } | null;
 }
@@ -179,8 +179,8 @@ export interface TablePage {
   dismiss(): boolean;
 }
 
-export function panelView(owner: Document, lang: Lang, sections: readonly PanelSection[], at: number | null, select: (index: number) => void): HTMLElement {
-  const panel = el(owner, 'div', { className: 'document-panel', dataRole: 'document-panel' });
+export function panelView(owner: Document, lang: Lang, sections: readonly DocumentSection[], at: number | null, select: (index: number) => void): HTMLElement {
+  const panel = el(owner, 'div', { className: 'document-tab', dataRole: 'document-tab' });
   for (const section of sections) {
     const part = el(owner, 'section');
     part.dataset['section'] = section.id;
@@ -191,7 +191,7 @@ export function panelView(owner: Document, lang: Lang, sections: readonly PanelS
     for (const row of section.rows) {
       const pair = el(owner, 'div');
       if (section.id === 'root') {
-        pair.dataset['rootField'] = row.key;
+        pair.dataset['rootProperty'] = row.key;
         pair.tabIndex = -1;
       }
       const key = el(owner, 'dt');
@@ -356,7 +356,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
   async function pasteCell(source: CellSource): Promise<void> {
     if (!model) return;
     const editor = model.editor(source);
-    if (editor.kind === 'inspector' || !handlers.canEdit()) return;
+    if (editor.kind === 'detailsPanel' || !handlers.canEdit()) return;
     const pasted = await handlers.paste();
     if (pasted === null || !model) return;
     const lang = model.lang;
@@ -402,7 +402,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         });
       } else if (copied !== '') item('menu-copy-cell', 'menuCopyCell', () => void handlers.copy(copied, text(lang, 'cellCopied')));
       const source = cellSource(row.cells()[cell]);
-      if (source && handlers.editing() && model.editor(source).kind !== 'inspector') item('menu-paste-cell', 'menuPasteCell', () => void pasteCell(source));
+      if (source && handlers.editing() && model.editor(source).kind !== 'detailsPanel') item('menu-paste-cell', 'menuPasteCell', () => void pasteCell(source));
     }
     const { showInGraph } = handlers;
     if (model.tab !== 'packages' && showInGraph) item('menu-show-graph', 'showInGraph', showInGraph);
@@ -686,7 +686,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     if (!source) return;
     const editor = model.editor(source);
     dismiss();
-    if (editor.kind === 'inspector') {
+    if (editor.kind === 'detailsPanel') {
       handlers.inspect(source);
       return;
     }
@@ -854,7 +854,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       if (model && pager.turnToRow(model.rows, (row) => row.key === key)) grid?.grid.reveal(key, true);
     },
     focusRoot(field) {
-      [...body.querySelectorAll<HTMLElement>('[data-root-field]')].find((pair) => pair.dataset['rootField'] === field)?.focus();
+      [...body.querySelectorAll<HTMLElement>('[data-root-property]')].find((pair) => pair.dataset['rootProperty'] === field)?.focus();
     },
     focusIsFree: () => focusIsFree(body),
     redraw() {

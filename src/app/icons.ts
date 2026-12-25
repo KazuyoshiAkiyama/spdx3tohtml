@@ -21,7 +21,7 @@ export const ICON = {
   graphFull: `${ring(4.5, 12, 2.5)}${ring(19.5, 12, 2.5)}M12 8.5l3.5 3.5-3.5 3.5-3.5-3.5zM7 12h1.5M15.5 12H17`,
   funnel: 'M4 5h16l-6.2 7.5V19l-3.6-2v-4.5z',
   columns: 'M4 5h16v14H4zM9.5 5v14M14.5 5v14',
-  fold: 'M6 9l6 6 6-6',
+  collapse: 'M6 9l6 6 6-6',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   paste: 'M9 3h6v3H9zM8 4.5H5V21h14V4.5h-3',
   plus: 'M12 5v14M5 12h14',

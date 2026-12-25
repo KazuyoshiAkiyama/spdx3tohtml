@@ -12,9 +12,9 @@ interface ScreenBase {
   readonly tab: TabId;
   readonly panel: {
     readonly pinned: boolean;
-    readonly folded: boolean;
+    readonly collapsed: boolean;
   };
-  readonly header: 'open' | 'folded';
+  readonly header: 'open' | 'collapsed';
   readonly menu: 'open' | 'closed';
 }
 
@@ -34,16 +34,16 @@ export type ScreenEvent =
   | { readonly type: 'tab'; readonly tab: TabId }
   | { readonly type: 'popup'; readonly popup: PopupContent }
   | { readonly type: 'panelPinned'; readonly pinned: boolean }
-  | { readonly type: 'panelFolded'; readonly folded: boolean }
+  | { readonly type: 'panelCollapsed'; readonly collapsed: boolean }
   | { readonly type: 'panelRequested' }
-  | { readonly type: 'headerFolded'; readonly folded: boolean }
+  | { readonly type: 'headerCollapsed'; readonly collapsed: boolean }
   | { readonly type: 'menu'; readonly open: boolean };
 
 export function startScreen(mode: InteractionMode | 'viewOnly', page: PageName, views: Views = 'both'): Screen {
   const base: ScreenBase = {
     mode: mode === 'viewOnly' ? { kind: 'viewOnly' } : mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
     tab: 'packages',
-    panel: { pinned: false, folded: false },
+    panel: { pinned: false, collapsed: false },
     header: 'open',
     menu: 'closed',
   };
@@ -95,14 +95,14 @@ function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttem
     case 'popup':
       return withPopup(settled, event.popup);
     case 'panelPinned':
-      return withPanel(settled, event.pinned, event.pinned ? false : settled.panel.folded);
-    case 'panelFolded':
-      return withPanel(settled, settled.panel.pinned, event.folded);
+      return withPanel(settled, event.pinned, event.pinned ? false : settled.panel.collapsed);
+    case 'panelCollapsed':
+      return withPanel(settled, settled.panel.pinned, event.collapsed);
     case 'panelRequested':
       return withPanel(settled, true, false);
-    case 'headerFolded':
-      if ((settled.header === 'folded') === event.folded) return settled;
-      return event.folded ? { ...settled, header: 'folded', menu: 'closed' } : { ...settled, header: 'open' };
+    case 'headerCollapsed':
+      if ((settled.header === 'collapsed') === event.collapsed) return settled;
+      return event.collapsed ? { ...settled, header: 'collapsed', menu: 'closed' } : { ...settled, header: 'open' };
     case 'menu':
       return (settled.menu === 'open') === event.open ? settled : { ...settled, menu: event.open ? 'open' : 'closed' };
     default: {
@@ -112,12 +112,12 @@ function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttem
   }
 }
 
-function withPanel(screen: Screen, pinned: boolean, folded: boolean): Screen {
-  return screen.panel.pinned === pinned && screen.panel.folded === folded ? screen : { ...screen, panel: { pinned, folded } };
+function withPanel(screen: Screen, pinned: boolean, collapsed: boolean): Screen {
+  return screen.panel.pinned === pinned && screen.panel.collapsed === collapsed ? screen : { ...screen, panel: { pinned, collapsed } };
 }
 
 function panelCoversGraph(screen: Screen): boolean {
-  return (screen.panel.pinned || screen.mode.kind === 'edit') && !screen.panel.folded;
+  return (screen.panel.pinned || screen.mode.kind === 'edit') && !screen.panel.collapsed;
 }
 
 function withPopup(screen: Screen, popup: PopupContent): Screen {

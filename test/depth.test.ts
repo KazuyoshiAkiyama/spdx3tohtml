@@ -157,10 +157,10 @@ describe('depth control', () => {
     assert.equal(root.querySelector('button[data-role="popup-expand"]')?.textContent, 'Expand +20');
     click('button[data-role="mode-edit"]');
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.equal(root.querySelector('#inspector button[data-role="inspector-expand"]')?.textContent, 'Expand +20');
-    click('#inspector button[data-role="inspector-expand"]');
+    assert.equal(root.querySelector('#details-panel button[data-role="details-expand"]')?.textContent, 'Expand +20');
+    click('#details-panel button[data-role="details-expand"]');
     assert.equal(drawn(), 111);
-    assert.equal(root.querySelector('#inspector button[data-role="inspector-expand"]'), null);
+    assert.equal(root.querySelector('#details-panel button[data-role="details-expand"]'), null);
     click('button[data-role="undo"]');
     assert.equal(drawn(), 91);
     click('button[data-role="mode-view"]');

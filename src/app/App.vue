@@ -42,9 +42,9 @@ const menuOpen = computed(() => screen.value.menu === 'open');
 const counts = ref('');
 const backHidden = ref(true);
 const side = computed(() => panelShown(screen.value));
-const collapsed = computed(() => screen.value.panel.folded);
-const headerFolded = computed(() => screen.value.header === 'folded');
-const sideLabel = ref('');
+const collapsed = computed(() => screen.value.panel.collapsed);
+const headerCollapsed = computed(() => screen.value.header === 'collapsed');
+const detailsLabel = ref('');
 const undoDisabled = ref(true);
 const redoDisabled = ref(true);
 const bulkStatus = ref('');
@@ -149,7 +149,7 @@ const depthIsland = ref<{ $el: HTMLElement } | null>(null);
 const chooserIsland = ref<{ $el: HTMLElement } | null>(null);
 const graphIsland = ref<{ $el: HTMLElement } | null>(null);
 const tableIsland = ref<{ $el: HTMLElement } | null>(null);
-const inspectorIsland = ref<{ $el: HTMLElement } | null>(null);
+const detailsIsland = ref<{ $el: HTMLElement } | null>(null);
 const validationIsland = ref<{ $el: HTMLElement } | null>(null);
 const dialogIsland = ref<{ $el: HTMLElement } | null>(null);
 
@@ -205,10 +205,10 @@ function onLayout(event: Event): void {
   props.bus.layout(value);
 }
 
-function onSide(event: Event): void {
+function onDetailsPanel(event: Event): void {
   const target = event.target;
   if (!target || !('checked' in target) || typeof target.checked !== 'boolean') return;
-  props.bus.side(target.checked);
+  props.bus.detailsPanel(target.checked);
 }
 
 function onBoxSelect(event: Event): void {
@@ -221,7 +221,7 @@ function onBoxSelect(event: Event): void {
 function patch(next: ShellPatch): void {
   counts.value = next.counts;
   backHidden.value = next.backHidden;
-  sideLabel.value = next.sideLabel;
+  detailsLabel.value = next.detailsLabel;
   undoDisabled.value = next.undoDisabled;
   redoDisabled.value = next.redoDisabled;
   bulkStatus.value = next.bulkStatus;
@@ -264,7 +264,7 @@ onMounted(() => {
     typeHost: hostOf(typeIsland.value),
     graph: graphHosts(),
     table: tableHosts(),
-    inspector: hostOf(inspectorIsland.value),
+    detailsPanel: hostOf(detailsIsland.value),
     validation: hostOf(validationIsland.value),
     dialogHost: hostOf(dialogIsland.value),
     setLang(next) {
@@ -280,7 +280,7 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerFolded ? 'folded' : 'open'">
+  <div class="shell" :data-mode="mode" :data-page="page" :data-side="side ? 'on' : 'off'" :data-collapsed="collapsed ? 'on' : 'off'" :data-header="headerCollapsed ? 'collapsed' : 'open'">
     <header id="toolbar">
       <button ref="menuButton" type="button" class="tool" data-role="menu" :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="menu-panel" @click="setMenu(!menuOpen)" @keydown.esc="menuOpen && closeMenu()" @keydown.tab="onMenuTab" :title="t('menu')" :aria-label="t('menu')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.menu" /></svg><span class="tool-label sr-only" data-label>{{ t('menu') }}</span></button>
       <h1><img v-if="props.icon" class="app-icon" data-role="app-icon" :src="props.icon" alt=""><span data-role="app-title">{{ props.title || t('product') }}</span></h1>
@@ -304,7 +304,7 @@ onMounted(() => {
       </template>
       <span v-if="!viewOnly" class="not-exported" data-role="not-exported" :hidden="!notExported">{{ t('notExported') }}</span>
       <button v-if="!viewOnly" type="button" class="action edit-only" data-role="open-relationship" @click="props.bus.openRelationship()">{{ t('openRelationship') }}</button>
-      <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerFolded ? 'false' : 'true'" @click="props.bus.foldHeader(!headerFolded)" :title="t(headerFolded ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerFolded ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(headerFolded ? 'expandHeader' : 'collapseHeader') }}</span></button>
+      <button type="button" class="tool" data-role="header-collapse" aria-controls="toolbar" :aria-expanded="headerCollapsed ? 'false' : 'true'" @click="props.bus.collapseHeader(!headerCollapsed)" :title="t(headerCollapsed ? 'expandHeader' : 'collapseHeader')" :aria-label="t(headerCollapsed ? 'expandHeader' : 'collapseHeader')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.collapse" /></svg><span class="tool-label sr-only" data-label>{{ t(headerCollapsed ? 'expandHeader' : 'collapseHeader') }}</span></button>
     </header>
     <div class="menu-anchor">
     <div ref="menuPanel" id="menu-panel" class="menu-panel" data-role="menu-panel" :hidden="!menuOpen" @keydown.esc.stop="closeMenu" @keydown.tab="onMenuTab">
@@ -326,8 +326,8 @@ onMounted(() => {
           <button type="button" data-lang="ja" :aria-pressed="lang === 'ja' ? 'true' : 'false'" @click="props.bus.lang('ja')">{{ t('japanese') }}</button>
         </div>
         <label v-if="showsGraph" class="check">
-          <input data-role="side-toggle" type="checkbox" :checked.prop="screen.panel.pinned" @change="onSide">
-          <span data-role="side-toggle-label">{{ t('sidePanel') }}</span>
+          <input data-role="details-panel-toggle" type="checkbox" :checked.prop="screen.panel.pinned" @change="onDetailsPanel">
+          <span data-role="details-panel-toggle-label">{{ t('detailsPanel') }}</span>
         </label>
         <p data-role="about"><strong>{{ t('about') }}</strong> {{ t('aboutBody') }}</p>
         <p data-role="shortcuts"><strong>{{ t('shortcuts') }}</strong> {{ shortcutsBody }}</p>
@@ -388,15 +388,15 @@ onMounted(() => {
         <Island ref="tableIsland" class="table-host" />
       </div>
       <aside id="side">
-        <div class="side-bar" data-role="side-bar">
-          <button type="button" class="tool" data-role="side-collapse" aria-controls="side" :aria-expanded="collapsed ? 'false' : 'true'" @click="props.bus.collapse(!collapsed)" :title="t(collapsed ? 'expandPanel' : 'collapsePanel')" :aria-label="t(collapsed ? 'expandPanel' : 'collapsePanel')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.fold" /></svg><span class="tool-label sr-only" data-label>{{ t(collapsed ? 'expandPanel' : 'collapsePanel') }}</span></button>
-          <span class="side-label" data-role="side-label">{{ sideLabel }}</span>
+        <div class="details-panel-bar" data-role="details-panel-bar">
+          <button type="button" class="tool" data-role="details-panel-collapse" aria-controls="side" :aria-expanded="collapsed ? 'false' : 'true'" @click="props.bus.collapse(!collapsed)" :title="t(collapsed ? 'expandPanel' : 'collapsePanel')" :aria-label="t(collapsed ? 'expandPanel' : 'collapsePanel')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.collapse" /></svg><span class="tool-label sr-only" data-label>{{ t(collapsed ? 'expandPanel' : 'collapsePanel') }}</span></button>
+          <span class="details-panel-label" data-role="details-panel-label">{{ detailsLabel }}</span>
         </div>
-        <div v-if="views === 'both'" class="side-links">
+        <div v-if="views === 'both'" class="details-panel-links">
           <button type="button" class="action" data-role="show-table" @click="props.bus.show('table')">{{ t('showInTable') }}</button>
           <button type="button" class="action" data-role="show-graph" @click="props.bus.show('graph')">{{ t('showInGraph') }}</button>
         </div>
-        <Island ref="inspectorIsland" id="inspector" />
+        <Island ref="detailsIsland" id="details-panel" />
         <Island ref="validationIsland" id="validation" />
       </aside>
     </main>

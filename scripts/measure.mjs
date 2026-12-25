@@ -81,7 +81,7 @@ function watchPage() {
     port2.postMessage(null);
   });
   const painted = (name) => afterPaint(() => { marks[name] = performance.now(); });
-  const label = () => document.querySelector('[data-role="side-label"]')?.textContent ?? '';
+  const label = () => document.querySelector('[data-role="details-panel-label"]')?.textContent ?? '';
   new MutationObserver(() => {
     if (!marks.validating && document.querySelector('#validation[data-state="done"]')) {
       marks.validating = true;

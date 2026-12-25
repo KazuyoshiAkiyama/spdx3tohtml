@@ -157,14 +157,14 @@ describe('jump from an issue at the root', () => {
     page.issue("must have required property '@context'");
     assert.equal(page.page(), 'table');
     assert.equal(page.tab(), 'document');
-    assert.equal(page.focused()['rootField'], '@context');
+    assert.equal(page.focused()['rootProperty'], '@context');
   });
 
   it('focuses a property of the root that the schema does not allow, and not one of the SpdxDocument', () => {
     const json = source([{ type: 'SpdxDocument', spdxId: 'urn:doc', name: 'inner', creationInfo: '_:info', rootElement: ['urn:ann'] }], { '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', name: 'outer' });
     const page = open(json);
     page.issue('unevaluated properties: name');
-    assert.equal(page.focused()['rootField'], 'name');
+    assert.equal(page.focused()['rootProperty'], 'name');
     assert.match(page.focusedText(), /outer/);
   });
 
@@ -227,7 +227,7 @@ describe('jump from a validation issue to its node', () => {
     assert.equal(page.drawn(10), false);
     page.issue('file/unnamed: name is missing');
     assert.ok(page.drawn(10));
-    page.fire(page.find('#inspector [data-role="show-neighbors"]'), 'click');
+    page.fire(page.find('#details-panel [data-role="show-neighbors"]'), 'click');
     assert.equal(page.drawn(7), false);
     page.issue('intent-model: releaseTime is missing');
     assert.ok(page.drawn(7));

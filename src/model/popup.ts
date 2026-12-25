@@ -14,7 +14,7 @@ export interface PopupLine {
   title: string;
 }
 
-export interface PopupRelation {
+export interface PopupRelationship {
   direction: 'in' | 'out';
   type: string;
   count: number;
@@ -27,7 +27,7 @@ interface PopupModel {
   family: TypeFamily;
   core: PopupLine[];
   creation: PopupLine[];
-  relations: PopupRelation[];
+  relations: PopupRelationship[];
   rest: PopupLine[];
 }
 
@@ -310,7 +310,7 @@ function creationLines(graph: DocumentIndex, obj: JsonObject): PopupLine[] {
   return lines;
 }
 
-export function relationLines(source: ElementSource, obj: JsonObject): PopupRelation[] {
+export function relationLines(source: ElementSource, obj: JsonObject): PopupRelationship[] {
   const id = elementId(obj);
   if (!id) return [];
   const outgoing = new Map<string, number>();
@@ -321,7 +321,7 @@ export function relationLines(source: ElementSource, obj: JsonObject): PopupRela
     if (from.includes(id)) addCount(outgoing, outgoingOrder, type, to.length);
     if (to.includes(id)) addCount(incoming, incomingOrder, type, from.length);
   }
-  const relations: PopupRelation[] = [];
+  const relations: PopupRelationship[] = [];
   for (const type of outgoingOrder) {
     const count = outgoing.get(type) ?? 0;
     relations.push({ direction: 'out', type, count, text: `${type} → ${count}` });

@@ -25,7 +25,7 @@ describe('editing a cell in place', () => {
   const offered = (page: Page, scope: string): string[] => [...page.root.querySelectorAll(`${scope} ${OPTION}`)].map((item) => item.textContent ?? '');
   const counted = (page: Page, scope: string): (string | undefined)[][] => [...page.root.querySelectorAll<HTMLElement>(`${scope} ${OPTION}`)].map((item) => [item.textContent ?? '', item.dataset['count']]);
   const listOf = (page: Page, key: string): string => {
-    const field = page.find(`#inspector [data-key="${key}"]`);
+    const field = page.find(`#details-panel [data-key="${key}"]`);
     page.fire(field, 'focus');
     return `#${field.getAttribute('aria-controls')}`;
   };
@@ -48,7 +48,7 @@ describe('editing a cell in place', () => {
     page.fire(input, 'focus');
     return input;
   };
-  const purposeField = (page: Page): HTMLInputElement => page.find<HTMLInputElement>('#inspector input[data-key="software_primaryPurpose"]');
+  const purposeField = (page: Page): HTMLInputElement => page.find<HTMLInputElement>('#details-panel input[data-key="software_primaryPurpose"]');
   const typeText = (page: Page, input: HTMLInputElement, text: string): void => {
     input.value = text;
     page.fire(input, 'input');
@@ -75,7 +75,7 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 2, 'software_packageVersion'), 'new');
     assert.equal(page.cell('firmware', 'version').textContent, 'new');
     assert.equal(page.inspected(), 'firmware');
-    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]').value, 'new');
+    assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageVersion"]').value, 'new');
     page.click('button[data-role="undo"]');
     assert.equal(stored(page, 2, 'software_packageVersion'), '1.0');
     assert.equal(undoDisabled(page), true);
@@ -147,18 +147,18 @@ describe('editing a cell in place', () => {
     assert.deepEqual(counted(page, '.table-floating'), [['1.0', '1']]);
     page.fire(input, 'keydown', 'Escape');
     page.fire(input, 'keydown', 'Escape');
-    const area = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="suppliedBy"]');
+    const area = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="suppliedBy"]');
     page.fire(area, 'focus');
-    assert.deepEqual(counted(page, '#inspector'), [['urn:ann', '1']]);
+    assert.deepEqual(counted(page, '#details-panel'), [['urn:ann', '1']]);
   });
 
   it('leaves Enter, the arrow keys and Escape to a field of several lines while its list is closed', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
-    const area = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="suppliedBy"]');
+    const area = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="suppliedBy"]');
     area.value = '';
     page.fire(area, 'input');
-    const list = page.find('#inspector [data-role="combobox-list"]');
+    const list = page.find('#details-panel [data-role="combobox-list"]');
     assert.equal(list.hidden, false);
     page.fire(area, 'keydown', 'Escape');
     assert.equal(page.fire(area, 'keydown', 'ArrowDown'), false);
@@ -176,26 +176,26 @@ describe('editing a cell in place', () => {
       { type: 'software_Package', spdxId: 'urn:tool', name: 'tool', suppliedBy: 'urn:cat' },
     );
     page.fire(page.row('firmware'), 'click');
-    const area = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="suppliedBy"]');
+    const area = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="suppliedBy"]');
     area.value = 'urn:';
     page.fire(area, 'input');
-    assert.equal(page.find('#inspector [data-role="combobox-list"]').hidden, false);
-    assert.deepEqual(offered(page, '#inspector'), ['urn:ann', 'urn:bob', 'urn:cat']);
+    assert.equal(page.find('#details-panel [data-role="combobox-list"]').hidden, false);
+    assert.deepEqual(offered(page, '#details-panel'), ['urn:ann', 'urn:bob', 'urn:cat']);
     assert.equal(page.fire(area, 'keydown', 'Enter'), false);
     assert.equal(stored(page, 2, 'suppliedBy'), 'urn:ann');
     area.value = 'urn:b';
     page.fire(area, 'input');
-    const list = page.find('#inspector [data-role="combobox-list"]');
+    const list = page.find('#details-panel [data-role="combobox-list"]');
     assert.equal(page.fire(area, 'keydown', 'ArrowDown'), true);
     assert.equal(list.querySelector(OPTION)?.getAttribute('aria-selected'), 'true');
     assert.equal(page.fire(area, 'keydown', 'Enter'), true);
     assert.equal(area.value, 'urn:bob');
     assert.equal(list.hidden, true);
     assert.equal(stored(page, 2, 'suppliedBy'), 'urn:bob');
-    const shown = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="suppliedBy"]');
+    const shown = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="suppliedBy"]');
     page.fire(shown, 'input');
     assert.equal(page.fire(shown, 'keydown', 'Escape'), true);
-    assert.equal(page.find('#inspector [data-role="combobox-list"]').hidden, true);
+    assert.equal(page.find('#details-panel [data-role="combobox-list"]').hidden, true);
   });
 
   it('offers each class its own candidates for a key that two classes store', () => {
@@ -204,12 +204,12 @@ describe('editing a cell in place', () => {
       { type: 'x_Custom', spdxId: 'urn:custom', name: 'custom', software_primaryPurpose: OUTSIDE_VOCABULARY },
     ]), { mode: 'edit' });
     page.fire(page.row('firmware'), 'click');
-    page.fire(page.find('#inspector [data-key="software_primaryPurpose"]'), 'focus');
-    assert.ok(offered(page, '#inspector').includes('install'));
+    page.fire(page.find('#details-panel [data-key="software_primaryPurpose"]'), 'focus');
+    assert.ok(offered(page, '#details-panel').includes('install'));
     page.tab('other');
     page.fire(page.row('custom'), 'click');
-    page.fire(page.find('#inspector [data-key="software_primaryPurpose"]'), 'focus');
-    assert.deepEqual(offered(page, '#inspector'), ['firmware', OUTSIDE_VOCABULARY]);
+    page.fire(page.find('#details-panel [data-key="software_primaryPurpose"]'), 'focus');
+    assert.deepEqual(offered(page, '#details-panel'), ['firmware', OUTSIDE_VOCABULARY]);
   });
 
   it('offers the stored values the most frequent first, counts the vocabulary, lists a value outside it last, and offers the values stored in lists but no vocabulary for a list property held as text', () => {
@@ -255,8 +255,8 @@ describe('editing a cell in place', () => {
       { type: 'software_Package', spdxId: 'urn:p7', name: 'seventh', comment: [{ type: 'Hash', algorithm: 'sha256', hashValue: 'ab' }] },
     ]), { mode: 'edit' });
     page.fire(page.row('firmware'), 'click');
-    page.fire(page.find('#inspector textarea[data-key="comment"]'), 'focus');
-    assert.deepEqual(offered(page, '#inspector'), ['mine', 'one line']);
+    page.fire(page.find('#details-panel textarea[data-key="comment"]'), 'focus');
+    assert.deepEqual(offered(page, '#details-panel'), ['mine', 'one line']);
   });
 
   it('shows the first hundred stored values and says how many more match the text', () => {
@@ -349,8 +349,8 @@ describe('editing a cell in place', () => {
     page.fire(blank, 'keydown', 'Enter');
     assert.equal(stored(page, 2, '@id'), '_:info');
     page.fire(rowWith('name', 'custom'), 'click');
-    page.fire(page.find('#inspector [data-key="label"]'), 'focus');
-    assert.deepEqual(offered(page, '#inspector'), ['stored label']);
+    page.fire(page.find('#details-panel [data-key="label"]'), 'focus');
+    assert.deepEqual(offered(page, '#details-panel'), ['stored label']);
   });
 
   it('adds a property that the element lacks, with the vocabulary of an enum property even where no element stores it, and with no list for a free text property', () => {
@@ -395,8 +395,8 @@ describe('editing a cell in place', () => {
   it('offers no candidates for an identifier, keeps one that would be empty or that another object carries, and takes a new one', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
-    page.fire(page.find('#inspector [data-key="spdxId"]'), 'focus');
-    assert.equal(page.root.querySelector('#inspector [data-role="combobox-list"]'), null);
+    page.fire(page.find('#details-panel [data-key="spdxId"]'), 'focus');
+    assert.equal(page.root.querySelector('#details-panel [data-role="combobox-list"]'), null);
     for (const refused of ['', 'urn:ann']) {
       const input = begin(page, 'firmware', 'id');
       page.fire(input, 'focus');
@@ -434,7 +434,7 @@ describe('editing a cell in place', () => {
     page.fire(page.find('[data-role="cell-popup"]'), 'dblclick');
     assert.equal(page.root.querySelectorAll('[data-role="cell-popup"]').length, 0);
     assert.equal(page.row('firmware').getAttribute('aria-selected'), 'true');
-    assert.ok(page.root.querySelector('#inspector textarea[data-key="verifiedUsing"]'));
+    assert.ok(page.root.querySelector('#details-panel textarea[data-key="verifiedUsing"]'));
   });
 
   it('selects the row again when a chip of the cell took the clicks', () => {
@@ -448,20 +448,20 @@ describe('editing a cell in place', () => {
 
   it('opens no editor and keeps the side panel folded for a derived cell or a name, and opens no editor for the row menu', () => {
     const page = edit();
-    page.fire(page.find('button[data-role="side-collapse"]'), 'click');
-    const folded = (): string | null => page.find('.shell').getAttribute('data-collapsed');
-    assert.equal(folded(), 'on');
+    page.fire(page.find('button[data-role="details-panel-collapse"]'), 'click');
+    const collapsed = (): string | null => page.find('.shell').getAttribute('data-collapsed');
+    assert.equal(collapsed(), 'on');
     for (const column of ['name', 'concluded', 'declared', 'purl', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities']) {
       page.fire(page.cell('firmware', column), 'dblclick');
       assert.equal(editorIn(page.cell('firmware', column)), null, column);
-      assert.equal(folded(), 'on', column);
+      assert.equal(collapsed(), 'on', column);
     }
     const derived = (tab: string, column: string): void => {
       page.tab(tab);
       const cell = page.find(`.tabulator-tableholder ${cellSelector(column)}`);
       page.fire(cell, 'dblclick');
       assert.equal(editorIn(cell), null, column);
-      assert.equal(folded(), 'on', column);
+      assert.equal(collapsed(), 'on', column);
     };
     for (const column of ['name', 'kind', 'package', 'declared']) derived('files', column);
     derived('relationships', 'class');
@@ -485,7 +485,7 @@ describe('editing a cell in place', () => {
   it('leaves a supplier stored as an inline object to the inspector and keeps it', () => {
     const supplier = { type: 'Organization', spdxId: 'urn:inline', name: 'Acme' };
     const page = open(docOf([{ type: 'software_Package', spdxId: 'urn:fw', name: 'firmware', suppliedBy: supplier }]), { mode: 'edit' });
-    page.fire(page.find('button[data-role="side-collapse"]'), 'click');
+    page.fire(page.find('button[data-role="details-panel-collapse"]'), 'click');
     page.fire(page.cell('firmware', 'supplier'), 'dblclick');
     assert.equal(editorIn(page.cell('firmware', 'supplier')), null);
     assert.equal(page.find('.shell').getAttribute('data-collapsed'), 'off');
@@ -521,7 +521,7 @@ describe('editing a cell in place', () => {
   it('names the list for a screen reader and says whether it is open', () => {
     const page = edit();
     const input = purposeEditor(page);
-    assert.equal(page.find('#inspector textarea[data-key="suppliedBy"]').getAttribute('aria-expanded'), 'false');
+    assert.equal(page.find('#details-panel textarea[data-key="suppliedBy"]').getAttribute('aria-expanded'), 'false');
     assert.equal(input.getAttribute('role'), 'combobox');
     const list = page.find('.table-floating [data-role="combobox-list"]');
     assert.equal(list.getAttribute('role'), 'listbox');
@@ -603,8 +603,8 @@ describe('editing a cell in place', () => {
     assert.equal(field().getAttribute('role'), 'combobox');
     assert.equal(field().value, 'firmware');
     page.fire(field(), 'focus');
-    assert.ok(offered(page, '#inspector').includes('install'));
-    const list = page.find('#inspector [data-role="combobox-list"]');
+    assert.ok(offered(page, '#details-panel').includes('install'));
+    const list = page.find('#details-panel [data-role="combobox-list"]');
     page.fire(field(), 'blur');
     assert.equal(list.hidden, true);
     page.fire(field(), 'focus');
@@ -616,8 +616,8 @@ describe('editing a cell in place', () => {
     page.fire(field(), 'keydown', 'Enter');
     assert.equal(list.hidden, true);
     page.fire(field(), 'keydown', 'ArrowDown');
-    assert.equal(page.find('#inspector [data-role="combobox-list"]').hidden, false);
-    assert.equal(page.root.querySelector(`#inspector ${OPTION}[aria-selected="true"]`), null);
+    assert.equal(page.find('#details-panel [data-role="combobox-list"]').hidden, false);
+    assert.equal(page.root.querySelector(`#details-panel ${OPTION}[aria-selected="true"]`), null);
     page.fire(field(), 'keydown', 'Escape');
     assert.equal(stored(page, 2, 'software_primaryPurpose'), 'install');
     assert.equal(field().value, 'install');
@@ -627,7 +627,7 @@ describe('editing a cell in place', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
     typeText(page, purposeField(page), 'firm');
-    page.click(`#inspector ${OPTION}`);
+    page.click(`#details-panel ${OPTION}`);
     assert.equal(purposeField(page).value, 'firmware');
   });
 
@@ -704,7 +704,7 @@ describe('a property that is true or false, in the details', () => {
   const box = (page: ReturnType<typeof open>): HTMLInputElement => {
     page.tab('licenses');
     page.fire(page.row('own'), 'click');
-    return page.find<HTMLInputElement>('#inspector input[type="checkbox"][data-key="expandedlicensing_isOsiApproved"]');
+    return page.find<HTMLInputElement>('#details-panel input[type="checkbox"][data-key="expandedlicensing_isOsiApproved"]');
   };
 
   it('is a checkbox that stores its state in Edit, as one step of undo', () => {

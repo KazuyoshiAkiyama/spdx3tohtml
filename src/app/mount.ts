@@ -12,7 +12,7 @@ import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
 import { tableFacts } from '../model/table-facts.ts';
-import { documentPanel, layoutPropertyKeys, NO_FILTERS, tabCounts, type Row, type TableLayout } from '../model/tables.ts';
+import { renderDocumentTab, layoutPropertyKeys, NO_FILTERS, tabCounts, type Row, type TableLayout } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, viewRows } from '../model/table-view.ts';
 import type { TabId } from '../model/tabs.ts';
@@ -32,7 +32,7 @@ import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
-import { documentExtras, focusField, renderInspector } from './inspector.ts';
+import { documentExtras, focusField, renderDetails } from './details-panel.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
@@ -127,7 +127,7 @@ export function mount(options: MountOptions): Mounted {
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
-    record, undo, redo, neighborGraphCenter, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
+    record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, goPage, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
@@ -144,12 +144,12 @@ export function mount(options: MountOptions): Mounted {
     render,
     paint,
     onGraph,
-    focusField: (key) => shell && focusField(shell.inspector, key),
+    focusField: (key) => shell && focusField(shell.detailsPanel, key),
     showQuery,
     applyTyped,
   });
   const depth = depthSlider({ state, info: depthInfo, centerOf: neighborGraphCenter, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
-  let inspectorKey: RedrawKey | null = null;
+  let detailsKey: RedrawKey | null = null;
   const schedule = options.schedule ?? null;
   const doc = options.root.ownerDocument;
   const typeFilter = el(doc, 'select');
@@ -165,7 +165,7 @@ export function mount(options: MountOptions): Mounted {
   const clip = buildClipStatus(doc);
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   doc.documentElement.lang = state.lang;
-  const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, revealNew, redrawInspector, render });
+  const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, revealNew, redrawDetails, render });
   const checks = validationPanel({ owner: doc, lang, schedule, onIssue: user(goToIssue), paint });
   const exporting = exportCommands({
     owner: doc,
@@ -263,7 +263,7 @@ export function mount(options: MountOptions): Mounted {
       document: tableFacts(state.doc).document,
       diff: null,
     };
-    if (state.screen.tab === 'document') return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: documentPanel(state.doc) };
+    if (state.screen.tab === 'document') return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: renderDocumentTab(state.doc) };
     const all = rowsOf(state.screen.tab, scope);
     const sort = state.sorts[state.screen.tab] ?? null;
     const filters = state.filters[state.screen.tab] ?? NO_FILTERS;
@@ -313,7 +313,7 @@ export function mount(options: MountOptions): Mounted {
     shell?.patch({
       counts: countsText,
       backHidden: state.breadcrumb.length === 0,
-      sideLabel: sideLabel(),
+      detailsLabel: detailsLabel(),
       undoDisabled: history.undoStack.length === 0,
       redoDisabled: history.redoStack.length === 0,
       bulkStatus: bulkText,
@@ -433,7 +433,7 @@ export function mount(options: MountOptions): Mounted {
             return;
           }
           render();
-          const focus = shell?.inspector.querySelector('input, textarea, select');
+          const focus = shell?.detailsPanel.querySelector('input, textarea, select');
           if (focus instanceof HTMLElement) focus.focus();
         },
       }),
@@ -453,9 +453,9 @@ export function mount(options: MountOptions): Mounted {
     else if (find) giveBack(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(state.screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
   }
 
-  function redrawInspector(report: Report | null = state.report): void {
+  function redrawDetails(report: Report | null = state.report): void {
     state.report = report;
-    inspectorKey = null;
+    detailsKey = null;
     render();
   }
 
@@ -494,10 +494,10 @@ export function mount(options: MountOptions): Mounted {
     if (drawn && schedule && !session.graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const related = relatedFor(state.doc, state.selected);
     const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, related) : NO_NODE_ACTIONS;
-    const inspectorPane: RedrawKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
+    const detailsNow: RedrawKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!sameRedrawKey(inspectorKey, inspectorPane)) renderInspector(shell.inspector, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, related, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
+    if (!sameRedrawKey(detailsKey, detailsNow)) renderDetails(shell.detailsPanel, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, related, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) edits.setValue(inspected, key, value);
       },
@@ -522,7 +522,7 @@ export function mount(options: MountOptions): Mounted {
       } : {}),
       select: user((index: number) => select(index)),
     });
-    inspectorKey = inspectorPane;
+    detailsKey = detailsNow;
     checks.draw(shell.validation, state.doc);
     paint();
   }
@@ -530,7 +530,7 @@ export function mount(options: MountOptions): Mounted {
   function wire(api: ShellHandle): void {
     shell = api;
     api.typeHost.append(typeFilter);
-    noteLeaving(api.inspector);
+    noteLeaving(api.detailsPanel);
     // The value is read here: a typed search that user() applies first redraws the options.
     typeFilter.addEventListener('change', () => user(setType)(typeFilter.value));
     if (api.graph) depth.place(api.graph.depthHost);
@@ -568,9 +568,9 @@ export function mount(options: MountOptions): Mounted {
       notify: clip.notify,
       paste: clips.read,
       inspect: user((source: CellSource) => {
-        send({ type: 'panelFolded', folded: false });
+        send({ type: 'panelCollapsed', collapsed: false });
         select(source.index);
-        focusField(api.inspector, source.key);
+        focusField(api.detailsPanel, source.key);
       }),
       add: user(edits.addForTab),
       rowsBehind,
@@ -678,12 +678,12 @@ export function mount(options: MountOptions): Mounted {
       goPage('table');
     }),
     collapse(value) {
-      send({ type: 'panelFolded', folded: value });
+      send({ type: 'panelCollapsed', collapsed: value });
       render();
       if (state.screen.page.kind === 'table') session.tablePage?.redraw();
     },
-    foldHeader(value) {
-      send({ type: 'headerFolded', folded: value });
+    collapseHeader(value) {
+      send({ type: 'headerCollapsed', collapsed: value });
       render();
       if (state.screen.page.kind === 'graph') session.graph?.resize();
       else if (state.screen.page.kind === 'table') session.tablePage?.redraw();
@@ -716,7 +716,7 @@ export function mount(options: MountOptions): Mounted {
     back() {
       leaveTo(state.breadcrumb.length - 1);
     },
-    side(value) {
+    detailsPanel(value) {
       send({ type: 'panelPinned', pinned: value });
       render();
     },

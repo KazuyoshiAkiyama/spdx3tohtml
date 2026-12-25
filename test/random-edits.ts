@@ -1,4 +1,4 @@
-import { classFields, PALETTE_CLASSES, type ClassField } from '../src/model/catalog.ts';
+import { classProperties, PALETTE_CLASSES, type ClassProperty } from '../src/model/catalog.ts';
 import { isKindOf, primaryType } from '../src/model/classify.ts';
 import { assignRelationships, createElement, createRelationship, deleteReferrers, removeElementCascade, removeProperty, rootCandidates, setProperty } from '../src/model/edit.ts';
 import { elementId, graphOf, isRelatable, type SpdxDocument } from '../src/model/document.ts';
@@ -88,7 +88,7 @@ const AWKWARD = [
   'null',
 ];
 
-function scalarValue(field: ClassField, random: Random): Json {
+function scalarValue(field: ClassProperty, random: Random): Json {
   switch (field.kind) {
     case 'uri':
       return `https://example.org/r/${random.int(1000)}`;
@@ -107,7 +107,7 @@ function scalarValue(field: ClassField, random: Random): Json {
   }
 }
 
-// Strings that the schema constrains with a pattern, which classFields does not carry.
+// Strings that the schema constrains with a pattern, which classProperties does not carry.
 const PATTERNED: Record<string, string> = { simplelicensing_licenseListVersion: '3.21.0', contentType: 'text/plain' };
 
 const SCALAR_KINDS = ['string', 'uri', 'dateTime', 'enum', 'number', 'integer', 'boolean'];
@@ -173,7 +173,7 @@ export const EDITS: Record<string, Edit> = {
   setScalar(doc, random) {
     const index = random.pick(relatable(doc));
     const obj = index === undefined ? undefined : objectAt(doc, index);
-    const field = obj && random.pick(classFields(primaryType(obj)).filter((entry) => !entry.many && SCALAR_KINDS.includes(entry.kind) && entry.key !== 'spdxId'));
+    const field = obj && random.pick(classProperties(primaryType(obj)).filter((entry) => !entry.many && SCALAR_KINDS.includes(entry.kind) && entry.key !== 'spdxId'));
     if (index === undefined || !field) return null;
     const value = scalarValue(field, random);
     return { document: setProperty(doc, index, field.key, value), touched: [idAt(doc, index)], set: { at: index, key: field.key, value } };
@@ -182,7 +182,7 @@ export const EDITS: Record<string, Edit> = {
   setRef(doc, random) {
     const index = random.pick(relatable(doc));
     const obj = index === undefined ? undefined : objectAt(doc, index);
-    const field = obj && random.pick(classFields(primaryType(obj)).filter((entry) => entry.kind === 'ref' && entry.key !== 'creationInfo'));
+    const field = obj && random.pick(classProperties(primaryType(obj)).filter((entry) => entry.kind === 'ref' && entry.key !== 'creationInfo'));
     if (index === undefined || !field) return null;
     const outside = graphOf(doc).some((item) => isKindOf(primaryType(item), 'SpdxDocument'));
     const targets = graphOf(doc).flatMap((item) => {
@@ -204,7 +204,7 @@ export const EDITS: Record<string, Edit> = {
   removeProperty(doc, random) {
     const index = random.pick(relatable(doc));
     const obj = index === undefined ? undefined : objectAt(doc, index);
-    const fields = obj ? classFields(primaryType(obj)) : [];
+    const fields = obj ? classProperties(primaryType(obj)) : [];
     const key = obj && random.pick(Object.keys(obj).filter((name) => !['type', 'spdxId', 'import'].includes(name) && !fields.some((field) => field.key === name && field.required)));
     if (index === undefined || key === undefined) return null;
     return { document: removeProperty(doc, index, key), touched: [idAt(doc, index)], set: { at: index, key } };

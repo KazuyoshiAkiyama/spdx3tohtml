@@ -75,7 +75,7 @@ export interface NodeHandlers {
 
 const ROLES = {
   popup: { expand: 'popup-expand', collapse: 'popup-collapse', goTo: 'popup-go-to' },
-  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', goTo: 'details-go-to' },
+  details: { expand: 'details-expand', collapse: 'details-collapse', goTo: 'details-go-to' },
 } as const;
 
 export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, on: Pick<NodeHandlers, 'expand' | 'collapse'>): HTMLElement[] {

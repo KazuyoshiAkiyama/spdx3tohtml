@@ -199,7 +199,7 @@ describe('the dialog of a delete that other objects name', () => {
     const page = open(source);
     page.select('_:info');
     assert.equal(
-      page.find('#inspector [data-role="reference-warning"]').textContent,
+      page.find('#details-panel [data-role="reference-warning"]').textContent,
       '2 properties of other objects refer to it. A dialog asks whether to delete those objects too.',
     );
     page.click('button[data-role="delete-object"]');

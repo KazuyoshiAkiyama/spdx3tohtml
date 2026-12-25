@@ -256,7 +256,7 @@ async function interactions(page, name) {
 
   await page.click('[data-role="page-table"]');
   await settle(page);
-  const field = page.locator('#inspector textarea[data-key="name"]');
+  const field = page.locator('#details-panel textarea[data-key="name"]');
   const rowCount = Math.min(await page.locator('.tabulator-row').count(), 30);
   for (let row = 0; row < rowCount && (await field.count()) === 0; row += 1) {
     await page.locator('.tabulator-row').nth(row).locator('.tabulator-cell').nth(2).click();
@@ -271,13 +271,13 @@ async function interactions(page, name) {
   await field.fill(`${original}\nsecond line`);
   await field.blur();
   await settle(page);
-  const stored = await page.locator(`#inspector textarea[data-key="${key}"]`).inputValue();
+  const stored = await page.locator(`#details-panel textarea[data-key="${key}"]`).inputValue();
   console.log(name, 'multi-line edit:', JSON.stringify({ key, stored }));
   if (stored !== `${original}\nsecond line`) fail(`a line break was lost in ${key}: ${JSON.stringify(stored)}`);
   await page.locator('.tabulator-row').first().focus();
   await page.keyboard.press('Enter');
   await settle(page);
-  if ((await page.locator('#inspector textarea').count()) < 1) fail('a focused table row did not select with Enter');
+  if ((await page.locator('#details-panel textarea').count()) < 1) fail('a focused table row did not select with Enter');
 }
 
 async function phonePaste(page, name) {
@@ -655,7 +655,7 @@ async function paletteDrag(page, name, fail) {
   const before = await objectCount(page);
   await page.locator('[data-role="palette-type"][data-type="software_File"]').dragTo(page.locator('#graph'));
   await settle(page);
-  const made = await page.evaluate(() => ({ type: document.querySelector('[data-role="inspector-type"]')?.textContent, focus: document.activeElement?.getAttribute('data-key') }));
+  const made = await page.evaluate(() => ({ type: document.querySelector('[data-role="details-type"]')?.textContent, focus: document.activeElement?.getAttribute('data-key') }));
   console.log(name, 'palette drag:', JSON.stringify(made));
   if ((await objectCount(page)) !== before + 1) return fail('a drag from the palette onto the stage created no element');
   if (made.type !== 'software_File') fail(`a drag of software_File from the palette created ${made.type}`);
@@ -785,7 +785,7 @@ async function toolbar(page, name, roles) {
   if (undo && !undo.missing && !(undo.disabled && undo.opacity < 0.8)) fail('Undo does not look disabled before any change');
 }
 
-async function inspectorLayout(page, name, shotPrefix, where) {
+async function detailsLayout(page, name, shotPrefix, where) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   for (const mode of ['edit', 'view']) {
     await page.click(`[data-role="mode-${mode}"]`);
@@ -1099,7 +1099,7 @@ async function cellEdit(page, name, shotPrefix) {
   await options.first().click();
   await settle(page);
   const after = await cell.innerText();
-  const stored = await page.evaluate(() => document.querySelector('#inspector [data-key="software_primaryPurpose"]')?.value);
+  const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_primaryPurpose"]')?.value);
   console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
   if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the inspector`);
   if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
@@ -1276,7 +1276,7 @@ async function tabToUnrenderedRow(page, name) {
   await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]');
   await page.locator('.tabulator-row .tabulator-cell[tabulator-field="c-purpose"]').first().click();
   await settle(page);
-  const before = await page.inputValue('#inspector [data-key="name"]');
+  const before = await page.inputValue('#details-panel [data-key="name"]');
   await page.evaluate(() => {
     const holder = document.querySelector('.tabulator-tableholder');
     holder.scrollTop = holder.scrollHeight;
@@ -1286,7 +1286,7 @@ async function tabToUnrenderedRow(page, name) {
   if (unrendered) {
     await page.keyboard.press('Tab');
     await settle(page);
-    const after = await page.inputValue('#inspector [data-key="name"]');
+    const after = await page.inputValue('#details-panel [data-key="name"]');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab to a row that is scrolled away:', JSON.stringify({ before, after, focused }));
     if (after !== before) fail(`Tab with the inspector row scrolled away moved the inspector from "${before}" to "${after}"`);
@@ -1304,7 +1304,7 @@ async function copyOfCutCopyright(page, name) {
   await cell.scrollIntoViewIfNeeded();
   await cell.click();
   await settle(page);
-  const field = page.locator('#inspector textarea[data-key="software_copyrightText"]');
+  const field = page.locator('#details-panel textarea[data-key="software_copyrightText"]');
   if ((await field.count()) === 0) console.log(name, 'copy of a cut copyright: not driven, the first package has none');
   else {
     const wanted = `${await field.inputValue()}\nsecond line`;
@@ -1420,7 +1420,7 @@ async function rangeCopy(page, name, shotPrefix) {
   await settle(page);
   await page.waitForSelector('.tabulator-row');
 
-  await page.locator('#inspector h2, #inspector h3, #inspector label').first().click({ clickCount: 3 });
+  await page.locator('#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
   await settle(page);
   if (await page.evaluate(() => getSelection().isCollapsed)) fail('a triple click in the inspector selected no text, so the Select column check proves less');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
@@ -1699,13 +1699,13 @@ async function cellHandleMouse(page, name, shotPrefix) {
   await page.click('[data-role="mode-view"]');
   await settle(page);
 
-  const redrawByFoldingSide = async () => {
-    for (let fold = 0; fold < 2; fold += 1) {
-      await page.click('[data-role="side-collapse"]');
+  const redrawByCollapsingDetails = async () => {
+    for (let turn = 0; turn < 2; turn += 1) {
+      await page.click('[data-role="details-panel-collapse"]');
       await settle(page);
     }
   };
-  await redrawByFoldingSide();
+  await redrawByCollapsingDetails();
   await page.focus('.tabulator-tableholder');
   const redrawn = await state();
   const last = await page.evaluate(() => {
@@ -1790,7 +1790,7 @@ async function tablePage(page, name, shotPrefix) {
     await page.click(`[data-role="tab"][data-tab="${tab}"]`);
     await settle(page);
     if (tab === 'document') {
-      if ((await page.locator('[data-role="document-panel"] dt').count()) < 1) fail('the Document tab shows no panel');
+      if ((await page.locator('[data-role="document-tab"] dt').count()) < 1) fail('the Document tab shows no panel');
       continue;
     }
     if (start.counts[tab] === 0) continue;
@@ -1839,7 +1839,7 @@ async function tablePage(page, name, shotPrefix) {
   await settle(page);
   const picked = await first.locator('[data-role="package-graph"]').textContent();
   const detail = await page.evaluate(() => {
-    const field = document.querySelector('#inspector textarea[data-key="name"]');
+    const field = document.querySelector('#details-panel textarea[data-key="name"]');
     const grid = document.querySelector('.table-page')?.getBoundingClientRect();
     const side = document.querySelector('#side')?.getBoundingClientRect();
     return { name: field?.value ?? null, selected: document.querySelectorAll('.tabulator-row[aria-selected="true"]').length, below: !!grid && !!side && side.top >= grid.bottom - 1, sideHeight: side?.height ?? 0 };
@@ -1849,13 +1849,13 @@ async function tablePage(page, name, shotPrefix) {
   if (detail.selected !== 1) fail(`${detail.selected} rows are marked as selected`);
   if (!detail.below || detail.sideHeight < 80) fail('the inspector is not a panel along the bottom of the table page');
   await page.screenshot({ path: `${shotPrefix}-${name}-table-selected.png` });
-  await inspectorLayout(page, name, shotPrefix, 'table');
+  await detailsLayout(page, name, shotPrefix, 'table');
 
   if (start.counts.packages > 1) {
     await first.focus();
     await page.keyboard.press('ArrowDown');
     await settle(page);
-    const moved = await page.evaluate(() => document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null);
+    const moved = await page.evaluate(() => document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? null);
     if (moved === picked || moved === null) fail('the arrow key did not move the selection to the next row');
   }
 
@@ -1902,12 +1902,12 @@ async function tablePage(page, name, shotPrefix) {
   await toolbar(page, name, ['graph-simplified', 'graph-full', 'zoom-in', 'zoom-out', 'zoom-fit']);
   if (!(await page.locator('#side').isVisible())) {
     await page.click('[data-role="menu"]');
-    await page.check('[data-role="side-toggle"]');
-    await inspectorLayout(page, name, shotPrefix, 'graph');
-    await page.uncheck('[data-role="side-toggle"]');
+    await page.check('[data-role="details-panel-toggle"]');
+    await detailsLayout(page, name, shotPrefix, 'graph');
+    await page.uncheck('[data-role="details-panel-toggle"]');
     await page.click('[data-role="menu"]');
   } else {
-    await inspectorLayout(page, name, shotPrefix, 'graph');
+    await detailsLayout(page, name, shotPrefix, 'graph');
   }
   await page.click('#graph-pane [data-role="scope-clear"]');
   await settle(page);
@@ -2421,23 +2421,23 @@ async function keyboard(page, name, shotPrefix) {
       await audit(page, name, 'vulnerabilities');
     }
 
-    await goTo('#inspector [data-key="name"], #inspector [data-key="spdxId"]');
+    await goTo('#details-panel [data-key="name"], #details-panel [data-key="spdxId"]');
     await audit(page, name, 'details in Edit');
-    while (!(await on('#inspector textarea[data-key="name"]'))) {
+    while (!(await on('#details-panel textarea[data-key="name"]'))) {
       if ((await focus()).lost) throw new Error('the details have no name field');
       await press('Tab');
       if (!(await on('#side *'))) break;
     }
-    if (await on('#inspector textarea[data-key="name"]:not([readonly])')) {
+    if (await on('#details-panel textarea[data-key="name"]:not([readonly])')) {
       await page.keyboard.press('End');
       await page.keyboard.type('-kb');
       await press('Tab');
       const next = await focus();
-      if (next.lost || !(await on('#inspector *')) || (await on('[data-key="name"]:is(textarea)'))) fail(`Tab out of a changed field goes to ${next.what}`);
-      const saved = await page.inputValue('#inspector textarea[data-key="name"]');
+      if (next.lost || !(await on('#details-panel *')) || (await on('[data-key="name"]:is(textarea)'))) fail(`Tab out of a changed field goes to ${next.what}`);
+      const saved = await page.inputValue('#details-panel textarea[data-key="name"]');
       if (!saved.endsWith('-kb')) fail('Tab out of a changed field does not keep the change');
 
-      const field = '#inspector textarea[data-key="name"]';
+      const field = '#details-panel textarea[data-key="name"]';
       await press('Shift+Tab');
       await expectOn(field, 'after Shift+Tab back to the changed field');
       await page.keyboard.press('End');
@@ -2464,7 +2464,7 @@ async function keyboard(page, name, shotPrefix) {
     await goTo('#validation li button');
     await press('Enter');
     const after = await focus();
-    const chosen = await page.evaluate(() => document.querySelector('[data-role="side-label"]').textContent);
+    const chosen = await page.evaluate(() => document.querySelector('[data-role="details-panel-label"]').textContent);
     steps.push(['after a validation row', `${after.what}, selected: ${chosen}`]);
     if (after.lost) fail('following a validation row loses the focus');
     if (hasTable && !(await page.evaluate(() => {
@@ -2570,7 +2570,7 @@ async function backForward(page, name, shotPrefix) {
   const look = () => page.evaluate(() => ({
     tab: document.querySelector('[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
     page: document.querySelector('.shell')?.getAttribute('data-page') ?? null,
-    inspected: document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null,
+    inspected: document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? null,
   }));
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
   const expect = async (label, want) => {
@@ -2695,7 +2695,7 @@ async function backForward(page, name, shotPrefix) {
   }
   if (first === null || second === null) return fail(`no tab has two rows that show two elements: ${JSON.stringify(tried)}`);
   const draft = `${second.inspected} draft`;
-  await page.locator('#inspector textarea[data-key="name"]').fill(draft);
+  await page.locator('#details-panel textarea[data-key="name"]').fill(draft);
   await page.goBack();
   await expect('Back with a draft in the field, on the first element, which is unchanged', { page: 'table', inspected: first.inspected });
   await page.goForward();
@@ -2714,7 +2714,7 @@ async function backForward(page, name, shotPrefix) {
   const filesHash = await hashNow();
   await page.locator('.tabulator-row').nth(0).click();
   await settle(page);
-  await page.click('#inspector [data-role="delete-object"]');
+  await page.click('#details-panel [data-role="delete-object"]');
   await settle(page);
   if ((await page.locator('dialog[data-role="cascade-dialog"][open]').count()) > 0) await page.click('[data-role="cascade-all"]');
   // Whether the page asks depends on what names the file in this fixture.
@@ -3022,7 +3022,7 @@ function rowTools(page, fail) {
   };
   const rowItems = () => page.locator('[data-role="row-menu"] button').evaluateAll((buttons) => buttons.map((button) => ({ role: button.dataset.role, icon: button.querySelector('svg.icon') !== null, label: button.textContent })));
   const newRow = () => page.locator('.tabulator-row', { hasText: 'New software_Package' });
-  const inspected = () => page.evaluate(() => document.querySelector('#inspector textarea[data-key="name"]')?.value ?? null);
+  const inspected = () => page.evaluate(() => document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? null);
   const editVersion = async (version) => {
     const cell = newRow().locator('.tabulator-cell[tabulator-field="c-version"]');
     await cell.dblclick();
@@ -3032,7 +3032,7 @@ function rowTools(page, fail) {
     await editor.fill(version);
     await page.keyboard.press('Enter');
     await settle(page);
-    const stored = await page.evaluate(() => document.querySelector('#inspector [data-key="software_packageVersion"]')?.value);
+    const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_packageVersion"]')?.value);
     if (stored !== version) fail(`the version typed in the new row is "${stored}" in the inspector, not "${version}"`);
   };
   const focusedRow = () => page.evaluate(() => document.activeElement?.classList.contains('tabulator-row') === true);
@@ -3326,12 +3326,12 @@ function largestBlankStripOfRoundTrip(page, step) {
 
 async function largeDetails(page, fail) {
   const shown = () => page.evaluate(() => ({
-    type: document.querySelector('[data-role="inspector-type"]')?.textContent ?? '',
-    name: document.querySelector('#inspector textarea[data-key="name"]')?.value ?? '',
-    relations: [...document.querySelectorAll('[data-role="inspector-relations"] li')].map((line) => line.textContent),
+    type: document.querySelector('[data-role="details-type"]')?.textContent ?? '',
+    name: document.querySelector('#details-panel textarea[data-key="name"]')?.value ?? '',
+    relations: [...document.querySelectorAll('[data-role="details-relationships"] li')].map((line) => line.textContent),
     marked: [...document.querySelectorAll('.tabulator-row[aria-selected="true"]')].map((row) => row.dataset.key),
   }));
-  const showing = (name) => page.waitForFunction((wanted) => document.querySelector('#inspector textarea[data-key="name"]')?.value === wanted, name, { timeout: 10_000 }).then(() => true, () => false);
+  const showing = (name) => page.waitForFunction((wanted) => document.querySelector('#details-panel textarea[data-key="name"]')?.value === wanted, name, { timeout: 10_000 }).then(() => true, () => false);
   const nameOf = (row) => page.locator('.tabulator-row').nth(row).locator('.tabulator-cell[tabulator-field="c-name"]').textContent();
   const keyOf = (row) => page.locator('.tabulator-row').nth(row).getAttribute('data-key');
   const [clicked, first, last] = [await nameOf(0), await nameOf(1), await nameOf(2)];
@@ -3340,7 +3340,7 @@ async function largeDetails(page, fail) {
   const file = await shown();
   if (file.type !== 'software_File' || !file.relations.includes('← contains 1') || file.marked.join() !== await keyOf(0)) fail(`a click on the row of ${clicked} shows ${JSON.stringify(file)}`);
   await page.click('[data-role="details-go-to"]');
-  await page.waitForFunction(() => document.querySelector('[data-role="inspector-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('[data-role="details-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
   const relative = await shown();
   if (relative.type !== 'software_Package' || relative.marked.length !== 0) fail(`the parent of ${clicked} shows ${JSON.stringify(relative)}`);
   if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after the jump to a relative');

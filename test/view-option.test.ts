@@ -31,7 +31,7 @@ const PAGE_SWITCHES = [
   'button[data-role="menu-page-table"]',
   'button[data-role="menu-page-graph"]',
   '[data-group="pages"]',
-  '.side-links',
+  '.details-panel-links',
   'button[data-role="show-table"]',
   'button[data-role="show-graph"]',
 ];
@@ -49,7 +49,7 @@ const GRAPH_ENTRY_POINTS = [
   '.popup-host',
   '.depth-host',
   'select[data-role="layout"]',
-  'input[data-role="side-toggle"]',
+  'input[data-role="details-panel-toggle"]',
   'button[data-role="show-neighbors"]',
   'button[data-role="package-graph"]',
   'button[data-role="menu-package-graph"]',
@@ -201,9 +201,9 @@ describe('a page written with --view table', () => {
   it('shows the selected row in the inspector', () => {
     const page = open({ view: 'table' });
     page.fire(page.row('pkg'), 'click');
-    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
-    assert.equal(page.root.querySelector('#inspector button[data-role="show-neighbors"]'), null);
-    assert.equal(page.root.querySelector('#inspector [data-role="inspector-expand"]'), null);
+    assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'pkg');
+    assert.equal(page.root.querySelector('#details-panel button[data-role="show-neighbors"]'), null);
+    assert.equal(page.root.querySelector('#details-panel [data-role="details-expand"]'), null);
   });
 
   it('keeps the table and the way to its panel, and edits a cell with --edit on', () => {
@@ -263,12 +263,12 @@ describe('a page written with --view graph', () => {
     const past = fakeHistory('#tab=files&el=urn%3Ap');
     const page = open({ view: 'graph', nav: past.host });
     assert.equal(past.host.hash(), '#el=urn%3Ap');
-    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
+    assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'pkg');
   });
 
   it('keeps the layout select and the side toggle', () => {
     const page = open({ view: 'graph' });
-    for (const selector of ['select[data-role="layout"]', 'input[data-role="side-toggle"]', '[data-role="zoom"]', '[data-role="legend"]']) {
+    for (const selector of ['select[data-role="layout"]', 'input[data-role="details-panel-toggle"]', '[data-role="zoom"]', '[data-role="legend"]']) {
       assert.notEqual(page.root.querySelector(selector), null, selector);
     }
   });
@@ -283,7 +283,7 @@ describe('a page written with --view graph', () => {
   it('shows the inspector and a popup without a table button for a selected node', () => {
     const page = open({ view: 'graph' });
     page.select(PKG, 'node');
-    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
+    assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'pkg');
     assert.notEqual(page.root.querySelector('.popup-host button[data-role="show-neighbors"]'), null);
     assert.equal(page.root.querySelector('button[data-role="popup-table"]'), null);
     assert.deepEqual(present(page, TABLE_ENTRY_POINTS), []);
@@ -292,7 +292,7 @@ describe('a page written with --view graph', () => {
   it('reaches the document with an edit made in the inspector with --edit on', () => {
     const page = open({ view: 'graph', mode: 'edit' });
     page.select(PKG, 'node');
-    const field = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]');
+    const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageVersion"]');
     field.value = '3.0';
     field.dispatchEvent(new page.view.Event('change', { bubbles: true }));
     assert.notEqual(page.mounted.getDocument(), page.source);
@@ -330,7 +330,7 @@ describe('a default page', () => {
     assert.deepEqual([...page.root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-package-graph', 'menu-scope', 'menu-details']);
     page.key('Escape');
     page.fire(page.row('pkg'), 'click');
-    assert.notEqual(page.root.querySelector('#inspector button[data-role="show-neighbors"]'), null);
+    assert.notEqual(page.root.querySelector('#details-panel button[data-role="show-neighbors"]'), null);
     page.click('button[data-role="page-graph"]');
     page.select(3, 'node');
     assert.notEqual(page.root.querySelector('button[data-role="popup-table"]'), null);

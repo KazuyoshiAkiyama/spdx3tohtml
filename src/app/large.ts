@@ -6,7 +6,7 @@ import { inspect, type Inspected } from '../model/inspect.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { relatedOf } from '../model/popup.ts';
 import { needsWholeDocument, otherOrder } from '../model/tab-rules.ts';
-import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
+import { layoutPropertyKeys, documentSections, rowsOf, type DocumentSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { GRID_TABS, nodeLabel, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
 import type { Lang } from '../html/page.ts';
 import { buildClipStatus, copyCommands } from './clipboard.ts';
@@ -14,7 +14,7 @@ import { el } from './dom.ts';
 import { focusIsLost, giveBack, trackStop } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { iconButton } from './icons.ts';
-import { focusField, renderInspector } from './inspector.ts';
+import { focusField, renderDetails } from './details-panel.ts';
 import { NO_NODE_ACTIONS, NO_RELATED, type RelatedElements } from './node-actions.ts';
 import type { GridMount } from './table.ts';
 import { columnTitle, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
@@ -109,9 +109,9 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
   };
 }
 
-async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]> {
+async function storedDocumentSections(doc: StoredDocument): Promise<readonly DocumentSection[]> {
   const at = doc.facts.tabRows.document[0];
-  const { value, hold } = await renderUntilHeld(doc, (read) => panelOf({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.facts) }));
+  const { value, hold } = await renderUntilHeld(doc, (read) => documentSections({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.facts) }));
   hold.release();
   return value;
 }
@@ -154,7 +154,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   const keys = layoutPropertyKeys(layout);
   // shortcut: no VEX past the heap guard, so no Vulnerabilities tab, until U8.
   const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.facts), vulnerabilities: null };
-  const panel = await storedPanel(doc).catch((error: unknown) => {
+  const panel = await storedDocumentSections(doc).catch((error: unknown) => {
     console.error(error);
     return null;
   });
@@ -164,23 +164,23 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   const tableWrap = el(owner, 'div');
   tableWrap.id = 'table-wrap';
   tableWrap.append(host);
-  const inspector = el(owner, 'div');
-  inspector.id = 'inspector';
+  const detailsPanel = el(owner, 'div');
+  detailsPanel.id = 'details-panel';
   // One status in the page whose text changes, because a screen reader may not read out a status that comes with its text.
   const note = el(owner, 'p', { dataRole: 'details-note' });
   note.setAttribute('role', 'status');
   const details = el(owner, 'div');
-  details.append(inspector, note);
-  const sideLabel = el(owner, 'span', { className: 'side-label', dataRole: 'side-label' });
-  const fold = iconButton(owner, 'fold', '');
-  fold.dataset['role'] = 'side-collapse';
-  fold.setAttribute('aria-controls', 'side');
-  fold.addEventListener('click', () => setFolded(view.dataset['collapsed'] !== 'on'));
-  const sideBar = el(owner, 'div', { className: 'side-bar', dataRole: 'side-bar' });
-  sideBar.append(fold, sideLabel);
+  details.append(detailsPanel, note);
+  const detailsLabel = el(owner, 'span', { className: 'details-panel-label', dataRole: 'details-panel-label' });
+  const collapse = iconButton(owner, 'collapse', '');
+  collapse.dataset['role'] = 'details-panel-collapse';
+  collapse.setAttribute('aria-controls', 'side');
+  collapse.addEventListener('click', () => setCollapsed(view.dataset['collapsed'] !== 'on'));
+  const detailsBar = el(owner, 'div', { className: 'details-panel-bar', dataRole: 'details-panel-bar' });
+  detailsBar.append(collapse, detailsLabel);
   const side = el(owner, 'aside');
   side.id = 'side';
-  side.append(sideBar, details);
+  side.append(detailsBar, details);
   const workspace = el(owner, 'main');
   workspace.id = 'workspace';
   workspace.append(tableWrap, side);
@@ -208,27 +208,27 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   };
   const commands = copyCommands(owner, clip, () => owner.defaultView?.navigator.clipboard, () => lang);
 
-  function setFolded(folded: boolean): void {
-    const label = text(lang, folded ? 'expandPanel' : 'collapsePanel');
-    view.dataset['collapsed'] = folded ? 'on' : 'off';
-    fold.setAttribute('aria-expanded', String(!folded));
-    fold.setAttribute('aria-label', label);
-    fold.title = label;
+  function setCollapsed(collapsed: boolean): void {
+    const label = text(lang, collapsed ? 'expandPanel' : 'collapsePanel');
+    view.dataset['collapsed'] = collapsed ? 'on' : 'off';
+    collapse.setAttribute('aria-expanded', String(!collapsed));
+    collapse.setAttribute('aria-label', label);
+    collapse.title = label;
   }
 
   function show({ shown, related }: Details): void {
     note.textContent = '';
-    sideLabel.textContent = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
-    renderInspector(inspector, shown, NO_NODE_ACTIONS, related, NO_EXTRAS, lang, 'viewOnly', { ...NO_EDITS, copy: commands.copy, select, related: select });
+    detailsLabel.textContent = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
+    renderDetails(detailsPanel, shown, NO_NODE_ACTIONS, related, NO_EXTRAS, lang, 'viewOnly', { ...NO_EDITS, copy: commands.copy, select, related: select });
   }
 
   function showNote(key: CopyKey): void {
     note.textContent = text(lang, key);
-    sideLabel.textContent = note.textContent;
+    detailsLabel.textContent = note.textContent;
     const heading = el(owner, 'h2', { text: text(lang, 'details') });
     // The focus of a control that the note replaces comes here.
     heading.tabIndex = -1;
-    inspector.replaceChildren(heading);
+    detailsPanel.replaceChildren(heading);
   }
 
   async function select(index: number): Promise<void> {
@@ -282,9 +282,9 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     },
     paste: () => Promise.resolve(null),
     async inspect(source) {
-      setFolded(false);
+      setCollapsed(false);
       await select(source.index);
-      if (selected === source.index && page.focusIsFree()) focusField(inspector, source.key);
+      if (selected === source.index && page.focusIsFree()) focusField(detailsPanel, source.key);
     },
     add: tooLarge,
     rowsBehind: () => 0,
@@ -294,7 +294,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   function notes(): string[] {
     const shown: string[] = options.diff ? [text(lang, 'diffTooLargeYet')] : [];
     const tab = current;
-    if (tab === 'document') return panel === null ? [...shown, text(lang, 'panelFailed')] : shown;
+    if (tab === 'document') return panel === null ? [...shown, text(lang, 'documentTabFailed')] : shown;
     if (tab === 'vulnerabilities') return [...shown, text(lang, 'tooLargeYet')];
     shown.push(text(lang, 'scansTooLargeYet'));
     const related = options.layout[tab].columns.filter((column) => needsWholeDocument(tab, column.id)).map((column) => column.id);
@@ -304,7 +304,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
 
   function model(): TablePageModel {
     const rows = rowListOf(current);
-    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'inspector' }), sort: null, selected, entry: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.facts.tabRows.document[0] ?? null, diff: null };
+    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, entry: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.facts.tabRows.document[0] ?? null, diff: null };
   }
 
   function draw(): void {
@@ -314,7 +314,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     if (notice.textContent !== said) notice.textContent = said;
   }
 
-  setFolded(false);
+  setCollapsed(false);
   show(NO_DETAILS);
   draw();
 }

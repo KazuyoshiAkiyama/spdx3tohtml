@@ -123,9 +123,9 @@ export function describeDocuments(samples: readonly Sample[]): void {
             assert.ok(table.root.querySelector('.tabulator-tableholder'));
             const rows = table.root.querySelectorAll<HTMLElement>(ROW);
             if (isValid(sample) && rows.length > 0) {
-              assert.match(table.root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
+              assert.match(table.root.querySelector('#details-panel')?.textContent ?? '', /No object is selected/);
               rows[0]?.dispatchEvent(new globalThis.Event('click', { bubbles: true }));
-              assert.doesNotMatch(table.root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
+              assert.doesNotMatch(table.root.querySelector('#details-panel')?.textContent ?? '', /No object is selected/);
             }
             const graph = open(text, 'graph');
             assert.doesNotMatch(graph.root.textContent ?? '', /Cannot read the input/);

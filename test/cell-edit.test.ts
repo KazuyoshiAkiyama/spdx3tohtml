@@ -51,12 +51,12 @@ describe('cell editor of a property', () => {
   it('follows the schema for a property that the element lacks', () => {
     assert.deepEqual(at(0, 'software_downloadLocation'), { kind: 'text', value: '', candidates: [] });
     assert.deepEqual(at(4, 'unknown'), { kind: 'text', value: '', candidates: [] });
-    assert.deepEqual(at(2, 'software_byteRange'), { kind: 'inspector' });
+    assert.deepEqual(at(2, 'software_byteRange'), { kind: 'detailsPanel' });
   });
 
   it('leaves a list, an object, and null to the inspector', () => {
-    assert.deepEqual(at(0, 'originatedBy'), { kind: 'inspector' });
-    assert.deepEqual(at(2, 'software_snippetFromFile'), { kind: 'inspector' });
-    assert.deepEqual(at(4, 'nothing'), { kind: 'inspector' });
+    assert.deepEqual(at(0, 'originatedBy'), { kind: 'detailsPanel' });
+    assert.deepEqual(at(2, 'software_snippetFromFile'), { kind: 'detailsPanel' });
+    assert.deepEqual(at(4, 'nothing'), { kind: 'detailsPanel' });
   });
 });

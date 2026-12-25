@@ -191,7 +191,7 @@ describe('a view-only page', () => {
     ];
     assert.deepEqual(pressed.map((event) => event.defaultPrevented), [false, false, false, false, false]);
 
-    const field = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]');
+    const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageVersion"]');
     field.value = '9.9';
     field.dispatchEvent(new page.view.Event('change', { bubbles: true }));
     field.dispatchEvent(new page.view.Event('beforeinput', { bubbles: true, cancelable: true }));
@@ -206,12 +206,12 @@ describe('a view-only page', () => {
   it('shows the properties of the selection without a way to remove or add one', () => {
     const page = open({ edit: false });
     choose(page, 'pkg');
-    const inspector = page.find('#inspector');
-    assert.notEqual(inspector.querySelector('textarea[data-key="software_packageVersion"]'), null);
-    assert.equal(inspector.querySelector('button[data-key]'), null);
-    assert.equal(inspector.querySelector('button[data-role="delete-object"]'), null);
-    assert.equal(inspector.querySelector('[data-role="add-property"], form'), null);
-    assert.equal(inspector.dataset['editable'], 'false');
+    const detailsPanel = page.find('#details-panel');
+    assert.notEqual(detailsPanel.querySelector('textarea[data-key="software_packageVersion"]'), null);
+    assert.equal(detailsPanel.querySelector('button[data-key]'), null);
+    assert.equal(detailsPanel.querySelector('button[data-role="delete-object"]'), null);
+    assert.equal(detailsPanel.querySelector('[data-role="add-property"], form'), null);
+    assert.equal(detailsPanel.dataset['editable'], 'false');
   });
 
   it('makes no relationship from a drag between two nodes, and offers no connect handle', async () => {
@@ -242,7 +242,7 @@ describe('a view-only page', () => {
     search.dispatchEvent(new page.view.Event('input'));
     assert.deepEqual([...page.root.querySelectorAll(ROW)].map((item) => item.querySelector(cellSelector('name'))?.textContent), ['other']);
     choose(page, 'other');
-    assert.match(page.find('#inspector').textContent ?? '', /urn:q/);
+    assert.match(page.find('#details-panel').textContent ?? '', /urn:q/);
     page.click('button[data-lang="ja"]');
     assert.equal(page.root.ownerDocument.documentElement.lang, 'ja');
     page.click('button[data-role="page-graph"]');
@@ -301,7 +301,7 @@ describe('a default page', () => {
     }
     page.click('button[data-role="mode-edit"]');
     choose(page, 'pkg');
-    const field = page.find<HTMLTextAreaElement>('#inspector textarea[data-key="software_packageVersion"]');
+    const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageVersion"]');
     field.value = '3.0';
     field.dispatchEvent(new page.view.Event('change', { bubbles: true }));
     assert.notEqual(page.mounted.getDocument(), page.source);

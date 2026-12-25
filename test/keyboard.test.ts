@@ -70,7 +70,7 @@ describe('the names of controls', () => {
     for (const mode of ['view', 'edit'] as const) {
       const page = open({ mode });
       page.find(ROW).click();
-      const fields = [...page.root.querySelectorAll<HTMLElement>('#inspector .property :is(textarea, input)[data-key]')];
+      const fields = [...page.root.querySelectorAll<HTMLElement>('#details-panel .property :is(textarea, input)[data-key]')];
       assert.deepEqual(fields.map((field) => field.dataset['key']), ['type', 'spdxId', 'name']);
       for (const field of fields) assert.ok(page.find(`label[for="${field.id}"]`).textContent?.startsWith(field.dataset['key'] ?? '-'));
       assert.equal(new Set(fields.map((field) => field.id)).size, fields.length);

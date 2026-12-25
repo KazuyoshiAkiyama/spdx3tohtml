@@ -43,7 +43,7 @@ function open() {
     fire(row, 'click');
   };
   const change = (key: string, value: string): void => {
-    const field = find<HTMLTextAreaElement>(`#inspector textarea[data-key="${key}"]`);
+    const field = find<HTMLTextAreaElement>(`#details-panel textarea[data-key="${key}"]`);
     field.value = value;
     fire(field, 'change');
   };
@@ -63,15 +63,15 @@ describe('a JSON field of the inspector', () => {
       page.change(key, bad);
       assert.equal(page.saved(), before);
       assert.equal(page.disabled('undo'), true);
-      assert.match(page.find('#inspector').textContent ?? '', /This property was not updated because the text is not JSON/);
+      assert.match(page.find('#details-panel').textContent ?? '', /This property was not updated because the text is not JSON/);
     });
   }
 
   const addAsJson = (page: ReturnType<typeof open>, key: string, value: string): void => {
-    page.find<HTMLInputElement>('#inspector form.add-property input').value = key;
-    page.find<HTMLTextAreaElement>('#inspector form.add-property textarea').value = value;
-    page.find<HTMLInputElement>('#inspector form.add-property input[type="checkbox"]').checked = true;
-    page.fire(page.find('#inspector form.add-property'), 'submit');
+    page.find<HTMLInputElement>('#details-panel form.add-property input').value = key;
+    page.find<HTMLTextAreaElement>('#details-panel form.add-property textarea').value = value;
+    page.find<HTMLInputElement>('#details-panel form.add-property input[type="checkbox"]').checked = true;
+    page.fire(page.find('#details-panel form.add-property'), 'submit');
   };
   const NOT_UPDATED = /This property was not updated because the number (\S+) cannot be stored exactly/;
 
@@ -80,7 +80,7 @@ describe('a JSON field of the inspector', () => {
     page.choose('library');
     addAsJson(page, 'x_n', '[0.98765432109876543210]');
     assert.equal(page.element('urn:lib')?.['x_n'], undefined);
-    assert.match(page.find('#inspector').textContent ?? '', /This property was not added because the number 0\.98765432109876543210 cannot be stored exactly/);
+    assert.match(page.find('#details-panel').textContent ?? '', /This property was not added because the number 0\.98765432109876543210 cannot be stored exactly/);
   });
 
   for (const typed of ['1e-400', '1e400']) {
@@ -89,11 +89,11 @@ describe('a JSON field of the inspector', () => {
       page.choose('library');
       addAsJson(page, 'x_n', '1.50');
       assert.equal(page.element('urn:lib')?.['x_n'], 1.5);
-      const field = page.find<HTMLInputElement>('#inspector input[data-key="x_n"]');
+      const field = page.find<HTMLInputElement>('#details-panel input[data-key="x_n"]');
       field.value = typed;
       page.fire(field, 'change');
       assert.equal(page.element('urn:lib')?.['x_n'], 1.5);
-      assert.equal(NOT_UPDATED.exec(page.find('#inspector').textContent ?? '')?.[1], typed);
+      assert.equal(NOT_UPDATED.exec(page.find('#details-panel').textContent ?? '')?.[1], typed);
     });
   }
 
@@ -101,14 +101,14 @@ describe('a JSON field of the inspector', () => {
     const page = open();
     page.choose('library');
     addAsJson(page, 'x_n', '1.50');
-    const field = page.find<HTMLInputElement>('#inspector input[data-key="x_n"]');
+    const field = page.find<HTMLInputElement>('#details-panel input[data-key="x_n"]');
     field.value = '0x10';
     page.fire(field, 'change');
     assert.equal(page.element('urn:lib')?.['x_n'], 1.5);
-    assert.match(page.find('#inspector').textContent ?? '', /This property was not updated because the text is not a number/);
+    assert.match(page.find('#details-panel').textContent ?? '', /This property was not updated because the text is not a number/);
     field.value = '';
     page.fire(field, 'change');
-    assert.doesNotMatch(page.find('#inspector').textContent ?? '', /not updated/);
+    assert.doesNotMatch(page.find('#details-panel').textContent ?? '', /not updated/);
   });
 
   it('keeps a JSON field as it was for a number it cannot store exactly and names the number', () => {
@@ -117,7 +117,7 @@ describe('a JSON field of the inspector', () => {
     const before = page.saved();
     page.change('verifiedUsing', '[1, 12345678901234567890]');
     assert.equal(page.saved(), before);
-    assert.equal(NOT_UPDATED.exec(page.find('#inspector').textContent ?? '')?.[1], '12345678901234567890');
+    assert.equal(NOT_UPDATED.exec(page.find('#details-panel').textContent ?? '')?.[1], '12345678901234567890');
   });
 
   it('stores valid JSON as one step of undo, and clears the message', () => {
@@ -128,7 +128,7 @@ describe('a JSON field of the inspector', () => {
     const hash = [{ type: 'Hash', algorithm: 'sha256', hashValue: 'b'.repeat(64) }];
     page.change('verifiedUsing', JSON.stringify(hash));
     assert.deepEqual(JSON.parse(JSON.stringify(page.element('urn:fw')?.['verifiedUsing'])), hash);
-    assert.doesNotMatch(page.find('#inspector').textContent ?? '', /not JSON/);
+    assert.doesNotMatch(page.find('#details-panel').textContent ?? '', /not JSON/);
     page.click('header button[data-role="undo"]');
     assert.equal(page.saved(), before);
     assert.equal(page.disabled('undo'), true);
@@ -144,7 +144,7 @@ describe('undo and redo of edits in the inspector', () => {
     const after = page.saved();
     page.click('header button[data-role="undo"]');
     assert.equal(page.saved(), before);
-    assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'firmware');
+    assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'firmware');
     page.click('header button[data-role="redo"]');
     assert.equal(page.saved(), after);
     assert.equal(page.element('urn:fw')?.['name'], 'renamed');
@@ -154,9 +154,9 @@ describe('undo and redo of edits in the inspector', () => {
     const page = open();
     page.choose('library');
     const before = page.saved();
-    const form = page.find<HTMLFormElement>('#inspector form.add-property');
-    page.find<HTMLInputElement>('#inspector form.add-property input').value = 'comment';
-    page.find<HTMLTextAreaElement>('#inspector form.add-property textarea').value = 'a note';
+    const form = page.find<HTMLFormElement>('#details-panel form.add-property');
+    page.find<HTMLInputElement>('#details-panel form.add-property input').value = 'comment';
+    page.find<HTMLTextAreaElement>('#details-panel form.add-property textarea').value = 'a note';
     page.fire(form, 'submit');
     assert.equal(page.element('urn:lib')?.['comment'], 'a note');
     page.click('header button[data-role="undo"]');

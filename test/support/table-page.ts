@@ -173,7 +173,7 @@ export function open(source: string = SAMPLE, extra: Partial<MountOptions> = {})
   const names = (): string[] => rows().map((item) => item.querySelector(cellSelector('name'))?.textContent ?? '');
   const table = (...columns: string[]): string[][] => shownCellTexts(root, columns);
   const counts = (): Record<string, string> => Object.fromEntries([...root.querySelectorAll('button[data-role="tab"]')].map((button) => [button.getAttribute('data-tab') ?? '', button.querySelector('.tab-count')?.textContent ?? '']));
-  const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
+  const inspected = (): string => root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value ?? '';
   const search = (value: string): void => {
     const input = find<HTMLInputElement>('input[data-role="search"]');
     input.value = value;

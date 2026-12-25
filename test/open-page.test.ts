@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
 import { openDocument, readLegacy } from '../src/app/open.ts';
-import { documentExtras, renderInspector } from '../src/app/inspector.ts';
+import { documentExtras, renderDetails } from '../src/app/details-panel.ts';
 import { mountLarge } from '../src/app/large.ts';
 import { NO_NODE_ACTIONS, relatedFor } from '../src/app/node-actions.ts';
 import { panelView } from '../src/app/table-page.ts';
@@ -11,7 +11,7 @@ import { ROOT_ID } from '../src/html/documents.ts';
 import { exportedPage, spdxWriter } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rules.ts';
-import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
+import { renderDocumentTab, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { inspect } from '../src/model/inspect.ts';
 import type { JsonObject } from '../src/model/json.ts';
@@ -88,21 +88,21 @@ function heldPartsOnlyStore(store: PartStore) {
 }
 
 // The values too, because a field keeps its text outside its markup.
-const panelOf = (panel: HTMLElement): string => `${panel.innerHTML}\n${[...panel.querySelectorAll<HTMLTextAreaElement>('textarea, input')].map((field) => field.value).join('\n')}`;
+const documentSections = (panel: HTMLElement): string => `${panel.innerHTML}\n${[...panel.querySelectorAll<HTMLTextAreaElement>('textarea, input')].map((field) => field.value).join('\n')}`;
 
 // The panel of the whole model without what a document past the heap guard leaves out: the copy of the element, the reference warning, the value candidates and the graph.
 function wholePanel(doc: SpdxDocument, index: number, licenseTexts: LicenseTexts): string {
   const panel = globalThis.document.createElement('div');
   const act = (): void => {};
   const { copyOf, ...extras } = documentExtras(doc, [], 'en');
-  renderInspector(panel, inspect(documentIndex(doc), index, licenseTexts), NO_NODE_ACTIONS, relatedFor(doc, index), { ...extras, warning: () => '', candidates: () => undefined }, 'en', 'viewOnly', { set: act, removeKey: act, removeObject: act, attempt: act, copy: () => Promise.resolve(true), select: act, related: act });
-  return panelOf(panel);
+  renderDetails(panel, inspect(documentIndex(doc), index, licenseTexts), NO_NODE_ACTIONS, relatedFor(doc, index), { ...extras, warning: () => '', candidates: () => undefined }, 'en', 'viewOnly', { set: act, removeKey: act, removeObject: act, attempt: act, copy: () => Promise.resolve(true), select: act, related: act });
+  return documentSections(panel);
 }
 
 const sampleWith = (more: Record<string, unknown>[]): SpdxDocument => parseDocument(docOf([...(JSON.parse(SAMPLE) as { '@graph': unknown[] })['@graph'], ...more]));
 
-const typeShown = (root: HTMLElement): string => root.querySelector('[data-role="inspector-type"]')?.textContent ?? '';
-const nameShown = (root: HTMLElement): string => root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '';
+const typeShown = (root: HTMLElement): string => root.querySelector('[data-role="details-type"]')?.textContent ?? '';
+const nameShown = (root: HTMLElement): string => root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value ?? '';
 
 async function shownWhen(done: () => boolean): Promise<void> {
   for (let wait = 0; !done(); wait += 1) {
@@ -143,7 +143,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 const MANY_ENDS = withGraph(RICH, [{ type: 'software_Package', spdxId: 'urn:a', name: 'a' }, ...['b', 'c', 'd'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })), ...Array.from({ length: 1000 }, (_, at): JsonObject => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:a', relationshipType: 'contains', to: at === 999 ? ['urn:b', 'urn:c', 'urn:d'] : ['urn:b'] }))]);
 
-const panelText = (doc: SpdxDocument): string | null => panelView(freshRoot().ownerDocument, 'en', documentPanel(doc), 0, () => {}).textContent;
+const panelText = (doc: SpdxDocument): string | null => panelView(freshRoot().ownerDocument, 'en', renderDocumentTab(doc), 0, () => {}).textContent;
 
 describe('a page that opens its parts in workers', () => {
   it('reads the elements that the page holds, and counts the rows of each tab as the table does', async () => {
@@ -153,7 +153,7 @@ describe('a page that opens its parts in workers', () => {
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const shown = Object.fromEntries([...root.querySelectorAll('[role="tab"]')].map((tab) => [tab.getAttribute('data-tab'), tab.querySelector('.tab-count')?.textContent]));
     assert.deepEqual(shown, Object.fromEntries(TAB_IDS.map((id) => [id, id === 'vulnerabilities' ? '' : String(counts[id])])));
-    assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(RICH));
+    assert.equal(root.querySelector('[data-role="document-tab"]')?.textContent, panelText(RICH));
   });
 
   it('shows the cells of each table as the whole model does, without the columns of whole-document relationships, and says what is not available', async () => {
@@ -380,29 +380,29 @@ describe('a page that opens its parts in workers', () => {
       holds += 1;
       return { release() { hold.release(); holds -= 1; } };
     } }) });
-    const inspector = finder(root)('#inspector');
+    const detailsPanel = finder(root)('#details-panel');
     const seen: string[] = [];
     for (const tab of SHOWN_TABS) {
       await tableIn(root, tab, []);
       const holdsOfPage = holds;
       for (const { key, index } of new Map(tabRows(RICH, tab, null).map((row) => [row.index, row])).values()) {
         assert.ok(index !== null);
-        inspector.replaceChildren();
+        detailsPanel.replaceChildren();
         const row = finder(root)(`${ROW}[data-key="${key}"]`);
         fire(row, 'click');
-        await shownWhen(() => inspector.children.length > 0);
-        assert.equal(panelOf(inspector), wholePanel(RICH, index, licenseTexts), `${tab} ${key}`);
+        await shownWhen(() => detailsPanel.children.length > 0);
+        assert.equal(documentSections(detailsPanel), wholePanel(RICH, index, licenseTexts), `${tab} ${key}`);
         assert.equal(row.getAttribute('aria-selected'), 'true', key);
-        seen.push(inspector.innerHTML);
+        seen.push(detailsPanel.innerHTML);
       }
       assert.equal(holds, holdsOfPage, tab);
     }
     await tableIn(root, 'document', []);
-    inspector.replaceChildren();
+    detailsPanel.replaceChildren();
     fire(finder(root)('[data-role="document-details"]'), 'click');
-    await shownWhen(() => inspector.children.length > 0);
-    assert.equal(panelOf(inspector), wholePanel(RICH, graphOf(RICH).findIndex((obj) => obj['type'] === 'SpdxDocument'), licenseTexts), 'document');
-    for (const role of ['listed-text', 'inspector-licenses', 'inspector-relations', 'details-go-to']) assert.ok(seen.some((panel) => panel.includes(`data-role="${role}"`)), role);
+    await shownWhen(() => detailsPanel.children.length > 0);
+    assert.equal(documentSections(detailsPanel), wholePanel(RICH, graphOf(RICH).findIndex((obj) => obj['type'] === 'SpdxDocument'), licenseTexts), 'document');
+    for (const role of ['listed-text', 'details-licenses', 'details-relationships', 'details-go-to']) assert.ok(seen.some((panel) => panel.includes(`data-role="${role}"`)), role);
   });
 
   it('shows the element of the last click once the read of an earlier one ends, and says that it reads', async () => {
@@ -485,8 +485,8 @@ describe('a page that opens its parts in workers', () => {
     fire(finder(root)(ROW), 'click');
     await shownWhen(() => typeShown(root) !== '');
     assert.equal(nameShown(root), 'firmware');
-    assert.match(finder(root)('[data-role="relations-unavailable"]').textContent ?? '', /^The relationships of this element are not available/);
-    assert.equal(root.querySelector('[data-role="inspector-relations"], [data-role="details-go-to"]'), null);
+    assert.match(finder(root)('[data-role="relationships-unavailable"]').textContent ?? '', /^The relationships of this element are not available/);
+    assert.equal(root.querySelector('[data-role="details-relationships"], [data-role="details-go-to"]'), null);
   });
 
   it('does not read the relations of an element that need more parts than the page reads for one element', async () => {
@@ -512,7 +512,7 @@ describe('a page that opens its parts in workers', () => {
       wanted.clear();
       fire([...root.querySelectorAll(ROW)][row] as Element, 'click');
       await shownWhen(() => typeShown(root) !== '');
-      seen[name] = { read: wanted.size, unavailable: root.querySelector('[data-role="relations-unavailable"]') !== null };
+      seen[name] = { read: wanted.size, unavailable: root.querySelector('[data-role="relationships-unavailable"]') !== null };
     }
     assert.deepEqual(seen, {
       'relationships, own element and far end in 64 parts': { read: 62, unavailable: false },
@@ -550,7 +550,7 @@ describe('a page that opens its parts in workers', () => {
       await settled();
       assert.match(status.textContent ?? '', /^The details of this element cannot be read/);
       assert.equal(find('[data-role="details-note"]'), status);
-      assert.equal(focused(), find('#inspector h2'));
+      assert.equal(focused(), find('#details-panel h2'));
 
       fire(find(ROW), 'click');
       await shownWhen(() => nameShown(root) === 'MIT');
@@ -586,7 +586,7 @@ describe('a page that opens its parts in workers', () => {
     const root = await openLarge(parseDocument(SAMPLE));
     await tableIn(root, 'packages', []);
     const shell = finder(root)('.shell');
-    fire(finder(root)('[data-role="side-collapse"]'), 'click');
+    fire(finder(root)('[data-role="details-panel-collapse"]'), 'click');
     assert.equal(shell.dataset['collapsed'], 'on');
     fire(finder(root)(`.tabulator-tableholder ${cellSelector('id')}`), 'dblclick');
     assert.equal(shell.dataset['collapsed'], 'off');
@@ -608,7 +608,7 @@ describe('a page that opens its parts in workers', () => {
       fire(cellOf(first ?? ''), 'dblclick');
       await shownWhen(() => typeShown(root) !== '');
       await settled();
-      assert.equal(focused(), find('#inspector [data-key="spdxId"]'));
+      assert.equal(focused(), find('#details-panel [data-key="spdxId"]'));
 
       let pass = (): void => {};
       gate = new Promise((resolve) => { pass = resolve; });
@@ -686,7 +686,7 @@ describe('a page that opens its parts in workers', () => {
     const doc = withGraph(RICH, [...graph, ...packages]);
     const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(doc, 1)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
-    assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, panelText(doc));
+    assert.equal(root.querySelector('[data-role="document-tab"]')?.textContent, panelText(doc));
   });
 
   it('keeps the tab counts and says so when the Document panel cannot be read', async () => {
@@ -702,7 +702,7 @@ describe('a page that opens its parts in workers', () => {
     }
     assert.equal(root.querySelector('#tab-packages .tab-count')?.textContent, String(tabCounts(RICH, null).packages));
     assert.match(root.querySelector('.large-notice')?.textContent ?? '', /^The Document tab cannot show this document/);
-    assert.equal(root.querySelector('[data-role="document-panel"]')?.textContent, '');
+    assert.equal(root.querySelector('[data-role="document-tab"]')?.textContent, '');
     assert.deepEqual(errors.map(String), ['Error: lost']);
   });
 

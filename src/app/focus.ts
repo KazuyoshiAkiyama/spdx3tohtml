@@ -1,6 +1,6 @@
 const STOPS = 'a[href], button, input, select, textarea, [tabindex]';
 const TEXT = 'textarea, input:not([type="checkbox"])';
-const REGIONS = '#toolbar, #inspector, #validation, .table-status, .graph-toolbar, .popup-host, .legend-host, .empty-host, .view-notice';
+const REGIONS = '#toolbar, #details-panel, #validation, .table-status, .graph-toolbar, .popup-host, .legend-host, .empty-host, .view-notice';
 
 let returning = false;
 

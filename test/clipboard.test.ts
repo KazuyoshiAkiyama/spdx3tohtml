@@ -178,7 +178,7 @@ describe('copy buttons of the inspector', () => {
       const page = open(mode, 'table');
       page.fire(page.rowOf('firmware'), 'click');
       const buttons = [
-        ...page.root.querySelectorAll<HTMLElement>('#inspector [data-role="copy-property"], #inspector [data-role="copy-element"], #inspector .property button[data-key]'),
+        ...page.root.querySelectorAll<HTMLElement>('#details-panel [data-role="copy-property"], #details-panel [data-role="copy-element"], #details-panel .property button[data-key]'),
         ...page.root.querySelectorAll<HTMLElement>('[data-role="graph-copy"], [data-role="graph-paste"]'),
       ];
       assert.ok(buttons.some((button) => button.dataset['role'] === 'graph-copy'));
@@ -391,7 +391,7 @@ describe('long press', () => {
   it('swallows the click that ends the press, and takes the next one', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'click');
-    const label = (): string => page.find('[data-role="side-label"]').textContent ?? '';
+    const label = (): string => page.find('[data-role="details-panel-label"]').textContent ?? '';
     const before = label();
     hold(page, page.rowOf('firmware').querySelector(cellSelector('version')) as Element);
     assert.ok(page.items().length > 0);

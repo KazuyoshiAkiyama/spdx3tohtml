@@ -101,7 +101,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     screen: () => ({
       tab: root.querySelector('button[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
       page: root.querySelector('.shell')?.getAttribute('data-page') ?? null,
-      inspected: root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value ?? '',
+      inspected: root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value ?? '',
     }),
     search(value: string): void {
       const input = find<HTMLInputElement>('input[data-role="search"]');
@@ -273,7 +273,7 @@ describe('Back and Forward between the screens', () => {
       ['the Graph view', (page) => page.click('button[data-role="graph-full"]'), (page) => page.click('button[data-role="graph-simplified"]')],
       ['a search', (page) => page.search('bad-file'), (page) => page.search('')],
       ['a type filter', (page) => typeFilter(page, 'software_File'), (page) => typeFilter(page, '')],
-      ['a neighbor graph', (page) => page.click('#inspector button[data-role="show-neighbors"]'), (page) => page.click('[data-role="breadcrumb-root"]')],
+      ['a neighbor graph', (page) => page.click('#details-panel button[data-role="show-neighbors"]'), (page) => page.click('[data-role="breadcrumb-root"]')],
     ];
     for (const [context, enter, leave] of contexts) {
       const page = open(source, '', { page: 'graph' });
@@ -434,7 +434,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   it('goes back over a drill into an element, and forward again', () => {
     const page = open();
     page.choose('firmware');
-    page.click('#inspector button[data-role="show-neighbors"]');
+    page.click('#details-panel button[data-role="show-neighbors"]');
     assert.equal(page.screen().page, 'graph');
     assert.deepEqual(page.steps(), ['firmware']);
     assert.match(page.past.host.hash(), /trail=urn%3Afw/);
@@ -591,11 +591,11 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
     assert.equal(page.drawn().length, 111);
-    page.find('#inspector button[data-role="inspector-collapse"]');
+    page.find('#details-panel button[data-role="details-collapse"]');
     page.click('button[data-role="redo"]');
     assert.equal(page.drawn().length, 92);
     page.pick('urn:pkg-5', 'node');
-    page.click('#inspector button[data-role="inspector-collapse"]');
+    page.click('#details-panel button[data-role="details-collapse"]');
     assert.equal(page.drawn().length, 72, 'Collapse takes back the expansion by one relationship and the one by any');
 
     page.click('button[data-role="mode-view"]');
@@ -622,7 +622,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(offered(), false);
   });
 
-  const choices = (page: ReturnType<typeof open>, where: 'popup' | 'inspector', arrow: string): string[] =>
+  const choices = (page: ReturnType<typeof open>, where: 'popup' | 'details', arrow: string): string[] =>
     [...page.root.querySelectorAll(`select[data-role="${where}-go-to-choice"] option`)].map((option) => option.textContent ?? '').filter((entry) => entry.startsWith(arrow));
   const describes = { type: 'Relationship', spdxId: 'urn:describes-0', relationshipType: 'describes', from: 'urn:file-9-9', to: ['urn:pkg-0'] };
   it('goes to a parent that the depth hides, pins it as one Undo step, and Back selects the child again', () => {
@@ -669,9 +669,9 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(shown(page, 'file-9-9'), true);
 
     page.click('button[data-lang="ja"]');
-    const japanese = page.find('#inspector button[data-role="details-go-to"]');
+    const japanese = page.find('#details-panel button[data-role="details-go-to"]');
     assert.equal(japanese.getAttribute('aria-label'), '選んだ関連要素へ移動');
-    assert.equal(page.find('#inspector select[data-role="details-go-to-choice"]').getAttribute('aria-label'), '移動先の関連要素');
+    assert.equal(page.find('#details-panel select[data-role="details-go-to-choice"]').getAttribute('aria-label'), '移動先の関連要素');
   });
 
   it('chooses one of several parents by its relationship and leaves a package scope that cuts the parent off, which Back restores', () => {
@@ -741,12 +741,12 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     const page = open(largeGraph([{ ...describes, from: 'urn:file-7-1', to: ['urn:file-3-4'] }]), '#scope=urn%3Apkg-3&tab=files');
     page.search('file-3-4');
     page.choose('file-3-4');
-    const choice = page.find<HTMLSelectElement>('#inspector select[data-role="details-go-to-choice"]');
+    const choice = page.find<HTMLSelectElement>('#details-panel select[data-role="details-go-to-choice"]');
     const other = [...choice.options].find((option) => option.textContent === '↖︎ describes: file-7-1');
     assert.ok(other);
     other.setAttribute('selected', '');
     page.fire(choice, 'change');
-    page.click('#inspector button[data-role="details-go-to"]');
+    page.click('#details-panel button[data-role="details-go-to"]');
     assert.equal(page.screen().inspected, 'file-7-1');
     assert.doesNotMatch(page.past.host.hash(), /scope=/);
     page.click('button[data-role="mode-edit"]');
@@ -775,7 +775,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.click('button[data-role="undo"]');
     assert.equal(shown(page, 'file-9-3'), false, 'Undo takes the pin of the child away');
     page.click('button[data-lang="ja"]');
-    assert.deepEqual([...page.root.querySelectorAll<HTMLOptGroupElement>('#inspector optgroup')].map((group) => group.label), ['参照元', '参照先']);
+    assert.deepEqual([...page.root.querySelectorAll<HTMLOptGroupElement>('#details-panel optgroup')].map((group) => group.label), ['参照元', '参照先']);
   });
 
   it('lists at most 50 parents and says how many more there are, in English and Japanese', () => {
@@ -784,7 +784,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.tab('files');
     page.search('file-1-1');
     page.choose('file-1-1');
-    const options = (): string[] => [...page.root.querySelectorAll<HTMLOptionElement>('#inspector select[data-role="details-go-to-choice"] option')].map((option) => `${option.disabled ? 'disabled ' : ''}${option.textContent}`);
+    const options = (): string[] => [...page.root.querySelectorAll<HTMLOptionElement>('#details-panel select[data-role="details-go-to-choice"] option')].map((option) => `${option.disabled ? 'disabled ' : ''}${option.textContent}`);
     assert.equal(options().length, 51);
     assert.deepEqual(options().slice(0, 2), ['↖︎ contains: pkg-1', '↖︎ dependsOn: pkg-0']);
     assert.equal(options().at(-1), 'disabled 11 more are not listed. On a page with tables, the Relationships tab lists the relationships.');
@@ -797,9 +797,9 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.tab('files');
     page.search('file-3-4');
     page.choose('file-3-4');
-    assert.deepEqual(choices(page, 'inspector', ''), ['↖︎ contains: pkg-3']);
+    assert.deepEqual(choices(page, 'details', ''), ['↖︎ contains: pkg-3']);
     const before = page.past.entries.length;
-    page.click('#inspector button[data-role="details-go-to"]');
+    page.click('#details-panel button[data-role="details-go-to"]');
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: 'pkg-3' });
     assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'pkg-3');
     assert.equal(page.past.entries.length, before + 1);
@@ -872,7 +872,7 @@ describe('Back and Forward with edits', () => {
   function edit(extra: Partial<MountOptions> = {}) {
     const page = open(SAMPLE, '', extra);
     page.click('button[data-role="mode-edit"]');
-    const name = (): HTMLTextAreaElement => page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]');
+    const name = (): HTMLTextAreaElement => page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]');
     const rename = (value: string): void => {
       name().value = value;
       page.fire(name(), 'change');

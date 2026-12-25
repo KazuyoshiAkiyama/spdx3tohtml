@@ -79,7 +79,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
     const row = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === 'pkg');
     assert.ok(row);
     row.dispatchEvent(new view.Event('click', { bubbles: true }));
-    const field = find<HTMLTextAreaElement>(`#inspector textarea[data-key="${key}"]`);
+    const field = find<HTMLTextAreaElement>(`#details-panel textarea[data-key="${key}"]`);
     field.value = value;
     field.dispatchEvent(new view.Event('change', { bubbles: true }));
   };

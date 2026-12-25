@@ -92,8 +92,8 @@ describe('palette', () => {
     assert.equal(created?.['type'], 'software_Package');
     assert.equal(created?.['name'], 'New software_Package');
     assert.equal(root.querySelector('dialog[open]'), null);
-    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'New software_Package');
-    assert.equal(find('[data-role="inspector-type"]').textContent, 'software_Package');
+    assert.equal(find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'New software_Package');
+    assert.equal(find('[data-role="details-type"]').textContent, 'software_Package');
     click('button[data-role="undo"]');
     assert.equal(graphOf(mounted.getDocument()).length, before);
   });
@@ -113,7 +113,7 @@ describe('palette', () => {
     const created = graphOf(mounted.getDocument()).at(-1);
     assert.equal(graphOf(mounted.getDocument()).length, before + 1);
     assert.equal(created?.['type'], 'software_File');
-    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'New software_File');
+    assert.equal(find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'New software_File');
     click('button[data-role="undo"]');
     assert.equal(graphOf(mounted.getDocument()).length, before);
   });
@@ -208,14 +208,14 @@ describe('creating any class', () => {
     assert.equal(created?.['type'], 'Annotation');
     assert.equal(created?.['subject'], subject);
     assert.deepEqual(validateDocument(mounted.getDocument()), []);
-    const offered = [...root.querySelectorAll('[data-role="class-field"]')].map((entry) => entry.getAttribute('data-key'));
+    const offered = [...root.querySelectorAll('[data-role="class-property"]')].map((entry) => entry.getAttribute('data-key'));
     assert.deepEqual(offered, ['contentType', 'statement']);
-    click('[data-role="class-field"][data-key="statement"]');
+    click('[data-role="class-property"][data-key="statement"]');
     assert.equal(graphOf(mounted.getDocument()).at(-1)?.['statement'], '');
-    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="statement"]').value, '');
-    assert.equal(root.querySelector('[data-role="class-field"][data-key="statement"]'), null);
+    assert.equal(find<HTMLTextAreaElement>('#details-panel textarea[data-key="statement"]').value, '');
+    assert.equal(root.querySelector('[data-role="class-property"][data-key="statement"]'), null);
     click('[data-role="palette-type"][data-type="dataset_DatasetPackage"]');
-    click('[data-role="class-field"][data-key="dataset_datasetSize"]');
+    click('[data-role="class-property"][data-key="dataset_datasetSize"]');
     assert.equal(graphOf(mounted.getDocument()).at(-1)?.['dataset_datasetSize'], 0);
     assert.deepEqual(validateDocument(mounted.getDocument()), []);
   });
@@ -223,7 +223,7 @@ describe('creating any class', () => {
   it('hides the class fields in View mode', () => {
     const { root, select, nodeOf } = page();
     select(nodeOf('base-files'));
-    assert.equal(root.querySelector('[data-role="class-fields"]'), null);
+    assert.equal(root.querySelector('[data-role="class-properties"]'), null);
   });
 });
 

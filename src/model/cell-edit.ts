@@ -1,4 +1,4 @@
-import { classFields } from './catalog.ts';
+import { classProperties } from './catalog.ts';
 import { isShownOnly, primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import { propertyCandidates, type Candidate } from './suggest.ts';
@@ -9,26 +9,26 @@ export type CellEditor =
   | { kind: 'text'; value: string; candidates: () => readonly Candidate[] }
   | { kind: 'number'; value: number | null; integer: boolean }
   | { kind: 'boolean'; value: boolean }
-  | { kind: 'inspector' };
+  | { kind: 'detailsPanel' };
 
 export type CellValue = string | number | boolean;
 
 export const PROTECTED = new Set(['type', 'spdxId', '@id']);
 
-const IN_INSPECTOR: CellEditor = { kind: 'inspector' };
+const IN_DETAILS_PANEL: CellEditor = { kind: 'detailsPanel' };
 
 export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const obj = graphOf(doc)[source.index];
-  if (!obj || isShownOnly(obj)) return IN_INSPECTOR;
+  if (!obj || isShownOnly(obj)) return IN_DETAILS_PANEL;
   const type = primaryType(obj);
-  const field = classFields(type).find((entry) => entry.key === source.key);
-  if (field?.many) return IN_INSPECTOR;
+  const field = classProperties(type).find((entry) => entry.key === source.key);
+  if (field?.many) return IN_DETAILS_PANEL;
   const value = obj[source.key];
   const candidates = (): readonly Candidate[] => propertyCandidates(doc, type, source.key);
-  if (typeof value === 'string') return value.includes('\n') ? IN_INSPECTOR : { kind: 'text', value, candidates };
+  if (typeof value === 'string') return value.includes('\n') ? IN_DETAILS_PANEL : { kind: 'text', value, candidates };
   if (typeof value === 'number') return { kind: 'number', value, integer: field?.kind === 'integer' };
   if (typeof value === 'boolean') return { kind: 'boolean', value };
-  if (value !== undefined) return IN_INSPECTOR;
+  if (value !== undefined) return IN_DETAILS_PANEL;
   switch (field?.kind) {
     case 'number':
     case 'integer':
@@ -36,7 +36,7 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
     case 'boolean':
       return { kind: 'boolean', value: false };
     case 'object':
-      return IN_INSPECTOR;
+      return IN_DETAILS_PANEL;
     default:
       return { kind: 'text', value: '', candidates };
   }
@@ -56,7 +56,7 @@ export function parseNumber(text: string, integer: boolean): ParsedNumber {
 }
 
 // The text a cell editor holds after the same paste in Chromium: trailing line breaks go, and each other one becomes a space.
-export function pastedValue(editor: Exclude<CellEditor, { kind: 'inspector' }>, text: string): ParsedCell {
+export function pastedValue(editor: Exclude<CellEditor, { kind: 'detailsPanel' }>, text: string): ParsedCell {
   switch (editor.kind) {
     case 'text':
       return { kind: 'value', value: text.replace(/[\r\n]+$/, '').replace(/\r\n|[\r\n]/g, ' ') };

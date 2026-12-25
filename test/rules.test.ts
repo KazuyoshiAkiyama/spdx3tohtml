@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { classFields } from '../src/model/catalog.ts';
+import { classProperties } from '../src/model/catalog.ts';
 import { relationshipRule } from '../src/model/relationship-rules.ts';
 import { CLASS_PARENTS, CONCRETE_CLASSES, RELATIONSHIP_TYPES } from '../src/model/schema-facts.generated.ts';
 import { SPDX2_FIELDS } from '../src/model/spdx2-fields.ts';
@@ -19,7 +19,7 @@ describe('SPDX 2.3 field names', () => {
   it('hold only classes of the schema and only properties that the schema gives them', () => {
     for (const [type, fields] of Object.entries(SPDX2_FIELDS)) {
       assert.ok(CONCRETE_CLASSES.includes(type), type);
-      const known = new Set([...classFields(type).map((field) => field.key), 'spdxId']);
+      const known = new Set([...classProperties(type).map((field) => field.key), 'spdxId']);
       for (const key of Object.keys(fields)) assert.ok(known.has(key), `${type}.${key}`);
     }
   });

@@ -26,10 +26,10 @@ describe('the graph card of a selected relationship', () => {
   it('stays closed when the trail goes back to a relationship that was selected before the drill', () => {
     const page = open();
     page.pick(page.relationship);
-    page.click(page.root.querySelector('#inspector [data-role="show-neighbors"]'));
+    page.click(page.root.querySelector('#details-panel [data-role="show-neighbors"]'));
     page.click(page.root.querySelector('[data-role="breadcrumb-root"]'));
     assert.equal(page.popup(), 0);
-    assert.match(page.root.querySelector('#inspector')?.textContent ?? '', /Relationship/);
+    assert.match(page.root.querySelector('#details-panel')?.textContent ?? '', /Relationship/);
   });
 
   it('stays closed when a relationship row is chosen in the table beside the graph', () => {
@@ -37,7 +37,7 @@ describe('the graph card of a selected relationship', () => {
     page.click(page.root.querySelector('[role="tab"][data-tab="relationships"]'));
     page.click(page.root.querySelector('button[data-role="page-graph"]'));
     page.click(page.root.querySelector(ROW));
-    assert.match(page.root.querySelector('#inspector')?.textContent ?? '', /Relationship/);
+    assert.match(page.root.querySelector('#details-panel')?.textContent ?? '', /Relationship/);
     assert.equal(page.popup(), 0);
   });
 });

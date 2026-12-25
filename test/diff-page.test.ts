@@ -98,11 +98,11 @@ describe('the page of a diff', () => {
     assert.deepEqual(lines('[data-role="cell-popup"] li.patch-line'), expected);
     page.click('[data-role="cell-popup-close"]');
     page.click(page.row('delta').querySelector(cellSelector('version')) as Element);
-    assert.deepEqual(lines('[data-role="inspector-changes"] li.patch-line'), expected);
+    assert.deepEqual(lines('[data-role="details-changes"] li.patch-line'), expected);
     page.click(page.row('zeta').querySelector(cellSelector('version')) as Element);
-    assert.deepEqual(lines('[data-role="inspector-changes"] li'), ['-|- CVE-2026-3001: affected', '+|+ CVE-2026-3001: fixed']);
+    assert.deepEqual(lines('[data-role="details-changes"] li'), ['-|- CVE-2026-3001: affected', '+|+ CVE-2026-3001: fixed']);
     page.click(page.row('gamma').querySelector(cellSelector('version')) as Element);
-    assert.equal(page.root.querySelector('[data-role="inspector-changes"]'), null);
+    assert.equal(page.root.querySelector('[data-role="details-changes"]'), null);
   });
 
   it('shows a removed row without a link, and a click on it marks the row and clears the details', () => {
@@ -111,7 +111,7 @@ describe('the page of a diff', () => {
     const old = page.row('old-lib');
     assert.deepEqual([...old.querySelectorAll('[data-role="package-graph"], button.chip')], []);
     page.click(old.querySelector(cellSelector('version')) as Element);
-    assert.equal(page.find('#inspector').textContent?.includes('No object is selected'), true);
+    assert.equal(page.find('#details-panel').textContent?.includes('No object is selected'), true);
     assert.deepEqual(page.all(`${ROW}[aria-selected="true"] ${cellSelector('name')}`).map((cell) => cell.textContent), ['old-lib']);
   });
 
@@ -182,9 +182,9 @@ describe('the page of a diff', () => {
 describe('a page without a second document', () => {
   it('has no mark, no switch, and no change column, and keeps its controls', () => {
     const page = open({ diff: false });
-    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [tabulator-field="c-change"], [data-change], .patch-line, [data-role="inspector-changes"]'), []);
+    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [tabulator-field="c-change"], [data-change], .patch-line, [data-role="details-changes"]'), []);
     page.click(page.row('alpha').querySelector(cellSelector('version')) as Element);
-    assert.deepEqual(page.all('.patch-line, [data-role="inspector-changes"]'), []);
+    assert.deepEqual(page.all('.patch-line, [data-role="details-changes"]'), []);
     assert.equal(page.all('[data-role="export-json"]').length, 1);
     assert.equal(page.all('[data-role="mode-edit"]').length, 1);
   });

@@ -254,8 +254,8 @@ export function renderPopup(
   appendLines(content, model.core, 'popup-core');
   appendLines(content, model.creation, 'popup-creation');
   if (model.relations.length > 0) {
-    const list = el(owner, 'ul', { className: 'popup-relations' });
-    list.dataset['role'] = 'popup-relations';
+    const list = el(owner, 'ul', { className: 'popup-relationships' });
+    list.dataset['role'] = 'popup-relationships';
     for (const relation of model.relations) {
       const item = el(owner, 'li', { text: relation.text });
       item.dataset['direction'] = relation.direction;

@@ -30,7 +30,7 @@ interface EditPort {
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
   adopt(picked: number[], popup: PopupContent): void;
   revealNew(): void;
-  redrawInspector(report?: Report | null): void;
+  redrawDetails(report?: Report | null): void;
   render(): void;
 }
 
@@ -50,7 +50,7 @@ interface EditCommands {
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, revealNew, redrawInspector, render }: EditPort): EditCommands {
+export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, revealNew, redrawDetails, render }: EditPort): EditCommands {
   const owner = root.ownerDocument;
   const lang = (): Lang => state.lang;
   const elementDialog = buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
@@ -235,7 +235,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
 
   function setValue(index: number, key: string, value: Json): void {
     if (!allowEdit()) {
-      redrawInspector();
+      redrawDetails();
       return;
     }
     if ((key === 'spdxId' || key === '@id') && typeof value === 'string') {
@@ -254,7 +254,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   }
 
   function refuseShownOnly(): void {
-    redrawInspector({ kind: 'shownOnly' });
+    redrawDetails({ kind: 'shownOnly' });
   }
 
   function identifierTaken(index: number, id: string): boolean {
@@ -280,7 +280,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
         name: text(state.lang, 'newElementName', { type }),
         ...(state.selected === null ? {} : { about: state.selected }),
       }), 'none');
-      const name = shellOf()?.inspector.querySelector<HTMLTextAreaElement>('textarea[data-key="name"]');
+      const name = shellOf()?.detailsPanel.querySelector<HTMLTextAreaElement>('textarea[data-key="name"]');
       if (name) {
         name.focus();
         name.select();

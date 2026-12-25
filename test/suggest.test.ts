@@ -226,12 +226,12 @@ describe('the fields of the inspector that offer candidates', () => {
     });
     select(0, 'node');
     const field = (key: string): HTMLElement => {
-      const found = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#inspector [data-key="${key}"]`);
+      const found = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#details-panel [data-key="${key}"]`);
       assert.ok(found, key);
       return found;
     };
     const fire = (key: string, type: string): void => void field(key).dispatchEvent(new globalThis.Event(type, { bubbles: true }));
-    const options = (): string[] => [...root.querySelectorAll('#inspector [data-role="combobox-option"]')].map((item) => item.textContent ?? '');
+    const options = (): string[] => [...root.querySelectorAll('#details-panel [data-role="combobox-option"]')].map((item) => item.textContent ?? '');
     return { root, field, fire, options };
   };
 
@@ -247,7 +247,7 @@ describe('the fields of the inspector that offer candidates', () => {
         comment: 'TEXTAREA null null',
         software_primaryPurpose: 'INPUT combobox false',
       }, mode);
-      assert.equal(root.querySelector('#inspector [data-role="combobox-list"]'), null, mode);
+      assert.equal(root.querySelector('#details-panel [data-role="combobox-list"]'), null, mode);
     }
   });
 
@@ -264,6 +264,6 @@ describe('the fields of the inspector that offer candidates', () => {
     assert.deepEqual(edit.options(), ['beta', 'gamma']);
     edit.fire('name', 'blur');
     edit.fire('description', 'focus');
-    assert.deepEqual([...edit.root.querySelectorAll('#inspector [data-role="combobox-list"]:not([hidden]) [data-role="combobox-option"]')].map((item) => item.textContent), ['short']);
+    assert.deepEqual([...edit.root.querySelectorAll('#details-panel [data-role="combobox-list"]:not([hidden]) [data-role="combobox-option"]')].map((item) => item.textContent), ['short']);
   });
 });

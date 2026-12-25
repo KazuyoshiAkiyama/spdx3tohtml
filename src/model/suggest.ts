@@ -1,4 +1,4 @@
-import { classFields } from './catalog.ts';
+import { classProperties } from './catalog.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import type { Json, JsonObject } from './json.ts';
 
@@ -38,7 +38,7 @@ const NONE: readonly Candidate[] = [];
 const known = new WeakMap<JsonObject, Map<string, readonly Candidate[]>>();
 
 export function propertyVocabulary(type: string, key: string): readonly string[] {
-  const field = classFields(type).find((entry) => entry.key === key);
+  const field = classProperties(type).find((entry) => entry.key === key);
   return field?.kind === 'enum' && !field.many ? field.values ?? [] : [];
 }
 

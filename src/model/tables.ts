@@ -1,4 +1,4 @@
-import { classFields, IN_SCOPE_CLASSES, PROFILE_TITLE } from './catalog.ts';
+import { classProperties, IN_SCOPE_CLASSES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
@@ -172,7 +172,7 @@ export function tabProperties(tab: GridTab): ReadonlyMap<string, PropertyFact> {
   const facts = new Map<string, PropertyFact>();
   for (const type of IN_SCOPE_CLASSES) {
     if (tabOfClass(type) !== tab) continue;
-    for (const field of classFields(type)) if (!facts.has(field.key)) facts.set(field.key, field);
+    for (const field of classProperties(type)) if (!facts.has(field.key)) facts.set(field.key, field);
   }
   const sorted = new Map([...facts].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)));
   propertiesByTab.set(tab, sorted);
@@ -663,43 +663,43 @@ export function withFilter(filters: ColumnFilters, column: ColumnId, filter: Col
   return next;
 }
 
-export type PanelSectionId = 'document' | 'creation' | 'profiles' | 'root';
+export type DocumentSectionId = 'document' | 'creation' | 'profiles' | 'root';
 
-export interface PanelSection {
-  id: PanelSectionId;
+export interface DocumentSection {
+  id: DocumentSectionId;
   rows: readonly { key: string; cell: Cell }[];
 }
 
-interface PanelSource {
+interface DocumentSectionSource {
   root: JsonObject;
   document: JsonObject | undefined;
   lookup: NodeLookup;
   typeCounts: ReadonlyMap<string, number>;
 }
 
-const panelByRoot = new WeakMap<JsonObject, readonly PanelSection[]>();
+const sectionsByRoot = new WeakMap<JsonObject, readonly DocumentSection[]>();
 
-export function documentPanel(doc: SpdxDocument): readonly PanelSection[] {
-  const known = panelByRoot.get(doc.root);
+export function renderDocumentTab(doc: SpdxDocument): readonly DocumentSection[] {
+  const known = sectionsByRoot.get(doc.root);
   if (known) return known;
   const index = documentIndex(doc);
   const document = tableFacts(doc).document;
   const typeCounts = new Map<string, number>();
   for (const item of index.graph) typeCounts.set(primaryType(item), (typeCounts.get(primaryType(item)) ?? 0) + 1);
-  const built = panelOf({
+  const built = documentSections({
     root: doc.root,
     document: document === null ? undefined : index.graph[document],
     lookup: index,
     typeCounts,
   });
-  panelByRoot.set(doc.root, built);
+  sectionsByRoot.set(doc.root, built);
   return built;
 }
 
-export function panelOf(source: PanelSource): readonly PanelSection[] {
+export function documentSections(source: DocumentSectionSource): readonly DocumentSection[] {
   const obj = source.document;
   const chipsOf = (value: Json | undefined): Cell => chips(source.lookup, refIds(value));
-  const sections: PanelSection[] = [];
+  const sections: DocumentSection[] = [];
   if (obj) {
     const namespaces = listOf(obj['namespaceMap']).map((item) => `${str(item, 'prefix')} → ${str(item, 'namespace')}`);
     sections.push({

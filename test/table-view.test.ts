@@ -43,14 +43,14 @@ describe('table page', () => {
     assert.deepEqual(names(), ['Ann']);
     tab('document');
     assert.equal(root.querySelector('.tabulator-tableholder'), null);
-    const panel = find('[data-role="document-panel"]');
+    const panel = find('[data-role="document-tab"]');
     assert.match(panel.textContent ?? '', /sample document/);
     assert.equal(panel.querySelector('section[data-section="profiles"]') !== null, true);
     assert.equal(panel.querySelector('button[data-role="chip"]')?.textContent, 'firmware');
     assert.deepEqual(panelRows(panel, 'profiles'), [['Core', '6'], ['Software', '6'], ['Simple Licensing', '1']]);
     click('button[data-role="document-details"]');
     assert.equal(inspected(), 'sample document');
-    assert.equal(find('[data-role="document-panel"]'), panel);
+    assert.equal(find('[data-role="document-tab"]'), panel);
   });
 
   it('splits a nested document over the tabs, rolls each package up, and names the owner of each file', () => {
@@ -95,7 +95,7 @@ describe('table page', () => {
       ['data', 'dataset_DatasetPackage', 'Dataset', 'data'],
     ]);
     tab('document');
-    const panel = find('[data-role="document-panel"]');
+    const panel = find('[data-role="document-tab"]');
     assert.deepEqual([...panel.querySelectorAll('section')].map((section) => section.dataset['section']), ['document', 'creation', 'profiles', 'root']);
     assert.deepEqual(panelRows(panel, 'document').slice(0, 4), [['name', 'doc'], ['spdxId', 'urn:doc'], ['dataLicense', 'CC0-1.0'], ['rootElement', 'sbom']]);
     assert.deepEqual(panelRows(panel, 'creation').slice(0, 2), [['created', '2026-01-01T00:00:00Z'], ['createdBy', 'Ann']]);
@@ -122,7 +122,7 @@ describe('table page', () => {
   it('shows only the profiles and the roots on the Document tab of a file without an SpdxDocument', () => {
     const { tab, find } = open(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': [{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }] }));
     tab('document');
-    assert.deepEqual([...find('[data-role="document-panel"]').querySelectorAll('section')].map((section) => section.dataset['section']), ['profiles', 'root']);
+    assert.deepEqual([...find('[data-role="document-tab"]').querySelectorAll('section')].map((section) => section.dataset['section']), ['profiles', 'root']);
   });
 
   it('marks a file in no package as 未所属 on a Japanese page', () => {
@@ -202,7 +202,7 @@ describe('table page', () => {
 
   it('shows the element of a selected row, of a focused row, and of a clicked chip in the bottom inspector', () => {
     const { row, cell, fire, inspected, tab, rows, find } = open();
-    assert.match(find('#inspector').textContent ?? '', /No object is selected/);
+    assert.match(find('#details-panel').textContent ?? '', /No object is selected/);
     fire(row('library'), 'click');
     assert.equal(inspected(), 'library');
     assert.equal(row('library').getAttribute('aria-selected'), 'true');
@@ -577,17 +577,17 @@ describe('folding the toolbar of the header', () => {
     assert.equal(toggle.title, 'Collapse the header');
     assert.ok(toggle.querySelector('svg.icon path'));
     click('header button[data-role="header-collapse"]');
-    assert.equal(shell.getAttribute('data-header'), 'folded');
+    assert.equal(shell.getAttribute('data-header'), 'collapsed');
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(toggle.getAttribute('aria-label'), 'Expand the header');
     assert.equal(toggle.title, 'Expand the header');
     fire(row('library'), 'click');
-    click('button[data-role="side-collapse"]');
+    click('button[data-role="details-panel-collapse"]');
     click('button[data-role="page-graph"]');
-    assert.equal(shell.getAttribute('data-header'), 'folded');
+    assert.equal(shell.getAttribute('data-header'), 'collapsed');
     assert.equal(shell.getAttribute('data-page'), 'graph');
     click('button[data-role="page-table"]');
-    assert.equal(shell.getAttribute('data-header'), 'folded');
+    assert.equal(shell.getAttribute('data-header'), 'collapsed');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
     assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
     click('button[data-lang="ja"]');
@@ -613,14 +613,14 @@ describe('folding the details panel', () => {
   it('folds to a bar that names the selection, stays folded on a selection, and opens from the bar', () => {
     const { root, find, click, row, fire, inspected } = open();
     const shell = find('.shell');
-    const toggle = find('button[data-role="side-collapse"]');
-    const label = (): string | null => find('[data-role="side-label"]').textContent;
-    assert.equal(find('#side').firstElementChild?.getAttribute('data-role'), 'side-bar');
+    const toggle = find('button[data-role="details-panel-collapse"]');
+    const label = (): string | null => find('[data-role="details-panel-label"]').textContent;
+    assert.equal(find('#side').firstElementChild?.getAttribute('data-role'), 'details-panel-bar');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(toggle.getAttribute('aria-label'), 'Collapse the details panel');
     assert.equal(label(), 'No object is selected');
-    click('button[data-role="side-collapse"]');
+    click('button[data-role="details-panel-collapse"]');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(toggle.getAttribute('aria-label'), 'Expand the details panel');
@@ -631,42 +631,42 @@ describe('folding the details panel', () => {
     click('button[data-lang="ja"]');
     assert.equal(toggle.getAttribute('aria-label'), '詳細パネルを展開');
     click('button[data-lang="en"]');
-    click('button[data-role="side-collapse"]');
+    click('button[data-role="details-panel-collapse"]');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
     assert.equal(label(), 'library · software_Package');
-    assert.ok(root.querySelector('#side #inspector'));
+    assert.ok(root.querySelector('#side #details-panel'));
   });
 
   it('keeps the fold across the two pages and a selection in the graph', () => {
     const { find, click, row, fire } = open();
     const shell = find('.shell');
     click('button[data-role="mode-edit"]');
-    click('button[data-role="side-collapse"]');
+    click('button[data-role="details-panel-collapse"]');
     click('button[data-role="page-graph"]');
     assert.equal(shell.getAttribute('data-side'), 'on');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
     click('button[data-role="page-table"]');
     fire(row('tool'), 'click');
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
-    assert.equal(find('[data-role="side-label"]').textContent, 'tool · software_Package');
+    assert.equal(find('[data-role="details-panel-label"]').textContent, 'tool · software_Package');
   });
 
   it('opens for a request that names the panel: a cell that the inspector edits, the Menu entry, and the Menu switch', () => {
     const { find, click, cell, fire } = open();
     const shell = find('.shell');
-    const fold = (): void => {
-      click('button[data-role="side-collapse"]');
+    const collapsed = (): void => {
+      click('button[data-role="details-panel-collapse"]');
       assert.equal(shell.getAttribute('data-collapsed'), 'on');
     };
     click('button[data-role="mode-edit"]');
-    fold();
+    collapsed();
     fire(cell('firmware', 'hashes'), 'dblclick');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
-    fold();
+    collapsed();
     click('[data-role="menu-validation"]');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
-    fold();
-    const side = find<HTMLInputElement>('input[data-role="side-toggle"]');
+    collapsed();
+    const side = find<HTMLInputElement>('input[data-role="details-panel-toggle"]');
     side.checked = true;
     fire(side, 'change');
     assert.equal(shell.getAttribute('data-collapsed'), 'off');
@@ -686,7 +686,7 @@ describe('row menu and package scope', () => {
     assert.equal(items().length, 3);
     fire(find('button[data-role="menu-details"]'), 'click');
     assert.equal(root.querySelector('[data-role="row-menu"]'), null);
-    assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'library');
+    assert.equal(root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value, 'library');
     fire(row('tool'), 'keydown', 'ContextMenu');
     assert.equal(items().length, 3);
     tab('files');

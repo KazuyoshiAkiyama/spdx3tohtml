@@ -15,7 +15,7 @@ describe('graph of a package', () => {
     assert.deepEqual(drawn(), ['MIT', 'firmware', 'lib.c', 'library']);
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['library']);
     assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: library×');
-    assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'library');
+    assert.equal(root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value, 'library');
     click('#graph-pane button[data-role="scope-clear"]');
     assert.equal(drawn().length, 9);
     assert.equal(find('#graph-pane .scope-host').hidden, true);
@@ -63,9 +63,9 @@ describe('graph of a package', () => {
     const { row, fire, root, find, tab, inspected } = open(JSON.stringify(source));
     assert.equal(root.querySelector('.tabulator-header button[data-column="declaredComment"], .tabulator-header button[data-column="concludedComment"]'), null);
     fire(row('firmware'), 'click');
-    assert.equal(root.querySelector('#inspector [data-role="inspector-licenses"]'), null);
+    assert.equal(root.querySelector('#details-panel [data-role="details-licenses"]'), null);
     fire(row('library'), 'click');
-    const items = [...root.querySelectorAll<HTMLElement>('#inspector [data-role="inspector-licenses"] li')];
+    const items = [...root.querySelectorAll<HTMLElement>('#details-panel [data-role="details-licenses"] li')];
     assert.deepEqual(items.map((item) => [item.querySelector('button')?.textContent, item.querySelector('[data-role="license-comment"]')?.textContent ?? null]), [
       ['hasDeclaredLicense: MIT', null],
       ['hasConcludedLicense: MIT', 'Read from the headers\nof every file'],
@@ -74,18 +74,18 @@ describe('graph of a package', () => {
     const opened = items[1]?.querySelector('button');
     assert.ok(opened);
     fire(opened, 'click');
-    assert.equal(find<HTMLTextAreaElement>('#inspector textarea[data-key="comment"]').value, 'Read from the headers\nof every file');
-    assert.equal(find('#inspector [data-role="inspector-type"]').textContent, 'Relationship');
+    assert.equal(find<HTMLTextAreaElement>('#details-panel textarea[data-key="comment"]').value, 'Read from the headers\nof every file');
+    assert.equal(find('#details-panel [data-role="details-type"]').textContent, 'Relationship');
     tab('licenses');
     fire(row('MIT'), 'click');
     assert.equal(inspected(), 'MIT');
-    assert.equal(root.querySelector('#inspector [data-role="inspector-licenses"]'), null);
+    assert.equal(root.querySelector('#details-panel [data-role="details-licenses"]'), null);
   });
 
   it('names the SPDX 2.3 field under a property of the inspector, and nothing where SPDX 2.3 has none', () => {
     const { row, rows, fire, root, tab, click } = open();
     const former = (key: string): string | null => {
-      const field = root.querySelector(`#inspector [data-key="${key}"]`);
+      const field = root.querySelector(`#details-panel [data-key="${key}"]`);
       assert.ok(field, key);
       return field.closest('.property')?.querySelector('label [data-role="spdx2-field"]')?.textContent ?? null;
     };
@@ -115,7 +115,7 @@ describe('graph of a package', () => {
     tab('packages');
     fire(row('firmware'), 'click');
     assert.equal(former('name'), 'SPDX 2.3: Package Name');
-    assert.match(root.querySelector('#inspector [data-role="spdx2-field"]')?.getAttribute('title') ?? '', /SPDX 2\.3 のフィールド: /);
+    assert.match(root.querySelector('#details-panel [data-role="spdx2-field"]')?.getAttribute('title') ?? '', /SPDX 2\.3 のフィールド: /);
   });
 
   it('opens the graph scoped to a file from its name on the Files tab', () => {
@@ -128,7 +128,7 @@ describe('graph of a package', () => {
     assert.deepEqual(drawn(), ['lib.c', 'library']);
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['lib.c']);
     assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
-    assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'lib.c');
+    assert.equal(root.querySelector<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]')?.value, 'lib.c');
     click('button[data-role="page-table"]');
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(row('lib.c').classList.contains('row-marked'), false);
@@ -431,7 +431,7 @@ describe('the scope of a jump from the table', () => {
       const scoped = drawn();
       click('button[data-role="page-table"]');
       fire(row('library'), 'click');
-      click('#inspector button[data-role="show-neighbors"]');
+      click('#details-panel button[data-role="show-neighbors"]');
       assert.deepEqual(breadcrumbOf(page), ['library']);
       current = cameras.opened;
       click('button[data-role="page-table"]');
@@ -463,7 +463,7 @@ describe('the scope of a jump from the table', () => {
     fire(row('firmware'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
     fire(row('library'), 'click');
-    click('#inspector button[data-role="show-neighbors"]');
+    click('#details-panel button[data-role="show-neighbors"]');
     click('button[data-role="page-table"]');
     openGraphOf(page, 'firmware');
     assert.deepEqual(breadcrumbOf(page), []);
@@ -483,7 +483,7 @@ describe('the scope of a jump from the table', () => {
     click('button[data-role="page-graph"]');
     click('button[data-role="page-table"]');
     fire(row('library'), 'click');
-    click('#inspector button[data-role="show-neighbors"]');
+    click('#details-panel button[data-role="show-neighbors"]');
     current = cameras.opened;
     click('button[data-role="page-table"]');
     openGraphOf(page, 'firmware');

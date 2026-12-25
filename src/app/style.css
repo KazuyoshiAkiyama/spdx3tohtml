@@ -552,12 +552,12 @@ header input[type="search"] {
   font-size: 12px;
 }
 
-.popup-relations {
+.popup-relationships {
   margin: 0 0 8px;
   padding-left: 1.1rem;
 }
 
-.popup-actions, .inspector-actions {
+.popup-actions, .details-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -685,21 +685,21 @@ header input[type="search"] {
   text-transform: uppercase;
 }
 
-.class-fields {
+.class-properties {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 8px 0;
 }
 
-.class-fields p {
+.class-properties p {
   flex-basis: 100%;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
 }
 
-.class-fields button { font-size: 12px; }
+.class-properties button { font-size: 12px; }
 
 .connect-chooser select { width: 100%; }
 
@@ -835,7 +835,7 @@ header input[type="search"] {
   flex: none;
 }
 
-.inspector-type {
+.details-type {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -843,30 +843,30 @@ header input[type="search"] {
   font-weight: 650;
 }
 
-.inspector-relations {
+.details-relationships {
   margin: 0 0 8px;
   padding-left: 1.1rem;
   color: var(--muted);
 }
 
-.inspector-licenses {
+.details-licenses {
   margin: 0 0 8px;
   padding: 0;
   list-style: none;
 }
 
-.inspector-licenses li {
+.details-licenses li {
   margin: 0 0 4px;
 }
 
-.inspector-licenses .chip {
+.details-licenses .chip {
   border-radius: 12px;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.inspector-license-comment {
+.details-license-comment {
   margin: 2px 0 0 10px;
   color: var(--muted);
   white-space: pre-wrap;
@@ -913,7 +913,7 @@ header input[type="search"] {
 
 .export-notice p { flex: 1 1 20rem; }
 
-.side-links {
+.details-panel-links {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1030,12 +1030,12 @@ header input[type="search"] {
 
 .add-property input[type="checkbox"] { width: auto; }
 
-#inspector, #validation { min-width: 0; overflow-wrap: anywhere; }
+#details-panel, #validation { min-width: 0; overflow-wrap: anywhere; }
 
 /* Holds the .sr-only status line inside the scrolling panel, so it does not make the page taller. */
 #validation { position: relative; }
 
-#inspector .warn { margin: 8px 0; }
+#details-panel .warn { margin: 8px 0; }
 
 .property .warn { margin: 4px 0 0; }
 
@@ -1186,9 +1186,9 @@ dialog menu {
   align-content: start;
 }
 
-.shell[data-page="table"] .side-links { grid-column: 1 / -1; }
+.shell[data-page="table"] .details-panel-links { grid-column: 1 / -1; }
 
-.side-bar {
+.details-panel-bar {
   position: sticky;
   top: -12px;
   z-index: 2;
@@ -1202,8 +1202,8 @@ dialog menu {
   border-bottom: 1px solid var(--line);
 }
 
-.side-label,
-.shell[data-header="folded"] [data-role="app-title"] {
+.details-panel-label,
+.shell[data-header="collapsed"] [data-role="app-title"] {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1213,7 +1213,7 @@ dialog menu {
   font-size: 13px;
 }
 
-[data-role="side-collapse"][aria-expanded="false"] .icon { transform: rotate(180deg); }
+[data-role="details-panel-collapse"][aria-expanded="false"] .icon { transform: rotate(180deg); }
 
 header > .tool[data-role="header-collapse"] {
   margin-left: auto;
@@ -1226,19 +1226,19 @@ header > .tool[data-role="header-collapse"] {
 
 [data-role="header-collapse"][aria-expanded="true"] .icon { transform: rotate(180deg); }
 
-.shell[data-header="folded"] header {
+.shell[data-header="collapsed"] header {
   flex-wrap: nowrap;
   padding: 2px 12px;
 }
 
-.shell[data-header="folded"] header > :not([data-role="header-collapse"], h1, .not-exported) { display: none; }
+.shell[data-header="collapsed"] header > :not([data-role="header-collapse"], h1, .not-exported) { display: none; }
 
-.shell[data-header="folded"] header h1 {
+.shell[data-header="collapsed"] header h1 {
   min-width: 0;
   font-weight: 400;
 }
 
-.shell[data-header="folded"] header > .tool[data-role="header-collapse"] {
+.shell[data-header="collapsed"] header > .tool[data-role="header-collapse"] {
   min-height: 24px;
   padding: 0 6px;
 }
@@ -1258,9 +1258,9 @@ header > .tool[data-role="header-collapse"] {
   border-top: 1px solid var(--line);
 }
 
-.shell[data-collapsed="on"] #side > :not(.side-bar) { display: none; }
+.shell[data-collapsed="on"] #side > :not(.details-panel-bar) { display: none; }
 
-.shell[data-collapsed="on"] .side-bar {
+.shell[data-collapsed="on"] .details-panel-bar {
   position: static;
   margin: 0;
   border-bottom: 0;
@@ -1554,9 +1554,9 @@ span.change-mark { padding: 0 8px 0 6px; border-radius: 4px; line-height: 1.5; }
 
 .tabulator-row[data-change="removed"] .tabulator-frozen .cell-text { text-decoration: line-through; }
 
-.inspector-changes ul { margin: 0 0 12px; padding-left: 18px; }
+.details-changes ul { margin: 0 0 12px; padding-left: 18px; }
 
-.inspector-changes li { overflow-wrap: anywhere; }
+.details-changes li { overflow-wrap: anywhere; }
 
 .patch-line { padding: 0 4px; border-radius: 3px; list-style: none; }
 
@@ -1667,7 +1667,7 @@ ul:has(> li.patch-line) { padding-left: 0; }
   white-space: pre-wrap;
 }
 
-.document-panel {
+.document-tab {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: 8px 28px;
@@ -1675,15 +1675,15 @@ ul:has(> li.patch-line) { padding-left: 0; }
   padding: 4px 16px 16px;
 }
 
-.document-panel h3 {
+.document-tab h3 {
   display: inline-block;
   margin: 8px 10px 8px 0;
   font-size: 15px;
 }
 
-.document-panel dl { margin: 0; }
+.document-tab dl { margin: 0; }
 
-.document-panel dl > div {
+.document-tab dl > div {
   display: grid;
   grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
   gap: 8px;
@@ -1691,15 +1691,15 @@ ul:has(> li.patch-line) { padding-left: 0; }
   border-bottom: 1px solid var(--line);
 }
 
-.document-panel dt { color: var(--muted); }
+.document-tab dt { color: var(--muted); }
 
-.document-panel dd { margin: 0; overflow-wrap: anywhere; }
+.document-tab dd { margin: 0; overflow-wrap: anywhere; }
 
 .cell-line { display: block; }
 
-.document-panel .cell-chips { white-space: normal; }
+.document-tab .cell-chips { white-space: normal; }
 
-.document-panel .chip { max-width: 100%; margin-bottom: 2px; }
+.document-tab .chip { max-width: 100%; margin-bottom: 2px; }
 
 .menu-cell { text-align: center; }
 

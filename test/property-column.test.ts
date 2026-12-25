@@ -288,9 +288,9 @@ describe('a property column in the table', () => {
     const page = open(PACKAGES, 'packages');
     for (const name of ['alpha', 'beta']) {
       assert.equal(page.begin(name, 'property:software_attributionText'), null, name);
-      assert.ok(page.root.querySelector('#inspector textarea[data-key="software_attributionText"]'), name);
+      assert.ok(page.root.querySelector('#details-panel textarea[data-key="software_attributionText"]'), name);
     }
-    page.fire(page.find('button[data-role="side-collapse"]'), 'click');
+    page.fire(page.find('button[data-role="details-panel-collapse"]'), 'click');
     assert.equal(page.find('.shell').getAttribute('data-collapsed'), 'on');
     page.begin('gamma', 'property:software_attributionText');
     assert.equal(page.find('.shell').getAttribute('data-collapsed'), 'off');
