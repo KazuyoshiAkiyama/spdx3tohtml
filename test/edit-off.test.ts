@@ -142,7 +142,7 @@ describe('a view-only page', () => {
     for (const selector of EDIT_ONLY) assert.equal(page.root.querySelector(selector), null, selector);
     page.select(3, 'node');
     assert.equal(page.root.querySelector('.popup-host button[data-role="popup-edit"]'), null);
-    assert.notEqual(page.root.querySelector('.popup-host button[data-role="drill-down"]'), null);
+    assert.notEqual(page.root.querySelector('.popup-host button[data-role="show-neighbors"]'), null);
   });
 
   it('stays view-only whatever mode the page is asked to open in', () => {

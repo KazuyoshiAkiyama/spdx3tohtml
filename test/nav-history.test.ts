@@ -13,7 +13,7 @@ const SCREEN: Nav = {
   element: 'urn:fw?a=b&c#d é',
   row: '3:CVE-1',
   scope: 'urn:lib',
-  trail: ['urn:fw', 'urn:fw-file'],
+  breadcrumb: ['urn:fw', 'urn:fw-file'],
   type: 'software_Package',
   filters: { files: { name: { contains: 'lib', values: ['a b', 'c'] }, 'property:x': { contains: 'x', values: null } }, packages: { name: { contains: 'z', values: null } } },
   graphReturnsToTable: true,
@@ -41,8 +41,8 @@ describe('the hash of a screen', () => {
   });
 
   it('keeps the order of the trail', () => {
-    assert.equal(encodeNav({ ...START_NAV, trail: ['urn:b', 'urn:a'] }), '#trail=urn%3Ab&trail=urn%3Aa');
-    assert.deepEqual(decodeNav('#trail=urn%3Ab&trail=urn%3Aa', isColumn).trail, ['urn:b', 'urn:a']);
+    assert.equal(encodeNav({ ...START_NAV, breadcrumb: ['urn:b', 'urn:a'] }), '#trail=urn%3Ab&trail=urn%3Aa');
+    assert.deepEqual(decodeNav('#trail=urn%3Ab&trail=urn%3Aa', isColumn).breadcrumb, ['urn:b', 'urn:a']);
   });
 });
 

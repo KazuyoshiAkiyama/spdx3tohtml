@@ -22,7 +22,7 @@ export const FAMILY_COLOR: Record<TypeFamily, string> = {
 
 export type EdgeKind = 'structure' | 'provenance' | 'property';
 
-export type DetailSide = 'in' | 'center' | 'out';
+export type NeighborSide = 'in' | 'center' | 'out';
 
 export type NodeShape = 'round-rectangle' | 'rectangle' | 'tag' | 'ellipse' | 'diamond' | 'hexagon' | 'rhomboid';
 
@@ -42,7 +42,7 @@ export interface GraphNodeData {
   collapsedBy?: { type: string; direction: 'out' | 'in'; count: number }[];
   expanded?: boolean;
   zone?: 'fading' | 'expanded-child';
-  side?: DetailSide;
+  side?: NeighborSide;
   external?: string;
   key: string;
 }
@@ -407,7 +407,7 @@ function isSpdxDocument(obj: JsonObject): boolean {
   return listedTypes(obj).includes('SpdxDocument');
 }
 
-export function nodeRecord(obj: JsonObject, index: number, degree: number, side?: DetailSide): GraphNodeData {
+export function nodeRecord(obj: JsonObject, index: number, degree: number, side?: NeighborSide): GraphNodeData {
   const type = primaryType(obj);
   const data: GraphNodeData = {
     id: `n${index}`,

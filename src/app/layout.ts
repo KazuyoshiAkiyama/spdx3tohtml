@@ -1,10 +1,10 @@
 import dagre from '@dagrejs/dagre';
 import { depthOf } from '../model/depth.ts';
-import type { DetailSide, GraphElements } from '../model/presentation.ts';
+import type { NeighborSide, GraphElements } from '../model/presentation.ts';
 import type { Point } from './hit.ts';
 
 export type FlowDirection = 'LR' | 'TB';
-type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'detail';
+type LayoutEngine = 'dagre' | 'rings' | 'columns' | 'neighbors';
 
 export const DAGRE_NODE_LIMIT = 2000;
 
@@ -16,9 +16,9 @@ const NODE_GAP = 28;
 const RING_GAP = 150;
 const COLUMN_GAP = 180;
 const COLUMN_ROW = 56;
-const DETAIL_BAND = 320;
+const NEIGHBOR_BAND = 320;
 const RANK_MIN = 8;
-const DETAIL_ROW = { LR: 76, TB: 150 } as const;
+const NEIGHBOR_ROW = { LR: 76, TB: 150 } as const;
 
 export function flowDirection(width: number, height: number): FlowDirection {
   return height > width ? 'TB' : 'LR';
@@ -95,7 +95,7 @@ function longestPathRanks(elements: GraphElements): Map<string, number> {
 }
 
 export function layoutEngine(layout: string, elements: GraphElements): LayoutEngine {
-  if (layout === 'detail') return 'detail';
+  if (layout === 'neighbors') return 'neighbors';
   if (elements.nodes.length > DAGRE_NODE_LIMIT) return 'columns';
   if (layout === 'concentric') return 'rings';
   return hierarchyCost(elements) > DAGRE_NODE_LIMIT ? 'columns' : 'dagre';
@@ -104,8 +104,8 @@ export function layoutEngine(layout: string, elements: GraphElements): LayoutEng
 export function layoutPositions(elements: GraphElements, layout: string, direction: FlowDirection): Map<string, Point> {
   const engine = layoutEngine(layout, elements);
   switch (engine) {
-    case 'detail':
-      return anchored(detailBands(elements, direction));
+    case 'neighbors':
+      return anchored(neighborBands(elements, direction));
     case 'columns':
       return anchored(depthColumns(elements, direction));
     case 'rings':
@@ -260,18 +260,18 @@ function depthColumns(elements: GraphElements, direction: FlowDirection): Map<st
   return positions;
 }
 
-function detailBands(elements: GraphElements, direction: FlowDirection): Map<string, Point> {
-  const groups: Record<DetailSide, GraphElements['nodes']> = { in: [], center: [], out: [] };
+function neighborBands(elements: GraphElements, direction: FlowDirection): Map<string, Point> {
+  const groups: Record<NeighborSide, GraphElements['nodes']> = { in: [], center: [], out: [] };
   for (const node of elements.nodes) groups[node.data.side ?? 'out'].push(node);
-  const sides: readonly DetailSide[] = ['in', 'center', 'out'];
-  const row = DETAIL_ROW[direction];
+  const sides: readonly NeighborSide[] = ['in', 'center', 'out'];
+  const row = NEIGHBOR_ROW[direction];
   const tallest = Math.max(groups.in.length, groups.center.length, groups.out.length, 1);
   const positions = new Map<string, Point>();
   sides.forEach((side, band) => {
     const members = [...groups[side]].sort((left, right) => left.data.order - right.data.order || left.data.index - right.data.index);
     const start = ((tallest - members.length) * row) / 2;
     members.forEach((node, place) => {
-      const along = band * DETAIL_BAND;
+      const along = band * NEIGHBOR_BAND;
       const across = start + place * row;
       positions.set(node.data.id, direction === 'LR' ? { x: along, y: across } : { x: across, y: along });
     });

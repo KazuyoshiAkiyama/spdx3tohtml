@@ -2,37 +2,37 @@ import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from 
 import { documentIndex } from './index.ts';
 import { str } from './json.ts';
 import { eachReferrer, propertyRefs, relationshipsOf } from './links.ts';
-import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type DetailSide, type GraphElements } from './presentation.ts';
+import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type NeighborSide, type GraphElements } from './presentation.ts';
 
-interface DetailNode {
+interface NeighborNode {
   index: number;
-  side: DetailSide;
+  side: NeighborSide;
 }
 
-interface DetailLink {
+interface NeighborLink {
   index?: number;
   source: number;
   target: number;
   label: string;
 }
 
-interface DetailGraph {
+interface NeighborGraph {
   center: number;
-  nodes: DetailNode[];
-  edges: DetailLink[];
+  nodes: NeighborNode[];
+  edges: NeighborLink[];
   hidden: { in: number; out: number };
 }
 
-export const DETAIL_SIDE_LIMIT = 50;
+export const NEIGHBOR_SIDE_LIMIT = 50;
 
-export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
+export function neighborGraph(doc: SpdxDocument, center: number): NeighborGraph {
   const index = documentIndex(doc);
   const graph = index.graph;
   const centerObj = graph[center];
   if (!centerObj) return { center, nodes: [], edges: [], hidden: { in: 0, out: 0 } };
 
-  const sideOf = new Map<number, DetailSide>([[center, 'center']]);
-  const edges: DetailLink[] = [];
+  const sideOf = new Map<number, NeighborSide>([[center, 'center']]);
+  const edges: NeighborLink[] = [];
 
   const place = (neighbor: number, side: 'in' | 'out'): void => {
     if (neighbor === center) return;
@@ -41,7 +41,7 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
     else if (current === 'in' && side === 'out') sideOf.set(neighbor, 'out');
   };
 
-  const addEdge = (edge: DetailLink): void => {
+  const addEdge = (edge: NeighborLink): void => {
     if (edge.source === edge.target) return;
     edges.push(edge);
   };
@@ -114,8 +114,8 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
   const placed = [...sideOf.entries()].sort((left, right) => left[0] - right[0]);
   for (const side of ['in', 'out'] as const) {
     const members = placed.filter(([, where]) => where === side).map(([position]) => position);
-    for (const position of members.slice(0, DETAIL_SIDE_LIMIT)) kept.add(position);
-    hidden[side] = Math.max(0, members.length - DETAIL_SIDE_LIMIT);
+    for (const position of members.slice(0, NEIGHBOR_SIDE_LIMIT)) kept.add(position);
+    hidden[side] = Math.max(0, members.length - NEIGHBOR_SIDE_LIMIT);
   }
 
   const between = new Set<number>();
@@ -155,12 +155,12 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
   return { center, nodes, edges: dedupeEdges(shown), hidden };
 }
 
-export function detailElements(doc: SpdxDocument, center: number): GraphElements {
-  const detail = detailGraph(doc, center);
+export function neighborElements(doc: SpdxDocument, center: number): GraphElements {
+  const neighbors = neighborGraph(doc, center);
   const graph = documentIndex(doc).graph;
   const degree = new Map<string, number>();
-  for (const node of detail.nodes) degree.set(`n${node.index}`, 0);
-  const edges = detail.edges.flatMap((edge) => {
+  for (const node of neighbors.nodes) degree.set(`n${node.index}`, 0);
+  const edges = neighbors.edges.flatMap((edge) => {
     const source = `n${edge.source}`;
     const target = `n${edge.target}`;
     if (!degree.has(source) || !degree.has(target)) return [];
@@ -169,13 +169,13 @@ export function detailElements(doc: SpdxDocument, center: number): GraphElements
     const id = edge.index === undefined ? `p-${edge.label}-${source}-${target}` : `e${edge.index}-${source}-${target}`;
     return [{ data: edgeRecord(id, source, target, edge.label, edge.index) }];
   });
-  const nodes: GraphElements['nodes'] = detail.nodes.flatMap((node) => {
+  const nodes: GraphElements['nodes'] = neighbors.nodes.flatMap((node) => {
     const obj = graph[node.index];
     if (!obj) return [];
     return [{ data: nodeRecord(obj, node.index, degree.get(`n${node.index}`) ?? 0, node.side) }];
   });
   for (const side of ['in', 'out'] as const) {
-    const count = detail.hidden[side];
+    const count = neighbors.hidden[side];
     if (count === 0) continue;
     nodes.push({
       data: {
@@ -203,9 +203,9 @@ function resolveIds(ids: readonly string[], byId: ReadonlyMap<string, readonly n
   return [...found];
 }
 
-function dedupeEdges(edges: DetailLink[]): DetailLink[] {
+function dedupeEdges(edges: NeighborLink[]): NeighborLink[] {
   const seen = new Set<string>();
-  const result: DetailLink[] = [];
+  const result: NeighborLink[] = [];
   for (const edge of edges) {
     const key = `${edge.index ?? ''}|${edge.source}|${edge.target}|${edge.label}`;
     if (seen.has(key)) continue;

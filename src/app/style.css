@@ -263,14 +263,14 @@ header input[type="search"] {
   padding: 6px 12px;
 }
 
-.trail {
+.breadcrumb {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.trail button {
+.breadcrumb button {
   border: 0;
   background: transparent;
   padding: 2px 4px;
@@ -283,13 +283,13 @@ header input[type="search"] {
   white-space: nowrap;
 }
 
-.trail button[aria-current="location"] {
+.breadcrumb button[aria-current="location"] {
   color: var(--ink);
   font-weight: 650;
   text-decoration: none;
 }
 
-.trail-gap { color: var(--muted); }
+.breadcrumb-separator { color: var(--muted); }
 
 .check {
   display: inline-flex;

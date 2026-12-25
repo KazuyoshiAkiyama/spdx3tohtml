@@ -142,7 +142,7 @@ function onMenuTab(event: KeyboardEvent): void {
 const typeIsland = ref<{ $el: HTMLElement } | null>(null);
 const popupIsland = ref<{ $el: HTMLElement } | null>(null);
 const legendIsland = ref<{ $el: HTMLElement } | null>(null);
-const trailIsland = ref<{ $el: HTMLElement } | null>(null);
+const breadcrumbIsland = ref<{ $el: HTMLElement } | null>(null);
 const scopeIsland = ref<{ $el: HTMLElement } | null>(null);
 const emptyIsland = ref<{ $el: HTMLElement } | null>(null);
 const depthIsland = ref<{ $el: HTMLElement } | null>(null);
@@ -245,7 +245,7 @@ function graphHosts(): GraphHosts | null {
   return {
     popupHost: hostOf(popupIsland.value),
     legendHost: hostOf(legendIsland.value),
-    trailHost: hostOf(trailIsland.value),
+    breadcrumbHost: hostOf(breadcrumbIsland.value),
     scopeHost: hostOf(scopeIsland.value),
     emptyHost: hostOf(emptyIsland.value),
     depthHost: hostOf(depthIsland.value),
@@ -340,7 +340,7 @@ onMounted(() => {
           <p data-role="counts">{{ counts }}</p>
           <button type="button" class="action" data-role="graph-back" :hidden="backHidden" @click="props.bus.back()">{{ t('back') }}</button>
           <Island ref="scopeIsland" class="scope-host" />
-          <Island ref="trailIsland" class="trail-host" />
+          <Island ref="breadcrumbIsland" class="breadcrumb-host" />
           <div class="view-switch">
             <button type="button" class="tool" data-role="graph-simplified" :aria-pressed="graphStyle === 'simplified' ? 'true' : 'false'" @click="props.bus.graphStyle('simplified')" :title="t('graphSimplified')" :aria-label="t('graphSimplified')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graphSimplified" /></svg><span class="tool-label" data-label>{{ t('graphSimplified') }}</span></button>
             <button type="button" class="tool" data-role="graph-full" :aria-pressed="graphStyle === 'full' ? 'true' : 'false'" @click="props.bus.graphStyle('full')" :title="t('graphFull')" :aria-label="t('graphFull')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.graphFull" /></svg><span class="tool-label" data-label>{{ t('graphFull') }}</span></button>

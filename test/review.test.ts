@@ -16,7 +16,7 @@ import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/mod
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
 import { eachReferrer, relationshipsOf } from '../src/model/links.ts';
-import { DETAIL_SIDE_LIMIT, detailElements, detailGraph } from '../src/model/detail-graph.ts';
+import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from '../src/model/neighbor-graph.ts';
 import { popupCard, relativesOf, type Kin } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
@@ -98,7 +98,7 @@ describe('repeated endpoints', () => {
     const views = [
       graphElements(doc, ALL, { graphStyle: 'simplified' }),
       graphElements(doc, ALL, { graphStyle: 'full' }),
-      detailElements(doc, 0),
+      neighborElements(doc, 0),
     ];
     for (const elements of views) {
       const ids = [...elements.nodes, ...elements.edges].map((item) => item.data.id);
@@ -207,7 +207,7 @@ describe('property references', () => {
   });
 
   it('does not treat free text that equals an id as a reference', () => {
-    const detail = detailGraph(doc, 5);
+    const detail = neighborGraph(doc, 5);
     assert.deepEqual(detail.edges.map((edge) => `${edge.source}-${edge.label}-${edge.target}`), ['2-element-5', '5-creationInfo-0', '0-createdBy-1'].sort((left, right) => {
       const a = Number(left.split('-')[0]);
       const b = Number(right.split('-')[0]);
@@ -220,7 +220,7 @@ describe('property references', () => {
   });
 });
 
-describe('drill-down into a hub', () => {
+describe('show-neighbors into a hub', () => {
   it('caps each side and reports how many neighbors are hidden', () => {
     const files = Array.from({ length: 300 }, (_, index) => ({
       type: 'software_File',
@@ -235,12 +235,12 @@ describe('drill-down into a hub', () => {
       ...files,
       { type: 'Relationship', spdxId: 'urn:r', creationInfo: '_:info', from: 'urn:p', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
     ]);
-    const elements = detailElements(doc, 0);
-    assert.equal(elements.nodes.some((node) => node.data.id === 'more-in' && node.data.label === `+${301 - DETAIL_SIDE_LIMIT}`), true);
-    const container = detailElements(doc, 2);
+    const elements = neighborElements(doc, 0);
+    assert.equal(elements.nodes.some((node) => node.data.id === 'more-in' && node.data.label === `+${301 - NEIGHBOR_SIDE_LIMIT}`), true);
+    const container = neighborElements(doc, 2);
     assert.equal(container.nodes.some((node) => node.data.id === 'more-out'), true);
-    assert.equal(container.nodes.length, DETAIL_SIDE_LIMIT + 2);
-    assert.equal(elements.nodes.length, DETAIL_SIDE_LIMIT + 3);
+    assert.equal(container.nodes.length, NEIGHBOR_SIDE_LIMIT + 2);
+    assert.equal(elements.nodes.length, NEIGHBOR_SIDE_LIMIT + 3);
     const known = new Set(elements.nodes.map((node) => node.data.id));
     assert.equal(elements.edges.every((edge) => known.has(edge.data.source) && known.has(edge.data.target)), true);
   });
@@ -306,10 +306,10 @@ describe('the key of a node', () => {
     const views = [
       graphElements(doc, ALL, { graphStyle: 'simplified' }),
       graphElements(doc, ALL, { graphStyle: 'full' }),
-      detailElements(doc, 0),
+      neighborElements(doc, 0),
       graphElements(rich, ALL, { graphStyle: 'simplified' }),
       graphElements(rich, ALL, { graphStyle: 'full' }),
-      detailElements(rich, 2),
+      neighborElements(rich, 2),
     ];
     for (const view of views) {
       const keys = view.nodes.map((node) => node.data.key);
@@ -326,7 +326,7 @@ describe('the key of a node', () => {
       { type: 'Relationship', spdxId: 'urn:rp', from: 'urn:p', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
       { type: 'Relationship', spdxId: 'urn:rq', from: 'urn:q', to: files.map((file) => file.spdxId), relationshipType: 'contains' },
     ]);
-    const more = (center: number): string | undefined => detailElements(hub, center).nodes.find((node) => node.data.id === 'more-out')?.data.key;
+    const more = (center: number): string | undefined => neighborElements(hub, center).nodes.find((node) => node.data.id === 'more-out')?.data.key;
     assert.ok(more(0));
     assert.ok(more(1));
     assert.notEqual(more(0), more(1));

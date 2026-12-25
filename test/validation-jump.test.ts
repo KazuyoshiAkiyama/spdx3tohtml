@@ -227,7 +227,7 @@ describe('jump from a validation issue to its node', () => {
     assert.equal(page.drawn(10), false);
     page.issue('file/unnamed: name is missing');
     assert.ok(page.drawn(10));
-    page.fire(page.find('#inspector [data-role="drill-down"]'), 'click');
+    page.fire(page.find('#inspector [data-role="show-neighbors"]'), 'click');
     assert.equal(page.drawn(7), false);
     page.issue('intent-model: releaseTime is missing');
     assert.ok(page.drawn(7));

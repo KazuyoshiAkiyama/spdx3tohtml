@@ -30,7 +30,7 @@ import { cardOpen, nextScreen, offerShown, startScreen, type InteractionMode, ty
 import type { GraphHosts, ShellBus, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
-import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
+import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderBreadcrumb, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
 import { documentExtras, focusField, renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
@@ -101,7 +101,7 @@ export function mount(options: MountOptions): Mounted {
     scope: null,
     layout: 'dagre',
     lang: options.lang ?? 'en',
-    trail: [],
+    breadcrumb: [],
     savedSelection: null,
     depthLimit: null,
     depthAuto: true,
@@ -127,9 +127,9 @@ export function mount(options: MountOptions): Mounted {
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
-    record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
+    record, undo, redo, neighborGraphCenter, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
-    tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
+    tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   } = pageCommands({
@@ -148,7 +148,7 @@ export function mount(options: MountOptions): Mounted {
     showQuery,
     applyTyped,
   });
-  const depth = depthSlider({ state, info: depthInfo, detail: detailOf, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
+  const depth = depthSlider({ state, info: depthInfo, centerOf: neighborGraphCenter, record, keepDrawnSelection, render, setFade: (at) => session.graph?.setDepthFade(at) });
   let inspectorKey: PaneKey | null = null;
   const schedule = options.schedule ?? null;
   const doc = options.root.ownerDocument;
@@ -312,7 +312,7 @@ export function mount(options: MountOptions): Mounted {
     const bulkText = reportText(state.report, current);
     shell?.patch({
       counts: countsText,
-      backHidden: state.trail.length === 0,
+      backHidden: state.breadcrumb.length === 0,
       sideLabel: sideLabel(),
       undoDisabled: history.undoStack.length === 0,
       redoDisabled: history.redoStack.length === 0,
@@ -378,7 +378,7 @@ export function mount(options: MountOptions): Mounted {
 
   function emptyReason(elements: GraphElements): EmptyReason | null {
     if (graphOf(state.doc).length === 0) return { kind: 'document' };
-    if (elements.nodes.length > 0 || detailOf() !== null) return null;
+    if (elements.nodes.length > 0 || neighborGraphCenter() !== null) return null;
     const filter = [state.query.trim(), state.type].filter((part) => part !== '').join(' · ');
     return filter === '' ? null : { kind: 'filter', filter };
   }
@@ -404,9 +404,9 @@ export function mount(options: MountOptions): Mounted {
     const drawn = currentElements();
     const elements = withoutFadingNodes(drawn);
     depth.update();
-    const layoutName = center === null ? state.layout : 'detail';
+    const layoutName = center === null ? state.layout : 'neighbors';
     renderLegend(api.legendHost, elements, center === null ? elementsOfScope() : null, current, center === null ? state.type : null, user(chooseType));
-    renderTrail(api.trailHost, state.doc, state.trail, current, leaveTo);
+    renderBreadcrumb(api.breadcrumbHost, state.doc, state.breadcrumb, current, leaveTo);
     renderEmpty(api.emptyHost, emptyReason(elements), current, user(clearFilter));
     drawGraph(api.graphHost, drawn, layoutName);
     session.graph?.setDepthFade(center === null ? depth.fade() : null);
@@ -418,7 +418,7 @@ export function mount(options: MountOptions): Mounted {
         closeCard();
         render();
       },
-      drill: drillInto,
+      openNeighbors: openNeighbors,
       ...(shell?.table ? {
         table: user(showInTable),
       } : {}),
@@ -483,8 +483,8 @@ export function mount(options: MountOptions): Mounted {
     const current = state.lang;
     if (!shell) return;
     edits.closeChooser();
-    if (state.trail.some((index) => graphOf(state.doc)[index] === undefined)) dropTrail();
-    const center = detailOf();
+    if (state.breadcrumb.some((index) => graphOf(state.doc)[index] === undefined)) clearBreadcrumb();
+    const center = neighborGraphCenter();
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
     if (session.tablePage && state.screen.page.kind === 'table') session.tablePage.update(tableModel());
@@ -510,9 +510,9 @@ export function mount(options: MountOptions): Mounted {
       copy: clips.copy,
       ...(shell.graph ? {
         graph: {
-          drill: user(() => {
+          openNeighbors: user(() => {
             if (state.selected === null) return;
-            drillInto(state.selected);
+            openNeighbors(state.selected);
             if (state.screen.page.kind !== 'graph') goPage('graph');
           }),
           expand,
@@ -714,7 +714,7 @@ export function mount(options: MountOptions): Mounted {
       void clips.pasteSelection();
     },
     back() {
-      leaveTo(state.trail.length - 1);
+      leaveTo(state.breadcrumb.length - 1);
     },
     side(value) {
       send({ type: 'panelPinned', pinned: value });

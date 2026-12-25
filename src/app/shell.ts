@@ -24,7 +24,7 @@ export interface ShellPatch {
 export interface GraphHosts {
   popupHost: HTMLElement;
   legendHost: HTMLElement;
-  trailHost: HTMLElement;
+  breadcrumbHost: HTMLElement;
   scopeHost: HTMLElement;
   emptyHost: HTMLElement;
   depthHost: HTMLElement;

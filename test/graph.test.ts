@@ -55,10 +55,10 @@ describe('graph layout', () => {
       nodes: [node('l', 0, { side: 'in' }), node('c', 1, { side: 'center' }), node('r', 2, { side: 'out' })],
       edges: [edge('e1', 'l', 'c'), edge('e2', 'c', 'r')],
     };
-    const wide = layoutPositions(elements, 'detail', 'LR');
+    const wide = layoutPositions(elements, 'neighbors', 'LR');
     assert.ok(at(wide, 'l').x < at(wide, 'c').x);
     assert.ok(at(wide, 'c').x < at(wide, 'r').x);
-    const tall = layoutPositions(elements, 'detail', 'TB');
+    const tall = layoutPositions(elements, 'neighbors', 'TB');
     assert.ok(at(tall, 'l').y < at(tall, 'c').y);
     assert.ok(at(tall, 'c').y < at(tall, 'r').y);
   });
@@ -68,10 +68,10 @@ describe('graph layout', () => {
       nodes: [node('r2', 2, { side: 'out' }), node('c', 0, { side: 'center' }), node('r1', 1, { side: 'out' })],
       edges: [edge('e1', 'c', 'r1'), edge('e2', 'c', 'r2')],
     };
-    const wide = layoutPositions(elements, 'detail', 'LR');
+    const wide = layoutPositions(elements, 'neighbors', 'LR');
     assert.ok(at(wide, 'r1').y < at(wide, 'r2').y);
     assert.equal(at(wide, 'c').y, (at(wide, 'r1').y + at(wide, 'r2').y) / 2);
-    const tall = layoutPositions(elements, 'detail', 'TB');
+    const tall = layoutPositions(elements, 'neighbors', 'TB');
     assert.ok(at(tall, 'r1').x < at(tall, 'r2').x);
     assert.equal(at(tall, 'c').x, (at(tall, 'r1').x + at(tall, 'r2').x) / 2);
   });
@@ -139,7 +139,7 @@ describe('graph layout', () => {
     assert.equal(layoutEngine('dagre', { nodes, edges }), 'columns');
     assert.equal(layoutEngine('concentric', { nodes, edges }), 'columns');
     assert.equal(layoutEngine('concentric', star(10)), 'rings');
-    assert.equal(layoutEngine('detail', { nodes, edges }), 'detail');
+    assert.equal(layoutEngine('neighbors', { nodes, edges }), 'neighbors');
     const positions = layoutPositions({ nodes, edges }, 'dagre', 'LR');
     assert.equal(positions.size, nodes.length);
     assert.ok(at(positions, 'root').x < at(positions, 'n1').x);

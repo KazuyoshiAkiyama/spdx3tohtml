@@ -9,13 +9,13 @@ export interface Nav {
   readonly element: string | null;
   readonly row: string | null;
   readonly scope: string | null;
-  readonly trail: readonly string[];
+  readonly breadcrumb: readonly string[];
   readonly type: string;
   readonly filters: Readonly<Partial<Record<TabId, ColumnFilters>>>;
   readonly graphReturnsToTable: boolean;
 }
 
-export const START_NAV: Nav = { page: 'table', tab: 'packages', element: null, row: null, scope: null, trail: [], type: '', filters: {}, graphReturnsToTable: false };
+export const START_NAV: Nav = { page: 'table', tab: 'packages', element: null, row: null, scope: null, breadcrumb: [], type: '', filters: {}, graphReturnsToTable: false };
 
 export interface NavHost {
   hash(): string;
@@ -40,7 +40,7 @@ export function encodeNav(nav: Nav): string {
   if (nav.element !== null) params.set('el', nav.element);
   if (nav.row !== null) params.set('row', nav.row);
   if (nav.scope !== null) params.set('scope', nav.scope);
-  for (const id of nav.trail) params.append('trail', id);
+  for (const id of nav.breadcrumb) params.append('trail', id);
   if (nav.type !== '') params.set('type', nav.type);
   const filters = TAB_IDS.flatMap((tab) => {
     const held = nav.filters[tab];
@@ -87,7 +87,7 @@ export function decodeNav(hash: string, isColumn: IsColumn): Nav {
     element: params.get('el') || null,
     row: params.get('row') || null,
     scope: params.get('scope') || null,
-    trail: params.getAll('trail').filter((id) => id !== ''),
+    breadcrumb: params.getAll('trail').filter((id) => id !== ''),
     type: params.get('type') ?? '',
     filters: decodedFilters(params.get('f'), isColumn),
     graphReturnsToTable: params.get('from') === 'table',

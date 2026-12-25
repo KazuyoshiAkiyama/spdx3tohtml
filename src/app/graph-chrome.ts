@@ -137,24 +137,24 @@ export function renderPreparing(host: HTMLElement, lang: Lang): void {
   host.append(box);
 }
 
-export function renderTrail(host: HTMLElement, doc: SpdxDocument, trail: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
+export function renderBreadcrumb(host: HTMLElement, doc: SpdxDocument, breadcrumb: readonly number[], lang: Lang, onLevel: (level: number) => void): void {
   host.replaceChildren();
-  host.hidden = trail.length === 0;
-  if (trail.length === 0) return;
+  host.hidden = breadcrumb.length === 0;
+  if (breadcrumb.length === 0) return;
   const owner = host.ownerDocument;
-  const nav = el(owner, 'nav', { className: 'trail' });
-  nav.dataset['role'] = 'trail';
-  nav.setAttribute('aria-label', text(lang, 'trail'));
-  const root = button(owner, text(lang, 'trailRoot'));
-  root.dataset['role'] = 'trail-root';
+  const nav = el(owner, 'nav', { className: 'breadcrumb' });
+  nav.dataset['role'] = 'breadcrumb';
+  nav.setAttribute('aria-label', text(lang, 'breadcrumb'));
+  const root = button(owner, text(lang, 'breadcrumbRoot'));
+  root.dataset['role'] = 'breadcrumb-root';
   root.addEventListener('click', () => onLevel(0));
   nav.append(root);
-  trail.forEach((index, place) => {
+  breadcrumb.forEach((index, place) => {
     const obj = graphOf(doc)[index];
-    nav.append(el(owner, 'span', { text: '›', className: 'trail-gap' }));
+    nav.append(el(owner, 'span', { text: '›', className: 'breadcrumb-separator' }));
     const step = button(owner, obj ? nodeLabel(obj) : '');
-    step.dataset['role'] = 'trail-step';
-    if (place === trail.length - 1) step.setAttribute('aria-current', 'location');
+    step.dataset['role'] = 'breadcrumb-step';
+    if (place === breadcrumb.length - 1) step.setAttribute('aria-current', 'location');
     step.addEventListener('click', () => onLevel(place + 1));
     nav.append(step);
   });
@@ -221,7 +221,7 @@ export function renderLegend(
 
 interface PopupHandlers extends NodeHandlers {
   close(): void;
-  drill(index: number): void;
+  openNeighbors(index: number): void;
   table?(): void;
   edit?(): void;
 }
@@ -312,10 +312,10 @@ function popupActions(
 ): HTMLDivElement {
   const actions = el(owner, 'div', { className: 'popup-actions' });
   if (index !== null) {
-    const drill = button(owner, text(lang, 'drillDown'), 'action');
-    drill.dataset['role'] = 'drill-down';
-    drill.addEventListener('click', () => handlers.drill(index));
-    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, handlers), drill);
+    const openNeighbors = button(owner, text(lang, 'showNeighbors'), 'action');
+    openNeighbors.dataset['role'] = 'show-neighbors';
+    openNeighbors.addEventListener('click', () => handlers.openNeighbors(index));
+    actions.append(...nodeControls(owner, lang, 'popup', index, nodeActions, handlers), openNeighbors);
     const onTable = handlers.table;
     if (onTable) {
       const table = button(owner, text(lang, 'showInTable'), 'action');

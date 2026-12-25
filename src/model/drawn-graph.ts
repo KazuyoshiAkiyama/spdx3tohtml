@@ -1,5 +1,5 @@
 import { depthOf, limitDepth, withDepth, type DepthInfo, type Expansion } from './depth.ts';
-import { detailElements } from './detail-graph.ts';
+import { neighborElements } from './neighbor-graph.ts';
 import type { SpdxDocument } from './document.ts';
 import { graphElements, simplifiedElements, type GraphStyle, type GraphElements } from './presentation.ts';
 import type { Filter } from './query.ts';
@@ -62,7 +62,7 @@ export function scopeDepth(doc: SpdxDocument, scope: number | null, graphStyle: 
 
 export function elementsToDraw(view: DrawnGraphInput): GraphElements {
   const { doc, scope, graphStyle, filter, center, depth, expansion } = view;
-  if (center !== null) return detailElements(doc, center);
+  if (center !== null) return neighborElements(doc, center);
   const filtered = filter.query.trim() !== '' || filter.type !== '';
   const drawn = filtered ? inScope(doc, scope, graphElements(doc, filter, { graphStyle })) : scopedElements(doc, scope, graphStyle);
   if (graphStyle !== 'simplified') return drawn;

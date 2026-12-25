@@ -712,7 +712,7 @@ describe('graph elements and card', () => {
     const { seen, select, nodeOf, click } = graphPage(fixture('minimum-elements.spdx.json'));
     const app = nodeOf('enriched-app');
     select(app);
-    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
     const detail = seen.at(-1);
     assert.deepEqual(sides(detail), {
       'enriched-app': 'center',
@@ -870,7 +870,7 @@ describe('graph elements and card', () => {
     }));
     const file = nodeOf('main.c');
     select(file);
-    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
     const detail = seen.at(-1);
     assert.deepEqual(sides(detail), { 'main.c': 'center', pkg: 'in', bom: 'in', MIT: 'out', Ada: 'out', scanner: 'out', '_:info': 'out' });
     assert.deepEqual(edgeLabels(detail), ['contains', 'createdBy', 'createdUsing', 'creationInfo', 'hasDeclaredLicense', 'rootElement']);

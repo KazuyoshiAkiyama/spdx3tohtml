@@ -192,7 +192,7 @@ const DEPTH_SETTLE_DELAY = 200;
 interface SliderPort {
   state: { readonly graphStyle: GraphStyle; readonly query: string; readonly type: string; readonly lang: Lang; depthLimit: number | null; expansion: Expansion };
   info(): DepthInfo;
-  detail(): number | null;
+  centerOf(): number | null;
   record(): void;
   keepDrawnSelection(): void;
   render(): void;
@@ -208,14 +208,14 @@ interface DepthSlider {
   place(host: HTMLElement): void;
 }
 
-export function depthSlider({ state, info, detail, record, keepDrawnSelection, render, setFade }: SliderPort): DepthSlider {
+export function depthSlider({ state, info, centerOf, record, keepDrawnSelection, render, setFade }: SliderPort): DepthSlider {
   let control: DepthControl | null = null;
   let drag: 'idle' | 'pending' | 'recorded' = 'idle';
   let value: number | null = null;
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
   function active(): boolean {
-    return detail() === null && state.graphStyle === 'simplified' && state.query.trim() === '' && state.type === '';
+    return centerOf() === null && state.graphStyle === 'simplified' && state.query.trim() === '' && state.type === '';
   }
 
   function set(limit: number | null): void {

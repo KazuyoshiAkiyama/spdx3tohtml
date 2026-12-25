@@ -37,7 +37,7 @@ interface TableStatus {
 export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<TablePageHandlers, 'search' | 'searchNow' | 'clearScope' | 'clearFilters' | 'filter' | 'add' | 'editing'>, columns: ColumnControls): TableStatus {
   const status = el(owner, 'div', { className: 'table-status' });
   const statusLead = el(owner, 'span', { className: 'table-status-part' });
-  const statusTrail = el(owner, 'span', { className: 'table-status-part' });
+  const statusBreadcrumb = el(owner, 'span', { className: 'table-status-part' });
   const search = el(owner, 'input', { className: 'table-search', dataRole: 'table-search' });
   search.type = 'search';
   search.addEventListener('input', (event) => {
@@ -59,11 +59,11 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
     search.value = '';
     handlers.search('');
   });
-  status.append(statusLead, search, statusTrail);
+  status.append(statusLead, search, statusBreadcrumb);
 
   function draw(next: TablePageModel, read: PageRows): void {
     statusLead.replaceChildren();
-    statusTrail.replaceChildren();
+    statusBreadcrumb.replaceChildren();
     search.hidden = next.tab === 'document';
     search.placeholder = text(next.lang, 'tableSearch');
     search.setAttribute('aria-label', text(next.lang, 'tableSearch'));
@@ -72,7 +72,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
     if (next.scope !== null) statusLead.append(scopeChip(owner, next.lang, next.scope, handlers.clearScope));
     const paged = next.tab !== 'document' && pageCount(next.rows) > 1;
     if (!paged) pager.element.remove();
-    else if (pager.element.nextSibling !== statusTrail) statusTrail.before(pager.element);
+    else if (pager.element.nextSibling !== statusBreadcrumb) statusBreadcrumb.before(pager.element);
     if (next.tab === 'document') return;
     pager.draw(next.lang, next.rows);
     const shown = el(owner, 'p', { dataRole: 'table-shown', text: text(next.lang, 'showing', { shown: next.rows.length, total: next.total }) });
@@ -103,7 +103,7 @@ export function tableStatus(owner: Document, pager: TablePager, handlers: Pick<T
     const hidden = columns.hiddenOf(tab).size;
     if (hidden === 0) return;
     const count = el(owner, 'span', { className: 'columns-hidden', dataRole: 'columns-hidden', text: text(next.lang, 'columnsHidden', { count: hidden }) });
-    statusTrail.append(count);
+    statusBreadcrumb.append(count);
   }
 
   function changeSwitch(next: TablePageModel, diff: NonNullable<TablePageModel['diff']>): HTMLElement {

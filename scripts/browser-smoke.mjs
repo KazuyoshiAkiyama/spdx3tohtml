@@ -2190,16 +2190,16 @@ async function keyboard(page, name, shotPrefix) {
   };
   const blind = new Set();
   const goTo = async (selector, key = 'Tab') => {
-    const trail = [];
+    const visited = [];
     for (let step = 0; step < 90; step += 1) {
       if (await on(selector)) return step;
       await press(key);
       const at = await focus();
-      trail.push(at.what);
+      visited.push(at.what);
       if (!at.lost && !at.ring) blind.add(`${at.what} shows no focus`);
       if (!at.lost && !at.seen) blind.add(`${at.what} is focused outside the viewport`);
     }
-    throw new Error(`${key} does not reach ${selector}: ${trail.slice(-12).join(' > ')}`);
+    throw new Error(`${key} does not reach ${selector}: ${visited.slice(-12).join(' > ')}`);
   };
   const menuEntry = async (selector) => {
     await goTo('[data-role="menu"]', 'Shift+Tab');
@@ -2979,12 +2979,12 @@ async function graphDrag(page, name, shotPrefix) {
 
   await page.mouse.click(...Object.values(await screenOf(grabbed)));
   await settle(page);
-  if ((await page.locator('[data-role="drill-down"]').count()) === 0) fail('a click on the dragged node offers no drill down');
+  if ((await page.locator('[data-role="show-neighbors"]').count()) === 0) fail('a click on the dragged node offers no drill down');
   else {
-    await page.click('[data-role="drill-down"]');
+    await page.click('[data-role="show-neighbors"]');
     await settle(page);
-    const drilled = await places();
-    if (drilled.has(grabbed) && !same(where, drilled.get(grabbed))) fail(`the drill moved the dragged node to ${JSON.stringify(drilled.get(grabbed))}`);
+    const opened = await places();
+    if (opened.has(grabbed) && !same(where, opened.get(grabbed))) fail(`the drill moved the dragged node to ${JSON.stringify(opened.get(grabbed))}`);
     await page.click('[data-role="graph-back"]');
     await settle(page);
     await keeps('after the drill and the way back');

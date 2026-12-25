@@ -50,7 +50,7 @@ const GRAPH_ENTRY_POINTS = [
   '.depth-host',
   'select[data-role="layout"]',
   'input[data-role="side-toggle"]',
-  'button[data-role="drill-down"]',
+  'button[data-role="show-neighbors"]',
   'button[data-role="package-graph"]',
   'button[data-role="menu-package-graph"]',
   'button[data-role="menu-show-graph"]',
@@ -202,7 +202,7 @@ describe('a page written with --view table', () => {
     const page = open({ view: 'table' });
     page.fire(page.row('pkg'), 'click');
     assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
-    assert.equal(page.root.querySelector('#inspector button[data-role="drill-down"]'), null);
+    assert.equal(page.root.querySelector('#inspector button[data-role="show-neighbors"]'), null);
     assert.equal(page.root.querySelector('#inspector [data-role="inspector-expand"]'), null);
   });
 
@@ -284,7 +284,7 @@ describe('a page written with --view graph', () => {
     const page = open({ view: 'graph' });
     page.select(PKG, 'node');
     assert.equal(page.find<HTMLTextAreaElement>('#inspector textarea[data-key="name"]').value, 'pkg');
-    assert.notEqual(page.root.querySelector('.popup-host button[data-role="drill-down"]'), null);
+    assert.notEqual(page.root.querySelector('.popup-host button[data-role="show-neighbors"]'), null);
     assert.equal(page.root.querySelector('button[data-role="popup-table"]'), null);
     assert.deepEqual(present(page, TABLE_ENTRY_POINTS), []);
   });
@@ -322,7 +322,7 @@ describe('a default page', () => {
   it('still has every entry point of the graph and of the tables', () => {
     const page = open({});
     const missing = [...new Set([...GRAPH_ENTRY_POINTS, ...TABLE_ENTRY_POINTS])]
-      .filter((selector) => !['button[data-role="package-graph"]', 'button[data-role="drill-down"]', 'button[data-role="menu-package-graph"]', 'button[data-role="menu-show-graph"]', 'button[data-role="popup-table"]'].includes(selector))
+      .filter((selector) => !['button[data-role="package-graph"]', 'button[data-role="show-neighbors"]', 'button[data-role="menu-package-graph"]', 'button[data-role="menu-show-graph"]', 'button[data-role="popup-table"]'].includes(selector))
       .filter((selector) => page.root.querySelector(selector) === null);
     assert.deepEqual(missing, []);
     assert.notEqual(page.cell('pkg', 'name').querySelector('button[data-role="package-graph"]'), null);
@@ -330,7 +330,7 @@ describe('a default page', () => {
     assert.deepEqual([...page.root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-package-graph', 'menu-scope', 'menu-details']);
     page.key('Escape');
     page.fire(page.row('pkg'), 'click');
-    assert.notEqual(page.root.querySelector('#inspector button[data-role="drill-down"]'), null);
+    assert.notEqual(page.root.querySelector('#inspector button[data-role="show-neighbors"]'), null);
     page.click('button[data-role="page-graph"]');
     page.select(3, 'node');
     assert.notEqual(page.root.querySelector('button[data-role="popup-table"]'), null);

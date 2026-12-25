@@ -128,13 +128,13 @@ describe('undo and redo', () => {
     assert.equal(find('button[data-role="graph-simplified"]').getAttribute('aria-pressed'), 'true');
 
     select(nodeOf('base-files'));
-    click('[data-role="graph-popup"] button[data-role="drill-down"]');
-    assert.equal(seen.at(-1)?.layout, 'detail');
+    click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
+    assert.equal(seen.at(-1)?.layout, 'neighbors');
     click('button[data-role="undo"]');
     assert.equal(seen.at(-1)?.layout, 'dagre');
-    assert.equal(root.querySelector('[data-role="trail"]'), null);
+    assert.equal(root.querySelector('[data-role="breadcrumb"]'), null);
     click('button[data-role="redo"]');
-    assert.equal(seen.at(-1)?.layout, 'detail');
+    assert.equal(seen.at(-1)?.layout, 'neighbors');
   });
 
   it('brings back a deleted element with one undo and clears the Not exported mark', () => {

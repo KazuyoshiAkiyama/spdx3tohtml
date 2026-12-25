@@ -96,7 +96,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     drawn: (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort(),
     picks: (): string[] => shownPicks.map((index) => String(graphOf(mounted.getDocument())[index]?.['spdxId'])),
     names: (): string[] => rows().map((item) => item.querySelector(cellSelector('name'))?.textContent ?? ''),
-    steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="trail-step"]')].map((step) => step.textContent),
+    steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="breadcrumb-step"]')].map((step) => step.textContent),
     scope: (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
     screen: () => ({
       tab: root.querySelector('button[data-role="tab"][aria-selected="true"]')?.getAttribute('data-tab') ?? null,
@@ -273,7 +273,7 @@ describe('Back and Forward between the screens', () => {
       ['the Graph view', (page) => page.click('button[data-role="graph-full"]'), (page) => page.click('button[data-role="graph-simplified"]')],
       ['a search', (page) => page.search('bad-file'), (page) => page.search('')],
       ['a type filter', (page) => typeFilter(page, 'software_File'), (page) => typeFilter(page, '')],
-      ['a drill-down', (page) => page.click('#inspector button[data-role="drill-down"]'), (page) => page.click('[data-role="trail-root"]')],
+      ['a neighbor graph', (page) => page.click('#inspector button[data-role="show-neighbors"]'), (page) => page.click('[data-role="breadcrumb-root"]')],
     ];
     for (const [context, enter, leave] of contexts) {
       const page = open(source, '', { page: 'graph' });
@@ -434,11 +434,11 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   it('goes back over a drill into an element, and forward again', () => {
     const page = open();
     page.choose('firmware');
-    page.click('#inspector button[data-role="drill-down"]');
+    page.click('#inspector button[data-role="show-neighbors"]');
     assert.equal(page.screen().page, 'graph');
     assert.deepEqual(page.steps(), ['firmware']);
     assert.match(page.past.host.hash(), /trail=urn%3Afw/);
-    const drilled = page.drawn();
+    const opened = page.drawn();
 
     page.past.back();
     assert.equal(page.screen().page, 'table');
@@ -446,7 +446,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     page.past.forward();
     assert.equal(page.screen().page, 'graph');
     assert.deepEqual(page.steps(), ['firmware']);
-    assert.deepEqual(page.drawn(), drilled);
+    assert.deepEqual(page.drawn(), opened);
   });
 
   it('drops an element of the scope or the trail that the document no longer has', () => {

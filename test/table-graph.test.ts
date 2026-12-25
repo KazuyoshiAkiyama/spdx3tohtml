@@ -334,7 +334,7 @@ describe('graph of a package', () => {
 });
 
 describe('the scope of a jump from the table', () => {
-  const trailOf = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('[data-role="trail-step"]')].map((step) => step.textContent ?? '');
+  const breadcrumbOf = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('[data-role="breadcrumb-step"]')].map((step) => step.textContent ?? '');
   const chips = (root: HTMLElement): string[] => [...root.querySelectorAll('[data-role="scope-chip"]')].map((chip) => chip.textContent ?? '');
   const jump = (page: ReturnType<typeof open>, name: string): void => {
     const link = page.cell(name, 'name').querySelector('button[data-role="package-graph"]');
@@ -418,7 +418,7 @@ describe('the scope of a jump from the table', () => {
     }],
   ] as const) {
     it(`opens the graph of the package that is already the scope without the drill of before, by ${way}`, () => {
-      const cameras = { whole: { x: 0.1, y: 0.2, ratio: 1 }, drilled: { x: 0.6, y: 0.7, ratio: 3 } };
+      const cameras = { whole: { x: 0.1, y: 0.2, ratio: 1 }, opened: { x: 0.6, y: 0.7, ratio: 3 } };
       let current = cameras.whole;
       const placed: unknown[] = [];
       const page = open(SAMPLE, {
@@ -431,14 +431,14 @@ describe('the scope of a jump from the table', () => {
       const scoped = drawn();
       click('button[data-role="page-table"]');
       fire(row('library'), 'click');
-      click('#inspector button[data-role="drill-down"]');
-      assert.deepEqual(trailOf(page), ['library']);
-      current = cameras.drilled;
+      click('#inspector button[data-role="show-neighbors"]');
+      assert.deepEqual(breadcrumbOf(page), ['library']);
+      current = cameras.opened;
       click('button[data-role="page-table"]');
 
       press(page);
       assert.equal(page.page(), 'graph');
-      assert.deepEqual(trailOf(page), []);
+      assert.deepEqual(breadcrumbOf(page), []);
       assert.deepEqual(drawn(), scoped);
       assert.equal(page.inspected(), 'firmware');
       assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: firmware×');
@@ -449,11 +449,11 @@ describe('the scope of a jump from the table', () => {
       assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: firmware×');
       assert.equal(root.querySelector('button[data-role="graph-return"]'), null);
       click('button[data-role="page-graph"]');
-      assert.deepEqual(trailOf(page), ['library']);
-      assert.deepEqual(placed, [cameras.drilled]);
+      assert.deepEqual(breadcrumbOf(page), ['library']);
+      assert.deepEqual(placed, [cameras.opened]);
       click('button[data-role="graph-back"]');
-      assert.deepEqual(trailOf(page), []);
-      assert.deepEqual(placed, [cameras.drilled, cameras.whole]);
+      assert.deepEqual(breadcrumbOf(page), []);
+      assert.deepEqual(placed, [cameras.opened, cameras.whole]);
     });
   }
 
@@ -463,17 +463,17 @@ describe('the scope of a jump from the table', () => {
     fire(row('firmware'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
     fire(row('library'), 'click');
-    click('#inspector button[data-role="drill-down"]');
+    click('#inspector button[data-role="show-neighbors"]');
     click('button[data-role="page-table"]');
     jump(page, 'firmware');
-    assert.deepEqual(trailOf(page), []);
+    assert.deepEqual(breadcrumbOf(page), []);
     click('button[data-role="undo"]');
-    assert.deepEqual(trailOf(page), ['library']);
+    assert.deepEqual(breadcrumbOf(page), ['library']);
     assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: firmware×');
   });
 
   it('gives the camera under a drill back after a jump to another package and the return', () => {
-    const cameras = { whole: { x: 0.1, y: 0.2, ratio: 1 }, drilled: { x: 0.6, y: 0.7, ratio: 3 } };
+    const cameras = { whole: { x: 0.1, y: 0.2, ratio: 1 }, opened: { x: 0.6, y: 0.7, ratio: 3 } };
     let current = cameras.whole;
     const placed: unknown[] = [];
     const page = open(SAMPLE, {
@@ -483,15 +483,15 @@ describe('the scope of a jump from the table', () => {
     click('button[data-role="page-graph"]');
     click('button[data-role="page-table"]');
     fire(row('library'), 'click');
-    click('#inspector button[data-role="drill-down"]');
-    current = cameras.drilled;
+    click('#inspector button[data-role="show-neighbors"]');
+    current = cameras.opened;
     click('button[data-role="page-table"]');
     jump(page, 'firmware');
-    assert.deepEqual(trailOf(page), []);
+    assert.deepEqual(breadcrumbOf(page), []);
     click('#graph-pane button[data-role="graph-return"]');
     click('button[data-role="page-graph"]');
-    assert.deepEqual(trailOf(page), ['library']);
+    assert.deepEqual(breadcrumbOf(page), ['library']);
     click('button[data-role="graph-back"]');
-    assert.deepEqual(placed, [cameras.drilled, cameras.whole]);
+    assert.deepEqual(placed, [cameras.opened, cameras.whole]);
   });
 });

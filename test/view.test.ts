@@ -499,29 +499,29 @@ describe('graph controls', () => {
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
     assert.ok(root.querySelector('#inspector textarea[data-key="name"]'));
 
-    const inspectorDrill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
-    inspectorDrill.dispatchEvent(domEvent(document, 'click'));
+    const detailsNeighbors = root.querySelector('#inspector button[data-role="show-neighbors"]') as HTMLButtonElement;
+    detailsNeighbors.dispatchEvent(domEvent(document, 'click'));
     assert.equal(root.querySelector('[data-role="graph-popup"]') !== null, true);
-    assert.equal(seen.at(-1)?.layout, 'detail');
+    assert.equal(seen.at(-1)?.layout, 'neighbors');
     assert.equal(back.hidden, false);
     assert.equal(back.textContent, '← Back');
-    const trail = (): string[] => [...root.querySelectorAll('[data-role="trail"] button')].map((step) => step.textContent ?? '');
-    assert.deepEqual(trail(), ['Graph', 'etc/fstab']);
+    const breadcrumb = (): string[] => [...root.querySelectorAll('[data-role="breadcrumb"] button')].map((step) => step.textContent ?? '');
+    assert.deepEqual(breadcrumb(), ['Graph', 'etc/fstab']);
 
     document.dispatchEvent(keyEvent(document, 'Escape'));
     assert.equal(root.querySelector('[data-role="graph-popup"]'), null);
-    assert.equal(seen.at(-1)?.layout, 'detail');
+    assert.equal(seen.at(-1)?.layout, 'neighbors');
 
-    const popupDrill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
-    popupDrill.dispatchEvent(domEvent(document, 'click'));
+    const popupNeighbors = root.querySelector('#inspector button[data-role="show-neighbors"]') as HTMLButtonElement;
+    popupNeighbors.dispatchEvent(domEvent(document, 'click'));
     const japanese = root.querySelector('button[data-lang="ja"]') as HTMLButtonElement;
     japanese.dispatchEvent(domEvent(document, 'click'));
     assert.equal(back.textContent, '← 戻る');
-    assert.deepEqual(trail(), ['グラフ', 'etc/fstab']);
+    assert.deepEqual(breadcrumb(), ['グラフ', 'etc/fstab']);
 
     back.dispatchEvent(domEvent(document, 'click'));
     assert.equal(back.hidden, true);
-    assert.equal(root.querySelector('[data-role="trail"]'), null);
+    assert.equal(root.querySelector('[data-role="breadcrumb"]'), null);
     assert.equal(seen.at(-1)?.layout, 'dagre');
     assert.equal(root.querySelector('#inspector textarea[data-key="name"]') !== null, true);
     assert.equal(root.querySelector('[data-role="legend-summary"]')?.textContent, '関係の種類');
@@ -677,11 +677,11 @@ describe('graph controls', () => {
 
     fullButton.dispatchEvent(domEvent(document, 'click'));
     selectNode(link, 'node');
-    const drill = root.querySelector('#inspector button[data-role="drill-down"]') as HTMLButtonElement;
-    drill.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(layouts.at(-1), 'detail');
+    const neighborGraph = root.querySelector('#inspector button[data-role="show-neighbors"]') as HTMLButtonElement;
+    neighborGraph.dispatchEvent(domEvent(document, 'click'));
+    assert.equal(layouts.at(-1), 'neighbors');
     simplifiedButton.dispatchEvent(domEvent(document, 'click'));
-    assert.equal(layouts.at(-1), 'detail');
+    assert.equal(layouts.at(-1), 'neighbors');
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /link/);
 
     const back = root.querySelector('button[data-role="graph-back"]') as HTMLButtonElement;
@@ -837,22 +837,22 @@ describe('navigation', () => {
 
   it('keeps a trail through two drills and restores the overview camera', () => {
     const { root, views, click, select, nodeOf } = page();
-    const trail = (): string[] => [...root.querySelectorAll('[data-role="trail"] button')].map((step) => step.textContent ?? '');
+    const breadcrumb = (): string[] => [...root.querySelectorAll('[data-role="breadcrumb"] button')].map((step) => step.textContent ?? '');
     const pkg = nodeOf('base-files');
     select(pkg);
-    click('[data-role="graph-popup"] button[data-role="drill-down"]');
+    click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
     select(nodeOf('etc/fstab'));
-    click('[data-role="graph-popup"] button[data-role="drill-down"]');
-    assert.deepEqual(trail(), ['Graph', 'base-files', 'etc/fstab']);
-    assert.equal(root.querySelector('[data-role="trail-step"][aria-current="location"]')?.textContent, 'etc/fstab');
+    click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
+    assert.deepEqual(breadcrumb(), ['Graph', 'base-files', 'etc/fstab']);
+    assert.equal(root.querySelector('[data-role="breadcrumb-step"][aria-current="location"]')?.textContent, 'etc/fstab');
     click('button[data-role="graph-back"]');
-    assert.deepEqual(trail(), ['Graph', 'base-files']);
+    assert.deepEqual(breadcrumb(), ['Graph', 'base-files']);
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
     assert.deepEqual(views, []);
     select(nodeOf('etc/fstab'));
-    click('[data-role="graph-popup"] button[data-role="drill-down"]');
-    click('button[data-role="trail-root"]');
-    assert.deepEqual(trail(), []);
+    click('[data-role="graph-popup"] button[data-role="show-neighbors"]');
+    click('button[data-role="breadcrumb-root"]');
+    assert.deepEqual(breadcrumb(), []);
     assert.deepEqual(views, [{ x: 0.2, y: 0.7, ratio: 0.5 }]);
     assert.match(root.querySelector('[data-role="popup-title"]')?.textContent ?? '', /base-files/);
   });

@@ -37,7 +37,7 @@ interface InspectorHandlers {
   attempt(): void;
   copy(value: string, done: string): Promise<boolean>;
   relative?(index: number): void;
-  graph?: Pick<NodeHandlers, 'expand' | 'collapse'> & { drill(): void };
+  graph?: Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(): void };
   select(index: number): void;
 }
 
@@ -117,11 +117,11 @@ export function renderInspector(
   if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));
   const onGraph = handlers.graph;
   if (onGraph) {
-    const drill = button(owner, text(lang, 'drillDown'), 'action');
-    drill.dataset['role'] = 'drill-down';
-    drill.addEventListener('click', () => onGraph.drill());
+    const openNeighbors = button(owner, text(lang, 'showNeighbors'), 'action');
+    openNeighbors.dataset['role'] = 'show-neighbors';
+    openNeighbors.addEventListener('click', () => onGraph.openNeighbors());
     const actions = el(owner, 'div', { className: 'inspector-actions' });
-    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, onGraph), drill);
+    actions.append(...nodeControls(owner, lang, 'inspector', index, nodeActions, onGraph), openNeighbors);
     section.append(actions);
   }
   if (shownOnly && mode === 'edit') {

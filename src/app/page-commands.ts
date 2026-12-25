@@ -1,7 +1,7 @@
 import { elementId, graphOf, isRelationship, type SpdxDocument } from '../model/document.ts';
 import { ancestorsOf, collapseAt, drawnAt, expandMore, NO_EXPANSION, withoutFadingNodes, type DepthInfo, type Expansion, type ExpansionLink } from '../model/depth.ts';
 import { primaryType } from '../model/classify.ts';
-import { detailElements } from '../model/detail-graph.ts';
+import { neighborElements } from '../model/neighbor-graph.ts';
 import { draws, graphElements, type GraphStyle, type GraphElements } from '../model/presentation.ts';
 import { nodeLabel, type GridTab, type TabId } from '../model/tabs.ts';
 import { objectMatches } from '../model/query.ts';
@@ -37,7 +37,7 @@ export interface PageState {
   scope: string | null;
   layout: LayoutName;
   lang: Lang;
-  trail: number[];
+  breadcrumb: number[];
   savedSelection: number | null;
   depthLimit: number | null;
   depthAuto: boolean;
@@ -52,11 +52,11 @@ export interface PageState {
   screen: Screen;
 }
 
-type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
+type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
 type JumpReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'trail' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
 export interface Session {
   graph: GraphBinding | null;
@@ -74,7 +74,7 @@ export interface UndoHistory {
 }
 
 function freshShown(scope: string | null, selected: number | null): GraphShown {
-  return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, trail: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
+  return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, breadcrumb: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
 }
 
 interface CommandPort {
@@ -106,8 +106,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames } = state;
-    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, trail, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
+    const { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames } = state;
+    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames, card: cardWanted(state.screen) };
   }
 
   function record(): void {
@@ -146,8 +146,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     restore(saved);
   }
 
-  function detailOf(): number | null {
-    return state.trail.at(-1) ?? null;
+  function neighborGraphCenter(): number | null {
+    return state.breadcrumb.at(-1) ?? null;
   }
 
   function sideLabel(): string {
@@ -182,7 +182,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function currentElements(): GraphElements {
     const filter = { query: state.query, type: state.type };
-    return elementsToDraw({ doc: state.doc, scope: scopeAt(), graphStyle: state.graphStyle, filter, center: detailOf(), depth: depth.fade(), expansion: state.expansion });
+    return elementsToDraw({ doc: state.doc, scope: scopeAt(), graphStyle: state.graphStyle, filter, center: neighborGraphCenter(), depth: depth.fade(), expansion: state.expansion });
   }
 
   function clearElements(): GraphElements {
@@ -196,7 +196,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       element: idAt(state.selected),
       row: shownEntry(),
       scope: state.scope,
-      trail: state.trail.flatMap((index) => idAt(index) ?? []),
+      breadcrumb: state.breadcrumb.flatMap((index) => idAt(index) ?? []),
       type: state.type,
       filters: state.filters,
       graphReturnsToTable: session.jumpReturn !== null,
@@ -214,10 +214,10 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       const scope = find(want.scope);
       setScope(scope < 0 ? null : scope);
       session.jumpReturn = want.page === 'graph' && want.graphReturnsToTable ? session.jumpReturn ?? restoredJump(scopeAt(), want.tab) : null;
-      const trail = want.trail.map((id) => find(id)).filter((index) => index >= 0);
-      if (trail.join() !== state.trail.join()) {
-        dropTrail();
-        for (const index of trail) drillInto(index);
+      const breadcrumb = want.breadcrumb.map((id) => find(id)).filter((index) => index >= 0);
+      if (breadcrumb.join() !== state.breadcrumb.join()) {
+        clearBreadcrumb();
+        for (const index of breadcrumb) openNeighbors(index);
       }
       const index = find(want.element);
       const row = want.row === null || want.tab === 'document' ? undefined : rowsOf(want.tab, scopeAt()).find((held) => held.key === want.row);
@@ -241,7 +241,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     record();
     session.jumpReturn = null;
     state.scope = idAt(index);
-    dropTrail();
+    clearBreadcrumb();
     depth.forget();
     state.depthLimit = null;
     state.depthAuto = true;
@@ -259,8 +259,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function openPackageGraph(index: number): void {
-    const { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId } = state;
-    const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, trail, savedSelection, selected, picked, externalId };
+    const { scope, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, picked, externalId } = state;
+    const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, picked, externalId };
     const view = session.pendingView ?? session.graph?.view() ?? null;
     session.pendingView = null;
     const backView = session.savedView;
@@ -283,7 +283,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       Object.assign(state, saved.shown);
       session.savedView = saved.backView;
     } else {
-      dropTrail();
+      clearBreadcrumb();
       Object.assign(state, freshShown(saved.shown.scope, null));
     }
     if (keepSelection) Object.assign(state, { selected, picked, externalId });
@@ -366,10 +366,10 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       return;
     }
     if (!draws(elementsOfScope(), index)) setScope(null);
-    const center = detailOf();
-    if (center !== null && !draws(detailElements(state.doc, center), index)) {
+    const center = neighborGraphCenter();
+    if (center !== null && !draws(neighborElements(state.doc, center), index)) {
       record();
-      dropTrail();
+      clearBreadcrumb();
     }
     depth.forget();
     reveal(index);
@@ -381,7 +381,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function showMatch(step: 1 | -1): void {
     const filter = { query: state.query, type: state.type };
     const objects = graphOf(state.doc);
-    const elements = detailOf() === null ? elementsOfScope() : currentElements();
+    const elements = neighborGraphCenter() === null ? elementsOfScope() : currentElements();
     const found = elements.nodes.flatMap(({ data }) => {
       const obj = data.index === undefined ? undefined : objects[data.index];
       return obj && data.index !== undefined && objectMatches(obj, filter) ? [data.index] : [];
@@ -455,7 +455,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     if (state.graphStyle === next) return;
     record();
     state.graphStyle = next;
-    if (detailOf() === null) keepDrawnSelection();
+    if (neighborGraphCenter() === null) keepDrawnSelection();
     render();
   }
 
@@ -533,16 +533,16 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
-  function drillInto(index: number): void {
+  function openNeighbors(index: number): void {
     if (graphOf(state.doc)[index] === undefined) return;
-    if (detailOf() !== index) record();
-    if (state.trail.length === 0) {
+    if (neighborGraphCenter() !== index) record();
+    if (state.breadcrumb.length === 0) {
       state.savedSelection = state.selected;
       session.savedView = session.graph?.view() ?? null;
     }
-    const known = state.trail.indexOf(index);
-    if (known >= 0) state.trail = state.trail.slice(0, known + 1);
-    else state.trail = [...state.trail, index];
+    const known = state.breadcrumb.indexOf(index);
+    if (known >= 0) state.breadcrumb = state.breadcrumb.slice(0, known + 1);
+    else state.breadcrumb = [...state.breadcrumb, index];
     state.externalId = null;
     state.selected = index;
     state.picked = [index];
@@ -551,11 +551,11 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function leaveTo(level: number): void {
-    if (level >= state.trail.length) return;
+    if (level >= state.breadcrumb.length) return;
     record();
-    state.trail = state.trail.slice(0, Math.max(0, level));
+    state.breadcrumb = state.breadcrumb.slice(0, Math.max(0, level));
     state.externalId = null;
-    const center = detailOf();
+    const center = neighborGraphCenter();
     if (center !== null) {
       state.selected = center;
       state.picked = [center];
@@ -575,14 +575,14 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
-  function dropTrail(): void {
-    state.trail = [];
+  function clearBreadcrumb(): void {
+    state.breadcrumb = [];
     state.savedSelection = null;
     session.savedView = null;
   }
 
   function adopt(picked: number[], card: Card): void {
-    dropTrail();
+    clearBreadcrumb();
     state.externalId = null;
     state.picked = picked;
     state.selected = picked[0] ?? null;
@@ -677,9 +677,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   return {
-    record, undo, redo, detailOf, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
+    record, undo, redo, neighborGraphCenter, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
     currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
-    tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, drillInto, leaveTo, dropTrail, adopt, clearFilter,
+    tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelative, collapse,
   };
