@@ -93,6 +93,12 @@
         "width": 260
       },
       {
+        "id": "comment",
+        "kind": "text",
+        "level": "optional",
+        "width": 260
+      },
+      {
         "id": "purpose",
         "kind": "text",
         "level": "optional",
@@ -151,6 +157,12 @@
       {
         "id": "details",
         "kind": "overflow",
+        "width": 260
+      },
+      {
+        "id": "comment",
+        "kind": "text",
+        "level": "optional",
         "width": 260
       },
       {
@@ -233,6 +245,12 @@
         "width": 260
       },
       {
+        "id": "comment",
+        "kind": "text",
+        "level": "optional",
+        "width": 260
+      },
+      {
         "id": "id",
         "kind": "text",
         "level": "required",
@@ -259,6 +277,12 @@
         "kind": "text",
         "level": "required",
         "width": 110
+      },
+      {
+        "id": "comment",
+        "kind": "text",
+        "level": "optional",
+        "width": 260
       },
       {
         "id": "usedBy",
@@ -352,6 +376,12 @@
         "id": "summary",
         "kind": "text",
         "width": 320
+      },
+      {
+        "id": "comment",
+        "kind": "text",
+        "level": "optional",
+        "width": 260
       },
       {
         "id": "id",

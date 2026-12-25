@@ -423,7 +423,7 @@ describe('headings and the column picker', () => {
     };
     tab('licenses');
     hide('usedBy');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'id']);
+    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'id']);
     tab('relationships');
     assert.equal(root.querySelector('[data-role="columns-hidden"]'), null);
     hide('scope');
@@ -432,13 +432,13 @@ describe('headings and the column picker', () => {
     assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
     tab('other');
     hide('profile');
-    assert.deepEqual(headings(root), ['name', 'type', 'purpose', 'summary', 'id']);
+    assert.deepEqual(headings(root), ['name', 'type', 'purpose', 'summary', 'comment', 'id']);
     tab('licenses');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'id']);
+    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'id']);
     assert.equal(find('[data-role="columns-hidden"]').textContent, '1 hidden');
     click('[data-role="columns-open"]');
     click('[data-role="columns-all"]');
-    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'usedBy', 'id']);
+    assert.deepEqual(headings(root), ['name', 'kind', 'text', 'comment', 'usedBy', 'id']);
   });
 
   it('hides and shows a column, keeps the choice of each tab, and never offers the first column', () => {

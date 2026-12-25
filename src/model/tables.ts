@@ -121,20 +121,20 @@ export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<Kn
   packages: {
     name: 'jump', vex: 'statuses', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
     download: 'text', hashes: 'overflow', homePage: 'text', concluded: 'chips', declared: 'chips',
-    copyright: 'text', purl: 'text', cpe: 'text', notice: 'overflow', purpose: 'text',
+    copyright: 'text', purl: 'text', cpe: 'text', notice: 'overflow', comment: 'text', purpose: 'text',
     files: 'number', dependencyCount: 'number', dependencies: 'chips', vulnerabilities: 'findings',
   },
   vulnerabilities: {
     vulnerability: 'text', status: 'statuses', conflict: 'overflow', product: 'jump', justification: 'text',
-    details: 'overflow', assessments: 'overflow', source: 'text', id: 'text',
+    details: 'overflow', comment: 'text', assessments: 'overflow', source: 'text', id: 'text',
   },
   files: {
     name: 'jump', kind: 'text', purpose: 'text', package: 'chips', fromFile: 'chips', contentType: 'text',
-    hashes: 'overflow', concluded: 'chips', declared: 'chips', copyright: 'text', id: 'text',
+    hashes: 'overflow', concluded: 'chips', declared: 'chips', copyright: 'text', comment: 'text', id: 'text',
   },
-  licenses: { name: 'jump', kind: 'text', text: 'text', usedBy: 'number', id: 'text' },
+  licenses: { name: 'jump', kind: 'text', text: 'text', comment: 'text', usedBy: 'number', id: 'text' },
   relationships: { from: 'chips', relationshipType: 'text', to: 'chips', scope: 'text', class: 'text', comment: 'text', id: 'text' },
-  other: { name: 'text', type: 'text', purpose: 'text', profile: 'text', summary: 'text', id: 'text' },
+  other: { name: 'text', type: 'text', purpose: 'text', profile: 'text', summary: 'text', comment: 'text', id: 'text' },
 };
 
 export function visibleColumns(columns: readonly Column[], hidden: ReadonlySet<ColumnId>): readonly Column[] {
@@ -433,7 +433,7 @@ function builtRows(lookup: NodeLookup, tab: Exclude<GridTab, 'vulnerabilities'>,
   if (obj === undefined || places.length === 0) return [];
   const own = propertyCells(lookup, tab, obj, at, keys);
   if (tab === 'relationships') return relationshipRows(lookup, obj, at, places, own);
-  const cells = { ...cellsFor(tab, lookup, context, obj, at), ...own };
+  const cells = { ...cellsFor(tab, lookup, context, obj, at), comment: property(obj, at, 'comment', firstLine), ...own };
   return places.map(({ key, marked }) => ({ key, index: at, cells, marked }));
 }
 
@@ -718,6 +718,7 @@ function vulnerabilityRows(doc: SpdxDocument, lookup: NodeLookup, facts: TableFa
         product: productCell(lookup, facts, product),
         justification: text(last?.justification ?? ''),
         details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
+        comment: withoutSource(property(obj ?? {}, element ?? -1, 'comment', firstLine)),
         assessments: listCell(finding.assessments),
         source: text(last ? last.source ?? SPDX_SOURCE : ''),
         id: { kind: 'text', text: (obj && elementId(obj)) ?? '', identifier: true },

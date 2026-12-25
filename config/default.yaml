@@ -18,6 +18,7 @@ tables:
       packageUrl: {level: recommended, width: 240, monospace: true}
       cpe: {width: 240, monospace: true}
       notice: {width: 260}
+      comment: {level: optional, width: 260}
       primaryPurpose: {level: optional, width: 210}
       files: {width: 72}
       dependencyCount: {width: 110}
@@ -32,6 +33,7 @@ tables:
       product: {width: 240}
       justification: {width: 220}
       details: {width: 260}
+      comment: {level: optional, width: 260}
       assessments: {width: 260}
       source: {width: 170}
       spdxId: {width: 260, monospace: true}
@@ -48,6 +50,7 @@ tables:
       hasConcludedLicense: {level: optional, width: 200}
       hasDeclaredLicense: {level: optional, width: 200}
       copyrightText: {level: optional, width: 260}
+      comment: {level: optional, width: 260}
       spdxId: {level: required, width: 260, monospace: true}
   licenses:
     pinned: true
@@ -55,6 +58,7 @@ tables:
       name: {width: 200}
       kind: {width: 90}
       text: {level: required, width: 110}
+      comment: {level: optional, width: 260}
       usedBy: {width: 90}
       spdxId: {level: required, width: 260, monospace: true}
   relationships:
@@ -75,4 +79,5 @@ tables:
       primaryPurpose: {level: optional, width: 210}
       profile: {width: 140}
       summary: {width: 320}
+      comment: {level: optional, width: 260}
       spdxId: {level: required, width: 260, monospace: true}

@@ -6,7 +6,7 @@ import { DEFAULT_LAYOUT, resolveLayout } from '../src/config/columns.ts';
 import type { ColumnConfig } from '../src/config/schema.ts';
 import { mount } from '../src/app/mount.ts';
 import { parseDocument } from '../src/model/document.ts';
-import { type TableLayout } from '../src/model/tables.ts';
+import { cellText, tabRows, type TableLayout, wholeText } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
 import { renderConfigValidator, renderDefaultConfig } from '../scripts/columns-source.mjs';
 import { compressionsSettled, repoPath } from './fixture.ts';
@@ -16,12 +16,12 @@ import { mountPlainGrid } from './support/plain-grid.ts';
 import { cellSelector } from './support/table-page.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
-  packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
-  vulnerabilities: ['vulnerability', 'status', 'conflict', 'product', 'justification', 'details', 'assessments', 'source', 'id'],
-  files: ['name', 'kind', 'purpose', 'package', 'fromFile', 'contentType', 'hashes', 'concluded', 'declared', 'copyright', 'id'],
-  licenses: ['name', 'kind', 'text', 'usedBy', 'id'],
+  packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'comment', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
+  vulnerabilities: ['vulnerability', 'status', 'conflict', 'product', 'justification', 'details', 'comment', 'assessments', 'source', 'id'],
+  files: ['name', 'kind', 'purpose', 'package', 'fromFile', 'contentType', 'hashes', 'concluded', 'declared', 'copyright', 'comment', 'id'],
+  licenses: ['name', 'kind', 'text', 'comment', 'usedBy', 'id'],
   relationships: ['from', 'relationshipType', 'to', 'scope', 'class', 'comment', 'id'],
-  other: ['name', 'type', 'purpose', 'profile', 'summary', 'id'],
+  other: ['name', 'type', 'purpose', 'profile', 'summary', 'comment', 'id'],
 };
 
 const sample = JSON.stringify({
@@ -72,6 +72,19 @@ describe('the default column layout', () => {
 
   it('draws every tab with the columns of the default, in order', () => {
     for (const tab of GRID_TABS) assert.deepEqual(heads(open(undefined, tab)), FROZEN[tab], tab);
+  });
+
+  it('shows the first line of the comment of an element in every table, and keeps the whole of it', () => {
+    const types: Record<GridTab, string> = {
+      packages: 'software_Package', vulnerabilities: 'security_Vulnerability', files: 'software_File',
+      licenses: 'simplelicensing_LicenseExpression', relationships: 'Relationship', other: 'Organization',
+    };
+    const doc = parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': GRID_TABS.map((tab) => ({ type: types[tab], spdxId: `urn:${tab}`, comment: `about ${tab}\nmore` })) }));
+    for (const tab of GRID_TABS) {
+      const cell = tabRows(doc, tab, null, []).find((row) => row.cells().id?.kind === 'text' && cellText(row.cells().id) === `urn:${tab}`)?.cells().comment;
+      assert.ok(cell?.kind === 'text', tab);
+      assert.deepEqual([cellText(cell), wholeText(cell)], [`about ${tab}`, `about ${tab}\nmore`]);
+    }
   });
 });
 

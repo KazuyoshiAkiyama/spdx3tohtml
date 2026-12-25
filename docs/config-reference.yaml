@@ -109,6 +109,9 @@ tables:
       # contains: the first line and a count, with the full list in a popup.
       # Derived by the page; it has no SPDX property.
       notice: {width: 260}
+      # The comment of the element. The cell shows its first line; the
+      # inspector shows all of it. SPDX property: comment.
+      comment: {level: optional, width: 260}
       # What the package or file is for, such as library or source. SPDX
       # property: software_primaryPurpose.
       primaryPurpose: {level: optional, width: 210}
@@ -171,6 +174,9 @@ tables:
       # and its action statement. Derived by the page; it has no SPDX
       # property.
       details: {width: 260}
+      # The comment of the element. The cell shows its first line; the
+      # inspector shows all of it. SPDX property: comment.
+      comment: {level: optional, width: 260}
       # The CVSS, EPSS, SSVC, and exploit catalog assessments of the
       # vulnerability for the package, one for each relationship. Derived by
       # the page; it has no SPDX property.
@@ -226,6 +232,9 @@ tables:
       # The copyright statement. The cell shows its first line; the inspector
       # shows all of it. SPDX property: software_copyrightText.
       copyrightText: {level: optional, width: 260}
+      # The comment of the element. The cell shows its first line; the
+      # inspector shows all of it. SPDX property: comment.
+      comment: {level: optional, width: 260}
       # The identifier of the element: its spdxId, or its @id when it has no
       # spdxId. SPDX property: spdxId.
       spdxId: {level: required, width: 260, monospace: true}
@@ -252,6 +261,9 @@ tables:
       # and is blank when it does not. Derived by the page; it has no SPDX
       # property.
       text: {level: required, width: 110}
+      # The comment of the element. The cell shows its first line; the
+      # inspector shows all of it. SPDX property: comment.
+      comment: {level: optional, width: 260}
       # The number of elements that refer to the license. Derived by the page;
       # it has no SPDX property.
       usedBy: {width: 90}
@@ -284,8 +296,8 @@ tables:
       # The class of the relationship, such as Relationship or
       # LifecycleScopedRelationship. SPDX property: type.
       type: {level: optional, width: 220}
-      # The comment of the relationship. The cell shows its first line. SPDX
-      # property: comment.
+      # The comment of the element. The cell shows its first line; the
+      # inspector shows all of it. SPDX property: comment.
       comment: {level: optional, width: 260}
       # The identifier of the element: its spdxId, or its @id when it has no
       # spdxId. SPDX property: spdxId.
@@ -318,6 +330,9 @@ tables:
       # The first of summary, statement, description, and comment that the
       # element has. Derived by the page; it has no SPDX property.
       summary: {width: 320}
+      # The comment of the element. The cell shows its first line; the
+      # inspector shows all of it. SPDX property: comment.
+      comment: {level: optional, width: 260}
       # The identifier of the element: its spdxId, or its @id when it has no
       # spdxId. SPDX property: spdxId.
       spdxId: {level: required, width: 260, monospace: true}

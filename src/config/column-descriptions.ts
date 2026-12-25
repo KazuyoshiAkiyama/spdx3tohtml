@@ -31,7 +31,7 @@ const COLUMN_DESCRIPTION = {
   to: 'The element at the end of the relationship.',
   scope: 'The lifecycle scope of the relationship, when it has one.',
   class: 'The class of the relationship, such as Relationship or LifecycleScopedRelationship.',
-  comment: 'The comment of the relationship. The cell shows its first line.',
+  comment: 'The comment of the element. The cell shows its first line; the inspector shows all of it.',
   type: 'The class of the element, such as software_Package.',
   profile: 'The profile that the class belongs to, such as Core or Software, or Extension for a class outside the profiles.',
   summary: 'The first of summary, statement, description, and comment that the element has.',

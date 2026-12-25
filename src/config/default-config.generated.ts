@@ -66,6 +66,10 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         "notice": {
           "width": 260
         },
+        "comment": {
+          "level": "optional",
+          "width": 260
+        },
         "primaryPurpose": {
           "level": "optional",
           "width": 210
@@ -103,6 +107,10 @@ export const DEFAULT_CONFIG: ColumnConfig = {
           "width": 220
         },
         "details": {
+          "width": 260
+        },
+        "comment": {
+          "level": "optional",
           "width": 260
         },
         "assessments": {
@@ -157,6 +165,10 @@ export const DEFAULT_CONFIG: ColumnConfig = {
           "level": "optional",
           "width": 260
         },
+        "comment": {
+          "level": "optional",
+          "width": 260
+        },
         "spdxId": {
           "level": "required",
           "width": 260,
@@ -176,6 +188,10 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         "text": {
           "level": "required",
           "width": 110
+        },
+        "comment": {
+          "level": "optional",
+          "width": 260
         },
         "usedBy": {
           "width": 90
@@ -241,6 +257,10 @@ export const DEFAULT_CONFIG: ColumnConfig = {
         },
         "summary": {
           "width": 320
+        },
+        "comment": {
+          "level": "optional",
+          "width": 260
         },
         "spdxId": {
           "level": "required",
