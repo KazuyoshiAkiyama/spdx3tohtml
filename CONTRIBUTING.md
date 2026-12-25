@@ -1,6 +1,6 @@
 # Contributing
 
-This file contains the rules of the project for a human and for an agent. Each procedure ends with the check that shows that a contribution followed it. The [roadmap](docs/roadmap-v1.md) contains the plan, and its [open questions](docs/roadmap-v1.md#open-questions) wait for a decision of the owner. Do not settle one in a contribution.
+This file contains the rules of the project for a human and for an agent. Each procedure ends with the check that shows that a contribution followed it. The [glossary](#glossary) defines the project's own terms. The [roadmap](docs/roadmap-v1.md) contains the plan, and its [open questions](docs/roadmap-v1.md#open-questions) wait for a decision of the owner. Do not settle one in a contribution.
 
 ## Working method
 
@@ -241,6 +241,39 @@ Any other tag that starts with `v` is a dry run, and so is a run that is started
 - On npm, the trusted publisher of the package names this repository, the workflow `release.yml`, and the environment `npm`, and it allows `npm publish`. A new trusted publisher expires if it does not publish within 2 days.
 
 **Check.** `node scripts/check-release.mjs v<x.y.z>` prints the release notes. It fails when the tag, `package.json`, `package-lock.json`, and the first entry of `CHANGELOG.md` do not have one version. `test/release.test.ts` covers the release scripts.
+
+## Glossary
+
+The project uses these words with one meaning each, in the page, the code, and the documents.
+
+| Term | Meaning |
+| --- | --- |
+| Built-in column | A column that [docs/config-reference.yaml](docs/config-reference.yaml) lists. Its code gives it a label, a kind of cell, and a default width. |
+| Chip | A small label with the name of an element, which selects the element on a click, or with the name of the scope, which clears the scope. |
+| Claim | The status that one OpenVEX statement or one assessment in the document gives for one vulnerability in one product. The last claim is the one that counts. |
+| Column strip | The thin button in the place of a hidden column. A click on it shows the column again. |
+| Depth | The number of steps from the SpdxDocument to a node of the graph. Without an SpdxDocument, the steps start at the nodes that no edge points to. |
+| Depth limit | The greatest depth that the simplified graph draws. Expand shows nodes below it. |
+| Derived column | A built-in column whose value the page computes, such as the number of files. No SPDX property stores it. |
+| Element, object | An object is any member of `@graph`. An element is an object of the SPDX class Element or of a class below it, so a CreationInfo is an object and not an element. |
+| Finding | One pair of a vulnerability and a product with every claim about it, or a vulnerability without a product. It is one row of the Vulnerabilities tab. |
+| Group | A name that the writer of a page gives to a set of objects so that they share parts. In spdx3tohtml it is the table tab of the objects. |
+| Heap limit | The JavaScript memory that the browser gives the page. A document over the heap limit opens without the features that need the whole document in memory. |
+| Heavy test | A test that alone takes 2 s or more, uses 1 GiB or more, or reads a fetched sample. It runs before a release. Every other test is a light test. |
+| Level | How much a missing value of a column matters in an SBOM: required, recommended, or optional. The color of the heading shows it. |
+| Model issue | A property with fewer or more values than the SPDX 3.0.1 model allows, which the JSON Schema does not report. |
+| New identity | The new CreationInfo, and the new identifiers of the SpdxDocument and its SBOMs, that an export gives to an edited document. |
+| Part | One script element of the page that contains a batch of objects as gzip and base64. [The parts format](docs/parts-format.md) describes it. |
+| Part store | The code that keeps the parts of a document over the heap limit compressed in memory, and decodes a part when the page needs it. |
+| Pool | The Web Workers that decode the parts of a document over the heap limit. |
+| Property column | A column that a configuration adds for an SPDX property without a built-in column. |
+| Rich sample | `fixtures/rich-sample.spdx.json`, a document that `scripts/gen-rich-sample.mjs` writes with at least one element of each supported class. |
+| Schema issue | A place where the document does not match the SPDX 3.0.1 JSON Schema. |
+| Scope | The package, file, or license that the graph is limited to. A package can also be the scope of the tables. |
+| Screen | The state that Back and Forward of the browser restore: the view, the tab, the selected element, the filters, the scope, and the breadcrumb. |
+| Unmatched product | A product of an OpenVEX file whose package URL no package of the document has. |
+
+**Check.** `test/docs.test.ts` fails when a document or a message of the page uses a word that the project replaced. Its list `REPLACED_WORDS` gives the word to write instead. To replace another word, add it to that list.
 
 ## Not doing
 

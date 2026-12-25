@@ -109,7 +109,7 @@ import { convert } from 'spdx3tohtml';
 
 ## Develop
 
-[CONTRIBUTING.md](CONTRIBUTING.md) contains the working method, the compatibility policy, and the procedures for a theme, an SPDX profile, and a corpus entry.
+[CONTRIBUTING.md](CONTRIBUTING.md) contains the working method, the compatibility policy, the procedures for a theme, an SPDX profile, and a corpus entry, and a [glossary](CONTRIBUTING.md#glossary) of the project's own terms.
 
 ```sh
 npm ci
