@@ -341,23 +341,23 @@ function relationsOf(source: ElementSource, id: string): { type: string; from: s
   });
 }
 
-const RELATIVE_LIST_CAP = 50;
+const RELATED_LIST_LIMIT = 50;
 
-interface Relative {
+interface RelatedElement {
   index: number;
   type: string;
   name: string;
 }
 
-export interface RelativeList {
-  listed: readonly Relative[];
+export interface RelatedList {
+  listed: readonly RelatedElement[];
   total: number;
 }
 
-export type Kin = 'parent' | 'child';
+export type RelatedKind = 'referencedBy' | 'references';
 
-export function relativesOf(source: ElementSource, position: number, kin: Kin): RelativeList {
-  const listed: Relative[] = [];
+export function relatedOf(source: ElementSource, position: number, kind: RelatedKind): RelatedList {
+  const listed: RelatedElement[] = [];
   let total = 0;
   const obj = source.at(position);
   const id = obj ? elementId(obj) : undefined;
@@ -367,7 +367,7 @@ export function relativesOf(source: ElementSource, position: number, kin: Kin): 
     const relative = source.at(index);
     if (!relative || index === position || isRelationship(relative) || seen.has(`${index} ${type}`)) return;
     total += 1;
-    if (listed.length < RELATIVE_LIST_CAP) listed.push({ index, type, name: nodeLabel(relative) });
+    if (listed.length < RELATED_LIST_LIMIT) listed.push({ index, type, name: nodeLabel(relative) });
   };
   const takeId = (ref: string, type: string): void => {
     const index = source.first(ref);
@@ -375,11 +375,11 @@ export function relativesOf(source: ElementSource, position: number, kin: Kin): 
     take(index, type);
     seen.add(`${index} ${type}`);
   };
-  const [near, far] = kin === 'parent' ? (['to', 'from'] as const) : (['from', 'to'] as const);
+  const [near, far] = kind === 'referencedBy' ? (['to', 'from'] as const) : (['from', 'to'] as const);
   for (const relation of relationsOf(source, id)) {
     if (relation[near].includes(id)) for (const end of relation[far]) takeId(end, relation.type);
   }
-  if (kin === 'child') {
+  if (kind === 'references') {
     for (const key of EDGE_PROPERTY_KEYS) for (const ref of refIds(obj[key])) takeId(ref, key);
     return { listed, total };
   }

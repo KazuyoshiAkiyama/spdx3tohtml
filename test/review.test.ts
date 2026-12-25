@@ -7,7 +7,7 @@ import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { Script } from 'node:vm';
 import { text } from '../src/app/i18n.ts';
-import { relativesFor } from '../src/app/node-actions.ts';
+import { relatedFor } from '../src/app/node-actions.ts';
 import { run } from '../src/cli/run.ts';
 import { startServer } from '../src/cli/serve.ts';
 import { escapeEmbeddedSource } from '../src/html/escape.ts';
@@ -17,7 +17,7 @@ import { assignRelationships, createElement, createRelationship } from '../src/m
 import { documentIndex } from '../src/model/index.ts';
 import { eachReferrer, relationshipsOf } from '../src/model/links.ts';
 import { NEIGHBOR_SIDE_LIMIT, neighborElements, neighborGraph } from '../src/model/neighbor-graph.ts';
-import { popupCard, relativesOf, type Kin } from '../src/model/popup.ts';
+import { popupCard, relatedOf, type RelatedKind } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
 import { visibleGraph } from '../src/model/query.ts';
 import { defaultConfigText, fixture, licenseTexts, noticesJson, repoPath } from './fixture.ts';
@@ -42,12 +42,12 @@ describe('relatives', () => {
       { type: 'Annotation', spdxId: 'urn:note', subject: 'urn:a' },
     ] }));
     const at = (id: string): number => graphOf(doc).findIndex((obj) => obj['spdxId'] === id);
-    const named = (id: string, kin: Kin): string[] => relativesOf(documentIndex(doc), at(id), kin).listed.map((relative) => `${relative.type} ${String(graphOf(doc)[relative.index]?.['spdxId'])}`);
-    assert.deepEqual(named('urn:a', 'child'), ['contains urn:b']);
-    assert.deepEqual(named('urn:doc', 'child'), ['rootElement urn:a']);
-    assert.deepEqual(named('urn:note', 'child'), ['subject urn:a']);
-    assert.deepEqual(named('urn:b', 'parent'), ['contains urn:a']);
-    assert.deepEqual(named('urn:a', 'parent'), ['rootElement urn:doc', 'subject urn:note']);
+    const named = (id: string, kind: RelatedKind): string[] => relatedOf(documentIndex(doc), at(id), kind).listed.map((relative) => `${relative.type} ${String(graphOf(doc)[relative.index]?.['spdxId'])}`);
+    assert.deepEqual(named('urn:a', 'references'), ['contains urn:b']);
+    assert.deepEqual(named('urn:doc', 'references'), ['rootElement urn:a']);
+    assert.deepEqual(named('urn:note', 'references'), ['subject urn:a']);
+    assert.deepEqual(named('urn:b', 'referencedBy'), ['contains urn:a']);
+    assert.deepEqual(named('urn:a', 'referencedBy'), ['rootElement urn:doc', 'subject urn:note']);
   });
 
   it('counts every referrer and lists the first 50, without one that a relationship of the same type has listed or whose reference lies deeper', () => {
@@ -58,7 +58,7 @@ describe('relatives', () => {
       { type: 'Annotation', spdxId: 'urn:deep', extension: { type: 'Annotation', subject: 'urn:a' }, subject: { type: 'Bundle', spdxId: 'urn:inner', rootElement: ['urn:a'] } },
       { type: 'Relationship', spdxId: 'urn:r', relationshipType: 'subject', from: 'urn:note7', to: ['urn:a'] },
     ]);
-    const { listed, total } = relativesOf(documentIndex(doc), 0, 'parent');
+    const { listed, total } = relatedOf(documentIndex(doc), 0, 'referencedBy');
     assert.equal(total, 60);
     assert.deepEqual(listed.map(({ name }) => name), [7, ...[...notes.keys()].filter((at) => at !== 7)].slice(0, 50).map((at) => `urn:note${at}`));
   });
@@ -69,12 +69,12 @@ describe('relatives', () => {
       { type: 'software_Package', spdxId: 'urn:b', name: 'b' },
       { type: 'Relationship', spdxId: 'urn:r1', relationshipType: 'contains', from: 'urn:a', to: ['urn:b'] },
     ]);
-    const first = relativesFor(doc, 0);
-    assert.equal(relativesFor(doc, 0).child, first.child);
-    assert.equal(relativesFor(doc, 0).parent, first.parent);
+    const first = relatedFor(doc, 0);
+    assert.equal(relatedFor(doc, 0).references, first.references);
+    assert.equal(relatedFor(doc, 0).referencedBy, first.referencedBy);
     const edited = withGraph(doc, [...graphOf(doc), { type: 'Relationship', spdxId: 'urn:r2', relationshipType: 'dependsOn', from: 'urn:a', to: ['urn:b'] }]);
-    assert.deepEqual(relativesFor(edited, 0).child.listed.map((relative) => relative.type), ['contains', 'dependsOn']);
-    assert.deepEqual(first.child.listed.map((relative) => relative.type), ['contains']);
+    assert.deepEqual(relatedFor(edited, 0).references.listed.map((relative) => relative.type), ['contains', 'dependsOn']);
+    assert.deepEqual(first.references.listed.map((relative) => relative.type), ['contains']);
   });
 });
 

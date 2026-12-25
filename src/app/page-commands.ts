@@ -664,7 +664,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
-  function goToRelative(index: number): void {
+  function goToRelated(index: number): void {
     jumpTo({ graphIndex: index, field: null });
   }
 
@@ -681,6 +681,6 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
-    revealNew, expand, goToRelative, collapse,
+    revealNew, expand, goToRelated, collapse,
   };
 }

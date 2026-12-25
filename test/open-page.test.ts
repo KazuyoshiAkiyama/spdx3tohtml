@@ -5,7 +5,7 @@ import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
 import { openDocument, readLegacy } from '../src/app/open.ts';
 import { documentExtras, renderInspector } from '../src/app/inspector.ts';
 import { mountLarge } from '../src/app/large.ts';
-import { NO_NODE_ACTIONS, relativesFor } from '../src/app/node-actions.ts';
+import { NO_NODE_ACTIONS, relatedFor } from '../src/app/node-actions.ts';
 import { panelView } from '../src/app/table-page.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
 import { exportedPage, spdxWriter } from '../src/html/page.ts';
@@ -95,7 +95,7 @@ function wholePanel(doc: SpdxDocument, index: number, licenseTexts: LicenseTexts
   const panel = globalThis.document.createElement('div');
   const act = (): void => {};
   const { copyOf, ...extras } = documentExtras(doc, [], 'en');
-  renderInspector(panel, inspect(documentIndex(doc), index, licenseTexts), NO_NODE_ACTIONS, relativesFor(doc, index), { ...extras, warning: () => '', candidates: () => undefined }, 'en', 'viewOnly', { set: act, removeKey: act, removeObject: act, attempt: act, copy: () => Promise.resolve(true), select: act, relative: act });
+  renderInspector(panel, inspect(documentIndex(doc), index, licenseTexts), NO_NODE_ACTIONS, relatedFor(doc, index), { ...extras, warning: () => '', candidates: () => undefined }, 'en', 'viewOnly', { set: act, removeKey: act, removeObject: act, attempt: act, copy: () => Promise.resolve(true), select: act, related: act });
   return panelOf(panel);
 }
 

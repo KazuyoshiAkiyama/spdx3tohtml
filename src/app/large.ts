@@ -4,7 +4,7 @@ import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts
 import { hasLinks, type NodeLookup } from '../model/index.ts';
 import { inspect, type Inspected } from '../model/inspect.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
-import { relativesOf } from '../model/popup.ts';
+import { relatedOf } from '../model/popup.ts';
 import { needsWholeDocument, otherOrder } from '../model/tab-rules.ts';
 import { layoutPropertyKeys, panelOf, rowsOf, type PanelSection, type Row, type TableLayout, type TableSpec } from '../model/tables.ts';
 import { GRID_TABS, nodeLabel, TAB_IDS, type GridTab, type TabId } from '../model/tabs.ts';
@@ -15,7 +15,7 @@ import { focusIsLost, giveBack, trackStop } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import { focusField, renderInspector } from './inspector.ts';
-import { NO_NODE_ACTIONS, NO_RELATIVES, type Relatives } from './node-actions.ts';
+import { NO_NODE_ACTIONS, NO_RELATED, type RelatedElements } from './node-actions.ts';
 import type { GridMount } from './table.ts';
 import { columnTitle, createTablePage, type TabCounts, type TablePage, type TablePageModel } from './table-page.ts';
 import type { PagedRows, RowList } from './table-pager.ts';
@@ -118,10 +118,10 @@ async function storedPanel(doc: StoredDocument): Promise<readonly PanelSection[]
 
 interface Details {
   shown: Inspected | null;
-  relatives: Relatives;
+  related: RelatedElements;
 }
 
-const NO_DETAILS: Details = { shown: null, relatives: NO_RELATIVES };
+const NO_DETAILS: Details = { shown: null, related: NO_RELATED };
 
 // shortcut: the relations of an element are not shown when its details need more than 64 parts, because the page reads each relationship for its type (60 parts take 0.6 s and 900 MB). Upgrade when the links hold the type of each relationship.
 const DETAILS_PARTS = 64;
@@ -132,7 +132,7 @@ async function storedDetails(doc: StoredDocument, index: number, licenseTexts: L
     const source = { ...storedLookup(doc, read), links: whole ? doc.facts.links : null };
     return {
       shown: inspect(source, index, licenseTexts),
-      relatives: hasLinks(source) ? { parent: relativesOf(source, index, 'parent'), child: relativesOf(source, index, 'child') } : NO_RELATIVES,
+      related: hasLinks(source) ? { referencedBy: relatedOf(source, index, 'referencedBy'), references: relatedOf(source, index, 'references') } : NO_RELATED,
     };
   }, DETAILS_PARTS);
   hold.release();
@@ -216,10 +216,10 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     fold.title = label;
   }
 
-  function show({ shown, relatives }: Details): void {
+  function show({ shown, related }: Details): void {
     note.textContent = '';
     sideLabel.textContent = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
-    renderInspector(inspector, shown, NO_NODE_ACTIONS, relatives, NO_EXTRAS, lang, 'viewOnly', { ...NO_EDITS, copy: commands.copy, select, relative: select });
+    renderInspector(inspector, shown, NO_NODE_ACTIONS, related, NO_EXTRAS, lang, 'viewOnly', { ...NO_EDITS, copy: commands.copy, select, related: select });
   }
 
   function showNote(key: CopyKey): void {

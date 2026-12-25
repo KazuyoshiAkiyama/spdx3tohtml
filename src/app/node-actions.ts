@@ -2,14 +2,14 @@ import { EXPANSION_LIMIT, type CollapsedLink, type ExpansionLink } from '../mode
 import type { SpdxDocument } from '../model/document.ts';
 import { documentIndex } from '../model/index.ts';
 import type { JsonObject } from '../model/json.ts';
-import { relativesOf, type Kin, type RelativeList } from '../model/popup.ts';
+import { relatedOf, type RelatedKind, type RelatedList } from '../model/popup.ts';
 import type { Lang } from '../html/page.ts';
 import { button, el } from './dom.ts';
 import { text } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import type { Screen } from './screen.ts';
 
-export type Relatives = Readonly<Record<Kin, RelativeList>>;
+export type RelatedElements = Readonly<Record<RelatedKind, RelatedList>>;
 
 export interface NodeActions {
   count: number;
@@ -48,29 +48,29 @@ export function samePane(left: PaneKey | null, right: PaneKey): boolean {
     && left.mode === right.mode;
 }
 
-const relativesByRoot = new WeakMap<JsonObject, Map<string, RelativeList>>();
+const relatedByRoot = new WeakMap<JsonObject, Map<string, RelatedList>>();
 
-export const NO_RELATIVES: Relatives = { parent: { listed: [], total: 0 }, child: { listed: [], total: 0 } };
+export const NO_RELATED: RelatedElements = { referencedBy: { listed: [], total: 0 }, references: { listed: [], total: 0 } };
 
-export function relativesFor(doc: SpdxDocument, index: number | null): Relatives {
-  if (index === null) return NO_RELATIVES;
-  const cache = relativesByRoot.get(doc.root) ?? new Map<string, RelativeList>();
-  relativesByRoot.set(doc.root, cache);
-  const list = (kin: Kin): RelativeList => {
-    const key = `${kin} ${index}`;
+export function relatedFor(doc: SpdxDocument, index: number | null): RelatedElements {
+  if (index === null) return NO_RELATED;
+  const cache = relatedByRoot.get(doc.root) ?? new Map<string, RelatedList>();
+  relatedByRoot.set(doc.root, cache);
+  const list = (kind: RelatedKind): RelatedList => {
+    const key = `${kind} ${index}`;
     const cached = cache.get(key);
     if (cached) return cached;
-    const made = relativesOf(documentIndex(doc), index, kin);
+    const made = relatedOf(documentIndex(doc), index, kind);
     cache.set(key, made);
     return made;
   };
-  return { parent: list('parent'), child: list('child') };
+  return { referencedBy: list('referencedBy'), references: list('references') };
 }
 
 export interface NodeHandlers {
   expand(index: number, link: ExpansionLink | null): void;
   collapse(index: number): void;
-  relative(index: number): void;
+  related(index: number): void;
 }
 
 const ROLES = {
@@ -128,27 +128,27 @@ function collapseControl(owner: Document, lang: Lang, role: string, onCollapse: 
   return made;
 }
 
-const KIN_GROUP = { parent: { label: 'parentGroup', option: 'parentOption' }, child: { label: 'childGroup', option: 'childOption' } } as const;
+const RELATED_GROUP = { referencedBy: { label: 'referencedByGroup', option: 'referencedByOption' }, references: { label: 'referencesGroup', option: 'referencesOption' } } as const;
 
-export function jumpControl(owner: Document, lang: Lang, where: keyof typeof ROLES, relatives: Relatives, onRelative: (index: number) => void): HTMLElement[] {
+export function jumpControl(owner: Document, lang: Lang, where: keyof typeof ROLES, related: RelatedElements, onRelated: (index: number) => void): HTMLElement[] {
   const role = ROLES[where].jump;
-  const first = relatives.parent.listed[0] ?? relatives.child.listed[0];
+  const first = related.referencedBy.listed[0] ?? related.references.listed[0];
   if (!first) return [];
   const select = el(owner, 'select', { className: 'node-choice' });
   select.dataset['role'] = `${role}-choice`;
   select.setAttribute('aria-label', text(lang, 'jumpChoice'));
-  for (const kin of ['parent', 'child'] as const) {
-    const { listed: kinListed, total } = relatives[kin];
-    if (kinListed.length === 0) continue;
+  for (const kind of ['referencedBy', 'references'] as const) {
+    const { listed: listed, total } = related[kind];
+    if (listed.length === 0) continue;
     const group = el(owner, 'optgroup');
-    group.label = text(lang, KIN_GROUP[kin].label);
-    for (const relative of kinListed) {
-      const option = el(owner, 'option', { text: text(lang, KIN_GROUP[kin].option, { type: relative.type, name: relative.name }) });
-      option.value = String(relative.index);
+    group.label = text(lang, RELATED_GROUP[kind].label);
+    for (const related of listed) {
+      const option = el(owner, 'option', { text: text(lang, RELATED_GROUP[kind].option, { type: related.type, name: related.name }) });
+      option.value = String(related.index);
       group.append(option);
     }
-    if (total > kinListed.length) {
-      const note = el(owner, 'option', { text: text(lang, 'relativesMore', { count: total - kinListed.length }) });
+    if (total > listed.length) {
+      const note = el(owner, 'option', { text: text(lang, 'relatedMore', { count: total - listed.length }) });
       note.disabled = true;
       group.append(note);
     }
@@ -157,7 +157,7 @@ export function jumpControl(owner: Document, lang: Lang, where: keyof typeof ROL
   const jump = iconButton(owner, 'jump', text(lang, 'jump'), text(lang, 'jumpHint'));
   jump.classList.add('action');
   jump.dataset['role'] = role;
-  jump.addEventListener('click', () => onRelative(Number(select.value || first.index)));
+  jump.addEventListener('click', () => onRelated(Number(select.value || first.index)));
   const line = el(owner, 'div', { className: 'node-jump' });
   line.append(jump, select);
   return [line];

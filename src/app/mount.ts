@@ -22,7 +22,7 @@ import type { Lang, PageInput } from '../html/page.ts';
 import { text } from './i18n.ts';
 import { depthSlider } from './depth-control.ts';
 import { el } from './dom.ts';
-import { NO_NODE_ACTIONS, nodeActionsKey, relativesFor, samePane, type NodeActions, type PaneKey, type Relatives } from './node-actions.ts';
+import { NO_NODE_ACTIONS, nodeActionsKey, relatedFor, samePane, type NodeActions, type PaneKey, type RelatedElements } from './node-actions.ts';
 import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
@@ -131,7 +131,7 @@ export function mount(options: MountOptions): Mounted {
     currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
-    revealNew, expand, goToRelative, collapse,
+    revealNew, expand, goToRelated, collapse,
   } = pageCommands({
     state,
     session,
@@ -392,7 +392,7 @@ export function mount(options: MountOptions): Mounted {
     exporting.forget();
   }
 
-  function renderGraph(api: GraphHosts, center: number | null, relatives: Relatives): NodeActions {
+  function renderGraph(api: GraphHosts, center: number | null, related: RelatedElements): NodeActions {
     const current = state.lang;
     if (state.depthAuto) {
       state.depthAuto = false;
@@ -413,7 +413,7 @@ export function mount(options: MountOptions): Mounted {
     const chosen = state.selected === null ? undefined : elements.nodes.find((node) => node.data.index === state.selected)?.data;
     const actions: NodeActions = { count: chosen?.collapsed ?? 0, links: chosen?.collapsedBy ?? [], expanded: chosen?.expanded === true };
     const paneKey: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: cardOpen(state.screen), externalId: state.externalId, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
-    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, relatives, current, {
+    if (!samePane(popupKey, paneKey)) renderPopup(api.popupHost, state.doc, state.selected, cardOpen(state.screen), state.externalId, actions, related, current, {
       close() {
         closeCard();
         render();
@@ -424,7 +424,7 @@ export function mount(options: MountOptions): Mounted {
       } : {}),
       expand,
       collapse,
-      relative: user(goToRelative),
+      related: user(goToRelated),
       ...(state.screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
@@ -492,12 +492,12 @@ export function mount(options: MountOptions): Mounted {
     if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.jumpReturn ? user(returnFromJump) : null);
     const drawn = state.screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !session.graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
-    const relatives = relativesFor(state.doc, state.selected);
-    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, relatives) : NO_NODE_ACTIONS;
+    const related = relatedFor(state.doc, state.selected);
+    const actions = drawn && graphLoad !== 'preparing' ? renderGraph(drawn, center, related) : NO_NODE_ACTIONS;
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, relatives, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, related, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) edits.setValue(inspected, key, value);
       },
@@ -518,7 +518,7 @@ export function mount(options: MountOptions): Mounted {
           expand,
           collapse,
         },
-        relative: user(goToRelative),
+        related: user(goToRelated),
       } : {}),
       select: user((index: number) => select(index)),
     });

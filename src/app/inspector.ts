@@ -17,7 +17,7 @@ import { text } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
-import { jumpControl, nodeControls, type NodeActions, type NodeHandlers, type Relatives } from './node-actions.ts';
+import { jumpControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
 import { emptyValue, profileFields, type ClassField } from '../model/catalog.ts';
 import { shapeIcon } from './shapes.ts';
 import type { Screen } from './screen.ts';
@@ -36,7 +36,7 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   copy(value: string, done: string): Promise<boolean>;
-  relative?(index: number): void;
+  related?(index: number): void;
   graph?: Pick<NodeHandlers, 'expand' | 'collapse'> & { openNeighbors(): void };
   select(index: number): void;
 }
@@ -64,7 +64,7 @@ export function renderInspector(
   section: HTMLElement,
   shown: Inspected | null,
   nodeActions: NodeActions,
-  relatives: Relatives,
+  related: RelatedElements,
   extras: InspectorExtras,
   lang: Lang,
   mode: Screen['mode']['kind'],
@@ -98,7 +98,7 @@ export function renderInspector(
     bindCopy(wholeCopy, () => copyOf(index), text(lang, 'copiedElement', { name: nodeLabel(obj) }));
     copyRow.append(wholeCopy);
   }
-  if (handlers.relative) copyRow.append(...jumpControl(owner, lang, 'inspector', relatives, handlers.relative));
+  if (handlers.related) copyRow.append(...jumpControl(owner, lang, 'inspector', related, handlers.related));
   section.append(copyRow);
   if (linked === null) section.append(el(owner, 'p', { text: text(lang, 'relationsUnavailable'), dataRole: 'relations-unavailable' }));
   const { relations, licenses } = linked ?? { relations: [], licenses: [] };
