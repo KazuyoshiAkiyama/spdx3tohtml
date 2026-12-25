@@ -88,15 +88,15 @@ function pinnedPartsOnlyStore(store: PartStore) {
 }
 
 // The values too, because a field keeps its text outside its markup.
-const documentSections = (panel: HTMLElement): string => `${panel.innerHTML}\n${[...panel.querySelectorAll<HTMLTextAreaElement>('textarea, input')].map((field) => field.value).join('\n')}`;
+const panelMarkup = (panel: HTMLElement): string => `${panel.innerHTML}\n${[...panel.querySelectorAll<HTMLTextAreaElement>('textarea, input')].map((field) => field.value).join('\n')}`;
 
-// The panel of the whole model without what a document over the heap limit leaves out: the copy of the element, the reference warning, the value candidates and the graph.
+// Without what a document over the heap limit leaves out: the copy of the element, the reference warning, the value candidates and the graph.
 function wholePanel(doc: SpdxDocument, index: number, licenseTexts: LicenseTexts): string {
   const panel = globalThis.document.createElement('div');
   const act = (): void => {};
   const { copyOf, ...extras } = documentExtras(doc, [], 'en');
   renderDetails(panel, inspect(documentIndex(doc), index, licenseTexts), NO_NODE_ACTIONS, relatedFor(doc, index), { ...extras, warning: () => '', candidates: () => undefined }, 'en', 'viewOnly', { set: act, removeKey: act, removeObject: act, attempt: act, copy: () => Promise.resolve(true), select: act, related: act });
-  return documentSections(panel);
+  return panelMarkup(panel);
 }
 
 const sampleWith = (more: Record<string, unknown>[]): SpdxDocument => parseDocument(docOf([...(JSON.parse(SAMPLE) as { '@graph': unknown[] })['@graph'], ...more]));
@@ -391,7 +391,7 @@ describe('a page that opens its parts in workers', () => {
         const row = finder(root)(`${ROW}[data-key="${key}"]`);
         fire(row, 'click');
         await shownWhen(() => detailsPanel.children.length > 0);
-        assert.equal(documentSections(detailsPanel), wholePanel(RICH, index, licenseTexts), `${tab} ${key}`);
+        assert.equal(panelMarkup(detailsPanel), wholePanel(RICH, index, licenseTexts), `${tab} ${key}`);
         assert.equal(row.getAttribute('aria-selected'), 'true', key);
         seen.push(detailsPanel.innerHTML);
       }
@@ -401,7 +401,7 @@ describe('a page that opens its parts in workers', () => {
     detailsPanel.replaceChildren();
     fire(finder(root)('[data-role="document-details"]'), 'click');
     await shownWhen(() => detailsPanel.children.length > 0);
-    assert.equal(documentSections(detailsPanel), wholePanel(RICH, graphOf(RICH).findIndex((obj) => obj['type'] === 'SpdxDocument'), licenseTexts), 'document');
+    assert.equal(panelMarkup(detailsPanel), wholePanel(RICH, graphOf(RICH).findIndex((obj) => obj['type'] === 'SpdxDocument'), licenseTexts), 'document');
     for (const role of ['listed-text', 'details-licenses', 'details-relationships', 'details-go-to']) assert.ok(seen.some((panel) => panel.includes(`data-role="${role}"`)), role);
   });
 
@@ -464,7 +464,7 @@ describe('a page that opens its parts in workers', () => {
     pass();
     await shownWhen(() => nameShown(root) === 'urn:p9');
     await settled();
-    // A read takes the 5 relationships of a package and then the file.
+    // The first read stops after the 5 relationships of its package. The last one also takes the file.
     assert.deepEqual({ read, most: most - ofPage, left: held - ofPage }, { read: 5 + 6, most: 6, left: 0 });
   });
 

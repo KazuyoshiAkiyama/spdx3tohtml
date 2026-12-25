@@ -102,7 +102,7 @@ export function browserNavHost(view: Window): NavHost {
       else view.history.pushState({ nav: position }, '', url);
       return;
     } catch {
-      // pushState or replaceState may throw a SecurityError, or be missing. The hash of the location then carries the screen.
+      // pushState or replaceState may throw a SecurityError, or be missing. The hash of the location then contains the screen.
     }
     if (url === undefined) return;
     if (replace) view.location.replace(url);

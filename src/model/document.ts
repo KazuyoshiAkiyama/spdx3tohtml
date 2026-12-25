@@ -174,7 +174,7 @@ const MAX_READ_ROUNDS = 32;
 
 export type ReadElement = (position: number) => JsonObject | undefined;
 
-// whole is true until a pass of render asks for elements of more than mostParts parts. The passes after it get false and leave out what needs so many.
+// whole turns false once render asks for elements of more than mostParts parts, so that it can leave out what needs them.
 export async function renderWithPinnedParts<T>(doc: StoredDocument, render: (read: ReadElement, whole: boolean) => T, mostParts = Infinity): Promise<{ value: T; pin: Pin }> {
   const holds: Pin[] = [];
   const pin: Pin = { release: () => holds.splice(0).forEach((held) => held.release()) };

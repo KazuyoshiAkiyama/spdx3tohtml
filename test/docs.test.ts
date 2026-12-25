@@ -91,7 +91,7 @@ describe('documents', () => {
   });
 });
 
-// Each entry is a word that the project replaced, and the word to write. The glossary of CONTRIBUTING.md defines the words that stay.
+// The glossary of CONTRIBUTING.md defines the words that stay.
 const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
   [/\binspector\b|\bside panel\b|詳細欄/i, 'details panel, 詳細パネル'],
   [/\b(table|graph) page\b/i, 'Table view, Graph view'],

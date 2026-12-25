@@ -41,7 +41,7 @@ interface DetailsHandlers {
   select(index: number): void;
 }
 
-// What the panel shows beyond the element and its links, and only a document that is in memory as a whole can answer.
+// Only a document that is in memory as a whole can answer these.
 interface DetailsExtras {
   changes: readonly DiffLine[];
   copyOf?(index: number): string;

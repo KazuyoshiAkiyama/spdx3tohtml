@@ -1,8 +1,4 @@
-// Generates src/model/model-cardinality.generated.ts from the SPDX 3 model
-// source: the "External properties restrictions" section of each class file,
-// which the specification site shows as "External properties cardinality
-// updates". The JSON Schema does not contain these, so they cannot come from
-// scripts/schema-facts.mjs.
+// The JSON Schema does not contain these cardinalities, so they come from the class files of the SPDX 3 model.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

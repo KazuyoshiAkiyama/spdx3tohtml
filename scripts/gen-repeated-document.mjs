@@ -1,5 +1,4 @@
 // Writes a document of <copies> copies of the @graph of <input.json> to standard output, for pages larger than any real sample.
-// Usage: node scripts/gen-repeated-document.mjs <input.json> <copies> | node dist/cli.js -o <page.html>
 // Copy 0 is the input. Copy k > 0 appends -copy<k> to every spdxId and @id and to every string equal to one of them.
 // Each CreationInfo and the agents and tools that it names stay single and shared, as one producer writes them.
 import { readFileSync } from 'node:fs';

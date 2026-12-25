@@ -7,7 +7,7 @@ import { licenseNotes, type LicenseNote } from './tables.ts';
 export interface Inspected {
   index: number;
   element: JsonObject;
-  // null when the source has no links, which is not the same as an element without relations.
+  // null when the source has no links, which is not the same as an element without relationships.
   linked: { relations: readonly PopupRelationship[]; licenses: readonly LicenseNote[] } | null;
   listed: ListedText | null;
 }

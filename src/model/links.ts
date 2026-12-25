@@ -22,13 +22,9 @@ export interface Edges {
   readonly code: Uint8Array;
 }
 
-// target names the first element with a duplicate spdxId, so a consumer expands it to every one through byId. An id that
-// no element has is n + k, where k counts these ids in edge order.
-// The edges into t are incomingStart[t] to incomingStart[t + 1] - 1 of incoming, which holds the source of each, and of incomingCode, which
-// holds its code. t is one of the n positions, then an unknown id, then one last target that no edge enters, for an id that
-// nothing names. The relationship ends come first and then the property references, each in edge order, which is document order.
-// So a self-relationship is an edge into itself, and a relationship that names t several times has several edges into t.
+// A target is the position of the first element with the id, or n + k for an id that no element has.
 export interface Links extends Edges {
+  // The edges into t are at incomingStart[t] to incomingStart[t + 1] - 1: relationship ends, then property references, each in document order.
   readonly incomingStart: Uint32Array;
   readonly incoming: Uint32Array;
   readonly incomingCode: Uint8Array;
@@ -111,12 +107,12 @@ export function edgesFrom(links: Links, position: number): { start: number; end:
   return { start: links.start[position]!, end: links.start[position + 1]! };
 }
 
-// The target that stands for id: the first element with it, its unknown id, or the last one, which no edge enters.
+// The last target, which no edge enters, stands for an id that nothing names.
 function targetOf({ first, links }: ElementSource, id: string): number {
   return first(id) ?? links.unknownAt?.get(id) ?? links.incomingStart.length - 2;
 }
 
-// The relationships that name id at an end, each once, in document order. An id that several elements have is one target.
+// incoming is in document order, so the edges of a relationship that names id several times are next to each other.
 export function relationshipsOf(source: ElementSource, id: string): number[] {
   const { links } = source;
   const target = targetOf(source, id);

@@ -130,12 +130,12 @@ export function testFileArgs(args) {
   return { files, missing: files.filter((file) => !existsSync(resolve(ROOT, file))) };
 }
 
-// node --test runs one process per core but one, each with a V8 heap of about 4 GiB. These limits hold the processes and their heaps.
+// Without these limits, node --test runs one process per core but one, each with a V8 heap of about 4 GiB.
 // The heap limit does not bound the diff of node:assert, which test/assert-dom.mjs keeps small.
 const MAX_PROCESSES = 4;
 const HEAP_MB = 2048;
 
-// args go to node after the limits, and node takes the last of a repeated flag, so a --test-concurrency in args overrides the limit.
+// node takes the last of a repeated flag, so a --test-concurrency in args overrides the limit.
 function runTests(files, args) {
   const concurrency = Math.max(1, Math.min(MAX_PROCESSES, availableParallelism() - 1));
   return spawnSync(process.execPath, [`--max-old-space-size=${HEAP_MB}`, '--import', './test/register-vue.mjs', '--test', `--test-concurrency=${concurrency}`, ...args, ...files], { cwd: ROOT, stdio: 'inherit' }).status ?? 1;
@@ -175,6 +175,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`No such test file: ${missing.join(', ')}`);
     process.exit(2);
   }
-  // Named test files replace the light tests; node gets them in args, in their order.
+  // The named files are already in args.
   process.exit(runTests(files.length > 0 ? [] : testFiles().filter((test) => !isHeavy(test)), args));
 }
