@@ -295,6 +295,13 @@ export function menuButton<R extends GridRow>(owner: Document, label: string, cu
   return open;
 }
 
+// Puts a row and its controls in the order of the Tab key, or takes them out of it.
+export function setStops(row: HTMLElement | null, to: 0 | -1): void {
+  if (!row) return;
+  row.tabIndex = to;
+  for (const control of row.querySelectorAll<HTMLElement>('button, a[href]')) control.tabIndex = to;
+}
+
 export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, columns, scrollLeft }: GridSpec, handlers: GridHandlers<R>): Grid<R> {
   const owner = host.ownerDocument;
   const strips = new Map<string, HTMLButtonElement>();
@@ -496,12 +503,6 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     if (clip.html !== undefined) event.clipboardData.setData('text/html', clip.html);
   };
   owner.addEventListener('copy', onCopy);
-
-  function setStops(row: HTMLElement | null, to: 0 | -1): void {
-    if (!row) return;
-    row.tabIndex = to;
-    for (const control of row.querySelectorAll<HTMLElement>('button, a[href]')) control.tabIndex = to;
-  }
 
   function activeCell(): { row: TabulatorRow; cell: TabulatorCell; column: string } | null {
     const [range] = table.getRanges();
