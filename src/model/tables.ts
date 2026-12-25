@@ -5,7 +5,7 @@ import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { relationshipRowsOf } from './digest.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type DocumentIndex, type NodeLookup } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
-import { referrersOf, relationshipsOf } from './links.ts';
+import { eachReferrer, relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
 import { displayName, nodeLabel, tabFor, tabOfClass, type GridTab, type TabId } from './tabs.ts';
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
@@ -274,11 +274,11 @@ function deriveFacts(index: DocumentIndex): TableFacts {
     const id = obj ? elementId(obj) : undefined;
     const set = users.get(at) ?? new Set<string>();
     if (id !== undefined) {
-      for (const referrer of referrersOf(index, id)) {
-        if (referrer.index === at) continue;
-        const from = graph[referrer.index];
-        set.add((from ? elementId(from) : undefined) ?? `#${referrer.index}`);
-      }
+      eachReferrer(index, id, (source) => {
+        if (source === at) return;
+        const from = graph[source];
+        set.add((from ? elementId(from) : undefined) ?? `#${source}`);
+      });
       set.delete(id);
     }
     licenseUsers.set(at, set.size);

@@ -15,7 +15,7 @@ import { CONTENT_SECURITY_POLICY, GRAPH_SCRIPT } from '../src/html/page.ts';
 import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/model/document.ts';
 import { assignRelationships, createElement, createRelationship } from '../src/model/edit.ts';
 import { documentIndex } from '../src/model/index.ts';
-import { referrersOf, relationshipsOf } from '../src/model/links.ts';
+import { eachReferrer, relationshipsOf } from '../src/model/links.ts';
 import { DETAIL_SIDE_LIMIT, detailElements, detailGraph } from '../src/model/detail-graph.ts';
 import { popupCard, relativesOf } from '../src/model/popup.ts';
 import { DEFAULT_EDGE_COLOR, edgeColor, graphElements, legendEntries } from '../src/model/presentation.ts';
@@ -170,7 +170,11 @@ describe('property references', () => {
 
   it('indexes each property reference under the id it names, and no relationship', () => {
     const index = documentIndex(doc);
-    const referrers = (id: string): string[] => referrersOf(index, id).map((ref) => `${ref.index} ${ref.key}`);
+    const referrers = (id: string): string[] => {
+      const found: string[] = [];
+      eachReferrer(index, id, (source, key) => found.push(`${source} ${key}`));
+      return found;
+    };
     assert.deepEqual(referrers('_:info'), ['1 creationInfo', '2 creationInfo', '3 creationInfo', '4 creationInfo', '5 creationInfo']);
     assert.deepEqual(referrers('urn:agent'), ['0 createdBy', '3 suppliedBy']);
     assert.deepEqual(referrers('urn:p'), ['2 rootElement', '2 element', '4 subject']);

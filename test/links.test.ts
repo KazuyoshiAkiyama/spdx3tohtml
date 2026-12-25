@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, edgesFrom, edgesTo, FROM, idOf, keyOf, linksOf, referrersOf, relationshipsOf, sourceOf, TO, type Links } from '../src/model/links.ts';
+import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, linksOf, relationshipsOf, TO, type Links } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
 import { linkMaps } from './support/link-maps.ts';
 
@@ -31,6 +31,12 @@ function derive(links: Links, graph: DocumentIndex['graph']): Derived {
     }
   }
   return { relationships, referrers };
+}
+
+function referrersOf(index: DocumentIndex, id: string): { index: number; key: string }[] {
+  const found: { index: number; key: string }[] = [];
+  eachReferrer(index, id, (source, key) => found.push({ index: source, key }));
+  return found;
 }
 
 function assertSameAsMaps(doc: SpdxDocument): void {
@@ -75,7 +81,7 @@ describe('the links of a document', () => {
     assert.deepEqual(links.unknown, ['urn:t:zed', 'urn:t:abe']);
     assert.equal(idOf(links, index.graph, n + 1), 'urn:t:abe');
     const r2 = index.first('urn:t:r2')!;
-    assert.deepEqual([...edgesTo(links, r2)].map((edge) => sourceOf(links, edge)), [r2, r2]);
+    assert.deepEqual([...links.into.subarray(links.intoStart[r2], links.intoStart[r2 + 1])], [r2, r2]);
     assert.deepEqual(relationshipsOf(index, 'urn:t:r2'), [r2]);
     assert.deepEqual(relationshipsOf(index, 'urn:t:zed'), [r1]);
     assert.deepEqual(referrersOf(index, 'urn:t:ann'), [0, r1, r2].map((at) => ({ index: at, key: 'createdBy' })));

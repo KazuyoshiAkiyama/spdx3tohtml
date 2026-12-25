@@ -1,7 +1,7 @@
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, propertyRefs } from './index.ts';
 import { str } from './json.ts';
-import { referrersOf, relationshipsOf } from './links.ts';
+import { eachReferrer, relationshipsOf } from './links.ts';
 import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type DetailSide, type GraphElements } from './presentation.ts';
 
 interface DetailNode {
@@ -85,12 +85,12 @@ export function detailGraph(doc: SpdxDocument, center: number): DetailGraph {
   }
 
   if (centerId !== undefined) {
-    for (const referrer of referrersOf(index, centerId)) {
-      const obj = graph[referrer.index];
-      if (referrer.index === center || !obj || isRelationship(obj)) continue;
-      place(referrer.index, 'in');
-      addEdge({ source: referrer.index, target: center, label: referrer.key });
-    }
+    eachReferrer(index, centerId, (source, key) => {
+      const obj = graph[source];
+      if (source === center || !obj || isRelationship(obj)) return;
+      place(source, 'in');
+      addEdge({ source, target: center, label: key });
+    });
   }
 
   const infoIndexes = edges

@@ -4,7 +4,7 @@ import { CREATABLE_SECURITY_CLASS, isKindOf, isShownOnly, isShownOnlyClass, prim
 import { documentIndex } from './index.ts';
 import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
-import { referrersOf, relationshipsOf } from './links.ts';
+import { eachReferrer, relationshipsOf } from './links.ts';
 import type { Renames } from './stamp.ts';
 import { nodeLabel } from './tabs.ts';
 
@@ -179,31 +179,31 @@ function planDelete(doc: SpdxDocument, index: number, withReferrers: boolean): D
       if (!rewritten) plan.impact.changed += 1;
     }
     if (!withReferrers) continue;
-    for (const referrer of referrersOf(found, id)) {
-      if (MEMBER_KEYS.has(referrer.key)) continue;
-      if (plan.drop.has(referrer.index)) {
-        plan.named.get(referrer.index)?.add(referrer.key);
-        continue;
+    eachReferrer(found, id, (source, key) => {
+      if (MEMBER_KEYS.has(key)) return;
+      if (plan.drop.has(source)) {
+        plan.named.get(source)?.add(key);
+        return;
       }
-      plan.drop.add(referrer.index);
-      plan.named.set(referrer.index, new Set([referrer.key]));
-      if (plan.rewrite.delete(referrer.index)) plan.impact.changed -= 1;
-      queue.push(referrer.index);
-    }
+      plan.drop.add(source);
+      plan.named.set(source, new Set([key]));
+      if (plan.rewrite.delete(source)) plan.impact.changed -= 1;
+      queue.push(source);
+    });
   }
   const trimmed = new Set<number>();
   for (const id of cascaded) {
-    for (const referrer of referrersOf(found, id)) {
-      if (plan.drop.has(referrer.index)) continue;
-      const holder = plan.rewrite.get(referrer.index) ?? found.graph[referrer.index];
-      const left = MEMBER_KEYS.has(referrer.key) && holder ? withoutMember(holder[referrer.key], id) : undefined;
-      if (!holder || left === undefined || left === holder[referrer.key]) {
+    eachReferrer(found, id, (source, key) => {
+      if (plan.drop.has(source)) return;
+      const holder = plan.rewrite.get(source) ?? found.graph[source];
+      const left = MEMBER_KEYS.has(key) && holder ? withoutMember(holder[key], id) : undefined;
+      if (!holder || left === undefined || left === holder[key]) {
         plan.impact.properties += 1;
-        continue;
+        return;
       }
-      plan.rewrite.set(referrer.index, withKey(holder, referrer.key, left));
-      trimmed.add(referrer.index);
-    }
+      plan.rewrite.set(source, withKey(holder, key, left));
+      trimmed.add(source);
+    });
   }
   plan.impact.listed = trimmed.size;
   return plan;
