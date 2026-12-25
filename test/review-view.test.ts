@@ -388,7 +388,7 @@ describe('interface language', () => {
     click(page, 'button[data-role="page-table"]');
     const headings = (): string[] => [...page.root.querySelectorAll('.tabulator-header button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
     assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
-    assert.deepEqual(headings().slice(-4), ['Files', 'Dependency count', 'Depends on', 'Vulnerabilities']);
+    assert.deepEqual(headings().slice(-4), ['Files', 'Dependencies', 'Depends on', 'Vulnerabilities']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
     click(page, 'button[data-lang="ja"]');
     assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);

@@ -247,7 +247,7 @@ describe('Back and Forward between the screens', () => {
     openPackageGraph(graph, 'library');
     graph.pick('urn:lib-file', 'node');
     jumpAndUndo(graph);
-    assert.equal(graph.scope(), 'Showing only: library×');
+    assert.equal(graph.scope(), 'Scope: library×');
 
     const table = open(outside, '#scope=urn%3Alib&tab=files');
     table.choose('lib.c');
@@ -329,7 +329,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   it('goes back over the package graph of a package, and forward again, with the way back to the table each time', () => {
     const page = open();
     openPackageGraph(page, 'library');
-    assert.equal(page.scope(), 'Showing only: library×');
+    assert.equal(page.scope(), 'Scope: library×');
     assert.ok(page.root.querySelector('#graph-pane button[data-role="graph-return"]'));
     assert.match(page.past.host.hash(), /page=graph.*scope=urn%3Alib.*from=table/);
     const scoped = page.drawn();
@@ -339,7 +339,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     assert.equal(page.scope(), null);
     page.past.forward();
     assert.equal(page.screen().page, 'graph');
-    assert.equal(page.scope(), 'Showing only: library×');
+    assert.equal(page.scope(), 'Scope: library×');
     assert.deepEqual(page.drawn(), scoped);
 
     page.click('#graph-pane button[data-role="graph-return"]');
@@ -352,7 +352,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     const page = open();
     openPackageGraph(page, 'library');
     const reloaded = open(SAMPLE, '', {}, page.past);
-    assert.equal(reloaded.scope(), 'Showing only: library×');
+    assert.equal(reloaded.scope(), 'Scope: library×');
     assert.ok(reloaded.root.querySelector('#graph-pane button[data-role="graph-return"]'));
     reloaded.click('#graph-pane button[data-role="graph-return"]');
     assert.deepEqual(reloaded.screen(), { tab: 'packages', page: 'table', inspected: 'library' });
@@ -364,7 +364,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
 
   it('goes back to the tab of the hash from a package graph that a link opens', () => {
     const page = open(SAMPLE, '#page=graph&tab=files&scope=urn%3Alib&from=table');
-    assert.equal(page.scope(), 'Showing only: library×');
+    assert.equal(page.scope(), 'Scope: library×');
     page.click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page.screen().page, 'table');
     assert.equal(page.screen().tab, 'files');
@@ -376,7 +376,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     page.fire(page.row('library'), 'contextmenu');
     page.click('button[data-role="menu-scope"]');
     page.click('button[data-role="page-graph"]');
-    assert.equal(page.scope(), 'Showing only: library×');
+    assert.equal(page.scope(), 'Scope: library×');
     assert.equal(page.root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
     assert.doesNotMatch(page.past.host.hash(), /from=/);
     const reloaded = open(SAMPLE, '', {}, page.past);
@@ -420,7 +420,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     const page = open();
     page.tab('files');
     page.fire(page.row('lib.c').querySelector('button[data-role="package-graph"]') ?? page.root, 'click');
-    assert.equal(page.scope(), 'Showing only: lib.c×');
+    assert.equal(page.scope(), 'Scope: lib.c×');
     const reloaded = open(SAMPLE, '', {}, page.past);
     reloaded.click('#graph-pane button[data-role="graph-return"]');
     assert.deepEqual(reloaded.screen(), { tab: 'files', page: 'table', inspected: 'lib.c' });
@@ -685,7 +685,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
       { type: 'Annotation', spdxId: 'urn:note', name: 'note', annotationType: 'other', subject: 'urn:pkg-3' },
     ]));
     openPackageGraph(page, 'pkg-3');
-    assert.equal(page.scope(), 'Showing only: pkg-3×');
+    assert.equal(page.scope(), 'Scope: pkg-3×');
     const scoped = page.drawn();
     page.pick('urn:pkg-3', 'node');
     const choice = page.find<HTMLSelectElement>('select[data-role="popup-jump-choice"]');
@@ -696,7 +696,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(title(page), 'file-9-9');
     assert.equal(page.scope(), null);
     page.past.back();
-    assert.equal(page.scope(), 'Showing only: pkg-3×');
+    assert.equal(page.scope(), 'Scope: pkg-3×');
     assert.equal(title(page), 'pkg-0');
     assert.deepEqual(page.drawn(), scoped);
 
@@ -714,13 +714,13 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     page.pick('urn:pkg-3', 'node');
     page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'pkg-0');
-    assert.equal(page.scope(), 'Showing only: pkg-3×');
+    assert.equal(page.scope(), 'Scope: pkg-3×');
     page.click('button[data-role="popup-jump"]');
     assert.equal(title(page), 'file-9-9');
     assert.equal(page.scope(), null);
     page.click('button[data-role="mode-edit"]');
     page.click('button[data-role="undo"]');
-    assert.equal(page.scope(), 'Showing only: pkg-3×');
+    assert.equal(page.scope(), 'Scope: pkg-3×');
     assert.equal(page.screen().inspected, 'pkg-0');
   });
 
@@ -787,9 +787,9 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     const options = (): string[] => [...page.root.querySelectorAll<HTMLOptionElement>('#inspector select[data-role="inspector-jump-choice"] option')].map((option) => `${option.disabled ? 'disabled ' : ''}${option.textContent}`);
     assert.equal(options().length, 51);
     assert.deepEqual(options().slice(0, 2), ['↖︎ contains: pkg-1', '↖︎ dependsOn: pkg-0']);
-    assert.equal(options().at(-1), 'disabled 11 more are not listed. The Relationships tab lists the relationships.');
+    assert.equal(options().at(-1), 'disabled 11 more are not listed. On a page with tables, the Relationships tab lists the relationships.');
     page.click('button[data-lang="ja"]');
-    assert.equal(options().at(-1), 'disabled ほか 11 件は一覧にありません。関係は「関係」タブにあります。');
+    assert.equal(options().at(-1), 'disabled ほか 11 件は一覧にありません。表のあるページでは、関係を「関係」タブで確認できます。');
   });
 
   it('selects the parent in the table on the Table page, as the jump from a validation issue does', () => {

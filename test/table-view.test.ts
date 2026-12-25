@@ -699,7 +699,7 @@ describe('row menu and package scope', () => {
     const { row, fire, find, root, tab, names, counts, click, rows, table } = open();
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: library×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: library×');
     assert.equal(row('library').className, 'tabulator-row row-marked');
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
     tab('files');
@@ -710,7 +710,7 @@ describe('row menu and package scope', () => {
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(rows().length, 5);
     click('button[data-role="undo"]');
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: library×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: library×');
     assert.equal(rows().length, 3);
     click('button[data-role="undo"]');
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);

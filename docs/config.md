@@ -22,7 +22,7 @@ tables:
 
 ## Show any SPDX property as a column
 
-A column name that is not a known column of the table can be any SPDX 3.0.1 property that an element of that table can carry. The bundled SPDX schema is the only source of the names, so a name that the schema does not have is an error.
+A column name that is not a built-in column of the table can be any SPDX 3.0.1 property that an element of that table can have. The bundled SPDX schema is the only source of the names, so a name that the schema does not have is an error.
 
 Write the name without the profile prefix. The column for `software_attributionText` is `attributionText`. The heading shows the full SPDX name. The prefixed name is accepted only when two properties of one table share a bare name, and then the bare name is an error. SPDX 3.0.1 has no such pair, so the bare name always works today.
 
@@ -85,10 +85,10 @@ tables:
 ```
 
 ```text
-Config tables.packages.columns.builtDate: unknown column. Did you mean builtTime? Known columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, comment, primaryPurpose, files, dependencyCount, dependencies, vulnerabilities. Any SPDX 3.0.1 property of the elements in this table is also accepted
+Config tables.packages.columns.builtDate: unknown column. Did you mean builtTime? Built-in columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, comment, primaryPurpose, files, dependencyCount, dependencies, vulnerabilities. Any SPDX 3.0.1 property of the elements in this table is also accepted
 ```
 
-A property that no element of the table can carry. The message names the tables that can:
+A property that no element of the table can have. The message names the tables that can:
 
 ```yaml error
 version: 1
@@ -100,7 +100,7 @@ tables:
 ```
 
 ```text
-Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can carry it. Write it under tables.licenses.columns instead. Known columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, comment, primaryPurpose, files, dependencyCount, dependencies, vulnerabilities. Any SPDX 3.0.1 property of the elements in this table is also accepted
+Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can have it. Write it under tables.licenses.columns instead. Built-in columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, comment, primaryPurpose, files, dependencyCount, dependencies, vulnerabilities. Any SPDX 3.0.1 property of the elements in this table is also accepted
 ```
 
 A prefixed name where the bare name works:
