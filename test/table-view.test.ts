@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { graphOf } from '../src/model/document.ts';
 import { mountTabulator } from '../src/app/table.ts';
 import { fixture } from './fixture.ts';
-import { docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, SAMPLE } from './support/table-page.ts';
+import { cellSelector, docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, ROW, SAMPLE } from './support/table-page.ts';
 
 const panelRows = (panel: Element, section: string): string[][] => [...panel.querySelectorAll(`section[data-section="${section}"] dl > div`)].map((pair) => [pair.querySelector('dt')?.textContent ?? '', pair.querySelector('dd')?.textContent ?? '']);
 
@@ -190,7 +190,7 @@ describe('table page', () => {
     assert.deepEqual(shown(cell('Ann', 'name').firstElementChild), [false, 'Ann', 'Ann']);
     assert.deepEqual(filterValues('name'), [[false, 'Ann', 'Ann'], [true, 'urn:custom', 'urn:custom']]);
     tab('relationships');
-    const chips = rows().flatMap((row) => [...row.querySelectorAll('.tabulator-cell[tabulator-field="c-from"] .chip, .tabulator-cell[tabulator-field="c-to"] .chip')]);
+    const chips = rows().flatMap((row) => [...row.querySelectorAll(`${cellSelector('from')} .chip, ${cellSelector('to')} .chip`)]);
     assert.deepEqual(chips.map(shown).slice(0, 4), [
       [false, 'named', 'urn:named'],
       [true, 'urn:bare-file', 'urn:bare-file'],
@@ -219,7 +219,7 @@ describe('table page', () => {
     assert.equal(inspected(), 'Ann');
     assert.equal(rows().some((item) => item.hasAttribute('aria-selected')), false);
     tab('relationships');
-    const targets = rows().filter((item) => item.querySelector('.tabulator-cell[tabulator-field="c-id"]')?.textContent === 'urn:r3');
+    const targets = rows().filter((item) => item.querySelector(cellSelector('id'))?.textContent === 'urn:r3');
     assert.equal(targets.length, 2);
     fire(targets[1] ?? targets[0]!, 'click');
     assert.deepEqual(rows().filter((item) => item.hasAttribute('aria-selected')), targets);
@@ -458,7 +458,7 @@ describe('headings and the column picker', () => {
     assert.ok(root.querySelector('[data-role="column-picker"]'));
     assert.equal(headings(root).includes('id'), false);
     assert.equal(headings(root).includes('cpe'), false);
-    assert.equal(root.querySelector('.tabulator-cell[tabulator-field="c-id"]'), null);
+    assert.equal(root.querySelector(cellSelector('id')), null);
     assert.equal(cell('firmware', 'supplier').textContent, 'Ann');
     assert.equal(find('[data-role="columns-hidden"]').textContent, '2 hidden');
     toggle('id');
@@ -677,7 +677,7 @@ describe('row menu and package scope', () => {
   it('opens the row menu from the button, a right click, and the context menu key', () => {
     const { row, fire, find, root, document, tab } = open();
     const items = (): (string | undefined)[] => [...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']);
-    fire(find('.tabulator-tableholder .tabulator-row button[data-role="row-menu-open"]'), 'click');
+    fire(find(`${ROW} button[data-role="row-menu-open"]`), 'click');
     assert.deepEqual(items(), ['menu-package-graph', 'menu-scope', 'menu-details']);
     assert.equal(find('[data-role="row-menu"]').getAttribute('role'), 'menu');
     fire(document.body, 'keydown', 'Escape');
@@ -756,7 +756,7 @@ describe('hiding a column from its heading', () => {
     const [strip] = strips(page);
     assert.equal(strips(page).length, 1);
     assert.equal(strip?.getAttribute('aria-label'), 'Show column: suppliedBy');
-    assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 3);
+    assert.equal(page.root.querySelectorAll(ROW).length, 3);
     page.fire(strip as Element, 'click');
     assert.deepEqual(heads(page), before);
     assert.equal(strips(page).length, 0);

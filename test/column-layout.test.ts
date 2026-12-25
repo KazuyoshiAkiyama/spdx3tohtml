@@ -13,6 +13,7 @@ import { compressionsSettled, repoPath } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector } from './support/table-page.ts';
 
 const FROZEN: Readonly<Record<GridTab, readonly string[]>> = {
   packages: ['name', 'id', 'type', 'version', 'supplier', 'originator', 'download', 'hashes', 'homePage', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'purpose', 'files', 'dependencyCount', 'dependencies', 'vulnerabilities'],
@@ -99,22 +100,22 @@ describe('a table page with a layout', () => {
 
   it('aligns the cells of a column that sets align, numbers included', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, files: { align: 'left' }, cpe: { align: 'center' } } } } }));
-    const style = (column: string): string | undefined => root.querySelector<HTMLElement>(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`)?.style.textAlign;
+    const style = (column: string): string | undefined => root.querySelector<HTMLElement>(`.tabulator-tableholder ${cellSelector(column)}`)?.style.textAlign;
     assert.equal(style('files'), 'left');
     assert.equal(style('cpe'), 'center');
     assert.equal(style('name'), 'left');
-    assert.equal(root.querySelector<HTMLElement>('.tabulator-tableholder .tabulator-cell[tabulator-field="c-files"] .cell-number')?.style.textAlign, 'left');
+    assert.equal(root.querySelector<HTMLElement>(`.tabulator-tableholder ${cellSelector('files')} .cell-number`)?.style.textAlign, 'left');
   });
 
   it('draws the cells of a monospace column in the monospace style and no other', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, spdxId: { monospace: true }, cpe: { monospace: false } } } } }));
-    const mono = (column: string): boolean => root.querySelector(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`)?.classList.contains('cell-mono') ?? false;
+    const mono = (column: string): boolean => root.querySelector(`.tabulator-tableholder ${cellSelector(column)}`)?.classList.contains('cell-mono') ?? false;
     assert.deepEqual(['name', 'id', 'cpe'].map(mono), [false, true, false]);
   });
 
   it('lets the cells of a wrap column wrap and keeps every other column truncated', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: {}, copyrightText: { wrap: true }, cpe: {} } } } }));
-    const wraps = (column: string): boolean => root.querySelector(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`)?.classList.contains('cell-wrap') ?? false;
+    const wraps = (column: string): boolean => root.querySelector(`.tabulator-tableholder ${cellSelector(column)}`)?.classList.contains('cell-wrap') ?? false;
     assert.deepEqual(['name', 'copyright', 'cpe'].map(wraps), [false, true, false]);
   });
 

@@ -7,6 +7,7 @@ import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 type Step = keyof typeof STEPS;
 
@@ -16,10 +17,10 @@ const STEPS = {
   view: (page: Page) => click(page, 'button[data-role="mode-view"]'),
   edit: (page: Page) => click(page, 'button[data-role="mode-edit"]'),
   files: (page: Page) => click(page, 'button[data-role="tab"][data-tab="files"]'),
-  first: (page: Page) => click(page, '.tabulator-tableholder .tabulator-row:nth-of-type(1)'),
-  second: (page: Page) => click(page, '.tabulator-tableholder .tabulator-row:nth-of-type(2)'),
+  first: (page: Page) => click(page, `${ROW}:nth-of-type(1)`),
+  second: (page: Page) => click(page, `${ROW}:nth-of-type(2)`),
   attempt: (page: Page) => key(page, 'Delete'),
-  doubleClick: (page: Page) => fire(page, '.tabulator-tableholder .tabulator-row:nth-of-type(1) .tabulator-cell[tabulator-field="c-version"]', 'dblclick'),
+  doubleClick: (page: Page) => fire(page, `${ROW}:nth-of-type(1) ${cellSelector('version')}`, 'dblclick'),
   escape: (page: Page) => key(page, 'Escape'),
   switchToEdit: (page: Page) => click(page, 'button[data-role="notice-edit"]'),
   close: (page: Page) => click(page, 'button[data-role="notice-close"]'),

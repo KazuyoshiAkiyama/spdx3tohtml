@@ -8,6 +8,7 @@ import { NEUTRAL, page as graphPage } from './support/graph-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 type SelectNode = Parameters<NonNullable<MountOptions['attachGraph']>>[3];
 type SelectBox = Parameters<NonNullable<MountOptions['attachGraph']>>[4];
@@ -102,7 +103,7 @@ const GRID_TABS = ['packages', 'files', 'licenses', 'relationships', 'other'] as
 
 function rowsOf(page: Page, tab: (typeof GRID_TABS)[number]): Element[] {
   click(page, `button[data-role="tab"][data-tab="${tab}"]`);
-  return [...page.root.querySelectorAll('.tabulator-tableholder .tabulator-row')];
+  return [...page.root.querySelectorAll(ROW)];
 }
 
 function rowCount(page: Page): number {
@@ -110,7 +111,7 @@ function rowCount(page: Page): number {
 }
 
 function rowNamed(page: Page, name: string): Element {
-  const named = (row: Element): boolean => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name;
+  const named = (row: Element): boolean => row.querySelector(cellSelector('name'))?.textContent === name;
   for (const matches of [named, (row: Element) => row.textContent?.includes(name) === true]) {
     for (const tab of GRID_TABS) {
       const row = rowsOf(page, tab).find(matches);
@@ -426,10 +427,10 @@ describe('search', () => {
         search.value = value;
         search.dispatchEvent(event(page.document, 'input'));
       }
-      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 1);
+      assert.equal(page.root.querySelectorAll(ROW).length, 1);
       assert.equal(search.value, 'bet');
       await new Promise((resolve) => setTimeout(resolve, 60));
-      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 0);
+      assert.equal(page.root.querySelectorAll(ROW).length, 0);
       assert.equal(updates, before + 1);
     });
 
@@ -442,14 +443,14 @@ describe('search', () => {
       const search = find<HTMLInputElement>(page.root, `input[data-role="${role}"]`);
       search.value = 'bet';
       search.dispatchEvent(event(page.document, 'input'));
-      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 1);
+      assert.equal(page.root.querySelectorAll(ROW).length, 1);
       const enter = event(page.document, 'keydown');
       Object.defineProperty(enter, 'key', { value: 'Enter' });
       search.dispatchEvent(enter);
-      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 0);
+      assert.equal(page.root.querySelectorAll(ROW).length, 0);
       search.value = '';
       search.dispatchEvent(event(page.document, 'input'));
-      assert.equal(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length, 1);
+      assert.equal(page.root.querySelectorAll(ROW).length, 1);
     });
   }
 

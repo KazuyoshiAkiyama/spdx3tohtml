@@ -7,6 +7,7 @@ import { mount } from '../src/app/mount.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { ROW } from './support/table-page.ts';
 
 const SOURCE = readFileSync(new URL('../fixtures/rich-sample.spdx.json', import.meta.url), 'utf8');
 
@@ -35,7 +36,7 @@ describe('the graph card of a selected relationship', () => {
     const page = open('table');
     page.click(page.root.querySelector('[role="tab"][data-tab="relationships"]'));
     page.click(page.root.querySelector('button[data-role="page-graph"]'));
-    page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
+    page.click(page.root.querySelector(ROW));
     assert.match(page.root.querySelector('#inspector')?.textContent ?? '', /Relationship/);
     assert.equal(page.popup(), 0);
   });

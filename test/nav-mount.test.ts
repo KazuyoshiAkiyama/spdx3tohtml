@@ -11,6 +11,7 @@ import { largeGraph } from './support/large-graph.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 function rel(id: string, from: string, relationshipType: string, to: string[]): Record<string, unknown> {
   return { type: 'Relationship', spdxId: id, from, relationshipType, to };
@@ -78,9 +79,9 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     target.dispatchEvent(event);
   };
   const click = (selector: string): void => fire(find(selector), 'click');
-  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')];
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(ROW)];
   const rowWhere = (column: string, name: string, other?: [string, string]): HTMLElement => {
-    const cellText = (item: HTMLElement, id: string): string | undefined => item.querySelector(`.tabulator-cell[tabulator-field="c-${id}"]`)?.textContent ?? undefined;
+    const cellText = (item: HTMLElement, id: string): string | undefined => item.querySelector(cellSelector(id))?.textContent ?? undefined;
     const found = rows().find((item) => cellText(item, column) === name && (other === undefined || cellText(item, other[0])?.endsWith(other[1]) === true));
     assert.ok(found, name);
     return found;
@@ -94,7 +95,7 @@ function open(source: string = SAMPLE, initial = '', extra: Partial<MountOptions
     pick: (id: string | null, origin: GraphSelectOrigin): void => pick(id === null ? null : graphOf(mounted.getDocument()).findIndex((obj) => obj['spdxId'] === id), origin),
     drawn: (): string[] => (seen.at(-1)?.nodes ?? []).map((node) => node.data.label).sort(),
     picks: (): string[] => shownPicks.map((index) => String(graphOf(mounted.getDocument())[index]?.['spdxId'])),
-    names: (): string[] => rows().map((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent ?? ''),
+    names: (): string[] => rows().map((item) => item.querySelector(cellSelector('name'))?.textContent ?? ''),
     steps: (): (string | null)[] => [...root.querySelectorAll('#graph-pane [data-role="trail-step"]')].map((step) => step.textContent),
     scope: (): string | null => root.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
     screen: () => ({
@@ -216,7 +217,7 @@ describe('Back and Forward between the screens', () => {
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: '' });
     page.past.forward();
     assert.equal(page.screen().tab, 'files');
-    assert.ok(page.root.querySelector('.tabulator-tableholder .tabulator-row[aria-selected="true"]'));
+    assert.ok(page.root.querySelector(`${ROW}[aria-selected="true"]`));
   });
 
   it('undoes a jump to a validation issue that leaves the package scope back to the scope and the selection before it, on the Graph and the Table page', () => {
@@ -800,7 +801,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     const before = page.past.entries.length;
     page.click('#inspector button[data-role="inspector-jump"]');
     assert.deepEqual(page.screen(), { tab: 'packages', page: 'table', inspected: 'pkg-3' });
-    assert.equal(page.root.querySelector('.tabulator-tableholder .tabulator-row[aria-selected="true"] .tabulator-cell[tabulator-field="c-name"]')?.textContent, 'pkg-3');
+    assert.equal(page.root.querySelector(`${ROW}[aria-selected="true"] ${cellSelector('name')}`)?.textContent, 'pkg-3');
     assert.equal(page.past.entries.length, before + 1);
     page.past.back();
     assert.deepEqual(page.screen(), { tab: 'files', page: 'table', inspected: 'file-3-4' });

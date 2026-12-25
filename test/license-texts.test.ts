@@ -9,6 +9,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts } from './support/page.ts';
 import { runCli, type Outcome } from './support/cli.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const LIST = licenseTexts();
 const MIT = LIST.texts['MIT'] ?? '';
@@ -99,7 +100,7 @@ describe('the details of a license', () => {
       target.dispatchEvent(new owner.Event('click', { bubbles: true, cancelable: true }));
     };
     click(root.querySelector('button[data-role="tab"][data-tab="licenses"]'));
-    const choose = (name: string): void => click([...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((row) => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name)?.querySelector('.tabulator-cell[tabulator-field="c-kind"]'));
+    const choose = (name: string): void => click([...root.querySelectorAll(ROW)].find((row) => row.querySelector(cellSelector('name'))?.textContent === name)?.querySelector(cellSelector('kind')));
     openableDialogs(root);
     const exportFile = async (button: string): Promise<string> => {
       const blobs: Blob[] = [];
@@ -141,10 +142,10 @@ describe('the details of a license', () => {
   it('keep the license when Delete is pressed in its text', () => {
     const { root, choose, press } = open(true, true);
     choose('MIT');
-    const licenses = (): number => root.querySelectorAll('.tabulator-tableholder .tabulator-row').length;
+    const licenses = (): number => root.querySelectorAll(ROW).length;
     for (const key of ['Delete', 'Backspace']) press(root.querySelector('[data-role="listed-text"] pre'), key);
     assert.equal(licenses(), 2);
-    press(root.querySelector('.tabulator-tableholder .tabulator-row[aria-selected="true"]'), 'Delete');
+    press(root.querySelector(`${ROW}[aria-selected="true"]`), 'Delete');
     assert.equal(licenses(), 1);
   });
 

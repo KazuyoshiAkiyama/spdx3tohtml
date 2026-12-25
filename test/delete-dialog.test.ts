@@ -9,6 +9,7 @@ import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, question, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { ROW } from './support/table-page.ts';
 
 type Obj = Record<string, unknown>;
 
@@ -288,7 +289,7 @@ describe('the dialog of a delete that other objects name', () => {
     page.click('[data-role="palette-type"][data-type="software_Package"]');
     page.connect('urn:agent', 'urn:a');
     page.click('button[data-role="page-table"]');
-    const alpha = [...page.root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((row) => row.textContent?.includes('alpha'));
+    const alpha = [...page.root.querySelectorAll(ROW)].find((row) => row.textContent?.includes('alpha'));
     assert.ok(alpha);
     page.click(alpha);
     page.click('button[data-role="page-graph"]');

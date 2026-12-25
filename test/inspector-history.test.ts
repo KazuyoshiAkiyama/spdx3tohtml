@@ -6,6 +6,7 @@ import { indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const SAMPLE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -37,7 +38,7 @@ function open() {
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new view.Event(type, { bubbles: true, cancelable: true }));
   const click = (selector: string): void => fire(find(selector), 'click');
   const choose = (name: string): void => {
-    const row = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
+    const row = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === name);
     assert.ok(row, name);
     fire(row, 'click');
   };

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { mountTabulator, type Grid, type GridColumn, type GridHandlers, type GridModel, type GridMount, type GridRow, type GridSpec } from '../src/app/table.ts';
 import { freshRoot } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
-import { fire } from './support/table-page.ts';
+import { cellSelector, fire, ROW } from './support/table-page.ts';
 
 // The other light tests drive the grid of test/support/plain-grid.ts in place of Tabulator, which draws its rows after a wait.
 
@@ -48,10 +48,10 @@ function picture(host: Element): unknown {
         parent: button.parentElement?.className,
       })),
     })),
-    rows: [...host.querySelectorAll('.tabulator-tableholder .tabulator-row')].map((row, at) => ({
+    rows: [...host.querySelectorAll(ROW)].map((row, at) => ({
       ...attributesOf(row, ['data-key', 'data-change', 'aria-selected', 'tabindex', 'role']),
       classes: classesOf(row),
-      nth: host.querySelector(`.tabulator-tableholder .tabulator-row:nth-of-type(${at + 1})`) === row,
+      nth: host.querySelector(`${ROW}:nth-of-type(${at + 1})`) === row,
       cells: [...row.querySelectorAll('.tabulator-cell')].map((cell) => ({
         ...attributesOf(cell, ['tabulator-field', 'role']),
         classes: classesOf(cell),
@@ -138,7 +138,6 @@ async function both<T>(read: (page: Mounted) => T, spec?: Partial<GridSpec>): Pr
   return { real: out[0] as T, test: out[1] as T };
 }
 
-const ROW = '.tabulator-tableholder .tabulator-row';
 const GESTURES: Record<string, { act(page: Mounted): void; calls: unknown[][] }> = {
   'a click on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="b"]`), 'click'), calls: [['select', 'row b', 'press']] },
   'Enter on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'Enter'), calls: [['select', 'row c', 'press']] },
@@ -147,9 +146,9 @@ const GESTURES: Record<string, { act(page: Mounted): void; calls: unknown[][] }>
   'ArrowDown on the last row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'ArrowDown'), calls: [['walkPast', 1]] },
   'ArrowUp on the first row': { act: ({ find }) => fire(find(`${ROW}[data-key="a"]`), 'keydown', 'ArrowUp'), calls: [['walkPast', -1]] },
   'the menu key on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="b"]`), 'keydown', 'ContextMenu'), calls: [['menu', 'row b', { x: 40, y: 0 }, undefined]] },
-  'a double click on a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="b"] .tabulator-cell[tabulator-field="c-files"]`), 'dblclick'), calls: [['edit', 'row b', 'files', '<c-files>']] },
-  'a double click in a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="b"] .tabulator-cell[tabulator-field="c-files"] .cell-number`), 'dblclick'), calls: [['edit', 'row b', 'files', '<c-files>']] },
-  'a context menu on a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="c"] .tabulator-cell[tabulator-field="c-size"]`), 'contextmenu'), calls: [['menu', 'row c', { x: undefined, y: undefined }, 'size']] },
+  'a double click on a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="b"] ${cellSelector('files')}`), 'dblclick'), calls: [['edit', 'row b', 'files', '<c-files>']] },
+  'a double click in a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="b"] ${cellSelector('files')} .cell-number`), 'dblclick'), calls: [['edit', 'row b', 'files', '<c-files>']] },
+  'a context menu on a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="c"] ${cellSelector('size')}`), 'contextmenu'), calls: [['menu', 'row c', { x: undefined, y: undefined }, 'size']] },
   'a context menu on the menu cell': { act: ({ find }) => fire(find(`${ROW}[data-key="c"] .tabulator-cell.menu-cell`), 'contextmenu'), calls: [['menu', 'row c', { x: undefined, y: undefined }, undefined]] },
   'a click on the row menu button': { act: ({ find }) => fire(find(`${ROW}[data-key="a"] button[data-role="row-menu-open"]`), 'click'), calls: [['menu', 'row a', { x: 0, y: 0 }]] },
   'a click on a funnel': { act: ({ find }) => fire(find('.tabulator-header button[data-role="column-filter"][data-filter-column="files"]'), 'click'), calls: [['filter', 'files', { x: 0, y: 0 }, '<column-filter>']] },

@@ -9,6 +9,7 @@ import { fakeHistory } from './support/fake-history.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -135,12 +136,12 @@ function open(options: { edit?: boolean; view?: 'table' | 'graph'; mode?: MountO
       document.dispatchEvent(event);
     },
     row(name) {
-      const found = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
+      const found = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === name);
       assert.ok(found, name);
       return found;
     },
     cell: (name, column) => {
-      const found = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name)?.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
+      const found = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === name)?.querySelector<HTMLElement>(cellSelector(column));
       assert.ok(found, `${name}.${column}`);
       return found;
     },
@@ -224,7 +225,7 @@ describe('a page written with --view table', () => {
     page.fire(page.row('lone'), 'click');
     page.key('Delete');
     assert.notEqual(page.mounted.getDocument(), page.source);
-    assert.equal([...page.root.querySelectorAll('.tabulator-tableholder .tabulator-cell[tabulator-field="c-name"]')].some((name) => name.textContent === 'lone'), false);
+    assert.equal([...page.root.querySelectorAll(`.tabulator-tableholder ${cellSelector('name')}`)].some((name) => name.textContent === 'lone'), false);
   });
 
   it('has neither graph entry points nor edit controls with --edit off', () => {

@@ -15,6 +15,7 @@ import { fakeGraph } from './fake-graph.ts';
 import { checkModelConformance, drain, validateDocument } from './validation.ts';
 import { freshRoot, pageParts } from './page.ts';
 import { mountPlainGrid } from './plain-grid.ts';
+import { ROW } from './table-page.ts';
 
 const CLI = repoPath('dist', 'cli.js');
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -120,7 +121,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
             const table = open(text, 'table');
             assert.doesNotMatch(table.root.textContent ?? '', /Cannot read the input/);
             assert.ok(table.root.querySelector('.tabulator-tableholder'));
-            const rows = table.root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row');
+            const rows = table.root.querySelectorAll<HTMLElement>(ROW);
             if (isValid(sample) && rows.length > 0) {
               assert.match(table.root.querySelector('#inspector')?.textContent ?? '', /No object is selected/);
               rows[0]?.dispatchEvent(new globalThis.Event('click', { bubbles: true }));

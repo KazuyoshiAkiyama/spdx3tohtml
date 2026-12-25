@@ -5,6 +5,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { ROW } from './support/table-page.ts';
 
 const NAMES = ['alpha', 'beta', 'gamma', 'alphabet'];
 
@@ -68,7 +69,7 @@ describe('the names of controls', () => {
   it('gives each field of the details the name of its property', () => {
     for (const mode of ['view', 'edit'] as const) {
       const page = open({ mode });
-      page.find('.tabulator-tableholder .tabulator-row').click();
+      page.find(ROW).click();
       const fields = [...page.root.querySelectorAll<HTMLElement>('#inspector .property :is(textarea, input)[data-key]')];
       assert.deepEqual(fields.map((field) => field.dataset['key']), ['type', 'spdxId', 'name']);
       for (const field of fields) assert.ok(page.find(`label[for="${field.id}"]`).textContent?.startsWith(field.dataset['key'] ?? '-'));

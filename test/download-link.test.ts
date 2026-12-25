@@ -6,6 +6,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const PLAIN = ['NOASSERTION', 'NONE', '', 'example.org/a.tgz', '//example.org/a', 'git+https://example.org/a.git@v1', 'ftp://example.org/a', 'javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\nscript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'https:example.org', 'https://', 'http:///x', 'https://exa mple.org/a', 'https://example.org/a b', 'https://example.org/‮gpj.exe', 'https://good.example\\@evil.example/', 'see https://example.org/a'];
 
@@ -40,29 +41,29 @@ describe('the download location of a package', () => {
 
   it('is a link with safe attributes in the table cell and in the details', () => {
     const page = open(ADDRESS);
-    page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
-    for (const scope of ['.tabulator-cell[tabulator-field="c-download"]', '#inspector']) {
+    page.click(page.root.querySelector(ROW));
+    for (const scope of [cellSelector('download'), '#inspector']) {
       const [link, ...more] = page.links(scope);
       assert.deepEqual([link?.textContent, link?.getAttribute('href'), link?.getAttribute('target'), link?.getAttribute('rel'), more.length], [ADDRESS, ADDRESS, '_blank', 'noopener noreferrer', 0], scope);
     }
-    assert.equal(page.links('.tabulator-cell[tabulator-field="c-homePage"]').length, 0);
+    assert.equal(page.links(cellSelector('homePage')).length, 0);
     const odd = open('HTTPS://Example.org/p-1.0.tgz?x=1#y');
-    assert.equal(odd.links('.tabulator-cell[tabulator-field="c-download"]')[0]?.getAttribute('href'), 'https://example.org/p-1.0.tgz?x=1#y');
+    assert.equal(odd.links(cellSelector('download'))[0]?.getAttribute('href'), 'https://example.org/p-1.0.tgz?x=1#y');
   });
 
   it('stays plain text in both places when it is not a web address', () => {
     for (const value of PLAIN) {
       const page = open(value);
-      page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
+      page.click(page.root.querySelector(ROW));
       assert.equal(page.links('').length, 0, value);
-      assert.equal(page.root.querySelector('.tabulator-cell[tabulator-field="c-download"]')?.textContent, value);
+      assert.equal(page.root.querySelector(cellSelector('download'))?.textContent, value);
       assert.equal(page.root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="software_downloadLocation"]')?.value, value);
     }
   });
 
   it('keeps its field in Edit, with the link under it', () => {
     const page = open(ADDRESS, { mode: 'edit' });
-    page.click(page.root.querySelector('.tabulator-tableholder .tabulator-row'));
+    page.click(page.root.querySelector(ROW));
     assert.equal(page.root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="software_downloadLocation"]')?.value, ADDRESS);
     assert.equal(page.links('#inspector').length, 1);
   });

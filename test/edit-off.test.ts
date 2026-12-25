@@ -7,6 +7,7 @@ import { embeddedJson, compressionsSettled, indented } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -109,7 +110,7 @@ function open(options: { edit: boolean; mode?: MountOptions['mode']; page?: Moun
       return event;
     },
     row(name) {
-      const found = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
+      const found = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === name);
       assert.ok(found, name);
       return found;
     },
@@ -177,7 +178,7 @@ describe('a view-only page', () => {
   it('leaves the document as it was read after every attempt to change it', () => {
     const page = open({ edit: false });
     choose(page, 'pkg');
-    const version = page.row('pkg').querySelector('.tabulator-cell[tabulator-field="c-version"]');
+    const version = page.row('pkg').querySelector(cellSelector('version'));
     assert.ok(version);
     version.dispatchEvent(new page.view.Event('dblclick', { bubbles: true }));
 
@@ -199,7 +200,7 @@ describe('a view-only page', () => {
     assert.equal(page.root.querySelector('.cell-editing'), null);
     assert.equal(page.root.querySelector('[data-role="view-notice"]'), null);
     assert.equal(page.root.querySelectorAll('dialog[open]').length, 0);
-    assert.equal(page.row('pkg').querySelector('.tabulator-cell[tabulator-field="c-version"]')?.textContent, '1.0');
+    assert.equal(page.row('pkg').querySelector(cellSelector('version'))?.textContent, '1.0');
   });
 
   it('shows the properties of the selection without a way to remove or add one', () => {
@@ -239,7 +240,7 @@ describe('a view-only page', () => {
     const search = page.find<HTMLInputElement>('input[data-role="search"]');
     search.value = 'other';
     search.dispatchEvent(new page.view.Event('input'));
-    assert.deepEqual([...page.root.querySelectorAll('.tabulator-tableholder .tabulator-row')].map((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent), ['other']);
+    assert.deepEqual([...page.root.querySelectorAll(ROW)].map((item) => item.querySelector(cellSelector('name'))?.textContent), ['other']);
     choose(page, 'other');
     assert.match(page.find('#inspector').textContent ?? '', /urn:q/);
     page.click('button[data-lang="ja"]');

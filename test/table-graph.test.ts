@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { fixture } from './fixture.ts';
-import { NESTED, open, rel, SAMPLE } from './support/table-page.ts';
+import { cellSelector, NESTED, open, rel, SAMPLE } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 
 describe('graph of a package', () => {
@@ -276,7 +276,7 @@ describe('graph of a package', () => {
     click('button[data-role="mode-edit"]');
     tab('files');
     fire(cell('lib.c', 'name'), 'dblclick');
-    assert.equal(root.querySelector('.tabulator-cell[tabulator-field="c-name"] input, .tabulator-cell[tabulator-field="c-name"] textarea'), null);
+    assert.equal(root.querySelector(`${cellSelector('name')} input, ${cellSelector('name')} textarea`), null);
     assert.equal(page(), 'table');
   });
 

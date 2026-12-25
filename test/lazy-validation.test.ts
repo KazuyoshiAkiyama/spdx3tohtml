@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { openPage, packagesSource } from './support/validating-page.ts';
 import { indented } from './fixture.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 describe('a page that validates after it is shown', () => {
   const PACKAGES = 3000;
@@ -12,7 +13,7 @@ describe('a page that validates after it is shown', () => {
     const section = page.find('#validation');
     assert.equal(section.dataset['state'], 'pending');
     assert.equal(section.getAttribute('aria-busy'), 'true');
-    assert.ok(page.root.querySelectorAll('.tabulator-tableholder .tabulator-row').length > 0, 'the rows are in the page');
+    assert.ok(page.root.querySelectorAll(ROW).length > 0, 'the rows are in the page');
     assert.equal(page.find('#validation [role="status"]').textContent, 'Validating');
     assert.equal(section.querySelector('progress'), null);
     assert.equal(section.querySelector('[data-role="schema-issues"], [data-role="model-issues"], ul, button'), null);
@@ -57,7 +58,7 @@ describe('a page that validates after it is shown', () => {
     Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : owner.body) });
     t.after(() => Reflect.deleteProperty(owner, 'activeElement'));
     const next = page.find('button[data-role="page-next"]');
-    const shown = (): (string | null | undefined)[] => [page.find<HTMLInputElement>('input[data-role="page-number"]').value, page.find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-name"]').textContent, page.find('#validation').dataset['state']];
+    const shown = (): (string | null | undefined)[] => [page.find<HTMLInputElement>('input[data-role="page-number"]').value, page.find(`.tabulator-tableholder ${cellSelector('name')}`).textContent, page.find('#validation').dataset['state']];
     next.focus();
     page.click('button[data-role="page-next"]');
     assert.deepEqual(shown(), ['2', 'p1000', 'pending']);

@@ -6,7 +6,7 @@ import { parseDocument } from '../src/model/document.ts';
 import { mount, type MountOptions } from '../src/app/mount.ts';
 import type { GridTab } from '../src/model/tabs.ts';
 import { indented } from './fixture.ts';
-import { docOf, fire, openEditor, stored, undoDisabled } from './support/table-page.ts';
+import { cellSelector, docOf, fire, openEditor, ROW, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
@@ -42,12 +42,12 @@ function open(layoutConfig: ColumnConfig, tab: GridTab, mode: MountOptions['mode
   root.querySelector<HTMLElement>(`button[data-role="tab"][data-tab="${tab}"]`)?.click();
   const find = finder(root);
   const cell = (name: string, column: string): HTMLElement => {
-    const row = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
-    const found = row?.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
+    const row = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === name);
+    const found = row?.querySelector<HTMLElement>(cellSelector(column));
     assert.ok(found, `${name}.${column}`);
     return found;
   };
-  const names = (): string[] => [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].map((row) => row.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent ?? '');
+  const names = (): string[] => [...root.querySelectorAll(ROW)].map((row) => row.querySelector(cellSelector('name'))?.textContent ?? '');
   const begin = (name: string, column: string): HTMLInputElement | null => openEditor(cell(name, column));
   return { root, source, mounted, find, fire, cell, names, begin };
 }
@@ -75,9 +75,9 @@ describe('a property column in the table', () => {
 
   it('draws a reference as a chip of the element it names, and a number as a number', () => {
     const notes = open(config('other', { columns: { statement: {}, subject: {} } }), 'other');
-    assert.equal(notes.root.querySelector('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:subject"] button[data-role="chip"]')?.textContent, 'alpha');
+    assert.equal(notes.root.querySelector(`.tabulator-tableholder ${cellSelector('property:subject')} button[data-role="chip"]`)?.textContent, 'alpha');
     const scores = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships');
-    assert.equal(scores.root.querySelector('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"] .cell-number')?.textContent, '7.5');
+    assert.equal(scores.root.querySelector(`.tabulator-tableholder ${cellSelector('property:security_score')} .cell-number`)?.textContent, '7.5');
   });
 
   it('shows a boolean, an object, and a value whose shape the schema does not expect, and keeps an outside reference as text', () => {
@@ -99,19 +99,19 @@ describe('a property column in the table', () => {
       licenses: { columns: { name: {}, isOsiApproved: {} } },
       other: { columns: { name: {}, subject: {}, rootElement: {} } },
     } }, 'packages', 'view', odd);
-    const shown = (column: string): string[] => [...page.root.querySelectorAll<HTMLElement>(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:${column}"]`)].map((held) => held.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held.textContent ?? '');
+    const shown = (column: string): string[] => [...page.root.querySelectorAll<HTMLElement>(`.tabulator-tableholder ${cellSelector(`property:${column}`)}`)].map((held) => held.querySelector<HTMLElement>('button[data-role="cell-overflow"]')?.title ?? held.textContent ?? '');
     assert.deepEqual(shown('builtTime'), ['2024-01-01\n2024-02-02', '{when: yesterday}']);
     assert.deepEqual(shown('releaseTime'), ['20240101', '']);
     assert.deepEqual(shown('ai_energyConsumption'), ['{…}', '']);
     assert.deepEqual(shown('software_contentIdentifier'), ['software_ContentIdentifier (software_contentIdentifierType: gitoid, software_contentIdentifierValue: gitoid:blob:sha1:abc)', '']);
     assert.deepEqual(shown('software_attributionText'), ['', 'Only one notice']);
-    assert.deepEqual([...page.root.querySelectorAll('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:software_attributionText"] button[data-role="cell-overflow"]')].map((button) => button.textContent), ['Only one notice']);
+    assert.deepEqual([...page.root.querySelectorAll(`.tabulator-tableholder ${cellSelector('property:software_attributionText')} button[data-role="cell-overflow"]`)].map((button) => button.textContent), ['Only one notice']);
     page.fire(page.find('button[data-tab="files"]'), 'click');
     assert.deepEqual(shown('software_byteRange'), ['PositiveIntegerRange (beginIntegerRange: 1, endIntegerRange: 9, tags: [a, b])']);
     page.fire(page.find('button[data-tab="licenses"]'), 'click');
     assert.deepEqual(shown('expandedlicensing_isOsiApproved'), ['true', 'false']);
     page.fire(page.find('button[data-tab="other"]'), 'click');
-    const chips = (column: string): [boolean, string][] => [...page.root.querySelectorAll(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:${column}"] .chip`)].map((chip) => [chip.matches('[data-role="chip"]'), chip.textContent ?? '']);
+    const chips = (column: string): [boolean, string][] => [...page.root.querySelectorAll(`.tabulator-tableholder ${cellSelector(`property:${column}`)} .chip`)].map((chip) => [chip.matches('[data-role="chip"]'), chip.textContent ?? '']);
     assert.deepEqual(chips('subject'), [[false, 'urn:nowhere']]);
     assert.deepEqual(chips('rootElement'), [[true, 'one'], [false, 'urn:gone']]);
   });
@@ -205,7 +205,7 @@ describe('a property column in the table', () => {
 
   it('edits a number as a number, writes a whole number and then a fraction, and commits nothing for the same number or for text that is not one', () => {
     const scores = open(config('relationships', { columns: { from: {}, score: {} } }), 'relationships');
-    const score = (): HTMLElement => scores.find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"]');
+    const score = (): HTMLElement => scores.find(`.tabulator-tableholder ${cellSelector('property:security_score')}`);
     const typed = (text: string): void => {
       const input = openEditor(score());
       assert.ok(input);
@@ -330,7 +330,7 @@ describe('a header query typed one key at a time on a sorted column of numbers a
       page.fire(search, 'input');
     }
     if (!sortFirst) sort();
-    return [...page.root.querySelectorAll('.tabulator-tableholder .tabulator-cell[tabulator-field="c-property:security_score"]')].map((cell) => cell.textContent ?? '');
+    return [...page.root.querySelectorAll(`.tabulator-tableholder ${cellSelector('property:security_score')}`)].map((cell) => cell.textContent ?? '');
   };
 
   it('shows the rows in the order of a sort after the query', () => {

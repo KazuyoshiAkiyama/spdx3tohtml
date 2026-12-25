@@ -9,6 +9,7 @@ import { fixture, compressionsSettled } from './fixture.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const SBOM = fixture('vex/sbom.spdx.json');
 const FILES = ['vendor.openvex.json', 'distributor.openvex.json'];
@@ -45,14 +46,14 @@ function open({ source = SBOM, statements = true, vex = VEX, view, mode, lang = 
   const find = finder(root);
   const fire = (target: Element, type: string): void => void target.dispatchEvent(new owner.Event(type, { bubbles: true, cancelable: true }));
   const tab = (id: string): void => fire(find(`button[data-role="tab"][data-tab="${id}"]`), 'click');
-  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')];
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(ROW)];
   const rowWhere = (column: string, text: string, other?: [string, string]): HTMLElement => {
-    const found = rows().find((item) => item.querySelector(`.tabulator-cell[tabulator-field="c-${column}"]`)?.textContent === text && (other === undefined || item.querySelector(`.tabulator-cell[tabulator-field="c-${other[0]}"]`)?.textContent?.endsWith(other[1])));
+    const found = rows().find((item) => item.querySelector(cellSelector(column))?.textContent === text && (other === undefined || item.querySelector(cellSelector(other[0]))?.textContent?.endsWith(other[1])));
     assert.ok(found, `${column} ${text}`);
     return found;
   };
   const cell = (row: HTMLElement, column: string): HTMLElement => {
-    const found = row.querySelector<HTMLElement>(`.tabulator-cell[tabulator-field="c-${column}"]`);
+    const found = row.querySelector<HTMLElement>(cellSelector(column));
     assert.ok(found, column);
     return found;
   };

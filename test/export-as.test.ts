@@ -11,6 +11,7 @@ import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
+import { cellSelector, ROW } from './support/table-page.ts';
 
 const SOURCE = JSON.stringify({
   '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
@@ -75,7 +76,7 @@ function open(pathname: string, protocol: string, choose?: (proposed: string) =>
   };
   const edit = (value: string, key = 'software_packageVersion'): void => {
     click('button[data-role="mode-edit"]');
-    const row = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === 'pkg');
+    const row = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === 'pkg');
     assert.ok(row);
     row.dispatchEvent(new view.Event('click', { bubbles: true }));
     const field = find<HTMLTextAreaElement>(`#inspector textarea[data-key="${key}"]`);

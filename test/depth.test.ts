@@ -7,6 +7,7 @@ import { DAGRE_BUDGET } from '../src/app/layout.ts';
 import { labelDepth } from '../src/app/paint.ts';
 import { domEvent, page } from './support/graph-page.ts';
 import { documentJson, largeGraph } from './support/large-graph.ts';
+import { ROW } from './support/table-page.ts';
 
 function node(id: string, index: number, more: Partial<GraphNodeData> = {}): { data: GraphNodeData } {
   return { data: { id, key: id, label: id, color: '#4d5560', shape: 'ellipse', size: 30, index, degree: 1, order: 5, type: 'software_File', ...more } };
@@ -172,7 +173,7 @@ describe('depth control', () => {
     assert.ok(node('file-7-4'));
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
-    const fileRow = root.querySelector('.tabulator-tableholder .tabulator-row');
+    const fileRow = root.querySelector(ROW);
     assert.ok(fileRow);
     fileRow.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     click('button[data-role="page-graph"]');
@@ -214,7 +215,7 @@ describe('depth control', () => {
     click('[data-role="depth-step"][data-step="1"]');
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="packages"]');
-    const row = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((entry) => entry.textContent?.includes('p5'));
+    const row = [...root.querySelectorAll(ROW)].find((entry) => entry.textContent?.includes('p5'));
     assert.ok(row);
     row.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     click('button[data-role="page-graph"]');
@@ -303,7 +304,7 @@ describe('depth on the graph page', () => {
     assert.equal(node('r')?.badge, 1);
     click('button[data-role="page-table"]');
     click('button[data-role="tab"][data-tab="files"]');
-    const row = [...root.querySelectorAll('.tabulator-tableholder .tabulator-row')].find((entry) => entry.textContent?.includes('pair-child'));
+    const row = [...root.querySelectorAll(ROW)].find((entry) => entry.textContent?.includes('pair-child'));
     assert.ok(row);
     row.dispatchEvent(domEvent(document, 'click', { bubbles: true }));
     click('button[data-role="page-graph"]');

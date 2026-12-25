@@ -8,7 +8,7 @@ import type { GraphElements } from '../src/model/presentation.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { resolveLayout } from '../src/config/columns.ts';
 import { UUID, fixture, indented } from './fixture.ts';
-import { docOf, stored, undoDisabled } from './support/table-page.ts';
+import { cellSelector, docOf, ROW, stored, undoDisabled } from './support/table-page.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { checkModelConformance, validateDocument } from './support/validation.ts';
 import { freshRoot, openableDialogs, pageParts, finder } from './support/page.ts';
@@ -105,7 +105,7 @@ function open(mode: 'view' | 'edit', page: 'graph' | 'table', options: { clipboa
   const at = (id: string): number => graphOf(mounted.getDocument()).findIndex((obj) => elementId(obj) === id);
   const names = (): unknown[] => graphOf(mounted.getDocument()).map((obj) => obj['name']);
   const rowOf = (name: string): HTMLElement => {
-    const found = [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((item) => item.querySelector('.tabulator-cell[tabulator-field="c-name"]')?.textContent === name);
+    const found = [...root.querySelectorAll<HTMLElement>(ROW)].find((item) => item.querySelector(cellSelector('name'))?.textContent === name);
     assert.ok(found, name);
     return found;
   };
@@ -197,7 +197,7 @@ describe('copy buttons of the inspector', () => {
 });
 
 describe('cell menu', () => {
-  const cellOf = (page: ReturnType<typeof open>, name: string, column: string): Element => page.rowOf(name).querySelector(`.tabulator-cell[tabulator-field="c-${column}"]`) as Element;
+  const cellOf = (page: ReturnType<typeof open>, name: string, column: string): Element => page.rowOf(name).querySelector(cellSelector(column)) as Element;
   const version = (page: ReturnType<typeof open>): unknown => graphOf(page.mounted.getDocument())[page.at('urn:fw')]?.['software_packageVersion'];
 
   it('offers Copy cell on a right click, and Paste only in Edit and on an editable cell', async () => {
@@ -232,7 +232,7 @@ describe('cell menu', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'contextmenu');
     assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
-    page.fire(page.find('.tabulator-tableholder .tabulator-row button[data-role="row-menu-open"]'), 'click');
+    page.fire(page.find(`${ROW} button[data-role="row-menu-open"]`), 'click');
     assert.deepEqual(page.items(), ['menu-package-graph', 'menu-scope', 'menu-details', ...ROW_ITEMS]);
   });
 
@@ -264,7 +264,7 @@ describe('cell menu', () => {
   const pasteInto = async (read: string, source: string, layout: MountOptions['layout'], tab: string, column: string): Promise<ReturnType<typeof open>> => {
     const page = open('edit', 'table', { source, read, layout });
     page.fire(page.find(`button[data-role="tab"][data-tab="${tab}"]`), 'click');
-    page.fire(page.find(`.tabulator-tableholder .tabulator-cell[tabulator-field="c-${column}"]`), 'contextmenu');
+    page.fire(page.find(`.tabulator-tableholder ${cellSelector(column)}`), 'contextmenu');
     await page.click('[data-role="menu-paste-cell"]');
     return page;
   };
@@ -351,7 +351,7 @@ describe('cell menu', () => {
     assert.equal(extension.textContent, 'ex_Extension');
     assert.equal(await copy(extension), 'ex_Extension (inner: ex_Inner (depth: 2), list: [{code: A}, {code: B}])');
     page.fire(page.find('button[data-role="tab"][data-tab="relationships"]'), 'click');
-    const comment = page.find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-comment"]');
+    const comment = page.find(`.tabulator-tableholder ${cellSelector('comment')}`);
     assert.equal(comment.textContent, 'first');
     assert.equal(await copy(comment), 'first\r\nsecond');
   });
@@ -393,7 +393,7 @@ describe('long press', () => {
     page.fire(page.rowOf('library'), 'click');
     const label = (): string => page.find('[data-role="side-label"]').textContent ?? '';
     const before = label();
-    hold(page, page.rowOf('firmware').querySelector('.tabulator-cell[tabulator-field="c-version"]') as Element);
+    hold(page, page.rowOf('firmware').querySelector(cellSelector('version')) as Element);
     assert.ok(page.items().length > 0);
     page.fire(page.rowOf('firmware'), 'click');
     assert.equal(label(), before);

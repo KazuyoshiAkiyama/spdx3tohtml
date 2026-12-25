@@ -12,7 +12,7 @@ import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rul
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
 import type { JsonObject } from '../src/model/json.ts';
-import { fire, open, shownCellTexts } from './support/table-page.ts';
+import { cellSelector, fire, open, ROW, shownCellTexts } from './support/table-page.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import { gzipBase64Pack, PartsError, takePartsFromDocument, type PartStore } from '../src/parts/index.ts';
 import { fixture } from './fixture.ts';
@@ -208,7 +208,7 @@ describe('a page that opens its parts in workers', () => {
     const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
-    const keys = (): string[] => [...root.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].map((row) => row.dataset['key'] ?? '');
+    const keys = (): string[] => [...root.querySelectorAll<HTMLElement>(ROW)].map((row) => row.dataset['key'] ?? '');
     const lastOfFirst = keys().at(-1);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     await tableIn(root, 'relationships', []);
@@ -218,7 +218,7 @@ describe('a page that opens its parts in workers', () => {
       focused = this.dataset['key'];
     };
     try {
-      fire(root.querySelector('.tabulator-tableholder .tabulator-row') as Element, 'keydown', 'ArrowUp');
+      fire(root.querySelector(ROW) as Element, 'keydown', 'ArrowUp');
       await tableIn(root, 'relationships', []);
     } finally {
       globalThis.HTMLElement.prototype.focus = focus;
@@ -249,7 +249,7 @@ describe('a page that opens its parts in workers', () => {
       Reflect.deleteProperty(owner, 'activeElement');
     };
     failures = failTurn ? 1 : 0;
-    fire(root.querySelector('.tabulator-tableholder .tabulator-row') as Element, 'keydown', 'ArrowUp');
+    fire(root.querySelector(ROW) as Element, 'keydown', 'ArrowUp');
     return { root, focused: () => owner.activeElement as Element, restore };
   }
 
@@ -304,7 +304,7 @@ describe('a page that opens its parts in workers', () => {
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const find = finder(root);
     const acts: Record<string, () => void> = {
-      'a click on a row': () => fire(find('.tabulator-tableholder .tabulator-row'), 'click'),
+      'a click on a row': () => fire(find(ROW), 'click'),
       'a click on a heading': () => fire(find('.tabulator-header button[data-column="name"]'), 'click'),
       'a filter': () => {
         fire(find('[data-role="column-filter"][data-filter-column="name"]'), 'click');
@@ -315,7 +315,7 @@ describe('a page that opens its parts in workers', () => {
         find<HTMLInputElement>('[data-role="table-search"]').value = 'a';
         fire(find('[data-role="table-search"]'), 'input');
       },
-      'a double click on a cell': () => fire(find('.tabulator-tableholder .tabulator-cell[tabulator-field="c-id"]'), 'dblclick'),
+      'a double click on a cell': () => fire(find(`.tabulator-tableholder ${cellSelector('id')}`), 'dblclick'),
     };
     for (const [name, act] of Object.entries(acts)) {
       await tableIn(root, 'document', []);
@@ -331,7 +331,7 @@ describe('a page that opens its parts in workers', () => {
     const owner = root.ownerDocument;
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'files', []);
-    const cell = finder(root)('.tabulator-tableholder .tabulator-cell[tabulator-field="c-name"]');
+    const cell = finder(root)(`.tabulator-tableholder ${cellSelector('name')}`);
     fire(cell, 'contextmenu');
     assert.deepEqual([...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-details', 'menu-copy-cell']);
     // The DOM of the tests has no clipboard and no selection: the page copies from a hidden field, as on iOS.
