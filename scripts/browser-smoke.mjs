@@ -555,6 +555,30 @@ async function zoomButtons(page, name, fail) {
   await settle(page);
 }
 
+async function depthByWheel(page, name, fail) {
+  const depth = () => page.evaluate(() => {
+    const slider = document.querySelector('[data-role="depth"]');
+    return { now: Number(slider.getAttribute('aria-valuenow')), max: Number(slider.getAttribute('aria-valuemax')), shown: !document.querySelector('.depth-host').hidden };
+  });
+  const all = await depth();
+  if (!all.shown || all.max < 2 || all.now !== all.max) return fail(`the graph opens at the depth ${JSON.stringify(all)}, so the wheel has no depth to take away`);
+  const fitted = await nodeSpread(page);
+  const stage = await page.locator('#graph').boundingBox();
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  await page.keyboard.down('Alt');
+  // At the last depth a step up has no depth to add, so only a zoom could change the graph.
+  await wheel(page, -120);
+  if (Math.abs((await nodeSpread(page)) / fitted - 1) > 0.01) fail('the wheel with Alt zoomed the graph');
+  await wheel(page, 120);
+  const fewer = await depth();
+  await wheel(page, -120);
+  const again = await depth();
+  await page.keyboard.up('Alt');
+  console.log(name, 'depth by Alt and the wheel:', JSON.stringify([all.now, fewer.now, again.now]));
+  if (fewer.now !== all.now - 1) fail(`one wheel step down with Alt changed the depth from ${all.now} to ${fewer.now}`);
+  if (again.now !== all.now) fail(`one wheel step up with Alt changed the depth from ${fewer.now} to ${again.now}`);
+}
+
 // The gestures of the graph that no other check makes.
 async function graphGestures(page, name) {
   const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
@@ -564,6 +588,7 @@ async function graphGestures(page, name) {
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
   await zoomButtons(page, name, fail);
+  await depthByWheel(page, name, fail);
 }
 
 // The nodes that a press can hit, the one with the most room around it first.
