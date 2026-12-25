@@ -2,7 +2,7 @@
 const document = (graph) => JSON.stringify({ '@context': 'c', '@graph': graph });
 const pack = (id, more = {}) => ({ type: 'software_Package', spdxId: id, name: id, ...more });
 const file = (id, more = {}) => ({ type: 'software_File', spdxId: id, name: `${id}.c`, ...more });
-const relation = (id, from, to, type = 'contains') => ({ type: 'Relationship', spdxId: id, from, to, relationshipType: type });
+const relation = (id, from, to, type = 'contains', more = {}) => ({ type: 'Relationship', spdxId: id, from, to, relationshipType: type, ...more });
 const hash = (value, algorithm = 'sha256') => ({ type: 'Hash', algorithm, hashValue: value });
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/Licensing/NoAssertionLicense';
 
@@ -10,7 +10,30 @@ const NAMES = ['日本語の資料', '版の一覧', 'ライブラリ', 'ＡＢ�
 // 20,000 files, each with a name of its own.
 const manyNames = (more) => document([pack('p'), ...Array.from({ length: 20_000 }, (_, i) => file(`f/${i}`, more(i, `${NAMES[i % NAMES.length]}${i}`))), relation('r', 'p', Array.from({ length: 20_000 }, (_, i) => `f/${i}`))]);
 
+// Texts whose order depends on case, numbers, signs, and strings that begin another one. A fixed seed keeps them equal in each run.
+let seed = 7;
+const random = (below) => { seed = (seed * 48_271) % 2_147_483_647; return seed % below; };
+const PIECES = ['a', 'A', 'b', 'B', 'Ab', 'z', '0', '00', '7', '07', '10', '123456789012', '-', '_', '.', ',', ' ', '/', '#', ':', '$', '~', '(', '+', '@', "'", '\n', '\r\n', '\t', '%', '=', '|', '^', '`', '&', '*', '!', '?', ';', '"', '<', '[', '{', '\\'];
+const mixed = () => Array.from({ length: 1 + random(9) }, () => PIECES[random(PIECES.length)]).join('');
+const mixedFile = (i, more) => file(`${mixed()}${i % 3 === 0 ? '' : `/${mixed()}`}`, { name: mixed(), comment: mixed(), software_copyrightText: mixed(), verifiedUsing: [hash(mixed(), mixed())], ...more });
+
 export const DOCUMENTS = {
+  'texts in ASCII': document([...Array.from({ length: 3000 }, (_, i) => mixedFile(i)), ...Array.from({ length: 300 }, (_, i) => pack(`p/${mixed()}${i}`, { name: mixed(), software_packageVersion: mixed(), software_attributionText: [mixed(), mixed()] }))]),
+  'texts for the collator': document([...['a', 'A', 'Á', 'file2', 'file10', 'file02', 'ΑΣ', 'ΑΣ, b', 'İ', '\u0000', 'a\u0000b', '', 'z\u0007', `x${'9'.repeat(300)}`, `x${'9'.repeat(299)}`, '\ufeffbom'].map((name, i) => file(`n/${i}`, { name, verifiedUsing: [hash(`${name}\u{1f600}abcdefghi\u{1f600}jk`, i % 2 ? 'é' : undefined)] })),
+    pack('q1', { name: 'ΑΣ' }), pack('q2', { name: 'Σ' }), relation('c', ['q1', 'q2'], ['n/1', 'n/2']), relation('c2', ['q2', 'q1'], ['n/3'])]),
+  'first text with a byte order mark': document([{ '\ufeffkey': '\ufefffirst', type: 'software_Package', spdxId: '\ufeffid', name: '\ufeffname' }]),
+  'vulnerabilities': document([
+    pack('p1'), pack('p2', { spdxId: 'p1' }), pack('p3'), file('v1', { type: 'security_Vulnerability', name: undefined, externalIdentifier: ['_:cve', { type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0002' }] }),
+    { '@id': '_:cve', type: 'ExternalIdentifier', externalIdentifierType: 'cve', identifier: 'CVE-2026-0001' }, file('v2', { type: 'security_Vulnerability' }), file('v3', { type: 'security_Vulnerability', name: 'CVE-2026-0001' }),
+    relation('a1', 'v1', ['p1', 'p3', 'gone'], 'affects', { type: 'security_VexAffectedVulnAssessmentRelationship' }), relation('a2', 'v2', ['p3', 'v2'], 'fixedIn', { type: 'security_VexFixedVulnAssessmentRelationship' }),
+    relation('a3', 'v3', 'p3', 'doesNotAffect', { type: 'security_VexNotAffectedVulnAssessmentRelationship' }), relation('a4', 'v1', 'p1', 'hasAssessmentFor', { type: 'security_CvssV3VulnAssessmentRelationship', security_score: 7.5 }), relation('h1', 'p1', ['v2', 'gone2'], 'hasAssociatedVulnerability'),
+  ]),
+  'texts of packages': document([
+    pack('p1', { '@id': 'other', software_copyrightText: 'one\r\ntwo', software_attributionText: ['NONE', ' NOASSERTION ', 'three\nfour', '\ufeffNONE\u00a0', '\u0085NONE'], comment: '\nsecond line', software_downloadLocation: 'https://example.org/a b', software_homePage: 'https://example.org/ä' }),
+    pack('p2', { software_packageUrl: ['pkg:a/b@1', 'pkg:a/b@1', ''], externalIdentifier: [{ type: 'ExternalIdentifier', externalIdentifierType: 'purl', identifier: 'pkg:a/b@1' }, { externalIdentifierType: 'packageUrl', identifier: 'pkg:c/d@2' }, '_:e', 'p1', { externalIdentifierType: 'cpe23', identifier: 'cpe:2.3:a' }, { externalIdentifierType: 'cpe22', identifier: 'cpe:/a' }, { externalIdentifierType: 'cpe23', identifier: '' }], software_downloadLocation: 'https://example.org/ä' }),
+    { '@id': '_:e', type: 'ExternalIdentifier', externalIdentifierType: 'cpe23', identifier: 'cpe:2.3:b' }, { type: 'software_Package', '@id': 'p3', software_packageUrl: '', suppliedBy: ['A', { spdxId: 'A' }, NO_ASSERTION, 'https://spdx.org/rdf/3.0.1/terms/Core/NoneElement'], originatedBy: 'urn:gone' }, { type: 'Person', spdxId: 'A', name: 'A' },
+    file('g1', { software_copyrightText: 'one\r\ntwo', software_attributionText: 'five' }), file('g2', { software_copyrightText: 7 }), relation('t1', 'p1', ['g1', 'p2']), relation('t2', 'g1', ['g2', 'gone']), relation('t3', 'p1', ['p2', 'p3', 'p2'], 'dependsOn'),
+  ]),
   'names in Japanese': manyNames((_, name) => ({ name })),
   'every string outside ASCII': manyNames((i, name) => ({ spdxId: `урн:Файл/${name}`, name, comment: `Σχόλιο ΣΑΣ ${i}`, software_copyrightText: `©İ${name}` })),
   'byte 0 in strings': document([pack('É\u0000Ä', { name: 'Σ\u0000Σ' }), file('\u0000', { name: 'ΑΣ\u0000' }), file('Ö', { name: 'Ω\u0000\u0000ω' })]),

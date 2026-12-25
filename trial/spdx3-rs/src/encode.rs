@@ -3,6 +3,7 @@
 use crate::column::pair;
 use crate::image::*;
 use crate::index::link_names;
+use crate::intern::Interned;
 use core::arch::wasm32::*;
 
 const MAX_DEPTH: usize = 2000;
@@ -14,62 +15,6 @@ pub enum Refused {
     RootNotObject,
     NotArray,
     ElementNotObject,
-}
-
-fn hash(bytes: &[u8], seed: u32) -> u32 {
-    const MIX: u64 = 0x9fb2_1c65_1e98_df25;
-    let mut hash = 0x9e37_79b9_7f4a_7c15 ^ (bytes.len() as u64) << 32 ^ seed as u64;
-    let mut words = bytes.chunks_exact(8);
-    for word in &mut words {
-        hash = (hash ^ u64::from_le_bytes(word.try_into().unwrap())).wrapping_mul(MIX);
-        hash ^= hash >> 32;
-    }
-    let rest = words.remainder().iter().fold(0, |sum, &byte| sum << 8 | byte as u64);
-    hash = (hash ^ rest).wrapping_mul(MIX);
-    (hash ^ hash >> 29) as u32
-}
-
-/// Distinct pairs of a string and a word beside it. The codes count up from 0.
-struct Interned {
-    strings: Strings,
-    beside: Vec<u32>,
-    hashes: Vec<u32>,
-    table: Vec<u32>,
-}
-
-impl Interned {
-    fn new() -> Interned {
-        Interned { strings: Strings::new(), beside: Vec::new(), hashes: Vec::new(), table: vec![0; 1024] }
-    }
-    fn code(&mut self, text: &[u8], beside: u32) -> u32 {
-        let hash = hash(text, beside);
-        let mask = self.table.len() - 1;
-        let mut at = hash as usize & mask;
-        while self.table[at] != 0 {
-            let code = self.table[at] as usize - 1;
-            if self.hashes[code] == hash && self.beside[code] == beside && self.strings.get(code) == text {
-                return code as u32;
-            }
-            at = at + 1 & mask;
-        }
-        self.strings.push(&[text]);
-        self.beside.push(beside);
-        self.hashes.push(hash);
-        self.table[at] = self.hashes.len() as u32;
-        if self.hashes.len() * 2 > self.table.len() {
-            let mask = self.table.len() * 2 - 1;
-            let mut table = vec![0; mask + 1];
-            for (code, &hash) in self.hashes.iter().enumerate() {
-                let mut at = hash as usize & mask;
-                while table[at] != 0 {
-                    at = at + 1 & mask;
-                }
-                table[at] = code as u32 + 1;
-            }
-            self.table = table;
-        }
-        self.hashes.len() as u32 - 1
-    }
 }
 
 fn as_bytes(words: &[u32]) -> &[u8] {
@@ -716,10 +661,7 @@ impl Encoder {
         if !self.seen_graph {
             return Err(Refused::NotArray);
         }
-        for interned in [&mut self.texts, &mut self.ids, &mut self.prefixes, &mut self.group_codes] {
-            interned.table = Vec::new();
-            interned.hashes = Vec::new();
-        }
+        [&mut self.texts, &mut self.ids, &mut self.prefixes, &mut self.group_codes].into_iter().for_each(Interned::close);
         self.group_codes.strings = Strings::default();
         let n = self.own_of.len();
         // Id code -> number in the image, and back. The ids without an element get their last numbers below, by first occurrence.

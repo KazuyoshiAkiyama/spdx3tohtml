@@ -123,9 +123,39 @@ impl Store {
         }
         slot + 1
     }
+
+    /// `bytes` and the template of a group behind them.
+    fn group_template(&self, group: usize, bytes: Vec<u8>) -> Template {
+        let mut template = Template { bytes, places: Vec::new() };
+        self.template(self.groups[group * 2] as usize, 4, &mut template);
+        template
+    }
+
+    fn fill(&self, template: &Template, out: &mut Vec<u8>, element: u32, row: usize) {
+        let mut copied = 0;
+        for &(end, column) in &template.places {
+            out.extend_from_slice(&template.bytes[copied..end as usize]);
+            copied = end as usize;
+            self.write_string(out, if column == NONE { cell(ID, element) } else { self.values.get(column as usize + row) });
+        }
+        out.extend_from_slice(&template.bytes[copied..]);
+    }
 }
 
 impl Document {
+    /// The JSON of some elements, with a comma between them.
+    pub fn write_elements(&self, elements: &[u32]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (at, &element) in elements.iter().enumerate() {
+            if at > 0 {
+                out.push(b',');
+            }
+            let places = &self.store.places;
+            self.store.fill(&self.store.group_template(places.group(element), Vec::new()), &mut out, element, places.row(element));
+        }
+        out
+    }
+
     /// Writes elements from `from` on until `out` holds `size` bytes, and gives the next element.
     pub fn export(&self, state: &mut Export, out: &mut Vec<u8>, from: u32, size: usize) -> u32 {
         if from == 0 || from != state.element {
@@ -142,25 +172,12 @@ impl Document {
             let row = state.next_row[group];
             state.next_row[group] += 1;
             let rows = self.store.places.range(group).len();
-            let top = self.store.groups[group * 2] as usize;
             if rows == 1 {
                 // A group of one element has no places.
-                let mut whole = Template { bytes: core::mem::take(out), places: Vec::new() };
-                self.store.template(top, 4, &mut whole);
-                *out = whole.bytes;
+                *out = self.store.group_template(group, core::mem::take(out)).bytes;
             } else {
-                let template = state.templates[group].get_or_insert_with(|| {
-                    let mut template = Template { bytes: Vec::new(), places: Vec::new() };
-                    self.store.template(top, 4, &mut template);
-                    template
-                });
-                let mut copied = 0;
-                for &(end, column) in &template.places {
-                    out.extend_from_slice(&template.bytes[copied..end as usize]);
-                    copied = end as usize;
-                    self.store.write_string(out, if column == NONE { cell(ID, element) } else { self.store.values.get((column + row) as usize) });
-                }
-                out.extend_from_slice(&template.bytes[copied..]);
+                let template = state.templates[group].get_or_insert_with(|| self.store.group_template(group, Vec::new()));
+                self.store.fill(template, out, element, row as usize);
                 if row as usize + 1 == rows {
                     state.templates[group] = None;
                 }

@@ -1,9 +1,12 @@
 //! The kernel of the trial: one document in linear memory. JS writes an argument into `input(length)`, calls, and reads the words of `result()`.
 
-mod files;
+mod cells;
+mod collate;
 mod neighbors;
 mod packages;
+mod security;
 mod tabs;
+mod view;
 
 use core::cell::UnsafeCell;
 use spdx3_rs::column::Bits;
@@ -15,6 +18,7 @@ use spdx3_rs::page::Reader;
 use spdx3_rs::search::Lowered;
 use spdx3_rs::store::Store;
 use tabs::Tabs;
+use view::View;
 
 #[derive(Default)]
 struct State {
@@ -26,6 +30,7 @@ struct State {
     /// The store of the page until `build_index` takes it.
     store: Store,
     document: Tabs,
+    view: View,
     lowered: Lowered,
     export: Export,
     encoder: Option<Encoder>,
@@ -85,6 +90,7 @@ extern "C" fn read_page() {
 extern "C" fn build_index() {
     let state = state();
     state.document = Tabs::new(Document::new(core::mem::take(&mut state.store)), &state.input);
+    state.view = View::default();
     let document = &state.document;
     let mut facts = vec![document.len() as u32, document.store.tails.count as u32, document.first_document];
     facts.extend(document.counts);
@@ -167,10 +173,72 @@ extern "C" fn set_lowered() {
 
 /// The input is the needle in lower case.
 #[unsafe(no_mangle)]
-extern "C" fn search(files: bool) {
+extern "C" fn search() {
     let state = state();
-    let found = if files { state.document.search_files(&state.lowered, &state.input) } else { state.document.search(&state.lowered, &state.input) };
+    let found = state.document.search(&state.lowered, &state.input);
     state.answer(found);
+}
+
+/// The input is the question of `View::ask`. The answer is the number of rows before and after the filters.
+#[unsafe(no_mangle)]
+extern "C" fn view() {
+    let state = state();
+    let counts = state.view.ask(&state.document, &state.lowered, &state.input);
+    state.answer(counts.map(|count| count as u32).to_vec());
+}
+
+/// The elements of the shown rows.
+#[unsafe(no_mangle)]
+extern "C" fn shown() {
+    let state = state();
+    state.answer(state.view.elements());
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn rows(from: usize, count: usize) {
+    let state = state();
+    let (words, bytes) = state.view.rows(&state.document, from, count);
+    state.bytes = bytes;
+    state.answer(words);
+}
+
+/// The input is the weights of the characters. The answer is the ends of the texts that JS has to rank, and the texts.
+#[unsafe(no_mangle)]
+extern "C" fn rank(tab: u8, column: usize) {
+    let state = state();
+    let weights = state.input[..].try_into().unwrap();
+    let ends = state.view.rank(&state.document, tab, column, weights, &mut state.bytes);
+    state.answer(ends);
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn set_ranks(tab: u8, column: usize) {
+    let state = state();
+    state.view.set_ranks(&state.document, tab, column, &words_of(&state.input));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn facets(column: usize) {
+    let state = state();
+    let values = state.view.facets(&state.document, column, &mut state.bytes);
+    state.answer(values);
+}
+
+/// The input is `words` words and then bytes, as `Cells::give` reads them.
+#[unsafe(no_mangle)]
+extern "C" fn give(words: usize) {
+    let state = state();
+    let (words, bytes) = state.input.split_at(words * 4);
+    state.view.cells.give(&words_of(words), bytes);
+}
+
+/// The answer is the elements that the findings about vulnerabilities come from, and the JSON of each with a comma between them.
+#[unsafe(no_mangle)]
+extern "C" fn security() {
+    let state = state();
+    let elements = state.document.security();
+    state.bytes = state.document.write_elements(&elements);
+    state.answer(elements);
 }
 
 #[unsafe(no_mangle)]

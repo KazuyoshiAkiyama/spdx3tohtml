@@ -6,6 +6,7 @@ pub mod encode;
 pub mod export;
 pub mod image;
 pub mod index;
+pub mod intern;
 pub mod page;
 pub mod relations;
 pub mod schema;

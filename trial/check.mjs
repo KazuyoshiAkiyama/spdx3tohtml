@@ -12,6 +12,7 @@ import { cell, ID, NONE, readImage } from './format.mjs';
 import * as kernel from './kernel-node.mjs';
 import { pack, unpack } from './pack.mjs';
 import * as schema from './schema.mjs';
+import { compareViews } from './check-view.mjs';
 import * as today from './today.mjs';
 import * as twin from './twin.mjs';
 import { wholeExport } from './whole-export.mjs';
@@ -80,6 +81,7 @@ async function checkNested(name, text) {
     same(`${name}: ${list}`, Array.from(elements, (p) => start[p + 1] - start[p]), found.map(({ length }) => length));
     same(`${name}: items of ${list}`, items, Uint32Array.from(found.flatMap((list) => Array.from(list))));
   }
+  compareViews(name, document, side, same, true);
   for (const needle of ['a, b', 'p1', 'f/9']) same(`${name}: search of Files ${needle}`, old.searchFiles(needle), await timed(`search of ${needle}`, () => side.searchFiles(needle)));
 }
 
@@ -106,10 +108,14 @@ async function check(name, text) {
   compare(`${name}, twin`, old, twin.open(sections), document);
   const side = await kernel.openPacked(packed);
   compare(`${name}, kernel`, old, side, document);
+  compareViews(name, document, side, same, old.n > 20_000);
   for (const needle of EDGE_NEEDLES) {
     same(`${name}: search ${JSON.stringify(needle)}`, old.search(needle.trim()), side.search(needle.trim()));
     same(`${name}: search of Files ${JSON.stringify(needle)}`, old.searchFiles(needle.trim()), side.searchFiles(needle.trim()));
   }
+  const pieces = [];
+  for (const piece of side.exportPieces(1 << 10)) { pieces.push(piece); if (pieces.length === 2) side.instance.exports.input(8 << 20); }
+  same(`${name}: small pieces of the export, kept while the memory grows`, hashOf(side.exportPieces()), hashOf(pieces));
   const encoded = kernel.encode(new TextEncoder().encode(text));
   if (name === 'keys') same(`${name}: export of the image that the kernel writes`, hashOf(indentedPieces(document)), hashOf(wholeExport(twin.open(encoded))));
   else for (const section of Object.keys(raw)) same(`${name}: ${section} that the kernel writes`, raw[section], encoded[section]);

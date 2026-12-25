@@ -136,6 +136,11 @@ impl Document {
     pub fn kind(&self, element: u32) -> &Kind {
         &self.index.kinds[self.group(element).kind as usize]
     }
+    /// The name of the property that holds the id of an element with one.
+    pub fn id_key(&self, element: u32) -> &'static str {
+        let top = self.store.groups[self.store.places.group(element) * 2] as usize;
+        if self.is_id(self.member(top, self.index.id_keys[0])) { "spdxId" } else { "@id" }
+    }
     pub fn own_id(&self, element: u32) -> u32 {
         match self.group(element).own {
             NONE => NONE,

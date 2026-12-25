@@ -1,5 +1,6 @@
 //! The tabs of the page over one document: which elements are in which tab, and what the cells and the owners of files are read from.
 
+use crate::security::is_security;
 use core::ops::Deref;
 use spdx3_rs::class::is_kind_of;
 use spdx3_rs::column::{Bits, Column};
@@ -12,9 +13,33 @@ pub const FILES: u8 = 2;
 const DOCUMENT_TAB: usize = 5;
 
 /// The properties that the tabs read. A constant below is the place of a name here.
-const NAMES: [&str; 9] = ["name", "simplelicensing_licenseExpression", "software_snippetFromFile", "verifiedUsing", "element", "rootElement", "software_fileKind", "algorithm", "hashValue"];
-const NAME: usize = 0;
-const EXPRESSION: usize = 1;
+const NAMES: [&str; 23] = [
+    "name",
+    "simplelicensing_licenseExpression",
+    "software_snippetFromFile",
+    "verifiedUsing",
+    "element",
+    "rootElement",
+    "software_fileKind",
+    "algorithm",
+    "hashValue",
+    "software_packageVersion",
+    "suppliedBy",
+    "originatedBy",
+    "software_downloadLocation",
+    "software_homePage",
+    "software_copyrightText",
+    "software_attributionText",
+    "software_packageUrl",
+    "externalIdentifier",
+    "externalIdentifierType",
+    "identifier",
+    "comment",
+    "software_primaryPurpose",
+    "contentType",
+];
+pub const NAME: usize = 0;
+pub const EXPRESSION: usize = 1;
 pub const SNIPPET_FROM: usize = 2;
 pub const HASHES: usize = 3;
 pub const ELEMENT: usize = 4;
@@ -22,6 +47,20 @@ pub const ROOT_ELEMENT: usize = 5;
 pub const FILE_KIND: usize = 6;
 pub const ALGORITHM: usize = 7;
 pub const HASH_VALUE: usize = 8;
+pub const VERSION: usize = 9;
+pub const SUPPLIER: usize = 10;
+pub const ORIGINATOR: usize = 11;
+pub const DOWNLOAD: usize = 12;
+pub const HOME_PAGE: usize = 13;
+pub const COPYRIGHT: usize = 14;
+pub const ATTRIBUTION: usize = 15;
+pub const PACKAGE_URL: usize = 16;
+pub const IDENTIFIERS: usize = 17;
+pub const IDENTIFIER_TYPE: usize = 18;
+pub const IDENTIFIER: usize = 19;
+pub const COMMENT: usize = 20;
+pub const PURPOSE: usize = 21;
+pub const CONTENT_TYPE: usize = 22;
 
 /// Slots of the values of the properties, or NONE.
 pub type Fields = [u32; NAMES.len()];
@@ -35,6 +74,7 @@ pub struct Plan {
     pub is_collection: bool,
     /// Its class is no Element.
     pub is_value: bool,
+    pub is_security: bool,
 }
 
 #[derive(Default)]
@@ -73,13 +113,15 @@ impl Tabs {
         let name_of = (0..keys.len()).map(|key| NAMES.iter().position(|name| name.as_bytes() == keys.get(key)).unwrap_or(NAMES.len()) as u8).collect();
         let mut tabs = Tabs { document, name_of, first_document: NONE, ..Default::default() };
         tabs.plans = tabs.index.groups.iter().enumerate().map(|(at, group)| {
-            let class = &tabs.index.kinds[group.kind as usize].class;
+            let kind = &tabs.index.kinds[group.kind as usize];
+            let class = &kind.class;
             Plan {
                 tab: tab_of_kind[group.kind as usize],
                 fields: tabs.fields(tabs.store.groups[at * 2] as usize),
                 is_snippet: is_kind_of(class, "software_Snippet"),
                 is_collection: is_kind_of(class, "ElementCollection") && !is_kind_of(class, "SpdxDocument"),
                 is_value: !is_kind_of(class, "Element"),
+                is_security: is_security(class, &kind.relationship_type),
             }
         }).collect();
         tabs.count();

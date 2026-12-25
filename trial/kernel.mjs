@@ -8,6 +8,32 @@ const LISTS = ['dependencies', 'contents', 'owners', 'linksOut', 'linksInto'];
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
 export const REFUSED = ['', 'The input is not JSON', 'A value in the input is nested more than 2000 levels deep', 'The root must be an object', '@graph must be an array', 'Each item of @graph must be an object'];
 
+const FILES = TAB_IDS.indexOf('files');
+const ORDER = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+let known;
+// The place of each ASCII character in the order, and 0 for one that the collator skips.
+function weights() {
+  if (known) return known;
+  const all = Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)), ranked = all.filter((text) => ORDER.compare(text, '') !== 0).sort(ORDER.compare);
+  known = new Uint8Array(128);
+  ranked.forEach((text, i) => { const before = ranked[i - 1]; known[text.charCodeAt(0)] = before !== undefined && ORDER.compare(before, text) === 0 ? known[before.charCodeAt(0)] : i + 1; });
+  return known;
+}
+
+function joined(pieces) {
+  const all = new Uint8Array(pieces.reduce((sum, { length }) => sum + length, 0));
+  pieces.reduce((at, piece) => { all.set(piece, at); return at + piece.length; }, 0);
+  return all;
+}
+
+// Words, and texts with their length before them.
+const word = (number) => new Uint8Array(Uint32Array.of(number).buffer);
+const argument = (values) => joined(values.flatMap((value) => {
+  if (typeof value === 'number') return [word(value)];
+  const text = encodeText(value);
+  return [word(text.length), text];
+}));
+
 function caller(instance) {
   const { exports } = instance, crossed = { calls: 0, bytesIn: 0, bytesOut: 0 };
   const call = (name, ...args) => { crossed.calls++; return exports[name](...args); };
@@ -72,16 +98,39 @@ export async function open(instance, stream, lap = () => {}) {
     return Array.from(keys, (_, i) => items.subarray(found[i], found[i + 1]));
   };
   let isLowered = false;
-  const search = (needle, files) => {
-    if (!isLowered) {
-      call('foreign');
-      put(encodeText(decodeLone(bytes()).toLowerCase()));
-      call('set_lowered');
-      isLowered = true;
-    }
-    put(encodeText(needle));
-    call('search', files);
-    return words();
+  const lower = () => {
+    if (isLowered) return;
+    call('foreign');
+    put(encodeText(decodeLone(bytes()).toLowerCase()));
+    call('set_lowered');
+    isLowered = true;
+  };
+  const search = (needle) => { lower(); put(encodeText(needle)); call('search'); return words(); };
+  // The texts of an answer whose words hold the end of each: one word, or `step` words a text.
+  const textsAt = (ends, step = 1) => {
+    const from = bytes(), texts = [];
+    for (let i = 0, start = 0; i < ends.length; start = ends[i], i += step) texts.push(decodeLone(from.subarray(start, ends[i])));
+    return texts;
+  };
+  const makeRanks = (tab, column) => {
+    put(weights());
+    call('rank', tab, column);
+    const ends = words();
+    if (ends.length === 0) return;
+    const texts = textsAt(ends), order = Uint32Array.from(texts, (_, i) => i).sort((a, b) => ORDER.compare(texts[a], texts[b])), ranks = new Uint32Array(texts.length);
+    order.forEach((text, i) => { ranks[text] = i > 0 && ORDER.compare(texts[order[i - 1]], texts[text]) === 0 ? ranks[order[i - 1]] : i; });
+    putWords(ranks);
+    call('set_ranks', tab, column);
+  };
+  // Shows a tab. `sort` is { column, descending } or null, a filter { column, contains, values }, and needles are in lower case.
+  const view = ({ tab, sort = null, query = '', within = '', filters = [] }) => {
+    if (sort) makeRanks(tab, sort.column);
+    if (query !== '' || within !== '' || filters.some(({ contains }) => contains !== '')) lower();
+    put(argument([tab, sort?.column ?? NONE, sort?.descending ? 1 : 0, query, within,
+      ...filters.flatMap(({ column, contains, values }) => [column, contains, values?.length ?? NONE, ...values ?? []])]));
+    call('view');
+    const [searched, shown] = words();
+    return { searched, shown };
   };
   const ask = (name) => (element) => { call(name, element); return words(); };
   return {
@@ -100,7 +149,37 @@ export async function open(instance, stream, lap = () => {}) {
       const owner = Uint32Array.from(ids, (id) => (call('owner', id) >>> 0));
       return { owner, start, target, code, intoStart, into, intoCode, contentStart: contents.start, contentItems: contents.items, ownerStart: owners.start, ownerItems: owners.items };
     },
-    search: (needle) => search(needle, false), searchFiles: (needle) => search(needle, true),
+    search, view,
+    searchFiles(needle) { view({ tab: FILES, query: needle }); call('shown'); return words(); },
+    shown: () => { call('shown'); return words(); },
+    // Words and bytes of a page of rows, as rows.mjs reads them.
+    rows(from, count) { call('rows', from, count); return { words: words(), bytes: bytes().slice() }; },
+    facets(column) {
+      call('facets', column);
+      const found = words(), at = (i) => found.subarray(i * 5, i * 5 + 5);
+      // Values that the collator holds equal keep the order of the rows.
+      return textsAt(found, 5).map((value, i) => ({ value, fact: at(i) }))
+        .sort((a, b) => (a.value === '') - (b.value === '') || ORDER.compare(a.value, b.value) || a.fact[3] - b.fact[3] || a.fact[4] - b.fact[4])
+        .map(({ value, fact }) => (fact[2] === 1 ? { value, count: fact[1], identifier: true } : { value, count: fact[1] }));
+    },
+    // Cells that only JS can compute. Each is { column, element, items }, an item { shown, value } with a value that begins the shown text.
+    give(cells) {
+      const texts = [], ends = [], places = [];
+      let end = 0, count = 0;
+      for (const { column, element, items } of cells) {
+        for (const { shown, value } of items) {
+          const [text, lowered] = [encodeText(shown), encodeText(shown.toLowerCase())];
+          texts.push(text, lowered);
+          ends.push(end + text.length, end + encodeText(value).length, end += text.length + lowered.length);
+        }
+        places.push(column, element, count += items.length);
+      }
+      const list = Uint32Array.from([count, ...ends, ...places]);
+      put(joined([new Uint8Array(list.buffer), ...texts]));
+      call('give', list.length);
+    },
+    // The elements that the findings about vulnerabilities come from, as positions and as the JSON of a graph.
+    security() { call('security'); return { positions: words(), graph: `[${utf8.decode(bytes())}]` }; },
     packageCounts: ask('package_counts'), dependencies: (elements) => lists('dependencies', elements), scope: ask('scope'),
     licenseUsers: (element) => call('license_users', element),
     neighbors(center) {
@@ -111,8 +190,9 @@ export async function open(instance, stream, lap = () => {}) {
       for (let i = count * 2; i < rest.length; i += 4) edges.push({ index: rest[i] === NONE ? undefined : rest[i], source: rest[i + 1], target: rest[i + 2], label: labelOf(rest[i + 3]) });
       return finishNeighbors(center, nodes, edges, { in: hiddenIn, out: hiddenOut });
     },
+    // Each piece is a copy: a stream reads a chunk after the next call has changed the memory.
     *exportPieces(size = 4 << 20) {
-      for (let from = 0; from < n;) { from = call('export', from, size); yield bytes(); }
+      for (let from = 0; from < n;) { from = call('export', from, size); yield bytes().slice(); }
     },
   };
 }
