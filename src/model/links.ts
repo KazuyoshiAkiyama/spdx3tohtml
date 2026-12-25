@@ -1,6 +1,6 @@
 import { elementId, endpoints, isRelationship } from './document.ts';
-import type { JsonObject } from './json.ts';
-import { propertyRefs, type DocumentIndex } from './index.ts';
+import type { DocumentIndex } from './index.ts';
+import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 export const FROM = 0;
@@ -9,6 +9,11 @@ const LINK_KEYS: readonly string[] = REFERENCE_KEYS.filter((key) => key !== 'fro
 const CODE_OF_KEY = new Map(LINK_KEYS.map((key, at) => [key, 2 + at]));
 
 export type LinkCode = number;
+
+interface PropertyRef {
+  key: string;
+  id: string;
+}
 
 // The edges of the element at p are start[p] to start[p + 1] - 1, the relationship ends first and then the property references.
 export interface Edges {
@@ -155,4 +160,33 @@ export function idOf(links: NamedLinks, graph: readonly JsonObject[], target: nu
 
 export function keyOf(code: LinkCode): string {
   return code === FROM ? 'from' : code === TO ? 'to' : LINK_KEYS[code - 2]!;
+}
+
+export function propertyRefs(obj: JsonObject): PropertyRef[] {
+  const found: PropertyRef[] = [];
+  collectObjectRefs(obj, found);
+  return found;
+}
+
+function collectObjectRefs(obj: JsonObject, found: PropertyRef[]): void {
+  for (const key of Object.keys(obj)) {
+    if (!CODE_OF_KEY.has(key)) continue;
+    const value = obj[key];
+    if (value !== undefined) collectValueRefs(value, key, found);
+  }
+}
+
+function collectValueRefs(value: Json, key: string, found: PropertyRef[]): void {
+  if (typeof value === 'string') {
+    found.push({ key, id: value });
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectValueRefs(item, key, found);
+    return;
+  }
+  if (!isNode(value)) return;
+  const id = elementId(value);
+  if (id !== undefined) found.push({ key, id });
+  collectObjectRefs(value, found);
 }

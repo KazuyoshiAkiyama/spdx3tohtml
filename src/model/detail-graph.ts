@@ -1,7 +1,7 @@
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, propertyRefs } from './index.ts';
+import { documentIndex } from './index.ts';
 import { str } from './json.ts';
-import { eachReferrer, relationshipsOf } from './links.ts';
+import { eachReferrer, propertyRefs, relationshipsOf } from './links.ts';
 import { edgeRecord, elementKey, FAMILY_COLOR, nodeRecord, nodeSize, type DetailSide, type GraphElements } from './presentation.ts';
 
 interface DetailNode {

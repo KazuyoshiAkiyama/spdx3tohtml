@@ -1,6 +1,7 @@
 import { listedTypes, nodeTier, primaryType, typeFamily, type NodeTier, type TypeFamily } from './classify.ts';
 import { elementId, endpoints, isRelationship, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, propertyRefs, type DocumentIndex } from './index.ts';
+import { documentIndex, type DocumentIndex } from './index.ts';
+import { propertyRefs } from './links.ts';
 import { nodeLabel } from './tabs.ts';
 import { str, type JsonObject } from './json.ts';
 import { objectMatches, visibleGraph, type Filter } from './query.ts';

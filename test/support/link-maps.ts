@@ -1,5 +1,5 @@
 import { endpoints, isRelationship } from '../../src/model/document.ts';
-import { propertyRefs } from '../../src/model/index.ts';
+import { propertyRefs } from '../../src/model/links.ts';
 import type { JsonObject } from '../../src/model/json.ts';
 
 interface Referrer {

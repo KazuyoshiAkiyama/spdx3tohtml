@@ -1,12 +1,6 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
-import { REFERENCE_KEYS } from './schema-facts.generated.ts';
-
-interface PropertyRef {
-  key: string;
-  id: string;
-}
 
 export interface NodeLookup {
   at(position: number): JsonObject | undefined;
@@ -25,8 +19,6 @@ export interface DocumentIndex extends NodeLookup {
   inlineObjects: number;
 }
 
-const ENDPOINT_KEYS = new Set(['from', 'to']);
-const PROPERTY_REFERENCE_KEYS = new Set(REFERENCE_KEYS.filter((key) => !ENDPOINT_KEYS.has(key)));
 const indexes = new WeakMap<JsonObject, DocumentIndex>();
 
 export function documentIndex(doc: SpdxDocument): DocumentIndex {
@@ -35,12 +27,6 @@ export function documentIndex(doc: SpdxDocument): DocumentIndex {
   const built = buildIndex(graphOf(doc));
   indexes.set(doc.root, built);
   return built;
-}
-
-export function propertyRefs(obj: JsonObject): PropertyRef[] {
-  const found: PropertyRef[] = [];
-  collectObjectRefs(obj, found);
-  return found;
 }
 
 export function firstById(index: DocumentIndex, id: string): JsonObject | undefined {
@@ -92,29 +78,6 @@ function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   const list = map.get(key);
   if (list) list.push(value);
   else map.set(key, [value]);
-}
-
-function collectObjectRefs(obj: JsonObject, found: PropertyRef[]): void {
-  for (const key of Object.keys(obj)) {
-    if (!PROPERTY_REFERENCE_KEYS.has(key)) continue;
-    const value = obj[key];
-    if (value !== undefined) collectValueRefs(value, key, found);
-  }
-}
-
-function collectValueRefs(value: Json, key: string, found: PropertyRef[]): void {
-  if (typeof value === 'string') {
-    found.push({ key, id: value });
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) collectValueRefs(item, key, found);
-    return;
-  }
-  if (!isNode(value)) return;
-  const id = elementId(value);
-  if (id !== undefined) found.push({ key, id });
-  collectObjectRefs(value, found);
 }
 
 function countInline(value: Json, top: boolean): number {
