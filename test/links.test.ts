@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, linksOf, relationshipsOf, TO, type Links } from '../src/model/links.ts';
+import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, linksOf, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
 import { linkMaps } from './support/link-maps.ts';
 
@@ -11,7 +11,7 @@ interface Derived {
   referrers: Map<string, { index: number; key: string }[]>;
 }
 
-function derive(links: Links, graph: DocumentIndex['graph']): Derived {
+function derive(links: NamedLinks, graph: DocumentIndex['graph']): Derived {
   const relationships = new Map<string, number[]>();
   const referrers = new Map<string, { index: number; key: string }[]>();
   for (let source = 0; source < graph.length; source++) {

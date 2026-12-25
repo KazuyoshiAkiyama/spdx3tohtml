@@ -10,26 +10,34 @@ const CODE_OF_KEY = new Map(LINK_KEYS.map((key, at) => [key, 2 + at]));
 
 export type LinkCode = number;
 
-// The edges of p are start[p] to start[p + 1] - 1. target names the first carrier of a duplicate spdxId, so a consumer
-// expands it to every carrier through byId. An id that no element carries is n + k, with unknown[k] its id.
+// The edges of the element at p are start[p] to start[p + 1] - 1, the relationship ends first and then the property references.
+export interface Edges {
+  readonly start: Uint32Array;
+  readonly target: Uint32Array;
+  readonly code: Uint8Array;
+}
+
+// target names the first carrier of a duplicate spdxId, so a consumer expands it to every carrier through byId. An id that
+// no element carries is n + k, where k counts these ids in edge order.
 // The edges into t are intoStart[t] to intoStart[t + 1] - 1 of into, which holds the source of each, and of intoCode, which
 // holds its code. t is one of the n positions, then an unknown id, then one last target that no edge enters, for an id that
 // nothing names. The relationship ends come first and then the property references, each in edge order, which is document order.
 // So a self-relationship is an edge into itself, and a relationship that names t in several slots has several edges into t.
-export interface Links {
-  readonly start: Uint32Array;
-  readonly target: Uint32Array;
-  readonly code: Uint8Array;
-  readonly unknown: readonly string[];
-  readonly unknownAt: ReadonlyMap<string, number>;
+export interface Links extends Edges {
   readonly intoStart: Uint32Array;
   readonly into: Uint32Array;
   readonly intoCode: Uint8Array;
 }
 
-const built = new WeakMap<DocumentIndex, Links>();
+// unknown[k] is the id of the target n + k.
+export interface NamedLinks extends Links {
+  readonly unknown: readonly string[];
+  readonly unknownAt: ReadonlyMap<string, number>;
+}
 
-export function linksOf(index: DocumentIndex): Links {
+const built = new WeakMap<DocumentIndex, NamedLinks>();
+
+export function linksOf(index: DocumentIndex): NamedLinks {
   const known = built.get(index);
   if (known) return known;
   const links = buildLinks(index.graph, index.byId);
@@ -37,28 +45,32 @@ export function linksOf(index: DocumentIndex): Links {
   return links;
 }
 
-export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<string, readonly number[]>): Links {
-  const n = graph.length;
-  const start = new Uint32Array(n + 1);
-  const target: number[] = [];
-  const code: number[] = [];
+export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<string, readonly number[]>): NamedLinks {
   const unknown: string[] = [];
   const unknownAt = new Map<string, number>();
-  const resolve = (id: string): number => {
+  const edges = edgesOf(graph, (id) => {
     let at = byId.get(id)?.[0] ?? unknownAt.get(id);
     if (at === undefined) {
-      at = n + unknown.length;
+      at = graph.length + unknown.length;
       unknownAt.set(id, at);
       unknown.push(id);
     }
     return at;
-  };
+  });
+  return { ...withInto(edges, graph.length + unknown.length), unknown, unknownAt };
+}
+
+// resolve gives each id its target, a different one for each id.
+export function edgesOf(elements: readonly JsonObject[], resolve: (id: string) => number): Edges {
+  const start = new Uint32Array(elements.length + 1);
+  const target: number[] = [];
+  const code: number[] = [];
   const add = (at: number, linkCode: LinkCode): void => {
     target.push(at);
     code.push(linkCode);
   };
   const seen = new Set<number>();
-  graph.forEach((obj, position) => {
+  elements.forEach((obj, position) => {
     if (isRelationship(obj)) {
       const ends = endpoints(obj);
       for (const id of ends.from) add(resolve(id), FROM);
@@ -76,14 +88,18 @@ export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<strin
     }
     start[position + 1] = target.length;
   });
-  const intoStart = new Uint32Array(n + unknown.length + 2);
+  return { start, target: Uint32Array.from(target), code: Uint8Array.from(code) };
+}
+
+export function withInto({ start, target, code }: Edges, targets: number): Links {
+  const intoStart = new Uint32Array(targets + 2);
   for (const at of target) intoStart[at + 1]!++;
   for (let at = 1; at < intoStart.length; at++) intoStart[at]! += intoStart[at - 1]!;
   const next = intoStart.slice();
   const into = new Uint32Array(target.length);
   const intoCode = new Uint8Array(target.length);
   for (const ends of [true, false]) {
-    for (let source = 0; source < n; source++) {
+    for (let source = 0; source < start.length - 1; source++) {
       for (let edge = start[source]!; edge < start[source + 1]!; edge++) {
         if (code[edge]! <= TO !== ends) continue;
         const at = next[target[edge]!]!++;
@@ -92,7 +108,7 @@ export function buildLinks(graph: readonly JsonObject[], byId: ReadonlyMap<strin
       }
     }
   }
-  return { start, target: Uint32Array.from(target), code: Uint8Array.from(code), unknown, unknownAt, intoStart, into, intoCode };
+  return { start, target, code, intoStart, into, intoCode };
 }
 
 export function edgesFrom(links: Links, position: number): { start: number; end: number } {
@@ -100,7 +116,7 @@ export function edgesFrom(links: Links, position: number): { start: number; end:
 }
 
 // The target that stands for id: its first carrier, its unknown id, or the last one, which no edge enters.
-function targetOf(index: DocumentIndex, links: Links, id: string): number {
+function targetOf(index: DocumentIndex, links: NamedLinks, id: string): number {
   return index.first(id) ?? links.unknownAt.get(id) ?? links.intoStart.length - 2;
 }
 
@@ -131,7 +147,7 @@ export function eachEnd(links: Links, relationship: number, end: typeof FROM | t
   }
 }
 
-export function idOf(links: Links, graph: readonly JsonObject[], target: number): string | undefined {
+export function idOf(links: NamedLinks, graph: readonly JsonObject[], target: number): string | undefined {
   const n = links.start.length - 1;
   return target < n ? elementId(graph[target]!) : links.unknown[target - n];
 }

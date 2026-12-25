@@ -3,7 +3,7 @@ import { relationshipRowsOf } from './digest.ts';
 import { elementId, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex, type NodeLookup } from './index.ts';
 import type { JsonObject } from './json.ts';
-import { eachEnd, FROM, linksOf, TO, type Links } from './links.ts';
+import { eachEnd, FROM, linksOf, TO, type NamedLinks } from './links.ts';
 import { TAB_IDS, tabFor, type TabId } from './tabs.ts';
 
 // The items of a position are start[position] to start[position + 1] - 1 of items.
@@ -13,7 +13,7 @@ interface Relation {
 }
 
 export interface TableFacts {
-  links: Links;
+  links: NamedLinks;
   // Of each position: the index of its tab in TAB_IDS, and of its relationship type in FACT_RELATIONSHIPS, or 255.
   tab: Uint8Array;
   relationship: Uint8Array;
