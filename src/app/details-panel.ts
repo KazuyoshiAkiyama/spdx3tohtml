@@ -9,7 +9,7 @@ import { nodeShape } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
 import type { ListedText } from '../model/license-texts.ts';
-import type { PatchLine } from '../model/diff.ts';
+import type { DiffLine } from '../model/diff.ts';
 import type { LicenseNote } from '../model/tables.ts';
 import type { Lang } from '../html/page.ts';
 import { familyColor } from './theme.ts';
@@ -22,7 +22,7 @@ import { emptyValue, profileFields, type ClassProperty } from '../model/catalog.
 import { shapeIcon } from './shapes.ts';
 import type { Screen } from './screen.ts';
 import { referenceWarning } from './delete-dialog.ts';
-import { patchLine, webLink } from './cells.ts';
+import { diffLine, webLink } from './cells.ts';
 import { webAddress } from '../model/web-address.ts';
 import { copyFragment } from '../model/fragment.ts';
 
@@ -43,14 +43,14 @@ interface DetailsHandlers {
 
 // What the panel shows beyond the element and its links, and only a document that is in memory as a whole can answer.
 interface DetailsExtras {
-  changes: readonly PatchLine[];
+  changes: readonly DiffLine[];
   copyOf?(index: number): string;
   warning(index: number): string;
   taken(id: string, index: number): boolean;
   candidates(typeName: string, key: string, value: Json): (() => readonly Candidate[]) | undefined;
 }
 
-export function documentExtras(doc: SpdxDocument, changes: readonly PatchLine[], lang: Lang): DetailsExtras {
+export function documentExtras(doc: SpdxDocument, changes: readonly DiffLine[], lang: Lang): DetailsExtras {
   return {
     changes,
     copyOf: (index) => copyFragment(doc, [index], false).text,
@@ -109,7 +109,7 @@ export function renderDetails(
   }
   if (extras.changes.length > 0) {
     const list = el(owner, 'ul');
-    for (const line of extras.changes) list.append(patchLine(owner, line, 'li'));
+    for (const line of extras.changes) list.append(diffLine(owner, line, 'li'));
     const part = el(owner, 'div', { className: 'details-changes', dataRole: 'details-changes' });
     part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
     section.append(part);

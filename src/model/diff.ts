@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, type SpdxDocument } from './document.ts';
 import { referenceOf, valueNode } from './index.ts';
-import { groupBy, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type Basis, type Edge, type Source } from './diff-match.ts';
+import { groupBy, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type MatchKey, type ComparedRelationship, type ComparedDocument } from './diff-match.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { overriddenClaims, vexFindings, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
@@ -10,20 +10,20 @@ export type Detail =
   | { kind: 'relationship'; change: 'added' | 'removed'; type: string; target: string }
   | { kind: 'vex'; vulnerability: string; before: VexStatus | null; after: VexStatus | null };
 
-export interface PatchLine {
+export interface DiffLine {
   sign: '+' | '-';
   text: string;
 }
 
-export function patchText(line: PatchLine): string {
+export function diffLineText(line: DiffLine): string {
   return `${line.sign} ${line.text}`;
 }
 
 export type Change =
   | { kind: 'added' }
   | { kind: 'removed' }
-  | { kind: 'changed'; basis: Basis | null; details: readonly Detail[] }
-  | { kind: 'same'; basis: Basis | null };
+  | { kind: 'changed'; matchedBy: MatchKey | null; details: readonly Detail[] }
+  | { kind: 'same'; matchedBy: MatchKey | null };
 
 export type ChangeKind = Change['kind'];
 
@@ -35,15 +35,15 @@ type GraphPosition = number;
 type EdgeKey = string;
 type FindingKey = string;
 
-export interface Side {
+export interface DiffSide {
   elements: ReadonlyMap<GraphPosition, Change>;
   edges: ReadonlyMap<EdgeKey, Change>;
   findings: ReadonlyMap<FindingKey, Change>;
 }
 
 export interface DocumentDiff {
-  before: Side;
-  after: Side;
+  before: DiffSide;
+  after: DiffSide;
   newPositionOf: ReadonlyMap<GraphPosition, GraphPosition>;
 }
 
@@ -89,16 +89,16 @@ export function diffDocuments(before: SpdxDocument, after: SpdxDocument, vex: re
   return last.diff;
 }
 
-function derive(before: Source, after: Source, vex: readonly VexStatement[]): DocumentDiff {
-  const { match, basis, removed, added, oldEdges, newEdges, canonBefore, canonAfter } = matchElements(before, after);
+function derive(before: ComparedDocument, after: ComparedDocument, vex: readonly VexStatement[]): DocumentDiff {
+  const { match, matchedBy, removed, added, oldEdges, newEdges, canonicalBefore, canonicalAfter } = matchElements(before, after);
   const sources = { before, after };
-  const canons = { before: canonBefore, after: canonAfter };
+  const canonicalTexts = { before: canonicalBefore, after: canonicalAfter };
 
-  const label = (source: Source, id: string): string => {
+  const label = (source: ComparedDocument, id: string): string => {
     const obj = source.graph[source.byId.get(id)?.[0] ?? -1];
     return (obj && nameOf(source, obj)) || id;
   };
-  const shown = (source: Source, value: Json, nesting = 0): string => {
+  const shown = (source: ComparedDocument, value: Json, nesting = 0): string => {
     const id = referenceOf(value);
     if (id !== undefined) {
       const node = nesting < MAX_NESTING ? valueNode(source, id) : undefined;
@@ -110,7 +110,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   const raw = (value: Json): string => referenceOf(value) ?? JSON.stringify(value);
   const propertyDetails = (old: JsonObject, obj: JsonObject, skip: ReadonlySet<string>): Detail[] =>
     [...new Set([...Object.keys(old), ...Object.keys(obj)])].filter((key) => !NOT_COMPARED.has(key) && !skip.has(key)).sort(byInterest).flatMap((key): Detail[] => {
-      const [gone, came] = pairOff(items(old[key]), items(obj[key]), (value, side) => canons[side](value));
+      const [gone, came] = pairOff(items(old[key]), items(obj[key]), (value, side) => canonicalTexts[side](value));
       if (gone.length + came.length === 0) return [];
       const was = gone.map((value) => shown(before, value));
       const is = came.map((value) => shown(after, value));
@@ -118,20 +118,20 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
       return [{ kind: 'property', key, before: gone.map(raw), after: came.map(raw) }];
     });
 
-  const edgeIdentity = (edge: Edge, side: DocumentSide): string => `${edge.type}\n${canons[side](edge.from)}\n${canons[side](edge.to)}`;
+  const edgeIdentity = (edge: ComparedRelationship, side: DocumentSide): string => `${edge.type}\n${canonicalTexts[side](edge.from)}\n${canonicalTexts[side](edge.to)}`;
   const edges = { before: new Map<string, Change>(), after: new Map<string, Change>() };
   const relations = new Map<number, Detail[]>();
-  const noteRelation = (source: Source, edge: Edge, change: 'added' | 'removed', owner: number | undefined): void => {
+  const noteRelation = (source: ComparedDocument, edge: ComparedRelationship, change: 'added' | 'removed', owner: number | undefined): void => {
     edges[change === 'added' ? 'after' : 'before'].set(edge.key, { kind: change });
     if (owner === undefined || isKindOf(primaryType(source.graph[edge.at] ?? {}), 'security_VulnAssessmentRelationship')) return;
     note(relations, owner, { kind: 'relationship', change, type: edge.type, target: label(source, edge.to) });
   };
-  const wholeEdge = (edge: Edge, side: DocumentSide): string => `${edgeIdentity(edge, side)}\n${propertiesText(sources[side].graph[edge.at] ?? {}, canons[side], EDGE_ENDS)}`;
-  const [oldRest, newRest] = pairOff(oldEdges, newEdges, wholeEdge, (_old, other) => edges.after.set(other.key, { kind: 'same', basis: null }));
+  const wholeEdge = (edge: ComparedRelationship, side: DocumentSide): string => `${edgeIdentity(edge, side)}\n${propertiesText(sources[side].graph[edge.at] ?? {}, canonicalTexts[side], EDGE_ENDS)}`;
+  const [oldRest, newRest] = pairOff(oldEdges, newEdges, wholeEdge, (_old, other) => edges.after.set(other.key, { kind: 'same', matchedBy: null }));
   const [goneEdges, cameEdges] = pairOff(oldRest, newRest, edgeIdentity, (old, other) => {
-    edges.after.set(other.key, { kind: 'changed', basis: null, details: propertyDetails(before.graph[old.at] ?? {}, after.graph[other.at] ?? {}, EDGE_ENDS) });
+    edges.after.set(other.key, { kind: 'changed', matchedBy: null, details: propertyDetails(before.graph[old.at] ?? {}, after.graph[other.at] ?? {}, EDGE_ENDS) });
   });
-  const noteRelations = (unpaired: readonly Edge[], side: DocumentSide, others: readonly Edge[], otherSide: DocumentSide, change: 'added' | 'removed', ownerOf: (id: string) => number | undefined): void => {
+  const noteRelations = (unpaired: readonly ComparedRelationship[], side: DocumentSide, others: readonly ComparedRelationship[], otherSide: DocumentSide, change: 'added' | 'removed', ownerOf: (id: string) => number | undefined): void => {
     if (unpaired.length === 0) return;
     const inOther = new Set(others.map((edge) => wholeEdge(edge, otherSide)));
     for (const edge of unpaired) noteRelation(sources[side], edge, change, inOther.has(wholeEdge(edge, side)) ? undefined : ownerOf(edge.from));
@@ -148,7 +148,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   const findings = { before: new Map<string, Change>(), after: new Map<string, Change>() };
   const statuses = new Map<number, Detail[]>();
   const findingIdentity = (nameOnly: boolean) => ({ element, vulnerability, product }: Finding, side: DocumentSide): string => {
-    const id = (at: number): string => canons[side](elementId(sources[side].graph[at] ?? {}) ?? '');
+    const id = (at: number): string => canonicalTexts[side](elementId(sources[side].graph[at] ?? {}) ?? '');
     const held = product === null ? '' : product.kind === 'element' ? id(product.index) : product.kind === 'external' ? product.id : product.label;
     return `${element === null || nameOnly ? vulnerability : id(element)}\n${held}`;
   };
@@ -172,7 +172,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   };
   const compareFindings = (old: Finding, finding: Finding): void => {
     const details = claimDetails(old, finding);
-    findings.after.set(finding.key, details.length === 0 ? { kind: 'same', basis: null } : { kind: 'changed', basis: null, details });
+    findings.after.set(finding.key, details.length === 0 ? { kind: 'same', matchedBy: null } : { kind: 'changed', matchedBy: null, details });
     noteStatus(finding, productOf(finding), statusOf(old), statusOf(finding));
   };
   const [oldFindings, newFindings] = pairOff(vexFindings(before.doc, vex).findings, vexFindings(after.doc, vex).findings, findingIdentity(false), compareFindings);
@@ -192,10 +192,10 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
   for (const [old, at] of match) {
     const was = before.graph[old] ?? {};
     const is = after.graph[at] ?? {};
-    const by = basis.get(at) ?? null;
+    const by = matchedBy.get(at) ?? null;
     const skip = new Set(isKindOf(primaryType(is), 'ElementCollection') ? ['element', ...(by === 'root' ? ['name'] : [])] : []);
     const details = [...propertyDetails(was, is, skip), ...relations.get(at) ?? [], ...statuses.get(at) ?? []];
-    elements.after.set(at, details.length === 0 ? { kind: 'same', basis: by } : { kind: 'changed', basis: by, details });
+    elements.after.set(at, details.length === 0 ? { kind: 'same', matchedBy: by } : { kind: 'changed', matchedBy: by, details });
   }
   return {
     before: { elements: elements.before, edges: edges.before, findings: findings.before },

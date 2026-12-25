@@ -1,6 +1,6 @@
 import { classProperties, IN_SCOPE_CLASSES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
-import { patchText, type ChangeKind } from './diff.ts';
+import { diffLineText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type ElementSource, type NodeLookup } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
@@ -609,7 +609,7 @@ export function cellText(cell: Cell | undefined): string {
     case 'findings':
       return cell.findings.map(({ label, status }) => (status === undefined ? label : `${label} ${status}`)).join(', ');
     case 'change':
-      return [cell.basis === null ? cell.change : `${cell.change}: ${cell.basis}`, ...cell.details.flat().map(patchText)].join('\n');
+      return [cell.matchedBy === null ? cell.change : `${cell.change}: ${cell.matchedBy}`, ...cell.details.flat().map(diffLineText)].join('\n');
     default: {
       const exhaustive: never = cell;
       return exhaustive;

@@ -2548,7 +2548,7 @@ async function diff(page, name, shotPrefix) {
           await settle(page);
           found.details = await page.locator('[data-role="cell-popup"] li').count();
           if (found.details < 1) fail('the popup of a changed row lists no change');
-          const lines = await page.evaluate(() => [...document.querySelectorAll('.patch-line')].map((line) => ({ sign: line.dataset.sign, text: line.textContent, background: getComputedStyle(line).backgroundColor })));
+          const lines = await page.evaluate(() => [...document.querySelectorAll('.diff-line')].map((line) => ({ sign: line.dataset.sign, text: line.textContent, background: getComputedStyle(line).backgroundColor })));
           const tints = Object.fromEntries(lines.map(({ sign, background }) => [sign, background]));
           const unsigned = lines.filter(({ sign, text, background }) => !text.startsWith(`${sign} `) || background !== tints[sign] || background === 'rgba(0, 0, 0, 0)');
           if (lines.length === 0 || unsigned.length > 0 || tints['+'] === tints['-']) fail(`the changes are not signed lines tinted by their sign: ${JSON.stringify({ tints, unsigned: unsigned.slice(0, 2) })}`);

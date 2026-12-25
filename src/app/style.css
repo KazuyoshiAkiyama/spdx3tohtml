@@ -1558,13 +1558,13 @@ span.change-mark { padding: 0 8px 0 6px; border-radius: 4px; line-height: 1.5; }
 
 .details-changes li { overflow-wrap: anywhere; }
 
-.patch-line { padding: 0 4px; border-radius: 3px; list-style: none; }
+.diff-line { padding: 0 4px; border-radius: 3px; list-style: none; }
 
-ul:has(> li.patch-line) { padding-left: 0; }
+ul:has(> li.diff-line) { padding-left: 0; }
 
-.patch-line[data-sign="+"] { background: var(--diff-added); }
+.diff-line[data-sign="+"] { background: var(--diff-added); }
 
-.patch-line[data-sign="-"] { background: var(--diff-removed); }
+.diff-line[data-sign="-"] { background: var(--diff-removed); }
 
 .listed-text { margin-top: 12px; }
 

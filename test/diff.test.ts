@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { DEFAULT_LAYOUT } from '../src/config/columns.ts';
 import { changeCounts, detailLines, diffCounts, diffRows, type DiffBase } from '../src/model/diff-rows.ts';
-import { diffDocuments, patchText, type DocumentDiff } from '../src/model/diff.ts';
+import { diffDocuments, diffLineText, type DocumentDiff } from '../src/model/diff.ts';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import type { Json, JsonObject } from '../src/model/json.ts';
 import { searchRows } from '../src/model/table-view.ts';
@@ -28,14 +28,14 @@ function labelOf(obj: JsonObject | undefined): string {
 
 function outcome(old: SpdxDocument, doc: SpdxDocument) {
   const diff = diffDocuments(old, doc, NO_VEX);
-  const of = (kind: string): string[] => [...diff.after.elements].filter(([, change]) => change.kind === kind).map(([at, change]) => `${labelOf(graphOf(doc)[at])}${'basis' in change ? ` (${change.basis})` : ''}`).sort();
+  const of = (kind: string): string[] => [...diff.after.elements].filter(([, change]) => change.kind === kind).map(([at, change]) => `${labelOf(graphOf(doc)[at])}${'matchedBy' in change ? ` (${change.matchedBy})` : ''}`).sort();
   return { added: of('added'), removed: [...diff.before.elements.keys()].map((at) => labelOf(graphOf(old)[at])).sort(), changed: of('changed'), same: of('same') };
 }
 
 function details(diff: DocumentDiff, doc: SpdxDocument, name: string): string[] {
   const at = graphOf(doc).findIndex((obj) => obj['name'] === name);
   const change = diff.after.elements.get(at);
-  return change?.kind === 'changed' ? change.details.flatMap(detailLines).map(patchText) : [];
+  return change?.kind === 'changed' ? change.details.flatMap(detailLines).map(diffLineText) : [];
 }
 
 describe('a property whose two values read the same', () => {
@@ -104,7 +104,7 @@ describe('the diff of the fixture pair', () => {
     ]));
     const diff = diffDocuments(build('old', ['aa', 'bb']), build('new', ['bb', 'aa']), NO_VEX);
     assert.equal(marked(diff), 0);
-    assert.ok([...diff.after.elements.values()].some((change) => 'basis' in change && change.basis === 'packageUrl'));
+    assert.ok([...diff.after.elements.values()].some((change) => 'matchedBy' in change && change.matchedBy === 'packageUrl'));
   });
 
   it('tells packages with one name apart by their version, also when another property changed', () => {
@@ -133,13 +133,13 @@ describe('the diff of the fixture pair', () => {
     const assess = (spdxId: string, type: string, relationshipType: string): JsonObject => ({ ...link(spdxId, 'urn:v', relationshipType, 'urn:p'), type });
     const build = (...more: JsonObject[]): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'security_Vulnerability', spdxId: 'urn:v', name: 'CVE-1' }, ...more, assess('urn:fixed', 'security_VexFixedVulnAssessmentRelationship', 'fixedIn'));
     const diff = diffDocuments(build(), build(assess('urn:affected', 'security_VexAffectedVulnAssessmentRelationship', 'affects')), NO_VEX);
-    assert.deepEqual([...diff.after.findings.values()], [{ kind: 'changed', basis: null, details: [{ kind: 'property', key: 'conflict', before: [], after: ['affected · SPDX'] }] }]);
+    assert.deepEqual([...diff.after.findings.values()], [{ kind: 'changed', matchedBy: null, details: [{ kind: 'property', key: 'conflict', before: [], after: ['affected · SPDX'] }] }]);
   });
 
   it('matches an element without a name by its content only when nothing in it changed', () => {
     const build = (run: string, statement: string): SpdxDocument => docOf(pkg('urn:p', 'p'), { type: 'Annotation', spdxId: `urn:${run}`, annotationType: 'other', subject: 'urn:p', statement });
     const same = diffDocuments(build('old', 'a'), build('new', 'a'), NO_VEX);
-    assert.deepEqual([same.before.elements.size, [...same.after.elements.values()].at(-1)], [0, { kind: 'same', basis: 'content' }]);
+    assert.deepEqual([same.before.elements.size, [...same.after.elements.values()].at(-1)], [0, { kind: 'same', matchedBy: 'content' }]);
     assert.equal(marked(diffDocuments(build('old', 'a'), build('new', 'b'), NO_VEX)), 2);
   });
 
@@ -218,7 +218,7 @@ describe('matching', () => {
     const shifted = diffDocuments(notes('a', 'b', 'c'), notes('b', 'c'), NO_VEX);
     assert.deepEqual([marked(shifted), shifted.before.elements.size], [1, 1]);
     const edited = [...diffDocuments(notes('a', 'b'), notes('a', 'x'), NO_VEX).after.elements.values()].at(-1);
-    assert.deepEqual(edited, { kind: 'changed', basis: 'spdxId', details: [{ kind: 'property', key: 'statement', before: ['b'], after: ['x'] }] });
+    assert.deepEqual(edited, { kind: 'changed', matchedBy: 'spdxId', details: [{ kind: 'property', key: 'statement', before: ['b'], after: ['x'] }] });
   });
 
   it('marks the package when its license changed under the same spdxId', () => {

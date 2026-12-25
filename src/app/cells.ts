@@ -1,20 +1,20 @@
 import type { Lang } from '../html/page.ts';
 import { cellText, showsIdentifier } from '../model/tables.ts';
 import type { Cell } from '../model/cell.ts';
-import type { Basis } from '../model/diff-match.ts';
-import { patchText, type ChangeKind, type PatchLine } from '../model/diff.ts';
+import type { MatchKey } from '../model/diff-match.ts';
+import { diffLineText, type ChangeKind, type DiffLine } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { text, type CopyKey } from './i18n.ts';
 
 export const CHANGE_LABEL = { added: 'changeAdded', removed: 'changeRemoved', changed: 'changeChanged', same: 'changeSame' } as const satisfies Record<ChangeKind, CopyKey>;
 
-const BASIS_LABEL = { spdxId: 'basisSpdxId', packageUrl: 'basisPackageUrl', name: 'basisName', content: 'basisContent', root: 'basisRoot' } as const satisfies Record<Basis, CopyKey>;
+const MATCHED_BY_LABEL = { spdxId: 'matchedBySpdxId', packageUrl: 'matchedByPackageUrl', name: 'matchedByName', content: 'matchedByContent', root: 'matchedByRoot' } as const satisfies Record<MatchKey, CopyKey>;
 
-export function patchLine(owner: Document, line: PatchLine, tag: 'span' | 'li', className = ''): HTMLElement {
+export function diffLine(owner: Document, line: DiffLine, tag: 'span' | 'li', className = ''): HTMLElement {
   const node = owner.createElement(tag);
-  node.className = `patch-line ${className}`.trimEnd();
+  node.className = `diff-line ${className}`.trimEnd();
   node.dataset['sign'] = line.sign;
-  node.textContent = patchText(line);
+  node.textContent = diffLineText(line);
   return node;
 }
 
@@ -125,13 +125,13 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       mark.className = 'change-mark';
       mark.dataset['change'] = cell.change;
       const label = text(actions.lang, CHANGE_LABEL[cell.change]);
-      mark.textContent = cell.basis === null ? label : `${label}: ${text(actions.lang, BASIS_LABEL[cell.basis])}`;
+      mark.textContent = cell.matchedBy === null ? label : `${label}: ${text(actions.lang, MATCHED_BY_LABEL[cell.matchedBy])}`;
       node.append(mark);
       const [first] = cell.details;
       if (first !== undefined) {
         const open = control(owner, 'cell-overflow', '', actions.overflow);
-        for (const line of first) open.append(patchLine(owner, line, 'span', 'cell-text'));
-        open.title = cell.details.flat().map(patchText).join('\n');
+        for (const line of first) open.append(diffLine(owner, line, 'span', 'cell-text'));
+        open.title = cell.details.flat().map(diffLineText).join('\n');
         appendMore(open, cell.details.length);
         node.append(open);
       }

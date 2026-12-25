@@ -67,7 +67,7 @@ describe('the page of a diff', () => {
 
   it('shows the first change of a row as signed lines, a value change as a removed and an added line', () => {
     const page = open();
-    const summary = (name: string): string[] => [...page.row(name).querySelectorAll<HTMLElement>(`${cellSelector('change')} button .patch-line`)].map((line) => `${line.dataset['sign']}|${line.textContent}`);
+    const summary = (name: string): string[] => [...page.row(name).querySelectorAll<HTMLElement>(`${cellSelector('change')} button .diff-line`)].map((line) => `${line.dataset['sign']}|${line.textContent}`);
     assert.deepEqual(summary('alpha'), ['-|- software_packageVersion: 1.0.0', '+|+ software_packageVersion: 1.1.0']);
     assert.equal(page.row('alpha').querySelector('.cell-more'), null);
     assert.deepEqual(summary('delta'), ['-|- contains gone.c']);
@@ -95,10 +95,10 @@ describe('the page of a diff', () => {
     page.click(page.row('delta').querySelector(`${cellSelector('change')} button`) as Element);
     const expected = ['-|- contains gone.c', '+|+ contains new.c', '+|+ CVE-2026-3001: affected'];
     const lines = (selector: string): string[] => page.all(selector).map((item) => `${item.dataset['sign']}|${item.textContent}`);
-    assert.deepEqual(lines('[data-role="cell-popup"] li.patch-line'), expected);
+    assert.deepEqual(lines('[data-role="cell-popup"] li.diff-line'), expected);
     page.click('[data-role="cell-popup-close"]');
     page.click(page.row('delta').querySelector(cellSelector('version')) as Element);
-    assert.deepEqual(lines('[data-role="details-changes"] li.patch-line'), expected);
+    assert.deepEqual(lines('[data-role="details-changes"] li.diff-line'), expected);
     page.click(page.row('zeta').querySelector(cellSelector('version')) as Element);
     assert.deepEqual(lines('[data-role="details-changes"] li'), ['-|- CVE-2026-3001: affected', '+|+ CVE-2026-3001: fixed']);
     page.click(page.row('gamma').querySelector(cellSelector('version')) as Element);
@@ -182,9 +182,9 @@ describe('the page of a diff', () => {
 describe('a page without a second document', () => {
   it('has no mark, no switch, and no change column, and keeps its controls', () => {
     const page = open({ diff: false });
-    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [tabulator-field="c-change"], [data-change], .patch-line, [data-role="details-changes"]'), []);
+    assert.deepEqual(page.all('.change-mark, [data-role="change-switch"], [data-column="change"], [tabulator-field="c-change"], [data-change], .diff-line, [data-role="details-changes"]'), []);
     page.click(page.row('alpha').querySelector(cellSelector('version')) as Element);
-    assert.deepEqual(page.all('.patch-line, [data-role="details-changes"]'), []);
+    assert.deepEqual(page.all('.diff-line, [data-role="details-changes"]'), []);
     assert.equal(page.all('[data-role="export-json"]').length, 1);
     assert.equal(page.all('[data-role="mode-edit"]').length, 1);
   });

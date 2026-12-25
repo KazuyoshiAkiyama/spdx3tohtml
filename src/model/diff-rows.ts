@@ -1,4 +1,4 @@
-import { diffDocuments, type Change, type Detail, type DocumentDiff, type PatchLine, type Side } from './diff.ts';
+import { diffDocuments, type Change, type Detail, type DocumentDiff, type DiffLine, type DiffSide } from './diff.ts';
 import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { Cells } from './table-cells.ts';
@@ -24,7 +24,7 @@ export function withChangeColumn(layout: TableLayout): TableLayout {
   })) as unknown as TableLayout;
 }
 
-export function detailLines(detail: Detail): readonly PatchLine[] {
+export function detailLines(detail: Detail): readonly DiffLine[] {
   switch (detail.kind) {
     case 'relationship':
       return [{ sign: detail.change === 'added' ? '+' : '-', text: `${detail.type} ${detail.target}` }];
@@ -39,14 +39,14 @@ export function detailLines(detail: Detail): readonly PatchLine[] {
   }
 }
 
-function stepLines(name: string, before: string, after: string): readonly PatchLine[] {
+function stepLines(name: string, before: string, after: string): readonly DiffLine[] {
   return [
     ...(before === '' ? [] : [{ sign: '-', text: `${name}: ${before}` } as const]),
     ...(after === '' ? [] : [{ sign: '+', text: `${name}: ${after}` } as const]),
   ];
 }
 
-function changeOf(side: Side, tab: GridTab, row: Row): Change | undefined {
+function changeOf(side: DiffSide, tab: GridTab, row: Row): Change | undefined {
   const element = row.index === null ? undefined : side.elements.get(row.index);
   if (tab === 'relationships') return side.edges.get(row.key);
   if (tab !== 'vulnerabilities') return element;
@@ -59,7 +59,7 @@ function changeCell(change: Change): Cell {
   return {
     kind: 'change',
     change: change.kind,
-    basis: 'basis' in change ? change.basis : null,
+    matchedBy: 'matchedBy' in change ? change.matchedBy : null,
     details: change.kind === 'changed' ? change.details.map(detailLines) : [],
   };
 }
@@ -142,7 +142,7 @@ export function changeCounts(rows: readonly Row[]): Readonly<Record<'added' | 'r
   return counts;
 }
 
-export function elementChange(base: DiffBase, doc: SpdxDocument, vex: readonly VexStatement[], index: number): readonly PatchLine[] {
+export function elementChange(base: DiffBase, doc: SpdxDocument, vex: readonly VexStatement[], index: number): readonly DiffLine[] {
   const change = diffDocuments(base.doc, doc, vex).after.elements.get(index);
   return change?.kind === 'changed' ? change.details.flatMap(detailLines) : [];
 }

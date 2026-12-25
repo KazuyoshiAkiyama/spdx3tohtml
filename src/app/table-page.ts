@@ -8,7 +8,7 @@ import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
 import { arrowStops, focusIsFree, focusIsLost, stopsOf } from './focus.ts';
-import { CHANGE_LABEL, drawCell, drawFullCell, patchLine, showEnd } from './cells.ts';
+import { CHANGE_LABEL, drawCell, drawFullCell, diffLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
 import type { Grid, GridColumn, GridMount, GridPoint, SelectHow } from './table.ts';
@@ -433,7 +433,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const name = el(owner, 'p', { className: 'cell-popup-row', text: cellText(cells.name ?? cells.vulnerability ?? cells.id) });
     popup.setAttribute('aria-label', `${title.textContent} · ${name.textContent}`);
     const list = el(owner, 'ul');
-    if (cell.kind === 'change') for (const line of cell.details.flat()) list.append(patchLine(owner, line, 'li'));
+    if (cell.kind === 'change') for (const line of cell.details.flat()) list.append(diffLine(owner, line, 'li'));
     else {
       for (const value of cell.values) {
         const entry = el(owner, 'li', { text: value });

@@ -1,8 +1,8 @@
 import { refIds } from './document.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import type { Basis } from './diff-match.ts';
-import type { ChangeKind, PatchLine } from './diff.ts';
+import type { MatchKey } from './diff-match.ts';
+import type { ChangeKind, DiffLine } from './diff.ts';
 import type { VexStatus } from './vex.ts';
 
 const SUMMARY_FIELDS = 4;
@@ -27,7 +27,7 @@ export type Cell =
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
   | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }
   | { kind: 'link'; text: string; identifier?: true; target?: number | null }
-  | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly (readonly PatchLine[])[] };
+  | { kind: 'change'; change: ChangeKind; matchedBy: MatchKey | null; details: readonly (readonly DiffLine[])[] };
 
 export type CellKind = Cell['kind'];
 
