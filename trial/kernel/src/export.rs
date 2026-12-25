@@ -130,6 +130,7 @@ impl Document {
             state.templates = self.index.programs.iter().map(|_| None).collect();
         }
         out.clear();
+        out.reserve_exact(size + (1 << 16));
         let mut element = from;
         while (element as usize) < self.len() && out.len() < size {
             out.extend_from_slice(if element == 0 { b"\n    " } else { b",\n    " });

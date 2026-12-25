@@ -8,6 +8,7 @@ const NEIGHBOR_SIDE_LIMIT: usize = 50;
 const IN: u8 = 1;
 const OUT: u8 = 2;
 const CENTER: u8 = 3;
+const KEPT: u8 = 4;
 
 impl Document {
     /// The distinct ids at the other end of the relationships of one type, as relatedTargets of the source.
@@ -97,18 +98,21 @@ impl Document {
         users.len() as u32
     }
 
-    /// All elements with one of the ids.
-    fn holders(&self, ids: &[u32]) -> Vec<u32> {
-        let mut found = Vec::with_capacity(ids.len());
+    /// Visits all elements with one of the ids, and an element twice when an id is there twice.
+    fn each_holder(&self, ids: &[u32], mut visit: impl FnMut(u32)) {
         for &id in ids {
             let from = self.index.repeated.partition_point(|&(other, _)| other < id);
             let same = self.index.repeated[from..].iter().take_while(|&&(other, _)| other == id);
-            let before = found.len();
-            found.extend(same.map(|&(_, element)| element));
-            if found.len() == before && self.owner(id) != NONE {
-                found.push(self.owner(id));
+            let count = same.map(|&(_, element)| visit(element)).count();
+            if count == 0 && self.owner(id) != NONE {
+                visit(self.owner(id));
             }
         }
+    }
+
+    fn holders(&self, ids: &[u32]) -> Vec<u32> {
+        let mut found = Vec::with_capacity(ids.len());
+        self.each_holder(ids, |element| found.push(element));
         found.sort_unstable();
         found.dedup();
         found
@@ -128,16 +132,16 @@ impl Document {
             touching.dedup();
         }
         for &relationship in &touching {
-            let (sources, targets) = (self.holders(self.sources(relationship)), self.holders(self.targets(relationship)));
+            let (sources, targets) = (self.sources(relationship), self.targets(relationship));
             let label = self.relationship_label(relationship);
-            if relationship == center || targets.binary_search(&center).is_ok() {
-                for &source in &sources {
+            if relationship == center || targets.contains(&id) {
+                for source in self.holders(sources) {
                     graph.place(source, IN);
                     graph.add(relationship, source, center, label);
                 }
             }
-            if relationship == center || sources.binary_search(&center).is_ok() {
-                for &target in &targets {
+            if relationship == center || sources.contains(&id) {
+                for target in self.holders(targets) {
                     graph.place(target, OUT);
                     graph.add(relationship, center, target, label);
                 }
@@ -188,7 +192,10 @@ impl Document {
             }
             kept.push(element);
         }
-        let is_kept = |element: u32| kept.binary_search(&element).is_ok();
+        for &element in &kept {
+            graph.side[element as usize] |= KEPT;
+        }
+        let is_kept = |element: u32| graph.side[element as usize] & KEPT != 0;
         let mut between: Vec<u32> = kept.iter().filter(|&&element| element != center).flat_map(|&element| self.relationships_of(self.own_id(element))).collect();
         between.sort_unstable();
         between.dedup();
@@ -198,14 +205,19 @@ impl Document {
                 continue;
             }
             let label = self.relationship_label(relationship);
-            let targets: Vec<u32> = self.holders(self.targets(relationship)).into_iter().filter(|&target| is_kept(target)).collect();
-            for source in self.holders(self.sources(relationship)).into_iter().filter(|&source| is_kept(source)) {
-                targets.iter().for_each(|&target| graph.add(relationship, source, target, label));
+            let kept_holders = |ids: &[u32]| {
+                let mut found = Vec::new();
+                self.each_holder(ids, |element| if is_kept(element) { found.push(element) });
+                found
+            };
+            let targets = kept_holders(self.targets(relationship));
+            for source in kept_holders(self.sources(relationship)) {
+                graph.edges.extend(targets.iter().filter(|&&target| target != source).map(|&target| [relationship, source, target, label]));
             }
         }
         let mut words: Vec<u32> = counts.iter().map(|count| count.saturating_sub(NEIGHBOR_SIDE_LIMIT) as u32).collect();
         words.push(kept.len() as u32);
-        words.extend(kept.iter().flat_map(|&element| [element, graph.side[element as usize] as u32]));
+        words.extend(kept.iter().flat_map(|&element| [element, (graph.side[element as usize] & CENTER) as u32]));
         words.extend(graph.edges.iter().flatten());
         words
     }

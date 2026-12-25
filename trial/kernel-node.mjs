@@ -5,5 +5,7 @@ const compiled = new WebAssembly.Module(readFileSync(new URL('../dist/trial/kern
 export const instance = () => new WebAssembly.Instance(compiled);
 export const openPacked = (packed) => kernel.open(instance(), packed);
 export function encode(bytes, chunkSize = 60_001) {
-  return kernel.encode(instance(), Array.from({ length: Math.ceil(bytes.length / chunkSize) }, (_, i) => bytes.subarray(i * chunkSize, (i + 1) * chunkSize)));
+  const encoding = kernel.encoding(instance());
+  for (let at = 0; at < bytes.length; at += chunkSize) encoding.add(bytes.subarray(at, at + chunkSize));
+  return encoding.end();
 }

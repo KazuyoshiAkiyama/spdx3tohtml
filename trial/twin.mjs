@@ -7,6 +7,7 @@ const FROM = 0, TO = 1;
 const PACKAGES = 0, FILES = 2, DOCUMENT_TAB = 5;
 const CONTAINS = 0, DEPENDS = 1, DECLARED = 2, CONCLUDED = 3;
 const NEIGHBOR_SIDE_LIMIT = 50;
+const ESCAPES = [];
 const [TYPE, NAME, SPDX_ID, AT_ID, RELATIONSHIP_TYPE, EXPRESSION, SNIPPET_FROM, HASHES, ELEMENT, ROOT_ELEMENT, FILE_KIND, ALGORITHM, HASH_VALUE] = ROLES.map((_, i) => i + 1);
 
 const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -539,8 +540,7 @@ export function open(image) {
   const keys = keyNames(image), linkNames = [];
   tables.link.forEach((link, key) => { linkNames[link] = keys[key]; });
   const holders = (id) => repeated.get(id) ?? (owner[id] === NONE ? [] : [owner[id]]);
-  const resolved = (first, end) => { const found = new Set(); for (let edge = first; edge < end; edge++) for (const p of holders(target[edge])) found.add(p); return [...found]; };
-  const endsOf = (p) => { const { from, ends } = programAt(p), middle = start[p] + from; return [resolved(start[p], middle), resolved(middle, start[p] + ends)]; };
+  const holdersIn = (first, end, keep) => { const found = new Set(); for (let edge = first; edge < end; edge++) for (const p of holders(target[edge])) if (keep(p)) found.add(p); return found; };
   const relationshipLabel = (p) => { const slot = programAt(p).fields[RELATIONSHIP_TYPE]; return slot >= 0 && kindAt(slot) === TEXT ? textOf(at(slot, p)) : ''; };
 
   // The rules of neighbor-graph.ts.
@@ -551,10 +551,11 @@ export function open(image) {
     const id = ownId(center), { flags, ends } = programAt(center);
     const touching = new Set(relationshipsOf(id));
     if (flags & RELATIONSHIP) touching.add(center);
+    const all = () => true;
     for (const p of [...touching].sort((a, b) => a - b)) {
-      const [sources, targets] = endsOf(p), label = relationshipLabel(p);
-      if (p === center || targets.includes(center)) for (const source of sources) { place(source, 'in'); add(source, center, label, p); }
-      if (p === center || sources.includes(center)) for (const end of targets) { place(end, 'out'); add(center, end, label, p); }
+      const { from, ends } = programAt(p), middle = start[p] + from, end = start[p] + ends, label = relationshipLabel(p);
+      if (p === center || target.subarray(middle, end).includes(id)) for (const source of holdersIn(start[p], middle, all)) { place(source, 'in'); add(source, center, label, p); }
+      if (p === center || target.subarray(start[p], middle).includes(id)) for (const to of holdersIn(middle, end, all)) { place(to, 'out'); add(center, to, label, p); }
     }
     for (let edge = start[center] + ends; edge < start[center + 1]; edge++) for (const p of holders(target[edge])) { place(p, 'out'); add(center, p, linkNames[code[edge]]); }
     if (id !== NONE) {
@@ -580,8 +581,9 @@ export function open(image) {
     const between = new Set();
     for (const p of kept) if (p !== center) for (const relationship of relationshipsOf(ownId(p))) if (!touching.has(relationship)) between.add(relationship);
     for (const p of between) {
-      const [sources, targets] = endsOf(p), label = relationshipLabel(p);
-      for (const source of sources) if (kept.has(source)) for (const end of targets) if (kept.has(end)) add(source, end, label, p);
+      const { from, ends } = programAt(p), middle = start[p] + from, label = relationshipLabel(p), isKept = (p) => kept.has(p);
+      const targets = holdersIn(middle, start[p] + ends, isKept);
+      for (const source of holdersIn(start[p], middle, isKept)) for (const to of targets) add(source, to, label, p);
     }
     return finishNeighbors(center, placed.filter(([p]) => kept.has(p)).map(([index, side]) => ({ index, side })), edgeList.filter((edge) => kept.has(edge.source) && kept.has(edge.target)), hidden);
   }
@@ -624,7 +626,8 @@ export function open(image) {
   }
   function* exportPieces(size = 4 << 20) {
     const { textBytes, textStart, tailBytes, tailStart, prefixBytes, prefixStart } = image;
-    const escaped = new Map(Array.from(image.special, (word) => [word, encodeText(JSON.stringify(textOf(word)).slice(1, -1))]));
+    const special = { [TEXT]: new Uint8Array(textStart.length), [ID]: new Uint8Array(idCount) };
+    for (const word of image.special) if (word >>> 29 !== LITERAL) special[word >>> 29][word & PAYLOAD] = 1;
     const templates = new Array(groupCount);
     let buffer = new Uint8Array(size + (1 << 16)), used = 0;
     // A loop beats set and subarray for short pieces.
@@ -635,6 +638,18 @@ export function open(image) {
       else for (let i = 0; i < length; i++) buffer[used + i] = bytes[from + i];
       used += length;
     };
+    const escape = (bytes, from, end) => {
+      let copied = from;
+      for (let i = from; i < end; i++) {
+        const byte = bytes[i], lone = byte === 0xed && bytes[i + 1] >= 0xa0;
+        if (byte >= 32 && byte !== 34 && byte !== 92 && !lone) continue;
+        copy(bytes, copied, i);
+        copied = i + (lone ? 3 : 1);
+        const own = lone ? encodeText(JSON.stringify(decodeLone(bytes.slice(i, copied))).slice(1, -1)) : (ESCAPES[byte] ??= encodeText(JSON.stringify(String.fromCharCode(byte)).slice(1, -1)));
+        copy(own, 0, own.length);
+      }
+      copy(bytes, copied, end);
+    };
     const COMMA = encodeText(',\n    ');
     for (let p = 0; p < n; p++) {
       const group = groupOf[p], row = rowOf[p], { fixed, columns } = (templates[group] ??= templateOf(group));
@@ -642,13 +657,11 @@ export function open(image) {
       copy(fixed[0], 0, fixed[0].length);
       for (let i = 0; i < columns.length; i++) {
         const word = columns[i] < 0 ? cell(ID, p) : values[columns[i] + row], payload = word & PAYLOAD;
-        const own = escaped.size > 0 ? escaped.get(word) : undefined;
-        if (own !== undefined) copy(own, 0, own.length);
-        else if (word >>> 29 === ID) {
-          const prefix = prefixOf[payload];
-          copy(prefixBytes, prefixStart[prefix], prefixStart[prefix + 1] - 1);
-          copy(tailBytes, tailStart[payload], tailStart[payload + 1] - 1);
-        } else copy(textBytes, textStart[payload], textStart[payload + 1] - 1);
+        if (word >>> 29 === ID) {
+          const prefix = prefixOf[payload], put = special[ID][payload] === 1 ? escape : copy;
+          put(prefixBytes, prefixStart[prefix], prefixStart[prefix + 1] - 1);
+          put(tailBytes, tailStart[payload], tailStart[payload + 1] - 1);
+        } else (word >>> 29 === TEXT && special[TEXT][payload] === 1 ? escape : copy)(textBytes, textStart[payload], textStart[payload + 1] - 1);
         copy(fixed[i + 1], 0, fixed[i + 1].length);
       }
       if (row === groupStart[group + 1] - groupStart[group] - 1) templates[group] = undefined;

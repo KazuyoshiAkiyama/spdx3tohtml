@@ -27,10 +27,11 @@ function caller(instance) {
 }
 
 // The side keeps no view of the memory over a call, because a view dies when the memory grows.
-export function open(instance, packed) {
+export function open(instance, packed, lap = () => {}) {
   const { crossed, call, put, words, bytes, section, memory, answer } = caller(instance);
   put(packed);
   call('unpack');
+  lap('unpack');
   const image = (name) => { const number = SECTIONS.findIndex(([known]) => known === name); return section(number, SECTIONS[number][1] === 1); };
   const { link, role, kinds } = tablesOf({ keyStart: image('keyStart').slice(), keyBytes: image('keyBytes').slice(), kinds: image('kinds').slice() });
   const tables = new Uint8Array(link.length + role.length + kinds.byteLength);
@@ -40,6 +41,7 @@ export function open(instance, packed) {
   put(tables);
   call('build_index');
   call('section', DOCUMENT);
+  lap('index');
   const document = answer()[0], counts = Array.from(section(DOCUMENT - 1, false)), root = utf8.decode(image('root').slice());
 
   const textOf = (word) => {
@@ -88,14 +90,18 @@ export function open(instance, packed) {
   };
 }
 
-// chunks: the bytes of a document. Gives the sections of its image; root is the JSON of the root as JSON.stringify writes it.
-export function encode(instance, chunks) {
+// Takes the bytes of a document in chunks. end() gives the sections of its image; root is the JSON of the root as JSON.stringify writes it.
+export function encoding(instance) {
   const { call, put, section } = caller(instance);
   const checked = (reason) => { if (reason > 0) throw new Error(REFUSED[reason]); };
   put(encodeText([...REFERENCE_KEYS, 'spdxId', '@id'].join('\n')));
   call('encode_start');
-  for (const chunk of chunks) { put(chunk); checked(call('encode_chunk')); }
-  checked(call('encode_end'));
-  const sections = Object.fromEntries(SECTIONS.map(([name, size], i) => [name, section(i, size === 1)]));
-  return { ...sections, root: encodeText(JSON.stringify(JSON.parse(utf8.decode(sections.root)))) };
+  return {
+    add(chunk) { put(chunk); checked(call('encode_chunk')); },
+    end() {
+      checked(call('encode_end'));
+      const sections = Object.fromEntries(SECTIONS.map(([name, size], i) => [name, section(i, size === 1)]));
+      return { ...sections, root: encodeText(JSON.stringify(JSON.parse(utf8.decode(sections.root)))) };
+    },
+  };
 }
