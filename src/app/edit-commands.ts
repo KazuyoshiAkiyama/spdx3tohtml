@@ -200,20 +200,20 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   function removeIfStillAsked(asked: SpdxDocument, index: number, name: string, withReferrers: boolean): void {
     if (state.doc !== asked || state.selected !== index) return;
     const result = removeElementCascade(state.doc, index, withReferrers);
-    edited(result.document, { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, rootless: result.rootless.length });
+    edited(result.document, { kind: 'deleted', name, impact: result.impact, referrers: result.referrers, withoutRootElement: result.withoutRootElement.length });
     adopt([], 'none');
     render();
-    askRoots(result.rootless);
+    askRootElements(result.withoutRootElement);
   }
 
-  function askRoots(rootless: readonly number[]): void {
-    const [index, ...rest] = rootless;
+  function askRootElements(withoutRootElement: readonly number[]): void {
+    const [index, ...rest] = withoutRootElement;
     if (index === undefined) return;
     const asked = state.doc;
     const collection = graphOf(asked)[index];
     const candidates = collection ? rootCandidates(asked, collection) : [];
     if (!collection || candidates.length === 0) {
-      askRoots(rest);
+      askRootElements(rest);
       return;
     }
     const name = nodeLabel(collection);
@@ -228,7 +228,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
         render();
       },
       done() {
-        if (state.doc === current) askRoots(rest);
+        if (state.doc === current) askRootElements(rest);
       },
     });
   }

@@ -86,7 +86,7 @@ export function referenceIds(key: string, value: Json | undefined): string[] {
   return items.filter((item): item is string => typeof item === 'string');
 }
 
-export function followIds(doc: SpdxDocument, names: ReadonlyMap<string, string>): SpdxDocument {
+export function renameReferences(doc: SpdxDocument, names: ReadonlyMap<string, string>): SpdxDocument {
   const follow = (value: Json, reference: boolean): Json => {
     if (typeof value === 'string') return (reference ? names.get(value) : undefined) ?? value;
     if (Array.isArray(value)) {
@@ -117,7 +117,7 @@ const INDIVIDUAL_NAMES: ReadonlySet<string> = new Set([
 ]);
 const SPECIFICATION_TERM = /^https?:\/\/spdx\.org\/rdf\/[^/]+\/terms\//;
 
-export function needsNoMap(id: string): boolean {
+export function needsNoExternalMap(id: string): boolean {
   if (id.trim() === '' || id.startsWith('_:')) return true;
   if (id === TODO_IRI || id.startsWith(`${TODO_IRI}:`)) return true;
   return INDIVIDUAL_NAMES.has(id) || SPECIFICATION_TERM.test(id);
@@ -133,8 +133,8 @@ function definedInside(value: Json, id: string): boolean {
   });
 }
 
-export function mapExternal(doc: SpdxDocument, ids: readonly string[]): SpdxDocument {
-  const candidates = [...new Set(ids)].filter((id) => !needsNoMap(id));
+export function addExternalMaps(doc: SpdxDocument, ids: readonly string[]): SpdxDocument {
+  const candidates = [...new Set(ids)].filter((id) => !needsNoExternalMap(id));
   if (candidates.length === 0) return doc;
   const graph = graphOf(doc);
   const at = documentAt(graph);

@@ -22,7 +22,7 @@ export interface CellSource {
 export type Cell =
   | { kind: 'text'; text: string; whole?: string; identifier?: true; href?: string; source?: CellSource }
   | { kind: 'number'; value: number; source?: CellSource }
-  | { kind: 'chips'; chips: readonly Chip[]; unowned: boolean; source?: CellSource }
+  | { kind: 'chips'; chips: readonly Chip[]; withoutPackage: boolean; source?: CellSource }
   | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
   | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }

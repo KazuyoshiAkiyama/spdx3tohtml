@@ -51,7 +51,7 @@ export function shownRows(doc: SpdxDocument, rows: readonly Row[], filter: Filte
 
 function filterValues(cell: Cell | undefined): readonly string[] {
   if (cell?.kind === 'chips') {
-    const labels = cell.unowned ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
+    const labels = cell.withoutPackage ? [] : [...new Set(cell.chips.map((chip) => chip.label))];
     return labels.length > 0 ? labels : [''];
   }
   if (cell?.kind === 'statuses') return cell.statuses.length > 0 ? cell.statuses.map(({ status }) => status) : [''];

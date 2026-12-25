@@ -67,7 +67,7 @@ function changeCell(change: Change): Cell {
 function cellOfRemovedRow(cell: Cell, match: DocumentDiff['newPositionOf']): Cell {
   switch (cell.kind) {
     case 'chips':
-      return { kind: 'chips', unowned: cell.unowned, chips: cell.chips.map((chip) => ({ ...chip, index: chip.index === null ? null : match.get(chip.index) ?? null })) };
+      return { kind: 'chips', withoutPackage: cell.withoutPackage, chips: cell.chips.map((chip) => ({ ...chip, index: chip.index === null ? null : match.get(chip.index) ?? null })) };
     case 'findings':
       return { kind: 'findings', findings: cell.findings.map((finding) => ({ ...finding, key: null })) };
     case 'link':

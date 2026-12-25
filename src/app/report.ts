@@ -10,7 +10,7 @@ export type Report =
   | { kind: 'noMatch' }
   | { kind: 'found'; at: number; count: number; name: string }
   | { kind: 'bulk'; created: number; skipped: number }
-  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; rootless: number }
+  | { kind: 'deleted'; name: string; impact: DeleteImpact; referrers: number; withoutRootElement: number }
   | { kind: 'rooted'; name: string; count: number }
   | { kind: 'connected'; type: string; from: string; to: string };
 
@@ -35,6 +35,6 @@ export function reportText(report: Report | null, lang: Lang): string {
   if (removed + changed > 0) parts.push(text(lang, 'deletedCascade', { removed, changed }));
   if (listed > 0) parts.push(text(lang, 'listsTrimmed', { listed }));
   if (properties > 0) parts.push(text(lang, 'propertiesRemain', { properties }));
-  if (report.rootless > 0) parts.push(text(lang, 'deletedRootless', { rootless: report.rootless }));
+  if (report.withoutRootElement > 0) parts.push(text(lang, 'deletedWithoutRootElement', { withoutRootElement: report.withoutRootElement }));
   return parts.join(' ');
 }

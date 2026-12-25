@@ -2,7 +2,7 @@ import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationsh
 import { requiredSkeleton } from './catalog.ts';
 import { CREATABLE_SECURITY_CLASS, isKindOf, isReadOnly, isReadOnlyClass, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
-import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
+import { declareProfiles, renameReferences, listInDocument, addExternalMaps, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
 import { eachReferrer, relationshipsOf } from './links.ts';
 import type { Renames } from './edited-export.ts';
@@ -37,7 +37,7 @@ export function setProperty(doc: SpdxDocument, index: number, key: string, value
   copied[index] = withKey(current, key, cloneJson(value));
   const before = referenceIds(key, current[key]);
   const arisen = referenceIds(key, value).filter((id) => !before.includes(id));
-  return mapExternal(withGraph(doc, copied), arisen);
+  return addExternalMaps(withGraph(doc, copied), arisen);
 }
 
 export function renameElement(doc: SpdxDocument, index: number, key: 'spdxId' | '@id', id: string, renames: Renames): { document: SpdxDocument; renames: Renames } {
@@ -45,7 +45,7 @@ export function renameElement(doc: SpdxDocument, index: number, key: 'spdxId' | 
   const changed = setProperty(doc, index, key, id);
   if (typeof former !== 'string' || former === id) return { document: changed, renames };
   const stillCarried = (documentIndex(doc).byId.get(former) ?? []).some((at) => at !== index);
-  const document = stillCarried ? changed : followIds(changed, new Map([[former, id]]));
+  const document = stillCarried ? changed : renameReferences(changed, new Map([[former, id]]));
   const origin = renames.get(former) ?? former;
   const next = new Map(renames);
   next.delete(former);
@@ -116,25 +116,25 @@ interface DeleteResult {
   document: SpdxDocument;
   impact: DeleteImpact;
   referrers: number;
-  rootless: number[];
+  withoutRootElement: number[];
 }
 
 export function removeElementCascade(doc: SpdxDocument, index: number, withReferrers = false): DeleteResult {
   const graph = graphOf(doc);
-  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0, rootless: [] };
+  if (index < 0 || index >= graph.length) return { document: doc, impact: { removed: 0, changed: 0, properties: 0, listed: 0 }, referrers: 0, withoutRootElement: [] };
   const plan = planDelete(doc, index, withReferrers);
   const next: JsonObject[] = [];
-  const rootless: number[] = [];
+  const withoutRootElement: number[] = [];
   graph.forEach((obj, position) => {
     if (plan.drop.has(position)) return;
     const rewritten = plan.rewrite.get(position);
-    if (rewritten && lostRoots(obj, rewritten)) rootless.push(next.length);
+    if (rewritten && collectionsWithoutRootElement(obj, rewritten)) withoutRootElement.push(next.length);
     next.push(rewritten ?? obj);
   });
-  return { document: withGraph(doc, next), impact: plan.impact, referrers: plan.named.size, rootless };
+  return { document: withGraph(doc, next), impact: plan.impact, referrers: plan.named.size, withoutRootElement };
 }
 
-function lostRoots(before: JsonObject, after: JsonObject): boolean {
+function collectionsWithoutRootElement(before: JsonObject, after: JsonObject): boolean {
   return refIds(before['rootElement']).length > 0 && refIds(after['rootElement']).length === 0 && refIds(after['element']).length > 0;
 }
 
@@ -361,7 +361,7 @@ export function assignRelationships(
 export function created(doc: SpdxDocument, objects: readonly JsonObject[]): SpdxDocument {
   const ids = objects.map((obj) => elementId(obj)).filter((id): id is string => id !== undefined);
   const referred = objects.flatMap((obj) => Object.keys(obj).flatMap((key) => referenceIds(key, obj[key])));
-  return mapExternal(declareProfiles(listInDocument(doc, ids), objects), referred);
+  return addExternalMaps(declareProfiles(listInDocument(doc, ids), objects), referred);
 }
 
 function pairKey(from: string, to: string): string {

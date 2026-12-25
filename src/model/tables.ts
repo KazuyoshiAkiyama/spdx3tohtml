@@ -365,7 +365,7 @@ function chipFor(lookup: NodeLookup, id: string): Chip {
 }
 
 function chips(lookup: NodeLookup, ids: readonly string[], source?: CellSource): Cell {
-  const cell: Cell = { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(lookup, id)), unowned: false };
+  const cell: Cell = { kind: 'chips', chips: [...new Set(ids)].map((id) => chipFor(lookup, id)), withoutPackage: false };
   return source ? { ...cell, source } : cell;
 }
 
@@ -376,7 +376,7 @@ function references(lookup: NodeLookup, obj: JsonObject, at: number, key: string
 function licenseChips(lookup: NodeLookup, tableIndex: TableIndex, at: number, type: (typeof LICENSE_RELATIONSHIPS)[number]): Cell {
   const n = tableIndex.tab.length;
   const shown = relatedTargets(tableIndex, at, type).flatMap((target) => (target < n ? chipsAt(lookup, [target]) : chipFor(lookup, tableIndex.links.unknown[target - n]!)));
-  return { kind: 'chips', chips: shown, unowned: false };
+  return { kind: 'chips', chips: shown, withoutPackage: false };
 }
 
 function chipsAt(lookup: NodeLookup, positions: readonly number[]): Chip[] {
@@ -450,7 +450,7 @@ function relatedPackageCells(lookup: NodeLookup, { tableIndex, security: { badge
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
     files: { kind: 'number', value: own.filter((member) => tabAt(tableIndex, member) === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
-    dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), unowned: false },
+    dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), withoutPackage: false },
     vulnerabilities: {
       kind: 'findings',
       findings: (byProduct.get(at) ?? []).map(({ key, vulnerability, claims }) => {
@@ -470,7 +470,7 @@ function fileCells(lookup: NodeLookup, related: Related | null, obj: JsonObject,
   const owners = related ? [...itemsOf(related.tableIndex.owners, at)] : [];
   return {
     ...(related && {
-      package: { kind: 'chips', chips: chipsAt(lookup, owners), unowned: owners.length === 0 },
+      package: { kind: 'chips', chips: chipsAt(lookup, owners), withoutPackage: owners.length === 0 },
       concluded: licenseChips(lookup, related.tableIndex, at, 'hasConcludedLicense'),
       declared: licenseChips(lookup, related.tableIndex, at, 'hasDeclaredLicense'),
     }),

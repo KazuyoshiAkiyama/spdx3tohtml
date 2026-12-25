@@ -1,7 +1,7 @@
 import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, rootJson, withGraph, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
-import { followIds, withKey } from './integrity.ts';
+import { renameReferences, withKey } from './integrity.ts';
 import { eachReferrer, relationshipsOf } from './links.ts';
 import { bareObject, isNode, type JsonObject } from './json.ts';
 import { editedStem } from './export-name.ts';
@@ -106,7 +106,7 @@ export function withNewCreationInfo(initial: SpdxDocument, current: SpdxDocument
   const agentId = addedId(`${base}-${TOOL_NAME}-agent`, taken);
   const toolId = addedId(`${base}-${TOOL_NAME}-tool`, taken);
 
-  const graphWithNewCreationInfo = graphOf(followIds(withGraph(current, graph.map((obj, at) => {
+  const graphWithNewCreationInfo = graphOf(renameReferences(withGraph(current, graph.map((obj, at) => {
     const id = elementId(obj);
     const name = id === undefined ? undefined : names.get(id);
     let copy = takesInfo(obj, at) ? withKey(obj, 'creationInfo', infoId) : obj;

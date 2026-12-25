@@ -211,9 +211,9 @@ export function drawFullCell(owner: Document, cell: Cell, actions: Pick<CellActi
 function fillChips(node: HTMLElement, cell: Extract<Cell, { kind: 'chips' }>, actions: Pick<CellActions, 'lang' | 'chip'>): void {
   const owner = node.ownerDocument;
   node.className = 'cell-chips';
-  if (cell.unowned) {
+  if (cell.withoutPackage) {
     node.classList.add('cell-muted');
-    node.textContent = text(actions.lang, 'unowned');
+    node.textContent = text(actions.lang, 'withoutPackage');
     return;
   }
   for (const chip of cell.chips) {

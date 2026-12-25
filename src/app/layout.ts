@@ -165,8 +165,8 @@ function wrapRanks(elements: GraphElements, positions: Map<string, Point>, direc
   if (![...ranks.values()].some((members) => members.length > capacity)) return;
   const tall = widest + LABEL_HEIGHT + NODE_GAP;
   const wide = Math.max(widest, LABEL_MAX) + NODE_GAP;
-  const lane = direction === 'LR' ? wide : tall;
-  const pitch = direction === 'LR' ? tall : wide;
+  const columnGap = direction === 'LR' ? wide : tall;
+  const rowGap = direction === 'LR' ? tall : wide;
   let shift = 0;
   for (const rank of [...ranks.keys()].sort((left, right) => left - right)) {
     const members = ranks.get(rank) ?? [];
@@ -176,20 +176,20 @@ function wrapRanks(elements: GraphElements, positions: Map<string, Point>, direc
       let place = 0;
       for (const member of members) {
         const was = member.at[across];
-        if (before !== null) place += Math.min(pitch, was - before);
+        if (before !== null) place += Math.min(rowGap, was - before);
         before = was;
         member.at[along] += shift;
         member.at[across] = place;
       }
       continue;
     }
-    const lanes = Math.ceil(members.length / capacity);
-    const rows = Math.ceil(members.length / lanes);
+    const columns = Math.ceil(members.length / capacity);
+    const rows = Math.ceil(members.length / columns);
     members.forEach((member, place) => {
-      member.at[along] = rank + shift + Math.floor(place / rows) * lane;
-      member.at[across] = (place % rows) * pitch;
+      member.at[along] = rank + shift + Math.floor(place / rows) * columnGap;
+      member.at[across] = (place % rows) * rowGap;
     });
-    shift += (lanes - 1) * lane;
+    shift += (columns - 1) * columnGap;
   }
 }
 

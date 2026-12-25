@@ -162,7 +162,7 @@ export const EDITS: Record<string, Edit> = {
     const result = removeElementCascade(doc, index, deleteReferrers(doc, index).length > 0);
     let next = result.document;
     if (countOf(next, 'SpdxDocument') < countOf(doc, 'SpdxDocument') || countOf(next, 'CreationInfo') === 0) return null;
-    for (const at of result.rootless) {
+    for (const at of result.withoutRootElement) {
       const collection = graphOf(next)[at];
       const candidates = collection ? rootCandidates(next, collection).map((candidate) => candidate.id) : [];
       if (candidates.length > 0) next = setProperty(next, at, 'rootElement', some(random, candidates, candidates.length));

@@ -3,7 +3,7 @@ import { isKindOf, isReadOnly, primaryType } from './classify.ts';
 import { countOf, requiredCount } from './conformance.ts';
 import { created, creationInfoValue, newSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
-import { ELEMENT_REFERENCE_KEYS, NODE_REFERENCE_KEYS, needsNoMap, withKey } from './integrity.ts';
+import { ELEMENT_REFERENCE_KEYS, NODE_REFERENCE_KEYS, needsNoExternalMap, withKey } from './integrity.ts';
 import { bareObject, cloneJson, isNode, parseJsonText, type Json, type JsonObject } from './json.ts';
 
 export const CLIPBOARD_KEY = 'spdx3tohtmlClipboard';
@@ -134,7 +134,7 @@ export function pasteFragment(doc: SpdxDocument, source: string, newId: () => st
   const reference = (value: string): string | undefined => {
     const known = newIds.get(value) ?? renamed.get(value);
     if (known !== undefined && !leftOut.has(value)) return known;
-    if (known === undefined && !value.startsWith('_:') && (needsNoMap(value) || defined.has(value))) return value;
+    if (known === undefined && !value.startsWith('_:') && (needsNoExternalMap(value) || defined.has(value))) return value;
     dropped += 1;
     return undefined;
   };
