@@ -60,7 +60,7 @@ describe('relatives', () => {
     ]);
     const { listed, total } = relativesOf(documentIndex(doc), 0, 'parent');
     assert.equal(total, 60);
-    assert.deepEqual(listed.map(({ name }) => name), [7, ...notes.keys()].filter((at, place) => place === 0 || at !== 7).slice(0, 50).map((at) => `urn:note${at}`));
+    assert.deepEqual(listed.map(({ name }) => name), [7, ...[...notes.keys()].filter((at) => at !== 7)].slice(0, 50).map((at) => `urn:note${at}`));
   });
 
   it('builds the lists of an element once for a document and again for an edited one', () => {

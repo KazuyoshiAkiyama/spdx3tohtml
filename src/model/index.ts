@@ -13,7 +13,8 @@ export function firstNode(lookup: NodeLookup, id: string): JsonObject | undefine
   return position === undefined ? undefined : lookup.at(position);
 }
 
-// What a view of one element reads. unknownAt is absent where the strings of the ids are not in memory: see Facts.links.
+// What a view of one element reads. unknownAt is absent where the strings of the ids are not in memory (see Facts.links), and
+// the links of an id that no element carries then read as none: ask only for the id of an element.
 export interface ElementSource extends NodeLookup {
   readonly links: Links & Partial<Pick<NamedLinks, 'unknownAt'>>;
 }
