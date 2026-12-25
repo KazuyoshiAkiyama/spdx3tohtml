@@ -1,4 +1,4 @@
-import type { ElementSource } from './index.ts';
+import { hasLinks, type StoredSource } from './index.ts';
 import type { JsonObject } from './json.ts';
 import { listedText, type LicenseTexts, type ListedText } from './license-texts.ts';
 import { relationLines, type PopupRelation } from './popup.ts';
@@ -7,12 +7,12 @@ import { licenseNotes, type LicenseNote } from './tables.ts';
 export interface Inspected {
   index: number;
   element: JsonObject;
-  relations: readonly PopupRelation[];
-  licenses: readonly LicenseNote[];
+  // null when the source has no links, which is not the same as an element without relations.
+  linked: { relations: readonly PopupRelation[]; licenses: readonly LicenseNote[] } | null;
   listed: ListedText | null;
 }
 
-export function inspect(source: ElementSource, index: number, licenseTexts: LicenseTexts | null): Inspected | null {
+export function inspect(source: StoredSource, index: number, licenseTexts: LicenseTexts | null): Inspected | null {
   const element = source.at(index);
-  return element ? { index, element, relations: relationLines(source, element), licenses: licenseNotes(source, element), listed: listedText(licenseTexts, element) } : null;
+  return element ? { index, element, linked: hasLinks(source) ? { relations: relationLines(source, element), licenses: licenseNotes(source, element) } : null, listed: listedText(licenseTexts, element) } : null;
 }

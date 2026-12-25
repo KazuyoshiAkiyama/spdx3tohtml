@@ -1275,8 +1275,6 @@ header > .tool[data-role="header-collapse"] {
 
 .table-host { display: flex; flex-direction: column; }
 
-.large-view { display: flex; flex-direction: column; height: 100vh; }
-
 .tab-bar {
   display: flex;
   flex: none;

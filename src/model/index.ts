@@ -19,6 +19,11 @@ export interface ElementSource extends NodeLookup {
   readonly links: Links & Partial<Pick<NamedLinks, 'unknownAt'>>;
 }
 
+// links is null for a document whose links did not fit in memory (see Facts.links).
+export type StoredSource = NodeLookup & { readonly links: ElementSource['links'] | null };
+
+export const hasLinks = (source: StoredSource): source is ElementSource => source.links !== null;
+
 export interface DocumentIndex extends ElementSource {
   readonly links: NamedLinks;
   graph: JsonObject[];

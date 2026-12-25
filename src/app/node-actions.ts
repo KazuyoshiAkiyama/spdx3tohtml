@@ -50,7 +50,7 @@ export function samePane(left: PaneKey | null, right: PaneKey): boolean {
 
 const relativesByRoot = new WeakMap<JsonObject, Map<string, RelativeList>>();
 
-const NO_RELATIVES: Relatives = { parent: { listed: [], total: 0 }, child: { listed: [], total: 0 } };
+export const NO_RELATIVES: Relatives = { parent: { listed: [], total: 0 }, child: { listed: [], total: 0 } };
 
 export function relativesFor(doc: SpdxDocument, index: number | null): Relatives {
   if (index === null) return NO_RELATIVES;
@@ -78,7 +78,7 @@ const ROLES = {
   inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', jump: 'inspector-jump' },
 } as const;
 
-export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, on: NodeHandlers): HTMLElement[] {
+export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, on: Pick<NodeHandlers, 'expand' | 'collapse'>): HTMLElement[] {
   const role = ROLES[where];
   return [
     ...expandControls(owner, lang, role.expand, actions, (link) => on.expand(index, link)),

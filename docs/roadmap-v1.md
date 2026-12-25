@@ -601,7 +601,7 @@ Risks:
 
 These later units of the page in parts remain. The owner has given them no release and no date. Each one makes a feature work on a document past the heap guard:
 
-- The details panel, the detail graph, the parents and children of an element, and the license texts.
+- The detail graph, the copy of the whole element, and the relations of an element that very many relationships name. The details panel itself, with the parents and children of an element and the license texts, is done.
 - Search, sort, filter, the values of a column filter, and the suggestions of the cell editor.
 - The graph.
 - Validation.

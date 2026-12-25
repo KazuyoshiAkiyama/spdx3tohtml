@@ -71,7 +71,7 @@ async function start(root: HTMLElement): Promise<void> {
       if (status) status.textContent = text(lang, 'readingPart', { done, total });
     };
     if (large) {
-      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT, grid: mountTabulator });
+      await mountLarge(root, await openDocument(main, CACHE_CHARACTERS, onPart), { lang, diff: base.root !== null, layout: layout ?? DEFAULT_LAYOUT, ...(licenseTexts ? { licenseTexts: JSON.parse(licenseTexts) } : {}), grid: mountTabulator });
       return;
     }
     const data = await readLegacy(main, onPart);

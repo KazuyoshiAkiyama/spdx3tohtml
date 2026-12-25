@@ -32,7 +32,7 @@ import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
-import { documentExtras, renderInspector } from './inspector.ts';
+import { documentExtras, focusField, renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
@@ -144,7 +144,7 @@ export function mount(options: MountOptions): Mounted {
     render,
     paint,
     onGraph,
-    focusField,
+    focusField: (key) => shell && focusField(shell.inspector, key),
     showQuery,
     applyTyped,
   });
@@ -392,14 +392,6 @@ export function mount(options: MountOptions): Mounted {
     exporting.forget();
   }
 
-  function focusField(key: string): void {
-    const fields = shell?.inspector.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], a[data-key], [data-role="class-field"]') ?? [];
-    const field = [...fields].find((entry) => entry.dataset['key'] === key);
-    if (!field) return;
-    field.focus();
-    field.scrollIntoView({ block: 'nearest' });
-  }
-
   function renderGraph(api: GraphHosts, center: number | null, relatives: Relatives): NodeActions {
     const current = state.lang;
     if (state.depthAuto) {
@@ -525,8 +517,8 @@ export function mount(options: MountOptions): Mounted {
           }),
           expand,
           collapse,
-          relative: user(goToRelative),
         },
+        relative: user(goToRelative),
       } : {}),
       select: user((index: number) => select(index)),
     });
@@ -578,7 +570,7 @@ export function mount(options: MountOptions): Mounted {
       inspect: user((source: CellSource) => {
         send({ type: 'panelFolded', folded: false });
         select(source.index);
-        focusField(source.key);
+        focusField(api.inspector, source.key);
       }),
       add: user(edits.addForTab),
       rowsBehind,

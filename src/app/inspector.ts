@@ -36,14 +36,15 @@ interface InspectorHandlers {
   removeObject(): void;
   attempt(): void;
   copy(value: string, done: string): Promise<boolean>;
-  graph?: NodeHandlers & { drill(): void };
+  relative?(index: number): void;
+  graph?: Pick<NodeHandlers, 'expand' | 'collapse'> & { drill(): void };
   select(index: number): void;
 }
 
 // What the panel shows beyond the element and its links, and only a document that is in memory as a whole can answer.
 interface InspectorExtras {
   changes: readonly PatchLine[];
-  copyOf(index: number): string;
+  copyOf?(index: number): string;
   warning(index: number): string;
   taken(id: string, index: number): boolean;
   candidates(typeName: string, key: string, value: Json): (() => readonly Candidate[]) | undefined;
@@ -81,7 +82,7 @@ export function renderInspector(
     section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
     return;
   }
-  const { index, element: obj, relations, licenses, listed } = shown;
+  const { index, element: obj, linked, listed } = shown;
   const typeName = primaryType(obj);
   const badge = el(owner, 'p', { className: 'inspector-type', dataRole: 'inspector-type' });
   badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
@@ -89,12 +90,18 @@ export function renderInspector(
   const bindCopy = (click: HTMLButtonElement, value: () => string, done: string): void => {
     click.addEventListener('click', () => void handlers.copy(value(), done));
   };
-  const wholeCopy = iconButton(owner, 'copy', text(lang, 'copyElement'), text(lang, 'copyElementHint'));
-  wholeCopy.dataset['role'] = 'copy-element';
-  bindCopy(wholeCopy, () => extras.copyOf(index), text(lang, 'copiedElement', { name: nodeLabel(obj) }));
   const copyRow = el(owner, 'div', { className: 'inspector-actions' });
-  copyRow.append(wholeCopy, ...(handlers.graph ? jumpControl(owner, lang, 'inspector', relatives, handlers.graph.relative) : []));
+  const { copyOf } = extras;
+  if (copyOf) {
+    const wholeCopy = iconButton(owner, 'copy', text(lang, 'copyElement'), text(lang, 'copyElementHint'));
+    wholeCopy.dataset['role'] = 'copy-element';
+    bindCopy(wholeCopy, () => copyOf(index), text(lang, 'copiedElement', { name: nodeLabel(obj) }));
+    copyRow.append(wholeCopy);
+  }
+  if (handlers.relative) copyRow.append(...jumpControl(owner, lang, 'inspector', relatives, handlers.relative));
   section.append(copyRow);
+  if (linked === null) section.append(el(owner, 'p', { text: text(lang, 'relationsUnavailable'), dataRole: 'relations-unavailable' }));
+  const { relations, licenses } = linked ?? { relations: [], licenses: [] };
   if (relations.length > 0) {
     const list = el(owner, 'ul', { className: 'inspector-relations', dataRole: 'inspector-relations' });
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
@@ -176,6 +183,14 @@ export function renderInspector(
   removeObject.dataset['role'] = 'delete-object';
   removeObject.addEventListener('click', () => handlers.removeObject());
   section.append(removeObject);
+}
+
+export function focusField(section: HTMLElement, key: string): void {
+  const fields = section.querySelectorAll<HTMLElement>('textarea[data-key], input[data-key], a[data-key], [data-role="class-field"]');
+  const field = [...fields].find((entry) => entry.dataset['key'] === key);
+  if (!field) return;
+  field.focus();
+  field.scrollIntoView({ block: 'nearest' });
 }
 
 function listedTextPart(owner: Document, { license, version, text: content }: ListedText, lang: Lang): HTMLElement {

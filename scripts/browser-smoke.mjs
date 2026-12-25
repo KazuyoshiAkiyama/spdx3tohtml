@@ -3324,6 +3324,36 @@ function largestBlankStripOfRoundTrip(page, step) {
   }, step);
 }
 
+async function largeDetails(page, fail) {
+  const shown = () => page.evaluate(() => ({
+    type: document.querySelector('[data-role="inspector-type"]')?.textContent ?? '',
+    name: document.querySelector('#inspector textarea[data-key="name"]')?.value ?? '',
+    relations: [...document.querySelectorAll('[data-role="inspector-relations"] li')].map((line) => line.textContent),
+    marked: [...document.querySelectorAll('.tabulator-row[aria-selected="true"]')].map((row) => row.dataset.key),
+  }));
+  const showing = (name) => page.waitForFunction((wanted) => document.querySelector('#inspector textarea[data-key="name"]')?.value === wanted, name, { timeout: 10_000 }).then(() => true, () => false);
+  const nameOf = (row) => page.locator('.tabulator-row').nth(row).locator('.tabulator-cell[tabulator-field="c-name"]').textContent();
+  const keyOf = (row) => page.locator('.tabulator-row').nth(row).getAttribute('data-key');
+  const [clicked, first, last] = [await nameOf(0), await nameOf(1), await nameOf(2)];
+  await page.locator('.tabulator-row').nth(0).locator('.tabulator-cell[tabulator-field="c-name"]').click();
+  if (!(await showing(clicked))) fail(`a click on the row of ${clicked} does not show its details`);
+  const file = await shown();
+  if (file.type !== 'software_File' || !file.relations.includes('← contains 1') || file.marked.join() !== await keyOf(0)) fail(`a click on the row of ${clicked} shows ${JSON.stringify(file)}`);
+  await page.click('[data-role="inspector-jump"]');
+  await page.waitForFunction(() => document.querySelector('[data-role="inspector-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
+  const relative = await shown();
+  if (relative.type !== 'software_Package' || relative.marked.length !== 0) fail(`the parent of ${clicked} shows ${JSON.stringify(relative)}`);
+  if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after the jump to a relative');
+  await page.evaluate(() => {
+    for (const at of [1, 2]) document.querySelectorAll('.tabulator-row')[at].querySelector('[tabulator-field="c-name"]').click();
+  });
+  if (!(await showing(last))) fail(`two quick clicks do not end on the details of ${last}`);
+  await settle(page);
+  const quick = await shown();
+  if (quick.name !== last || quick.marked.join() !== await keyOf(2)) fail(`two quick clicks, on ${first} and on ${last}, show ${JSON.stringify(quick)}`);
+  return { file, relative, quick };
+}
+
 async function largeView(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] largeView: ${message}`);
   const errors = problems.length;
@@ -3370,6 +3400,8 @@ async function largeView(page, name, shotPrefix) {
     await page.context().clearPermissions();
   }
 
+  const details = await largeDetails(page, fail);
+
   const rows = await page.locator('.tabulator-row').count();
   await page.fill('[data-role="table-search"]', 'zzzz');
   await page.keyboard.press('Enter');
@@ -3377,7 +3409,7 @@ async function largeView(page, name, shotPrefix) {
   await settle(page);
   if (!refused) fail(`a search says "${await notice()}" and not that it is not available yet`);
   if ((await page.locator('.tabulator-row').count()) !== rows) fail('a search that is not available changed the rows');
-  console.log(name, 'largeView:', JSON.stringify({ standing, trip, first, second: await firstRow(), wanted }));
+  console.log(name, 'largeView:', JSON.stringify({ standing, trip, first, second: await firstRow(), wanted, details }));
   if (problems.length !== errors) await page.screenshot({ path: `${shotPrefix}-${name}-large-failed.png` });
 }
 
