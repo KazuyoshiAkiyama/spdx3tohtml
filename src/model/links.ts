@@ -126,7 +126,7 @@ export function eachReferrer(index: DocumentIndex, id: string, visit: (source: n
 }
 
 export function eachEnd(links: Links, relationship: number, end: typeof FROM | typeof TO, visit: (target: number) => void): void {
-  for (let edge = links.start[relationship]!; edge < links.start[relationship + 1]!; edge++) {
+  for (let edge = links.start[relationship]!; edge < links.start[relationship + 1]! && links.code[edge]! <= end; edge++) {
     if (links.code[edge] === end) visit(links.target[edge]!);
   }
 }
