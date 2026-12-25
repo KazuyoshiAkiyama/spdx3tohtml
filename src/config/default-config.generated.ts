@@ -75,10 +75,10 @@ export const DEFAULT_CONFIG: ColumnConfig = {
           "width": 210
         },
         "files": {
-          "width": 72
+          "width": 120
         },
         "dependencyCount": {
-          "width": 110
+          "width": 164
         },
         "dependencies": {
           "width": 260

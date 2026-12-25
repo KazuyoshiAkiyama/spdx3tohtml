@@ -117,10 +117,10 @@ tables:
       primaryPurpose: {level: optional, width: 210}
       # The number of files that the package contains, found through contains
       # relationships. Derived by the page; it has no SPDX property.
-      files: {width: 72}
+      files: {width: 120}
       # The number of packages that the package depends on, found through
       # dependsOn relationships. Derived by the page; it has no SPDX property.
-      dependencyCount: {width: 110}
+      dependencyCount: {width: 164}
       # The packages that the package depends on, as links. Derived by the
       # page; it has no SPDX property.
       dependencies: {width: 260}

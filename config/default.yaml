@@ -20,8 +20,8 @@ tables:
       notice: {width: 260}
       comment: {level: optional, width: 260}
       primaryPurpose: {level: optional, width: 210}
-      files: {width: 72}
-      dependencyCount: {width: 110}
+      files: {width: 120}
+      dependencyCount: {width: 164}
       dependencies: {width: 260}
       vulnerabilities: {width: 340}
   vulnerabilities:

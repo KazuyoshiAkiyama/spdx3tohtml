@@ -107,12 +107,12 @@
       {
         "id": "files",
         "kind": "number",
-        "width": 72
+        "width": 120
       },
       {
         "id": "dependencyCount",
         "kind": "number",
-        "width": 110
+        "width": 164
       },
       {
         "id": "dependencies",
