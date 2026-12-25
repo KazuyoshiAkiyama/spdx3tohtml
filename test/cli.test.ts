@@ -452,7 +452,7 @@ describe('run warnings', () => {
     const result = await convert('{"@graph":[{"a":9007199254740993,"b":1e400,"c":-1e400,"d":12345678901234567890}]}');
     assert.equal(result.code, 0);
     assert.match(result.out, /<!doctype html>/i);
-    assert.match(result.err, /^Warning: 4 numbers in the input cannot be carried exactly/);
+    assert.match(result.err, /^Warning: 4 numbers in the input cannot be stored exactly/);
     assert.equal(result.err.trimEnd().split('\n').length, 1);
   });
 
@@ -465,7 +465,7 @@ describe('run warnings', () => {
   it('counts a long decimal and a number that becomes 0 as inexact', async () => {
     const result = await convert('{"@graph":[{"a":0.12345678901234567890123,"b":1e-400,"c":0.1}]}');
     assert.equal(result.code, 0);
-    assert.match(result.err, /^Warning: 2 numbers in the input cannot be carried exactly/);
+    assert.match(result.err, /^Warning: 2 numbers in the input cannot be stored exactly/);
   });
 
   it('counts the same inexact numbers as a reviver in random input', async () => {
@@ -511,7 +511,7 @@ describe('run warnings', () => {
     assert.ok(changed > 20, `only ${changed} changed numbers were generated`);
     const result = await convert(text);
     assert.equal(result.code, 0, result.err);
-    assert.match(result.err, new RegExp(`^Warning: ${changed} numbers in the input cannot be carried exactly`));
+    assert.match(result.err, new RegExp(`^Warning: ${changed} numbers in the input cannot be stored exactly`));
     assert.equal(result.err.trimEnd().split('\n').length, 1);
   });
 
@@ -521,7 +521,7 @@ describe('run warnings', () => {
       ['negative 20-digit integer', '{"@graph":[{"a":-12345678901234567890}]}'],
       ['1E+400 in a root key', '{"@graph":[],"x":[1E+400]}'],
     ] as const) {
-      assert.match((await convert(input)).err, /^Warning: 1 number in the input cannot be carried exactly/, edge);
+      assert.match((await convert(input)).err, /^Warning: 1 number in the input cannot be stored exactly/, edge);
     }
   });
 
@@ -530,7 +530,7 @@ describe('run warnings', () => {
     const result = await convert(bytes);
     assert.equal(result.code, 0);
     assert.match(await embeddedJson(result.out), /\uFFFD\(/);
-    assert.match(result.err, /^Warning: the input held invalid UTF-8/);
+    assert.match(result.err, /^Warning: the input contained invalid UTF-8/);
     assert.equal(result.err.trimEnd().split('\n').length, 1);
   });
 

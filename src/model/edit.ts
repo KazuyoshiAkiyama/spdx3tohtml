@@ -11,7 +11,7 @@ import { nodeLabel } from './tabs.ts';
 type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
 const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
-  'shown-only': 'elements of the Security profile are shown only',
+  'shown-only': 'elements of the Security profile are read-only',
   'empty-type': 'type is empty',
   'empty-name': 'name is empty',
   'empty-from': 'from is empty',

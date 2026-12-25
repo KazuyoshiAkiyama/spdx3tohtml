@@ -16,7 +16,7 @@ export interface SpdxDocument {
 export const NOT_JSON = 'The input is not JSON';
 export const ROOT_NOT_OBJECT = 'The root must be an object';
 export const NOT_ARRAY = '@graph must be an array';
-export const ELEMENT_NOT_OBJECT = 'Each element of @graph must be an object';
+export const ELEMENT_NOT_OBJECT = 'Each item of @graph must be an object';
 
 const graphs = new WeakMap<JsonObject, JsonObject[]>();
 

@@ -77,6 +77,6 @@ describe('an element of @graph that one string cannot hold', () => {
     stdout.resume();
     const code = await run(['-o', '-'], { stdin: input(), stdout, stderr, cwd, stdinIsTTY: false }, assets);
     assert.equal(code, 2);
-    assert.match(err, /^An element of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
+    assert.match(err, /^An item of @graph is too large to read as one string\. A string holds at most \d+ characters\n$/);
   });
 });

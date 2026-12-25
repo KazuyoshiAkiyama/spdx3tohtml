@@ -69,8 +69,8 @@ describe('a conversion of edge inputs', () => {
   }
 
   it('warns about the invalid UTF-8 and the inexact numbers', async () => {
-    assert.equal((await page(EDGES['invalid UTF-8 in a string'], 'file')).err, 'Warning: the input held invalid UTF-8, and those bytes were replaced with U+FFFD\n');
-    assert.match((await page(EDGES['inexact numbers'], 'file')).err, /^Warning: \d+ numbers in the input cannot be carried exactly, and the page holds a different value\n$/);
+    assert.equal((await page(EDGES['invalid UTF-8 in a string'], 'file')).err, 'Warning: the input contained invalid UTF-8, and those bytes were replaced with U+FFFD\n');
+    assert.match((await page(EDGES['inexact numbers'], 'file')).err, /^Warning: \d+ numbers in the input cannot be stored exactly, and the page contains a different value\n$/);
     assert.equal((await page(EDGES['the character U+FFFD'], 'file')).err, '');
   });
 });
@@ -110,7 +110,7 @@ describe('the count of numbers that a double does not carry, wherever a read chu
 const NOT_JSON = 'The input is not JSON\n';
 const NOT_OBJECT_ROOT = 'The root must be an object\n';
 const NOT_ARRAY = '@graph must be an array\n';
-const NOT_OBJECTS = 'Each element of @graph must be an object\n';
+const NOT_OBJECTS = 'Each item of @graph must be an object\n';
 const TOO_DEEP = 'A value in the input is nested more than 2000 levels deep. At most 2000 levels can be read\n';
 const ERRORS: Record<string, [string, string]> = {
   'an empty input': ['', NOT_JSON],
@@ -308,7 +308,7 @@ describe('a value nested deeper than a page opens', () => {
 describe('a document with an element whose indented JSON one string cannot hold', () => {
   const NEW = Buffer.from(fixture('diff/after.spdx.json'));
   const OLD = Buffer.from(fixture('diff/before.spdx.json'));
-  const TOO_LARGE = `An element of @graph or the root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`;
+  const TOO_LARGE = `An item of @graph or the root without @graph is too large to write as one string. A string holds at most ${constants.MAX_STRING_LENGTH} characters\n`;
 
   function overflowIndentedJsonWith(t: TestContext, marker: string): void {
     const stringify = JSON.stringify;

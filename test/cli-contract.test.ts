@@ -158,7 +158,7 @@ describe('-o -', () => {
     let err = '';
     child.stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
     const [code] = await once(child, 'close') as [number];
-    assert.deepEqual([code, err], [0, 'Warning: 1 number in the input cannot be carried exactly, and the output holds a different value\nRecomputed 0 package verification codes, 0 changed, 0 skipped\n']);
+    assert.deepEqual([code, err], [0, 'Warning: 1 number in the input cannot be stored exactly, and the output contains a different value\nRecomputed 0 package verification codes, 0 changed, 0 skipped\n']);
   });
 });
 

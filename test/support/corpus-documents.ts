@@ -41,7 +41,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
       if (text === undefined) {
         const run = generate(sample, index);
         assert.equal(run.code, 0, run.stderr);
-        assert.doesNotMatch(run.stderr, /cannot be carried exactly|invalid UTF-8/);
+        assert.doesNotMatch(run.stderr, /cannot be stored exactly|invalid UTF-8/);
         text = await embeddedJson(readFileSync(run.out, 'utf8'));
         generated.set(sample.file, text);
       }

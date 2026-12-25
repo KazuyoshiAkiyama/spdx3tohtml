@@ -42,7 +42,7 @@ describe('--diff', () => {
   it('names the old file in its errors and warnings', async () => {
     assert.equal((await convert(['new.json', '--diff', 'missing.json', '-o', '-'])).err, 'missing.json: Cannot read the input\n');
     assert.equal((await convert(['new.json', '--diff', 'bad.json', '-o', '-'])).err, 'bad.json: The input is not JSON\n');
-    assert.match((await convert(['new.json', '--diff', 'number.json', '-o', '-'])).err, /^Warning: number\.json: 1 number in the input cannot be carried exactly/);
+    assert.match((await convert(['new.json', '--diff', 'number.json', '-o', '-'])).err, /^Warning: number\.json: 1 number in the input cannot be stored exactly/);
   });
 
   it('does not write over the old file', async () => {

@@ -56,7 +56,7 @@ export const COLUMN_CONFIG_SCHEMA = {
         align: { enum: [...COLUMN_ALIGNS], description: 'Alignment of the cells. Default: right for a number column, left for every other column.' },
         help: { type: 'string', description: 'A line of your own below the hint that the heading shows on hover. The hint is the name and the level of the column. Default: none.' },
         monospace: { type: 'boolean', description: 'Draw the cells in a monospace font. Default: false.' },
-        wrap: { type: 'boolean', description: 'Wrap the text of the cells, and let the row grow to hold it. Default: false, and a long text ends with an ellipsis.' },
+        wrap: { type: 'boolean', description: 'Wrap the text of the cells, and let the row grow to fit it. Default: false, and a long text ends with an ellipsis.' },
       },
     },
   },

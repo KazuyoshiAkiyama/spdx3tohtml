@@ -13,12 +13,12 @@ export type InputFacts = { replaced: boolean; inexactNumbers: number };
 
 export function inputWarnings({ replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): string[] {
   return [
-    ...(replaced ? [`${prefix}the input held invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
-    ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be carried exactly, and ${holder} holds a different value`] : []),
+    ...(replaced ? [`${prefix}the input contained invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
+    ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be stored exactly, and ${holder} contains a different value`] : []),
   ];
 }
 
-const rangeFault = (): StreamError => new StreamError(`An element of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
+const rangeFault = (): StreamError => new StreamError(`An item of @graph is too large to read as one string. ${stringLimit(constants.MAX_STRING_LENGTH)}`);
 
 export function reading<T>(work: () => T): T {
   try {

@@ -203,7 +203,7 @@ describe('spdx3tohtml rehash', () => {
     assert.deepEqual(results.map(({ code, out, err }) => [code, out, err]), [
       [2, '', 'The root must be an object\n'],
       [2, '', '@graph must be an array\n'],
-      [2, '', 'Each element of @graph must be an object\n'],
+      [2, '', 'Each item of @graph must be an object\n'],
     ]);
   });
 

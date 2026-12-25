@@ -27,10 +27,10 @@ ${themeLines()}
       --view <both|table|graph>
                         table writes a page with the tables only, graph a page with the graph only. The default is both
       --config <file>   YAML file that sets the columns of the tables: which columns, their order, and their settings. Any SPDX property of a table's elements can be a column. The default is the layout that --print-default-config prints
-      --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement names. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
+      --vex <file>      OpenVEX 0.2.x file whose statements the page shows: a Vulnerabilities tab, and a status badge on each package that a statement refers to. Give the option again for more files. A later file wins over an earlier one, and a file wins over the document. It needs a table, so --view graph is an error
       --diff <file>     Older SPDX 3 document to compare with. The page shows the input file and marks in the tables what was added, removed, and changed since the older one. It cannot edit or export. It needs a table, so --view graph is an error
       --license-texts <on|off>
-                        off leaves out the texts of the SPDX License List. By default the page shows the text of a license that the document names by its identifier on the list without its text. The exported document never holds these texts
+                        off leaves out the texts of the SPDX License List. By default the page shows the text of a license when the document gives its identifier on the list but not its text. The exported document never contains these texts
       --print-default-config
                         Print the default column configuration, with a comment on every column and setting, and exit
       --serve           Keep serving the HTML on 127.0.0.1 only
@@ -52,7 +52,7 @@ function themeLines(): string {
 const RECOMPUTE_HELP = `Usage: spdx3tohtml ${RECOMPUTE_COMMAND} [input file] [options]
 
 Reads an SPDX 3 JSON-LD document and computes again every PackageVerificationCode
-that a package carries in verifiedUsing, from the SHA-1 hashes of the files that
+that a package has in verifiedUsing, from the SHA-1 hashes of the files that
 the package contains. The input file is not changed.
 
 Options:
@@ -204,7 +204,7 @@ async function recompute(io: CliIo, input: string | null, output: string | null,
   return 0;
 }
 
-const writeDocument = (document: SpdxDocument, put: Put): Promise<void> => writing('An element of @graph or the root without @graph', (async () => {
+const writeDocument = (document: SpdxDocument, put: Put): Promise<void> => writing('An item of @graph or the root without @graph', (async () => {
   for (const piece of indentedPieces(document)) await put(piece);
 })());
 

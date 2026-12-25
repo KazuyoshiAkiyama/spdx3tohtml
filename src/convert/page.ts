@@ -33,7 +33,7 @@ export async function streamPage(input: PageStream): Promise<{ facts: InputFacts
   const { root, facts, problem } = await readInput(input.source, async (element) => {
     collector?.add(element);
     reading(() => unmatched.add(element));
-    await writing('An element of @graph', writer.add(element));
+    await writing('An item of @graph', writer.add(element));
   });
   await writing('The root without @graph', writer.end(root));
   if (problem !== null) throw new StreamError(problem);
@@ -41,7 +41,7 @@ export async function streamPage(input: PageStream): Promise<{ facts: InputFacts
     const { name, document } = input.diff;
     const prefix = `${oneLine(name)}: `;
     const base = spdxWriter('base', gzipBase64PackLevel9, write);
-    for (const element of graphOf(document)) await writing(`${prefix}An element of @graph`, base.add(element));
+    for (const element of graphOf(document)) await writing(`${prefix}An item of @graph`, base.add(element));
     await writing(`${prefix}The root without @graph`, base.end(document.root, { 'data-name': name }));
   }
   const texts = collector?.texts() ?? null;

@@ -88,16 +88,16 @@ export function resolveColumnName(tab: GridTab, name: string, path: string): Res
   const chosen = sharing.length === 1 ? sharing[0] : sharing.find((key) => key === name);
   if (chosen !== undefined) {
     const backing = [...COLUMN_NAMES[tab]].find(([, id]) => COLUMN_PROPERTY[id] === chosen);
-    if (backing !== undefined) throw new ConfigError(`${path}: ${chosen} is the property of the known column ${backing[0]}. Write ${backing[0]}`);
+    if (backing !== undefined) throw new ConfigError(`${path}: ${chosen} is the property of the built-in column ${backing[0]}. Write ${backing[0]}`);
     if (sharing.length === 1 && name !== bare) {
       throw new ConfigError(`${path}: write the bare name ${bare}. The profile prefix is only accepted when two properties of this table share one bare name`);
     }
     return { id: propertyColumnId(chosen), kind: propertyColumnKind(tab, chosen) ?? 'text' };
   }
-  const accepted = `Known columns: ${[...COLUMN_NAMES[tab].keys()].join(', ')}. Any SPDX 3.0.1 property of the elements in this table is also accepted`;
+  const accepted = `Built-in columns: ${[...COLUMN_NAMES[tab].keys()].join(', ')}. Any SPDX 3.0.1 property of the elements in this table is also accepted`;
   const elsewhere = carriedBy(tab, name);
   if (elsewhere.length > 0) {
-    throw new ConfigError(`${path}: unknown column. ${name} is an SPDX property, but no element of the ${tab} table can carry it. Write it under ${elsewhere.map((other) => `tables.${other}.columns`).join(' or ')} instead. ${accepted}`);
+    throw new ConfigError(`${path}: unknown column. ${name} is an SPDX property, but no element of the ${tab} table can have it. Write it under ${elsewhere.map((other) => `tables.${other}.columns`).join(' or ')} instead. ${accepted}`);
   }
   const close = nearest(bare, [...new Set([...COLUMN_NAMES[tab].keys(), ...spellings(keys)])]);
   const hint = close.length === 0 ? '' : ` Did you mean ${close.join(', ')}?`;
