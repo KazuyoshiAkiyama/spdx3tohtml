@@ -70,9 +70,9 @@ function cellOfRemovedRow(cell: Cell, match: DocumentDiff['newPositionOf']): Cel
       return { kind: 'chips', unowned: cell.unowned, chips: cell.chips.map((chip) => ({ ...chip, index: chip.index === null ? null : match.get(chip.index) ?? null })) };
     case 'findings':
       return { kind: 'findings', findings: cell.findings.map((finding) => ({ ...finding, key: null })) };
-    case 'jump':
+    case 'link':
     case 'statuses':
-      return { kind: 'text', text: cellText(cell), ...(cell.kind === 'jump' && cell.identifier ? { identifier: true as const } : {}) };
+      return { kind: 'text', text: cellText(cell), ...(cell.kind === 'link' && cell.identifier ? { identifier: true as const } : {}) };
     default:
       return withoutSource(cell);
   }

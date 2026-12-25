@@ -21,7 +21,7 @@ export function patchLine(owner: Document, line: PatchLine, tag: 'span' | 'li', 
 interface CellActions {
   lang: Lang;
   chip(index: number): void;
-  jump?(): void;
+  openLink?(): void;
   overflow(): void;
   finding(key: string, narrowed: boolean): void;
   status?(status: VexStatus): void;
@@ -137,9 +137,9 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
       }
       return node;
     }
-    case 'jump': {
-      const jump = actions.jump;
-      if (!jump) {
+    case 'link': {
+      const openLink = actions.openLink;
+      if (!openLink) {
         node.className = 'cell-text';
         node.textContent = cell.text;
         if (cell.identifier) showEnd(node);
@@ -153,8 +153,8 @@ export function drawCell(owner: Document, cell: Cell | undefined, actions: CellA
         }
         return node;
       }
-      node.className = 'cell-jump';
-      const link = control(owner, 'package-graph', cell.text, jump, onLinkText);
+      node.className = 'cell-link';
+      const link = control(owner, 'package-graph', cell.text, openLink, onLinkText);
       if (cell.identifier) showEnd(link);
       link.title = cell.text;
       node.append(link);
@@ -245,15 +245,15 @@ export function showEnd(node: HTMLElement): void {
 
 const FINDINGS_SHOWN = 3;
 
-const JUMP_EDGE = 3;
+const LINK_EDGE_PX = 3;
 
 // A click from the keyboard has no position, so it counts as on the text.
 function onLinkText(event: Event, link: HTMLElement): boolean {
   if (!('clientX' in event) || typeof event.clientX !== 'number') return true;
   if ('detail' in event && event.detail === 0) return true;
   const box = link.getBoundingClientRect();
-  if (!(box.width > JUMP_EDGE * 2)) return true;
-  return event.clientX >= box.left + JUMP_EDGE && event.clientX <= box.right - JUMP_EDGE;
+  if (!(box.width > LINK_EDGE_PX * 2)) return true;
+  return event.clientX >= box.left + LINK_EDGE_PX && event.clientX <= box.right - LINK_EDGE_PX;
 }
 
 function control(owner: Document, role: string, label: string, act: () => void, accepts: (event: Event, node: HTMLElement) => boolean = () => true): HTMLButtonElement {

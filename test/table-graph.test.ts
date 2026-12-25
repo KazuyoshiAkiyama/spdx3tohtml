@@ -216,7 +216,7 @@ describe('graph of a package', () => {
     const { cell, fire, find, tab, click, row, page } = open(SAMPLE, {
       attachGraph: () => fakeGraph({ view: () => ({ ...current }), setView: (view) => placed.push(view) }),
     });
-    const jump = (name: string): void => {
+    const openGraphOf = (name: string): void => {
       const link = cell(name, 'name').querySelector('button[data-role="package-graph"]');
       assert.ok(link);
       fire(link, 'click');
@@ -224,11 +224,11 @@ describe('graph of a package', () => {
     click('button[data-role="page-graph"]');
     click('button[data-role="page-table"]');
     tab('licenses');
-    jump('MIT');
+    openGraphOf('MIT');
     current = { x: 0.5, y: 0.5, ratio: 4 };
     click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page(), 'table');
-    jump('MIT');
+    openGraphOf('MIT');
     assert.deepEqual(placed, []);
     click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page(), 'table');
@@ -336,7 +336,7 @@ describe('graph of a package', () => {
 describe('the scope of a jump from the table', () => {
   const breadcrumbOf = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('[data-role="breadcrumb-step"]')].map((step) => step.textContent ?? '');
   const chips = (root: HTMLElement): string[] => [...root.querySelectorAll('[data-role="scope-chip"]')].map((chip) => chip.textContent ?? '');
-  const jump = (page: ReturnType<typeof open>, name: string): void => {
+  const openGraphOf = (page: ReturnType<typeof open>, name: string): void => {
     const link = page.cell(name, 'name').querySelector('button[data-role="package-graph"]');
     assert.ok(link, name);
     page.fire(link, 'click');
@@ -347,13 +347,13 @@ describe('the scope of a jump from the table', () => {
     const page = open();
     const { root, tab, click, find, counts } = page;
     tab('licenses');
-    jump(page, 'MIT');
+    openGraphOf(page, 'MIT');
     assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: MIT×');
     click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page.page(), 'table');
     assert.deepEqual(chips(root), []);
     assert.equal(page.row('MIT').classList.contains('row-marked'), false);
-    jump(page, 'MIT');
+    openGraphOf(page, 'MIT');
     click('button[data-role="page-table"]');
     assert.equal(page.page(), 'table');
     assert.deepEqual(chips(root), []);
@@ -367,7 +367,7 @@ describe('the scope of a jump from the table', () => {
   it('leaves no narrowed tab after the name of a package opened the graph, by the page switch and by a tab of the header', () => {
     const page = open();
     const { root, tab, click, names } = page;
-    jump(page, 'library');
+    openGraphOf(page, 'library');
     click('button[data-role="page-table"]');
     assert.deepEqual(chips(root), []);
     tab('files');
@@ -390,7 +390,7 @@ describe('the scope of a jump from the table', () => {
     page.fire(page.row('firmware'), 'contextmenu');
     page.fire(find('button[data-role="menu-scope"]'), 'click');
     tab('licenses');
-    jump(page, 'MIT');
+    openGraphOf(page, 'MIT');
     click('button[data-role="page-table"]');
     assert.deepEqual([...new Set(chips(root))], ['Scope: firmware×']);
     assert.equal(page.row('MIT').getAttribute('aria-selected'), 'true');
@@ -402,7 +402,7 @@ describe('the scope of a jump from the table', () => {
   it('ends the scope of a jump when the selection of the graph is shown in the table', () => {
     const page = open();
     const { root, click, find } = page;
-    jump(page, 'library');
+    openGraphOf(page, 'library');
     click('button[data-role="show-table"]');
     assert.equal(page.page(), 'table');
     assert.deepEqual(chips(root), []);
@@ -411,7 +411,7 @@ describe('the scope of a jump from the table', () => {
   });
 
   for (const [way, press] of [
-    ['the name link', (page: ReturnType<typeof open>): void => jump(page, 'firmware')],
+    ['the name link', (page: ReturnType<typeof open>): void => openGraphOf(page, 'firmware')],
     ['Open graph of the row menu', (page: ReturnType<typeof open>): void => {
       page.fire(page.row('firmware'), 'contextmenu');
       page.fire(page.find('button[data-role="menu-package-graph"]'), 'click');
@@ -465,7 +465,7 @@ describe('the scope of a jump from the table', () => {
     fire(row('library'), 'click');
     click('#inspector button[data-role="show-neighbors"]');
     click('button[data-role="page-table"]');
-    jump(page, 'firmware');
+    openGraphOf(page, 'firmware');
     assert.deepEqual(breadcrumbOf(page), []);
     click('button[data-role="undo"]');
     assert.deepEqual(breadcrumbOf(page), ['library']);
@@ -486,7 +486,7 @@ describe('the scope of a jump from the table', () => {
     click('#inspector button[data-role="show-neighbors"]');
     current = cameras.opened;
     click('button[data-role="page-table"]');
-    jump(page, 'firmware');
+    openGraphOf(page, 'firmware');
     assert.deepEqual(breadcrumbOf(page), []);
     click('#graph-pane button[data-role="graph-return"]');
     click('button[data-role="page-graph"]');

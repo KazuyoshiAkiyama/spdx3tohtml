@@ -402,7 +402,7 @@ describe('a page that opens its parts in workers', () => {
     fire(finder(root)('[data-role="document-details"]'), 'click');
     await shownWhen(() => inspector.children.length > 0);
     assert.equal(panelOf(inspector), wholePanel(RICH, graphOf(RICH).findIndex((obj) => obj['type'] === 'SpdxDocument'), licenseTexts), 'document');
-    for (const role of ['listed-text', 'inspector-licenses', 'inspector-relations', 'inspector-jump']) assert.ok(seen.some((panel) => panel.includes(`data-role="${role}"`)), role);
+    for (const role of ['listed-text', 'inspector-licenses', 'inspector-relations', 'details-go-to']) assert.ok(seen.some((panel) => panel.includes(`data-role="${role}"`)), role);
   });
 
   it('shows the element of the last click once the read of an earlier one ends, and says that it reads', async () => {
@@ -474,7 +474,7 @@ describe('a page that opens its parts in workers', () => {
     fire(finder(root)(ROW), 'click');
     await shownWhen(() => typeShown(root) !== '');
     assert.equal(nameShown(root), 'MIT');
-    fire(finder(root)('[data-role="inspector-jump"]'), 'click');
+    fire(finder(root)('[data-role="details-go-to"]'), 'click');
     await shownWhen(() => nameShown(root) !== 'MIT');
     assert.equal(nameShown(root), 'library');
   });
@@ -486,7 +486,7 @@ describe('a page that opens its parts in workers', () => {
     await shownWhen(() => typeShown(root) !== '');
     assert.equal(nameShown(root), 'firmware');
     assert.match(finder(root)('[data-role="relations-unavailable"]').textContent ?? '', /^The relationships of this element are not available/);
-    assert.equal(root.querySelector('[data-role="inspector-relations"], [data-role="inspector-jump"]'), null);
+    assert.equal(root.querySelector('[data-role="inspector-relations"], [data-role="details-go-to"]'), null);
   });
 
   it('does not read the relations of an element that need more parts than the page reads for one element', async () => {
@@ -532,21 +532,21 @@ describe('a page that opens its parts in workers', () => {
     const logged = console.error;
     console.error = () => {};
     const { focused, restore } = watchFocus(root.ownerDocument);
-    const jump = (): void => {
-      find('[data-role="inspector-jump"]').focus();
-      fire(find('[data-role="inspector-jump"]'), 'click');
+    const goToRelated = (): void => {
+      find('[data-role="details-go-to"]').focus();
+      fire(find('[data-role="details-go-to"]'), 'click');
     };
     try {
       fire(find(ROW), 'click');
       await shownWhen(() => nameShown(root) === 'MIT');
       assert.equal(status.textContent, '');
-      jump();
+      goToRelated();
       await shownWhen(() => nameShown(root) === 'library');
       await settled();
-      assert.equal(focused(), find('[data-role="inspector-jump"]'));
+      assert.equal(focused(), find('[data-role="details-go-to"]'));
 
       failures = 1;
-      jump();
+      goToRelated();
       await settled();
       assert.match(status.textContent ?? '', /^The details of this element cannot be read/);
       assert.equal(find('[data-role="details-note"]'), status);

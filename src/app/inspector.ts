@@ -17,7 +17,7 @@ import { text } from './i18n.ts';
 import { attachCombobox } from './combobox.ts';
 import { iconButton } from './icons.ts';
 import { button, el } from './dom.ts';
-import { jumpControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
+import { goToControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
 import { emptyValue, profileFields, type ClassField } from '../model/catalog.ts';
 import { shapeIcon } from './shapes.ts';
 import type { Screen } from './screen.ts';
@@ -98,7 +98,7 @@ export function renderInspector(
     bindCopy(wholeCopy, () => copyOf(index), text(lang, 'copiedElement', { name: nodeLabel(obj) }));
     copyRow.append(wholeCopy);
   }
-  if (handlers.related) copyRow.append(...jumpControl(owner, lang, 'inspector', related, handlers.related));
+  if (handlers.related) copyRow.append(...goToControl(owner, lang, 'inspector', related, handlers.related));
   section.append(copyRow);
   if (linked === null) section.append(el(owner, 'p', { text: text(lang, 'relationsUnavailable'), dataRole: 'relations-unavailable' }));
   const { relations, licenses } = linked ?? { relations: [], licenses: [] };

@@ -62,7 +62,7 @@ function filterValues(cell: Cell | undefined): readonly string[] {
 
 function identifierValues(cell: Cell | undefined): readonly string[] {
   if (cell?.kind === 'chips') return cell.chips.filter(showsIdentifier).map((chip) => chip.label);
-  return (cell?.kind === 'text' || cell?.kind === 'jump') && cell.identifier ? [cell.text] : [];
+  return (cell?.kind === 'text' || cell?.kind === 'link') && cell.identifier ? [cell.text] : [];
 }
 
 export function filterRows(rows: readonly Row[], filters: ColumnFilters, except?: ColumnId): readonly Row[] {

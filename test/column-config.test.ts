@@ -60,7 +60,7 @@ describe('--config', () => {
     const other = '  other:\n    columns:\n      name: {}\n      subject: {}\n      rootElement: {}\n      statement: {}\n      annotationType: {}\n';
     const layout = resolveLayout(await given(PACKAGES('      spdxId: {level: optional}\n      builtTime: {}\n      name: {width: 99}\n      limitation: {}\n      contentIdentifier: {}\n      energyConsumption: {}\n') + other));
     assert.deepEqual(layout.packages.columns.map((column) => [column.id, column.kind, column.level, column.width]), [
-      ['id', 'text', 'optional', undefined], ['property:builtTime', 'text', undefined, undefined], ['name', 'jump', undefined, 99],
+      ['id', 'text', 'optional', undefined], ['property:builtTime', 'text', undefined, undefined], ['name', 'link', undefined, 99],
       ['property:ai_limitation', 'text', undefined, undefined], ['property:software_contentIdentifier', 'overflow', undefined, undefined], ['property:ai_energyConsumption', 'text', undefined, undefined],
     ]);
     assert.deepEqual(layout.other.columns.map((column) => [column.id, column.kind, column.level]), [
@@ -192,7 +192,7 @@ describe('--config', () => {
   it('keeps every setting on the column that sets it, a property column included', async () => {
     const layout = resolveLayout(await given(PACKAGES('      name: {width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true}\n      cpe: {monospace: false, wrap: false}\n      notice: {}\n      attributionText: {level: optional, width: 300, minWidth: 100, maxWidth: 400, align: right, help: Notices, monospace: true, wrap: true}\n')));
     assert.deepEqual(layout.packages.columns, [
-      { id: 'name', kind: 'jump', width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true },
+      { id: 'name', kind: 'link', width: 150, minWidth: 100, maxWidth: 200, monospace: true, wrap: true },
       { id: 'cpe', kind: 'text', monospace: false, wrap: false },
       { id: 'notice', kind: 'overflow' },
       { id: 'property:software_attributionText', kind: 'overflow', level: 'optional', width: 300, minWidth: 100, maxWidth: 400, align: 'right', help: 'Notices', monospace: true, wrap: true },

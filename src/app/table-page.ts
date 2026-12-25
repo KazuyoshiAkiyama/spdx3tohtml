@@ -766,7 +766,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         if (!isColumn(tab, column)) return owner.createTextNode('');
         const cell = row.cells()[column];
         const { packageGraph } = handlers;
-        const aimed = cell?.kind === 'jump' ? cell.target : undefined;
+        const aimed = cell?.kind === 'link' ? cell.target : undefined;
         const target = aimed === undefined ? row.index : aimed;
         const open = packageGraph ?? (aimed === undefined ? undefined : handlers.select);
         return drawCell(owner, cell, {
@@ -775,7 +775,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
           finding: (key, narrowed) => handlers.finding(key, narrowed ? row.index : null),
           editing: handlers.editing,
           ...(tab === 'packages' ? { status: (status: VexStatus) => openStatus(row, status) } : {}),
-          ...(open && target !== null ? { jump: () => open(target) } : {}),
+          ...(open && target !== null ? { openLink: () => open(target) } : {}),
           overflow() {
             if (cell?.kind === 'overflow' || cell?.kind === 'change') openPopup(row, column, cell);
           },

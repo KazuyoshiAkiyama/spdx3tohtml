@@ -10,7 +10,7 @@ import { familyColor, nodeColor } from './theme.ts';
 import { text } from './i18n.ts';
 import { icon } from './icons.ts';
 import { button, el, selectedOption } from './dom.ts';
-import { NO_NODE_ACTIONS, jumpControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
+import { NO_NODE_ACTIONS, goToControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
 import { shapeIcon } from './shapes.ts';
 import type { ScopeName } from './table-page.ts';
 import { scopeChip } from './table-status.ts';
@@ -250,7 +250,7 @@ export function renderPopup(
   const cardModel = popupCard(doc, index);
   if (!cardModel) return;
   const card = popupShell(owner, cardModel.title, cardModel.type, familyColor(owner, cardModel.family));
-  card.append(...jumpControl(owner, lang, 'popup', related, handlers.related));
+  card.append(...goToControl(owner, lang, 'popup', related, handlers.related));
   appendLines(card, cardModel.core, 'popup-core');
   appendLines(card, cardModel.creation, 'popup-creation');
   if (cardModel.relations.length > 0) {

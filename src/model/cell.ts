@@ -26,7 +26,7 @@ export type Cell =
   | { kind: 'overflow'; first: string; values: readonly string[]; whole?: string; source?: CellSource }
   | { kind: 'statuses'; statuses: readonly { status: VexStatus; count?: number }[] }
   | { kind: 'findings'; findings: readonly { key: string | null; label: string; status?: VexStatus }[] }
-  | { kind: 'jump'; text: string; identifier?: true; target?: number | null }
+  | { kind: 'link'; text: string; identifier?: true; target?: number | null }
   | { kind: 'change'; change: ChangeKind; basis: Basis | null; details: readonly (readonly PatchLine[])[] };
 
 export type CellKind = Cell['kind'];

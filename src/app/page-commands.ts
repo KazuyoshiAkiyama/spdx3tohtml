@@ -54,7 +54,7 @@ export interface PageState {
 
 type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
-type JumpReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
+type TableReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
 
 type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { card: Card };
 
@@ -62,7 +62,7 @@ export interface Session {
   graph: GraphBinding | null;
   savedView: GraphView | null;
   pendingView: GraphView | null;
-  jumpReturn: JumpReturn | null;
+  tableReturn: TableReturn | null;
   tablePage: TablePage | null;
 }
 
@@ -70,7 +70,7 @@ export interface UndoHistory {
   undoStack: Snapshot[];
   redoStack: Snapshot[];
   restoring: boolean;
-  jump: { before: Snapshot; recorded: boolean } | null;
+  undoStep: { before: Snapshot; recorded: boolean } | null;
 }
 
 function freshShown(scope: string | null, selected: number | null): GraphShown {
@@ -111,9 +111,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function record(): void {
-    if (history.restoring || history.jump?.recorded) return;
-    history.undoStack.push(history.jump?.before ?? snapshot());
-    if (history.jump) history.jump.recorded = true;
+    if (history.restoring || history.undoStep?.recorded) return;
+    history.undoStack.push(history.undoStep?.before ?? snapshot());
+    if (history.undoStep) history.undoStep.recorded = true;
     if (history.undoStack.length > HISTORY_LIMIT) history.undoStack = history.undoStack.slice(-HISTORY_LIMIT);
     history.redoStack = [];
   }
@@ -199,7 +199,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       breadcrumb: state.breadcrumb.flatMap((index) => idAt(index) ?? []),
       type: state.type,
       filters: state.filters,
-      graphReturnsToTable: session.jumpReturn !== null,
+      graphReturnsToTable: session.tableReturn !== null,
     };
   }
 
@@ -213,7 +213,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       state.filters = want.filters;
       const scope = find(want.scope);
       setScope(scope < 0 ? null : scope);
-      session.jumpReturn = want.page === 'graph' && want.graphReturnsToTable ? session.jumpReturn ?? restoredJump(scopeAt(), want.tab) : null;
+      session.tableReturn = want.page === 'graph' && want.graphReturnsToTable ? session.tableReturn ?? tableReturnFromUrl(scopeAt(), want.tab) : null;
       const breadcrumb = want.breadcrumb.map((id) => find(id)).filter((index) => index >= 0);
       if (breadcrumb.join() !== state.breadcrumb.join()) {
         clearBreadcrumb();
@@ -239,7 +239,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function startScope(index: number | null): void {
     record();
-    session.jumpReturn = null;
+    session.tableReturn = null;
     state.scope = idAt(index);
     clearBreadcrumb();
     depth.forget();
@@ -250,7 +250,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function goPage(next: PageName, card = cardOfSelection()): void {
     if (next === 'table') {
-      endJump(true);
+      leavePackageGraph(true);
       send({ type: 'page', page: 'table' });
     } else send({ type: 'page', page: 'graph', card });
     render();
@@ -265,7 +265,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     session.pendingView = null;
     const backView = session.savedView;
     startScope(index);
-    session.jumpReturn = { to: state.scope, tab: state.screen.tab, root: state.doc.root, view, backView, shown };
+    session.tableReturn = { to: state.scope, tab: state.screen.tab, root: state.doc.root, view, backView, shown };
     state.report = null;
     state.externalId = null;
     state.selected = index;
@@ -273,9 +273,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     goPage('graph', 'none');
   }
 
-  function endJump(keepSelection: boolean): boolean {
-    const saved = session.jumpReturn;
-    session.jumpReturn = null;
+  function leavePackageGraph(keepSelection: boolean): boolean {
+    const saved = session.tableReturn;
+    session.tableReturn = null;
     if (!saved || saved.to !== state.scope) return false;
     const { selected, picked, externalId } = state;
     record();
@@ -293,13 +293,13 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     return true;
   }
 
-  function restoredJump(scope: number | null, tab: TabId): JumpReturn | null {
+  function tableReturnFromUrl(scope: number | null, tab: TabId): TableReturn | null {
     return scope === null || state.screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, shown: freshShown(null, scope) };
   }
 
-  function returnFromJump(): void {
-    const tab = session.jumpReturn?.tab;
-    if (tab === undefined || !endJump(false)) return;
+  function returnToTable(): void {
+    const tab = session.tableReturn?.tab;
+    if (tab === undefined || !leavePackageGraph(false)) return;
     send({ type: 'tab', tab });
     goPage('table');
   }
@@ -339,7 +339,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function showInTable(): void {
-    endJump(true);
+    leavePackageGraph(true);
     const selected = state.selected;
     const tab = selected === null ? undefined : tabAt(tableFacts(state.doc), selected);
     if (selected !== null && tab !== undefined) {
@@ -400,7 +400,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     paint();
   }
 
-  function jumpTo({ graphIndex, field }: IssuePlace): void {
+  function goToIssue({ graphIndex, field }: IssuePlace): void {
     if (graphIndex === null && state.screen.views !== 'graph') {
       send({ type: 'tab', tab: 'document' });
       goPage('table');
@@ -414,14 +414,14 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       return;
     }
     const before = snapshot();
-    history.jump = { before, recorded: false };
+    history.undoStep = { before, recorded: false };
     try {
       select(index);
       if (state.screen.page.kind === 'table') showInTable();
       else centerInGraph(index);
       if (state.expansion !== before.expansion) record();
     } finally {
-      history.jump = null;
+      history.undoStep = null;
     }
     if (graphIndex !== null && field !== null) focusField(field);
   }
@@ -665,7 +665,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function goToRelated(index: number): void {
-    jumpTo({ graphIndex: index, field: null });
+    goToIssue({ graphIndex: index, field: null });
   }
 
   function collapse(index: number): void {
@@ -678,7 +678,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   return {
     record, undo, redo, neighborGraphCenter, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
+    currentNav, applyNav, goPage, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelated, collapse,

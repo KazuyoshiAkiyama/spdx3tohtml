@@ -61,7 +61,7 @@ jobs:
           done
           node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --edit off -o "$RUNNER_TEMP/keyboard-off.html"
           node scripts/browser-smoke.mjs "$RUNNER_TEMP/keyboard-off.html" "$RUNNER_TEMP/smoke-keyboard-off" keyboard
-      - name: The jump from a validation issue, on a page with both views and on a page with one
+      - name: The move to a validation issue, on a page with both views and on a page with one
         run: |
           for view in both table graph; do
             node dist/cli.js fixtures/incomplete-sample.spdx.json --lang en --view "$view" -o "$RUNNER_TEMP/incomplete-$view.html"

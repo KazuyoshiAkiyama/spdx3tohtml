@@ -116,19 +116,19 @@ export function mount(options: MountOptions): Mounted {
     screen: startScreen(options.parts.edit === false || base ? 'viewOnly' : (options.mode ?? 'view'), options.page ?? 'table', options.parts.view),
   };
   let shell: ShellHandle | null = null;
-  const session: Session = { graph: null, savedView: null, pendingView: null, jumpReturn: null, tablePage: null };
+  const session: Session = { graph: null, savedView: null, pendingView: null, tableReturn: null, tablePage: null };
   let countsText = '';
   let popupKey: PaneKey | null = null;
   let graphLoad: 'idle' | 'preparing' | 'prepared' = 'idle';
   let graphReady: (() => void)[] = [];
-  const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, jump: null };
+  const history: UndoHistory = { undoStack: [], redoStack: [], restoring: false, undoStep: null };
   let leaving: (() => HTMLElement | null) | null = null;
   let noticeFrom: (() => HTMLElement | null) | null = null;
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
     record, undo, redo, neighborGraphCenter, sideLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, goPage, openPackageGraph, returnFromJump, selectEntry, openFinding, showInTable, showInGraph, jumpTo, reveal,
+    currentNav, applyNav, goPage, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
     revealNew, expand, goToRelated, collapse,
@@ -166,7 +166,7 @@ export function mount(options: MountOptions): Mounted {
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   doc.documentElement.lang = state.lang;
   const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, revealNew, redrawInspector, render });
-  const checks = validationPanel({ owner: doc, lang, schedule, jump: user(jumpTo), paint });
+  const checks = validationPanel({ owner: doc, lang, schedule, onIssue: user(goToIssue), paint });
   const exporting = exportCommands({
     owner: doc,
     original: options.document,
@@ -488,8 +488,8 @@ export function mount(options: MountOptions): Mounted {
     state.type = fillTypeFilter(typeFilter, state.doc, state.type, current);
     if (state.scope !== null && scopeAt() === null) state.scope = null;
     if (session.tablePage && state.screen.page.kind === 'table') session.tablePage.update(tableModel());
-    if (session.jumpReturn && session.jumpReturn.to !== state.scope) session.jumpReturn = null;
-    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.jumpReturn ? user(returnFromJump) : null);
+    if (session.tableReturn && session.tableReturn.to !== state.scope) session.tableReturn = null;
+    if (shell.graph) renderScope(shell.graph.scopeHost, state.doc, scopeAt(), current, clearScope, session.tableReturn ? user(returnToTable) : null);
     const drawn = state.screen.page.kind === 'graph' ? shell.graph : null;
     if (drawn && schedule && !session.graph && graphLoad === 'idle' && !state.graphFailed) prepareGraph(drawn, schedule);
     const related = relatedFor(state.doc, state.selected);

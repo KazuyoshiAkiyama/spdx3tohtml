@@ -19,11 +19,11 @@ interface PanelPort {
   owner: Document;
   lang: () => Lang;
   schedule: { soon(task: () => void): void } | null;
-  jump(place: IssuePlace): void;
+  onIssue(place: IssuePlace): void;
   paint(): void;
 }
 
-export function validationPanel({ owner, lang, schedule, jump, paint }: PanelPort): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
+export function validationPanel({ owner, lang, schedule, onIssue, paint }: PanelPort): { draw(host: HTMLElement, doc: SpdxDocument): void; done(): boolean } {
   let validation: Validation | null = null;
   let validationShown: Validation | null = null;
   let shownLang: Lang | null = null;
@@ -58,7 +58,7 @@ export function validationPanel({ owner, lang, schedule, jump, paint }: PanelPor
 
   function showValidation(host: HTMLElement, shown: Validation): void {
     const held = host.contains(owner.activeElement);
-    renderValidation(host, shown, lang(), jump);
+    renderValidation(host, shown, lang(), onIssue);
     validationShown = shown;
     if (held && !host.contains(owner.activeElement)) host.querySelector('h2')?.focus({ preventScroll: true });
     paint();
@@ -69,7 +69,7 @@ export function validationPanel({ owner, lang, schedule, jump, paint }: PanelPor
       const current = lang();
       if (validation?.root !== doc.root) validate(host, doc);
       if (validation && (shownLang !== current || validationShown !== validation)) {
-        renderValidation(host, validation, current, jump);
+        renderValidation(host, validation, current, onIssue);
         validationShown = validation;
       }
       shownLang = current;
@@ -82,7 +82,7 @@ function renderValidation(
   section: HTMLElement,
   validation: Validation,
   lang: Lang,
-  onJump: (place: IssuePlace) => void,
+  onIssue: (place: IssuePlace) => void,
 ): void {
   const owner = section.ownerDocument;
   // The status line stays in the page from state to state, so that a screen reader announces each change of it.
@@ -113,7 +113,7 @@ function renderValidation(
         const item = el(owner, 'li');
         const control = button(owner, entry.label);
         control.dataset['role'] = entry.role;
-        control.addEventListener('click', () => onJump(entry.place));
+        control.addEventListener('click', () => onIssue(entry.place));
         item.append(control);
         list.append(item);
       }

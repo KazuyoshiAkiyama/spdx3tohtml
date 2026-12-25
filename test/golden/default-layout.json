@@ -4,7 +4,7 @@
     "columns": [
       {
         "id": "name",
-        "kind": "jump",
+        "kind": "link",
         "level": "required",
         "width": 200
       },
@@ -146,7 +146,7 @@
       },
       {
         "id": "product",
-        "kind": "jump",
+        "kind": "link",
         "width": 240
       },
       {
@@ -188,7 +188,7 @@
     "columns": [
       {
         "id": "name",
-        "kind": "jump",
+        "kind": "link",
         "level": "required",
         "width": 200
       },
@@ -264,7 +264,7 @@
     "columns": [
       {
         "id": "name",
-        "kind": "jump",
+        "kind": "link",
         "width": 200
       },
       {

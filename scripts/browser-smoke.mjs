@@ -1886,18 +1886,18 @@ async function tablePage(page, name, shotPrefix) {
   await page.locator('.tabulator-row').first().locator('[data-role="package-graph"]').click();
   await page.waitForSelector('canvas').catch(() => fail('no canvas appeared after the graph jump'));
   await settle(page);
-  const jump = await page.evaluate(() => ({
+  const packageGraph = await page.evaluate(() => ({
     page: document.querySelector('.shell')?.getAttribute('data-page'),
     chip: document.querySelector('#graph-pane [data-role="scope-chip"]')?.textContent ?? null,
     counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
   }));
-  jump.total = (await documentInFile())['@graph'].length;
-  console.log(name, 'graph jump:', JSON.stringify(jump));
-  if (jump.page !== 'graph') fail('the package name did not open the graph page');
-  if (!jump.chip || !jump.chip.includes(picked ?? '\u0000')) fail(`the graph is not scoped to ${picked}: ${jump.chip}`);
-  const nodes = Number(/\d+/.exec(jump.counts)?.[0] ?? -1);
+  packageGraph.total = (await documentInFile())['@graph'].length;
+  console.log(name, 'graph jump:', JSON.stringify(packageGraph));
+  if (packageGraph.page !== 'graph') fail('the package name did not open the graph page');
+  if (!packageGraph.chip || !packageGraph.chip.includes(picked ?? '\u0000')) fail(`the graph is not scoped to ${picked}: ${packageGraph.chip}`);
+  const nodes = Number(/\d+/.exec(packageGraph.counts)?.[0] ?? -1);
   if (nodes < 1) fail('the scoped graph draws no node');
-  if (jump.total > 100 && nodes >= jump.total) fail('the scoped graph draws the whole document');
+  if (packageGraph.total > 100 && nodes >= packageGraph.total) fail('the scoped graph draws the whole document');
   await page.screenshot({ path: `${shotPrefix}-${name}-scoped.png` });
   await toolbar(page, name, ['graph-simplified', 'graph-full', 'zoom-in', 'zoom-out', 'zoom-fit']);
   if (!(await page.locator('#side').isVisible())) {
@@ -1934,7 +1934,7 @@ async function tablePage(page, name, shotPrefix) {
     if (!landed.chip || !landed.chip.includes(named ?? '\u0000')) fail(`the graph is not scoped to ${named}: ${landed.chip}`);
     const drawn = Number(/\d+/.exec(landed.counts)?.[0] ?? -1);
     if (drawn < 1) fail(`the graph scoped from the ${tab} tab draws no node`);
-    if (jump.total > 100 && drawn >= jump.total) fail(`the graph scoped from the ${tab} tab draws the whole document`);
+    if (packageGraph.total > 100 && drawn >= packageGraph.total) fail(`the graph scoped from the ${tab} tab draws the whole document`);
     await page.screenshot({ path: `${shotPrefix}-${name}-scoped-${tab}.png` });
     await page.click('#graph-pane [data-role="scope-clear"]');
   }
@@ -2072,7 +2072,7 @@ async function fieldSize(page, name, where) {
 
 // Both lists, on each view that the page has. The page must be made of
 // fixtures/incomplete-sample.spdx.json, which fails both checks.
-async function jump(page, name, shotPrefix) {
+async function goToIssue(page, name, shotPrefix) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   const openList = async () => {
     await page.click('[data-role="menu"]');
@@ -2742,7 +2742,7 @@ async function goToParent(page, name) {
   await settle(page);
   const title = () => page.locator('[data-role="popup-title"]').textContent();
   const child = await title();
-  const up = page.locator('[data-role="popup-jump"]');
+  const up = page.locator('[data-role="popup-go-to"]');
   if ((await up.count()) === 0) return fail(`the file ${child} offers no jump`);
   const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent, first: button.nextElementSibling?.querySelector('option')?.textContent }));
   if (facts.label !== 'Go to the chosen related element' || !facts.title.startsWith('Go to the chosen related element:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the jump icon is ${JSON.stringify(facts)}`);
@@ -2910,9 +2910,9 @@ async function graphDrag(page, name, shotPrefix) {
   await page.mouse.click(renderer.x, renderer.y);
   await settle(page);
   const afterRender = await onScreen();
-  const jumped = [...edge].filter(([index, at]) => index !== far.index && afterRender.get(index) && !near(afterRender.get(index), at, 1));
+  const moved = [...edge].filter(([index, at]) => index !== far.index && afterRender.get(index) && !near(afterRender.get(index), at, 1));
   if ((await page.locator('#graph').boundingBox()).width !== stage.width) fail('the stage changed its size at a click, so the check of the frame proves less');
-  else if (jumped.length > 0) fail(`a render after a node was dropped beyond the edge moved ${jumped.length} other nodes on the screen, such as ${jumped[0][0]} from ${JSON.stringify(edge.get(jumped[0][0]))} to ${JSON.stringify(afterRender.get(jumped[0][0]))}`);
+  else if (moved.length > 0) fail(`a render after a node was dropped beyond the edge moved ${moved.length} other nodes on the screen, such as ${moved[0][0]} from ${JSON.stringify(edge.get(moved[0][0]))} to ${JSON.stringify(afterRender.get(moved[0][0]))}`);
   await page.click('[data-role="zoom-fit"]');
   await settle(page);
   const fitted = await screenOf(far.index);
@@ -3339,7 +3339,7 @@ async function largeDetails(page, fail) {
   if (!(await showing(clicked))) fail(`a click on the row of ${clicked} does not show its details`);
   const file = await shown();
   if (file.type !== 'software_File' || !file.relations.includes('← contains 1') || file.marked.join() !== await keyOf(0)) fail(`a click on the row of ${clicked} shows ${JSON.stringify(file)}`);
-  await page.click('[data-role="inspector-jump"]');
+  await page.click('[data-role="details-go-to"]');
   await page.waitForFunction(() => document.querySelector('[data-role="inspector-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
   const relative = await shown();
   if (relative.type !== 'software_Package' || relative.marked.length !== 0) fail(`the parent of ${clicked} shows ${JSON.stringify(relative)}`);
@@ -3462,7 +3462,7 @@ for (const view of [
     continue;
   }
   if (mode === 'jump') {
-    await jump(page, view.name, shotPrefix);
+    await goToIssue(page, view.name, shotPrefix);
     await page.close();
     continue;
   }

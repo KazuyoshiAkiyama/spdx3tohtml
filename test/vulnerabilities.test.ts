@@ -110,9 +110,9 @@ describe('the Vulnerabilities tab', () => {
   });
 
   it('points a jump at the package, and marks a product that matches no package', () => {
-    const jump = (product: string): Cell | undefined => rows.find((row) => cellText(row.cells().product) === product)?.cells().product;
-    assert.deepEqual(jump('alpha'), { kind: 'jump', text: 'alpha', target: indexOf(doc, 'alpha') });
-    assert.deepEqual(jump('pkg:npm/zeta'), { kind: 'jump', text: 'pkg:npm/zeta', target: null });
+    const productOf = (product: string): Cell | undefined => rows.find((row) => cellText(row.cells().product) === product)?.cells().product;
+    assert.deepEqual(productOf('alpha'), { kind: 'link', text: 'alpha', target: indexOf(doc, 'alpha') });
+    assert.deepEqual(productOf('pkg:npm/zeta'), { kind: 'link', text: 'pkg:npm/zeta', target: null });
     assert.deepEqual(rows.find((row) => cellText(row.cells().vulnerability) === 'CVE-2026-1004')?.cells().product, { kind: 'text', text: '' });
   });
 

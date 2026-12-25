@@ -119,20 +119,20 @@ export const COLUMN_PROPERTY: Readonly<Partial<Record<KnownColumnId, string>>> =
 
 export const TAB_CELL_KINDS: Readonly<Record<GridTab, Readonly<Partial<Record<KnownColumnId, CellKind>>>>> = {
   packages: {
-    name: 'jump', vex: 'statuses', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
+    name: 'link', vex: 'statuses', id: 'text', type: 'text', version: 'text', supplier: 'chips', originator: 'chips',
     download: 'text', hashes: 'overflow', homePage: 'text', concluded: 'chips', declared: 'chips',
     copyright: 'text', purl: 'text', cpe: 'text', notice: 'overflow', comment: 'text', purpose: 'text',
     files: 'number', dependencyCount: 'number', dependencies: 'chips', vulnerabilities: 'findings',
   },
   vulnerabilities: {
-    vulnerability: 'text', status: 'statuses', conflict: 'overflow', product: 'jump', justification: 'text',
+    vulnerability: 'text', status: 'statuses', conflict: 'overflow', product: 'link', justification: 'text',
     details: 'overflow', comment: 'text', assessments: 'overflow', source: 'text', id: 'text',
   },
   files: {
-    name: 'jump', kind: 'text', purpose: 'text', package: 'chips', fromFile: 'chips', contentType: 'text',
+    name: 'link', kind: 'text', purpose: 'text', package: 'chips', fromFile: 'chips', contentType: 'text',
     hashes: 'overflow', concluded: 'chips', declared: 'chips', copyright: 'text', comment: 'text', id: 'text',
   },
-  licenses: { name: 'jump', kind: 'text', text: 'text', comment: 'text', usedBy: 'number', id: 'text' },
+  licenses: { name: 'link', kind: 'text', text: 'text', comment: 'text', usedBy: 'number', id: 'text' },
   relationships: { from: 'chips', relationshipType: 'text', to: 'chips', scope: 'text', class: 'text', comment: 'text', id: 'text' },
   other: { name: 'text', type: 'text', purpose: 'text', profile: 'text', summary: 'text', comment: 'text', id: 'text' },
 };
@@ -296,7 +296,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lo
     case 'licenses':
       return {
         ...(related && { usedBy: { kind: 'number', value: licenseUsers(lookup, related.facts, at) } }),
-        name: { kind: 'jump', ...labelOf(obj, displayName(obj)) },
+        name: { kind: 'link', ...labelOf(obj, displayName(obj)) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
         id: identifier(obj, at),
@@ -418,7 +418,7 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
   const purl = new Set([...strings(obj['software_packageUrl']), ...identifiersOf(lookup, obj['externalIdentifier'], PACKAGE_URL_TYPES)]);
   return {
     ...(related && relatedPackageCells(lookup, related, obj, at)),
-    name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
+    name: { kind: 'link', ...labelOf(obj, nodeLabel(obj)) },
     id: identifier(obj, at),
     type: text(primaryType(obj)),
     version: property(obj, at, 'software_packageVersion'),
@@ -474,7 +474,7 @@ function fileCells(lookup: NodeLookup, related: Related | null, obj: JsonObject,
       concluded: licenseChips(lookup, related.facts, at, 'hasConcludedLicense'),
       declared: licenseChips(lookup, related.facts, at, 'hasDeclaredLicense'),
     }),
-    name: { kind: 'jump', ...labelOf(obj, nodeLabel(obj)) },
+    name: { kind: 'link', ...labelOf(obj, nodeLabel(obj)) },
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
     purpose: purpose(obj, at),
     fromFile: references(lookup, obj, at, 'software_snippetFromFile'),
@@ -542,12 +542,12 @@ export function withoutSource(cell: Cell): Cell {
 
 function productCell(lookup: NodeLookup, facts: TableFacts, product: Finding['product']): Cell {
   if (product === null) return text('');
-  if (product.kind === 'unmatched') return { kind: 'jump', text: product.label, target: null };
+  if (product.kind === 'unmatched') return { kind: 'link', text: product.label, target: null };
   if (product.kind === 'outside') return { kind: 'text', text: product.id, identifier: true };
   const obj = lookup.at(product.index);
   if (!obj) return text('');
   const shown = labelOf(obj, displayName(obj));
-  return SCOPE_TABS.has(tabAt(facts, product.index) ?? 'other') ? { kind: 'jump', ...shown, target: product.index } : { kind: 'text', ...shown };
+  return SCOPE_TABS.has(tabAt(facts, product.index) ?? 'other') ? { kind: 'link', ...shown, target: product.index } : { kind: 'text', ...shown };
 }
 
 function listCell(values: readonly string[], first = values[0] ?? ''): Cell {
@@ -596,7 +596,7 @@ export function cellText(cell: Cell | undefined): string {
   if (!cell) return '';
   switch (cell.kind) {
     case 'text':
-    case 'jump':
+    case 'link':
       return cell.text;
     case 'number':
       return String(cell.value);

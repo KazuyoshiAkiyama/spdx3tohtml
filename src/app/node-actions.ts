@@ -74,8 +74,8 @@ export interface NodeHandlers {
 }
 
 const ROLES = {
-  popup: { expand: 'popup-expand', collapse: 'popup-collapse', jump: 'popup-jump' },
-  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', jump: 'inspector-jump' },
+  popup: { expand: 'popup-expand', collapse: 'popup-collapse', goTo: 'popup-go-to' },
+  inspector: { expand: 'inspector-expand', collapse: 'inspector-collapse', goTo: 'details-go-to' },
 } as const;
 
 export function nodeControls(owner: Document, lang: Lang, where: keyof typeof ROLES, index: number, actions: NodeActions, on: Pick<NodeHandlers, 'expand' | 'collapse'>): HTMLElement[] {
@@ -130,13 +130,13 @@ function collapseControl(owner: Document, lang: Lang, role: string, onCollapse: 
 
 const RELATED_GROUP = { referencedBy: { label: 'referencedByGroup', option: 'referencedByOption' }, references: { label: 'referencesGroup', option: 'referencesOption' } } as const;
 
-export function jumpControl(owner: Document, lang: Lang, where: keyof typeof ROLES, related: RelatedElements, onRelated: (index: number) => void): HTMLElement[] {
-  const role = ROLES[where].jump;
+export function goToControl(owner: Document, lang: Lang, where: keyof typeof ROLES, related: RelatedElements, onRelated: (index: number) => void): HTMLElement[] {
+  const role = ROLES[where].goTo;
   const first = related.referencedBy.listed[0] ?? related.references.listed[0];
   if (!first) return [];
   const select = el(owner, 'select', { className: 'node-choice' });
   select.dataset['role'] = `${role}-choice`;
-  select.setAttribute('aria-label', text(lang, 'jumpChoice'));
+  select.setAttribute('aria-label', text(lang, 'goToRelatedChoice'));
   for (const kind of ['referencedBy', 'references'] as const) {
     const { listed: listed, total } = related[kind];
     if (listed.length === 0) continue;
@@ -154,11 +154,11 @@ export function jumpControl(owner: Document, lang: Lang, where: keyof typeof ROL
     }
     select.append(group);
   }
-  const jump = iconButton(owner, 'jump', text(lang, 'jump'), text(lang, 'jumpHint'));
-  jump.classList.add('action');
-  jump.dataset['role'] = role;
-  jump.addEventListener('click', () => onRelated(Number(select.value || first.index)));
-  const line = el(owner, 'div', { className: 'node-jump' });
-  line.append(jump, select);
+  const goTo = iconButton(owner, 'goTo', text(lang, 'goToRelated'), text(lang, 'goToRelatedHint'));
+  goTo.classList.add('action');
+  goTo.dataset['role'] = role;
+  goTo.addEventListener('click', () => onRelated(Number(select.value || first.index)));
+  const line = el(owner, 'div', { className: 'node-go-to' });
+  line.append(goTo, select);
   return [line];
 }
