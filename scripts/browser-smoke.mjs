@@ -138,6 +138,13 @@ async function wheel(page, deltaY) {
   await settle(page);
 }
 
+function objectCount(page) {
+  return page.evaluate(() => {
+    const shown = /(\d+)\D+(\d+)\D*$/.exec(document.querySelector('[data-role="counts"]').textContent.split(' · ')[1] ?? '');
+    return shown ? Math.max(Number(shown[1]), Number(shown[2])) : -1;
+  });
+}
+
 async function interactions(page, name) {
   const fail = (message) => problems.push(`[${name}] ${message}`);
   await page.click('[data-role="page-graph"]');
@@ -180,14 +187,10 @@ async function interactions(page, name) {
   await page.uncheck('[data-role="box-select"]');
   await settle(page);
 
-  const objectCount = () => page.evaluate(() => {
-    const shown = /(\d+)\D+(\d+)\D*$/.exec(document.querySelector('[data-role="counts"]').textContent.split(' · ')[1] ?? '');
-    return shown ? Math.max(Number(shown[1]), Number(shown[2])) : -1;
-  });
-  const beforeCreate = await objectCount();
+  const beforeCreate = await objectCount(page);
   await page.click('[data-role="palette-type"][data-type="software_File"]');
   await settle(page);
-  if ((await objectCount()) !== beforeCreate + 1) fail('a palette click did not create an element');
+  if ((await objectCount(page)) !== beforeCreate + 1) fail('a palette click did not create an element');
   const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-key'));
   if (focused !== 'name') fail(`the name field did not take the focus after a palette click: ${focused}`);
   if (!(await page.locator('[data-role="connect-handle"]').isVisible())) {
@@ -243,11 +246,11 @@ async function interactions(page, name) {
   await settle(page);
   const connected = await page.textContent('[data-role="bulk-status"]');
   console.log(name, 'connect:', JSON.stringify({ target, offeredTypes, connected }));
-  if ((await objectCount()) !== beforeCreate + 2) fail('choosing a type did not add a relationship');
+  if ((await objectCount(page)) !== beforeCreate + 2) fail('choosing a type did not add a relationship');
   await page.click('[data-role="undo"]');
   await page.click('[data-role="undo"]');
   await settle(page);
-  if ((await objectCount()) !== beforeCreate) fail('two undos did not remove the new element and its relationship');
+  if ((await objectCount(page)) !== beforeCreate) fail('two undos did not remove the new element and its relationship');
 
   await page.click('[data-role="page-table"]');
   await settle(page);
@@ -612,6 +615,17 @@ async function depthBadges(page, name, fail) {
   await settle(page);
 }
 
+async function paletteDrag(page, name, fail) {
+  const before = await objectCount(page);
+  await page.locator('[data-role="palette-type"][data-type="software_File"]').dragTo(page.locator('#graph'));
+  await settle(page);
+  const made = await page.evaluate(() => ({ type: document.querySelector('[data-role="inspector-type"]')?.textContent, focus: document.activeElement?.getAttribute('data-key') }));
+  console.log(name, 'palette drag:', JSON.stringify(made));
+  if ((await objectCount(page)) !== before + 1) return fail('a drag from the palette onto the stage created no element');
+  if (made.type !== 'software_File') fail(`a drag of software_File from the palette created ${made.type}`);
+  if (made.focus !== 'name') fail(`the name field did not take the focus after a palette drag: ${made.focus}`);
+}
+
 // The gestures of the graph that no other check makes.
 async function graphGestures(page, name) {
   const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
@@ -623,6 +637,10 @@ async function graphGestures(page, name) {
   await zoomButtons(page, name, fail);
   await depthByWheel(page, name, fail);
   await depthBadges(page, name, fail);
+  if ((await page.locator('[data-role="mode-edit"]').count()) === 0) return;
+  await page.click('[data-role="mode-edit"]');
+  await settle(page);
+  await paletteDrag(page, name, fail);
 }
 
 // The nodes that a press can hit, the one with the most room around it first.
