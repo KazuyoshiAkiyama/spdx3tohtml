@@ -1,6 +1,6 @@
 import { DocumentError, elementId, endpoints, graphOf, isRelatable, isRelationship, refIds, withGraph, type SpdxDocument } from './document.ts';
 import { requiredSkeleton } from './catalog.ts';
-import { CREATABLE_SECURITY_CLASS, isKindOf, isShownOnly, isShownOnlyClass, primaryType } from './classify.ts';
+import { CREATABLE_SECURITY_CLASS, isKindOf, isReadOnly, isReadOnlyClass, primaryType } from './classify.ts';
 import { documentIndex } from './index.ts';
 import { declareProfiles, followIds, listInDocument, mapExternal, MEMBER_KEYS, referenceIds, withKey, withoutMember } from './integrity.ts';
 import { bareObject, cloneJson, isNode, type Json, type JsonObject } from './json.ts';
@@ -8,10 +8,10 @@ import { eachReferrer, relationshipsOf } from './links.ts';
 import type { Renames } from './edited-export.ts';
 import { nodeLabel } from './tabs.ts';
 
-type EditFailure = 'shown-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
+type EditFailure = 'read-only' | 'empty-type' | 'empty-name' | 'empty-from' | 'empty-to' | 'empty-relationship-type';
 
 const EDIT_FAILURE_MESSAGE: Record<EditFailure, string> = {
-  'shown-only': 'elements of the Security profile are read-only',
+  'read-only': 'elements of the Security profile are read-only',
   'empty-type': 'type is empty',
   'empty-name': 'name is empty',
   'empty-from': 'from is empty',
@@ -54,15 +54,15 @@ export function renameElement(doc: SpdxDocument, index: number, key: 'spdxId' | 
 }
 
 // An element can also stand inline in a property of another one.
-function shownOnlyText(value: Json): string {
-  if (Array.isArray(value)) return value.map(shownOnlyText).join('');
+function readOnlyText(value: Json): string {
+  if (Array.isArray(value)) return value.map(readOnlyText).join('');
   if (!isNode(value)) return '';
-  return isShownOnly(value) ? JSON.stringify(value) : shownOnlyText(Object.values(value));
+  return isReadOnly(value) ? JSON.stringify(value) : readOnlyText(Object.values(value));
 }
 
-export function changesShownOnly(before: SpdxDocument, after: SpdxDocument, index: number): boolean {
+export function changesReadOnly(before: SpdxDocument, after: SpdxDocument, index: number): boolean {
   const [held, next] = [graphOf(before)[index], graphOf(after)[index]];
-  return held !== undefined && next !== undefined && shownOnlyText(held) !== shownOnlyText(next);
+  return held !== undefined && next !== undefined && readOnlyText(held) !== readOnlyText(next);
 }
 
 export function removeProperty(doc: SpdxDocument, index: number, key: string): SpdxDocument {
@@ -232,7 +232,7 @@ export function createElement(
 ): SpdxDocument {
   const type = input.type.trim();
   if (type === '') throw new EditError('empty-type');
-  if (isShownOnlyClass(type) && type !== CREATABLE_SECURITY_CLASS) throw new EditError('shown-only');
+  if (isReadOnlyClass(type) && type !== CREATABLE_SECURITY_CLASS) throw new EditError('read-only');
   const name = input.name?.trim();
   if (type === CREATABLE_SECURITY_CLASS && !name) throw new EditError('empty-name');
   const obj = bareObject();

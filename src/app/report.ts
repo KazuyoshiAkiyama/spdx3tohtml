@@ -4,7 +4,7 @@ import type { Lang } from '../html/page.ts';
 import { text, type CopyKey } from './i18n.ts';
 
 export type Report =
-  | { kind: 'shownOnly' }
+  | { kind: 'readOnly' }
   | { kind: 'notDrawn'; type: string; here: GraphStyle; other: GraphStyle | null }
   | { kind: 'rootNotDrawn' }
   | { kind: 'noMatch' }
@@ -18,7 +18,7 @@ const GRAPH_STYLE_LABEL = { simplified: 'graphSimplified', full: 'graphFull' } a
 
 export function reportText(report: Report | null, lang: Lang): string {
   if (report === null) return '';
-  if (report.kind === 'shownOnly') return text(lang, 'shown-only');
+  if (report.kind === 'readOnly') return text(lang, 'read-only');
   if (report.kind === 'noMatch') return text(lang, 'noMatch');
   if (report.kind === 'found') return text(lang, 'found', { at: report.at, count: report.count, name: report.name });
   if (report.kind === 'rootNotDrawn') return text(lang, 'rootNotDrawn');

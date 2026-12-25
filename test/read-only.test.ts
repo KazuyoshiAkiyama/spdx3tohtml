@@ -72,7 +72,7 @@ describe('an element of the Security profile in Edit mode', () => {
       assert.ok(fields.length > 0);
       for (const field of fields) assert.equal(field.hasAttribute('readonly'), true, field.getAttribute('data-key') ?? '');
       for (const selector of CONTROLS) assert.equal(detailsPanel.querySelector(selector), null, selector);
-      assert.match(detailsPanel.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
+      assert.match(detailsPanel.querySelector('[data-role="read-only"]')?.textContent ?? '', /Security profile/);
       assert.equal(root.querySelector('[data-role="popup-edit"]'), null);
     });
 
@@ -143,7 +143,7 @@ describe('an element of the Security profile in Edit mode', () => {
     assert.deepEqual(made.map((obj) => obj['type']), ['security_Vulnerability']);
     assert.deepEqual(validateDocument(doc), []);
     assert.deepEqual(checkModelConformance(doc), []);
-    assert.match(detailsPanel.querySelector('[data-role="shown-only"]')?.textContent ?? '', /Security profile/);
+    assert.match(detailsPanel.querySelector('[data-role="read-only"]')?.textContent ?? '', /Security profile/);
     const after = saved();
     press('Delete');
     assert.equal(saved(), after);
@@ -174,7 +174,7 @@ describe('an element of another profile', () => {
   it('stays editable in the same page', () => {
     const page = open('software_Package');
     for (const selector of CONTROLS) assert.notEqual(page.detailsPanel.querySelector(selector), null, selector);
-    assert.equal(page.detailsPanel.querySelector('[data-role="shown-only"]'), null);
+    assert.equal(page.detailsPanel.querySelector('[data-role="read-only"]'), null);
     page.commit('name', 'renamed');
     assert.match(page.saved(), /"renamed"/);
     assert.notEqual(open('software_Package', 'view').root.querySelector('[data-role="popup-edit"]'), null);

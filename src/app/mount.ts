@@ -1,7 +1,7 @@
 import { createApp } from 'vue';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { NO_EXPANSION, startLimit, withoutFadingNodes } from '../model/depth.ts';
-import { shownOnlyAt } from '../model/classify.ts';
+import { readOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { inspect } from '../model/inspect.ts';
 import { cellEditor } from '../model/cell-edit.ts';
@@ -425,7 +425,7 @@ export function mount(options: MountOptions): Mounted {
       expand,
       collapse,
       related: user(goToRelated),
-      ...(state.screen.mode.kind === 'viewOnly' || (state.selected !== null && shownOnlyAt(state.doc, state.selected)) ? {} : {
+      ...(state.screen.mode.kind === 'viewOnly' || (state.selected !== null && readOnlyAt(state.doc, state.selected)) ? {} : {
         edit() {
           send({ type: 'panelRequested' });
           if (!allowEdit()) {

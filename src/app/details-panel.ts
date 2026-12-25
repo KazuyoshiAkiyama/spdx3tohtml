@@ -1,5 +1,5 @@
 import type { SpdxDocument } from '../model/document.ts';
-import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
+import { isReadOnly, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseNumber, PROTECTED } from '../model/cell-edit.ts';
 import { hasPropertyCandidates, propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
@@ -71,9 +71,9 @@ export function renderDetails(
   handlers: DetailsHandlers,
 ): void {
   section.replaceChildren();
-  const shownOnly = shown !== null && isShownOnly(shown.element);
-  const editable = mode === 'edit' && !shownOnly;
-  const offersEdit = mode !== 'viewOnly' && !shownOnly;
+  const readOnly = shown !== null && isReadOnly(shown.element);
+  const editable = mode === 'edit' && !readOnly;
+  const offersEdit = mode !== 'viewOnly' && !readOnly;
   section.dataset['editable'] = editable ? 'true' : 'false';
   const owner = section.ownerDocument;
   const heading = el(owner, 'h2', { text: text(lang, 'details') });
@@ -124,11 +124,11 @@ export function renderDetails(
     actions.append(...nodeControls(owner, lang, 'details', index, nodeActions, onGraph), openNeighbors);
     section.append(actions);
   }
-  if (shownOnly && mode === 'edit') {
-    const note = el(owner, 'p', { text: text(lang, 'shown-only'), dataRole: 'shown-only' });
+  if (readOnly && mode === 'edit') {
+    const note = el(owner, 'p', { text: text(lang, 'read-only'), dataRole: 'read-only' });
     section.append(note);
   }
-  const warning = shownOnly ? '' : extras.warning(index);
+  const warning = readOnly ? '' : extras.warning(index);
   if (warning !== '') {
     const note = el(owner, 'p', { text: warning, className: 'warn', dataRole: 'reference-warning' });
     section.append(note);

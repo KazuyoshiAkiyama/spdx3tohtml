@@ -1,4 +1,4 @@
-import { classAndSuperclasses, classAssignment, isKindOf, isShownOnlyClass, type ProfileId } from './classify.ts';
+import { classAndSuperclasses, classAssignment, isKindOf, isReadOnlyClass, type ProfileId } from './classify.ts';
 import { modelMinCount } from './conformance.ts';
 import { bareObject, type Json, type JsonObject } from './json.ts';
 import { CLASS_PROPERTIES, CONCRETE_CLASSES, type PropertyFact } from './schema-facts.generated.ts';
@@ -41,13 +41,13 @@ function isMajor(profile: ProfileId): profile is MajorProfile {
   return majorProfiles.has(profile);
 }
 
-export const IN_SCOPE_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name) => {
+export const SUPPORTED_CLASSES: readonly string[] = CONCRETE_CLASSES.filter((name) => {
   if (INDIVIDUAL_ONLY_CLASSES.includes(name) || !classAndSuperclasses(name).includes('Element')) return false;
   const profile = classAssignment(name)?.profile;
   return profile !== undefined && isMajor(profile);
 });
 
-const EDITABLE_CLASSES = IN_SCOPE_CLASSES.filter((name) => !isShownOnlyClass(name));
+const EDITABLE_CLASSES = SUPPORTED_CLASSES.filter((name) => !isReadOnlyClass(name));
 
 export const RELATIONSHIP_CLASSES: readonly string[] = EDITABLE_CLASSES.filter((name) => isKindOf(name, 'Relationship'));
 

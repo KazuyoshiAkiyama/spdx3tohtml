@@ -1,5 +1,5 @@
 import { elementId, endpoints, graphOf, isRelatable, isRelationship, withGraph, type SpdxDocument } from './document.ts';
-import { isKindOf, isShownOnly, primaryType } from './classify.ts';
+import { isKindOf, isReadOnly, primaryType } from './classify.ts';
 import { countOf, requiredCount } from './conformance.ts';
 import { created, creationInfoValue, newSpdxId, randomUuid } from './edit.ts';
 import { documentIndex } from './index.ts';
@@ -16,7 +16,7 @@ export interface Copied {
 }
 
 function pastable(obj: JsonObject): boolean {
-  return !isShownOnly(obj) && !isKindOf(primaryType(obj), 'SpdxDocument');
+  return !isReadOnly(obj) && !isKindOf(primaryType(obj), 'SpdxDocument');
 }
 
 function blankIds(value: Json, found: Set<string>): void {

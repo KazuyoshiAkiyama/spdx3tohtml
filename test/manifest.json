@@ -173,7 +173,7 @@
     "test/drawn-graph.test.ts": { "categories": ["graph", "model", "page"] },
     "test/drawn-graph-page.test.ts": { "categories": ["graph", "model", "page"] },
     "test/screen.test.ts": { "categories": ["page"] },
-    "test/shown-only.test.ts": { "categories": ["table", "page"] },
+    "test/read-only.test.ts": { "categories": ["table", "page"] },
     "test/size-budget.test.ts": { "categories": ["release", "page"] },
     "test/stream-input.heavy.test.ts": { "categories": ["stream", "cli", "corpus", "page", "vex"], "reads": ["fixtures/**"] },
     "test/stream-input.test.ts": { "categories": ["stream", "cli", "page", "vex"], "reads": [] },

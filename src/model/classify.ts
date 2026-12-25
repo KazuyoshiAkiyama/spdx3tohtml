@@ -105,19 +105,19 @@ export function classAssignment(name: string): ClassAssignment | undefined {
   return { profile, family: role ?? PROFILE_FAMILY[profile], group: groupOfClass(name) ?? PROFILE_DEFAULT_GROUP[profile] };
 }
 
-export function isShownOnlyClass(name: string): boolean {
+export function isReadOnlyClass(name: string): boolean {
   return classAssignment(name)?.profile === 'security';
 }
 
 export const CREATABLE_SECURITY_CLASS = 'security_Vulnerability';
 
-export function isShownOnly(obj: JsonObject): boolean {
-  return listedTypes(obj).some(isShownOnlyClass);
+export function isReadOnly(obj: JsonObject): boolean {
+  return listedTypes(obj).some(isReadOnlyClass);
 }
 
-export function shownOnlyAt(doc: SpdxDocument, index: number): boolean {
+export function readOnlyAt(doc: SpdxDocument, index: number): boolean {
   const obj = graphOf(doc)[index];
-  return obj !== undefined && isShownOnly(obj);
+  return obj !== undefined && isReadOnly(obj);
 }
 
 export function typeFamily(type: string): TypeFamily {

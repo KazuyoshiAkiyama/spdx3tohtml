@@ -1,6 +1,6 @@
-import { changesShownOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
+import { changesReadOnly, createElement, createRelationship, deleteImpact, deleteReferrers, removeElementCascade, removeProperty, renameElement, rootCandidates, setProperty } from '../model/edit.ts';
 import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
-import { primaryType, shownOnlyAt } from '../model/classify.ts';
+import { primaryType, readOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { PROTECTED } from '../model/cell-edit.ts';
 import type { Json } from '../model/json.ts';
@@ -155,8 +155,8 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   }
 
   function mayRemove(index: number): boolean {
-    if (shownOnlyAt(state.doc, index)) {
-      refuseShownOnly();
+    if (readOnlyAt(state.doc, index)) {
+      refuseReadOnly();
       return false;
     }
     return allowEdit();
@@ -245,16 +245,16 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
   }
 
   function applyProperty(index: number, next: SpdxDocument, renames = state.renames): void {
-    if (changesShownOnly(state.doc, next, index)) {
-      refuseShownOnly();
+    if (changesReadOnly(state.doc, next, index)) {
+      refuseReadOnly();
       return;
     }
     edited(next, null, renames);
     render();
   }
 
-  function refuseShownOnly(): void {
-    redrawDetails({ kind: 'shownOnly' });
+  function refuseReadOnly(): void {
+    redrawDetails({ kind: 'readOnly' });
   }
 
   function identifierTaken(index: number, id: string): boolean {

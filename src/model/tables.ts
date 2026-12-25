@@ -1,4 +1,4 @@
-import { classProperties, IN_SCOPE_CLASSES, PROFILE_TITLE } from './catalog.ts';
+import { classProperties, SUPPORTED_CLASSES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { diffLineText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
@@ -170,7 +170,7 @@ export function tabProperties(tab: GridTab): ReadonlyMap<string, PropertyFact> {
   const known = propertiesByTab.get(tab);
   if (known) return known;
   const facts = new Map<string, PropertyFact>();
-  for (const type of IN_SCOPE_CLASSES) {
+  for (const type of SUPPORTED_CLASSES) {
     if (tabOfClass(type) !== tab) continue;
     for (const field of classProperties(type)) if (!facts.has(field.key)) facts.set(field.key, field);
   }

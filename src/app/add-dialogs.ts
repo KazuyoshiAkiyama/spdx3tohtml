@@ -1,6 +1,6 @@
 import { assignRelationships, EditError, type AssignmentResult } from '../model/edit.ts';
 import { graphOf, isRelatable, type SpdxDocument } from '../model/document.ts';
-import { isShownOnlyClass, primaryType } from '../model/classify.ts';
+import { isReadOnlyClass, primaryType } from '../model/classify.ts';
 import type { JsonObject } from '../model/json.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { relationshipTypeValues } from '../model/validate.ts';
@@ -359,7 +359,7 @@ function fillSuggestions(list: HTMLDataListElement, doc: SpdxDocument): void {
   const types = new Set<string>(PALETTE_CLASSES);
   for (const obj of graphOf(doc)) {
     const type = obj['type'];
-    if (typeof type === 'string' && !isShownOnlyClass(type)) types.add(type);
+    if (typeof type === 'string' && !isReadOnlyClass(type)) types.add(type);
   }
   for (const type of [...types].sort((a, b) => a.localeCompare(b))) {
     const option = el(list.ownerDocument, 'option');

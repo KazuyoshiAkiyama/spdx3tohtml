@@ -1,5 +1,5 @@
 import { classProperties } from './catalog.ts';
-import { isShownOnly, primaryType } from './classify.ts';
+import { isReadOnly, primaryType } from './classify.ts';
 import { graphOf, type SpdxDocument } from './document.ts';
 import { propertyCandidates, type Candidate } from './suggest.ts';
 import type { CellSource } from './cell.ts';
@@ -19,7 +19,7 @@ const IN_DETAILS_PANEL: CellEditor = { kind: 'detailsPanel' };
 
 export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const obj = graphOf(doc)[source.index];
-  if (!obj || isShownOnly(obj)) return IN_DETAILS_PANEL;
+  if (!obj || isReadOnly(obj)) return IN_DETAILS_PANEL;
   const type = primaryType(obj);
   const field = classProperties(type).find((entry) => entry.key === source.key);
   if (field?.many) return IN_DETAILS_PANEL;
