@@ -1,6 +1,8 @@
 //! The order of `Intl.Collator('en', { sensitivity: 'base', numeric: true })` for texts in ASCII, without a call for each comparison.
 //! The collator itself gives the weight of each character. A run of digits counts as one number.
 
+use core::ops::Range;
+
 /// A character that the collator skips has weight 0.
 pub type Weights = [u8; 128];
 
@@ -61,23 +63,28 @@ impl Texts<'_> {
         // Ranges of texts whose keys are equal so far. A list and no recursion, because texts can share any number of bytes.
         let mut open = Vec::from_iter((!entries.is_empty()).then_some(0..entries.len()));
         while let Some(range) = open.pop() {
-            let mut from = range.start;
-            let group = &mut entries[range];
-            self.skip_shared(group);
-            group.iter_mut().for_each(|entry| self.load(entry));
-            group.sort_unstable_by_key(|entry| entry.next);
-            for same in group.chunk_by(|a, b| a.next == b.next) {
-                let end = from + same.len();
-                // A key that ends has a byte 0 last.
-                if same.len() == 1 || same[0].next & 255 == 0 {
-                    same.iter().for_each(|entry| ranks[entry.item as usize] = from as u32);
-                } else {
-                    open.push(from..end);
-                }
-                from = end;
-            }
+            self.split(&mut entries, range, &mut open, &mut ranks);
         }
         ranks
+    }
+
+    /// Sorts a range by the next 8 bytes, ranks the texts that are done, and opens the ranges that are still equal.
+    fn split(&self, entries: &mut [Entry], range: Range<usize>, open: &mut Vec<Range<usize>>, ranks: &mut [u32]) {
+        let mut from = range.start;
+        let group = &mut entries[range];
+        self.skip_shared(group);
+        group.iter_mut().for_each(|entry| self.load(entry));
+        group.sort_unstable_by_key(|entry| entry.next);
+        for same in group.chunk_by(|a, b| a.next == b.next) {
+            let end = from + same.len();
+            // A key that ends has a byte 0 last.
+            if same.len() == 1 || same[0].next & 255 == 0 {
+                same.iter().for_each(|entry| ranks[entry.item as usize] = from as u32);
+            } else {
+                open.push(from..end);
+            }
+            from = end;
+        }
     }
 
     /// Skips the characters that all heads share, but no digits at their end: a longer number can follow.
@@ -92,6 +99,8 @@ impl Texts<'_> {
         }
     }
 
+    // Not inside the loop over a range: V8 has no on-stack replacement for WebAssembly, so a running call never gets the TurboFan code.
+    #[inline(never)]
     fn load(&self, entry: &mut Entry) {
         let Item { head, rest } = &self.items[entry.item as usize];
         let head = self.heads[*head as usize];
