@@ -579,6 +579,39 @@ async function depthByWheel(page, name, fail) {
   if (again.now !== all.now) fail(`one wheel step up with Alt changed the depth from ${fewer.now} to ${again.now}`);
 }
 
+async function depthBadges(page, name, fail) {
+  // The badges have a canvas of their own, so each of its pixels is part of a badge.
+  const badges = () => page.evaluate(() => {
+    const canvas = document.querySelector('canvas.badge-layer');
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--graph-badge');
+    probe.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = probe.getImageData(0, 0, 1, 1).data;
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const found = { drawn: 0, pill: 0, text: 0 };
+    for (let at = 0; at < data.length; at += 4) {
+      if (data[at + 3] > 0) found.drawn += 1;
+      if (data[at + 3] !== 255) continue;
+      if (data[at] === red && data[at + 1] === green && data[at + 2] === blue) found.pill += 1;
+      else found.text += 1;
+    }
+    return found;
+  });
+  const none = await badges();
+  if (none.drawn > 0) fail(`at all depths, where no node is hidden, the badge layer has ${none.drawn} pixels`);
+  await page.click('[data-role="depth-step"][data-step="1"]');
+  await settle(page);
+  const counts = await page.textContent('[data-role="counts"]');
+  const nodes = /(\d+)\D+(\d+)\D+1\D*$/.exec(counts);
+  const some = await badges();
+  console.log(name, 'badges at depth 1:', JSON.stringify({ counts: nodes?.[0], ...some }));
+  if (!nodes || Number(nodes[1]) >= Number(nodes[2])) fail(`the depth 1 hides no node, so no badge is due: ${counts}`);
+  else if (some.pill === 0) fail(`at depth 1, which shows ${nodes[1]} of ${nodes[2]} nodes, no node has a badge in the badge colour`);
+  else if (some.text === 0) fail('the badges at depth 1 carry no +N text');
+  await page.click('[data-role="depth-step"][data-step="all"]');
+  await settle(page);
+}
+
 // The gestures of the graph that no other check makes.
 async function graphGestures(page, name) {
   const fail = (message) => problems.push(`[${name}] graphGestures: ${message}`);
@@ -589,6 +622,7 @@ async function graphGestures(page, name) {
   await settle(page);
   await zoomButtons(page, name, fail);
   await depthByWheel(page, name, fail);
+  await depthBadges(page, name, fail);
 }
 
 // The nodes that a press can hit, the one with the most room around it first.
