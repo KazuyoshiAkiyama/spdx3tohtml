@@ -2,7 +2,7 @@ import { classFields, IN_SCOPE_CLASSES, PROFILE_TITLE } from './catalog.ts';
 import { classAssignment, CREATABLE_SECURITY_CLASS, isKindOf, primaryType, type ProfileId } from './classify.ts';
 import { patchText, type ChangeKind } from './diff.ts';
 import { elementId, endpoints, refIds, type SpdxDocument } from './document.ts';
-import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type NodeLookup } from './index.ts';
+import { documentIndex, firstNode, identifiersOf, inlineOrReferencedNodes, PACKAGE_URL_TYPES, type ElementSource, type NodeLookup } from './index.ts';
 import { isNode, str, type Json, type JsonObject } from './json.ts';
 import { relationshipsOf } from './links.ts';
 import { individualLabel } from './presentation.ts';
@@ -205,19 +205,17 @@ export interface LicenseNote {
   comment: string;
 }
 
-export function licenseNotes(doc: SpdxDocument, at: number): readonly LicenseNote[] {
-  const index = documentIndex(doc);
-  const obj = index.graph[at];
-  const id = obj ? elementId(obj) : undefined;
+export function licenseNotes(source: ElementSource, obj: JsonObject): readonly LicenseNote[] {
+  const id = elementId(obj);
   if (id === undefined) return [];
   const notes: LicenseNote[] = [];
-  for (const position of relationshipsOf(index, id)) {
-    const relationship = index.graph[position];
+  for (const position of relationshipsOf(source, id)) {
+    const relationship = source.at(position);
     if (!relationship) continue;
     const type = LICENSE_RELATIONSHIPS.find((name) => name === relationship['relationshipType']);
     const ends = endpoints(relationship);
     if (type === undefined || !ends.from.includes(id)) continue;
-    notes.push({ relationship: position, type, licenses: ends.to.map((end) => chipFor(index, end)), comment: str(relationship, 'comment') });
+    notes.push({ relationship: position, type, licenses: ends.to.map((end) => chipFor(source, end)), comment: str(relationship, 'comment') });
   }
   return notes;
 }

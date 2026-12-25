@@ -3,6 +3,7 @@ import { graphOf, relatableId, type SpdxDocument } from '../model/document.ts';
 import { NO_EXPANSION, startLimit, withoutGhosts } from '../model/depth.ts';
 import { shownOnlyAt } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
+import { inspect } from '../model/inspect.ts';
 import { cellEditor } from '../model/cell-edit.ts';
 import type { GraphElements } from '../model/presentation.ts';
 import { objectMatches } from '../model/query.ts';
@@ -31,7 +32,7 @@ import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
 import { fillTypeFilter, renderEmpty, renderLegend, renderPopup, renderPreparing, renderScope, renderTrail, scopeName, type EmptyReason } from './graph-chrome.ts';
 import { reportText, type Report } from './report.ts';
-import { renderInspector } from './inspector.ts';
+import { documentExtras, renderInspector } from './inspector.ts';
 import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
@@ -504,7 +505,7 @@ export function mount(options: MountOptions): Mounted {
     const inspectorPane: PaneKey = { root: state.doc.root, selected: state.selected, lang: current, popup: false, externalId: null, ...nodeActionsKey(actions), mode: state.screen.mode.kind };
     const changes = base && state.selected !== null ? elementChange(base, state.doc, vex, state.selected) : [];
     const inspected = state.selected;
-    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, state.doc, state.selected, actions, relatives, changes, licenseTexts, current, state.screen.mode.kind, {
+    if (!samePane(inspectorKey, inspectorPane)) renderInspector(shell.inspector, inspected === null ? null : inspect(documentIndex(state.doc), inspected, licenseTexts), actions, relatives, documentExtras(state.doc, changes, current), current, state.screen.mode.kind, {
       set(key, value) {
         if (inspected !== null) edits.setValue(inspected, key, value);
       },

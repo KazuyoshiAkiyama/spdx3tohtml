@@ -1,16 +1,16 @@
-import { graphOf, type SpdxDocument } from '../model/document.ts';
+import type { SpdxDocument } from '../model/document.ts';
 import { isShownOnly, primaryType, typeFamily } from '../model/classify.ts';
 import { documentIndex } from '../model/index.ts';
 import { parseNumber, PROTECTED } from '../model/cell-edit.ts';
 import { hasPropertyCandidates, propertyCandidates, propertyVocabulary, type Candidate } from '../model/suggest.ts';
+import type { Inspected } from '../model/inspect.ts';
 import { parseExactJson, type Json } from '../model/json.ts';
-import { popupCard } from '../model/popup.ts';
 import { nodeShape } from '../model/presentation.ts';
 import { nodeLabel } from '../model/tabs.ts';
 import { spdx2Field } from '../model/spdx2-fields.ts';
-import { listedText, type LicenseTexts, type ListedText } from '../model/license-texts.ts';
+import type { ListedText } from '../model/license-texts.ts';
 import type { PatchLine } from '../model/diff.ts';
-import { licenseNotes, type LicenseNote } from '../model/tables.ts';
+import type { LicenseNote } from '../model/tables.ts';
 import type { Lang } from '../html/page.ts';
 import { familyColor } from './theme.ts';
 import { text } from './i18n.ts';
@@ -40,31 +40,48 @@ interface InspectorHandlers {
   select(index: number): void;
 }
 
+// What the panel shows beyond the element and its links, and only a document that is in memory as a whole can answer.
+interface InspectorExtras {
+  changes: readonly PatchLine[];
+  copyOf(index: number): string;
+  warning(index: number): string;
+  taken(id: string, index: number): boolean;
+  candidates(typeName: string, key: string, value: Json): (() => readonly Candidate[]) | undefined;
+}
+
+export function documentExtras(doc: SpdxDocument, changes: readonly PatchLine[], lang: Lang): InspectorExtras {
+  return {
+    changes,
+    copyOf: (index) => copyFragment(doc, [index], false).text,
+    warning: (index) => referenceWarning(doc, index, lang),
+    taken: (id, index) => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index),
+    candidates: (typeName, key, value) => (typeof value === 'string' && hasPropertyCandidates(doc, typeName, key, value) ? () => propertyCandidates(doc, typeName, key) : undefined),
+  };
+}
+
 export function renderInspector(
   section: HTMLElement,
-  doc: SpdxDocument,
-  index: number | null,
+  shown: Inspected | null,
   nodeActions: NodeActions,
   relatives: Relatives,
-  changes: readonly PatchLine[],
-  licenseTexts: LicenseTexts | null,
+  extras: InspectorExtras,
   lang: Lang,
   mode: Screen['mode']['kind'],
   handlers: InspectorHandlers,
 ): void {
   section.replaceChildren();
-  const obj = index === null ? undefined : graphOf(doc)[index];
-  const shownOnly = obj !== undefined && isShownOnly(obj);
+  const shownOnly = shown !== null && isShownOnly(shown.element);
   const editable = mode === 'edit' && !shownOnly;
   const offersEdit = mode !== 'viewOnly' && !shownOnly;
   section.dataset['editable'] = editable ? 'true' : 'false';
   const owner = section.ownerDocument;
   const heading = el(owner, 'h2', { text: text(lang, 'details') });
   section.append(heading);
-  if (index === null || !obj) {
+  if (shown === null) {
     section.append(el(owner, 'p', { text: text(lang, 'noneSelected') }));
     return;
   }
+  const { index, element: obj, relations, licenses, listed } = shown;
   const typeName = primaryType(obj);
   const badge = el(owner, 'p', { className: 'inspector-type', dataRole: 'inspector-type' });
   badge.append(shapeIcon(owner, nodeShape(typeName), familyColor(owner, typeFamily(typeName))), el(owner, 'span', { text: typeName }));
@@ -74,24 +91,22 @@ export function renderInspector(
   };
   const wholeCopy = iconButton(owner, 'copy', text(lang, 'copyElement'), text(lang, 'copyElementHint'));
   wholeCopy.dataset['role'] = 'copy-element';
-  bindCopy(wholeCopy, () => copyFragment(doc, [index], false).text, text(lang, 'copiedElement', { name: nodeLabel(obj) }));
+  bindCopy(wholeCopy, () => extras.copyOf(index), text(lang, 'copiedElement', { name: nodeLabel(obj) }));
   const copyRow = el(owner, 'div', { className: 'inspector-actions' });
   copyRow.append(wholeCopy, ...(handlers.graph ? jumpControl(owner, lang, 'inspector', relatives, handlers.graph.relative) : []));
   section.append(copyRow);
-  const relations = popupCard(doc, index)?.relations ?? [];
   if (relations.length > 0) {
     const list = el(owner, 'ul', { className: 'inspector-relations', dataRole: 'inspector-relations' });
     for (const relation of relations) list.append(el(owner, 'li', { text: relation.text }));
     section.append(list);
   }
-  if (changes.length > 0) {
+  if (extras.changes.length > 0) {
     const list = el(owner, 'ul');
-    for (const line of changes) list.append(patchLine(owner, line, 'li'));
+    for (const line of extras.changes) list.append(patchLine(owner, line, 'li'));
     const part = el(owner, 'div', { className: 'inspector-changes', dataRole: 'inspector-changes' });
     part.append(el(owner, 'h3', { text: text(lang, 'changeList') }), list);
     section.append(part);
   }
-  const licenses = licenseNotes(doc, index);
   if (licenses.length > 0) section.append(licenseList(owner, licenses, lang, handlers.select));
   const onGraph = handlers.graph;
   if (onGraph) {
@@ -106,7 +121,7 @@ export function renderInspector(
     const note = el(owner, 'p', { text: text(lang, 'shown-only'), dataRole: 'shown-only' });
     section.append(note);
   }
-  const warning = shownOnly ? '' : referenceWarning(doc, index, lang);
+  const warning = shownOnly ? '' : extras.warning(index);
   if (warning !== '') {
     const note = el(owner, 'p', { text: warning, className: 'warn', dataRole: 'reference-warning' });
     section.append(note);
@@ -125,11 +140,10 @@ export function renderInspector(
     row.append(label);
     const href = key === 'software_downloadLocation' && typeof value === 'string' ? webAddress(value) : null;
     const taken = key === 'spdxId' || key === '@id'
-      ? (id: string): boolean => (documentIndex(doc).byId.get(id) ?? []).some((position) => position !== index)
+      ? (id: string): boolean => extras.taken(id, index)
       : undefined;
     const fieldId = `field-${section.querySelectorAll('.property').length}`;
-    const candidates = typeof value === 'string' && hasPropertyCandidates(doc, typeName, key, value) ? () => propertyCandidates(doc, typeName, key) : undefined;
-    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, candidates, propertyVocabulary(typeName, key).length > 0);
+    const editor = editorFor(owner, key, value, lang, (next) => handlers.set(key, next), taken, extras.candidates(typeName, key, value), propertyVocabulary(typeName, key).length > 0);
     const field = editor.matches('input') ? editor : editor.querySelector('input, textarea');
     if (field) field.id = fieldId;
     label.setAttribute('for', fieldId);
@@ -153,7 +167,6 @@ export function renderInspector(
     }
     section.append(row);
   }
-  const listed = listedText(licenseTexts, obj);
   if (listed) section.append(listedTextPart(owner, listed, lang));
   const absent = profileFields(typeName).filter((field) => !Object.hasOwn(obj, field.key));
   if (editable && absent.length > 0) section.append(classFieldList(owner, lang, absent, (field) => handlers.set(field.key, emptyValue(field))));
