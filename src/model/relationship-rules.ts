@@ -3,6 +3,7 @@ import { isKindOf, listedTypes, primaryType } from './classify.ts';
 import { elementId, endpoints, graphOf, isRelatable, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { JsonObject } from './json.ts';
+import { relationshipsOf } from './links.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
 
 interface RelationshipRule {
@@ -77,7 +78,7 @@ export function legalRelationshipTypes(doc: SpdxDocument, source: number, target
   if (fromId === undefined || toId === undefined || fromId === toId) return [];
   const taken = new Set<string>();
   const index = documentIndex(doc);
-  for (const position of index.relationshipsById.get(fromId) ?? []) {
+  for (const position of relationshipsOf(index, fromId)) {
     const relationship = graph[position];
     if (!relationship || primaryType(relationship) !== cls) continue;
     const ends = endpoints(relationship);
