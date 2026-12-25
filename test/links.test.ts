@@ -121,6 +121,33 @@ describe('the links of a document', () => {
     assertSameAsMaps(doc);
   });
 
+  it('carry what the two maps of the reference carry, for 400 generated documents with repeated, shared, nested and odd ids', () => {
+    let seed = 20261225;
+    const below = (limit: number): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+      return ((mixed ^ (mixed >>> 14)) >>> 0) % limit;
+    };
+    const pick = <T>(list: readonly T[]): T => list[below(list.length)]!;
+    for (let round = 0; round < 400; round++) {
+      const ids = ['urn:g:0', 'urn:g:1', 'urn:g:2', '_:b', '', '__proto__'].slice(0, 2 + below(5));
+      const ref = (depth: number): unknown => pick([pick(ids), pick(ids), { '@id': pick(ids) }, 7, ...(depth < 2 ? [{ type: 'Person', spdxId: pick(ids), createdBy: [ref(depth + 1)] }] : [])]);
+      const refs = (): unknown => (below(2) === 0 ? ref(0) : Array.from({ length: below(4) }, () => ref(0)));
+      const graph = Array.from({ length: 1 + below(9) }, () => {
+        const obj: Record<string, unknown> = { type: pick(['Person', 'software_Package', 'SpdxDocument', 'Relationship', 'Relationship']), [pick(['spdxId', 'spdxId', '@id'])]: pick(ids) };
+        if (obj['type'] === 'Relationship') {
+          const twice = pick(ids);
+          obj['from'] = pick([refs(), obj['spdxId'] ?? twice]);
+          obj['to'] = pick([refs(), [twice, twice], obj['from']]);
+        }
+        for (let more = below(3); more > 0; more--) obj[pick(['createdBy', 'element', 'rootElement', 'creationInfo', 'subject'])] = refs();
+        return obj;
+      });
+      assertSameAsMaps(inline(graph));
+    }
+  });
+
   it('build the same arrays twice', () => {
     const doc = parseDocument(sampleText(SAMPLES.find((sample) => sample.file.endsWith('cycles.json'))!));
     const index = documentIndex(doc);
