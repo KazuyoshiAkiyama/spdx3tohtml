@@ -192,7 +192,7 @@ export function scopeIndex(doc: SpdxDocument, id: string | null): number | null 
   return at !== undefined && SCOPE_TABS.has(tabAt(tableIndexOf(doc), at) ?? 'other') ? at : null;
 }
 
-export function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
+function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
   return scope !== null && tabAt(tableIndexOf(doc), scope) === 'packages';
 }
 

@@ -7,17 +7,17 @@ import { action, el } from './dom.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import { pageCount, type PageRows, type TablePager } from './table-pager.ts';
-import type { ScopeName, TablePageHandlers, TablePageModel } from './table-page.ts';
+import type { TablePageHandlers, TablePageModel } from './table-page.ts';
 
 const READ_NOTE = { reading: 'readingRows', failed: 'pageFailed' } as const satisfies Record<Extract<PageRows, string>, CopyKey>;
 
 const CHANGE_ROLE = { added: 'show-added', removed: 'show-removed', changed: 'show-changed' } as const satisfies Record<MarkedChange, string>;
 
-export function scopeChip(owner: Document, lang: Lang, scope: ScopeName, onClear: () => void): HTMLElement {
+export function scopeChip(owner: Document, lang: Lang, scope: string, onClear: () => void): HTMLElement {
   const chip = el(owner, 'span', { className: 'scope-chip', dataRole: 'scope-chip' });
-  const label = el(owner, 'span', { text: text(lang, scope.package ? 'scopeLabel' : 'scopeLabelElement', { name: scope.name }) });
+  const label = el(owner, 'span', { text: text(lang, 'scopeLabel', { name: scope }) });
   const clear = action(owner, 'scope-clear', '×', onClear, 'scope-clear');
-  const hint = text(lang, scope.package ? 'clearScope' : 'clearScopeElement');
+  const hint = text(lang, 'clearScope');
   clear.setAttribute('aria-label', hint);
   clear.title = hint;
   chip.append(label, clear);

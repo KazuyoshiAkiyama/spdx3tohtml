@@ -117,11 +117,6 @@ function inView(at: number, room: number, size: number): number {
 
 export type TabCounts = Readonly<Record<Exclude<TabId, 'vulnerabilities'>, number> & { vulnerabilities: number | null }>;
 
-export interface ScopeName {
-  name: string;
-  package: boolean;
-}
-
 export interface TablePageModel {
   lang: Lang;
   tab: TabId;
@@ -135,7 +130,7 @@ export interface TablePageModel {
   sort: TableSort | null;
   selected: number | null;
   selectedRowKey: string | null;
-  scope: ScopeName | null;
+  scope: string | null;
   graphFilter: Filter;
   panel: readonly DocumentSection[];
   document: number | null;
@@ -257,7 +252,7 @@ export function columnCheck(layout: TableLayout): (tab: GridTab, id: string) => 
 
 function resetsPage(before: TablePageModel | null, next: TablePageModel): boolean {
   return before === null || before.tab !== next.tab || before.filters !== next.filters || before.search !== next.search || before.sort !== next.sort
-    || before.scope?.name !== next.scope?.name || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
+    || before.scope !== next.scope || before.graphFilter.query !== next.graphFilter.query || before.graphFilter.type !== next.graphFilter.type;
 }
 
 export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout: TableLayout, handlers: TablePageHandlers): TablePage {

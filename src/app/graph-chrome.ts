@@ -4,7 +4,6 @@ import type { RelationshipClassChoice } from '../model/relationship-rules.ts';
 import { popupModel, shortenId, type PopupLine } from '../model/popup.ts';
 import { edgeColor, individualLabel, legendEntries, typeLegend, type GraphElements } from '../model/presentation.ts';
 import { displayName, nodeLabel } from '../model/tabs.ts';
-import { isPackageScope } from '../model/tables.ts';
 import type { Lang } from '../html/page.ts';
 import { familyColor, nodeColor } from './theme.ts';
 import { text } from './i18n.ts';
@@ -12,7 +11,6 @@ import { icon } from './icons.ts';
 import { button, el, selectedOption } from './dom.ts';
 import { NO_NODE_ACTIONS, goToControl, nodeControls, type NodeActions, type NodeHandlers, type RelatedElements } from './node-actions.ts';
 import { shapeIcon } from './shapes.ts';
-import type { ScopeName } from './table-page.ts';
 import { scopeChip } from './table-status.ts';
 
 interface ChooserModel {
@@ -100,9 +98,9 @@ export function renderScope(host: HTMLElement, doc: SpdxDocument, scope: number 
   host.append(scopeChip(owner, lang, name, onClear));
 }
 
-export function scopeName(doc: SpdxDocument, scope: number | null): ScopeName | null {
+export function scopeName(doc: SpdxDocument, scope: number | null): string | null {
   const obj = scope === null ? undefined : graphOf(doc)[scope];
-  return obj ? { name: displayName(obj), package: isPackageScope(doc, scope) } : null;
+  return obj ? displayName(obj) : null;
 }
 
 export type EmptyReason = { kind: 'document' } | { kind: 'filter'; filter: string };
