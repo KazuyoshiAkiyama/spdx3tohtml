@@ -24,7 +24,7 @@ jobs:
       - name: Licenses of the dependencies
         run: node scripts/check-licenses.mjs
       - run: npm run build
-      - name: npm test, the light tier with the help snapshots, the reproducibility test, the size budget, and the check of test/manifest.json
+      - name: npm test, the light tests with the help snapshots, the reproducibility test, the size limit, and the check of test/manifest.json
         run: npm test
 
   browser-smoke:
@@ -100,7 +100,7 @@ jobs:
           node scripts/measure.mjs --runs 9 --record "$RUNNER_TEMP/measurements.tsv" "$RUNNER_TEMP/large-10000.json"
           node scripts/measure.mjs --runs 9 --record "$RUNNER_TEMP/measurements.tsv" --diff "$RUNNER_TEMP/large-10000-old.json" "$RUNNER_TEMP/large-10000.json"
           { echo '```text'; cat "$RUNNER_TEMP/measurements.tsv"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Judge the measurements against the ceilings
+      - name: Judge the measurements against the limits
         run: node scripts/check-measure-limits.mjs "$RUNNER_TEMP/measurements.tsv"
       - uses: actions/upload-artifact@v7
         if: always()

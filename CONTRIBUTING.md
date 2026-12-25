@@ -43,18 +43,18 @@ Never edit `gh-pages`. The workflow [Pages](.github/workflows/pages.yml) replace
 
 ## Run the tests
 
-`npm test` builds the command and the page, and then runs the light tier. The heavy tier holds each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tier keeps one case for each behavior, and the heavy tier runs the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tier.
+`npm test` builds the command and the page, and then runs the light tests. The heavy tests are each test that alone takes 2 s or more, uses 1 GiB or more, or reads a sample that `scripts/fetch-samples.mjs` fetches. When a file or a group of tests takes 2 s or more together, the light tests keep one case for each behavior, and the heavy tests cover the rest. For example, `test/edit-property.test.ts` runs seeds 1 and 2, and `test/edit-property.heavy.test.ts` runs seeds 3 to 8. A heavy test lives in `test/<name>.heavy.test.ts`. The release workflow runs the heavy tier.
 
 ```sh
 npm test
 node scripts/fetch-samples.mjs
 CORPUS=all npm run test:heavy
-npm run test:all                    # both tiers
+npm run test:all                    # light and heavy tests
 ```
 
 `test/manifest.json` gives each test file its categories, and maps each file that git tracks to categories. A test that lists a folder also has `reads`, the globs of the files that it can see.
 
-`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. It also lists the steps of the CI job `browser-smoke` that the files select, with the command that runs them, because no test of either tier drives the browser smoke. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
+`npm run test:changed` runs the light tests that your changed files select, and prints each reason as `file → category → test`. It also lists the steps of the CI job `browser-smoke` that the files select, with the command that runs them, because no light or heavy test drives the browser smoke. A file of the category `all`, such as `package.json`, selects every test. A deleted or renamed file also selects the tests of `docs`, and each selection includes `test/manifest.test.ts`. The command fails on a file that no rule maps. These options change it:
 
 - `--list` prints the selection and runs nothing.
 - `--heavy` adds the heavy tests.
@@ -62,7 +62,7 @@ npm run test:all                    # both tiers
 
 `node scripts/ci-smoke.mjs --only <category>` runs only the steps of `browser-smoke` that share a category with the one you name.
 
-The selection saves the most on a change to the documents, to a configuration, or to tests alone. A change under `src/app` or `src/model` selects about two thirds of the light tier, because most light tests read the built bundle or mount the page. CI runs the whole light tier on each pull request, so a selection that misses a test still fails there.
+The selection saves the most on a change to the documents, to a configuration, or to tests alone. A change under `src/app` or `src/model` selects about two thirds of the light tests, because most light tests read the built bundle or mount the page. CI runs all light tests on each pull request, so a selection that misses a test still fails there.
 
 **Proof.** `npm test` passes. It includes `test/manifest.test.ts`, whose rules fail when the manifest no longer matches the code, and whose messages name each file and the fix.
 
@@ -188,7 +188,7 @@ curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/actions/runs/<
 curl -s https://api.github.com/repos/KazuyoshiAkiyama/spdx3tohtml/check-runs/<id>/annotations
 ```
 
-The job `measure` fails when the median of a measurement passes its ceiling in [scripts/measure-limits.json](scripts/measure-limits.json). Each ceiling is twice a baseline that `docs/measurements.tsv` records. Make the code faster, or ask the owner to raise the ceiling (open question 36 of [docs/roadmap-v1.md](docs/roadmap-v1.md)).
+The job `measure` fails when the median of a measurement passes its limit in [scripts/measure-limits.json](scripts/measure-limits.json). Each limit is twice a baseline that `docs/measurements.tsv` records. Make the code faster, or ask a maintainer to raise the limit.
 
 The AGL server keeps an image for about a week. After that, the fetch fails. Use the file of an earlier fetch, or pin a newer image in `scripts/measure-samples.json` and measure both versions of the command on it.
 
@@ -223,7 +223,7 @@ The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or 
 
 ## Release
 
-The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tier, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
+The [release workflow](.github/workflows/release.yml) publishes to npm. A pushed tag `v<x.y.z>` on `main` starts it. The workflow runs the checks and the heavy tests, packs the command, and then waits for the approval of the owner. After the approval it publishes to npm with provenance and creates the GitHub release. Nobody publishes by hand, and no npm token exists.
 
 1. Run `node scripts/draft-changelog.mjs`. It prints the commits since the last tag, sorted by type. Use the draft to write the entry of `CHANGELOG.md`, and name it `<x.y.z> - <yyyy-mm-dd>`. Write for a user of the command, and name each break and each deprecation.
 2. Run `npm version <x.y.z> --no-git-tag-version`, and set `TOOL_VERSION` in `src/model/version.ts` to the same version. The page and the command take their version from that constant, and `npm test` fails when the two differ.

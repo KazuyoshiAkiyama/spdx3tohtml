@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - name: Fetch the pinned SBOMs (a failure here is the network or a changed source, not a test)
         run: node scripts/fetch-samples.mjs
-      - name: The heavy tier, with the corpus, and with every fetched sample required
+      - name: The heavy tests, with the corpus, and with every fetched sample required
         run: npm run test:heavy
         env:
           CORPUS: all
