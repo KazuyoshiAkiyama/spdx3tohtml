@@ -2,6 +2,7 @@ import { isKindOf, primaryType } from './classify.ts';
 import { elementId, graphOf, rootJson, withGraph, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { followIds, withKey } from './integrity.ts';
+import { referrersOf, relationshipsOf } from './links.ts';
 import { bareObject, isNode, type JsonObject } from './json.ts';
 import { editedStem } from './export-name.ts';
 
@@ -58,7 +59,7 @@ function specVersionOf(graph: readonly JsonObject[], holder: JsonObject | undefi
 function referencesTo(doc: SpdxDocument, ids: Iterable<string>): number {
   const index = documentIndex(doc);
   let count = 0;
-  for (const id of ids) count += (index.referrersById.get(id)?.length ?? 0) + (index.relationshipsById.get(id)?.length ?? 0);
+  for (const id of ids) count += referrersOf(index, id).length + relationshipsOf(index, id).length;
   return count;
 }
 
