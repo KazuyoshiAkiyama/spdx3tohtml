@@ -1,5 +1,5 @@
 import type { SpdxDocument } from '../model/document.ts';
-import { checking, type Findings, type ValidationIssue } from '../model/validate.ts';
+import { allIssuesInChunks, type Findings, type ValidationIssue } from '../model/validate.ts';
 import type { ModelIssue } from '../model/conformance.ts';
 import type { Lang } from '../html/page.ts';
 import { text } from './i18n.ts';
@@ -29,7 +29,7 @@ export function validationPanel({ owner, lang, schedule, onIssue, paint }: Valid
   let shownLang: Lang | null = null;
 
   function validate(host: HTMLElement, held: SpdxDocument): void {
-    const run = checking(held, VALIDATION_CHUNK);
+    const run = allIssuesInChunks(held, VALIDATION_CHUNK);
     const pending: Validation = { kind: 'pending', root: held.root };
     validation = pending;
     const superseded = (): boolean => validation !== pending;

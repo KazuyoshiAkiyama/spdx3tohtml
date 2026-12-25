@@ -110,8 +110,8 @@ interface Named {
 function nearestCves(statements: readonly VexStatement[], vulnerabilities: readonly Named[]): (name: string) => { cves: string[]; others: string[] } {
   const linked = new Map<string, Set<string>>();
   const link = (from: string, to: string): void => {
-    const held = linked.get(from) ?? new Set<string>();
-    linked.set(from, held.add(to));
+    const existing = linked.get(from) ?? new Set<string>();
+    linked.set(from, existing.add(to));
   };
   for (const { vulnerability, aliases } of statements) {
     for (const alias of aliases) {
@@ -161,7 +161,7 @@ interface Pair {
   assessments: string[];
 }
 
-interface Slot {
+interface VulnerabilityGroup {
   label: string;
   elements: number[];
   pairs: Map<string, Pair>;
@@ -172,24 +172,24 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
   const { graph, byId, relationships } = index;
   const packages = new Map<string, number[]>();
   const vulnerabilities: Named[] = [];
-  const slots: Slot[] = [];
-  const slotOfName = new Map<string, Slot>();
-  const slotOfCve = new Map<string, Slot>();
-  const slotOfElement = new Map<number, Slot>();
+  const groups: VulnerabilityGroup[] = [];
+  const groupOfName = new Map<string, VulnerabilityGroup>();
+  const groupOfCve = new Map<string, VulnerabilityGroup>();
+  const groupOfElement = new Map<number, VulnerabilityGroup>();
   const labels = new Map<number, string>();
-  const slotOutside = new Map<string, Slot>();
-  const addSlot = (label: string): Slot => {
-    const slot: Slot = { label, elements: [], pairs: new Map() };
-    slots.push(slot);
-    return slot;
+  const groupOfExternalId = new Map<string, VulnerabilityGroup>();
+  const addGroup = (label: string): VulnerabilityGroup => {
+    const group: VulnerabilityGroup = { label, elements: [], pairs: new Map() };
+    groups.push(group);
+    return group;
   };
   graph.forEach((obj, at) => {
     const type = primaryType(obj);
     if (isKindOf(type, 'software_Package')) {
       for (const key of [str(obj, 'software_packageUrl'), ...identifiersOf(index, obj['externalIdentifier'], PACKAGE_URL_TYPES)].map(purlKey)) {
         if (key === null) continue;
-        const held = packages.get(key) ?? [];
-        if (!held.includes(at)) packages.set(key, [...held, at]);
+        const existing = packages.get(key) ?? [];
+        if (!existing.includes(at)) packages.set(key, [...existing, at]);
       }
     }
     if (!isKindOf(type, 'security_Vulnerability')) return;
@@ -203,25 +203,25 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
     const [name] = names;
     const known = own.length === 0 && name !== undefined ? nearest(name) : { cves: own, others: [] };
     const cves = own.length > 0 || known.cves.length === 1 ? known.cves : [];
-    const joined = known.cves.length > 0 ? cves.map((cve) => slotOfCve.get(cve)) : known.others.filter((other) => other !== name).map((other) => slotOfName.get(other));
-    const slot = joined.find((held) => held !== undefined) ?? addSlot(labels.get(at) ?? '');
-    slot.elements.push(at);
-    slotOfElement.set(at, slot);
-    for (const cve of cves) if (!slotOfCve.has(cve)) slotOfCve.set(cve, slot);
-    for (const held of [...names, ...cves]) if (!slotOfName.has(held)) slotOfName.set(held, slot);
+    const joined = known.cves.length > 0 ? cves.map((cve) => groupOfCve.get(cve)) : known.others.filter((other) => other !== name).map((other) => groupOfName.get(other));
+    const group = joined.find((existing) => existing !== undefined) ?? addGroup(labels.get(at) ?? '');
+    group.elements.push(at);
+    groupOfElement.set(at, group);
+    for (const cve of cves) if (!groupOfCve.has(cve)) groupOfCve.set(cve, group);
+    for (const existing of [...names, ...cves]) if (!groupOfName.has(existing)) groupOfName.set(existing, group);
   }
 
-  const pairOf = (slot: Slot, product: Product, element = slot.elements[0] ?? null): Pair => {
-    const key = productKey(product, slot.pairs.size);
-    const held = slot.pairs.get(key) ?? { element, product, claims: [], assessments: [] };
-    slot.pairs.set(key, held);
-    return held;
+  const pairOf = (group: VulnerabilityGroup, product: Product, element = group.elements[0] ?? null): Pair => {
+    const key = productKey(product, group.pairs.size);
+    const existing = group.pairs.get(key) ?? { element, product, claims: [], assessments: [] };
+    group.pairs.set(key, existing);
+    return existing;
   };
   const pairAt = (id: string, product: Product): Pair | undefined => {
     const at = byId.get(id)?.[0];
-    const slot = at === undefined ? slotOutside.get(id) ?? addSlot(id) : slotOfElement.get(at);
-    if (at === undefined && slot) slotOutside.set(id, slot);
-    return slot && pairOf(slot, product, at);
+    const group = at === undefined ? groupOfExternalId.get(id) ?? addGroup(id) : groupOfElement.get(at);
+    if (at === undefined && group) groupOfExternalId.set(id, group);
+    return group && pairOf(group, product, at);
   };
   const productOf = (id: string): Product => {
     const at = byId.get(id)?.[0];
@@ -249,65 +249,65 @@ function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]):
     };
     for (const id of from) {
       for (const target of to) {
-        const held = pairAt(id, productOf(target));
-        if (spdx) held?.claims.push(spdx);
-        if (assess) held?.assessments.push(assess(obj));
+        const existing = pairAt(id, productOf(target));
+        if (spdx) existing?.claims.push(spdx);
+        if (assess) existing?.assessments.push(assess(obj));
       }
     }
   }
 
-  const slotNamed = (name: string): Slot => {
-    const slot = slotOfName.get(name) ?? addSlot(name);
-    slotOfName.set(name, slot);
-    return slot;
+  const groupNamed = (name: string): VulnerabilityGroup => {
+    const group = groupOfName.get(name) ?? addGroup(name);
+    groupOfName.set(name, group);
+    return group;
   };
-  const slotsOf = (name: string): Set<Slot> => {
+  const groupsOf = (name: string): Set<VulnerabilityGroup> => {
     const { cves, others } = nearest(name);
-    const held = others.flatMap((other) => slotOfName.get(other) ?? []);
-    if (cves.length > 0) return new Set([...cves.map(slotNamed), ...held]);
-    return new Set(held.length > 0 ? held : [slotNamed(name)]);
+    const existing = others.flatMap((other) => groupOfName.get(other) ?? []);
+    if (cves.length > 0) return new Set([...cves.map(groupNamed), ...existing]);
+    return new Set(existing.length > 0 ? existing : [groupNamed(name)]);
   };
 
   for (const statement of statements) {
-    const claimed = slotsOf(statement.vulnerability);
+    const claimed = groupsOf(statement.vulnerability);
     const made: Claim = { source: statement.source, status: statement.status, justification: statement.justification, details: statement.details };
     for (const product of statement.products) {
       const matched = [...new Set(product.purls.flatMap((purl) => packages.get(purlKey(purl) ?? '') ?? []))];
-      for (const slot of claimed) {
-        if (matched.length === 0) pairOf(slot, { kind: 'unmatched', label: product.label }).claims.push(made);
-        for (const index of matched) pairOf(slot, { kind: 'element', index }).claims.push(made);
+      for (const group of claimed) {
+        if (matched.length === 0) pairOf(group, { kind: 'unmatched', label: product.label }).claims.push(made);
+        for (const index of matched) pairOf(group, { kind: 'element', index }).claims.push(made);
       }
     }
   }
 
   const findings: Finding[] = [];
   const tally = new Map<number, Map<VexStatus, number>>();
-  for (const slot of slots) {
-    const pairs = [...slot.pairs.values()];
+  for (const group of groups) {
+    const pairs = [...group.pairs.values()];
     const paired = new Set(pairs.map((pair) => pair.element));
-    const alone = slot.elements.filter((element) => !paired.has(element)).map((element): Pair => ({ element, product: null, claims: [], assessments: [] }));
+    const alone = group.elements.filter((element) => !paired.has(element)).map((element): Pair => ({ element, product: null, claims: [], assessments: [] }));
     for (const { element, product, claims, assessments } of [...pairs, ...alone]) {
-      findings.push({ key: String(findings.length), vulnerability: labels.get(element ?? -1) ?? slot.label, element, product, claims, assessments });
+      findings.push({ key: String(findings.length), vulnerability: labels.get(element ?? -1) ?? group.label, element, product, claims, assessments });
       const last = claims.at(-1);
       if (product?.kind !== 'element' || !last) continue;
-      const held = tally.get(product.index) ?? new Map<VexStatus, number>();
-      held.set(last.status, (held.get(last.status) ?? 0) + 1);
-      tally.set(product.index, held);
+      const existing = tally.get(product.index) ?? new Map<VexStatus, number>();
+      existing.set(last.status, (existing.get(last.status) ?? 0) + 1);
+      tally.set(product.index, existing);
     }
   }
-  const badges = new Map([...tally].map(([index, held]) => [index, VEX_STATUSES.flatMap((status) => (held.has(status) ? [{ status, count: held.get(status) ?? 0 }] : []))]));
+  const badges = new Map([...tally].map(([index, existing]) => [index, VEX_STATUSES.flatMap((status) => (existing.has(status) ? [{ status, count: existing.get(status) ?? 0 }] : []))]));
   const byProduct = new Map<number, Finding[]>();
   for (const finding of findings) {
     if (finding.product?.kind !== 'element') continue;
-    const held = byProduct.get(finding.product.index) ?? [];
-    held.push(finding);
-    byProduct.set(finding.product.index, held);
+    const existing = byProduct.get(finding.product.index) ?? [];
+    existing.push(finding);
+    byProduct.set(finding.product.index, existing);
   }
   const severity = ({ claims }: Finding): number => {
     const last = claims.at(-1);
     return last ? VEX_STATUSES.indexOf(last.status) : VEX_STATUSES.length;
   };
-  for (const held of byProduct.values()) held.sort((left, right) => severity(left) - severity(right));
+  for (const existing of byProduct.values()) existing.sort((left, right) => severity(left) - severity(right));
   return { findings, badges, byProduct };
 }
 

@@ -2,7 +2,7 @@ import type { ErrorObject } from 'ajv';
 import { graphOf, type SpdxDocument } from './document.ts';
 import type { JsonObject } from './json.ts';
 import { RELATIONSHIP_TYPES } from './schema-facts.generated.ts';
-import { conforming, type ModelIssue } from './conformance.ts';
+import { modelIssuesInChunks, type ModelIssue } from './conformance.ts';
 import validateSpdx from './validate-spdx.generated.js';
 
 export interface ValidationIssue {
@@ -18,7 +18,7 @@ const issuesByRoot = new WeakMap<JsonObject, ValidationIssue[]>();
 const IN_GRAPH = /^\/@graph\/(\d+)/;
 
 // The schema checks each member by itself, so a part of @graph gives the errors of the whole at shifted indexes.
-export function* validating(doc: SpdxDocument, chunk: number): Generator<number, ValidationIssue[]> {
+export function* schemaIssuesInChunks(doc: SpdxDocument, chunk: number): Generator<number, ValidationIssue[]> {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
   const graph = graphOf(doc);
@@ -30,14 +30,14 @@ export function* validating(doc: SpdxDocument, chunk: number): Generator<number,
     const found = (validateSpdx.errors ?? []).map((error) => toIssue(error, from));
     const specific = new Set<number>();
     for (const issue of found) {
-      if (issue.graphIndex !== null && !isUmbrella(issue)) specific.add(issue.graphIndex);
+      if (issue.graphIndex !== null && !isWrapperError(issue)) specific.add(issue.graphIndex);
     }
     for (const issue of found) {
       if (issue.graphIndex === null) atRoot.push(issue);
-      else if (!specific.has(issue.graphIndex) || !isUmbrella(issue)) inGraph.push(issue);
+      else if (!specific.has(issue.graphIndex) || !isWrapperError(issue)) inGraph.push(issue);
     }
   }
-  const root = inGraph.length === 0 ? atRoot : atRoot.filter((issue) => !isUmbrella(issue) && !isGraphEcho(issue));
+  const root = inGraph.length === 0 ? atRoot : atRoot.filter((issue) => !isWrapperError(issue) && !isRepeatedGraphError(issue));
   const issues = unique([...inGraph, ...root]);
   issuesByRoot.set(doc.root, issues);
   return issues;
@@ -48,9 +48,9 @@ export interface Findings {
   modelIssues: readonly ModelIssue[];
 }
 
-export function* checking(doc: SpdxDocument, chunk: number): Generator<number, Findings> {
-  const issues = yield* validating(doc, chunk);
-  const modelIssues = yield* conforming(doc, chunk);
+export function* allIssuesInChunks(doc: SpdxDocument, chunk: number): Generator<number, Findings> {
+  const issues = yield* schemaIssuesInChunks(doc, chunk);
+  const modelIssues = yield* modelIssuesInChunks(doc, chunk);
   return { issues, modelIssues };
 }
 
@@ -98,14 +98,14 @@ function unique(issues: ValidationIssue[]): ValidationIssue[] {
 
 // An error inside @graph leaves @graph unevaluated at the root, so the root
 // repeats it in this form.
-function isGraphEcho(issue: ValidationIssue): boolean {
+function isRepeatedGraphError(issue: ValidationIssue): boolean {
   return issue.instancePath === '' && issue.message === 'must NOT have unevaluated properties: @graph';
 }
 
-const UMBRELLA = /^must match "(?:then|else|if)" schema$|^must match a schema in anyOf$|^must match exactly one schema in oneOf$|^must be equal to constant: Not a /;
+const WRAPPER_ERROR = /^must match "(?:then|else|if)" schema$|^must match a schema in anyOf$|^must match exactly one schema in oneOf$|^must be equal to constant: Not a /;
 
-function isUmbrella(issue: ValidationIssue): boolean {
-  return UMBRELLA.test(issue.message);
+function isWrapperError(issue: ValidationIssue): boolean {
+  return WRAPPER_ERROR.test(issue.message);
 }
 
 const FIELD_PARAMS = ['missingProperty', 'unevaluatedProperty', 'additionalProperty'] as const;

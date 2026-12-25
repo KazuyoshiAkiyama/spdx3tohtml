@@ -130,7 +130,7 @@ function inlineElements(top: JsonObject): { holder: string; element: JsonObject 
   return found;
 }
 
-export function* conforming(doc: SpdxDocument, chunk: number): Generator<number, ModelIssue[]> {
+export function* modelIssuesInChunks(doc: SpdxDocument, chunk: number): Generator<number, ModelIssue[]> {
   const known = issuesByRoot.get(doc.root);
   if (known) return known;
   const graph = graphOf(doc);
