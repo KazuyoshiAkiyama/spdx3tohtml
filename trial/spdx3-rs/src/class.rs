@@ -31,7 +31,7 @@ fn rank(class: &str) -> usize {
 }
 
 /// Letters without case first, with `_` before them, and then a small letter before its capital.
-// shortcut: names outside ASCII go by their code points, until a document has two unknown classes with such names
+// shortcut: names outside ASCII sort by code point, not as localeCompare does; matters when one stands beside another unknown class
 fn alphabet(name: &str) -> impl Iterator<Item = u8> {
     name.bytes().map(|byte| if byte == b'_' { b' ' } else { byte.to_ascii_lowercase() }).chain([0]).chain(name.bytes().map(|byte| byte.is_ascii_uppercase() as u8))
 }

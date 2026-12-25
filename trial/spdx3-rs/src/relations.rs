@@ -5,7 +5,7 @@ use crate::image::NONE;
 use crate::index::*;
 
 impl Document {
-    /// The distinct ids at the other end of the relationships of one type.
+    /// The distinct ids in `to` of the relationships of one type whose `from` names the element.
     pub fn related(&self, element: u32, relationship_type: &str) -> Vec<u32> {
         let id = self.own_id(element);
         if id == NONE || self.owner(id) != element {

@@ -1,5 +1,6 @@
 //! The kernel of the trial: one document in linear memory. JS writes an argument into `input(length)`, calls, and reads the words of `result()`.
 
+mod base64;
 mod cells;
 mod collate;
 mod neighbors;
@@ -9,11 +10,13 @@ mod tabs;
 mod view;
 
 use core::cell::RefCell;
+use core::pin::Pin;
+use core::task::{Context, Poll, Waker};
 use spdx3_rs::column::Bits;
 use spdx3_rs::encode::Encoder;
 use spdx3_rs::export::Export;
 use spdx3_rs::image::Image;
-use spdx3_rs::index::{Document, FROM, TO};
+use spdx3_rs::index::{FROM, TO};
 use spdx3_rs::page::Reader;
 use spdx3_rs::search::Lowered;
 use spdx3_rs::store::Store;
@@ -29,6 +32,7 @@ struct State {
     reader: Reader,
     /// The store of the page until `build_index` takes it.
     store: Store,
+    opening: Option<Pin<Box<dyn Future<Output = Tabs>>>>,
     document: Tabs,
     view: View,
     lowered: Lowered,
@@ -73,7 +77,16 @@ extern "C" fn result() -> *const u32 {
     with(|state| state.result.as_ptr())
 }
 
-/// The answer is the room for the next bytes of the page. The next call reads them. The document is there when the room is empty.
+/// The input is base64, whole groups of 4 characters. The answer is its bytes.
+#[unsafe(no_mangle)]
+extern "C" fn decode_base64() {
+    with(|state| {
+        base64::decode(&mut state.input);
+        state.result = [0, 0, state.input.as_ptr() as u32, state.input.len() as u32];
+    })
+}
+
+/// The answer is the room for the next bytes of the page. The next call reads them. The store is ready when the room is empty.
 #[unsafe(no_mangle)]
 extern "C" fn read_page() {
     with(|state| {
@@ -85,17 +98,21 @@ extern "C" fn read_page() {
     })
 }
 
-/// The input is the tab of each kind.
-/// The answer is the number of elements, the number of ids, the element of the document or NONE, and the rows of each tab.
+/// The input is the tab of each kind. The work comes in steps: 0 asks for the next call, which reads no input.
+/// The answer of the last one is the number of elements, the number of ids, the element of the document or NONE, and the rows of each tab.
 #[unsafe(no_mangle)]
-extern "C" fn build_index() {
+extern "C" fn build_index() -> u32 {
     with(|state| {
-        state.document = Tabs::new(Document::new(core::mem::take(&mut state.store)), &state.input);
+        let State { opening, store, input, .. } = state;
+        let opening = opening.get_or_insert_with(|| Box::pin(Tabs::new(core::mem::take(store), core::mem::take(input))));
+        let Poll::Ready(document) = opening.as_mut().poll(&mut Context::from_waker(Waker::noop())) else { return 0 };
+        state.opening = None;
         state.view = View::default();
-        let document = &state.document;
         let mut facts = vec![document.len() as u32, document.store.tails.count as u32, document.first_document];
         facts.extend(document.counts);
+        state.document = document;
         state.answer(facts);
+        1
     })
 }
 
@@ -248,12 +265,12 @@ extern "C" fn give(words: usize) {
     })
 }
 
-/// The answer is the elements that the findings about vulnerabilities come from, and the JSON of each with a comma between them.
+/// The answer is the elements that the findings about vulnerabilities come from, and the JSON of what the findings need of each, with a comma between them.
 #[unsafe(no_mangle)]
 extern "C" fn security() {
     with(|state| {
         let elements = state.document.security();
-        state.bytes = state.document.write_elements(&elements);
+        state.bytes = state.document.write_security(&elements);
         state.answer(elements);
     })
 }

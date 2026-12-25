@@ -3,16 +3,16 @@ import { columnFacets, filterRows, viewRows } from '../src/model/table-view.ts';
 import { offersValues, tabRows, TAB_CELL_KINDS } from '../src/model/tables.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import { NEEDLES } from './documents.mjs';
-import { COLUMNS, givenCells, rowsOf } from './rows.mjs';
+import { COLUMNS, givenCells, rowsOf } from './rows.ts';
 
 const PAGE = 1000;
 const sorted = (cells) => JSON.stringify(Object.entries(cells).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, cell]) => [id, Object.entries(cell).sort(([a], [b]) => (a < b ? -1 : 1))]));
 
 // Each question has a second.
-export function compareViews(name, document, side, same, isLarge) {
+export async function compareViews(name, document, side, same, isLarge) {
   const timed = (what, ask) => { const start = performance.now(), answer = ask(), took = performance.now() - start; if (took > 1000) same(`${what}: ms, at most 1000`, 1000, took); return answer; };
-  const given = givenCells(side);
-  side.give(given.cells);
+  const { cells, given } = await givenCells(side);
+  side.give(cells);
   for (const tab of ['packages', 'files']) {
     const all = tabRows(document, tab, null), number = TAB_IDS.indexOf(tab), columns = Object.keys(TAB_CELL_KINDS[tab]);
     let shown = 0;

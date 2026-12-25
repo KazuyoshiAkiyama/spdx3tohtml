@@ -6,6 +6,7 @@ use spdx3_rs::class::is_kind_of;
 use spdx3_rs::column::{Bits, Column};
 use spdx3_rs::image::*;
 use spdx3_rs::index::Document;
+use spdx3_rs::store::Store;
 
 // The order of TAB_IDS in src/model/tabs.ts.
 pub const PACKAGES: u8 = 0;
@@ -108,7 +109,8 @@ impl Deref for Tabs {
 
 impl Tabs {
     /// `tab_of_kind` gives the tab of each kind of the document.
-    pub fn new(document: Document, tab_of_kind: &[u8]) -> Tabs {
+    pub async fn new(store: Store, tab_of_kind: Vec<u8>) -> Tabs {
+        let document = Document::new(store).await;
         let keys = &document.store.keys;
         let name_of = (0..keys.len()).map(|key| NAMES.iter().position(|name| name.as_bytes() == keys.get(key)).unwrap_or(NAMES.len()) as u8).collect();
         let mut tabs = Tabs { document, name_of, first_document: NONE, ..Default::default() };
@@ -125,7 +127,7 @@ impl Tabs {
             }
         }).collect();
         tabs.count();
-        tabs.place_files();
+        tabs.place_files().await;
         tabs
     }
 

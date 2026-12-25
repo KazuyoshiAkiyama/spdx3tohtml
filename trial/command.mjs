@@ -8,7 +8,7 @@ import { spdxWriter } from '../src/html/page.ts';
 import { gzipBase64PackLevel9 } from '../src/parts/node.ts';
 import { encoder } from './encode.mjs';
 import { readImage } from './format.mjs';
-import * as kernel from './kernel.mjs';
+import * as kernel from './kernel.ts';
 import { instance } from './kernel-node.mjs';
 import { pack } from './pack.mjs';
 

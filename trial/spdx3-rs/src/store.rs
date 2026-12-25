@@ -1,4 +1,4 @@
-//! The document in linear memory: the sections of the image, with narrow columns in place of words. The page reader makes it, and nothing changes it.
+//! The sections of the image in linear memory, the large ones as narrow columns.
 
 use crate::column::Column;
 use crate::image::*;

@@ -1,5 +1,7 @@
 //! Numbers and bits in little memory. Nothing here knows the document.
 
+use crate::pause::pause;
+
 const BLOCK: usize = 128;
 
 /// Numbers in blocks of 128. A block holds its smallest number, and what each number is above it in as many bits as the largest needs.
@@ -18,7 +20,7 @@ impl Column {
         let blocks = length.div_ceil(BLOCK);
         Column { blocks: Vec::with_capacity(blocks), bits: Vec::with_capacity(blocks * (BLOCK / 8) * width as usize + 8), open: Vec::with_capacity(BLOCK) }
     }
-    /// For numbers that ascend from 0 to `end`. The mean width of the blocks is below the width of the mean block, because the logarithm is concave.
+    /// For numbers that ascend from 0 to `end`. Widths are whole bits, so the mean width can be up to one above that of the mean block.
     pub fn ascending(length: usize, end: usize) -> Column {
         Column::with_capacity(length, bits_of(end / length.div_ceil(BLOCK).max(1)) + 1)
     }
@@ -146,9 +148,9 @@ pub struct Links {
 
 impl Links {
     /// `each` visits (key, element, code) in the same order both times, and the elements of a key in ascending order.
-    pub fn new(keys: usize, code_bits: u32, each: impl Fn(&mut Entries)) -> Links {
+    pub async fn new(keys: usize, code_bits: u32, each: impl AsyncFn(&mut Entries)) -> Links {
         let mut entries = Entries { last: vec![NOTHING; keys], at: vec![0; keys], bytes: None, code_bits };
-        each(&mut entries);
+        each(&mut entries).await;
         let mut start = Column::ascending(keys + 1, entries.at.iter().sum::<u32>() as usize);
         let mut sum = 0;
         for at in &mut entries.at {
@@ -157,9 +159,10 @@ impl Links {
         }
         start.push(sum);
         start.finish();
+        pause().await;
         entries.last.fill(NOTHING);
         entries.bytes = Some(vec![0; sum as usize]);
-        each(&mut entries);
+        each(&mut entries).await;
         Links { start, bytes: entries.bytes.unwrap(), code_bits }
     }
     pub fn get(&self, key: usize) -> impl Iterator<Item = (u32, u8)> {

@@ -1,0 +1,127 @@
+// Drives two pages of one document with the same mouse and keys, and compares what they show, copy and save.
+// usage: node drive.mjs <today.html> <kernel.html> <folder for screenshots> [header search, default lib] [table search, default e]
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const { chromium } = createRequire(new URL('../../scripts/browser/package.json', import.meta.url))('playwright');
+const [today, onKernel, shots, query = 'lib', within = 'e'] = process.argv.slice(2);
+mkdirSync(shots, { recursive: true });
+
+// The rows at the top and the last 12 at the bottom, with titles and links of their cells.
+async function shown() {
+  const box = document.querySelector('.tabulator-tableholder'), rows = [];
+  const read = () => [...document.querySelectorAll('.tabulator-row')].map((row) => [...row.querySelectorAll('.tabulator-cell')].map((cell) => `${cell.innerText}|${cell.title || ''}|${cell.querySelectorAll('a,button').length}`).join('\t'));
+  const scroll = async (top) => { box.scrollTop = top; for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))); };
+  if (box) {
+    await scroll(0);
+    rows.push(read());
+    await scroll(box.scrollHeight);
+    rows.push(read().slice(-12));
+    await scroll(0);
+  }
+  return {
+    status: document.querySelector('[data-role="table-shown"]')?.innerText, rows,
+    // The kernel page does not count vulnerabilities.
+    tabs: [...document.querySelectorAll('[role=tab]')].map((tab) => (tab.dataset.tab === 'vulnerabilities' ? '' : tab.innerText)),
+    heads: [...document.querySelectorAll('.tabulator-col')].map((head) => [head.innerText, head.getAttribute('aria-sort')]),
+  };
+}
+
+async function drive(browser, side, file) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage(), log = [], errors = [], { keyboard } = page;
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 60))));
+  const role = (name) => page.locator(`[data-role="${name}"]:visible`).first();
+  const head = (id) => page.locator(`.tabulator-col[tabulator-field="c-${id}"]`);
+  const popup = () => page.evaluate(() => document.querySelector('.table-floating')?.innerText);
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const shot = (name) => page.screenshot({ path: `${shots}/${side}-${name}.png` });
+  const note = async (what, read = () => page.evaluate(shown)) => { await settle(); log.push([what, await read()]); };
+
+  await page.goto(pathToFileURL(resolve(file)).href);
+  await page.waitForSelector('.tabulator-row');
+  await page.waitForTimeout(1500);
+  for (const tab of ['packages', 'files']) {
+    await page.locator(`[data-tab="${tab}"]`).click();
+    await note(tab);
+    await shot(tab);
+    for (const id of tab === 'packages' ? ['version', 'version', 'name'] : ['id', 'id', 'hashes']) {
+      await head(id).locator('.column-title').click();
+      await note(`${tab}: sort by ${id}`);
+    }
+    await role('search').click();
+    await keyboard.type(query);
+    await page.waitForTimeout(400);
+    await note(`${tab}: search`);
+    await keyboard.press('Control+A');
+    await keyboard.press('Delete');
+    await note(`${tab}: search cleared`);
+    await role('table-search').click();
+    await keyboard.type(within);
+    await keyboard.press('Enter');
+    await note(`${tab}: search of the table`);
+    await keyboard.press('Escape');
+    await note(`${tab}: search of the table cleared`);
+    for (const id of tab === 'packages' ? ['version', 'dependencies'] : ['name', 'package']) {
+      await head(id).locator('[data-role="column-filter"]').click();
+      await note(`${tab}: filter values of ${id}`, popup);
+      await shot(`${tab}-filter-${id}`);
+      const boxes = page.locator('.table-floating input[type=checkbox]');
+      if (await boxes.count() > 1) {
+        await boxes.nth(1).click();
+        await page.locator('.table-floating [data-role="filter-apply"]').click();
+        await note(`${tab}: filter by value of ${id}`);
+      }
+      await keyboard.press('Escape');
+      await settle();
+      if (await role('filters-clear').count()) await role('filters-clear').click();
+      await note(`${tab}: filter of ${id} cleared`);
+    }
+    if (await role('page-next').count()) {
+      await role('page-next').click();
+      await note(`${tab}: page 2`);
+    }
+    await page.locator('.tabulator-row .tabulator-cell').nth(1).click();
+    await keyboard.press('Control+C');
+    await note(`${tab}: copy of a cell`, clipboard);
+    await keyboard.press('Shift+ArrowDown');
+    await keyboard.press('Shift+ArrowRight');
+    await keyboard.press('Control+C');
+    await note(`${tab}: copy of a block`, clipboard);
+    await role('columns-open').click();
+    await note(`${tab}: columns`, popup);
+    await page.locator('.table-floating input[type=checkbox]').nth(1).click();
+    await keyboard.press('Escape');
+    await note(`${tab}: a column hidden`);
+  }
+  const [saved] = await Promise.all([page.waitForEvent('download'), role('export-json').click()]), path = await saved.path();
+  log.push(['export', [saved.suggestedFilename(), createHash('sha256').update(readFileSync(path)).digest('hex')]]);
+  await role('menu').click();
+  await page.locator('[data-lang="ja"]:visible').click();
+  await role('menu').click();
+  await note('files in Japanese');
+  await shot('files-ja');
+  await context.close();
+  return { log, errors };
+}
+
+const browser = await chromium.launch();
+const left = await drive(browser, 'today', today), right = await drive(browser, 'kernel', onKernel);
+await browser.close();
+let different = 0;
+left.log.forEach(([what, value], i) => {
+  const [a, b] = [value, right.log[i]?.[1]].map((side) => JSON.stringify(side) ?? '');
+  if (a === b) return;
+  different++;
+  let from = 0;
+  while (a[from] === b[from]) from++;
+  console.log(`DIFFERENT ${what}\n   today  ${a.slice(Math.max(0, from - 60), from + 140)}\n   kernel ${b.slice(Math.max(0, from - 60), from + 140)}`);
+});
+const errors = [...left.errors, ...right.errors], rows = left.log.reduce((sum, [, value]) => sum + (value?.rows?.flat().length ?? 0), 0);
+console.log(`${left.log.length} steps with ${rows} drawn rows, ${different} different, ${errors.length} errors in the console`, ...errors.slice(0, 5));
+process.exitCode = different + errors.length > 0 ? 1 : 0;

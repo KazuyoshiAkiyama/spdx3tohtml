@@ -3,6 +3,7 @@
 use crate::class;
 use crate::column::{Bits, Entries, Links, bits_of, pair};
 use crate::image::*;
+use crate::pause::{Pace, pause};
 use crate::schema::REFERENCE_KEYS;
 use crate::store::Store;
 
@@ -188,17 +189,18 @@ impl Document {
         slot != NONE && self.store.kind_at(slot as usize) == TEXT && !self.store.texts.get(payload(self.at(slot, element))).is_empty()
     }
     /// Makes the index of the store.
-    pub fn new(store: Store) -> Document {
+    pub async fn new(store: Store) -> Document {
         let mut document = Document { store, index: Index::default() };
         let keys = &document.store.keys;
         document.index.link_of = (0..keys.len()).map(|key| core::str::from_utf8(keys.get(key)).ok().and_then(link_code).unwrap_or(NO_LINK)).collect();
         document.index.id_keys = ["spdxId", "@id"].map(|name| document.key(name));
         document.make_kinds();
         document.make_groups();
-        document.find_owners();
-        document.index.ends_into = Links::new(document.store.tails.count, 1, |entries| document.each_edge::<true>(entries));
+        pause().await;
+        document.find_owners().await;
+        document.index.ends_into = Links::new(document.store.tails.count, 1, async |entries| document.each_edge::<true>(entries).await).await;
         let code_bits = bits_of(document.index.codes.iter().copied().max().unwrap_or(0) as usize);
-        document.index.references_into = Links::new(document.store.tails.count, code_bits, |entries| document.each_edge::<false>(entries));
+        document.index.references_into = Links::new(document.store.tails.count, code_bits, async |entries| document.each_edge::<false>(entries).await).await;
         document
     }
 
@@ -306,9 +308,10 @@ impl Document {
         }
     }
 
-    fn find_owners(&mut self) {
+    async fn find_owners(&mut self) {
         let mut owned = Bits::new(self.store.tails.count);
         let mut repeated = Vec::new();
+        let mut pace = Pace::default();
         for (group, facts) in self.index.groups.iter().enumerate().filter(|(_, facts)| facts.own != NONE) {
             for element in self.store.places.rows(group) {
                 let id = self.at(facts.own, element) & PAYLOAD;
@@ -318,6 +321,7 @@ impl Document {
                     repeated.extend([pair(id, id), pair(id, element)]);
                 }
             }
+            pace.did(self.store.places.range(group).len()).await;
         }
         repeated.sort_unstable();
         repeated.dedup();
@@ -326,14 +330,16 @@ impl Document {
     }
 
     /// Visits all ends of relationships, or all property references, in document order.
-    fn each_edge<const ENDS: bool>(&self, entries: &mut Entries) {
+    async fn each_edge<const ENDS: bool>(&self, entries: &mut Entries) {
         let mut next_row = vec![0; self.index.groups.len()];
+        let mut pace = Pace::default();
         for from in (0..self.len()).step_by(1024) {
             self.edges_of::<ENDS>(from as u32..(from + 1024).min(self.len()) as u32, &mut next_row, entries);
+            pace.did(1024).await;
         }
     }
 
-    // Not one loop over all elements: a browser puts its faster code of a function in place only at the next call.
+    // Not one loop over all elements: V8 has no on-stack replacement for WebAssembly, so a running call never gets the TurboFan code.
     #[inline(never)]
     fn edges_of<const ENDS: bool>(&self, elements: core::ops::Range<u32>, next_row: &mut [u32], entries: &mut Entries) {
         for element in elements {

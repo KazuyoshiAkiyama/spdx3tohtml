@@ -6,7 +6,7 @@ import { createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:f
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { bundle } from '../scripts/bundle.ts';
-import * as kernel from './kernel.mjs';
+import * as kernel from './kernel.ts';
 import { instance } from './kernel-node.mjs';
 import { pack } from './pack.mjs';
 import { writeImage } from './format.mjs';

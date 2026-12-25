@@ -47,10 +47,10 @@ export function readImage(buffer, base = 0) {
   }));
 }
 
+const utf8 = new TextEncoder();
 // WTF-8: a lone surrogate takes 3 bytes.
 export function encodeText(text) {
-  const utf8 = new TextEncoder();
-  if (text.isWellFormed()) return utf8.encode(text);
+  if (!/\p{Surrogate}/u.test(text)) return utf8.encode(text);
   // Every second piece is a lone surrogate.
   const pieces = text.split(/(\p{Surrogate})/u).map((piece, i) => {
     if (i % 2 === 0) return utf8.encode(piece);

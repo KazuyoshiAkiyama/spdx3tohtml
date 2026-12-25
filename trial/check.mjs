@@ -1,6 +1,7 @@
 // Compares the twin and the kernel with today's code, on whole results.
 // --break changes one value of the image, and every side must then differ.
 // usage: node check.mjs [--break] [--part 2/3] <document.json>...   (without a path: the fixtures and documents.mjs)
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -14,7 +15,7 @@ import * as kernel from './kernel-node.mjs';
 import { pack, unpack } from './pack.mjs';
 import * as schema from './schema.mjs';
 import { compareViews } from './check-view.mjs';
-import { COLUMNS } from './rows.mjs';
+import { COLUMNS } from './rows.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
 import * as today from './today.mjs';
 import * as twin from './twin.mjs';
@@ -85,7 +86,7 @@ async function checkNested(name, text) {
     same(`${name}: ${list}`, Array.from(elements, (p) => start[p + 1] - start[p]), found.map(({ length }) => length));
     same(`${name}: items of ${list}`, items, Uint32Array.from(found.flatMap((list) => Array.from(list))));
   }
-  compareViews(name, document, side, same, true);
+  await compareViews(name, document, side, same, true);
   for (const needle of ['a, b', 'p1', 'f/9']) same(`${name}: search of Files ${needle}`, old.searchFiles(needle), await timed(`search of ${needle}`, () => side.searchFiles(needle)));
 }
 
@@ -95,6 +96,15 @@ async function checkSharedTexts() {
   const side = await openText(JSON.stringify({ '@graph': Array.from({ length: count }, (_, i) => ({ type: 'software_File', spdxId: name(count - 1 - i) })) }));
   side.view({ tab: TAB_IDS.indexOf('files'), sort: { column: COLUMNS.indexOf('id'), descending: false } });
   same('order of texts that share many bytes', Uint32Array.from({ length: count }, (_, i) => count - 1 - i), side.shown());
+}
+
+// Base64 of every length that ends a block of 16 characters in its own way, and of each byte.
+async function checkBase64() {
+  const bytes = Uint8Array.from({ length: 1000 }, (_, i) => (i * 167) ^ (i >> 3));
+  for (let length = 0; length <= 64; length++) for (const part of [bytes.subarray(0, length), bytes.subarray(length)]) {
+    const text = Buffer.from(part).toString('base64');
+    same(`base64 of ${part.length} bytes`, part.slice(), new Uint8Array(await new Response(kernel.fromBase64(kernel.instance(), text)).arrayBuffer()));
+  }
 }
 
 // Cells that JS gives again take the place of the ones before, also in a column that was read.
@@ -130,7 +140,7 @@ async function check(name, text) {
   compare(`${name}, twin`, old, twin.open(sections), document);
   const side = await kernel.openPacked(packed);
   compare(`${name}, kernel`, old, side, document);
-  compareViews(name, document, side, same, old.n > 20_000);
+  await compareViews(name, document, side, same, old.n > 20_000);
   for (const needle of EDGE_NEEDLES) {
     same(`${name}: search ${JSON.stringify(needle)}`, old.search(needle.trim()), side.search(needle.trim()));
     same(`${name}: search of Files ${JSON.stringify(needle)}`, old.searchFiles(needle.trim()), side.searchFiles(needle.trim()));
@@ -150,10 +160,14 @@ const jobs = paths.length > 0 ? paths.map((path) => () => check(basename(path), 
   ...Object.entries(DOCUMENTS).map((entry) => () => check(...entry)),
   ...Object.entries(NESTED).map((entry) => () => checkNested(...entry)),
   ...Object.entries(LONG_LISTS).map(([name, text]) => async () => compareViews(name, parseDocument(text), await openText(text), same, true)),
-  checkInterrupted, checkSharedTexts, checkGivenAgain,
+  checkInterrupted, checkBase64, checkSharedTexts, checkGivenAgain,
   ...fixtures().map((path) => () => check(path.replace('../fixtures/', ''), read(`${import.meta.dirname}/${path}`))),
 ];
 for (const job of jobs.filter((_, i) => i % parts === first - 1)) await job();
+if (paths.length === 0 && first === 1) {
+  const { stdout } = spawnSync('npx', ['tsc', '--noEmit', '-p', import.meta.dirname], { encoding: 'utf8' });
+  same('errors of the type check', '', stdout);
+}
 same('facts of the schema in Rust', schema.text, readFileSync(schema.path, 'utf8'));
 same('paths of this machine in the module', [], [homedir(), import.meta.dirname].filter((path) => readFileSync(new URL('../dist/trial/kernel.wasm', import.meta.url)).includes(path)));
 console.log(`${checks} comparisons, ${failures} differences`);

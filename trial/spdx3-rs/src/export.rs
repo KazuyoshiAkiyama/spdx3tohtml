@@ -131,6 +131,24 @@ impl Store {
         template
     }
 
+    fn part_template(&self, group: usize, is_wanted: impl Fn(&[u8]) -> bool) -> Template {
+        let mut template = Template { bytes: vec![b'{'], places: Vec::new() };
+        let top = self.groups[group * 2] as usize;
+        let mut at = top + 1;
+        for key in self.shape(self.pattern[top]).iter().map(|&key| self.keys.get(key as usize)) {
+            if !is_wanted(key) {
+                at = self.skip(at);
+                continue;
+            }
+            template.bytes.extend_from_slice(if template.bytes.len() > 1 { b",\"" } else { b"\"" });
+            escape(&mut template.bytes, key);
+            template.bytes.extend_from_slice(b"\":");
+            at = self.template(at, 0, &mut template);
+        }
+        template.bytes.push(b'}');
+        template
+    }
+
     fn fill(&self, template: &Template, out: &mut Vec<u8>, element: u32, row: usize) {
         let mut copied = 0;
         for &(end, column) in &template.places {
@@ -143,15 +161,18 @@ impl Store {
 }
 
 impl Document {
-    /// The JSON of some elements, with a comma between them.
-    pub fn write_elements(&self, elements: &[u32]) -> Vec<u8> {
+    /// The JSON of some elements, with a comma between them. `is_wanted` tells which properties of a group are written.
+    pub fn write_elements(&self, elements: &[u32], is_wanted: impl Fn(usize, &[u8]) -> bool) -> Vec<u8> {
         let mut out = Vec::new();
-        for (at, &element) in elements.iter().enumerate() {
-            if at > 0 {
+        let mut templates: Vec<Option<Template>> = self.index.groups.iter().map(|_| None).collect();
+        for &element in elements {
+            if !out.is_empty() {
                 out.push(b',');
             }
             let places = &self.store.places;
-            self.store.fill(&self.store.group_template(places.group(element), Vec::new()), &mut out, element, places.row(element));
+            let group = places.group(element);
+            let template = templates[group].get_or_insert_with(|| self.store.part_template(group, |key| is_wanted(group, key)));
+            self.store.fill(template, &mut out, element, places.row(element));
         }
         out
     }

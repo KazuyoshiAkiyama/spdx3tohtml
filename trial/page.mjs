@@ -4,7 +4,7 @@ import { tableIndexOf } from '../src/model/table-index.ts';
 import { openDocument, readWholeDocument } from '../src/app/open.ts';
 import { takePartsFromDocument } from '../src/parts/index.ts';
 import { readImage } from './format.mjs';
-import * as kernel from './kernel.mjs';
+import * as kernel from './kernel.ts';
 import { unpack } from './pack.mjs';
 import * as today from './today.mjs';
 import * as twin from './twin.mjs';
@@ -38,7 +38,7 @@ async function openKernel(wasm, stream, { lap }) {
   lap('compile');
   const instance = await WebAssembly.instantiate(compiled);
   lap('instantiate');
-  return kernel.open(instance, stream, lap);
+  return kernel.open(instance, stream, { lap });
 }
 
 const SIDES = {

@@ -31,7 +31,7 @@ enum Reads {
     Given,
 }
 
-/// The order of COLUMNS in trial/rows.mjs.
+/// The order of COLUMNS in trial/rows.ts.
 const COLUMNS: [Reads; 26] = [
     Reads::Name,
     Reads::Id,
@@ -451,7 +451,7 @@ impl Cells {
         }
     }
 
-    /// Adds the parts of a cell as trial/rows.mjs reads them.
+    /// Adds the parts of a cell as trial/rows.ts reads them.
     pub fn draw(&self, tabs: &Tabs, column: usize, element: u32, word: u32, batch: &mut Batch) {
         match COLUMNS[column] {
             Reads::Given => {}

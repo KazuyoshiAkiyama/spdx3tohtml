@@ -8,6 +8,7 @@ pub mod image;
 pub mod index;
 pub mod intern;
 pub mod page;
+pub mod pause;
 pub mod relations;
 pub mod schema;
 pub mod search;

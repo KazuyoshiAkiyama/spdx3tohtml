@@ -11,7 +11,7 @@ import { decodeNav } from '../../src/app/nav-history.ts';
 import { nextScreen, startScreen, type ScreenEvent } from '../../src/app/screen.ts';
 import { searchField } from '../../src/app/search-field.ts';
 import type { ShellCommands, ShellHandle } from '../../src/app/shell.ts';
-import { createTablePage, type TabCounts, type TablePage, type TablePageModel } from '../../src/app/table-page.ts';
+import { columnCheck, createTablePage, type TabCounts, type TablePage, type TablePageModel } from '../../src/app/table-page.ts';
 import type { PagedRows } from '../../src/app/table-pager.ts';
 import { mountTabulator } from '../../src/app/table.ts';
 import { DEFAULT_LAYOUT } from '../../src/config/columns.ts';
@@ -19,35 +19,24 @@ import type { Lang } from '../../src/html/page.ts';
 import { activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../../src/model/tables.ts';
 import { TAB_IDS, type TabId } from '../../src/model/tabs.ts';
 import { parseNotices } from '../../src/notice/notices.ts';
-import * as kernel from '../kernel.mjs';
-import { COLUMNS, givenCells, rowsOf } from '../rows.mjs';
+import { base64Bytes, inflated } from '../../src/parts/codec.ts';
+import { fromBase64, open, turn, type Kernel } from '../kernel.ts';
+import { COLUMNS, givenCells, rowsOf, type Given } from '../rows.ts';
 import { wholeExport } from '../whole-export.mjs';
-
-type Kernel = Awaited<ReturnType<typeof kernel.open>>;
-
-declare global {
-  // The library of TypeScript for ES2022 does not know it.
-  interface Uint8ArrayConstructor {
-    fromBase64(text: string): Uint8Array<ArrayBuffer>;
-  }
-}
 
 const SEARCH_DELAY = 200;
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this trial page', ja: 'この試作ページには含まれていません' };
 const TABS_HERE: readonly TabId[] = ['packages', 'files'];
 
-function inflated(id: string): ReadableStream<Uint8Array> {
+function takeText(id: string): string {
   const script = document.getElementById(id)!;
-  const packed = Uint8Array.fromBase64(script.textContent);
   script.remove();
-  return new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return script.textContent;
 }
 
-async function openKernel(): Promise<Kernel> {
-  const wasm = new Response(inflated('kernel')).arrayBuffer().then((bytes) => WebAssembly.instantiate(bytes));
-  // The data inflates while the module compiles.
-  const data = inflated('packed');
-  return kernel.open((await wasm).instance, data);
+async function openKernel(onTrap: (error: unknown) => void): Promise<Kernel> {
+  const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel'))));
+  return open(instance, fromBase64(instance, takeText('packed'), { onTrap }).pipeThrough(new DecompressionStream('gzip')), { onTrap });
 }
 
 // The rule of fileStem in src/app/export-as.ts, which it does not export.
@@ -55,14 +44,12 @@ function fileStem(title: string): string {
   return title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80) || 'spdx3tohtml';
 }
 
-function mount(root: HTMLElement, side: Kernel): void {
-  const given = givenCells(side);
-  side.give(given.cells);
+function mount(root: HTMLElement, side: Kernel, given: Given): void {
   const counts = { ...Object.fromEntries(TAB_IDS.map((id, i) => [id, side.counts[i]])), vulnerabilities: null } as TabCounts;
   const state = {
     lang: initialLang(document),
     // Of the state in the URL only the tab counts here.
-    screen: nextScreen(startScreen('viewOnly', 'table', 'table'), { type: 'tab', tab: decodeNav(location.hash, () => false).tab }),
+    screen: nextScreen(startScreen('viewOnly', 'table', 'table'), { type: 'tab', tab: decodeNav(location.hash, columnCheck(DEFAULT_LAYOUT)).tab }),
     selected: null as number | null,
     query: '',
     sorts: {} as Partial<Record<TabId, TableSort>>,
@@ -122,7 +109,7 @@ function mount(root: HTMLElement, side: Kernel): void {
       slice(start, end) {
         if (page?.start !== start) {
           const count = Math.min(end, shown) - start;
-          page = { start, rows: rowsOf(tab, side.rows(start, count), count, given) as Row[] };
+          page = { start, rows: rowsOf(tab, side.rows(start, count), count, given) };
         }
         return page.rows;
       },
@@ -237,16 +224,20 @@ function mount(root: HTMLElement, side: Kernel): void {
 }
 
 async function start(root: HTMLElement): Promise<void> {
-  const lang = initialLang(document);
-  if (typeof DecompressionStream === 'undefined' || typeof WebAssembly === 'undefined' || !('fromBase64' in Uint8Array)) {
-    root.textContent = text(lang, 'oldBrowser');
+  // A browser of before the content security policy knew WebAssembly refuses the module as a CompileError.
+  const say = (error: unknown): void => { root.textContent = text(initialLang(document), error instanceof WebAssembly.CompileError ? 'oldBrowser' : 'unreadable'); };
+  if (typeof DecompressionStream === 'undefined' || typeof WebAssembly === 'undefined') {
+    root.textContent = text(initialLang(document), 'oldBrowser');
     return;
   }
   try {
-    mount(root, await openKernel());
+    const side = await openKernel(say), { cells, given } = await givenCells(side);
+    side.give(cells);
+    await turn();
+    mount(root, side, given);
   } catch (error) {
     console.error(error);
-    root.textContent = text(lang, 'unreadable');
+    say(error);
   }
 }
 

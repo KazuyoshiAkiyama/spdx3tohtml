@@ -186,7 +186,6 @@ impl Reader {
         for size in &mut self.sizes {
             *size = streams.varint(HEADS) as usize;
         }
-        // First what stays, so that the memory of what goes is at the end, where the index can take it.
         self.make_strings();
         let (sizes, streams) = (&self.sizes, &mut self.streams);
         let mut small = |size: usize, differences: bool| {

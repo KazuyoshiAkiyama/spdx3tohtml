@@ -26,7 +26,7 @@ impl Hits {
     }
 }
 
-/// The strings whose lower case is not the one of their ASCII letters. The caller makes it, because the crate has no table of cases.
+/// The strings whose lower case is not the one of their ASCII letters. The caller makes it, which keeps the case table of std out of the module.
 #[derive(Default)]
 pub struct Lowered {
     /// Cells, in ascending order.
@@ -101,7 +101,7 @@ fn scan(strings: &Texts, needle: &[u8], mut hit: impl FnMut(usize)) {
 }
 
 /// The next place of the needle and true, or the place to go on from and false after 64 kB.
-// Not one loop over all bytes: a browser puts its faster code of a function in place only at the next call.
+// Not one loop over all bytes: V8 has no on-stack replacement for WebAssembly, so a running call never gets the TurboFan code.
 #[inline(never)]
 fn find(bytes: &[u8], needle: &[u8], mut at: usize) -> (usize, bool) {
     let last = needle.len() - 1;
@@ -111,7 +111,7 @@ fn find(bytes: &[u8], needle: &[u8], mut at: usize) -> (usize, bool) {
     let end = (at + (1 << 16)).min(bytes.len() - last);
     while at < end {
         let mut candidates = if at + last + 16 <= bytes.len() {
-            // SAFETY: both loads end at or before at + last + 16.
+            // SAFETY: at + last + 16 <= bytes.len(), and both loads end there or before.
             let (head, tail) = unsafe { (v128_load(bytes.as_ptr().add(at).cast()), v128_load(bytes.as_ptr().add(at + last).cast())) };
             i8x16_bitmask(v128_and(i8x16_eq(v128_or(head, first_fold), first_byte), i8x16_eq(v128_or(tail, last_fold), last_byte)))
         } else {
@@ -223,7 +223,7 @@ impl Document {
         if !hits.any() {
             return Bits::new(self.len());
         }
-        // Id code p < n is only used for the id of element p.
+        // OWN in a pattern is the id whose code is the number of the element.
         let mut found = Bits::first(&hits.ids, self.len());
         for (group, _) in self.index.groups.iter().enumerate().filter(|(_, facts)| !facts.holds_own) {
             places.rows(group).for_each(|element| found.unset(element as usize));

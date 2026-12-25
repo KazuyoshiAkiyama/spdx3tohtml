@@ -3,7 +3,14 @@
 use crate::tabs::{IDENTIFIERS, Tabs};
 use spdx3_rs::class::is_kind_of;
 
+/// The properties that vexFindings of src/model/vex.ts reads for the cells of trial/rows.ts, beside the identifiers of a vulnerability.
+const READ: [&[u8]; 10] = [b"type", b"spdxId", b"@id", b"name", b"from", b"to", b"relationshipType", b"security_withdrawnTime", b"externalIdentifierType", b"identifier"];
+
 impl Tabs {
+    pub fn write_security(&self, elements: &[u32]) -> Vec<u8> {
+        self.write_elements(elements, |group, key| READ.contains(&key) || key == b"externalIdentifier" && self.plans[group].is_security)
+    }
+
     /// The vulnerabilities, the relationships about them, and what these name, in document order. Nothing without a vulnerability or such a relationship.
     pub fn security(&self) -> Vec<u32> {
         let mut found = self.elements_where(|plan| plan.is_security);

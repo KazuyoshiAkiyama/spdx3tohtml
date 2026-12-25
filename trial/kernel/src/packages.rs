@@ -1,8 +1,9 @@
-//! What a package contains and which packages a file belongs to, with the rules of src/model/table-index.ts and scope.ts. The answers are made when asked.
+//! What a package contains and which packages a file belongs to, with the rules of src/model/table-index.ts and scope.ts.
 
 use spdx3_rs::column::{Bits, of_key, pair};
 use spdx3_rs::image::*;
 use spdx3_rs::index::FROM;
+use spdx3_rs::pause::{Pace, pause};
 use crate::tabs::*;
 
 impl Tabs {
@@ -53,7 +54,8 @@ impl Tabs {
     }
 
     /// Walks down from the packages and the collections, because a walk up from each file takes quadratic time when files contain files.
-    pub fn place_files(&mut self) {
+    pub async fn place_files(&mut self) {
+        let mut pace = Pace::default();
         let (mut files, mut holders) = (Bits::new(self.len()), Bits::new(self.len()));
         for (group, (facts, plan)) in self.index.groups.iter().zip(&self.plans).enumerate() {
             if plan.tab == FILES {
@@ -62,6 +64,7 @@ impl Tabs {
             if facts.from > 0 && self.index.kinds[facts.kind as usize].relationship_type == b"contains" {
                 self.store.places.rows(group).for_each(|relationship| self.owners_of_ids(self.sources(relationship)).for_each(|holder| holders.set(holder as usize)));
             }
+            pace.did(self.store.places.range(group).len()).await;
         }
         self.files = files;
         self.holders = holders;
@@ -69,7 +72,9 @@ impl Tabs {
         let mut seen = Bits::new(self.len());
         let mut owners = Owners { first: vec![0; self.len()], more: Vec::new() };
         for package in self.elements_where(|plan| plan.tab == PACKAGES) {
-            self.held(package, &mut seen).into_iter().filter(|&member| self.files.has(member as usize)).for_each(|member| owners.add(member, package));
+            let held = self.held(package, &mut seen);
+            pace.did(held.len()).await;
+            held.into_iter().filter(|&member| self.files.has(member as usize)).for_each(|member| owners.add(member, package));
         }
         let mut of_collections = Vec::new();
         for collection in self.elements_where(|plan| plan.is_collection && plan.tab != PACKAGES) {
@@ -77,12 +82,14 @@ impl Tabs {
             let fields = self.fields_of(collection);
             let slots = [fields[ELEMENT], fields[ROOT_ELEMENT]].into_iter().flat_map(|slot| self.ref_slots(slot));
             members.extend(self.owners_of_ids(slots.map(|slot| self.at(slot, collection) & PAYLOAD)));
+            pace.did(members.len()).await;
             members.sort_unstable();
             members.dedup();
             of_collections.extend(members.into_iter().filter(|&member| self.files.has(member as usize) && owners.first[member as usize] == 0).map(|member| pair(member, collection)));
         }
         of_collections.into_iter().for_each(|owner| owners.add((owner >> 32) as u32, owner as u32));
         owners.more.sort_unstable();
+        pause().await;
 
         // Pairs of a snippet and its file, for the snippets so far, which are in ascending order.
         let mut holders = Vec::new();
