@@ -23,19 +23,25 @@ export interface PartPool<Task, Result> {
   close(): void;
 }
 
-interface Job<Task, Result> {
-  ask: PartRequest<Task>;
+interface FinishingPool<Task, Result, Input, Output> extends PartPool<Task, Result> {
+  // Work of one worker on the results of all parts. The moved buffers leave the caller.
+  finish(input: Input, moved: Transferable[]): Promise<Output>;
+}
+
+interface Job<Task, Result, Input, Output> {
+  ask: PartRequest<Task, Input>;
+  moved: Transferable[];
   signal: AbortSignal | undefined;
-  settle(reply: PartReply<Result>): void;
+  settle(reply: PartReply<Result, Output>): void;
   fail(error: unknown): void;
 }
 
-export function partPool<Task, Result>(source: string, size: number): PartPool<Task, Result> {
+export function partPool<Task, Result, Input, Output>(source: string, size: number): FinishingPool<Task, Result, Input, Output> {
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   const workers: Worker[] = [];
   const idle: Worker[] = [];
-  const busy = new Map<Worker, Job<Task, Result>>();
-  const queue: Job<Task, Result>[] = [];
+  const busy = new Map<Worker, Job<Task, Result, Input, Output>>();
+  const queue: Job<Task, Result, Input, Output>[] = [];
   const answered = new WeakSet<Worker>();
   let broken: WorkerError | null = null;
 
@@ -53,7 +59,7 @@ export function partPool<Task, Result>(source: string, size: number): PartPool<T
     } catch (error) {
       return new WorkerError(error instanceof Error ? error.message : String(error), false);
     }
-    worker.onmessage = ({ data }: MessageEvent<PartReply<Result>>) => {
+    worker.onmessage = ({ data }: MessageEvent<PartReply<Result, Output>>) => {
       answered.add(worker);
       busy.get(worker)?.settle(data);
       done(worker);
@@ -94,22 +100,22 @@ export function partPool<Task, Result>(source: string, size: number): PartPool<T
       if (worker === undefined) return;
       queue.shift();
       busy.set(worker, job);
-      worker.postMessage(job.ask);
+      worker.postMessage(job.ask, job.moved);
     }
   }
 
-  function ask(question: PartRequest<Task>, signal: AbortSignal | undefined): Promise<PartReply<Result>> {
+  function ask(question: PartRequest<Task, Input>, signal: AbortSignal | undefined, moved: Transferable[] = []): Promise<PartReply<Result, Output>> {
     return new Promise((resolve, reject) => {
       if (broken) {
         reject(broken);
         return;
       }
-      const settle = (reply: PartReply<Result>): void => {
+      const settle = (reply: PartReply<Result, Output>): void => {
         if (reply.op === 'error') reject(reply.parts ? new PartsError(reply.message) : new Error(reply.message));
         else if (signal?.aborted) reject(signal.reason);
         else resolve(reply);
       };
-      queue.push({ ask: question, signal, settle, fail: reject });
+      queue.push({ ask: question, moved, signal, settle, fail: reject });
       pump();
     });
   }
@@ -117,11 +123,15 @@ export function partPool<Task, Result>(source: string, size: number): PartPool<T
   return {
     size,
     async run(part, count, task, signal) {
-      const reply = (await ask({ op: 'run', part, count, task }, signal)) as Extract<PartReply<Result>, { op: 'run' }>;
+      const reply = (await ask({ op: 'run', part, count, task }, signal)) as Extract<PartReply<Result, Output>, { op: 'run' }>;
       return { keys: reply.keys, bytes: reply.bytes, result: reply.result };
     },
+    async finish(input, moved) {
+      const reply = (await ask({ op: 'finish', input }, undefined, moved)) as Extract<PartReply<Result, Output>, { op: 'finish' }>;
+      return reply.output;
+    },
     async inflate(bytes) {
-      const reply = (await ask({ op: 'inflate', bytes }, undefined)) as Extract<PartReply<Result>, { op: 'inflate' }>;
+      const reply = (await ask({ op: 'inflate', bytes }, undefined)) as Extract<PartReply<Result, Output>, { op: 'inflate' }>;
       return new TextDecoder().decode(reply.text);
     },
     close() {

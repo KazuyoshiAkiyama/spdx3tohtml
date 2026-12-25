@@ -1,6 +1,7 @@
 import { primaryType } from './classify.ts';
 import { elementId, endpoints, isRelationship } from './document.ts';
 import type { JsonObject } from './json.ts';
+import { edgesOf, type Edges } from './links.ts';
 import { TAB_IDS, tabFor } from './tabs.ts';
 
 export interface PartDigest {
@@ -9,6 +10,9 @@ export interface PartDigest {
   partTypeNames: string[];
   idHashPairs: Uint32Array;
   relationshipRows: Uint32Array;
+  // A target of edges is an id that the part names: its hash is namedHashPairs[target * 2] and the word after it.
+  edges: Edges;
+  namedHashPairs: Uint32Array;
 }
 
 export const NO_ID = 0;
@@ -70,8 +74,16 @@ export function digestPart(elements: readonly JsonObject[]): PartDigest {
     if (id !== undefined) hashId(id, idHashPairs, at * 2);
     relationshipRows[at] = relationshipRowsOf(obj);
   });
-  return { tab, type, partTypeNames: types.names, idHashPairs, relationshipRows };
+  const named = new Map<string, number>();
+  const edges = edgesOf(elements, (id) => {
+    const known = named.get(id) ?? named.size;
+    named.set(id, known);
+    return known;
+  });
+  const namedHashPairs = new Uint32Array(named.size * 2);
+  for (const [id, at] of named) hashId(id, namedHashPairs, at * 2);
+  return { tab, type, partTypeNames: types.names, idHashPairs, relationshipRows, edges, namedHashPairs };
 }
 
 export const digestBuffers = (digest: PartDigest): ArrayBuffer[] =>
-  [digest.tab, digest.type, digest.idHashPairs, digest.relationshipRows].map((array) => array.buffer as ArrayBuffer);
+  [digest.tab, digest.type, digest.idHashPairs, digest.relationshipRows, digest.edges.start, digest.edges.target, digest.edges.code, digest.namedHashPairs].map((array) => array.buffer as ArrayBuffer);

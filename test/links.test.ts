@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
+import { digestPart } from '../src/model/digest.ts';
+import { factsBuilder, linked } from '../src/model/facts.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
-import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, linksOf, relationshipsOf, TO, type NamedLinks } from '../src/model/links.ts';
+import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, linksOf, relationshipsOf, TO, type Links, type NamedLinks } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
 import { linkMaps } from './support/link-maps.ts';
 
@@ -39,9 +41,25 @@ function referrersOf(index: DocumentIndex, id: string): { index: number; key: st
   return found;
 }
 
+// The parts interleave, as they do on a page, whose parts hold one kind of element each.
+function linksInParts(graph: DocumentIndex['graph'], parts: number): Links {
+  const builder = factsBuilder(graph.length);
+  for (let part = 0; part < parts; part++) {
+    const keys = Uint32Array.from([...graph.keys()].filter((position) => position % parts === part));
+    builder.add(part, keys, digestPart(Array.from(keys, (position) => graph[position]!)));
+  }
+  return linked(builder.done().unlinked).links;
+}
+
+function assertSameInParts(index: DocumentIndex, parts: number): void {
+  const { unknown, unknownAt, ...whole } = linksOf(index);
+  assert.deepEqual(linksInParts(index.graph, parts), whole);
+}
+
 function assertSameAsMaps(doc: SpdxDocument): void {
   const index = documentIndex(doc);
   const links = linksOf(index);
+  for (const parts of [1, 3]) assertSameInParts(index, parts);
   const derived = derive(links, index.graph);
   const { relationshipsById, referrersById } = linkMaps(index.graph);
   assert.deepEqual(derived.relationships, relationshipsById);
@@ -58,7 +76,7 @@ function inline(graph: object[]): SpdxDocument {
 
 const info = { type: 'CreationInfo', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:t:ann'] };
 
-describe('the links of a document', () => {
+describe('the links of a document, read whole and in parts', () => {
   it('carry what the two maps of the reference carry, for every document of the corpus', (t) => {
     for (const sample of SAMPLES) {
       if (sample.expect.exit === 0 && presentOrSkip(sample, t)) assertSameAsMaps(parseDocument(sampleText(sample)));

@@ -1,8 +1,14 @@
 import { servePartWorker } from '../parts/index.ts';
-import { digestBuffers, digestPart } from '../model/digest.ts';
+import { digestBuffers, digestPart, type PartDigest } from '../model/digest.ts';
+import { linked, linkedBuffers, type LinkedFacts, type UnlinkedFacts } from '../model/facts.ts';
 
 export interface DigestTask {
   kind: 'digest';
 }
 
-servePartWorker((part, _task: DigestTask) => digestPart(part.elements), digestBuffers);
+servePartWorker<DigestTask, PartDigest, UnlinkedFacts, LinkedFacts>({
+  run: (part) => digestPart(part.elements),
+  runBuffers: digestBuffers,
+  finish: linked,
+  finishBuffers: linkedBuffers,
+});

@@ -11,6 +11,7 @@ import { graphOf, parseDocument, withGraph, type SpdxDocument } from '../src/mod
 import { WHOLE_DOCUMENT_COLUMNS, needsWholeDocument } from '../src/model/tab-rules.ts';
 import { documentPanel, rowsOf, tabCounts, tabRows } from '../src/model/tables.ts';
 import { documentIndex } from '../src/model/index.ts';
+import { linksOf } from '../src/model/links.ts';
 import type { JsonObject } from '../src/model/json.ts';
 import { cellSelector, fire, open, ROW, shownCellTexts } from './support/table-page.ts';
 import { TAB_IDS } from '../src/model/tabs.ts';
@@ -140,6 +141,13 @@ describe('a page that opens its parts in workers', () => {
     legacy.click('button[data-role="page-next"]');
     assert.deepEqual([firstPage, secondPage], [whole, legacy.table('to')]);
     assert.deepEqual([firstPage.length, secondPage.slice(0, 2)], [1000, [['c'], ['d']]]);
+  });
+
+  it('has the links of the whole document once its parts are read', async () => {
+    const { facts } = await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {});
+    const { unknown, unknownAt, ...whole } = linksOf(documentIndex(RICH));
+    assert.ok(new Set(facts.partOf).size > 1);
+    assert.deepEqual(facts.links, whole);
   });
 
   it('keeps the parts of the shown page alone, after a quick turn there and back and after a turn to another tab', async () => {

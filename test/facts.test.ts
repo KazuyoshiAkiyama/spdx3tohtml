@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { digestPart } from '../src/model/digest.ts';
-import { factsBuilder, positionsOf, relationshipRowCount, type Facts } from '../src/model/facts.ts';
+import { digestPart, hashId } from '../src/model/digest.ts';
+import { factsBuilder, linked, positionsOf, relationshipRowCount, type Facts } from '../src/model/facts.ts';
 import type { JsonObject } from '../src/model/json.ts';
 
 const pkg = (id: string): JsonObject => ({ type: 'software_Package', spdxId: id, name: id });
@@ -11,7 +11,8 @@ type PositionedPart = [position: number, element: JsonObject][];
 function factsOf(parts: PositionedPart[]): Facts {
   const builder = factsBuilder(parts.flat().length);
   parts.forEach((part, at) => builder.add(at, Uint32Array.from(part.map(([position]) => position)), digestPart(part.map(([, obj]) => obj))));
-  return builder.done();
+  const { facts, unlinked } = builder.done();
+  return { ...facts, ...linked(unlinked) };
 }
 
 describe('the facts of a document read in parts', () => {
@@ -28,6 +29,16 @@ describe('the facts of a document read in parts', () => {
     assert.deepEqual(positionsOf(facts, 'twin'), [0, 2]);
     assert.deepEqual([...facts.tabRows.packages], [0, 1, 2]);
     assert.deepEqual([...facts.partOf], [1, 1, 0]);
+  });
+
+  it('keeps two ids apart whose hashes share the first 32 bits', () => {
+    const [carried, missing] = ['urn:t:4630', 'urn:t:38477'];
+    const hashes = new Uint32Array(4);
+    [carried, missing].forEach((id, at) => hashId(id, hashes, at * 2));
+    assert.equal(hashes[0], hashes[2]);
+    const facts = factsOf([[[0, pkg(carried)], [1, { type: 'Relationship', spdxId: 'r', from: carried, to: [missing] }]]]);
+    assert.deepEqual([positionsOf(facts, carried), positionsOf(facts, missing)], [[0], []]);
+    assert.deepEqual([...facts.links.target], [0, 2]);
   });
 
   it('puts only the first SpdxDocument on the Document tab', () => {

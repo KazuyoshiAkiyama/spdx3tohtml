@@ -24,8 +24,8 @@ export class InProcessBlobWorker {
     });
   }
 
-  postMessage(data: unknown): void {
-    const copy = structuredClone(data);
+  postMessage(data: unknown, transfer: Transferable[] = []): void {
+    const copy = structuredClone(data, { transfer });
     void this.#ready.then(() => this.#scope.onmessage?.({ data: copy }));
   }
 
