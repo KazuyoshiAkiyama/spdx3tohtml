@@ -166,6 +166,11 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   tableWrap.append(host);
   const inspector = el(owner, 'div');
   inspector.id = 'inspector';
+  // One status in the page whose text changes, because a screen reader may not read out a status that comes with its text.
+  const note = el(owner, 'p', { dataRole: 'details-note' });
+  note.setAttribute('role', 'status');
+  const details = el(owner, 'div');
+  details.append(inspector, note);
   const sideLabel = el(owner, 'span', { className: 'side-label', dataRole: 'side-label' });
   const fold = iconButton(owner, 'fold', '');
   fold.dataset['role'] = 'side-collapse';
@@ -175,7 +180,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   sideBar.append(fold, sideLabel);
   const side = el(owner, 'aside');
   side.id = 'side';
-  side.append(sideBar, inspector);
+  side.append(sideBar, details);
   const workspace = el(owner, 'main');
   workspace.id = 'workspace';
   workspace.append(tableWrap, side);
@@ -212,15 +217,18 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   }
 
   function show({ shown, relatives }: Details): void {
+    note.textContent = '';
     sideLabel.textContent = shown ? `${nodeLabel(shown.element)} · ${primaryType(shown.element)}` : text(lang, 'noneSelected');
     renderInspector(inspector, shown, NO_NODE_ACTIONS, relatives, NO_EXTRAS, lang, 'viewOnly', { ...NO_EDITS, copy: commands.copy, select, relative: select });
   }
 
   function showNote(key: CopyKey): void {
-    const note = el(owner, 'p', { text: text(lang, key), dataRole: 'details-note' });
-    note.setAttribute('role', 'status');
+    note.textContent = text(lang, key);
     sideLabel.textContent = note.textContent;
-    inspector.replaceChildren(el(owner, 'h2', { text: text(lang, 'details') }), note);
+    const heading = el(owner, 'h2', { text: text(lang, 'details') });
+    // The focus of a control that the note replaces comes here.
+    heading.tabIndex = -1;
+    inspector.replaceChildren(heading);
   }
 
   async function select(index: number): Promise<void> {

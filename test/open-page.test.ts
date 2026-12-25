@@ -523,6 +523,44 @@ describe('a page that opens its parts in workers', () => {
     });
   });
 
+  it('keeps the focus in the panel after a jump to a relative, also when its details cannot be read', async () => {
+    let failures = 0;
+    const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.hold(parts)) }) });
+    await tableIn(root, 'licenses', []);
+    const find = finder(root);
+    const status = find('[data-role="details-note"]');
+    const logged = console.error;
+    console.error = () => {};
+    const { focused, restore } = watchFocus(root.ownerDocument);
+    const jump = (): void => {
+      find('[data-role="inspector-jump"]').focus();
+      fire(find('[data-role="inspector-jump"]'), 'click');
+    };
+    try {
+      fire(find(ROW), 'click');
+      await shownWhen(() => nameShown(root) === 'MIT');
+      assert.equal(status.textContent, '');
+      jump();
+      await shownWhen(() => nameShown(root) === 'library');
+      await settled();
+      assert.equal(focused(), find('[data-role="inspector-jump"]'));
+
+      failures = 1;
+      jump();
+      await settled();
+      assert.match(status.textContent ?? '', /^The details of this element cannot be read/);
+      assert.equal(find('[data-role="details-note"]'), status);
+      assert.equal(focused(), find('#inspector h2'));
+
+      fire(find(ROW), 'click');
+      await shownWhen(() => nameShown(root) === 'MIT');
+      assert.equal(status.textContent, '');
+    } finally {
+      restore();
+      console.error = logged;
+    }
+  });
+
   it('says once that the details cannot be read, and reads them again at the next click', async () => {
     let failures = 0;
     const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.hold(parts)) }) });
