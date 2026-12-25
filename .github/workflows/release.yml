@@ -65,7 +65,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/packed" ./release/*.tgz
           test "v$("$RUNNER_TEMP/packed/node_modules/.bin/spdx3tohtml" --version)" = "$GITHUB_REF_NAME"
-      - name: Rehearse the publish
+      - name: Dry run of the publish
         run: npm publish ./release/*.tgz --access public ${{ contains(github.ref_name, '-') && '--tag next' || '' }} --dry-run
       - name: Choose between a publish and a dry run
         id: mode
