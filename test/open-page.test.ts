@@ -119,6 +119,26 @@ async function openLarge(doc: SpdxDocument, options: { partCharacters?: number; 
   return root;
 }
 
+// linkedom has no activeElement, no scrolling and no layout, and its focus() only fires a focus event.
+function watchFocus(owner: Document): { focused: () => Element; restore: () => void } {
+  const page = globalThis.HTMLElement.prototype;
+  const { focus, scrollIntoView, getClientRects } = page;
+  let focused: HTMLElement | null = null;
+  Object.assign(page, {
+    focus(this: HTMLElement) { focused = this; },
+    scrollIntoView() {},
+    getClientRects: () => [{}],
+  });
+  Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : owner.body) });
+  return {
+    focused: () => owner.activeElement as Element,
+    restore() {
+      Object.assign(page, { focus, scrollIntoView, getClientRects });
+      Reflect.deleteProperty(owner, 'activeElement');
+    },
+  };
+}
+
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50));
 
 const MANY_ENDS = withGraph(RICH, [{ type: 'software_Package', spdxId: 'urn:a', name: 'a' }, ...['b', 'c', 'd'].map((name) => ({ type: 'software_File', spdxId: `urn:${name}`, name })), ...Array.from({ length: 1000 }, (_, at): JsonObject => ({ type: 'Relationship', spdxId: `urn:r${at}`, from: 'urn:a', relationshipType: 'contains', to: at === 999 ? ['urn:b', 'urn:c', 'urn:d'] : ['urn:b'] }))]);
@@ -290,31 +310,20 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual([keys().at(-1), focused], [lastOfFirst, lastOfFirst]);
   });
 
-  // linkedom has no activeElement and its focus() only fires a focus event, so the spy stands in for both.
   async function turnBackFromSecondPage(failTurn: boolean): Promise<{ root: HTMLElement; focused: () => Element; restore: () => void }> {
     const opened = await openDocument(partsOf(await pageOf(MANY_ENDS, 20_000)), CACHE, () => {});
     let failures = 0;
     const holding = heldPartsOnlyStore(opened.store).store;
     const store: PartStore = { ...holding, hold: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : holding.hold(parts)) };
     const root = freshRoot();
-    const owner = root.ownerDocument;
     await mountLarge(root, { ...opened, store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'relationships', []);
     root.querySelector<HTMLButtonElement>('button[data-role="page-next"]')?.click();
     await tableIn(root, 'relationships', []);
-    const { focus } = globalThis.HTMLElement.prototype;
-    let focused: HTMLElement | null = null;
-    globalThis.HTMLElement.prototype.focus = function spy(this: HTMLElement): void {
-      focused = this;
-    };
-    Object.defineProperty(owner, 'activeElement', { configurable: true, get: () => (focused?.isConnected === true ? focused : owner.body) });
-    const restore = (): void => {
-      globalThis.HTMLElement.prototype.focus = focus;
-      Reflect.deleteProperty(owner, 'activeElement');
-    };
+    const { focused, restore } = watchFocus(root.ownerDocument);
     failures = failTurn ? 1 : 0;
     fire(root.querySelector(ROW) as Element, 'keydown', 'ArrowUp');
-    return { root, focused: () => owner.activeElement as Element, restore };
+    return { root, focused, restore };
   }
 
   it('forgets the edge row of an arrow turn whose page fails to read, so the next turn by a button leaves the focus alone', async () => {
@@ -546,6 +555,37 @@ describe('a page that opens its parts in workers', () => {
     await shownWhen(() => typeShown(root) !== '');
   });
 
+  it('focuses the field of a double click once the details are read, unless the user moved the focus on', async () => {
+    let gate: Promise<void> | null = null;
+    const root = await openLarge(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, async hold(parts) {
+      await gate;
+      return store.hold(parts);
+    } }) });
+    await tableIn(root, 'packages', []);
+    const find = finder(root);
+    const { focused, restore } = watchFocus(root.ownerDocument);
+    const cellOf = (key: string): HTMLElement => find(`${ROW}[data-key="${key}"] ${cellSelector('id')}`);
+    const [first, second] = [...root.querySelectorAll<HTMLElement>(ROW)].map((row) => row.dataset['key'] ?? '');
+    try {
+      fire(cellOf(first ?? ''), 'dblclick');
+      await shownWhen(() => typeShown(root) !== '');
+      await settled();
+      assert.equal(focused(), find('#inspector [data-key="spdxId"]'));
+
+      let pass = (): void => {};
+      gate = new Promise((resolve) => { pass = resolve; });
+      fire(cellOf(second ?? ''), 'dblclick');
+      const search = find('[data-role="table-search"]');
+      search.focus();
+      pass();
+      await shownWhen(() => nameShown(root) === 'library');
+      await settled();
+      assert.equal(focused(), search);
+    } finally {
+      restore();
+    }
+  });
+
   it('says that a view is not available yet when the user sorts, filters, or searches', async () => {
     const root = freshRoot();
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
@@ -576,7 +616,7 @@ describe('a page that opens its parts in workers', () => {
     const owner = root.ownerDocument;
     await mountLarge(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     await tableIn(root, 'files', []);
-    const cell = finder(root)(`.tabulator-tableholder ${cellSelector('name')}`);
+    const cell = finder(root)(`.tabulator-tableholder ${cellSelector('id')}`);
     fire(cell, 'contextmenu');
     assert.deepEqual([...root.querySelectorAll<HTMLElement>('[data-role="row-menu"] button')].map((item) => item.dataset['role']), ['menu-details', 'menu-copy-cell']);
     // The DOM of the tests has no clipboard and no selection: the page copies from a hidden field, as on iOS.

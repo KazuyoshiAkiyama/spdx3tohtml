@@ -276,7 +276,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
     async inspect(source) {
       setFolded(false);
       await select(source.index);
-      if (selected === source.index) focusField(inspector, source.key);
+      if (selected === source.index && page.focusIsFree()) focusField(inspector, source.key);
     },
     add: tooLarge,
     rowsBehind: () => 0,

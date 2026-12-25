@@ -174,6 +174,7 @@ export interface TablePage {
   reveal(index: number): void;
   revealEntry(key: string): void;
   focusRoot(field: string): void;
+  focusIsFree(): boolean;
   redraw(): void;
   dismiss(): boolean;
 }
@@ -855,6 +856,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     focusRoot(field) {
       [...body.querySelectorAll<HTMLElement>('[data-root-field]')].find((pair) => pair.dataset['rootField'] === field)?.focus();
     },
+    focusIsFree: () => focusIsFree(body),
     redraw() {
       grid?.grid.redraw();
     },
