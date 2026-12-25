@@ -119,6 +119,7 @@ The page, the command, and the documents use one plain word for each thing, in E
   | `An element of @graph is too large` | `An item of @graph is too large` |
   | `Known columns:` | `Built-in columns:` |
   | `is the property of the known column` | `is the property of the built-in column` |
+  | `write the bare name attributionText` | `write attributionText, without the profile prefix` |
 
 - The columns **Files** and **Dependencies** of Packages are wider by default, 120 and 164 pixels in place of 72 and 110, so that their headings fit. A configuration file that sets a width keeps it.
 - A configuration that lists `comment` now gets the built-in column in every table. Its cell shows the first line of the comment.

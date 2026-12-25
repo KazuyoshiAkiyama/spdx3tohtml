@@ -2,7 +2,7 @@
 #
 # spdx3tohtml --print-default-config prints this text, and
 # docs/config-reference.yaml contains the same text. It is a valid
-# configuration, and it gives the default layout. Keep it, delete what you do
+# configuration, and it gives the default columns. Keep it, delete what you do
 # not want, and pass the result with --config. A column the default does not
 # show is a commented-out line: remove the "# " in front of it to show it. Do
 # not edit this file in the repository. npm run generate-columns writes it
@@ -138,9 +138,9 @@ tables:
       # vex: {}
       # Any SPDX 3.0.1 property of the elements of the packages table can be a
       # column too. Write its name without the profile prefix; the prefixed
-      # name is only accepted when two properties of the table share the bare
-      # name. The heading shows the full SPDX name. A name that no element of
-      # the table can have is an error.
+      # name is only accepted when two properties of the table have the same
+      # name without it. The heading shows the full SPDX name. A name that no
+      # element of the table can have is an error.
       # builtTime: {level: optional, width: 180}
   vulnerabilities:
     # Whether the first column stays in view while the table scrolls sideways.
@@ -189,9 +189,9 @@ tables:
       spdxId: {width: 260, monospace: true}
       # Any SPDX 3.0.1 property of the elements of the vulnerabilities table
       # can be a column too. Write its name without the profile prefix; the
-      # prefixed name is only accepted when two properties of the table share
-      # the bare name. The heading shows the full SPDX name. A name that no
-      # element of the table can have is an error.
+      # prefixed name is only accepted when two properties of the table have
+      # the same name without it. The heading shows the full SPDX name. A name
+      # that no element of the table can have is an error.
       # publishedTime: {width: 180}
   files:
     # Whether the first column stays in view while the table scrolls sideways.
@@ -240,9 +240,9 @@ tables:
       spdxId: {level: required, width: 260, monospace: true}
       # Any SPDX 3.0.1 property of the elements of the files table can be a
       # column too. Write its name without the profile prefix; the prefixed
-      # name is only accepted when two properties of the table share the bare
-      # name. The heading shows the full SPDX name. A name that no element of
-      # the table can have is an error.
+      # name is only accepted when two properties of the table have the same
+      # name without it. The heading shows the full SPDX name. A name that no
+      # element of the table can have is an error.
       # lineRange: {width: 200}
   licenses:
     # Whether the first column stays in view while the table scrolls sideways.
@@ -272,9 +272,9 @@ tables:
       spdxId: {level: required, width: 260, monospace: true}
       # Any SPDX 3.0.1 property of the elements of the licenses table can be a
       # column too. Write its name without the profile prefix; the prefixed
-      # name is only accepted when two properties of the table share the bare
-      # name. The heading shows the full SPDX name. A name that no element of
-      # the table can have is an error.
+      # name is only accepted when two properties of the table have the same
+      # name without it. The heading shows the full SPDX name. A name that no
+      # element of the table can have is an error.
       # isOsiApproved: {width: 140}
   relationships:
     # Whether the first column stays in view while the table scrolls sideways.
@@ -304,9 +304,9 @@ tables:
       spdxId: {level: required, width: 260, monospace: true}
       # Any SPDX 3.0.1 property of the elements of the relationships table can
       # be a column too. Write its name without the profile prefix; the
-      # prefixed name is only accepted when two properties of the table share
-      # the bare name. The heading shows the full SPDX name. A name that no
-      # element of the table can have is an error.
+      # prefixed name is only accepted when two properties of the table have
+      # the same name without it. The heading shows the full SPDX name. A name
+      # that no element of the table can have is an error.
       # completeness: {width: 150}
   other:
     # Whether the first column stays in view while the table scrolls sideways.
@@ -338,7 +338,7 @@ tables:
       spdxId: {level: required, width: 260, monospace: true}
       # Any SPDX 3.0.1 property of the elements of the other table can be a
       # column too. Write its name without the profile prefix; the prefixed
-      # name is only accepted when two properties of the table share the bare
-      # name. The heading shows the full SPDX name. A name that no element of
-      # the table can have is an error.
+      # name is only accepted when two properties of the table have the same
+      # name without it. The heading shows the full SPDX name. A name that no
+      # element of the table can have is an error.
       # description: {width: 300, wrap: true}

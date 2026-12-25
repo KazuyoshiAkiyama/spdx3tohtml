@@ -114,6 +114,7 @@ const REPLACED_WORDS: readonly (readonly [RegExp, string])[] = [
   [/\bharness(es)?\b/i, 'test script'],
   [/\b(heavy|light) tier\b/i, 'heavy tests, light tests'],
   [/\bbug hunt\b/i, 'the defect search, with its date'],
+  [/\bbare names?\b/i, 'the name without the profile prefix'],
   [/ドキュメント/, '文書'],
   [/部品/, 'パレット'],
   [/供給者/, 'サプライヤー'],

@@ -145,7 +145,7 @@ describe('combobox', () => {
     assert.deepEqual(options(), PURPOSES);
     assert.equal(list()?.hidden, false);
     assert.equal(list()?.getAttribute('role'), 'listbox');
-    assert.equal(list()?.getAttribute('aria-label'), 'Candidates');
+    assert.equal(list()?.getAttribute('aria-label'), 'Suggestions');
     assert.equal(input.getAttribute('aria-expanded'), 'true');
     assert.equal(input.getAttribute('aria-controls'), list()?.id);
     assert.equal(highlighted(), undefined);

@@ -24,9 +24,9 @@ tables:
 
 A column name that is not a built-in column of the table can be any SPDX 3.0.1 property that an element of that table can have. The bundled SPDX schema is the only source of the names, so a name that the schema does not have is an error.
 
-A column for a property that the reference does not list is a property column. Write the name of the property without the profile prefix, which is its bare name. The column for `software_attributionText` is `attributionText`. The heading shows the full SPDX name. The prefixed name is accepted only when two properties of one table share a bare name, and then the bare name is an error. SPDX 3.0.1 has no such pair, so the bare name always works today.
+A column for a property that the reference does not list is a property column. Write the name of the property without the profile prefix. The column for `software_attributionText` is `attributionText`. The heading shows the full SPDX name. The prefixed name is accepted only when two properties of one table have the same name without the prefix, and then the name without the prefix is an error. SPDX 3.0.1 has no such pair, so the name without the prefix always works.
 
-A column has one spelling. The prefixed name of a property that has a bare name is an error, and so is the property of a built-in column under its prefixed name.
+A column has one spelling. The prefixed name of a property is an error, and so is the name of the property that a built-in column shows, when the column has another name.
 
 ```yaml
 version: 1
@@ -103,7 +103,7 @@ tables:
 Config tables.packages.columns.isOsiApproved: unknown column. isOsiApproved is an SPDX property, but no element of the packages table can have it. Write it under tables.licenses.columns instead. Built-in columns: name, vex, spdxId, type, packageVersion, suppliedBy, originatedBy, downloadLocation, verifiedUsing, homePage, hasConcludedLicense, hasDeclaredLicense, copyrightText, packageUrl, cpe, notice, comment, primaryPurpose, files, dependencyCount, dependencies, vulnerabilities. Any SPDX 3.0.1 property of the elements in this table is also accepted
 ```
 
-A prefixed name where the bare name works:
+A name with the profile prefix, where the name without it works:
 
 ```yaml error
 version: 1
@@ -115,7 +115,7 @@ tables:
 ```
 
 ```text
-Config tables.packages.columns.software_attributionText: write the bare name attributionText. The profile prefix is only accepted when two properties of this table share one bare name
+Config tables.packages.columns.software_attributionText: write attributionText, without the profile prefix. The prefix is only accepted when two properties of this table have the same name without it
 ```
 
 A contradiction between widths. The page never changes a number of the file:

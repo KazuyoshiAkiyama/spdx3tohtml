@@ -525,7 +525,7 @@ describe('editing a cell in place', () => {
     assert.equal(input.getAttribute('role'), 'combobox');
     const list = page.find('.table-floating [data-role="combobox-list"]');
     assert.equal(list.getAttribute('role'), 'listbox');
-    assert.equal(list.getAttribute('aria-label'), 'Candidates');
+    assert.equal(list.getAttribute('aria-label'), 'Suggestions');
     assert.equal(input.getAttribute('aria-expanded'), 'true');
     assert.equal(input.getAttribute('aria-controls'), list.id);
     page.fire(input, 'keydown', 'ArrowDown');

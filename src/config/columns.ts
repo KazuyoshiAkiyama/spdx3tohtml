@@ -90,7 +90,7 @@ export function resolveColumnName(tab: GridTab, name: string, path: string): Res
     const backing = [...COLUMN_NAMES[tab]].find(([, id]) => COLUMN_PROPERTY[id] === chosen);
     if (backing !== undefined) throw new ConfigError(`${path}: ${chosen} is the property of the built-in column ${backing[0]}. Write ${backing[0]}`);
     if (sharing.length === 1 && name !== bare) {
-      throw new ConfigError(`${path}: write the bare name ${bare}. The profile prefix is only accepted when two properties of this table share one bare name`);
+      throw new ConfigError(`${path}: write ${bare}, without the profile prefix. The prefix is only accepted when two properties of this table have the same name without it`);
     }
     return { id: propertyColumnId(chosen), kind: propertyColumnKind(tab, chosen) ?? 'text' };
   }
