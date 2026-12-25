@@ -36,7 +36,7 @@ function noticesPlugin(graphInputs: readonly string[]): Plugin {
   };
 }
 
-// dist/part-worker.js is a copy for the size budget and the tests.
+// dist/part-worker.js is a copy for the size limit and the tests.
 function inlinePartWorkerPlugin(): Plugin {
   let code = '';
   return {

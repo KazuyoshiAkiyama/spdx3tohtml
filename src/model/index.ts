@@ -13,13 +13,13 @@ export function firstNode(lookup: NodeLookup, id: string): JsonObject | undefine
   return position === undefined ? undefined : lookup.at(position);
 }
 
-// What a view of one element reads. unknownAt is absent where the strings of the ids are not in memory (see Facts.links), and
-// the links of an id that no element carries then read as none: ask only for the id of an element.
+// What a view of one element reads. unknownAt is absent where the strings of the ids are not in memory (see ElementColumns.links), and
+// the links of an id that no element has then read as none: ask only for the id of an element.
 export interface ElementSource extends NodeLookup {
   readonly links: Links & Partial<Pick<NamedLinks, 'unknownAt'>>;
 }
 
-// links is null for a document whose links did not fit in memory (see Facts.links).
+// links is null for a document whose links did not fit in memory (see ElementColumns.links).
 export type StoredSource = NodeLookup & { readonly links: ElementSource['links'] | null };
 
 export const hasLinks = (source: StoredSource): source is ElementSource => source.links !== null;

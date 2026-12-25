@@ -5,7 +5,7 @@ import { MODEL_CARDINALITY_UPDATES } from './model-cardinality.generated.ts';
 import { CLASS_PARENTS, CLASS_PROPERTIES } from './schema-facts.generated.ts';
 
 // The cardinality that the SPDX 3 model sets on a property a class inherits,
-// which the JSON Schema does not carry.
+// which the JSON Schema does not contain.
 interface ModelBound {
   key: string;
   minCount: number;

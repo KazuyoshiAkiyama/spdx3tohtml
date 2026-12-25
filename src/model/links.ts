@@ -23,11 +23,11 @@ export interface Edges {
 }
 
 // target names the first element with a duplicate spdxId, so a consumer expands it to every one through byId. An id that
-// no element carries is n + k, where k counts these ids in edge order.
+// no element has is n + k, where k counts these ids in edge order.
 // The edges into t are incomingStart[t] to incomingStart[t + 1] - 1 of incoming, which holds the source of each, and of incomingCode, which
 // holds its code. t is one of the n positions, then an unknown id, then one last target that no edge enters, for an id that
 // nothing names. The relationship ends come first and then the property references, each in edge order, which is document order.
-// So a self-relationship is an edge into itself, and a relationship that names t in several slots has several edges into t.
+// So a self-relationship is an edge into itself, and a relationship that names t several times has several edges into t.
 export interface Links extends Edges {
   readonly incomingStart: Uint32Array;
   readonly incoming: Uint32Array;
@@ -116,7 +116,7 @@ function targetOf({ first, links }: ElementSource, id: string): number {
   return first(id) ?? links.unknownAt?.get(id) ?? links.incomingStart.length - 2;
 }
 
-// The relationships that name id at an end, each once, in document order. An id that several elements carry is one target.
+// The relationships that name id at an end, each once, in document order. An id that several elements have is one target.
 export function relationshipsOf(source: ElementSource, id: string): number[] {
   const { links } = source;
   const target = targetOf(source, id);

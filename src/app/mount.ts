@@ -464,7 +464,7 @@ export function mount(options: MountOptions): Mounted {
     return active instanceof HTMLElement && active !== doc.body ? rememberFocusTarget(active) : null;
   }
 
-  // The Tab key commits a field, and the commit redraws the inspector before the focus arrives.
+  // The Tab key commits a field, and the commit redraws the details panel before the focus arrives.
   function noteLeaving(section: HTMLElement): void {
     section.addEventListener('keydown', (event) => {
       leaving = null;

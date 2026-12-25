@@ -13,7 +13,7 @@ export interface BuiltRow {
 export const asRow = ({ key, index, cells, marked }: BuiltRow): Row => ({ key, index, marked, cells: () => cells });
 
 // Once the tables read hold more than 1,000,000 rows, about 0.9 GB at the 0.9 kB of a row of Files in Chromium 160, the last one read keeps
-// its cells and the others let theirs go. One table past the budget keeps all of them: 1,169 MiB for the 1,328,856 Files of the 1.4 GB page.
+// its cells and the others free theirs. One table past the limit keeps all of them: 1,169 MiB for the 1,328,856 Files of the 1.4 GB page.
 const CACHED_ROW_LIMIT = 1_000_000;
 // Weak, so the tables of a replaced document go with it; their rows still count until the next eviction, which then comes early.
 let cached: WeakRef<TableCells>[] = [];
@@ -25,7 +25,7 @@ export function beforeCellsBuild(run: () => void): void {
 }
 
 export class TableCells {
-  // null = let go: the next read builds the cells again.
+  // null = freed: the next read builds the cells again.
   private cells: (Cells | undefined)[] | null = null;
   readonly rows: readonly TableRow[];
   private readonly rowsOfElement: (at: number) => readonly BuiltRow[];

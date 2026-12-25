@@ -123,7 +123,7 @@ interface Details {
 
 const NO_DETAILS: Details = { shown: null, related: NO_RELATED };
 
-// shortcut: the relations of an element are not shown when its details need more than 64 parts, because the page reads each relationship for its type (60 parts take 0.6 s and 900 MB). Upgrade when the links hold the type of each relationship.
+// shortcut: the relationships of an element are not shown when its details need more than 64 parts, because the page reads each relationship for its type (60 parts take 0.6 s and 900 MB). Upgrade when the links hold the type of each relationship.
 const DETAILS_PARTS = 64;
 
 async function storedDetails(doc: StoredDocument, index: number, licenseTexts: LicenseTexts | null, signal: AbortSignal): Promise<Details> {

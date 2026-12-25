@@ -27,7 +27,7 @@ interface StoreOptions<Task, Result> {
   task: Task;
   asElement(value: JsonObject): JsonObject;
   onPart(part: number, read: { keys: Uint32Array; result: Result }): void;
-  // Parts that no hold keeps leave memory, oldest first, past this many characters of JSON.
+  // Parts that no pin keeps leave memory, oldest first, past this many characters of JSON.
   cacheCharacters: number;
 }
 

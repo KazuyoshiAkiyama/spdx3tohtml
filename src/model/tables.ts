@@ -143,7 +143,7 @@ export function visibleColumns(columns: readonly Column[], hidden: ReadonlySet<C
 
 export interface Row {
   key: string;
-  // The position in the graph of the document the rows were built from; null for a removed row of the diff, which carries removedElement.
+  // The position in the graph of the document the rows were built from; null for a removed row of the diff, which has removedElement.
   index: number | null;
   // Built on the first call and kept, but rebuilt once reading other tables pushes it out: never compare it by identity across such reads, and never mutate it.
   cells(): Cells;
