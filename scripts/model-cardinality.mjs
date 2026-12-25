@@ -1,7 +1,7 @@
 // Generates src/model/model-cardinality.generated.ts from the SPDX 3 model
 // source: the "External properties restrictions" section of each class file,
 // which the specification site shows as "External properties cardinality
-// updates". The JSON Schema does not carry these, so they cannot come from
+// updates". The JSON Schema does not contain these, so they cannot come from
 // scripts/schema-facts.mjs.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ function modelCardinality(modelDir) {
       for (const update of updates) {
         const fact = known.get(update.declaredBy)?.find((prop) => prop.key === update.key);
         if (!fact) throw new Error(`model-cardinality: ${cls} does not inherit ${update.key} from ${update.declaredBy} in the schema`);
-        if (update.minCount === undefined && update.maxCount === undefined) throw new Error(`model-cardinality: ${cls} ${update.key} carries no count`);
+        if (update.minCount === undefined && update.maxCount === undefined) throw new Error(`model-cardinality: ${cls} ${update.key} has no count`);
       }
       rows.push([cls, updates.map(({ key, minCount, maxCount }) => ({ key, ...(minCount === undefined ? {} : { minCount }), ...(maxCount === undefined ? {} : { maxCount }) }))]);
     }

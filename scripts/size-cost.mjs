@@ -2,12 +2,12 @@
 // Usage: node scripts/size-cost.mjs <mode> [runs]
 //   app | app4x             the inline app script of a page of fixtures/minimum-elements.spdx.json (4x: CPU throttled)
 //   style                   the style element of the same page
-//   graph                   the element that carries the graph code as text, which the page does not run at load
+//   graph                   the element that contains the graph code as text, which the page does not run at load
 //   lcp | fcp               largest contentful paint; whether the app script ends before first contentful paint
 //   inline-pad1 | inline-pad2 | inline-code | worker   sweeps across memory and cache boundaries
 //   split                   a script near 1 MiB placed before and after the 1 MiB offset of the file
 // WDENSE=1 sweeps the worker around 256,000 and 2 MiB.
-// app and style modes also time a fixed 1 MiB synthetic script (probe) after each run: compare it with docs/size-limits.md
+// app and style modes also time a fixed 1 MiB synthetic script after each run: compare it with docs/size-limits.md
 // before trusting a cost. Run `npm run build` first. Prints one JSON line per point to stdout. Not part of the test suite.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

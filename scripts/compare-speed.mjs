@@ -1,6 +1,6 @@
 // Compares the page speed of this checkout with a base checkout, such as main, on small and real documents.
 // Usage: node scripts/compare-speed.mjs --base <checkout> [--runs <n>] [--samples <file.jsonl>] [document.json]...
-// Both checkouts must be built. --samples keeps the runs in a file, which the gate empties first.
+// Both checkouts must be built. --samples keeps the runs in a file, which this script empties first.
 // A metric fails when the median of this checkout is above the median of the base by more than 5 %
 // and by more than the larger interquartile range of the two. The exit code is 1 when one fails.
 import { spawnSync } from 'node:child_process';

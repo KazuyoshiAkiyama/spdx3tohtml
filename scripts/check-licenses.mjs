@@ -22,7 +22,7 @@ for (const file of LOCKFILES) {
 }
 
 if (problems.size > 0) {
-  console.error(`These dependencies have a license that THIRD-PARTY.md does not list for them:\n${[...problems].join('\n')}\nReplace the dependency, or ask the owner to accept the license in src/notice/declared.ts and run npm run generate-third-party.`);
+  console.error(`These dependencies have a license that THIRD-PARTY.md does not list for them:\n${[...problems].join('\n')}\nReplace the dependency, or ask a maintainer to accept the license in src/notice/declared.ts and run npm run generate-third-party.`);
   process.exit(1);
 }
 console.log(`${checked} dependencies have a license that THIRD-PARTY.md lists: ${[...new Set(accepted.map(({ license }) => license))].join(', ')}`);
