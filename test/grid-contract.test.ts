@@ -21,7 +21,7 @@ const MODEL: GridModel<GridRow> = {
   rows: ROWS,
   wholeColumnRows: null,
   selected: 1,
-  entry: null,
+  selectedRowKey: null,
   sort: { column: 'name', direction: 'desc' },
   titles: { name: 'Name' },
   hints: { name: 'The name of the element' },

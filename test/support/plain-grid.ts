@@ -102,7 +102,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
         else element.removeAttribute('aria-selected');
       }
     },
-    reveal(key, focus = false) {
+    scrollToElement(key, focus = false) {
       const found = drawn.find((entry) => entry.row.key === key)?.element;
       if (focus && found) walkTo(cause, found);
       found?.scrollIntoView({ block: 'center' });

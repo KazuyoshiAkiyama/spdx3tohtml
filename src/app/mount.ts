@@ -92,7 +92,7 @@ export function mount(options: MountOptions): Mounted {
   const state: PageState = {
     doc: options.document,
     selected: null,
-    entry: null,
+    selectedRow: null,
     query: '',
     type: '',
     sorts: {},
@@ -127,11 +127,11 @@ export function mount(options: MountOptions): Mounted {
   const headerField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const tableField = searchField(options.searchDelay ?? SEARCH_DELAY);
   const {
-    record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, goToView, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
+    record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, selectedRowKey, currentElements,
+    currentNav, applyNav, goToView, openPackageGraph, returnToTable, selectRow, openFinding, showInTable, showInGraph, goToIssue, pinElement,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
-    revealNew, expand, goToRelated, collapse,
+    showNewElement, expand, goToRelated, collapse,
   } = pageCommands({
     state,
     session,
@@ -165,7 +165,7 @@ export function mount(options: MountOptions): Mounted {
   const clip = buildClipStatus(doc);
   const board = (): ClipboardApi | undefined => (options.clipboard === undefined ? doc.defaultView?.navigator.clipboard : options.clipboard ?? undefined);
   doc.documentElement.lang = state.lang;
-  const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, revealNew, redrawDetails, render });
+  const edits = editCommands({ root: options.root, state, shellOf: () => shell, select, allowEdit, edited, adopt, showNewElement, redrawDetails, render });
   const checks = validationPanel({ owner: doc, lang, schedule, onIssue: user(goToIssue), paint });
   const exporting = exportCommands({
     owner: doc,
@@ -257,7 +257,7 @@ export function mount(options: MountOptions): Mounted {
       editor: (source: CellSource) => cellEditor(held, source),
       counts: base ? diffCounts(base, state.doc, scope, propertyKeysOf, vex) : tabCounts(state.doc, scope, propertyKeysOf, vex),
       selected: state.selected,
-      entry: shownEntry(),
+      selectedRowKey: selectedRowKey(),
       scope: scopeName(state.doc, scope),
       graphFilter: { query: state.query, type: state.type },
       document: tableFacts(state.doc).document,
@@ -368,7 +368,7 @@ export function mount(options: MountOptions): Mounted {
     return relatableId(state.doc, state.selected) === undefined ? null : state.selected;
   }
 
-  function rowsBehind(index: number): number {
+  function rowCountOfElement(index: number): number {
     return state.screen.tab === 'document' ? 0 : rowsOf(state.screen.tab, scopeAt()).filter((row) => row.index === index).length;
   }
 
@@ -387,7 +387,7 @@ export function mount(options: MountOptions): Mounted {
     if (next !== state.doc) record();
     state.doc = next;
     state.renames = renames;
-    state.entry = null;
+    state.selectedRow = null;
     state.report = report;
     exporting.forget();
   }
@@ -397,7 +397,7 @@ export function mount(options: MountOptions): Mounted {
     if (state.depthAuto) {
       state.depthAuto = false;
       state.depthLimit = startLimit(depthInfo());
-      if (state.selected !== null) reveal(state.selected);
+      if (state.selected !== null) pinElement(state.selected);
     }
     const depthMax = depthInfo().max;
     if (state.depthLimit !== null && state.depthLimit >= depthMax) state.depthLimit = null;
@@ -540,7 +540,7 @@ export function mount(options: MountOptions): Mounted {
         render();
       }),
       select: (index: number, how?: SelectHow) => (how === 'walk' ? select : user(select))(index),
-      entry: (row: Row, how?: SelectHow) => (how === 'walk' ? selectEntry : user(selectEntry))(row),
+      selectRow: (row: Row, how?: SelectHow) => (how === 'walk' ? selectRow : user(selectRow))(row),
       finding: user(openFinding),
       editing: () => state.screen.mode.kind === 'edit',
       sort: toggleSort,
@@ -573,8 +573,8 @@ export function mount(options: MountOptions): Mounted {
         focusField(api.detailsPanel, source.key);
       }),
       add: user(edits.addForTab),
-      rowsBehind,
-      remove: user((index: number) => edits.removeRows(index, rowsBehind(index))),
+      rowCountOfElement,
+      remove: user((index: number) => edits.removeRows(index, rowCountOfElement(index))),
     });
     api.dialogHost.append(clip.element, ...dialogs.map((built) => built.dialog));
     const busy = (): boolean => dialogs.some((built) => built.dialog.open);
@@ -606,7 +606,7 @@ export function mount(options: MountOptions): Mounted {
       const reading = event.target instanceof Element && event.target.closest('[data-role="listed-text"]') !== null;
       if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && !reading && state.screen.mode.kind !== 'viewOnly' && state.selected !== null) {
         event.preventDefault();
-        const rows = state.screen.page.kind === 'table' ? rowsBehind(state.selected) : 0;
+        const rows = state.screen.page.kind === 'table' ? rowCountOfElement(state.selected) : 0;
         if (rows > 1) edits.removeRows(state.selected, rows);
         else removeSelected();
         return;

@@ -134,7 +134,7 @@ export interface TablePageModel {
   editor(source: CellSource): CellEditor;
   sort: TableSort | null;
   selected: number | null;
-  entry: string | null;
+  selectedRowKey: string | null;
   scope: ScopeName | null;
   graphFilter: Filter;
   panel: readonly DocumentSection[];
@@ -145,7 +145,7 @@ export interface TablePageModel {
 export interface TablePageHandlers {
   tab(id: TabId): void;
   select(index: number, how?: SelectHow): void;
-  entry(row: Row, how?: SelectHow): void;
+  selectRow(row: Row, how?: SelectHow): void;
   finding(key: string, within: number | null): void;
   editing(): boolean;
   sort(column: ColumnId): void;
@@ -165,14 +165,14 @@ export interface TablePageHandlers {
   paste(): Promise<string | null>;
   inspect(source: CellSource): void;
   add(tab: GridTab): void;
-  rowsBehind(index: number): number;
+  rowCountOfElement(index: number): number;
   remove(index: number): void;
 }
 
 export interface TablePage {
   update(model: TablePageModel): void;
-  reveal(index: number): void;
-  revealEntry(key: string): void;
+  scrollToElement(index: number): void;
+  showRow(key: string): void;
   focusRoot(field: string): void;
   focusIsFree(): boolean;
   redraw(): void;
@@ -410,7 +410,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     if (tab !== 'document' && handlers.editing()) {
       item('menu-add-row', 'addRow', () => handlers.add(tab), 'plus');
       if (offersDelete(tab)) {
-        const rows = handlers.rowsBehind(index);
+        const rows = handlers.rowCountOfElement(index);
         item('menu-delete-row', rows > 1 ? 'deleteRows' : 'deleteRow', handlers.remove, 'trash', { count: rows });
       }
     }
@@ -736,7 +736,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     }));
     const made = mountGrid<Row>(holder, { pinned: layout[tab].pinned, columns, scrollLeft: carried }, {
       select(row, how) {
-        if (tab === 'vulnerabilities' || row.index === null) handlers.entry(row, how);
+        if (tab === 'vulnerabilities' || row.index === null) handlers.selectRow(row, how);
         else handlers.select(row.index, how);
       },
       walkPast(step, column) {
@@ -806,7 +806,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       rows,
       wholeColumnRows: wholeRows(next.rows),
       selected: next.selected,
-      entry: next.entry,
+      selectedRowKey: next.selectedRowKey,
       sort: next.sort,
       titles,
       hints,
@@ -819,7 +819,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
     const { step, column } = arrowTurnEdge;
     arrowTurnEdge = null;
     const target = step === 1 ? rows[0] : rows.at(-1);
-    if (target && focusIsFree(body)) made.reveal(target.key, true, column);
+    if (target && focusIsFree(body)) made.scrollToElement(target.key, true, column);
   }
 
   return {
@@ -846,12 +846,12 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       }
       drawGrid(next, read);
     },
-    reveal(index) {
+    scrollToElement(index) {
       const row = model && pager.turnToRow(model.rows, (row) => row.index === index);
-      if (row) grid?.grid.reveal(row.key);
+      if (row) grid?.grid.scrollToElement(row.key);
     },
-    revealEntry(key) {
-      if (model && pager.turnToRow(model.rows, (row) => row.key === key)) grid?.grid.reveal(key, true);
+    showRow(key) {
+      if (model && pager.turnToRow(model.rows, (row) => row.key === key)) grid?.grid.scrollToElement(key, true);
     },
     focusRoot(field) {
       [...body.querySelectorAll<HTMLElement>('[data-root-property]')].find((pair) => pair.dataset['rootProperty'] === field)?.focus();

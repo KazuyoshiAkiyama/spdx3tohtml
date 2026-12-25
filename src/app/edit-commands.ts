@@ -29,7 +29,7 @@ interface EditPort {
   allowEdit(): boolean;
   edited(next: SpdxDocument, report?: Report | null, renames?: Renames): void;
   adopt(picked: number[], popup: PopupContent): void;
-  revealNew(): void;
+  showNewElement(): void;
   redrawDetails(report?: Report | null): void;
   render(): void;
 }
@@ -50,13 +50,13 @@ interface EditCommands {
   editCell(source: CellSource, value: Json): boolean;
 }
 
-export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, revealNew, redrawDetails, render }: EditPort): EditCommands {
+export function editCommands({ root, state, shellOf, select, allowEdit, edited, adopt, showNewElement, redrawDetails, render }: EditPort): EditCommands {
   const owner = root.ownerDocument;
   const lang = (): Lang => state.lang;
   const elementDialog = buildElementDialog(owner, () => state.doc, lang, allowEdit, createTyped);
   const relationshipDialog = buildRelationshipDialog(owner, () => state.doc, lang, allowEdit, (from, to, relationshipType) => {
     addAndSelect(createRelationship(state.doc, { from, to, relationshipType }), 'none');
-    revealNew();
+    showNewElement();
   });
   const bulkDialog = buildBulkDialog(owner, () => state.doc, () => state.picked, lang, allowEdit, (result) => {
     edited(result.document, { kind: 'bulk', created: result.created, skipped: result.skipped });
@@ -125,7 +125,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
 
   function createTyped(type: string, name: string | undefined): void {
     addAndSelect(createElement(state.doc, { type, name }), 'element');
-    revealNew();
+    showNewElement();
   }
 
   function openElementDialog(type?: string): void {

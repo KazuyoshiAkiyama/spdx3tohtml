@@ -28,7 +28,7 @@ export interface PageState {
   doc: SpdxDocument;
   selected: number | null;
   // The chosen row of the Vulnerabilities tab, or a removed row. It counts only while the selection stays.
-  entry: { tab: TabId; key: string; selected: number | null } | null;
+  selectedRow: { tab: TabId; key: string; selected: number | null } | null;
   query: string;
   type: string;
   sorts: Partial<Record<TabId, TableSort>>;
@@ -52,11 +52,11 @@ export interface PageState {
   screen: Screen;
 }
 
-type GraphShown = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
+type GraphState = Pick<PageState, 'scope' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'picked' | 'externalId'>;
 
-type TableReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; shown: GraphShown };
+type TableReturn = { to: string | null; tab: TabId; root: SpdxDocument['root']; view: GraphView | null; backView: GraphView | null; graphState: GraphState };
 
-type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'entry' | 'picked' | 'externalId' | 'renames'> & { popup: PopupContent };
+type Snapshot = Pick<PageState, 'doc' | 'query' | 'type' | 'scope' | 'layout' | 'graphStyle' | 'depthLimit' | 'depthAuto' | 'expansion' | 'breadcrumb' | 'savedSelection' | 'selected' | 'selectedRow' | 'picked' | 'externalId' | 'renames'> & { popup: PopupContent };
 
 export interface Session {
   graph: GraphBinding | null;
@@ -73,7 +73,7 @@ export interface UndoHistory {
   undoStep: { before: Snapshot; recorded: boolean } | null;
 }
 
-function freshShown(scope: string | null, selected: number | null): GraphShown {
+function initialGraphState(scope: string | null, selected: number | null): GraphState {
   return { scope, depthLimit: null, depthAuto: true, expansion: NO_EXPANSION, breadcrumb: [], savedSelection: null, selected, picked: selected === null ? [] : [selected], externalId: null };
 }
 
@@ -106,8 +106,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function snapshot(): Snapshot {
-    const { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames } = state;
-    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, entry, picked, externalId, renames, popup: popupRequested(state.screen) };
+    const { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, selectedRow, picked, externalId, renames } = state;
+    return { doc, query, type, scope, layout, graphStyle, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, selectedRow, picked, externalId, renames, popup: popupRequested(state.screen) };
   }
 
   function record(): void {
@@ -176,8 +176,8 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     return base ? diffRows(base, state.doc, tab, scope, propertyKeysOf[tab], vex) : tabRows(state.doc, tab, scope, propertyKeysOf[tab], vex);
   }
 
-  function shownEntry(): string | null {
-    return state.entry?.tab === state.screen.tab && state.entry.selected === state.selected ? state.entry.key : null;
+  function selectedRowKey(): string | null {
+    return state.selectedRow?.tab === state.screen.tab && state.selectedRow.selected === state.selected ? state.selectedRow.key : null;
   }
 
   function currentElements(): GraphElements {
@@ -185,7 +185,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     return elementsToDraw({ doc: state.doc, scope: scopeAt(), graphStyle: state.graphStyle, filter, center: neighborGraphCenter(), depth: depth.fade(), expansion: state.expansion });
   }
 
-  function clearElements(): GraphElements {
+  function opaqueElements(): GraphElements {
     return withoutFadingNodes(currentElements());
   }
 
@@ -194,7 +194,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       page: state.screen.views === 'both' ? state.screen.page.kind : 'table',
       tab: state.screen.tab,
       element: idAt(state.selected),
-      row: shownEntry(),
+      row: selectedRowKey(),
       scope: state.scope,
       breadcrumb: state.breadcrumb.flatMap((index) => idAt(index) ?? []),
       type: state.type,
@@ -220,13 +220,13 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
         for (const index of breadcrumb) openNeighbors(index);
       }
       const index = find(want.element);
-      const row = want.row === null || want.tab === 'document' ? undefined : rowsOf(want.tab, scopeAt()).find((held) => held.key === want.row);
-      if (row) selectEntry(row);
+      const row = want.row === null || want.tab === 'document' ? undefined : rowsOf(want.tab, scopeAt()).find((row) => row.key === want.row);
+      if (row) selectRow(row);
       else select(index < 0 ? null : index);
       if (state.screen.views === 'both' && state.screen.page.kind !== want.page) goToView(want.page);
       if (state.screen.page.kind === 'table') {
-        if (row) session.tablePage?.revealEntry(row.key);
-        else if (index >= 0) session.tablePage?.reveal(index);
+        if (row) session.tablePage?.showRow(row.key);
+        else if (index >= 0) session.tablePage?.scrollToElement(index);
       }
     } finally {
       history.restoring = false;
@@ -260,12 +260,12 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function openPackageGraph(index: number): void {
     const { scope, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, picked, externalId } = state;
-    const shown: GraphShown = { scope, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, picked, externalId };
+    const graphState: GraphState = { scope, depthLimit, depthAuto, expansion, breadcrumb, savedSelection, selected, picked, externalId };
     const view = session.pendingView ?? session.graph?.view() ?? null;
     session.pendingView = null;
     const backView = session.savedView;
     startScope(index);
-    session.tableReturn = { to: state.scope, tab: state.screen.tab, root: state.doc.root, view, backView, shown };
+    session.tableReturn = { to: state.scope, tab: state.screen.tab, root: state.doc.root, view, backView, graphState };
     state.report = null;
     state.externalId = null;
     state.selected = index;
@@ -280,11 +280,11 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const { selected, picked, externalId } = state;
     record();
     if (saved.root === state.doc.root) {
-      Object.assign(state, saved.shown);
+      Object.assign(state, saved.graphState);
       session.savedView = saved.backView;
     } else {
       clearBreadcrumb();
-      Object.assign(state, freshShown(saved.shown.scope, null));
+      Object.assign(state, initialGraphState(saved.graphState.scope, null));
     }
     if (keepSelection) Object.assign(state, { selected, picked, externalId });
     depth.forget();
@@ -294,7 +294,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   }
 
   function tableReturnFromUrl(scope: number | null, tab: TabId): TableReturn | null {
-    return scope === null || state.screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, shown: freshShown(null, scope) };
+    return scope === null || state.screen.views !== 'both' ? null : { to: state.scope, tab, root: state.doc.root, view: null, backView: null, graphState: initialGraphState(null, scope) };
   }
 
   function returnToTable(): void {
@@ -304,7 +304,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     goToView('table');
   }
 
-  function uncover(tab: GridTab, asked: (row: Row) => boolean): void {
+  function clearFiltersThatHide(tab: GridTab, asked: (row: Row) => boolean): void {
     if (scopeAt() !== null && !rowsOf(tab, scopeAt()).some(asked)) setScope(null);
     const rows = rowsOf(tab, scopeAt()).filter(asked);
     if (rows.length === 0) return;
@@ -317,14 +317,14 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     if (hidden()) state.filters = { ...state.filters, [tab]: NO_FILTERS };
   }
 
-  function selectEntry(row: Row): void {
+  function selectRow(row: Row): void {
     select(row.index);
-    state.entry = { tab: state.screen.tab, key: row.key, selected: state.selected };
+    state.selectedRow = { tab: state.screen.tab, key: row.key, selected: state.selected };
     render();
   }
 
   function openFinding(key: string, within: number | null): void {
-    const row = rowsOf('vulnerabilities', null).find((held) => held.key === key);
+    const row = rowsOf('vulnerabilities', null).find((row) => row.key === key);
     if (!row) return;
     if (within !== null) {
       setScope(within);
@@ -333,9 +333,9 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       if (state.query !== '' || state.type !== '') clearFilter();
     }
     send({ type: 'tab', tab: 'vulnerabilities' });
-    uncover('vulnerabilities', (held) => held.key === key);
-    selectEntry(row);
-    session.tablePage?.revealEntry(key);
+    clearFiltersThatHide('vulnerabilities', (row) => row.key === key);
+    selectRow(row);
+    session.tablePage?.showRow(key);
   }
 
   function showInTable(): void {
@@ -344,10 +344,10 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const tab = selected === null ? undefined : tabAt(tableFacts(state.doc), selected);
     if (selected !== null && tab !== undefined) {
       send({ type: 'tab', tab });
-      if (tab !== 'document') uncover(tab, (row) => row.index === selected);
+      if (tab !== 'document') clearFiltersThatHide(tab, (row) => row.index === selected);
     }
     goToView('table');
-    if (selected !== null) session.tablePage?.reveal(selected);
+    if (selected !== null) session.tablePage?.scrollToElement(selected);
   }
 
   function showInGraph(): void {
@@ -372,7 +372,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       clearBreadcrumb();
     }
     depth.forget();
-    reveal(index);
+    pinElement(index);
     if (!draws(currentElements(), index)) clearFilter();
     else render();
     onGraph(() => session.graph?.center(index));
@@ -426,7 +426,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     if (graphIndex !== null && field !== null) focusField(field);
   }
 
-  function reveal(index: number): void {
+  function pinElement(index: number): void {
     const limit = state.depthLimit;
     if (limit === null) return;
     const info = depthInfo();
@@ -462,13 +462,13 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function keepDrawnSelection(): void {
     if (state.externalId !== null) {
       const id = state.externalId;
-      if (clearElements().nodes.some((node) => node.data.external === id)) return;
+      if (opaqueElements().nodes.some((node) => node.data.external === id)) return;
       clearSelection();
       return;
     }
     const selected = state.selected;
     if (selected === null) return;
-    const elements = clearElements();
+    const elements = opaqueElements();
     if (elements.nodes.some((node) => node.data.index === selected)) return;
     if (elements.edges.some((edge) => edge.data.index === selected)) {
       setPopup('none');
@@ -486,7 +486,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
 
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
     state.report = null;
-    state.entry = null;
+    state.selectedRow = null;
     if (index !== state.selected) send({ type: 'offerClosed' });
     if (externalId) {
       state.externalId = externalId;
@@ -514,7 +514,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     }
     state.picked = [index];
     state.selected = index;
-    if (origin === 'table') reveal(index);
+    if (origin === 'table') pinElement(index);
     if (origin === 'edge') setPopup('none');
     else if (origin === 'node') setPopup('element');
     else setPopup(popupOfSelection());
@@ -650,12 +650,12 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     render();
   }
 
-  function revealNew(): void {
+  function showNewElement(): void {
     if (state.screen.page.kind !== 'table') return;
     showInTable();
     const made = state.selected;
     const key = made === null || state.screen.tab === 'document' ? undefined : rowsOf(state.screen.tab, scopeAt()).find((row) => row.index === made)?.key;
-    if (key !== undefined) session.tablePage?.revealEntry(key);
+    if (key !== undefined) session.tablePage?.showRow(key);
   }
 
   function expand(index: number, link: ExpansionLink | null): void {
@@ -671,16 +671,16 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function collapse(index: number): void {
     record();
     state.expansion = collapseAt(state.expansion, `n${index}`);
-    const drawn = new Set(clearElements().nodes.map((node) => node.data.index));
+    const drawn = new Set(opaqueElements().nodes.map((node) => node.data.index));
     state.picked = state.picked.filter((picked) => drawn.has(picked));
     render();
   }
 
   return {
-    record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, shownEntry, currentElements,
-    currentNav, applyNav, goToView, openPackageGraph, returnToTable, selectEntry, openFinding, showInTable, showInGraph, goToIssue, reveal,
+    record, undo, redo, neighborGraphCenter, detailsLabel, scopeAt, depthInfo, elementsOfScope, rowsOf, selectedRowKey, currentElements,
+    currentNav, applyNav, goToView, openPackageGraph, returnToTable, selectRow, openFinding, showInTable, showInGraph, goToIssue, pinElement,
     tableSearch, toggleSort, chooseGraphStyle, keepDrawnSelection, select, applyBox, openNeighbors, leaveTo, clearBreadcrumb, adopt, clearFilter,
     setQuery, findNext, chooseLayout, setType, filterColumn, clearColumnFilters, chooseScope, clearScope, chooseType,
-    revealNew, expand, goToRelated, collapse,
+    showNewElement, expand, goToRelated, collapse,
   };
 }

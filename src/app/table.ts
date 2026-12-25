@@ -85,7 +85,7 @@ export interface GridModel<R extends GridRow> {
   wholeColumnRows: readonly R[] | null;
   selected: number | null;
   // The key of the one row to mark, where several rows share an element or a row has none.
-  entry: string | null;
+  selectedRowKey: string | null;
   sort: { column: string; direction: 'asc' | 'desc' } | null;
   titles: Readonly<Record<string, string>>;
   hints: Readonly<Record<string, string>>;
@@ -97,7 +97,7 @@ export interface GridModel<R extends GridRow> {
 
 export interface Grid<R extends GridRow> {
   update(model: GridModel<R>): void;
-  reveal(key: string, focus?: boolean, column?: string): void;
+  scrollToElement(key: string, focus?: boolean, column?: string): void;
   redraw(): void;
   focusHead(column: string): void;
   selectColumn(column: string): void;
@@ -118,7 +118,7 @@ const FIELD_PREFIX = 'c-';
 
 export function isMarked<R extends GridRow>(model: GridModel<R> | null, row: R): boolean {
   if (!model) return false;
-  return model.entry === null ? row.index !== null && row.index === model.selected : row.key === model.entry;
+  return model.selectedRowKey === null ? row.index !== null && row.index === model.selected : row.key === model.selectedRowKey;
 }
 
 function headTitle<R extends GridRow>(model: GridModel<R>, column: string): string {
@@ -799,7 +799,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       pending = model;
       if (ready) write();
     },
-    reveal(key, focus = false, column) {
+    scrollToElement(key, focus = false, column) {
       wanted = { key, focus, column };
       if (ready) scroll();
     },

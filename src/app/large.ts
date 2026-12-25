@@ -264,7 +264,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
       draw();
     },
     select,
-    entry: tooLarge,
+    selectRow: tooLarge,
     finding: tooLarge,
     editing: () => false,
     sort: tooLarge,
@@ -287,7 +287,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
       if (selected === source.index && page.focusIsFree()) focusField(detailsPanel, source.key);
     },
     add: tooLarge,
-    rowsBehind: () => 0,
+    rowCountOfElement: () => 0,
     remove: tooLarge,
   });
 
@@ -304,7 +304,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
 
   function model(): TablePageModel {
     const rows = rowListOf(current);
-    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, entry: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.facts.tabRows.document[0] ?? null, diff: null };
+    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, selectedRowKey: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.facts.tabRows.document[0] ?? null, diff: null };
   }
 
   function draw(): void {
