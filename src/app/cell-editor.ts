@@ -67,8 +67,8 @@ export function openCellEditor(cell: HTMLElement, editor: InPlaceEditor, handler
     else if (value) handlers.notify(refusalText(handlers.lang, value));
   };
 
-  if (editor.kind === 'text' && editor.candidates.length > 0) {
-    combobox = attachCombobox(input, { lang: handlers.lang, candidates: () => editor.candidates, listHost: handlers.listHost }, {
+  if (editor.kind === 'text' && editor.candidates().length > 0) {
+    combobox = attachCombobox(input, { lang: handlers.lang, candidates: editor.candidates, listHost: handlers.listHost }, {
       enter: () => finish(true, true),
       cancel: () => finish(false, true),
     });

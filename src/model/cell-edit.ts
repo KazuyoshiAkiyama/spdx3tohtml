@@ -6,7 +6,7 @@ import type { CellSource } from './cell.ts';
 import { carriesExactly, isDecimal } from './json.ts';
 
 export type CellEditor =
-  | { kind: 'text'; value: string; candidates: readonly Candidate[] }
+  | { kind: 'text'; value: string; candidates: () => readonly Candidate[] }
   | { kind: 'number'; value: number | null; integer: boolean }
   | { kind: 'boolean'; value: boolean }
   | { kind: 'inspector' };
@@ -24,7 +24,7 @@ export function cellEditor(doc: SpdxDocument, source: CellSource): CellEditor {
   const field = classFields(type).find((entry) => entry.key === source.key);
   if (field?.many) return IN_INSPECTOR;
   const value = obj[source.key];
-  const candidates = propertyCandidates(doc, type, source.key);
+  const candidates = (): readonly Candidate[] => propertyCandidates(doc, type, source.key);
   if (typeof value === 'string') return value.includes('\n') ? IN_INSPECTOR : { kind: 'text', value, candidates };
   if (typeof value === 'number') return { kind: 'number', value, integer: field?.kind === 'integer' };
   if (typeof value === 'boolean') return { kind: 'boolean', value };

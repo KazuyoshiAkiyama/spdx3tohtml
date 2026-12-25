@@ -31,7 +31,10 @@ describe('cell source', () => {
 });
 
 describe('cell editor of a property', () => {
-  const at = (index: number, key: string) => cellEditor(DOC, { index, key });
+  const at = (index: number, key: string) => {
+    const editor = cellEditor(DOC, { index, key });
+    return editor.kind === 'text' ? { ...editor, candidates: editor.candidates() } : editor;
+  };
 
   it('edits a single reference and an enum value as text, with the values of the document as candidates', () => {
     assert.deepEqual(at(0, 'suppliedBy'), { kind: 'text', value: 'urn:a', candidates: [{ value: 'urn:a', count: 1 }] });
