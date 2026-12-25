@@ -2,6 +2,150 @@
 
 Each release has an entry here. The releases up to 0.6.0 have none. [CONTRIBUTING.md](CONTRIBUTING.md#release) says how an entry is written.
 
+## Unreleased
+
+The page, the command, and the documents use one plain word for each thing, in English and in Japanese. A page of a document over the heap limit shows the details of an element. Every table shows a comment column, edits on the full graph are faster, and the license of each file of the project is declared.
+
+### Breaking changes
+
+- The names in the markup of the page follow the words on the screen. No old name is kept, so a script or a stylesheet that finds a part of the page by one of these names needs the new name. The markup of the page is not promised, and its names can change between versions, as [the roadmap](docs/roadmap-v1.md#the-compatibility-promise-of-10) says.
+
+  | Kind | 0.13.0 | Now |
+  | --- | --- | --- |
+  | `data-role` | `view-human` | `graph-simplified` |
+  | `data-role` | `view-graph` | `graph-full` |
+  | `data-role` | `drill-down` | `show-neighbors` |
+  | `data-role` | `trail` | `breadcrumb` |
+  | `data-role` | `trail-root` | `breadcrumb-root` |
+  | `data-role` | `trail-step` | `breadcrumb-step` |
+  | `data-role` | `popup-jump` | `popup-go-to` |
+  | `data-role` | `popup-jump-choice` | `popup-go-to-choice` |
+  | `data-role` | `inspector-jump` | `details-go-to` |
+  | `data-role` | `inspector-jump-choice` | `details-go-to-choice` |
+  | `data-role` | `inspector-expand` | `details-expand` |
+  | `data-role` | `inspector-expand-type` | `details-expand-type` |
+  | `data-role` | `inspector-collapse` | `details-collapse` |
+  | `data-role` | `inspector-type` | `details-type` |
+  | `data-role` | `inspector-relations` | `details-relationships` |
+  | `data-role` | `inspector-changes` | `details-changes` |
+  | `data-role` | `inspector-licenses` | `details-licenses` |
+  | `data-role` | `popup-relations` | `popup-relationships` |
+  | `data-role` | `shown-only` | `read-only` |
+  | `data-role` | `class-field` | `class-property` |
+  | `data-role` | `class-fields` | `class-properties` |
+  | `data-role` | `document-panel` | `document-tab` |
+  | `data-role` | `pages` | `views` |
+  | `data-role` | `page-table` | `table-view` |
+  | `data-role` | `page-graph` | `graph-view` |
+  | `data-role` | `menu-page-table` | `menu-table-view` |
+  | `data-role` | `menu-page-graph` | `menu-graph-view` |
+  | `data-role` | `side-bar` | `details-panel-bar` |
+  | `data-role` | `side-label` | `details-panel-label` |
+  | `data-role` | `side-collapse` | `details-panel-collapse` |
+  | `data-role` | `side-toggle` | `details-panel-toggle` |
+  | `data-role` | `side-toggle-label` | `details-panel-toggle-label` |
+  | Class | `trail` | `breadcrumb` |
+  | Class | `trail-gap` | `breadcrumb-separator` |
+  | Class | `trail-host` | `breadcrumb-host` |
+  | Class | `cell-jump` | `cell-link` |
+  | Class | `node-jump` | `node-go-to` |
+  | Class | `grip` | `cell-handle` |
+  | Class | `patch-line` | `diff-line` |
+  | Class | `inspector-actions` | `details-actions` |
+  | Class | `inspector-changes` | `details-changes` |
+  | Class | `inspector-license-comment` | `details-license-comment` |
+  | Class | `inspector-licenses` | `details-licenses` |
+  | Class | `inspector-relations` | `details-relationships` |
+  | Class | `inspector-type` | `details-type` |
+  | Class | `popup-relations` | `popup-relationships` |
+  | Class | `document-panel` | `document-tab` |
+  | Class | `graph-stage` | `graph-area` |
+  | Class | `side-bar` | `details-panel-bar` |
+  | Class | `side-label` | `details-panel-label` |
+  | Class | `side-links` | `details-panel-links` |
+  | Class | `class-fields` | `class-properties` |
+  | `id` | `inspector` | `details-panel` |
+  | `id` | `graph-pane` | `graph-view` |
+  | `id` | `table-wrap` | `table-view` |
+  | Attribute | `data-sheet` | `data-menu-tab` |
+  | Attribute | `data-page` | `data-shown-view` |
+  | Attribute | `data-root-field` | `data-root-property` |
+  | Value of an attribute | `data-group="pages"` | `data-group="views"` |
+  | Value of an attribute | `data-group="sheets"` | `data-group="tabs"` |
+  | Value of an attribute | `data-header="folded"` | `data-header="collapsed"` |
+  | Value of an attribute | `data-copy="menuPages"` | `data-copy="menuViews"` |
+  | Value of an attribute | `data-copy="menuSheets"` | `data-copy="menuTabs"` |
+  | Value of an attribute | `data-copy="pageTable"` | `data-copy="tableView"` |
+  | Value of an attribute | `data-copy="pageGraph"` | `data-copy="graphView"` |
+
+### Added
+
+- A page of a document over the heap limit shows the details of an element when you click its row, or **Details** on the Document tab. The heap limit is the JavaScript memory that the browser gives the page, and only Chromium tells it. The details panel shows the properties, the relationships, the license texts, and the related elements, and nothing can be edited. It has no **Copy element**, no reference warning, and no **Neighbors**. When the details need more than 64 parts of the document, or when the reference index did not fit in memory, the panel says that the relationships are not available and shows the rest. In 0.13.0 a click on a row showed nothing. [Convert a large input](docs/cli.md#convert-a-large-input) lists what such a page lacks.
+- Packages, Vulnerabilities, Files, Licenses, and Other show the comment of the element in a column, as Relationships did. The cell shows the first line. The details panel and a copy of the cell have the whole comment. A configuration file that lists the columns of a table shows the column only when it lists `comment`.
+
+### Changed
+
+- These labels of the page have new words. A Japanese label is in brackets.
+
+  | 0.13.0 | Now |
+  | --- | --- |
+  | **Human** and **Graph**, the two drawings of the graph (見やすく, 厳密) | **Simplified** and **Full** (簡略, 完全) |
+  | **Drill down** (詳細グラフ) | **Neighbors** (隣接ノード) |
+  | **Parents** and **Children** (親, 子) | **Referenced by** and **References** (参照元, 参照先) |
+  | **Relate** (関係を追加) | **Create relationships** (選択要素の関係を作成) |
+  | **Connect** (接続) | **Create relationship** (関係を作成) |
+  | **Create Element** and **Create Relationship** (Element を作成, Relationship を作成) | **Create element** and **Create relationship** (要素を作成, 関係を作成) |
+  | The columns **Notice**, **Dependencies #**, and **Used by** | **Copyright and attribution**, **Dependencies**, and **Reference count** |
+  | **ID** | **Identifier** |
+  | **Unowned** (未所属) | **No package** (パッケージなし) |
+  | **Package: <name>**, the scope (パッケージ: <name>) | **Scope: <name>** (表示範囲: <name>) |
+  | **Show only this package in the tables** (表をこのパッケージに絞り込む) | **Use this package as the scope** (このパッケージを表示範囲にする) |
+  | **Clear the package scope** (パッケージの絞り込みを解除) | **Show the whole document** (文書全体を表示) |
+  | **Relationships** and **Elements**, the two parts of the legend (関係, 要素) | **Relationship types** and **Object types** (関係の種類, オブジェクトの型) |
+  | **Pages** and **Sheets** in Menu | **Views** and **Tabs** |
+  | The rule `root SBOM` in the Change column | `both are the root SBOM` |
+  | **View** in Japanese, 表示 | 閲覧 |
+  | **Palette** in Japanese, 部品 | パレット |
+  | **Supplier** in Japanese, 供給者 | サプライヤー |
+
+- Japanese text says 文書, 要素, 関係, プロパティ, and 詳細パネル in place of ドキュメント, Element, Relationship, Property, and 詳細欄. The names of SPDX properties and classes stay in English.
+- While the page reads its parts, it says `Reading the document… (3 of 40 parts)` in place of `Reading part 3 of 40…`.
+- Messages of the command have new words. A script that searches standard error for the old text needs the new text. The exit codes do not change.
+
+  | 0.13.0 | Now |
+  | --- | --- |
+  | `the input held invalid UTF-8` | `the input contained invalid UTF-8` |
+  | `cannot be carried exactly, and the page holds a different value` | `cannot be stored exactly, and the page contains a different value` |
+  | `An element of @graph is too large` | `An item of @graph is too large` |
+  | `Known columns:` | `Built-in columns:` |
+  | `is the property of the known column` | `is the property of the built-in column` |
+
+- The columns **Files** and **Dependencies** of Packages are wider by default, 120 and 164 pixels in place of 72 and 110, so that their headings fit. A configuration file that sets a width keeps it.
+- A configuration that lists `comment` now gets the built-in column in every table. Its cell shows the first line of the comment.
+- The icons of **Undo** and **Redo** are drawn anew, because their paths nearly matched those of another icon set.
+- Edits on the full graph, validation of a document with many issues, and the start of the page are faster. The rows of the graph are medians of 5 runs in Chromium, and the others were measured in Node.js.
+
+  | Step | 0.13.0 | Now |
+  | --- | --- | --- |
+  | An edit on the full graph of the AGL image SBOM, 83 MB | 944 ms | 765 ms |
+  | Undo of that edit | 720 ms | 544 ms |
+  | Redo of that edit | 679 ms | 523 ms |
+  | Open the graph of a scope while the full graph is shown | 1,022 ms | 280 ms |
+  | Validation of 20,000 packages with 80,000 issues | 6.5 s | 2.2 s |
+  | The index of the AGL image SBOM when the page opens | 553 ms | 413 ms |
+  | The first list of suggestions for a name in a cell editor | 37 ms | 57 ms |
+
+  The last step is slower, because the page now builds a list when you open it and not before.
+- [REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, and the npm package contains the texts in `LICENSES/`. The dialog **Licenses** of the page and [THIRD-PARTY.md](THIRD-PARTY.md) now credit spdx3-spreadsheet under CC-BY-4.0, the cardinality rules of the SPDX 3.0.1 model, and the OpenVEX schema. The front page of the examples states the licenses of the pages.
+
+### Fixed
+
+- A table with rows of unequal height, such as rows with and without a chip, no longer goes blank when you scroll back up.
+- A type that you choose in the type filter less than 200 ms after you type in the search field is no longer lost.
+- A table keeps its sideways place when two columns are hidden in quick succession.
+- **Copy cell** on the page of a document over the heap limit says that the cell was copied, or that the browser did not allow the copy.
+- A relationship with very many licenses no longer slows the tables. One with 50,000 declared licenses took 3.7 s.
+
 ## 0.13.0 - 2026-12-25
 
 The Save commands of the page are called Export, and the package has a JavaScript API. A page in a frame of another web page asks before a delete and keeps the **Not exported** mark until you confirm that the file arrived. `rehash` and the older document of `--diff` are read in parts, and `rehash` writes through a temporary file. Large pages search, open their tabs, and validate faster, and a page of 1.4 GB no longer crashes when you open its large tabs.
