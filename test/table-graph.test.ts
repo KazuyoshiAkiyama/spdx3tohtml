@@ -14,7 +14,7 @@ describe('graph of a package', () => {
     assert.equal(attached(), 1);
     assert.deepEqual(drawn(), ['MIT', 'firmware', 'lib.c', 'library']);
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['library']);
-    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Showing only: library×');
     assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'library');
     click('#graph-pane button[data-role="scope-clear"]');
     assert.equal(drawn().length, 9);
@@ -127,14 +127,14 @@ describe('graph of a package', () => {
     assert.equal(page(), 'graph');
     assert.deepEqual(drawn(), ['lib.c', 'library']);
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['lib.c']);
-    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Showing only: lib.c×');
     assert.equal(root.querySelector<HTMLTextAreaElement>('#inspector textarea[data-key="name"]')?.value, 'lib.c');
     click('button[data-role="page-table"]');
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(row('lib.c').classList.contains('row-marked'), false);
     assert.equal(row('lib.c').getAttribute('aria-selected'), 'true');
     click('button[data-role="undo"]');
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Scope: lib.c×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: lib.c×');
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '3', licenses: '1', relationships: '5', document: '1', other: '1' });
     assert.equal(row('lib.c').classList.contains('row-marked'), true);
     assert.equal(row('boot.bin').classList.contains('row-marked'), false);
@@ -151,7 +151,7 @@ describe('graph of a package', () => {
     assert.equal(page(), 'graph');
     assert.deepEqual(drawn(), ['MIT', 'library']);
     assert.deepEqual(seen.at(-1)?.nodes.filter((node) => node.data.order === 0).map((node) => node.data.label), ['MIT']);
-    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: MIT×');
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Showing only: MIT×');
     click('#graph-pane button[data-role="scope-clear"]');
     assert.equal(drawn().length, 9);
   });
@@ -174,14 +174,14 @@ describe('graph of a package', () => {
     fire(find('button[data-role="menu-scope"]'), 'click');
     fire(row('firmware'), 'click');
     click('button[data-role="page-graph"]');
-    assert.equal(scoped(), 'Package: firmware×');
+    assert.equal(scoped(), 'Showing only: firmware×');
     assert.equal(back(), null);
     click('button[data-role="page-table"]');
     tab('licenses');
     const link = cell('MIT', 'name').querySelector('button[data-role="package-graph"]');
     assert.ok(link);
     fire(link, 'click');
-    assert.equal(scoped(), 'Scope: MIT×');
+    assert.equal(scoped(), 'Showing only: MIT×');
     assert.equal(inspected(), 'MIT');
     assert.equal(back()?.textContent, 'Back to the table');
     assert.equal(back()?.title, 'Back to the table that this link was opened from');
@@ -198,14 +198,14 @@ describe('graph of a package', () => {
     assert.ok(row('MIT'));
     assert.equal(inspected(), 'firmware');
     assert.equal(back(), null);
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: firmware×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: firmware×');
     assert.deepEqual(placed, []);
     click('button[data-role="page-graph"]');
-    assert.equal(scoped(), 'Package: firmware×');
+    assert.equal(scoped(), 'Showing only: firmware×');
     assert.deepEqual(placed, [camera]);
     assert.equal(back(), null);
     click('button[data-role="undo"]');
-    assert.equal(scoped(), 'Scope: MIT×');
+    assert.equal(scoped(), 'Showing only: MIT×');
     assert.equal(back(), null);
   });
 
@@ -311,7 +311,7 @@ describe('graph of a package', () => {
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: library×');
 
     tab('files');
     assert.deepEqual(names(), ['lib.c']);
@@ -348,7 +348,7 @@ describe('the scope of a jump from the table', () => {
     const { root, tab, click, find, counts } = page;
     tab('licenses');
     jump(page, 'MIT');
-    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Scope: MIT×');
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Showing only: MIT×');
     click('#graph-pane button[data-role="graph-return"]');
     assert.equal(page.page(), 'table');
     assert.deepEqual(chips(root), []);
@@ -392,7 +392,7 @@ describe('the scope of a jump from the table', () => {
     tab('licenses');
     jump(page, 'MIT');
     click('button[data-role="page-table"]');
-    assert.deepEqual([...new Set(chips(root))], ['Package: firmware×']);
+    assert.deepEqual([...new Set(chips(root))], ['Showing only: firmware×']);
     assert.equal(page.row('MIT').getAttribute('aria-selected'), 'true');
     assert.equal(page.inspected(), 'MIT');
     tab('files');
@@ -441,12 +441,12 @@ describe('the scope of a jump from the table', () => {
       assert.deepEqual(trailOf(page), []);
       assert.deepEqual(drawn(), scoped);
       assert.equal(page.inspected(), 'firmware');
-      assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Package: firmware×');
+      assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Showing only: firmware×');
 
       click('#graph-pane button[data-role="graph-return"]');
       assert.equal(page.page(), 'table');
       assert.equal(find('button[data-tab="packages"]').getAttribute('aria-selected'), 'true');
-      assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: firmware×');
+      assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: firmware×');
       assert.equal(root.querySelector('button[data-role="graph-return"]'), null);
       click('button[data-role="page-graph"]');
       assert.deepEqual(trailOf(page), ['library']);
@@ -469,7 +469,7 @@ describe('the scope of a jump from the table', () => {
     assert.deepEqual(trailOf(page), []);
     click('button[data-role="undo"]');
     assert.deepEqual(trailOf(page), ['library']);
-    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Package: firmware×');
+    assert.equal(find('#graph-pane [data-role="scope-chip"]').textContent, 'Showing only: firmware×');
   });
 
   it('gives the camera under a drill back after a jump to another package and the return', () => {

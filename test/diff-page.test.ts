@@ -62,7 +62,7 @@ describe('the page of a diff', () => {
     const english = open();
     assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map((name) => mark(english, name)), ['Changed: spdxId match', 'Changed: package URL match', 'Same: name match', 'Added']);
     const japanese = open({ lang: 'ja' });
-    assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map((name) => mark(japanese, name)), ['変更あり: spdxId一致', '変更あり: package URL一致', '変更なし: 名前一致', '追加']);
+    assert.deepEqual(['alpha', 'beta', 'gamma', 'new-lib'].map((name) => mark(japanese, name)), ['変更あり: spdxId が一致', '変更あり: package URL が一致', '変更なし: 名前が一致', '追加']);
   });
 
   it('shows the first change of a row as signed lines, a value change as a removed and an added line', () => {

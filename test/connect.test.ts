@@ -247,7 +247,7 @@ describe('connecting', () => {
     assert.equal(connect().probe(file, pkg), true);
     assert.equal(connect().probe(pkg, info), false);
     assert.equal(connect().probe(pkg, pkg), false);
-    assert.equal(connect().label('cannotConnect'), 'Cannot connect');
+    assert.equal(connect().label('cannotConnect'), 'Cannot create a relationship');
   });
 
   it('opens a chooser of the legal types at the drop point and adds the chosen relationship', () => {
@@ -278,7 +278,7 @@ describe('connecting', () => {
     assert.equal(added?.['relationshipType'], 'dependsOn');
     assert.equal(typeof added?.['from'], 'string');
     assert.equal(Array.isArray(added?.['to']), true);
-    assert.equal(find('[data-role="bulk-status"]').textContent, 'Added dependsOn: etc/fstab → base-files');
+    assert.equal(find('[data-role="bulk-status"]').textContent, 'Created dependsOn: etc/fstab → base-files');
 
     connect().complete(file, pkg, { x: 10, y: 10 });
     assert.equal(root.querySelector('[data-role="connect-type"][data-type="dependsOn"]'), null);

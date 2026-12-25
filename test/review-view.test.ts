@@ -306,15 +306,15 @@ describe('inspector editing', () => {
     click(page, 'button[data-role="mode-edit"]');
     rowNamed(page, 'Ann').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     const warning = find(page.root, '#inspector [data-role="reference-warning"]').textContent ?? '';
-    assert.match(warning, /^Deleting this object removes \d+ relationships and changes \d+\. 2 properties of other objects name it/);
+    assert.match(warning, /^Deleting this object also deletes \d+ relationships and changes \d+\. 2 properties of other objects refer to it/);
     click(page, 'button[data-role="delete-object"]');
     assert.equal(question(page.root), null);
     assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), true);
-    assert.match(find(page.root, '[data-role="cascade-text"]').textContent ?? '', /other objects name it in a property\. A delete of Ann alone/);
+    assert.match(find(page.root, '[data-role="cascade-text"]').textContent ?? '', /other objects refer to it in a property\. If you delete only Ann,/);
     click(page, 'button[data-role="cascade-cancel"]');
     assert.equal(find(page.root, 'dialog[data-role="cascade-dialog"]').hasAttribute('open'), false);
     rowNamed(page, 'CreationInfo').dispatchEvent(event(page.document, 'click', { bubbles: true }));
-    assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects name it. The delete asks whether to delete those objects too.');
+    assert.equal(find(page.root, '#inspector [data-role="reference-warning"]').textContent, '3 properties of other objects refer to it. A dialog asks whether to delete those objects too.');
     rowNamed(page, 'urn:r').dispatchEvent(event(page.document, 'click', { bubbles: true }));
     assert.equal(page.root.querySelector('#inspector [data-role="reference-warning"]') === null, true);
     click(page, 'button[data-role="delete-object"]');
@@ -388,7 +388,7 @@ describe('interface language', () => {
     click(page, 'button[data-role="page-table"]');
     const headings = (): string[] => [...page.root.querySelectorAll('.tabulator-header button[data-column]')].map((item) => (item.textContent ?? '').replace(/ [↑↓]$/, ''));
     assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
-    assert.deepEqual(headings().slice(-4), ['Files', 'Dependencies #', 'Depends on', 'Vulnerabilities']);
+    assert.deepEqual(headings().slice(-4), ['Files', 'Dependency count', 'Depends on', 'Vulnerabilities']);
     assert.equal(find(page.root, 'button[data-tab="files"]').textContent, 'Files0');
     click(page, 'button[data-lang="ja"]');
     assert.deepEqual(headings().slice(0, 5), ['name', 'spdxId', 'type', 'software_packageVersion', 'suppliedBy']);
@@ -582,9 +582,9 @@ describe('replaced layout', () => {
     const chain = packages.slice(1).map((_, index) => ({ type: 'Relationship', spdxId: `urn:c${index}`, relationshipType: 'dependsOn', from: `urn:p${index}`, to: [`urn:p${index + 1}`] }));
     const skips = Array.from({ length: 40 }, (_, index) => ({ type: 'Relationship', spdxId: `urn:s${index}`, relationshipType: 'dependsOn', from: `urn:p${index % 10}`, to: [`urn:p${index % 10 + 60}`] }));
     const page = open(documentOf([...packages, ...chain, ...skips]));
-    assert.match(counts(page), /Too large for the chosen layout, so drawn in depth columns/);
+    assert.match(counts(page), /Too large for the chosen layout, so the nodes of each depth are drawn in one line/);
     click(page, 'button[data-lang="ja"]');
-    assert.match(counts(page), /深さごとの列で描画しています/);
+    assert.match(counts(page), /同じ深さのノードを 1 列に並べて描画しています/);
     const layout = find<HTMLSelectElement>(page.root, 'select[data-role="layout"]');
     pick(layout, 'concentric');
     layout.dispatchEvent(event(page.document, 'change'));
@@ -601,7 +601,7 @@ describe('inline objects', () => {
       { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: inline },
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha', creationInfo: inline },
     ]));
-    assert.match(counts(page), /2 inline objects are not drawn/);
+    assert.match(counts(page), /Not drawn: 2 objects written inside other objects/);
     const plain = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
     assert.doesNotMatch(counts(plain), /inline/);
   });

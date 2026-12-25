@@ -659,7 +659,7 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 2, 'software_primaryPurpose'), 'firmware');
   });
 
-  const NOT_A_NUMBER = 'The text is not a number that this cell takes.';
+  const NOT_A_NUMBER = 'The text is not a number that this cell accepts.';
   for (const [typed, message] of [
     ...['12345678901234567890', '1e-400', '0.30000000000000001'].map((number) => [number, `This property was not updated because the number ${number} cannot be stored exactly`] as const),
     ['0x10', NOT_A_NUMBER],

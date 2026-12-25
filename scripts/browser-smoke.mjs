@@ -155,7 +155,7 @@ async function interactions(page, name) {
   await page.click('[data-role="mode-edit"]');
   await settle(page);
   const bulkBefore = await page.isDisabled('[data-role="bulk"]');
-  if (!bulkBefore) fail('Relate is enabled before any selection');
+  if (!bulkBefore) fail('Create relationships is enabled before any selection');
   await page.check('[data-role="box-select"]');
   await settle(page);
   const box = await page.locator('#graph').boundingBox();
@@ -166,7 +166,7 @@ async function interactions(page, name) {
   await page.mouse.up();
   await settle(page);
   if (await page.isDisabled('[data-role="bulk"]')) {
-    fail('Relate stayed disabled after a box select over the whole canvas');
+    fail('Create relationships stayed disabled after a box select over the whole canvas');
     return;
   }
   await page.click('[data-role="bulk"]');
@@ -179,13 +179,13 @@ async function interactions(page, name) {
   const status = await page.textContent('[data-role="bulk-status"]');
   const created = Number(/\d+/.exec(status ?? '')?.[0] ?? 0);
   console.log(name, 'box select:', JSON.stringify({ total, offered, status }));
-  if (created < 1) fail(`Relate created nothing after a box select: ${status}`);
+  if (created < 1) fail(`Create relationships created nothing after a box select: ${status}`);
   await page.mouse.move(box.x + 2, box.y + box.height - 2);
   await page.mouse.down();
   await page.mouse.move(box.x + 6, box.y + box.height - 6, { steps: 4 });
   await page.mouse.up();
   await settle(page);
-  if (!(await page.isDisabled('[data-role="bulk"]'))) fail('an empty box kept the earlier selection for Relate');
+  if (!(await page.isDisabled('[data-role="bulk"]'))) fail('an empty box kept the earlier selection for Create relationships');
   await page.uncheck('[data-role="box-select"]');
   await settle(page);
 
@@ -2745,7 +2745,7 @@ async function goToParent(page, name) {
   const up = page.locator('[data-role="popup-jump"]');
   if ((await up.count()) === 0) return fail(`the file ${child} offers no jump`);
   const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent, first: button.nextElementSibling?.querySelector('option')?.textContent }));
-  if (facts.label !== 'Go to the chosen parent or child' || !facts.title.startsWith('Go to the chosen parent or child:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the jump icon is ${JSON.stringify(facts)}`);
+  if (facts.label !== 'Go to the chosen related element' || !facts.title.startsWith('Go to the chosen related element:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the jump icon is ${JSON.stringify(facts)}`);
   await up.click();
   await settle(page);
   const parent = await title();
@@ -3222,7 +3222,7 @@ async function tinyRows(page, name, shotPrefix) {
   await page.click('[data-role="menu-delete-row"]');
   await settle(page);
   const rowsAsked = await answer(page, 'cancel');
-  if (rowsAsked !== 'These 2 rows are one element. Deleting it removes all 2 rows.') fail(`Delete row of 2 rows asked ${JSON.stringify(rowsAsked)}`);
+  if (rowsAsked !== 'These 2 rows are one element. Deleting it deletes all 2 rows.') fail(`Delete row of 2 rows asked ${JSON.stringify(rowsAsked)}`);
   if ((await counts()).relationships !== 2) fail('refusing the question still deleted rows');
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
@@ -3258,7 +3258,7 @@ async function tinyRows(page, name, shotPrefix) {
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
   await settle(page);
-  if ((await answer(page, 'yes')) === null) fail('Delete row of 2 rows, to empty the Relationships tab, asked nothing');
+  if ((await answer(page, 'yes')) === null) fail('Delete row of 2 rows, to empty the Relationship types tab, asked nothing');
   await button.click();
   await settle(page);
   if ((await page.locator('dialog[data-role="relationship-dialog"][open]').count()) !== 1) fail('the add button of the empty Relationships tab did not open the relationship dialog');
@@ -3381,7 +3381,7 @@ async function largeView(page, name, shotPrefix) {
   if (trip.left === 0 || trip.leftAfter !== trip.left) fail(`the round trip moved the table sideways: ${JSON.stringify(trip)}`);
   if (trip.worst > 1) fail(`rows of unequal height left ${trip.worst}px of the table blank on the way down and back up`);
   const standing = await notice();
-  if (!standing.includes('are not available yet for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
+  if (!standing.includes('are not available for a document of this size')) fail(`the Files tab says "${standing}" and not what a document of this size lacks`);
   const first = await firstRow();
   await page.click('[data-role="page-next"]');
   if (!(await rowsOfPage('2', first))) fail('the next page button did not show other rows as page 2');
@@ -3405,7 +3405,7 @@ async function largeView(page, name, shotPrefix) {
   const rows = await page.locator('.tabulator-row').count();
   await page.fill('[data-role="table-search"]', 'zzzz');
   await page.keyboard.press('Enter');
-  const refused = await page.waitForFunction(() => document.querySelector('.large-notice').textContent === 'This view is not available yet for a document of this size.', null, { timeout: 5000 }).then(() => true, () => false);
+  const refused = await page.waitForFunction(() => document.querySelector('.large-notice').textContent === 'This is not available for a document of this size.', null, { timeout: 5000 }).then(() => true, () => false);
   await settle(page);
   if (!refused) fail(`a search says "${await notice()}" and not that it is not available yet`);
   if ((await page.locator('.tabulator-row').count()) !== rows) fail('a search that is not available changed the rows');

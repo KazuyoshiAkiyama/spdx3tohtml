@@ -190,7 +190,7 @@ describe('copy buttons of the inspector', () => {
         assert.ok(button.querySelector('svg.icon[aria-hidden="true"]'), name);
         assert.equal([...button.childNodes].filter((child) => child.nodeType === 3 && child.textContent?.trim()).length, 0, `${name} shows text`);
       }
-      assert.equal(page.find('[data-role="copy-element"]').title, 'Copy this element as JSON-LD that Paste takes in the graph of another page');
+      assert.equal(page.find('[data-role="copy-element"]').title, 'Copy this element as JSON-LD, which you can paste into the graph of another page');
       assert.equal(page.find('[data-role="graph-copy"]').title, 'Copy the selected elements, the relationships among them, and their blank nodes');
     });
   }
@@ -257,7 +257,7 @@ describe('cell menu', () => {
     const same = open('edit', 'table', { read: '1.0' });
     same.fire(cellOf(same, 'firmware', 'version'), 'contextmenu');
     await same.click('[data-role="menu-paste-cell"]');
-    assert.match(same.status(), /holds this value/);
+    assert.match(same.status(), /already has this value/);
     assert.equal(same.find<HTMLButtonElement>('[data-role="undo"]').disabled, true);
   });
 
@@ -268,7 +268,7 @@ describe('cell menu', () => {
     await page.click('[data-role="menu-paste-cell"]');
     return page;
   };
-  const NOT_A_NUMBER = 'The text is not a number that this cell takes.';
+  const NOT_A_NUMBER = 'The text is not a number that this cell accepts.';
   const ONLY_A_TAB = '\t';
 
   it('pastes a number into a number cell as a number, and refuses text that is not one or only a tab, with a message', async () => {
@@ -468,7 +468,7 @@ describe('graph copy and paste', () => {
     const page = open('edit', 'graph', { read: copy });
     const before = page.mounted.getDocument();
     await page.click('[data-role="graph-paste"]');
-    assert.equal(page.status(), 'The copy holds the number 12345678901234567890, which cannot be stored exactly. Nothing was pasted.');
+    assert.equal(page.status(), 'The copy contains the number 12345678901234567890, which cannot be stored exactly. Nothing was pasted.');
     assert.equal(page.mounted.getDocument(), before);
     assert.equal(find0(page).disabled, true);
   });
@@ -482,7 +482,7 @@ describe('graph copy and paste', () => {
     };
     const lib = { type: 'software_Package', spdxId: 'urn:lib', name: 'library' };
     assert.equal(await paste(JSON.stringify({ '@graph': [{ ...lib, x_n: 'NUMBER' }] })), 'The text is not a copy from spdx3tohtml. Nothing was pasted.');
-    assert.equal(await paste(clip([lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other', x_n: 'NUMBER' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 1 items were left out: read-only, a document, or an object that needs an element the target lacks.');
+    assert.equal(await paste(clip([lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other', x_n: 'NUMBER' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 1 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
   });
 
   it('never pastes a Security element', async () => {
@@ -518,7 +518,7 @@ describe('graph copy and paste', () => {
     assert.equal(graphOf(withAnn.mounted.getDocument()).find((obj) => obj['name'] === 'firmware' && obj['spdxId'] !== 'urn:fw')?.['suppliedBy'], 'urn:ann');
     const without = open('edit', 'graph', { read: text, source: parseDocumentSource() });
     await without.click('[data-role="graph-paste"]');
-    assert.match(without.status(), /1 references to elements that the target lacks were removed/);
+    assert.match(without.status(), /1 references to elements that this document does not contain were removed/);
   });
 
   it('cuts the targets of a copied relationship to the chosen elements, and holds the context and the blank nodes in use', async () => {
@@ -621,9 +621,9 @@ describe('graph copy and paste', () => {
     }
     const r1 = { type: 'Relationship', spdxId: 'urn:r1', from: 'urn:fw', relationshipType: 'dependsOn', to: ['urn:lib'] };
     const lib = { type: 'software_Package', spdxId: 'urn:lib', name: 'library' };
-    for (const graph of [[], [r1]]) assert.match(await paste(clip(graph)), /holds no element that this document can take/);
+    for (const graph of [[], [r1]]) assert.match(await paste(clip(graph)), /contains no element that can be pasted into this document/);
     assert.equal(page.mounted.getDocument(), before);
-    assert.equal(await paste(clip([r1, lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 2 items were left out: read-only, a document, or an object that needs an element the target lacks.');
+    assert.equal(await paste(clip([r1, lib, { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'other' }])), 'Pasted 1 elements and 0 relationships with new identifiers. 2 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
     assert.equal(graphOf(page.mounted.getDocument()).filter((obj) => obj['type'] === 'SpdxDocument').length, 1);
   });
 
@@ -658,7 +658,7 @@ describe('graph copy and paste', () => {
     assert.equal(rich.status(), 'Copied 10 elements and 1 relationships.');
     const page = open('edit', 'graph', { source: fixture('agl-base-files.spdx.json'), read: rich.board.written[0] ?? '' });
     await page.click('[data-role="graph-paste"]');
-    assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that the target lacks were removed. 9 items were left out: read-only, a document, or an object that needs an element the target lacks.');
+    assert.equal(page.status(), 'Pasted 2 elements and 0 relationships with new identifiers. 2 references to elements that this document does not contain were removed. 9 items were left out: read-only elements, SpdxDocument elements, or objects that need an element that this document does not contain.');
     const saved = parseDocument(indented(page.mounted.getDocument()));
     assert.deepEqual([...validateDocument(saved), ...checkModelConformance(saved)], []);
   });

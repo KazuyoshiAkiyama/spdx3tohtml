@@ -193,7 +193,7 @@ describe('jump from an issue at the root', () => {
     assert.deepEqual(withDocument.centered, [withDocument.at('urn:doc')]);
     const without = open(source([], {}), { view: 'graph' });
     without.issue("must have required property '@context'");
-    assert.match(without.status(), /document as a whole/);
+    assert.match(without.status(), /whole document/);
     assert.deepEqual(without.centered, []);
   });
 });

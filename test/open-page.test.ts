@@ -164,8 +164,8 @@ describe('a page that opens its parts in workers', () => {
     for (const tab of SHOWN_TABS) large[tab] = await tableIn(root, tab, ownColumns(tab));
     await tableIn(root, 'packages', []);
     const notice = root.querySelector('.large-notice')?.textContent ?? '';
-    assert.match(notice, /Sort, filter, search and the graph are not available yet/);
-    assert.match(notice, /Not available yet for a document of this size: .+, which need the relationships of the whole document/);
+    assert.match(notice, /Sort, filter, search and the graph are not available for a document of this size/);
+    assert.match(notice, /Not available for a document of this size: .+, which need the relationships of the whole document/);
     const legacy = open(source);
     for (const tab of SHOWN_TABS) {
       legacy.tab(tab);
@@ -485,7 +485,7 @@ describe('a page that opens its parts in workers', () => {
     fire(finder(root)(ROW), 'click');
     await shownWhen(() => typeShown(root) !== '');
     assert.equal(nameShown(root), 'firmware');
-    assert.match(finder(root)('[data-role="relations-unavailable"]').textContent ?? '', /^The relations of this element are not available/);
+    assert.match(finder(root)('[data-role="relations-unavailable"]').textContent ?? '', /^The relationships of this element are not available/);
     assert.equal(root.querySelector('[data-role="inspector-relations"], [data-role="inspector-jump"]'), null);
   });
 
@@ -645,7 +645,7 @@ describe('a page that opens its parts in workers', () => {
       await tableIn(root, 'packages', []);
       assert.doesNotMatch(find('.large-notice').textContent ?? '', /This view/, name);
       act();
-      assert.match(find('.large-notice').textContent ?? '', /^This view is not available yet for a document of this size\.$/, name);
+      assert.match(find('.large-notice').textContent ?? '', /^This is not available for a document of this size\.$/, name);
     }
   });
 

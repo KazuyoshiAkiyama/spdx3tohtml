@@ -126,7 +126,7 @@ describe('the page', () => {
     const parts = english.match(/class="jsonld-part"/g)?.length ?? 0;
     assert.ok(parts > 10);
     const numbers = Array.from({ length: parts }, (_, at) => at + 1);
-    for (const [html, lang, line] of [[english, 'en', (k: number) => `Reading part ${k} of ${parts}…`], [japanese, 'ja', (k: number) => `${parts} 個中 ${k} 個目の部分を読み込んでいます…`]] as const) {
+    for (const [html, lang, line] of [[english, 'en', (k: number) => `Reading the document… (${k} of ${parts} parts)`], [japanese, 'ja', (k: number) => `文書を読み込んでいます… (${k}/${parts})`]] as const) {
       const { app, shown, status: shownStatus } = await opened(html, `status-${lang}`);
       assert.deepEqual(shown, numbers.map(line));
       assert.ok(app?.querySelector('header'), app?.textContent ?? '');
@@ -193,8 +193,8 @@ describe('the page', () => {
       const page = await convert(['new.json', '--diff', 'old &"<>.json']);
       const { app, shown } = await opened(page, 'heap-diff');
       const parts = partsOf(page).filter((part) => part.doc === 'main').length;
-      assert.deepEqual(shown, Array.from({ length: parts }, (_, at) => `Reading part ${at + 1} of ${parts}…`));
-      assert.match(app?.querySelector('.large-notice')?.textContent ?? '', /^The comparison with the older document is not available yet/);
+      assert.deepEqual(shown, Array.from({ length: parts }, (_, at) => `Reading the document… (${at + 1} of ${parts} parts)`));
+      assert.match(app?.querySelector('.large-notice')?.textContent ?? '', /^The comparison with the older document is not available for a document of this size/);
     } finally {
       Reflect.deleteProperty(performance, 'memory');
     }
@@ -264,7 +264,7 @@ describe('Export JSON-LD', () => {
   });
 
   it('never meets an element of @graph that is not an object, which no page holds', () => {
-    assert.throws(() => parseDocument('{"@graph":[{"type":"X"},1,null]}'), new DocumentError('Each element of @graph must be an object'));
+    assert.throws(() => parseDocument('{"@graph":[{"type":"X"},1,null]}'), new DocumentError('Each item of @graph must be an object'));
   });
 });
 

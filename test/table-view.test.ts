@@ -33,7 +33,7 @@ describe('table page', () => {
     tab('files');
     assert.deepEqual(names(), ['boot.bin', 'lib.c', 'stray.txt']);
     assert.equal(cell('boot.bin', 'package').textContent, 'firmware');
-    assert.equal(cell('stray.txt', 'package').textContent, 'Unowned');
+    assert.equal(cell('stray.txt', 'package').textContent, 'No package');
     tab('licenses');
     assert.deepEqual(names(), ['MIT']);
     tab('relationships');
@@ -69,7 +69,7 @@ describe('table page', () => {
       ['boot.bin', 'file', 'firmware', ''],
       ['lib.c', 'file', 'library', ''],
       ['loose.txt', 'file', 'sbom', ''],
-      ['stray.txt', 'file', 'Unowned', ''],
+      ['stray.txt', 'file', 'No package', ''],
       ['snippet', 'snippet', 'library', 'lib.c'],
     ]);
     tab('licenses');
@@ -128,7 +128,7 @@ describe('table page', () => {
   it('marks a file in no package as 未所属 on a Japanese page', () => {
     const { tab, cell } = open(SAMPLE, { lang: 'ja' });
     tab('files');
-    assert.equal(cell('stray.txt', 'package').textContent, '未所属');
+    assert.equal(cell('stray.txt', 'package').textContent, 'パッケージなし');
   });
 
   it('splits the incomplete sample over the tabs and shows its gaps as empty cells', () => {
@@ -136,7 +136,7 @@ describe('table page', () => {
     assert.deepEqual(counts(), { packages: '4', vulnerabilities: '0', files: '4', licenses: '2', relationships: '13', document: '1', other: '3' });
     for (const column of ['version', 'supplier', 'declared', 'concluded', 'copyright']) assert.equal(cell('libcodec', column).textContent, '', column);
     tab('files');
-    assert.equal(cell('notes/orphan.txt', 'package').textContent, 'Unowned');
+    assert.equal(cell('notes/orphan.txt', 'package').textContent, 'No package');
     assert.equal(cell('notes/orphan.txt', 'declared').textContent, '');
   });
 
@@ -543,7 +543,7 @@ describe('headings and the column picker', () => {
     click('button[data-lang="ja"]');
     assert.equal(field().placeholder, 'この表内を検索');
     assert.equal(field().getAttribute('aria-label'), 'この表内を検索');
-    assert.equal(find<HTMLInputElement>('input[data-role="search"]').placeholder, 'ドキュメント全体を検索');
+    assert.equal(find<HTMLInputElement>('input[data-role="search"]').placeholder, '文書全体を検索');
     assert.equal(root.querySelectorAll('input[data-role="table-search"]').length, 1);
   });
 
@@ -573,14 +573,14 @@ describe('folding the toolbar of the header', () => {
     assert.equal(shell.getAttribute('data-header'), 'open');
     assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     assert.equal(toggle.getAttribute('aria-controls'), find('header').id);
-    assert.equal(toggle.getAttribute('aria-label'), 'Collapse the toolbar');
-    assert.equal(toggle.title, 'Collapse the toolbar');
+    assert.equal(toggle.getAttribute('aria-label'), 'Collapse the header');
+    assert.equal(toggle.title, 'Collapse the header');
     assert.ok(toggle.querySelector('svg.icon path'));
     click('header button[data-role="header-collapse"]');
     assert.equal(shell.getAttribute('data-header'), 'folded');
     assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(toggle.getAttribute('aria-label'), 'Expand the toolbar');
-    assert.equal(toggle.title, 'Expand the toolbar');
+    assert.equal(toggle.getAttribute('aria-label'), 'Expand the header');
+    assert.equal(toggle.title, 'Expand the header');
     fire(row('library'), 'click');
     click('button[data-role="side-collapse"]');
     click('button[data-role="page-graph"]');
@@ -591,7 +591,7 @@ describe('folding the toolbar of the header', () => {
     assert.equal(shell.getAttribute('data-collapsed'), 'on');
     assert.equal(find<HTMLButtonElement>('button[data-role="undo"]').disabled, true);
     click('button[data-lang="ja"]');
-    assert.equal(toggle.getAttribute('aria-label'), 'ツールバーを展開');
+    assert.equal(toggle.getAttribute('aria-label'), 'ヘッダーを展開');
     click('button[data-lang="en"]');
     click('header button[data-role="header-collapse"]');
     assert.equal(shell.getAttribute('data-header'), 'open');
@@ -699,7 +699,7 @@ describe('row menu and package scope', () => {
     const { row, fire, find, root, tab, names, counts, click, rows, table } = open();
     fire(row('library'), 'contextmenu');
     fire(find('button[data-role="menu-scope"]'), 'click');
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: library×');
     assert.equal(row('library').className, 'tabulator-row row-marked');
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '1', licenses: '1', relationships: '3', document: '1', other: '1' });
     tab('files');
@@ -710,7 +710,7 @@ describe('row menu and package scope', () => {
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);
     assert.equal(rows().length, 5);
     click('button[data-role="undo"]');
-    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: library×');
+    assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: library×');
     assert.equal(rows().length, 3);
     click('button[data-role="undo"]');
     assert.equal(root.querySelector('[data-role="scope-chip"]'), null);

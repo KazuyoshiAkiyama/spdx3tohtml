@@ -96,13 +96,13 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, 'Choose the root elements');
     assert.equal(
       page.find('[data-role="root-text"]').textContent,
-      'The delete left sbom without a root element. Choose its roots among its 3 members. If you close this, rootElement stays empty and the model check reports it.',
+      'The delete left sbom without a root element. Choose its root elements from the 3 elements that it contains. If you close this dialog, rootElement stays empty and the validation reports it under Model conformance.',
     );
     assert.deepEqual(page.listed(), ['software_File beta', 'software_File gamma', 'urn:elsewhere']);
     assert.equal(page.set.disabled, true);
     assert.equal(
       page.status(),
-      'Deleted alpha. Took it out of the element and rootElement lists of 3 collections. The rootElement of 2 collections is empty now.',
+      'Deleted alpha. Removed it from the element and rootElement lists of 3 collections. The rootElement of 2 collections is empty now.',
     );
   });
 
@@ -118,7 +118,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.deepEqual(Object.keys(graphOf(page.document())[1] ?? {}), ['type', 'spdxId', 'name', 'element', 'rootElement']);
     assert.equal(page.status(), 'Set the rootElement of sbom to 2 elements.');
     assert.equal(page.dialog.open, true);
-    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^The delete left bundle without a root element\. Choose its roots among its 1 members\./);
+    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^The delete left bundle without a root element\. Choose its root elements from the 1 elements that it contains\./);
     assert.deepEqual(page.listed(), ['software_File gamma']);
     assert.equal(page.set.disabled, true);
     page.choose('urn:c');
@@ -165,7 +165,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     const page = open(sample());
     page.remove('urn:b');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.status(), 'Deleted beta. Took it out of the element and rootElement lists of 2 collections.');
+    assert.equal(page.status(), 'Deleted beta. Removed it from the element and rootElement lists of 2 collections.');
     page.remove('urn:sbom');
     assert.equal(page.dialog.open, true);
     assert.deepEqual(page.listed(), ['software_Package alpha']);
@@ -189,7 +189,7 @@ describe('the dialog of a collection that a delete leaves without a root', () =>
     assert.equal(page.set.disabled, false);
     page.click('button[data-lang="ja"]');
     assert.equal(page.find('dialog[data-role="root-dialog"] h2').textContent, 'ルート要素を選ぶ');
-    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^削除によって、sbom のルート要素が無くなりました。メンバー 308 件から新しいルートを選んでください。/);
+    assert.match(page.find('[data-role="root-text"]').textContent ?? '', /^削除によって、sbom のルート要素がなくなりました。sbom に含まれる要素 308 件から、新しいルート要素を選んでください。/);
     assert.equal(page.set.textContent, 'rootElement に設定');
     assert.equal(page.find('button[data-role="root-later"]').textContent, '空のままにする');
     assert.deepEqual(page.listed(), ['software_File beta', `software_File file ${ROOT_LIST_LIMIT + 4}`]);

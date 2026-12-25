@@ -108,7 +108,7 @@ describe('a table page with a layout', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { name: { level: 'required', help: 'What it is called' }, cpe: { help: 'Only help' }, spdxId: {} } } } }));
     assert.equal(head(root, 'name').getAttribute('title'), 'Name · Required\nWhat it is called');
     assert.equal(head(root, 'cpe').getAttribute('title'), 'CPE\nOnly help');
-    assert.equal(head(root, 'id').getAttribute('title'), 'ID');
+    assert.equal(head(root, 'id').getAttribute('title'), 'Identifier');
   });
 
   it('aligns the cells of a column that sets align, numbers included', () => {

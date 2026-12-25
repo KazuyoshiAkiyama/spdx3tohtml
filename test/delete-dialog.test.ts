@@ -97,10 +97,10 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(page.find('dialog[data-role="cascade-dialog"] h2').textContent, 'Delete beta');
     assert.equal(
       page.find('[data-role="cascade-text"]').textContent,
-      '2 other objects name it in a property. A delete of beta alone leaves them with a reference to nothing. Deleting this object removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.',
+      '2 other objects refer to it in a property. If you delete only beta, those references point to an object that does not exist. Deleting this object also deletes 1 relationships and changes 0. It is also removed from the element and rootElement lists of 1 collections.',
     );
     assert.deepEqual(page.items(), ['Annotation urn:n subject', 'Annotation second note subject']);
-    assert.equal(page.find('[data-role="cascade-total"]').textContent, 'With them, the delete removes 4 objects in all.');
+    assert.equal(page.find('[data-role="cascade-total"]').textContent, 'If you delete them too, 4 objects are deleted in total.');
     assert.equal(page.find('button[data-role="cascade-all"]').textContent, 'Delete them too');
     assert.equal(page.find('button[data-role="cascade-keep"]').textContent, 'Delete and leave the references');
     page.click('button[data-role="cascade-cancel"]');
@@ -119,7 +119,7 @@ describe('the dialog of a delete that other objects name', () => {
     assert.deepEqual(graphOf(parseDocument(page.written())).map((obj) => obj['spdxId'] ?? obj['@id']), ['_:info', 'urn:agent', 'urn:doc', 'urn:a']);
     assert.equal(
       page.status(),
-      'Deleted beta. Also deleted 2 objects that named it. Removed 1 relationships and changed 0. Took it out of the element and rootElement lists of 1 collections.',
+      'Deleted beta. Also deleted 2 objects that referred to it. Also deleted 1 relationships and changed 0. Removed it from the element and rootElement lists of 1 collections.',
     );
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), indented(source));
@@ -138,7 +138,7 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(graphOf(parseDocument(page.written()))[page.at('urn:n')]?.['subject'], 'urn:b');
     assert.equal(
       page.status(),
-      'Deleted beta. Removed 1 relationships and changed 0. Took it out of the element and rootElement lists of 1 collections. 1 properties of other objects name it and stay as they are.',
+      'Deleted beta. Also deleted 1 relationships and changed 0. Removed it from the element and rootElement lists of 1 collections. 1 properties of other objects refer to it and do not change.',
     );
     page.click('button[data-role="undo"]');
     assert.equal(page.written(), indented(source));
@@ -149,7 +149,7 @@ describe('the dialog of a delete that other objects name', () => {
     const page = open(source);
     page.remove('urn:a');
     assert.equal(page.dialog.open, false);
-    assert.equal(page.asked(), 'Deleting this object removes 1 relationships and changes 0. The element and rootElement lists of 1 collections lose it.');
+    assert.equal(page.asked(), 'Deleting this object also deletes 1 relationships and changes 0. It is also removed from the element and rootElement lists of 1 collections.');
     page.click('[data-role="confirm-yes"]');
     assert.equal(page.at('urn:a'), -1);
     page.remove('urn:n2');
@@ -200,7 +200,7 @@ describe('the dialog of a delete that other objects name', () => {
     page.select('_:info');
     assert.equal(
       page.find('#inspector [data-role="reference-warning"]').textContent,
-      '2 properties of other objects name it. The delete asks whether to delete those objects too.',
+      '2 properties of other objects refer to it. A dialog asks whether to delete those objects too.',
     );
     page.click('button[data-role="delete-object"]');
     assert.equal(page.dialog.open, true);
@@ -222,14 +222,14 @@ describe('the dialog of a delete that other objects name', () => {
     assert.equal(items.at(-1), 'and 7 more');
     page.click('button[data-lang="ja"]');
     assert.equal(page.find('dialog[data-role="cascade-dialog"] h2').textContent, 'beta を削除');
-    assert.match(page.find('[data-role="cascade-text"]').textContent ?? '', /^他のオブジェクト 27 件が、Property でこのオブジェクトを指しています。beta だけを削除すると、その参照は指す先を失います。/);
+    assert.match(page.find('[data-role="cascade-text"]').textContent ?? '', /^他のオブジェクト 27 件が、プロパティでこのオブジェクトを参照しています。beta だけを削除すると、参照先のない参照が残ります。/);
     assert.equal(page.items().at(-1), 'ほか 7 件');
     assert.equal(page.find('[data-role="cascade-total"]').textContent, '参照元も削除すると、合わせて 29 件のオブジェクトを削除します。');
     assert.equal(page.find('button[data-role="cascade-all"]').textContent, '参照元も一緒に削除');
     assert.equal(page.find('button[data-role="cascade-keep"]').textContent, '参照だけ残して削除');
     assert.equal(page.find('button[data-role="cascade-cancel"]').textContent, 'キャンセル');
     page.click('button[data-role="cascade-all"]');
-    assert.match(page.status(), /^beta を削除しました。 このオブジェクトを指していたオブジェクト 27 件も削除しました。/);
+    assert.match(page.status(), /^beta を削除しました。 このオブジェクトを参照していたオブジェクト 27 件も削除しました。/);
   });
 
   it('removes a relationship that names a removed relationship, and takes the object out of one that names another', () => {
@@ -245,7 +245,7 @@ describe('the dialog of a delete that other objects name', () => {
     page.click('button[data-role="cascade-keep"]');
     assert.equal(
       page.status(),
-      'Deleted beta. Removed 3 relationships and changed 1. Took it out of the element and rootElement lists of 1 collections. 2 properties of other objects name it and stay as they are.',
+      'Deleted beta. Also deleted 3 relationships and changed 1. Removed it from the element and rootElement lists of 1 collections. 2 properties of other objects refer to it and do not change.',
     );
     assert.deepEqual(['urn:r', 'urn:r2', 'urn:r3'].map(page.at), [-1, -1, -1]);
     const graph = graphOf(parseDocument(page.written()));
@@ -265,7 +265,7 @@ describe('the dialog of a delete that other objects name', () => {
     page.click('button[data-role="cascade-all"]');
     assert.equal(
       page.status(),
-      'Deleted beta. Also deleted 4 objects that named it. Removed 1 relationships and changed 0. Took it out of the element and rootElement lists of 1 collections.',
+      'Deleted beta. Also deleted 4 objects that referred to it. Also deleted 1 relationships and changed 0. Removed it from the element and rootElement lists of 1 collections.',
     );
   });
 

@@ -195,7 +195,7 @@ describe('depth control', () => {
     assert.ok(radial);
     radial.selected = true;
     layout.dispatchEvent(domEvent(document, 'change'));
-    assert.match(counts(), /Too large for the chosen layout, so drawn in depth columns/);
+    assert.match(counts(), /Too large for the chosen layout, so the nodes of each depth are drawn in one line/);
   });
 
   it('shows at most seven numbered steps and All', () => {

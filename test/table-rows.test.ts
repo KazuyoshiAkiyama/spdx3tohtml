@@ -467,7 +467,7 @@ describe('Delete row on a relationship that the tab shows in several rows', () =
     page.fire(rowOfR4(page), 'contextmenu');
     assert.equal(page.find('[data-role="menu-delete-row"]').textContent, 'Delete all 2 rows');
     page.click('[data-role="menu-delete-row"]');
-    assert.equal(page.asked(), 'These 2 rows are one element. Deleting it removes all 2 rows.');
+    assert.equal(page.asked(), 'These 2 rows are one element. Deleting it deletes all 2 rows.');
     page.click('[data-role="confirm-cancel"]');
     assert.equal(page.rows().length, 3);
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r4'), true);
@@ -531,7 +531,7 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
       press(page, key);
       assert.equal(confirm(page).open, true, key);
       assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete all 2 rows');
-      assert.equal(page.asked(), 'These 2 rows are one element. Deleting it removes all 2 rows.');
+      assert.equal(page.asked(), 'These 2 rows are one element. Deleting it deletes all 2 rows.');
       assert.equal(page.rows().length, 3);
       page.click('[data-role="confirm-cancel"]');
       assert.equal(confirm(page).open, false);
@@ -624,7 +624,7 @@ describe('the confirmation of a delete', () => {
     const dialog = page.dialog('confirm-dialog');
     assert.equal(dialog.open, true);
     assert.equal(page.find('dialog[data-role="confirm-dialog"] h2').textContent, 'Delete tool');
-    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Deleting this object removes 1 relationships/);
+    assert.match(page.find('[data-role="confirm-text"]').textContent ?? '', /^Deleting this object also deletes 1 relationships/);
     assert.equal(page.find('[data-role="confirm-cancel"]').textContent, 'Cancel');
     assert.equal(page.find('[data-role="confirm-yes"]').textContent, 'Delete');
     assert.deepEqual(page.typed('software_Package'), ['firmware', 'tool']);

@@ -43,7 +43,7 @@ it('Back to the table after a delete in the opened graph shows the table, its ta
   const link = cell('MIT', 'name').querySelector('button[data-role="package-graph"]');
   assert.ok(link);
   fire(link, 'click');
-  assert.equal(graphScope(), 'Scope: MIT×');
+  assert.equal(graphScope(), 'Showing only: MIT×');
 
   const old = shown.nodes.find((node) => node.data.label === 'old.c');
   assert.ok(old);
@@ -56,10 +56,10 @@ it('Back to the table after a delete in the opened graph shows the table, its ta
   assert.equal(page(), 'table');
   assert.equal(find('button[data-tab="licenses"]').getAttribute('aria-selected'), 'true');
   assert.deepEqual(names(), ['MIT']);
-  assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Package: firmware×');
+  assert.equal(find('.table-status [data-role="scope-chip"]').textContent, 'Showing only: firmware×');
   assert.equal(inspected(), '');
 
   click('button[data-role="page-graph"]');
-  assert.equal(graphScope(), 'Package: firmware×');
+  assert.equal(graphScope(), 'Showing only: firmware×');
   assert.equal(root.querySelector('#graph-pane button[data-role="graph-return"]'), null);
 });
