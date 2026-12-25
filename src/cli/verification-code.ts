@@ -3,6 +3,7 @@ import { isKindOf, primaryType } from '../model/classify.ts';
 import { elementId, endpoints, graphOf, withGraph, type SpdxDocument } from '../model/document.ts';
 import { documentIndex, firstById, inlineOrReferencedNodes, referenceOf, type DocumentIndex } from '../model/index.ts';
 import { bareObject, isNode, type Json, type JsonObject } from '../model/json.ts';
+import { relationshipsOf } from '../model/links.ts';
 import { nodeLabel } from '../model/tabs.ts';
 
 function verificationCode(fileSha1: readonly string[]): string {
@@ -32,7 +33,7 @@ function verificationCodeFiles(index: DocumentIndex, packageId: string): JsonObj
   const holders = [packageId];
   for (let next = 0; next < holders.length; next += 1) {
     const holder = holders[next] ?? '';
-    for (const at of index.relationshipsById.get(holder) ?? []) {
+    for (const at of relationshipsOf(index, holder)) {
       const relationship = index.graph[at];
       if (relationship?.['relationshipType'] !== 'contains' || !endpoints(relationship).from.includes(holder)) continue;
       for (const id of endpoints(relationship).to) {
