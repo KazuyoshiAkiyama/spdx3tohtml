@@ -1,4 +1,5 @@
 // Opens the pages of build-pages.mjs in headless Chromium, one browser for each run, the sides in turn.
+// The side `old` is <name>-old.html, a page that was kept from an earlier build.
 // usage: node bench.mjs <name> <runs> <side,side,...> [open|search|all|profile]   Writes one JSON line for each run to dist/trial/runs.jsonl.
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,8 +10,8 @@ const { chromium } = createRequire(new URL('../scripts/browser/package.json', im
 const [name, runs, sides, what = 'all'] = process.argv.slice(2);
 const out = fileURLToPath(new URL('../dist/trial/', import.meta.url));
 mkdirSync(out, { recursive: true });
-const FORM = { today: 'today', raw: 'raw' };
-const NEEDLES = ['libabsl', 'zzqx'];
+const FORM = { today: 'today', raw: 'raw', old: 'old' };
+const NEEDLES = ['libabsl', 'zzqx', 'e'];
 
 const mib = (bytes) => Math.round(bytes / 2 ** 17) / 8;
 
@@ -42,7 +43,7 @@ async function run(side) {
     if (what === 'profile') { await session.send('Profiler.enable'); await session.send('Profiler.setSamplingInterval', { interval: 200 }); }
 
     const record = { name, side, what, load: loadavg()[0], at: new Date().toISOString() };
-    record.open = await profiled('open', () => page.evaluate((side) => trial.open(side), side));
+    record.open = await profiled('open', () => page.evaluate((side) => trial.open(side === 'old' ? 'kernel' : side), side));
     record.afterOpen = await memory();
     if (what === 'search') {
       record.allFirst = await page.evaluate((needle) => trial.run('all', needle), NEEDLES[0]);
@@ -60,6 +61,8 @@ async function run(side) {
         record.filesNone = await operation('files', NEEDLES[1]);
         await operation('all', NEEDLES[1]);
         record.all = await operation('all', NEEDLES[0]);
+        record.allDense = await operation('all', NEEDLES[2]);
+        record.filesDense = await operation('files', NEEDLES[2]);
         for (const of of ['counts', 'dependencies', 'scope', 'neighbors', 'users']) record[of] = await operation(of);
         if (!stored) {
           record.export = await operation('export');
