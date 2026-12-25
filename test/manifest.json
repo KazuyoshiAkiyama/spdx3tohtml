@@ -73,6 +73,7 @@
     { "match": "test/support/table-page.ts", "categories": ["table", "page"] },
     { "match": "test/support/plain-grid.ts", "categories": ["page"] },
     { "match": "test/support/temp.ts", "categories": ["cli", "model", "release"] },
+    { "match": "test/support/link-maps.ts", "categories": ["model"] },
     { "match": "test/support/cli.ts", "categories": ["cli"] },
     { "match": "test/support/imports.ts", "categories": ["release"] },
     { "match": "test/support/validation.ts", "categories": ["validate", "model", "page"] },

@@ -4,6 +4,7 @@ import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
 import { buildLinks, edgesFrom, edgesTo, FROM, idOf, keyOf, linksOf, referrersOf, relationshipsOf, sourceOf, TO, type Links } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
+import { linkMaps } from './support/link-maps.ts';
 
 interface Derived {
   relationships: Map<string, number[]>;
@@ -36,11 +37,12 @@ function assertSameAsMaps(doc: SpdxDocument): void {
   const index = documentIndex(doc);
   const links = linksOf(index);
   const derived = derive(links, index.graph);
-  assert.deepEqual(derived.relationships, index.relationshipsById);
-  assert.deepEqual(derived.referrers, index.referrersById);
-  for (const id of new Set([...index.byId.keys(), ...index.relationshipsById.keys(), ...index.referrersById.keys(), 'urn:t:nobody-names-this'])) {
-    assert.deepEqual(relationshipsOf(index, id), index.relationshipsById.get(id) ?? [], id);
-    assert.deepEqual(referrersOf(index, id), index.referrersById.get(id) ?? [], id);
+  const { relationshipsById, referrersById } = linkMaps(index.graph);
+  assert.deepEqual(derived.relationships, relationshipsById);
+  assert.deepEqual(derived.referrers, referrersById);
+  for (const id of new Set([...index.byId.keys(), ...relationshipsById.keys(), ...referrersById.keys(), 'urn:t:nobody-names-this'])) {
+    assert.deepEqual(relationshipsOf(index, id), relationshipsById.get(id) ?? [], id);
+    assert.deepEqual(referrersOf(index, id), referrersById.get(id) ?? [], id);
   }
 }
 
@@ -51,7 +53,7 @@ function inline(graph: object[]): SpdxDocument {
 const info = { type: 'CreationInfo', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:t:ann'] };
 
 describe('the links of a document', () => {
-  it('carry what relationshipsById and referrersById carry, for every document of the corpus', (t) => {
+  it('carry what the two maps of the reference carry, for every document of the corpus', (t) => {
     for (const sample of SAMPLES) {
       if (sample.expect.exit === 0 && presentOrSkip(sample, t)) assertSameAsMaps(parseDocument(sampleText(sample)));
     }

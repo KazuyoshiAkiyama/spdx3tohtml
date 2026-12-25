@@ -1,16 +1,11 @@
 import { isKindOf, primaryType } from './classify.ts';
-import { elementId, endpoints, graphOf, isRelationship, type SpdxDocument } from './document.ts';
+import { elementId, graphOf, isRelationship, type SpdxDocument } from './document.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
 import { REFERENCE_KEYS } from './schema-facts.generated.ts';
 
 interface PropertyRef {
   key: string;
   id: string;
-}
-
-interface Referrer {
-  index: number;
-  key: string;
 }
 
 export interface NodeLookup {
@@ -27,8 +22,6 @@ export interface DocumentIndex extends NodeLookup {
   graph: JsonObject[];
   byId: ReadonlyMap<string, readonly number[]>;
   relationships: readonly number[];
-  relationshipsById: ReadonlyMap<string, readonly number[]>;
-  referrersById: ReadonlyMap<string, readonly Referrer[]>;
   valuesByKey: ReadonlyMap<string, ReadonlyMap<string, number>>;
   inlineObjects: number;
 }
@@ -86,29 +79,16 @@ export function identifiersOf(lookup: NodeLookup, value: Json | undefined, types
 function buildIndex(graph: JsonObject[]): DocumentIndex {
   const byId = new Map<string, number[]>();
   const relationships: number[] = [];
-  const relationshipsById = new Map<string, number[]>();
-  const referrersById = new Map<string, Referrer[]>();
   const valuesByKey = new Map<string, Map<string, number>>();
   let inlineObjects = 0;
   graph.forEach((obj, index) => {
     countValues(obj, valuesByKey);
     const id = elementId(obj);
     if (id !== undefined) push(byId, id, index);
-    if (isRelationship(obj)) {
-      relationships.push(index);
-      const ends = endpoints(obj);
-      for (const end of new Set([...ends.from, ...ends.to])) push(relationshipsById, end, index);
-    }
-    const seen = new Set<string>();
-    for (const ref of propertyRefs(obj)) {
-      const mark = `${ref.key}\0${ref.id}`;
-      if (seen.has(mark)) continue;
-      seen.add(mark);
-      push(referrersById, ref.id, { index, key: ref.key });
-    }
+    if (isRelationship(obj)) relationships.push(index);
     inlineObjects += countInline(obj, true);
   });
-  return { graph, byId, at: (position) => graph[position], first: (id) => byId.get(id)?.[0], relationships, relationshipsById, referrersById, valuesByKey, inlineObjects };
+  return { graph, byId, at: (position) => graph[position], first: (id) => byId.get(id)?.[0], relationships, valuesByKey, inlineObjects };
 }
 
 function countValues(obj: JsonObject, valuesByKey: Map<string, Map<string, number>>): void {
