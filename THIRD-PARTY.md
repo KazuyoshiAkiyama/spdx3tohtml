@@ -492,7 +492,7 @@ A package that this project installs, for the build and the tests too, has one o
 - ISC
 - MIT
 
-The licenses of the next list are accepted for development only. Another development dependency or the browser smoke installs each package of the list. The package is present only in a `node_modules` folder of the repository, and the published package does not contain it. The published package holds `dist`, `schema`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.
+The licenses of the next list are accepted for development only. Another development dependency or the browser smoke installs each package of the list. The package is present only in a `node_modules` folder of the repository, and the published package does not contain it. The published package holds `dist`, `schema`, `LICENSES`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.
 
 - MPL-2.0: `lightningcss`, which `vite` installs
 - MPL-2.0: `axe-core`, which `scripts/browser/package.json` installs
@@ -525,4 +525,7 @@ The full text of each license is in the linked project.
 | Data | Source | License |
 | --- | --- | --- |
 | SPDX 3.0.1 JSON Schema, unmodified, embedded in the validator | <https://spdx.org/schema/3.0.1/spdx-json-schema.json> | Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0. |
+| Cardinality rules of the SPDX 3.0.1 model, extracted for the validator | <https://github.com/spdx/spdx-3-model/tree/a745f63e8643d5ae0f0851fcfa6836085308f80b> | Community Specification License 1.0 |
+| SPDX 2.3 field names of the details panel, and the levels, the order, and the heading colors of the default table columns, adapted from spdx3-spreadsheet | <https://github.com/TakashiNinjouji/spdx3-spreadsheet/blob/1cbb043e2b2331cf8688c0be3a53a36ef7bb9793/docs/columns.md> | Copyright 2026 Takashi Ninjouji. CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/ |
+| OpenVEX 0.2.0 JSON Schema, unmodified, embedded in the validator of the command | <https://github.com/openvex/spec/blob/93139bd2c65390b504e47f82f11c50451289f93a/openvex_json_schema.json> | CC0-1.0 |
 | Texts of the SPDX License List 3.29.0, unmodified, in the command and in the pages that use them | <https://github.com/spdx/license-list-data/tree/31ba1a50e5397e00a304dbadc76531740e89ee48> | The SPDX project states no license for the list. Each text is the text of the license that it names, and the rights stay with its author. |

@@ -82,6 +82,21 @@ export const DATA_CREDITS: readonly DataCredit[] = [
     license: 'Community Specification License 1.0. Earlier parts of the SPDX specification: CC-BY-3.0.',
   },
   {
+    name: 'Cardinality rules of the SPDX 3.0.1 model, extracted for the validator',
+    source: 'https://github.com/spdx/spdx-3-model/tree/a745f63e8643d5ae0f0851fcfa6836085308f80b',
+    license: 'Community Specification License 1.0',
+  },
+  {
+    name: 'SPDX 2.3 field names of the details panel, and the levels, the order, and the heading colors of the default table columns, adapted from spdx3-spreadsheet',
+    source: 'https://github.com/TakashiNinjouji/spdx3-spreadsheet/blob/1cbb043e2b2331cf8688c0be3a53a36ef7bb9793/docs/columns.md',
+    license: 'Copyright 2026 Takashi Ninjouji. CC-BY-4.0, https://creativecommons.org/licenses/by/4.0/',
+  },
+  {
+    name: 'OpenVEX 0.2.0 JSON Schema, unmodified, embedded in the validator of the command',
+    source: 'https://github.com/openvex/spec/blob/93139bd2c65390b504e47f82f11c50451289f93a/openvex_json_schema.json',
+    license: 'CC0-1.0',
+  },
+  {
     name: `Texts of the SPDX License List ${LICENSE_LIST.version}, unmodified, in the command and in the pages that use them`,
     source: `${LICENSE_LIST.repository}/tree/${LICENSE_LIST.commit}`,
     license: 'The SPDX project states no license for the list. Each text is the text of the license that it names, and the rights stay with its author.',

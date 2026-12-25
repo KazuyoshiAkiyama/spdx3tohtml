@@ -135,12 +135,17 @@ ul { list-style: none; margin: 0; padding: 0; }
 li { padding: 0.5rem 0; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 li a { display: block; font-weight: 600; overflow-wrap: anywhere; }
 li span { display: block; opacity: 0.8; }
+footer { margin-top: 2rem; }
 </style>
 </head>
 <body>
 <h1>spdx3tohtml examples</h1>
 <p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that holds the document and the viewer, and it loads nothing else.</p>
 ${sections.join('\n')}
+<footer>
+  <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
+  <p>The document of the agl-base-files pages: SPDX 3 sample data from Automotive Grade Linux, master snapshot 2026-12-08-b3947 (qemux86-64). The publisher states no license, and the rights stay with the original rights holders. <a href="${DOCS}/sample-sources.md">docs/sample-sources.md</a> gives the source.</p>
+</footer>
 </body>
 </html>
 `;

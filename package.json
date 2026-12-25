@@ -23,6 +23,7 @@
   "files": [
     "dist",
     "schema",
+    "LICENSES",
     "README.md",
     "LICENSE",
     "THIRD-PARTY.md"

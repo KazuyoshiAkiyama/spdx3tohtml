@@ -194,6 +194,25 @@ The AGL server keeps an image for about a week. After that, the fetch fails. Use
 
 **Proof.** `test/measurements.test.ts` checks the form of the rows, and `test/large-fixture.test.ts` checks the generated document.
 
+## License a new file
+
+[REUSE.toml](REUSE.toml) gives the copyright holder and the license of each file, by path. Do not add a license header to a file.
+
+1. Install [reuse](https://github.com/fsfe/reuse-tool) in an environment outside the repository.
+
+   ```sh
+   python3 -m venv /tmp/reuse
+   /tmp/reuse/bin/pip install reuse==6.3.0
+   ```
+
+2. For a file from another source, find the copyright notice and the license that the source states. Add the path to the table of that source, or add a table at the end of `REUSE.toml`. If the source names no copyright holder, write `NOASSERTION`. If it states no license, do not add the file, and ask the owner. `reuse lint` does not find a missing table for such a file in a folder that the first table lists, because that table declares it as ours.
+3. For a license that is not in `LICENSES/`, run `/tmp/reuse/bin/reuse download <identifier>`. Delete a license text that no file uses. The licenses of dependencies stay in `THIRD-PARTY.md`, because the repository does not hold their files.
+4. Run `/tmp/reuse/bin/reuse lint`. If it names a file of your own, add the path to the first table.
+
+The tool does not check `LICENSE`, `LICENSES/`, `REUSE.toml`, an empty file, or a file named `*.spdx.json`. `LicenseRef-No-License-Stated` marks the two files whose source states no license. Do not add a third one.
+
+**Proof.** `reuse lint` reports that the project is compliant, and CI runs it. `node scripts/tests.mjs test/notices.test.ts` passes.
+
 ## Add or update a dependency
 
 1. Install the package, and commit `package-lock.json`.

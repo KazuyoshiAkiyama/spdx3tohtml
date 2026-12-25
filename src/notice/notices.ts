@@ -138,7 +138,7 @@ export function renderThirdPartyMarkdown(notices: Notices, command: readonly Pac
   }
   out.push('## Licenses of the dependencies', '', 'A package that this project installs, for the build and the tests too, has one of these licenses. `node scripts/check-licenses.mjs` fails on any other license.', '');
   out.push(...ACCEPTED_LICENSES.map((license) => `- ${license}`), '');
-  out.push('The licenses of the next list are accepted for development only. Another development dependency or the browser smoke installs each package of the list. The package is present only in a `node_modules` folder of the repository, and the published package does not contain it. The published package holds `dist`, `schema`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.', '');
+  out.push('The licenses of the next list are accepted for development only. Another development dependency or the browser smoke installs each package of the list. The package is present only in a `node_modules` folder of the repository, and the published package does not contain it. The published package holds `dist`, `schema`, `LICENSES`, `README.md`, `LICENSE`, `THIRD-PARTY.md`, and `package.json`.', '');
   out.push(...BUILD_ONLY_LICENSES.map((entry) => `- ${entry.license}: \`${entry.package}\`, which \`${entry.installedBy}\` installs`), '');
   out.push('## Color themes', '', THEME_INTRO, '', '| Scheme | Author and copyright notice | License | Project |', '| --- | --- | --- | --- |');
   for (const theme of notices.themes) out.push(`| ${cell(theme.scheme)} | ${cell(theme.notice)} | ${cell(theme.license)} | <${theme.project}> |`);

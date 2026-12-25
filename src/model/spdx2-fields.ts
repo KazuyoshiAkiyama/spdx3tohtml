@@ -1,6 +1,6 @@
 // Source: docs/columns.md of the spdx3-spreadsheet project
 // (https://github.com/TakashiNinjouji/spdx3-spreadsheet, commit 1cbb043,
-// Apache-2.0), the "SPDX 2.3 field" column of each sheet.
+// CC-BY-4.0), the "SPDX 2.3 field" column of each sheet.
 
 type FieldNames = Readonly<Record<string, string>>;
 

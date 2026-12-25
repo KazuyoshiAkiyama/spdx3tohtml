@@ -19,6 +19,8 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      - name: Licenses of the files of the repository
+        run: pipx run reuse==6.3.0 lint
       - name: Licenses of the dependencies
         run: node scripts/check-licenses.mjs
       - run: npm run build

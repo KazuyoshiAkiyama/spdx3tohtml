@@ -140,6 +140,8 @@ describe('the notices inside the generated page', () => {
       assert.ok(sigma?.preserved.some((line) => line.includes('regenerator-runtime') && line.includes('Copyright (c) 2014-present, Facebook, Inc.')));
       assert.ok(notices.themes.some((theme) => theme.notice.includes('Ethan Schoonover')));
       assert.ok(notices.data.some((credit) => credit.name.includes('SPDX 3.0.1 JSON Schema')));
+      assert.ok(notices.data.some((credit) => credit.source.includes('spdx3-spreadsheet') && credit.license.includes('Takashi Ninjouji') && credit.license.includes('CC-BY-4.0')));
+      assert.ok(notices.data.some((credit) => credit.source.includes('spdx-3-model') && credit.license.includes('Community Specification License 1.0')));
     });
   }
 });
@@ -232,9 +234,14 @@ describe('THIRD-PARTY.md', () => {
     assert.equal(committed === fresh, true, 'THIRD-PARTY.md is stale: run npm run build, then npm run generate-third-party');
   });
 
+  it('is not hidden by REUSE.toml: no file of ours carries a license header, which its first table would override', () => {
+    const { stdout } = spawnSync('git', ['grep', '-lE', 'SPDX-(License-Identifier|FileCopyrightText)[:]', '--', ':!LICENSES', ':!REUSE.toml', ':!fixtures/corpus'], { cwd: repoPath('.'), encoding: 'utf8' });
+    assert.equal(stdout, '', 'declare the file in a table of its own in REUSE.toml, and remove the header');
+  });
+
   it('states the truth about the licenses that are accepted for development only', () => {
     const { files, dependencies } = JSON.parse(readFileSync(repoPath('package.json'), 'utf8'));
-    assert.deepEqual([files, dependencies], [['dist', 'schema', 'README.md', 'LICENSE', 'THIRD-PARTY.md'], undefined]);
+    assert.deepEqual([files, dependencies], [['dist', 'schema', 'LICENSES', 'README.md', 'LICENSE', 'THIRD-PARTY.md'], undefined]);
     const bundled = [...parseNotices(noticesJson()).packages, ...parsePackageNotices(readFileSync(repoPath('dist', 'command-notices.json'), 'utf8'))];
     const locked = (file: string): [string, { license?: string; dev?: boolean }][] => Object.entries(JSON.parse(readFileSync(repoPath(file), 'utf8')).packages);
     const smoke = locked('scripts/browser/package-lock.json').map(([path, entry]): [string, { license?: string; dev?: boolean }] => [path, { ...entry, dev: true }]);

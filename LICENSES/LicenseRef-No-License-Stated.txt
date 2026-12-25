@@ -1,0 +1,5 @@
+The source of the file states no license.
+
+This text is not a license, and it gives no permission. The rights stay with
+the authors of the content. docs/sample-sources.md of the spdx3tohtml
+repository names the source of each file that has this identifier.

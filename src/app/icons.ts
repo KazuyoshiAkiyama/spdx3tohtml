@@ -6,8 +6,8 @@ function ring(cx: number, cy: number, r: number): string {
 
 export const ICON = {
   menu: 'M4 7h16M4 12h16M4 17h16',
-  undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
-  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  undo: 'M10 5L4 10l6 5zM10 10h10v8',
+  redo: 'M14 5l6 5-6 5zM14 10H4v8',
   table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14',
   graph: `${ring(6, 6.5, 2.5)}${ring(18, 6.5, 2.5)}${ring(12, 17.5, 2.5)}M8.5 6.5h7M7.2 8.7l3.6 6.6M16.8 8.7l-3.6 6.6`,
   view: `M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z${ring(12, 12, 3)}`,

@@ -5,6 +5,7 @@ site=$(mktemp -d)
 trap 'rm -rf "$site" "$site.index"' EXIT
 
 cp -R examples "$site/examples"
+cp LICENSE "$site/LICENSE"
 test -s "$site/examples/index.html"
 # Without this file GitHub runs Jekyll on the branch.
 touch "$site/.nojekyll"

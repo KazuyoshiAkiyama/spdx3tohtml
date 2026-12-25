@@ -95,7 +95,7 @@
     { "match": "examples/**", "categories": ["docs", "config", "cli"] },
     { "match": "{README,CONTRIBUTING}.md", "categories": ["docs"] },
     { "match": "CHANGELOG.md", "categories": ["docs", "release"] },
-    { "match": "{THIRD-PARTY.md,LICENSE}", "categories": ["release", "docs"] },
+    { "match": "{THIRD-PARTY.md,LICENSE,LICENSES/**,REUSE.toml}", "categories": ["release", "docs"] },
     { "match": ".claude/**", "categories": ["docs"] },
     { "match": ".github/**", "categories": ["release"] },
     { "match": ".gitignore", "categories": ["release"] }

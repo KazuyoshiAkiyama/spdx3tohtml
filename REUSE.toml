@@ -1,0 +1,136 @@
+version = 1
+SPDX-PackageName = "spdx3tohtml"
+SPDX-PackageDownloadLocation = "https://github.com/KazuyoshiAkiyama/spdx3tohtml"
+
+# The last table that matches a file applies to it.
+
+[[annotations]]
+path = [
+  "*",
+  ".claude/**",
+  ".github/**",
+  "config/**",
+  "docs/**",
+  "examples/licence-review.yaml",
+  "fixtures/corpus/manifest.json",
+  "fixtures/corpus/synthetic/**",
+  "fixtures/diff/**",
+  "fixtures/incomplete-sample.spdx.json",
+  "fixtures/minimum-elements.spdx.json",
+  "fixtures/rich-sample.spdx.json",
+  "fixtures/vex/**",
+  "fixtures/zephyr-shape.spdx.json",
+  "scripts/**",
+  "src/**.css",
+  "src/**.js",
+  "src/**.ts",
+  "src/**.vue",
+  "test/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "examples/s-bomb-icon.png"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
+SPDX-License-Identifier = "MIT"
+SPDX-FileComment = "Made for this project with a generative AI tool."
+
+[[annotations]]
+path = "THIRD-PARTY.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
+SPDX-License-Identifier = "MIT"
+SPDX-FileComment = "Reproduces the notices of the bundled packages, which are all under the MIT License."
+
+[[annotations]]
+path = "src/config/validate-config.generated.js"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
+  "2015-2021 Evgeny Poberezkin",
+]
+SPDX-License-Identifier = "MIT"
+SPDX-FileComment = "Written by Ajv."
+
+[[annotations]]
+path = "src/model/validate-openvex.generated.js"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
+  "2015-2021 Evgeny Poberezkin",
+]
+SPDX-License-Identifier = "MIT AND CC0-1.0"
+SPDX-FileComment = "Written by Ajv from schema/openvex_json_schema_0.2.0.json, which it embeds."
+
+[[annotations]]
+path = "src/model/validate-spdx.generated.js"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
+  "2015-2021 Evgeny Poberezkin",
+]
+SPDX-License-Identifier = "MIT AND Community-Spec-1.0"
+SPDX-FileComment = "Written by Ajv from schema/spdx-json-schema-3.0.1.json, which it embeds and which names no copyright holder."
+
+[[annotations]]
+path = ["src/model/model-cardinality.generated.ts", "src/model/schema-facts.generated.ts"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>"
+SPDX-License-Identifier = "MIT AND Community-Spec-1.0"
+SPDX-FileComment = "Extracted from the SPDX 3.0.1 model and its JSON Schema, which name no copyright holder."
+
+[[annotations]]
+path = "src/model/spdx2-fields.ts"
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
+  "2026 Takashi Ninjouji",
+]
+SPDX-License-Identifier = "MIT AND CC-BY-4.0"
+SPDX-FileComment = "The field names are selected from docs/columns.md of spdx3-spreadsheet, commit 1cbb043e2b2331cf8688c0be3a53a36ef7bb9793."
+
+[[annotations]]
+path = ["config/default.yaml", "docs/config-reference.yaml", "src/config/default-config.generated.ts"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+  "2026 Kazuyoshi Akiyama <akiyama.kazuyoshi.64w@kyoto-u.jp>",
+  "2026 Takashi Ninjouji",
+]
+SPDX-License-Identifier = "MIT AND CC-BY-4.0"
+SPDX-FileComment = "The levels and the order of the columns follow docs/columns.md of spdx3-spreadsheet, commit 1cbb043e2b2331cf8688c0be3a53a36ef7bb9793, with changes."
+
+[[annotations]]
+path = "fixtures/corpus/spdx-spec/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2010-2024, The Linux Foundation and its Contributors, including SPDX Model contributions from OMG and its Contributors"
+SPDX-License-Identifier = "Community-Spec-1.0"
+
+[[annotations]]
+path = ["fixtures/corpus/spdx-3-model/**", "schema/spdx-json-schema-3.0.1.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "NOASSERTION"
+SPDX-License-Identifier = "Community-Spec-1.0"
+SPDX-FileComment = "The source names no copyright holder. The SPDX specification says that its earlier parts are under CC-BY-3.0, but not which parts."
+
+[[annotations]]
+path = ["fixtures/corpus/spdx-examples/**", "fixtures/example13.spdx3.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "Contributors to the spdx-examples project"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["fixtures/corpus/zephyr/**", "schema/openvex_json_schema_0.2.0.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "NOASSERTION"
+SPDX-License-Identifier = "CC0-1.0"
+SPDX-FileComment = "The source names no copyright holder."
+
+[[annotations]]
+path = ["fixtures/agl-base-files.spdx.json", "src/cli/license-texts.json.br"]
+precedence = "override"
+SPDX-FileCopyrightText = "NOASSERTION"
+SPDX-License-Identifier = "LicenseRef-No-License-Stated"
+SPDX-FileComment = "docs/sample-sources.md gives the source."
