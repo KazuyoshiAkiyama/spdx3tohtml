@@ -66,11 +66,13 @@ function trackPending() {
   const settled = (limit) => new Promise((resolve, reject) => {
     const deadline = timer(() => {
       const left = [...pending].map(([id, what]) => `${id}: ${what.replace(/\s+/g, ' ').slice(0, 120)}`);
-      reject(new Error(`the page did not settle in ${limit} ms, still pending: ${left.join(' | ') || 'nothing, but it draws no frames'}`));
+      reject(new Error(`the page did not settle in ${limit} ms, still pending: ${left.join(' | ') || (drawn() ? 'nothing, but it draws no frames' : 'the shell of the page')}`));
     }, limit);
+    // The page decompresses its document before it draws its shell, and nothing here tracks that work.
+    const drawn = () => document.querySelector('[data-role="app-title"], .large-notice') !== null;
     let quiet = 0;
     const look = () => {
-      quiet = pending.size === 0 ? quiet + 1 : 0;
+      quiet = pending.size === 0 && drawn() ? quiet + 1 : 0;
       if (quiet < 2) {
         next();
         return;
