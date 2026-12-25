@@ -114,8 +114,8 @@ async function shownWhen(done: () => boolean): Promise<void> {
 async function openLarge(doc: SpdxDocument, options: { partCharacters?: number; store?: (store: PartStore) => PartStore; links?: null; licenseTexts?: LicenseTexts } = {}): Promise<HTMLElement> {
   const opened = await openDocument(partsOf(await pageOf(doc, options.partCharacters ?? 20_000)), CACHE, () => {});
   const root = freshRoot();
-  const facts = options.links === null ? { ...opened.facts, links: null } : opened.facts;
-  await mountLarge(root, { ...opened, facts, store: options.store?.(opened.store) ?? opened.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid, ...(options.licenseTexts ? { licenseTexts: options.licenseTexts } : {}) });
+  const columns = options.links === null ? { ...opened.columns, links: null } : opened.columns;
+  await mountLarge(root, { ...opened, columns, store: options.store?.(opened.store) ?? opened.store }, { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid, ...(options.licenseTexts ? { licenseTexts: options.licenseTexts } : {}) });
   return root;
 }
 
@@ -199,10 +199,10 @@ describe('a page that opens its parts in workers', () => {
   });
 
   it('has the links of the whole document once its parts are read', async () => {
-    const { facts } = await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {});
+    const { columns } = await openDocument(partsOf(await pageOf(RICH, 20_000)), CACHE, () => {});
     const { unknown, unknownAt, ...whole } = documentIndex(RICH).links;
-    assert.ok(new Set(facts.partOf).size > 1);
-    assert.deepEqual(facts.links, whole);
+    assert.ok(new Set(columns.partOf).size > 1);
+    assert.deepEqual(columns.links, whole);
   });
 
   it('stops its workers when the step after the last part fails', async () => {

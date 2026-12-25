@@ -1,10 +1,10 @@
-import { coder, hashId, NO_ID, OVERFLOW_CODE, TYPE_CODES, type PartDigest } from './digest.ts';
+import { coder, hashId, NO_ID, OVERFLOW_CODE, TYPE_CODES, type PartIndex } from './part-index.ts';
 import { withInto, type Edges, type Links } from './links.ts';
 import { TAB_IDS, type TabId } from './tabs.ts';
 
 const EMPTY_SLOT = -1;
 
-export interface Facts {
+export interface ElementColumns {
   partOf: Uint32Array;
   type: Uint16Array;
   typeNames: readonly string[];
@@ -25,12 +25,12 @@ interface PartEdges {
   namedHashPairs: Uint32Array;
 }
 
-export interface UnlinkedFacts {
+export interface UnresolvedEdges {
   idHashPairs: Uint32Array;
   parts: PartEdges[];
 }
 
-export type LinkedFacts = Pick<Facts, 'idHashPairs' | 'idTable' | 'links'>;
+export type IdLookupAndLinks = Pick<ElementColumns, 'idHashPairs' | 'idTable' | 'links'>;
 
 const DOCUMENT = TAB_IDS.indexOf('document');
 const OTHER = TAB_IDS.indexOf('other');
@@ -51,31 +51,31 @@ const scratch = new Uint32Array(2);
 
 // Linear probing from the low word, so the positions of one hash come in input order.
 // The caller compares the id when it reads the element: two ids can share a hash.
-export function positionsOf(facts: Pick<Facts, 'idHashPairs' | 'idTable'>, id: string): number[] {
+export function positionsOf(columns: Pick<ElementColumns, 'idHashPairs' | 'idTable'>, id: string): number[] {
   hashId(id, scratch, 0);
   const [low = NO_ID, high = 0] = scratch;
-  const mask = facts.idTable.length - 1;
+  const mask = columns.idTable.length - 1;
   const found: number[] = [];
   for (let slot = low & mask; ; slot = (slot + 1) & mask) {
-    const position = facts.idTable[slot] ?? EMPTY_SLOT;
+    const position = columns.idTable[slot] ?? EMPTY_SLOT;
     if (position === EMPTY_SLOT) return found;
-    if (hashIs(facts.idHashPairs, position, low, high)) found.push(position);
+    if (hashIs(columns.idHashPairs, position, low, high)) found.push(position);
   }
 }
 
-export const relationshipRowCount = (facts: Facts): number => facts.relationshipRowEnds.at(-1) ?? 0;
+export const relationshipRowCount = (columns: ElementColumns): number => columns.relationshipRowEnds.at(-1) ?? 0;
 
-export function typeCounts(facts: Facts): Map<string, number> {
-  const perCode = new Float64Array(facts.typeNames.length);
-  for (const code of facts.type) perCode[code] = (perCode[code] ?? 0) + 1;
+export function typeCounts(columns: ElementColumns): Map<string, number> {
+  const perCode = new Float64Array(columns.typeNames.length);
+  for (const code of columns.type) perCode[code] = (perCode[code] ?? 0) + 1;
   const counts = new Map<string, number>();
-  facts.typeNames.forEach((name, code) => {
+  columns.typeNames.forEach((name, code) => {
     if (perCode[code]) counts.set(name, perCode[code]);
   });
   return counts;
 }
 
-export function factsBuilder(count: number): { add(part: number, keys: Uint32Array, digest: PartDigest): void; done(): { facts: Omit<Facts, keyof LinkedFacts>; unlinked: UnlinkedFacts } } {
+export function elementColumnsBuilder(count: number): { add(part: number, keys: Uint32Array, partIndex: PartIndex): void; done(): { columns: Omit<ElementColumns, keyof IdLookupAndLinks>; unlinked: UnresolvedEdges } } {
   const partOf = new Uint32Array(count);
   const type = new Uint16Array(count);
   const tab = new Uint8Array(count);
@@ -85,32 +85,32 @@ export function factsBuilder(count: number): { add(part: number, keys: Uint32Arr
   const parts: PartEdges[] = [];
 
   return {
-    add(part, keys, digest) {
-      const codes = digest.partTypeNames.map(types.code);
+    add(part, keys, partIndex) {
+      const codes = partIndex.partTypeNames.map(types.code);
       keys.forEach((position, at) => {
         partOf[position] = part;
-        type[position] = codes[digest.type[at] ?? OVERFLOW_CODE] ?? OVERFLOW_CODE;
-        tab[position] = digest.tab[at] ?? OTHER;
-        idHashPairs[position * 2] = digest.idHashPairs[at * 2] ?? NO_ID;
-        idHashPairs[position * 2 + 1] = digest.idHashPairs[at * 2 + 1] ?? 0;
-        relationshipRows[position] = digest.relationshipRows[at] ?? 0;
+        type[position] = codes[partIndex.type[at] ?? OVERFLOW_CODE] ?? OVERFLOW_CODE;
+        tab[position] = partIndex.tab[at] ?? OTHER;
+        idHashPairs[position * 2] = partIndex.idHashPairs[at * 2] ?? NO_ID;
+        idHashPairs[position * 2 + 1] = partIndex.idHashPairs[at * 2 + 1] ?? 0;
+        relationshipRows[position] = partIndex.relationshipRows[at] ?? 0;
       });
-      parts.push({ keys, edges: digest.edges, namedHashPairs: digest.namedHashPairs });
+      parts.push({ keys, edges: partIndex.edges, namedHashPairs: partIndex.namedHashPairs });
     },
     done() {
       demoteLaterDocuments(tab);
       const tabRows = tabRowsOf(tab);
       let rows = 0;
       const relationshipRowEnds = Float64Array.from(tabRows.relationships, (position) => (rows += relationshipRows[position] ?? 0));
-      return { facts: { partOf, type, typeNames: types.names, tabRows, relationshipRowEnds }, unlinked: { idHashPairs, parts } };
+      return { columns: { partOf, type, typeNames: types.names, tabRows, relationshipRowEnds }, unlinked: { idHashPairs, parts } };
     },
   };
 }
 
-export const unlinkedBuffers = ({ idHashPairs, parts }: UnlinkedFacts): ArrayBuffer[] =>
+export const unlinkedBuffers = ({ idHashPairs, parts }: UnresolvedEdges): ArrayBuffer[] =>
   [idHashPairs, ...parts.flatMap(({ keys, edges, namedHashPairs }) => [keys, edges.start, edges.target, edges.code, namedHashPairs])].map((array) => array.buffer as ArrayBuffer);
 
-export const linkedBuffers = ({ idHashPairs, idTable, links }: LinkedFacts): ArrayBuffer[] =>
+export const linkedBuffers = ({ idHashPairs, idTable, links }: IdLookupAndLinks): ArrayBuffer[] =>
   [idHashPairs, idTable, ...(links ? Object.values(links) : [])].map((array) => array.buffer as ArrayBuffer);
 
 function idTableOf(idHashPairs: Uint32Array): Int32Array {
@@ -127,7 +127,7 @@ function idTableOf(idHashPairs: Uint32Array): Int32Array {
   return idTable;
 }
 
-export function linked({ idHashPairs, parts }: UnlinkedFacts): LinkedFacts {
+export function linked({ idHashPairs, parts }: UnresolvedEdges): IdLookupAndLinks {
   const idTable = idTableOf(idHashPairs);
   try {
     return { idHashPairs, idTable, links: linksOfParts(idHashPairs, idTable, parts) };

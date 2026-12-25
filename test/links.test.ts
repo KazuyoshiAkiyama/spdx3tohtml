@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { graphOf, parseDocument, type SpdxDocument } from '../src/model/document.ts';
-import { digestPart } from '../src/model/digest.ts';
-import { factsBuilder, linked } from '../src/model/facts.ts';
+import { indexPart } from '../src/model/part-index.ts';
+import { elementColumnsBuilder, linked } from '../src/model/element-columns.ts';
 import { documentIndex, type DocumentIndex } from '../src/model/index.ts';
 import { buildLinks, eachReferrer, edgesFrom, FROM, idOf, keyOf, relationshipsOf, TO, type Links, type NamedLinks } from '../src/model/links.ts';
 import { SAMPLES, presentOrSkip, sampleText } from './corpus.ts';
@@ -43,10 +43,10 @@ function referrersOf(index: DocumentIndex, id: string): { index: number; key: st
 
 // The parts interleave, as they do on a page, whose parts hold one kind of element each.
 function linksInParts(graph: DocumentIndex['graph'], parts: number): Links {
-  const builder = factsBuilder(graph.length);
+  const builder = elementColumnsBuilder(graph.length);
   for (let part = 0; part < parts; part++) {
     const keys = Uint32Array.from([...graph.keys()].filter((position) => position % parts === part));
-    builder.add(part, keys, digestPart(Array.from(keys, (position) => graph[position]!)));
+    builder.add(part, keys, indexPart(Array.from(keys, (position) => graph[position]!)));
   }
   return linked(builder.done().unlinked).links!;
 }

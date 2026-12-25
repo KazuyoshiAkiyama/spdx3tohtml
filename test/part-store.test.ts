@@ -27,7 +27,7 @@ after(() => {
 
 const partsOf = (html: string) => takePartsFromDocument(parseHTML(html).document, 'main', ROOT_ID.main);
 const PART_JSON = (): number => Number(/class="jsonld-part"[^>]*data-json="(\d+)"/.exec(page)?.[1]);
-const stored = (html: string, cacheCharacters: number, pool = partPool(workerSource, 2)) => openStore({ found: partsOf(html), pool, task: { kind: 'digest' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
+const stored = (html: string, cacheCharacters: number, pool = partPool(workerSource, 2)) => openStore({ found: partsOf(html), pool, task: { kind: 'index' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
 
 describe('the store of the parts', () => {
   it('keeps a held part, and lets parts that no hold keeps go, least recently used first', async () => {
@@ -82,7 +82,7 @@ describe('the pool of the part workers', () => {
     for (const [Stand, message, answered] of [[Unstartable, 'Refused to create a worker', false], [Failing, 'Script error', false], [Unreadable, 'A worker sent a reply that the page cannot read', true]] as const) {
       Object.assign(globalThis, { Worker: Stand });
       const broken = partPool(workerSource, 1);
-      await assert.rejects(broken.run(partOf(page), 1, { kind: 'digest' }), (error) => error instanceof WorkerError && error.message === message && error.answered === answered, Stand.name);
+      await assert.rejects(broken.run(partOf(page), 1, { kind: 'index' }), (error) => error instanceof WorkerError && error.message === message && error.answered === answered, Stand.name);
       broken.close();
     }
     Object.assign(globalThis, { Worker: InProcessBlobWorker });
@@ -99,10 +99,10 @@ describe('the pool of the part workers', () => {
     Object.assign(globalThis, { Worker: Counted });
     try {
       const closing = partPool(workerSource, 2);
-      await closing.run(partOf(page), 1, { kind: 'digest' });
+      await closing.run(partOf(page), 1, { kind: 'index' });
       closing.close();
       assert.ok(started.length > 0 && started.every((worker) => worker.terminated));
-      await assert.rejects(closing.run(partOf(page), 1, { kind: 'digest' }), WorkerError);
+      await assert.rejects(closing.run(partOf(page), 1, { kind: 'index' }), WorkerError);
     } finally {
       Object.assign(globalThis, { Worker: InProcessBlobWorker });
     }

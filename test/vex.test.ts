@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseOpenVex } from '../src/model/openvex.ts';
 import { parseDocument, type SpdxDocument } from '../src/model/document.ts';
 import { documentIndex } from '../src/model/index.ts';
-import { NO_VEX, purlKey, vexFacts, type Finding, type VexStatement } from '../src/model/vex.ts';
+import { NO_VEX, purlKey, vexFindings, type Finding, type VexStatement } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
 
 const doc = parseDocument(fixture('vex/sbom.spdx.json'));
@@ -23,7 +23,7 @@ function describeFinding(finding: Finding, of: SpdxDocument = doc): string {
 }
 
 function table(statements = [...vendor, ...distributor]): string[] {
-  return vexFacts(doc, statements).findings.map((finding) => describeFinding(finding));
+  return vexFindings(doc, statements).findings.map((finding) => describeFinding(finding));
 }
 
 describe('purlKey', () => {
@@ -84,7 +84,7 @@ describe('the findings of the VEX fixtures', () => {
   });
 
   it('put every OpenVEX claim after the claims of the document', () => {
-    const [pair] = vexFacts(doc, [...vendor, ...distributor]).findings.filter((finding) => finding.vulnerability === 'CVE-2026-1002' && finding.product?.kind === 'element' && nameOf(finding.product.index) === 'alpha');
+    const [pair] = vexFindings(doc, [...vendor, ...distributor]).findings.filter((finding) => finding.vulnerability === 'CVE-2026-1002' && finding.product?.kind === 'element' && nameOf(finding.product.index) === 'alpha');
     assert.deepEqual(pair?.claims.map((claim) => [claim.source, claim.status, claim.justification, claim.details]), [
       [null, 'affected', '', ['Reported by the SBOM author.', 'Upgrade alpha to 1.1.0.']],
       ['vendor.openvex.json', 'fixed', '', ['The vendor build carries the patch.']],
@@ -92,12 +92,12 @@ describe('the findings of the VEX fixtures', () => {
   });
 
   it('take the justification and the details from a statement of the document', () => {
-    const found = vexFacts(doc, NO_VEX).findings.find((finding) => finding.vulnerability === 'CVE-2026-1001');
+    const found = vexFindings(doc, NO_VEX).findings.find((finding) => finding.vulnerability === 'CVE-2026-1001');
     assert.deepEqual(found?.claims.map((claim) => [claim.justification, claim.details]), [['vulnerableCodeNotPresent', ['The parser is not linked.']]]);
   });
 
   it('keep what the document says when there is no OpenVEX file', () => {
-    assert.deepEqual(vexFacts(doc, NO_VEX).findings.map((finding) => describeFinding(finding)), [
+    assert.deepEqual(vexFindings(doc, NO_VEX).findings.map((finding) => describeFinding(finding)), [
       'CVE-2026-1001 | beta | not_affected SPDX',
       'CVE-2026-1002 | alpha | affected SPDX',
       'VULN-1003 | no product | ',
@@ -107,7 +107,7 @@ describe('the findings of the VEX fixtures', () => {
   });
 
   it('join a statement to a vulnerability by its name or by its cve identifier, and name an unknown one by the statement', () => {
-    const found = vexFacts(doc, [...vendor, ...distributor]).findings;
+    const found = vexFindings(doc, [...vendor, ...distributor]).findings;
     const element = (name: string): number | null | undefined => found.find((finding) => finding.vulnerability === name)?.element;
     assert.equal(nameOf(element('VULN-1003') ?? -1), 'VULN-1003');
     assert.equal(found.filter((finding) => finding.vulnerability === 'VULN-1003').length, 3);
@@ -115,12 +115,12 @@ describe('the findings of the VEX fixtures', () => {
   });
 
   it('give each finding its own key', () => {
-    const keys = vexFacts(doc, [...vendor, ...distributor]).findings.map((finding) => finding.key);
+    const keys = vexFindings(doc, [...vendor, ...distributor]).findings.map((finding) => finding.key);
     assert.equal(new Set(keys).size, keys.length);
   });
 
   it('count the status of the last claim for each package, most severe first', () => {
-    const { badges } = vexFacts(doc, [...vendor, ...distributor]);
+    const { badges } = vexFindings(doc, [...vendor, ...distributor]);
     const byName = Object.fromEntries([...badges].map(([index, list]) => [nameOf(index), list]));
     assert.deepEqual(byName, {
       alpha: [{ status: 'under_investigation', count: 1 }, { status: 'fixed', count: 1 }, { status: 'not_affected', count: 1 }],
@@ -132,7 +132,7 @@ describe('the findings of the VEX fixtures', () => {
   });
 
   it('count a package once for each finding, and give no badge to a package without a claim', () => {
-    const { badges } = vexFacts(doc, NO_VEX);
+    const { badges } = vexFindings(doc, NO_VEX);
     assert.deepEqual([...badges].map(([index, list]) => [nameOf(index), list]), [
       ['beta', [{ status: 'not_affected', count: 1 }]],
       ['alpha', [{ status: 'affected', count: 1 }]],
@@ -143,7 +143,7 @@ describe('the findings of the VEX fixtures', () => {
 describe('the match of a product to a package', () => {
   const read = (graph: object[], statements = NO_VEX): string[] => {
     const held = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
-    return vexFacts(held, statements).findings.map((finding) => describeFinding(finding, held));
+    return vexFindings(held, statements).findings.map((finding) => describeFinding(finding, held));
   };
 
   it('names an element outside the document, and does not call it unmatched', () => {
@@ -174,7 +174,7 @@ describe('the match of a product to a package', () => {
       ...['urn:v1', 'urn:v2', 'urn:v3'].map((spdxId) => ({ type: 'security_Vulnerability', spdxId, name: 'CVE-2026-0001' })),
       { type: 'security_VexFixedVulnAssessmentRelationship', spdxId: 'urn:r', from: 'urn:v2', relationshipType: 'fixedIn', to: ['urn:p'] },
     ] }));
-    assert.deepEqual(vexFacts(held).findings.map((finding) => [finding.element, finding.claims.length]), [[2, 1], [1, 0], [3, 0]]);
+    assert.deepEqual(vexFindings(held).findings.map((finding) => [finding.element, finding.claims.length]), [[2, 1], [1, 0], [3, 0]]);
   });
 
   it('keeps vulnerabilities with the same name and different CVE identifiers apart, so that neither claim hides the other', () => {
@@ -217,7 +217,7 @@ describe('the match of a product to a package', () => {
 
   it('matches a statement with no product to nothing, and labels it with the empty string', () => {
     const statements: readonly VexStatement[] = [{ source: 's', vulnerability: 'V-1', aliases: [], status: 'fixed', products: [{ label: '', purls: [] }], justification: '', details: [] }];
-    assert.deepEqual(vexFacts(doc, statements).findings.filter((finding) => finding.product?.kind === 'unmatched').map((finding) => describeFinding(finding)), ['V-1 | unmatched  | fixed s']);
+    assert.deepEqual(vexFindings(doc, statements).findings.filter((finding) => finding.product?.kind === 'unmatched').map((finding) => describeFinding(finding)), ['V-1 | unmatched  | fixed s']);
   });
 });
 
@@ -225,7 +225,7 @@ const PACKAGE = { type: 'software_Package', spdxId: 'urn:p', name: 'p', software
 
 function findingsOf(graph: object[], statements: readonly VexStatement[] = NO_VEX): string[] {
   const held = parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }));
-  return vexFacts(held, statements).findings.map((finding) => describeFinding(finding, held));
+  return vexFindings(held, statements).findings.map((finding) => describeFinding(finding, held));
 }
 
 function claim(source: string, vulnerability: string, aliases: string[], status: VexStatement['status'], purl = 'pkg:npm/p@1'): VexStatement {
@@ -262,7 +262,7 @@ describe('a withdrawn assessment of the document', () => {
   it('gives no claim, no assessment, and no badge, and the vulnerability stays', () => {
     const graph = [PACKAGE, vulnerability, assessment('VexAffected', 'affects', withdrawn), assessment('CvssV3', 'hasAssessmentFor', { security_score: 9, ...withdrawn })];
     assert.deepEqual(findingsOf(graph), ['V-1 | no product | ']);
-    assert.equal(vexFacts(parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }))).badges.size, 0);
+    assert.equal(vexFindings(parseDocument(JSON.stringify({ '@context': 'c', '@graph': graph }))).badges.size, 0);
   });
 
   it('does not override a current one, although it comes later', () => {

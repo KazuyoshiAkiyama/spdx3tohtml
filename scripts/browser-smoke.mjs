@@ -1771,7 +1771,7 @@ async function tablePage(page, name, shotPrefix) {
   await page.screenshot({ path: `${shotPrefix}-${name}-table.png` });
 
   const payload = JSON.stringify(await documentInFile());
-  const tableFacts = await page.evaluate((payload) => {
+  const tableIndexOf = await page.evaluate((payload) => {
     const text = document.querySelector('.tabulator')?.textContent ?? '';
     return {
       rows: document.querySelectorAll('.tabulator-row').length,
@@ -1780,10 +1780,10 @@ async function tablePage(page, name, shotPrefix) {
       evilAsText: text.includes('<img src="https://evil.example/x">'),
     };
   }, payload);
-  console.log(name, 'table:', JSON.stringify(tableFacts));
-  if (tableFacts.rows < 1) fail('the Packages tab has no rows');
-  if (tableFacts.images !== 0) fail('the page built an img');
-  if (tableFacts.evilInData && !tableFacts.evilAsText) fail('the evil value was not shown as text');
+  console.log(name, 'table:', JSON.stringify(tableIndexOf));
+  if (tableIndexOf.rows < 1) fail('the Packages tab has no rows');
+  if (tableIndexOf.images !== 0) fail('the page built an img');
+  if (tableIndexOf.evilInData && !tableIndexOf.evilAsText) fail('the evil value was not shown as text');
 
   let cutIdentifiers = 0;
   for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'vulnerabilities', 'packages']) {

@@ -1,9 +1,9 @@
 import { checkedElementCount, openStore, partPool, readParts, type FoundParts, type PartsInDocument } from '../parts/index.ts';
 import workerSource from 'virtual:part-worker';
 import { parseDocument, rehydrateObject, withGraph, type SpdxDocument, type StoredDocument } from '../model/document.ts';
-import type { PartDigest } from '../model/digest.ts';
-import { factsBuilder, unlinkedBuffers, type LinkedFacts, type UnlinkedFacts } from '../model/facts.ts';
-import type { DigestTask } from './worker-entry.ts';
+import type { PartIndex } from '../model/part-index.ts';
+import { elementColumnsBuilder, unlinkedBuffers, type IdLookupAndLinks, type UnresolvedEdges } from '../model/element-columns.ts';
+import type { IndexTask } from './worker-entry.ts';
 
 // The whole model, read on the main thread.
 export async function readLegacy(found: FoundParts, onPart: () => void): Promise<SpdxDocument> {
@@ -12,12 +12,12 @@ export async function readLegacy(found: FoundParts, onPart: () => void): Promise
 }
 
 export async function openDocument(found: PartsInDocument, cacheCharacters: number, onPart: () => void): Promise<StoredDocument> {
-  const builder = factsBuilder(checkedElementCount(found));
-  const pool = partPool<DigestTask, PartDigest, UnlinkedFacts, LinkedFacts>(workerSource, poolSize(found.partCount, navigator.hardwareConcurrency || 1));
+  const builder = elementColumnsBuilder(checkedElementCount(found));
+  const pool = partPool<IndexTask, PartIndex, UnresolvedEdges, IdLookupAndLinks>(workerSource, poolSize(found.partCount, navigator.hardwareConcurrency || 1));
   const { root, store } = await openStore({
     found,
     pool,
-    task: { kind: 'digest' },
+    task: { kind: 'index' },
     asElement: rehydrateObject,
     cacheCharacters,
     onPart(part, read) {
@@ -25,9 +25,9 @@ export async function openDocument(found: PartsInDocument, cacheCharacters: numb
       onPart();
     },
   });
-  const { facts, unlinked } = builder.done();
+  const { columns, unlinked } = builder.done();
   try {
-    return { root: parseDocument(root).root, store, facts: { ...facts, ...(await pool.finish(unlinked, unlinkedBuffers(unlinked))) } };
+    return { root: parseDocument(root).root, store, columns: { ...columns, ...(await pool.finish(unlinked, unlinkedBuffers(unlinked))) } };
   } catch (error) {
     pool.close();
     throw error;

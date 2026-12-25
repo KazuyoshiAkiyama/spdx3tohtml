@@ -3,7 +3,7 @@ import type { SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import type { Cells } from './table-cells.ts';
 import { cellText, tabCounts, tabRows, withoutSource, type PropertyKeys, type Row, type TableLayout } from './tables.ts';
-import { tabAt, tableFacts } from './table-facts.ts';
+import { tabAt, tableIndexOf } from './table-index.ts';
 import { GRID_TABS, type GridTab, type TabId } from './tabs.ts';
 import type { Cell } from './cell.ts';
 import type { VexStatement } from './vex.ts';
@@ -126,9 +126,9 @@ export function diffRows(base: DiffBase, doc: SpdxDocument, tab: GridTab, scope:
 export function diffCounts(base: DiffBase, doc: SpdxDocument, scope: number | null, keys: PropertyKeys, vex: readonly VexStatement[]): Readonly<Record<TabId, number>> {
   const counts = { ...tabCounts(doc, scope, keys, vex) };
   const { before } = diffDocuments(base.doc, doc, vex);
-  const facts = tableFacts(base.doc);
+  const tableIndex = tableIndexOf(base.doc);
   for (const at of before.elements.keys()) {
-    const tab = tabAt(facts, at);
+    const tab = tabAt(tableIndex, at);
     if (tab !== undefined && tab !== 'vulnerabilities' && tab !== 'relationships' && !(tab === 'files' && scope !== null)) counts[tab] += 1;
   }
   const rowCount = (tab: GridTab): number => diffRows(base, doc, tab, scope, keys[tab], vex).length;

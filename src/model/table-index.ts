@@ -1,5 +1,5 @@
 import { isKindOf, primaryType } from './classify.ts';
-import { relationshipRowsOf } from './digest.ts';
+import { relationshipRowsOf } from './part-index.ts';
 import { elementId, refIds, type SpdxDocument } from './document.ts';
 import { documentIndex, type DocumentIndex, type NodeLookup } from './index.ts';
 import type { JsonObject } from './json.ts';
@@ -12,7 +12,7 @@ interface Relation {
   readonly items: Uint32Array;
 }
 
-export interface TableFacts {
+export interface TableIndex {
   links: NamedLinks;
   // Of each position: the index of its tab in TAB_IDS, and of its relationship type in FACT_RELATIONSHIPS, or 255.
   tab: Uint8Array;
@@ -28,24 +28,24 @@ const CONTAINS = FACT_RELATIONSHIPS.indexOf('contains');
 const PACKAGES = TAB_IDS.indexOf('packages');
 const FILES = TAB_IDS.indexOf('files');
 
-const factsByRoot = new WeakMap<JsonObject, TableFacts>();
+const indexByRoot = new WeakMap<JsonObject, TableIndex>();
 
-export function tableFacts(doc: SpdxDocument): TableFacts {
-  const known = factsByRoot.get(doc.root);
+export function tableIndexOf(doc: SpdxDocument): TableIndex {
+  const known = indexByRoot.get(doc.root);
   if (known) return known;
-  const built = deriveFacts(documentIndex(doc));
-  factsByRoot.set(doc.root, built);
+  const built = deriveTableIndex(documentIndex(doc));
+  indexByRoot.set(doc.root, built);
   return built;
 }
 
-export function tabAt(facts: TableFacts, at: number): TabId | undefined {
-  return TAB_IDS[facts.tab[at] ?? -1];
+export function tabAt(tableIndex: TableIndex, at: number): TabId | undefined {
+  return TAB_IDS[tableIndex.tab[at] ?? -1];
 }
 
-export function positionsIn(facts: TableFacts, tab: TabId): number[] {
+export function positionsIn(tableIndex: TableIndex, tab: TabId): number[] {
   const code = TAB_IDS.indexOf(tab);
   const found: number[] = [];
-  for (let at = 0; at < facts.tab.length; at++) if (facts.tab[at] === code) found.push(at);
+  for (let at = 0; at < tableIndex.tab.length; at++) if (tableIndex.tab[at] === code) found.push(at);
   return found;
 }
 
@@ -76,7 +76,7 @@ function grouped(count: number, pairs: Pairs): Relation {
 }
 
 // A target may be an id that no element carries: see Links.
-export function relatedTargets({ links, relationship }: TableFacts, from: number, type: (typeof FACT_RELATIONSHIPS)[number]): number[] {
+export function relatedTargets({ links, relationship }: TableIndex, from: number, type: (typeof FACT_RELATIONSHIPS)[number]): number[] {
   const wanted = FACT_RELATIONSHIPS.indexOf(type);
   const found = new Set<number>();
   for (let at = links.intoStart[from]!; at < links.intoStart[from + 1]! && links.intoCode[at]! <= TO; at++) {
@@ -86,11 +86,11 @@ export function relatedTargets({ links, relationship }: TableFacts, from: number
   return [...found];
 }
 
-export function dependenciesOf(facts: TableFacts, from: number): number[] {
-  return relatedTargets(facts, from, 'dependsOn').filter((target) => target < facts.tab.length);
+export function dependenciesOf(tableIndex: TableIndex, from: number): number[] {
+  return relatedTargets(tableIndex, from, 'dependsOn').filter((target) => target < tableIndex.tab.length);
 }
 
-function deriveFacts(index: DocumentIndex): TableFacts {
+function deriveTableIndex(index: DocumentIndex): TableIndex {
   const { graph, links } = index;
   const n = graph.length;
   const tab = new Uint8Array(n);
@@ -179,7 +179,7 @@ function deriveFacts(index: DocumentIndex): TableFacts {
 }
 
 // The number of elements that use a license. Elements that share an id are one user.
-export function licenseUsers(lookup: NodeLookup, { links }: TableFacts, at: number): number {
+export function licenseUsers(lookup: NodeLookup, { links }: TableIndex, at: number): number {
   const firstCarrier = (position: number): number | undefined => {
     const id = elementId(lookup.at(position)!);
     return id === undefined ? undefined : lookup.first(id);

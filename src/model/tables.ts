@@ -10,9 +10,9 @@ import { displayName, nodeLabel, tabOfClass, type GridTab, type TabId } from './
 import { propertyCell, propertyCellKind, type Cell, type CellKind, type CellSource, type Chip } from './cell.ts';
 import { otherOrder } from './tab-rules.ts';
 import { asRow, TableCells, type BuiltRow, type Cells } from './table-cells.ts';
-import { dependenciesOf, itemsOf, licenseUsers, positionsIn, relatedTargets, tabAt, tableFacts, type TableFacts } from './table-facts.ts';
+import { dependenciesOf, itemsOf, licenseUsers, positionsIn, relatedTargets, tabAt, tableIndexOf, type TableIndex } from './table-index.ts';
 import type { PropertyFact } from './schema-facts.generated.ts';
-import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFacts, type Finding, type VexFacts, type VexStatement } from './vex.ts';
+import { NO_VEX, overriddenClaims, SPDX_SOURCE, vexFindings, type Finding, type VexFindings, type VexStatement } from './vex.ts';
 import { webAddress } from './web-address.ts';
 
 type RowAdd = { kind: 'create'; type: string } | { kind: 'element'; type?: string } | { kind: 'relationship' };
@@ -153,8 +153,8 @@ export interface Row {
 }
 
 interface Related {
-  facts: TableFacts;
-  security: VexFacts;
+  tableIndex: TableIndex;
+  security: VexFindings;
 }
 
 interface RowContext extends Related {
@@ -189,11 +189,11 @@ const SCOPE_TABS: ReadonlySet<TabId> = new Set<TabId>(['packages', 'files', 'lic
 export function scopeIndex(doc: SpdxDocument, id: string | null): number | null {
   if (id === null) return null;
   const at = documentIndex(doc).first(id);
-  return at !== undefined && SCOPE_TABS.has(tabAt(tableFacts(doc), at) ?? 'other') ? at : null;
+  return at !== undefined && SCOPE_TABS.has(tabAt(tableIndexOf(doc), at) ?? 'other') ? at : null;
 }
 
 export function isPackageScope(doc: SpdxDocument, scope: number | null): boolean {
-  return scope !== null && tabAt(tableFacts(doc), scope) === 'packages';
+  return scope !== null && tabAt(tableIndexOf(doc), scope) === 'packages';
 }
 
 const LICENSE_RELATIONSHIPS = ['hasDeclaredLicense', 'hasConcludedLicense'] as const;
@@ -221,7 +221,7 @@ export function licenseNotes(source: ElementSource, obj: JsonObject): readonly L
 }
 
 function scopeContents(doc: SpdxDocument, scope: number): ReadonlySet<number> {
-  return new Set([scope, ...itemsOf(tableFacts(doc).contents, scope)]);
+  return new Set([scope, ...itemsOf(tableIndexOf(doc).contents, scope)]);
 }
 
 export type PropertyKeys = Readonly<Record<GridTab, readonly string[]>>;
@@ -234,7 +234,7 @@ export function layoutPropertyKeys(layout: TableLayout): PropertyKeys {
 }
 
 export function tabCounts(doc: SpdxDocument, scope: number | null, keys: PropertyKeys = NO_KEYS, vex: readonly VexStatement[] = NO_VEX): Readonly<Record<TabId, number>> {
-  const counts = { ...tableFacts(doc).counts, vulnerabilities: tabRows(doc, 'vulnerabilities', scope, keys.vulnerabilities, vex).length };
+  const counts = { ...tableIndexOf(doc).counts, vulnerabilities: tabRows(doc, 'vulnerabilities', scope, keys.vulnerabilities, vex).length };
   if (scope === null) return counts;
   return { ...counts, files: tabRows(doc, 'files', scope, keys.files).length, relationships: tabRows(doc, 'relationships', scope, keys.relationships).length };
 }
@@ -255,20 +255,20 @@ export function tabRows(doc: SpdxDocument, tab: GridTab, scope: number | null, k
 }
 
 function propertyCells(lookup: NodeLookup, tab: GridTab, obj: JsonObject, at: number, keys: readonly string[]): Cells {
-  const facts = tabProperties(tab);
+  const tableIndex = tabProperties(tab);
   return Object.fromEntries(keys.map((key) => {
-    const cell = propertyCell(obj, at, key, facts.get(key), (ids, source) => chips(lookup, ids, source));
+    const cell = propertyCell(obj, at, key, tableIndex.get(key), (ids, source) => chips(lookup, ids, source));
     return [propertyColumnId(key), key === DOWNLOAD ? withAddress(cell) : cell];
   }));
 }
 
 function buildRows(doc: SpdxDocument, tab: GridTab, scope: number | null, keys: readonly string[], vex: readonly VexStatement[]): readonly Row[] {
   const index = documentIndex(doc);
-  const facts = tableFacts(doc);
+  const tableIndex = tableIndexOf(doc);
   const within = scope !== null && isPackageScope(doc, scope) ? scopeContents(doc, scope) : null;
-  if (tab === 'vulnerabilities') return vulnerabilityRows(doc, index, facts, within, keys, vex).map(asRow);
-  const context = { facts, security: vexFacts(doc, vex), within, scope };
-  const held = tab === 'relationships' ? index.relationships : positionsIn(facts, tab);
+  if (tab === 'vulnerabilities') return vulnerabilityRows(doc, index, tableIndex, within, keys, vex).map(asRow);
+  const context = { tableIndex, security: vexFindings(doc, vex), within, scope };
+  const held = tab === 'relationships' ? index.relationships : positionsIn(tableIndex, tab);
   const order = tab === 'other' ? otherOrder(Uint32Array.from(held), (at) => primaryType(index.graph[at] ?? {})) : held;
   return new TableCells(order, (at) => placesOf(index, tab, at, context), (at) => builtRows(index, tab, at, keys, context)).rows;
 }
@@ -295,7 +295,7 @@ function cellsFor(tab: Exclude<GridTab, 'relationships' | 'vulnerabilities'>, lo
       return fileCells(lookup, related, obj, at);
     case 'licenses':
       return {
-        ...(related && { usedBy: { kind: 'number', value: licenseUsers(lookup, related.facts, at) } }),
+        ...(related && { usedBy: { kind: 'number', value: licenseUsers(lookup, related.tableIndex, at) } }),
         name: { kind: 'link', ...labelOf(obj, displayName(obj)) },
         kind: text(primaryType(obj)),
         text: text(typeof obj['simplelicensing_licenseText'] === 'string' ? 'licenseText' : typeof obj['expandedlicensing_additionText'] === 'string' ? 'additionText' : ''),
@@ -373,9 +373,9 @@ function references(lookup: NodeLookup, obj: JsonObject, at: number, key: string
   return chips(lookup, refIds(obj[key]), { index: at, key });
 }
 
-function licenseChips(lookup: NodeLookup, facts: TableFacts, at: number, type: (typeof LICENSE_RELATIONSHIPS)[number]): Cell {
-  const n = facts.tab.length;
-  const shown = relatedTargets(facts, at, type).flatMap((target) => (target < n ? chipsAt(lookup, [target]) : chipFor(lookup, facts.links.unknown[target - n]!)));
+function licenseChips(lookup: NodeLookup, tableIndex: TableIndex, at: number, type: (typeof LICENSE_RELATIONSHIPS)[number]): Cell {
+  const n = tableIndex.tab.length;
+  const shown = relatedTargets(tableIndex, at, type).flatMap((target) => (target < n ? chipsAt(lookup, [target]) : chipFor(lookup, tableIndex.links.unknown[target - n]!)));
   return { kind: 'chips', chips: shown, unowned: false };
 }
 
@@ -434,21 +434,21 @@ function packageCells(lookup: NodeLookup, related: Related | null, obj: JsonObje
   };
 }
 
-function relatedPackageCells(lookup: NodeLookup, { facts, security: { badges, byProduct } }: Related, obj: JsonObject, at: number): Cells {
-  const own = [...itemsOf(facts.contents, at)];
+function relatedPackageCells(lookup: NodeLookup, { tableIndex, security: { badges, byProduct } }: Related, obj: JsonObject, at: number): Cells {
+  const own = [...itemsOf(tableIndex.contents, at)];
   const notices = new Set<string>();
   for (const holder of [obj, ...own.map((member) => lookup.at(member))]) {
     if (!holder) continue;
     for (const value of noticeTexts(holder)) if (!NO_TEXT.has(value.trim())) notices.add(value);
   }
   const notice = [...notices];
-  const depends = dependenciesOf(facts, at);
+  const depends = dependenciesOf(tableIndex, at);
   return {
     vex: { kind: 'statuses', statuses: badges.get(at) ?? [] },
-    concluded: licenseChips(lookup, facts, at, 'hasConcludedLicense'),
-    declared: licenseChips(lookup, facts, at, 'hasDeclaredLicense'),
+    concluded: licenseChips(lookup, tableIndex, at, 'hasConcludedLicense'),
+    declared: licenseChips(lookup, tableIndex, at, 'hasDeclaredLicense'),
     notice: { kind: 'overflow', first: firstLine(notice[0] ?? ''), values: notice },
-    files: { kind: 'number', value: own.filter((member) => tabAt(facts, member) === 'files').length },
+    files: { kind: 'number', value: own.filter((member) => tabAt(tableIndex, member) === 'files').length },
     dependencyCount: { kind: 'number', value: depends.length },
     dependencies: { kind: 'chips', chips: chipsAt(lookup, depends), unowned: false },
     vulnerabilities: {
@@ -467,12 +467,12 @@ function firstLine(value: string): string {
 
 function fileCells(lookup: NodeLookup, related: Related | null, obj: JsonObject, at: number): Cells {
   const snippet = isKindOf(primaryType(obj), 'software_Snippet');
-  const owners = related ? [...itemsOf(related.facts.owners, at)] : [];
+  const owners = related ? [...itemsOf(related.tableIndex.owners, at)] : [];
   return {
     ...(related && {
       package: { kind: 'chips', chips: chipsAt(lookup, owners), unowned: owners.length === 0 },
-      concluded: licenseChips(lookup, related.facts, at, 'hasConcludedLicense'),
-      declared: licenseChips(lookup, related.facts, at, 'hasDeclaredLicense'),
+      concluded: licenseChips(lookup, related.tableIndex, at, 'hasConcludedLicense'),
+      declared: licenseChips(lookup, related.tableIndex, at, 'hasDeclaredLicense'),
     }),
     name: { kind: 'link', ...labelOf(obj, nodeLabel(obj)) },
     kind: text(snippet ? 'snippet' : str(obj, 'software_fileKind') === 'directory' ? 'directory' : 'file'),
@@ -540,23 +540,23 @@ export function withoutSource(cell: Cell): Cell {
   return rest;
 }
 
-function productCell(lookup: NodeLookup, facts: TableFacts, product: Finding['product']): Cell {
+function productCell(lookup: NodeLookup, tableIndex: TableIndex, product: Finding['product']): Cell {
   if (product === null) return text('');
   if (product.kind === 'unmatched') return { kind: 'link', text: product.label, target: null };
   if (product.kind === 'external') return { kind: 'text', text: product.id, identifier: true };
   const obj = lookup.at(product.index);
   if (!obj) return text('');
   const shown = labelOf(obj, displayName(obj));
-  return SCOPE_TABS.has(tabAt(facts, product.index) ?? 'other') ? { kind: 'link', ...shown, target: product.index } : { kind: 'text', ...shown };
+  return SCOPE_TABS.has(tabAt(tableIndex, product.index) ?? 'other') ? { kind: 'link', ...shown, target: product.index } : { kind: 'text', ...shown };
 }
 
 function listCell(values: readonly string[], first = values[0] ?? ''): Cell {
   return { kind: 'overflow', first, values };
 }
 
-function vulnerabilityRows(doc: SpdxDocument, lookup: NodeLookup, facts: TableFacts, within: ReadonlySet<number> | null, keys: readonly string[], vex: readonly VexStatement[]): BuiltRow[] {
+function vulnerabilityRows(doc: SpdxDocument, lookup: NodeLookup, tableIndex: TableIndex, within: ReadonlySet<number> | null, keys: readonly string[], vex: readonly VexStatement[]): BuiltRow[] {
   const rows: BuiltRow[] = [];
-  for (const finding of vexFacts(doc, vex).findings) {
+  for (const finding of vexFindings(doc, vex).findings) {
     const { product, element } = finding;
     if (within !== null && !(product?.kind === 'element' && within.has(product.index))) continue;
     const obj = element === null ? undefined : lookup.at(element);
@@ -571,7 +571,7 @@ function vulnerabilityRows(doc: SpdxDocument, lookup: NodeLookup, facts: TableFa
         vulnerability: text(finding.vulnerability),
         status: { kind: 'statuses', statuses: last ? [{ status: last.status }] : [] },
         conflict: listCell(overridden, overridden.length === 0 ? '' : `⚠ ${overridden[0]}`),
-        product: productCell(lookup, facts, product),
+        product: productCell(lookup, tableIndex, product),
         justification: text(last?.justification ?? ''),
         details: listCell(last?.details ?? [], firstLine(last?.details[0] ?? '')),
         comment: withoutSource(property(obj ?? {}, element ?? -1, 'comment', firstLine)),
@@ -683,7 +683,7 @@ export function renderDocumentTab(doc: SpdxDocument): readonly DocumentSection[]
   const known = sectionsByRoot.get(doc.root);
   if (known) return known;
   const index = documentIndex(doc);
-  const document = tableFacts(doc).document;
+  const document = tableIndexOf(doc).document;
   const typeCounts = new Map<string, number>();
   for (const item of index.graph) typeCounts.set(primaryType(item), (typeCounts.get(primaryType(item)) ?? 0) + 1);
   const built = documentSections({

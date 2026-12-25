@@ -11,7 +11,7 @@ import { clearDocumentElements } from '../model/drawn-graph.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
 import { NO_VEX, type VexStatement } from '../model/vex.ts';
 import { changeCounts, diffCounts, elementChange, withChangeColumn, type DiffBase } from '../model/diff-rows.ts';
-import { tableFacts } from '../model/table-facts.ts';
+import { tableIndexOf } from '../model/table-index.ts';
 import { renderDocumentTab, layoutPropertyKeys, NO_FILTERS, tabCounts, type Row, type TableLayout } from '../model/tables.ts';
 import { beforeCellsBuild } from '../model/table-cells.ts';
 import { columnFacets, filterRows, viewRows } from '../model/table-view.ts';
@@ -260,7 +260,7 @@ export function mount(options: MountOptions): Mounted {
       selectedRowKey: selectedRowKey(),
       scope: scopeName(state.doc, scope),
       graphFilter: { query: state.query, type: state.type },
-      document: tableFacts(state.doc).document,
+      document: tableIndexOf(state.doc).document,
       diff: null,
     };
     if (state.screen.tab === 'document') return { ...shared, rows: [], total: 0, sort: null, filters: NO_FILTERS, search: '', facets: () => [], panel: renderDocumentTab(state.doc) };

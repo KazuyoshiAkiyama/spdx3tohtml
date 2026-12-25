@@ -9,7 +9,7 @@ import { unmatchedProducts, type UnmatchedProduct, type VexStatement } from '../
 import { pageHead, pageTail, spdxWriter, type Lang, type PageInput, type Views } from '../html/page.ts';
 import { themeCss, THEME_NAMES, type ThemeName } from '../html/themes.ts';
 import { gzipBase64PackLevel9 } from '../parts/node.ts';
-import { inputWarnings, reading, readDocument, readInput, StreamError, type ChunkSource, type InputFacts } from './input.ts';
+import { inputWarnings, reading, readDocument, readInput, StreamError, type ChunkSource, type InputProblems } from './input.ts';
 import { oneLine } from '../model/one-line.ts';
 
 export type Put = (text: string) => void | Promise<void>;
@@ -24,13 +24,13 @@ interface PageStream {
   partCharacters?: number;
 }
 
-export async function streamPage(input: PageStream): Promise<{ facts: InputFacts; unmatched: UnmatchedProduct[] }> {
+export async function streamPage(input: PageStream): Promise<{ problems: InputProblems; unmatched: UnmatchedProduct[] }> {
   const { page, put: write } = input;
   const collector = input.list === null ? null : textCollector(input.list);
   const unmatched = unmatchedProducts(input.vex);
   await write(pageHead(page));
   const writer = spdxWriter('main', gzipBase64PackLevel9, write, input.partCharacters);
-  const { root, facts, problem } = await readInput(input.source, async (element) => {
+  const { root, problems, problem } = await readInput(input.source, async (element) => {
     collector?.add(element);
     reading(() => unmatched.add(element));
     await writing('An item of @graph', writer.add(element));
@@ -46,7 +46,7 @@ export async function streamPage(input: PageStream): Promise<{ facts: InputFacts
   }
   const texts = collector?.texts() ?? null;
   await write(pageTail(texts === null ? page : { ...page, licenseTexts: JSON.stringify(texts) }));
-  return { facts, unmatched: unmatched.products() };
+  return { problems, unmatched: unmatched.products() };
 }
 
 export const writing = <T>(what: string, work: Promise<T>): Promise<T> => work.catch((error: unknown) => {
@@ -80,10 +80,10 @@ type Base = { name: string; document: SpdxDocument };
 
 async function readBase(name: string, source: ChunkSource): Promise<{ base: Base; warnings: string[] }> {
   const prefix = `${oneLine(name)}: `;
-  const { document, facts } = await readDocument(source).catch((error: unknown) => {
+  const { document, problems } = await readDocument(source).catch((error: unknown) => {
     throw error instanceof StreamError ? new StreamError(`${prefix}${error.message}`) : error;
   });
-  return { base: { name, document }, warnings: inputWarnings(facts, 'the page', prefix) };
+  return { base: { name, document }, warnings: inputWarnings(problems, 'the page', prefix) };
 }
 
 export interface PageOptions {
@@ -159,7 +159,7 @@ export async function writePage(source: ChunkSource, put: Put, options: PageOpti
       ...(vex.length === 0 ? {} : { vex: JSON.stringify(vex) }),
     },
   });
-  return [...inputWarnings(read.facts, 'the page', ''), ...unmatchedWarnings(read.unmatched)];
+  return [...inputWarnings(read.problems, 'the page', ''), ...unmatchedWarnings(read.unmatched)];
 }
 
 function unmatchedWarnings(unmatched: readonly UnmatchedProduct[]): string[] {

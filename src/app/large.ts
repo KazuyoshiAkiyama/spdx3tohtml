@@ -1,6 +1,6 @@
 import { primaryType } from '../model/classify.ts';
 import { elementId, renderUntilHeld, type ReadElement, type StoredDocument } from '../model/document.ts';
-import { positionsOf, relationshipRowCount, typeCounts } from '../model/facts.ts';
+import { positionsOf, relationshipRowCount, typeCounts } from '../model/element-columns.ts';
 import { hasLinks, type NodeLookup } from '../model/index.ts';
 import { inspect, type Inspected } from '../model/inspect.ts';
 import type { LicenseTexts } from '../model/license-texts.ts';
@@ -25,7 +25,7 @@ type StoredTab = Exclude<GridTab, 'vulnerabilities'>;
 function storedLookup(doc: StoredDocument, read: ReadElement): NodeLookup {
   return {
     at: read,
-    first: (id) => positionsOf(doc.facts, id).find((position) => {
+    first: (id) => positionsOf(doc.columns, id).find((position) => {
       const obj = read(position);
       return obj !== undefined && elementId(obj) === id;
     }),
@@ -45,7 +45,7 @@ function firstRelationshipEndingAfter(ends: Float64Array, row: number): number {
 function rowsBetween(doc: StoredDocument, tab: StoredTab, order: Uint32Array, keys: readonly string[], start: number, end: number, read: ReadElement): Row[] {
   const lookup = storedLookup(doc, read);
   if (tab !== 'relationships') return [...order.subarray(start, end)].flatMap((position) => rowsOf(lookup, tab, position, keys));
-  const ends = doc.facts.relationshipRowEnds;
+  const ends = doc.columns.relationshipRowEnds;
   const rows: Row[] = [];
   for (let at = firstRelationshipEndingAfter(ends, start); at < ends.length && (ends[at - 1] ?? 0) < end; at += 1) {
     const first = ends[at - 1] ?? 0;
@@ -66,8 +66,8 @@ interface HeldRows extends PagedRows {
 }
 
 function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string[]): HeldRows {
-  const { facts } = doc;
-  const order = tab === 'other' ? otherOrder(facts.tabRows.other, (position) => facts.typeNames[facts.type[position] ?? 0] ?? '') : facts.tabRows[tab];
+  const { columns } = doc;
+  const order = tab === 'other' ? otherOrder(columns.tabRows.other, (position) => columns.typeNames[columns.type[position] ?? 0] ?? '') : columns.tabRows[tab];
   let held: (Range & { rows: readonly Row[]; hold: { release(): void } }) | null = null;
   let asked: Range | null = null;
   let failed: Range | null = null;
@@ -76,7 +76,7 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
     held = null;
   };
   return {
-    length: tab === 'relationships' ? relationshipRowCount(facts) : order.length,
+    length: tab === 'relationships' ? relationshipRowCount(columns) : order.length,
     slice(start, end, changed) {
       if (sameRange(failed, start, end)) return 'failed';
       if (sameRange(asked, start, end)) return 'reading';
@@ -110,8 +110,8 @@ function heldPageRows(doc: StoredDocument, tab: StoredTab, keys: readonly string
 }
 
 async function storedDocumentSections(doc: StoredDocument): Promise<readonly DocumentSection[]> {
-  const at = doc.facts.tabRows.document[0];
-  const { value, hold } = await renderUntilHeld(doc, (read) => documentSections({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.facts) }));
+  const at = doc.columns.tabRows.document[0];
+  const { value, hold } = await renderUntilHeld(doc, (read) => documentSections({ root: doc.root, document: at === undefined ? undefined : read(at), lookup: storedLookup(doc, read), typeCounts: typeCounts(doc.columns) }));
   hold.release();
   return value;
 }
@@ -129,7 +129,7 @@ const DETAILS_PARTS = 64;
 async function storedDetails(doc: StoredDocument, index: number, licenseTexts: LicenseTexts | null, signal: AbortSignal): Promise<Details> {
   const { value, hold } = await renderUntilHeld(doc, (read, whole) => {
     signal.throwIfAborted();
-    const source = { ...storedLookup(doc, read), links: whole ? doc.facts.links : null };
+    const source = { ...storedLookup(doc, read), links: whole ? doc.columns.links : null };
     return {
       shown: inspect(source, index, licenseTexts),
       related: hasLinks(source) ? { referencedBy: relatedOf(source, index, 'referencedBy'), references: relatedOf(source, index, 'references') } : NO_RELATED,
@@ -153,7 +153,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
   const layout = Object.fromEntries<TableSpec>(GRID_TABS.map((tab) => [tab, { ...options.layout[tab], columns: options.layout[tab].columns.filter((column) => !needsWholeDocument(tab, column.id)) }])) as TableLayout;
   const keys = layoutPropertyKeys(layout);
   // shortcut: no VEX past the heap guard, so no Vulnerabilities tab, until U8.
-  const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.facts.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.facts), vulnerabilities: null };
+  const counts: TabCounts = { ...(Object.fromEntries(TAB_IDS.map((id) => [id, doc.columns.tabRows[id].length])) as Record<TabId, number>), relationships: relationshipRowCount(doc.columns), vulnerabilities: null };
   const panel = await storedDocumentSections(doc).catch((error: unknown) => {
     console.error(error);
     return null;
@@ -304,7 +304,7 @@ export async function mountLarge(root: HTMLElement, doc: StoredDocument, options
 
   function model(): TablePageModel {
     const rows = rowListOf(current);
-    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, selectedRowKey: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.facts.tabRows.document[0] ?? null, diff: null };
+    return { lang, tab: current, counts, rows, total: rows.length, filters: NO_FILTERS, search: '', facets: () => [], editor: () => ({ kind: 'detailsPanel' }), sort: null, selected, selectedRowKey: null, scope: null, graphFilter: NO_GRAPH_FILTER, panel: panel ?? [], document: doc.columns.tabRows.document[0] ?? null, diff: null };
   }
 
   function draw(): void {

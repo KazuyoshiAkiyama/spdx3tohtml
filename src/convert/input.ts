@@ -9,9 +9,9 @@ export class StreamError extends Error {}
 const NESTING_LIMIT = 2000;
 const TOO_DEEP = `A value in the input is nested more than ${NESTING_LIMIT} levels deep. At most ${NESTING_LIMIT} levels can be read`;
 
-export type InputFacts = { replaced: boolean; inexactNumbers: number };
+export type InputProblems = { replaced: boolean; inexactNumbers: number };
 
-export function inputWarnings({ replaced, inexactNumbers }: InputFacts, holder: string, prefix: string): string[] {
+export function inputWarnings({ replaced, inexactNumbers }: InputProblems, holder: string, prefix: string): string[] {
   return [
     ...(replaced ? [`${prefix}the input contained invalid UTF-8, and those bytes were replaced with U+FFFD`] : []),
     ...(inexactNumbers > 0 ? [`${prefix}${inexactNumbers} ${inexactNumbers === 1 ? 'number' : 'numbers'} in the input cannot be stored exactly, and ${holder} contains a different value`] : []),
@@ -39,16 +39,16 @@ export type ChunkSource = AsyncIterable<Uint8Array | string> | Iterable<Uint8Arr
 
 const toBytes = (chunk: Uint8Array | string): Uint8Array => typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
 
-async function* decodeChunks(source: ChunkSource, facts: InputFacts): AsyncGenerator<string> {
+async function* decodeChunks(source: ChunkSource, problems: InputProblems): AsyncGenerator<string> {
   const decoder = new TextDecoder('utf-8', { fatal: false });
   let tail: Uint8Array = new Uint8Array(0);
   try {
     for await (const chunk of source) {
       const piece = toBytes(chunk);
-      if (!facts.replaced) {
+      if (!problems.replaced) {
         const bytes = tail.length === 0 ? piece : Buffer.concat([tail, piece]);
         const whole = bytes.length - unfinishedBytes(bytes);
-        if (!isUtf8(bytes.subarray(0, whole))) facts.replaced = true;
+        if (!isUtf8(bytes.subarray(0, whole))) problems.replaced = true;
         tail = new Uint8Array(bytes.subarray(whole));
       }
       yield decoder.decode(piece, { stream: true });
@@ -56,7 +56,7 @@ async function* decodeChunks(source: ChunkSource, facts: InputFacts): AsyncGener
   } catch {
     throw new StreamError('Cannot read the input');
   }
-  if (tail.length > 0) facts.replaced = true;
+  if (tail.length > 0) problems.replaced = true;
   const rest = decoder.decode();
   if (rest !== '') yield rest;
 }
@@ -200,7 +200,7 @@ function rootKeyProblem(keys: readonly string[]): string | null {
   return `The key ${oneLine(JSON.stringify(Object.keys(parsed)[at]))} of the root is a whole number, so JavaScript lists it before ${oneLine(JSON.stringify(keys[at]))}. Put the whole-number keys of the root first, in ascending order`;
 }
 
-async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item, string | null> {
+async function* scanRoot(reader: Reader, problems: InputProblems): AsyncGenerator<Item, string | null> {
   let inexact = 0;
   const options = { onInexactNumber: () => { inexact += 1; } };
   const parse = ({ text, mayBeInexact }: CutValue): Json => {
@@ -229,7 +229,7 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
     for (;;) {
       const element = await value(2);
       if (keep) {
-        facts.inexactNumbers += inexact;
+        problems.inexactNumbers += inexact;
         if (!isNode(element)) problem ??= ELEMENT_NOT_OBJECT;
         else if (problem === null) yield { kind: 'element', value: element };
       }
@@ -284,14 +284,14 @@ async function* scanRoot(reader: Reader, facts: InputFacts): AsyncGenerator<Item
   }
   if (await reader.peek() !== END) throw new StreamError(NOT_JSON);
   if (!seenGraph) problem ??= NOT_ARRAY;
-  for (const count of inexactOfRootValue.values()) facts.inexactNumbers += count;
+  for (const count of inexactOfRootValue.values()) problems.inexactNumbers += count;
   return rootKeyProblem(keys) ?? problem;
 }
 
-export async function readInput(source: ChunkSource, onElement: (element: JsonObject) => Promise<void> | void): Promise<{ root: JsonObject; facts: InputFacts; problem: string | null }> {
-  const facts: InputFacts = { replaced: false, inexactNumbers: 0 };
-  const reader = new Reader(decodeChunks(source, facts));
-  const items = scanRoot(reader, facts);
+export async function readInput(source: ChunkSource, onElement: (element: JsonObject) => Promise<void> | void): Promise<{ root: JsonObject; problems: InputProblems; problem: string | null }> {
+  const problems: InputProblems = { replaced: false, inexactNumbers: 0 };
+  const reader = new Reader(decodeChunks(source, problems));
+  const items = scanRoot(reader, problems);
   const root = bareObject();
   try {
     let next = await items.next();
@@ -301,15 +301,15 @@ export async function readInput(source: ChunkSource, onElement: (element: JsonOb
       else if (item.kind === 'graph') root['@graph'] = [];
       else await onElement(item.value);
     }
-    return { root, facts, problem: next.value };
+    return { root, problems, problem: next.value };
   } finally {
     await reader.close();
   }
 }
 
-export async function readDocument(source: ChunkSource): Promise<{ document: SpdxDocument; facts: InputFacts }> {
+export async function readDocument(source: ChunkSource): Promise<{ document: SpdxDocument; problems: InputProblems }> {
   const graph: JsonObject[] = [];
-  const { root, facts, problem } = await readInput(source, (element) => { graph.push(element); });
+  const { root, problems, problem } = await readInput(source, (element) => { graph.push(element); });
   if (problem !== null) throw new StreamError(problem);
-  return { document: withGraph({ root }, graph), facts };
+  return { document: withGraph({ root }, graph), problems };
 }

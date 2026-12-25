@@ -9,7 +9,7 @@ import { graphElements, type GraphStyle } from '../src/model/presentation.ts';
 import { documentElements, clearDocumentElements, scopeDepth, scopedElements } from '../src/model/drawn-graph.ts';
 import { scopeElements } from '../src/model/scope.ts';
 import { beforeCellsBuild } from '../src/model/table-cells.ts';
-import { positionsIn, tableFacts } from '../src/model/table-facts.ts';
+import { positionsIn, tableIndexOf } from '../src/model/table-index.ts';
 import { tabRows } from '../src/model/tables.ts';
 import { fixture } from './fixture.ts';
 import { NESTED } from './support/table-page.ts';
@@ -29,7 +29,7 @@ describe('scene', () => {
   it('cuts each scope and its depth as a build from scratch does, across jumps, both canvases in turn, an edit and its undo', () => {
     for (const source of [fixture('rich-sample.spdx.json'), NESTED]) {
       const doc = parseDocument(source);
-      const packages = positionsIn(tableFacts(doc), 'packages');
+      const packages = positionsIn(tableIndexOf(doc), 'packages');
       const [a, b] = packages;
       assert.ok(a !== undefined && b !== undefined);
       const edited = setProperty(doc, a, 'name', 'renamed');
@@ -52,7 +52,7 @@ describe('scene', () => {
 
   it('reads the depth of a scope on the graph canvas and keeps the whole-document graph that the canvas draws', () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
-    const [a] = positionsIn(tableFacts(doc), 'packages');
+    const [a] = positionsIn(tableIndexOf(doc), 'packages');
     assert.ok(a !== undefined);
     const drawn = documentElements(doc, 'full');
     assert.deepEqual(scopeDepth(doc, a, 'full'), depthOf(fromScratch(doc, a, 'simplified')));
@@ -61,7 +61,7 @@ describe('scene', () => {
 
   it('builds the whole graph of the other canvas at the root scope when the first one can already be collected', async () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
-    const [a] = positionsIn(tableFacts(doc), 'packages');
+    const [a] = positionsIn(tableIndexOf(doc), 'packages');
     const element = a === undefined ? undefined : graphOf(doc)[a];
     assert.ok(element);
     const simplified = new WeakRef(scopedElements(doc, null, 'simplified'));
@@ -82,7 +82,7 @@ describe('scene', () => {
 
   it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
-    const [a, b] = positionsIn(tableFacts(doc), 'packages');
+    const [a, b] = positionsIn(tableIndexOf(doc), 'packages');
     assert.ok(a !== undefined && b !== undefined);
     const simplified = new WeakRef(documentElements(doc, 'simplified'));
     scopedElements(doc, a, 'simplified');

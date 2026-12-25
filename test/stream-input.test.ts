@@ -100,8 +100,8 @@ describe('the count of numbers that a double does not carry, wherever a read chu
       parseJsonText(text, { onInexactNumber: () => { parsed += 1; } });
       assert.equal(parsed, count, 'parseJsonText');
       for (let cut = 0; cut <= text.length; cut += 1) {
-        const { facts } = await readDocument([text.slice(0, cut), text.slice(cut)]);
-        assert.equal(facts.inexactNumbers, count, `cut at ${cut}`);
+        const { problems } = await readDocument([text.slice(0, cut), text.slice(cut)]);
+        assert.equal(problems.inexactNumbers, count, `cut at ${cut}`);
       }
     });
   }

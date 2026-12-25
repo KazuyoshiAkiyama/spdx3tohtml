@@ -9,7 +9,7 @@ import type { Json, JsonObject } from '../src/model/json.ts';
 import { searchRows } from '../src/model/table-view.ts';
 import { cellText, layoutPropertyKeys, scopeIndex } from '../src/model/tables.ts';
 import { GRID_TABS, type GridTab } from '../src/model/tabs.ts';
-import { NO_VEX, vexFacts } from '../src/model/vex.ts';
+import { NO_VEX, vexFindings } from '../src/model/vex.ts';
 import { fixture } from './fixture.ts';
 import { marked, withNewIdsReversed } from './support/diff.ts';
 
@@ -371,14 +371,14 @@ describe('the statements of --vex', () => {
     const vex = parseOpenVex(fixture('vex/vendor.openvex.json'), 'v.json');
     const p = pkg('urn:p', 'alpha', { software_packageUrl: 'pkg:npm/alpha@1.0.0' });
     const full = docOf(p, { type: 'security_Vulnerability', spdxId: 'urn:v', creationInfo: '_:info', name: 'CVE-2026-1001' });
-    assert.notEqual(vexFacts(full, vex).findings.length, 0);
+    assert.notEqual(vexFindings(full, vex).findings.length, 0);
     assert.deepEqual(details(diffDocuments(full, docOf(p), vex), docOf(p), 'alpha'), []);
     assert.deepEqual([...diffDocuments(full, docOf(p), vex).after.findings.values()].filter(({ kind }) => kind !== 'same'), []);
   });
 
   it('count for both documents, so they alone are no change', () => {
     const vex = parseOpenVex(fixture('vex/vendor.openvex.json').replaceAll('pkg:npm/alpha@1.0.0', 'pkg:npm/beta@2.0.0'), 'v.json');
-    assert.equal(vexFacts(after, vex).findings.some(({ claims }) => claims.some(({ source }) => source === 'v.json')), true);
+    assert.equal(vexFindings(after, vex).findings.some(({ claims }) => claims.some(({ source }) => source === 'v.json')), true);
     const text = fixture('diff/after.spdx.json');
     assert.equal(marked(diffDocuments(parseDocument(text), parseDocument(text), vex)), 0);
   });

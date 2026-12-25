@@ -1,5 +1,5 @@
 import type { Hold, PartStore } from '../parts/index.ts';
-import type { Facts } from './facts.ts';
+import type { ElementColumns } from './element-columns.ts';
 import { bareObject, isNode, parseJsonText, type Json, type JsonObject, type ParseOptions } from './json.ts';
 
 export class DocumentError extends Error {
@@ -152,11 +152,11 @@ function rehydrate(value: Json): Json {
 export interface StoredDocument {
   root: JsonObject;
   store: PartStore;
-  facts: Facts;
+  columns: ElementColumns;
 }
 
 function heldElementAt(doc: StoredDocument, position: number): JsonObject | undefined {
-  const parsed = doc.store.parsed(doc.facts.partOf[position] ?? -1);
+  const parsed = doc.store.parsed(doc.columns.partOf[position] ?? -1);
   if (parsed === undefined) return undefined;
   let low = 0;
   let high = parsed.keys.length - 1;
@@ -184,7 +184,7 @@ export async function renderUntilHeld<T>(doc: StoredDocument, render: (read: Rea
       const asked = new Set<number>();
       const missed = new Set<number>();
       const value = render((position) => {
-        const part = doc.facts.partOf[position] ?? -1;
+        const part = doc.columns.partOf[position] ?? -1;
         asked.add(part);
         const found = heldElementAt(doc, position);
         if (found === undefined) missed.add(part);

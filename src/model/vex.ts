@@ -72,7 +72,7 @@ export function overriddenClaims({ claims }: Finding): string[] {
   return claims.filter(({ status }) => status !== last?.status).map(({ status, source }) => `${status} · ${source ?? SPDX_SOURCE}`);
 }
 
-export interface VexFacts {
+export interface VexFindings {
   findings: readonly Finding[];
   badges: ReadonlyMap<number, readonly { status: VexStatus; count: number }[]>;
   // The findings of each package or other product, the most severe status first.
@@ -142,14 +142,14 @@ function productKey(product: Product, unlabelled: number): string {
   return product.label === '' ? `n${unlabelled}` : `u${purlKey(product.label) ?? product.label}`;
 }
 
-const factsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], VexFacts>>();
+const findingsByRoot = new WeakMap<JsonObject, WeakMap<readonly VexStatement[], VexFindings>>();
 
-export function vexFacts(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX): VexFacts {
-  const byStatements = factsByRoot.get(doc.root) ?? new WeakMap<readonly VexStatement[], VexFacts>();
-  factsByRoot.set(doc.root, byStatements);
+export function vexFindings(doc: SpdxDocument, statements: readonly VexStatement[] = NO_VEX): VexFindings {
+  const byStatements = findingsByRoot.get(doc.root) ?? new WeakMap<readonly VexStatement[], VexFindings>();
+  findingsByRoot.set(doc.root, byStatements);
   const known = byStatements.get(statements);
   if (known) return known;
-  const built = deriveFacts(doc, statements);
+  const built = deriveFindings(doc, statements);
   byStatements.set(statements, built);
   return built;
 }
@@ -167,7 +167,7 @@ interface Slot {
   pairs: Map<string, Pair>;
 }
 
-function deriveFacts(doc: SpdxDocument, statements: readonly VexStatement[]): VexFacts {
+function deriveFindings(doc: SpdxDocument, statements: readonly VexStatement[]): VexFindings {
   const index = documentIndex(doc);
   const { graph, byId, relationships } = index;
   const packages = new Map<string, number[]>();

@@ -3,7 +3,7 @@ import { elementId, type SpdxDocument } from './document.ts';
 import { referenceOf, valueNode } from './index.ts';
 import { groupBy, matchElements, nameOf, NOT_COMPARED, MAX_NESTING, propertiesText, sourceOf, type Basis, type Edge, type Source } from './diff-match.ts';
 import { isNode, type Json, type JsonObject } from './json.ts';
-import { overriddenClaims, vexFacts, type Finding, type VexStatement, type VexStatus } from './vex.ts';
+import { overriddenClaims, vexFindings, type Finding, type VexStatement, type VexStatus } from './vex.ts';
 
 export type Detail =
   | { kind: 'property'; key: string; before: readonly string[]; after: readonly string[] }
@@ -175,7 +175,7 @@ function derive(before: Source, after: Source, vex: readonly VexStatement[]): Do
     findings.after.set(finding.key, details.length === 0 ? { kind: 'same', basis: null } : { kind: 'changed', basis: null, details });
     noteStatus(finding, productOf(finding), statusOf(old), statusOf(finding));
   };
-  const [oldFindings, newFindings] = pairOff(vexFacts(before.doc, vex).findings, vexFacts(after.doc, vex).findings, findingIdentity(false), compareFindings);
+  const [oldFindings, newFindings] = pairOff(vexFindings(before.doc, vex).findings, vexFindings(after.doc, vex).findings, findingIdentity(false), compareFindings);
   const [goneFindings, cameFindings] = pairOff(oldFindings, newFindings, findingIdentity(true), compareFindings);
   for (const finding of goneFindings) {
     findings.before.set(finding.key, { kind: 'removed' });

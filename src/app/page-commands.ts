@@ -9,7 +9,7 @@ import { depthElements, documentElements, elementsToDraw, scopeDepth, scopedElem
 import type { Renames } from '../model/stamp.ts';
 import type { VexStatement } from '../model/vex.ts';
 import { diffRows, type DiffBase } from '../model/diff-rows.ts';
-import { tabAt, tableFacts } from '../model/table-facts.ts';
+import { tabAt, tableIndexOf } from '../model/table-index.ts';
 import { activeColumns, NO_FILTERS, scopeIndex, tabRows, withFilter, type ColumnFilter, type ColumnFilters, type ColumnId, type PropertyKeys, type Row, type TableSort } from '../model/tables.ts';
 import { filterRows, searchRows, shownRows } from '../model/table-view.ts';
 import type { Lang } from '../html/page.ts';
@@ -341,7 +341,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function showInTable(): void {
     leavePackageGraph(true);
     const selected = state.selected;
-    const tab = selected === null ? undefined : tabAt(tableFacts(state.doc), selected);
+    const tab = selected === null ? undefined : tabAt(tableIndexOf(state.doc), selected);
     if (selected !== null && tab !== undefined) {
       send({ type: 'tab', tab });
       if (tab !== 'document') clearFiltersThatHide(tab, (row) => row.index === selected);
@@ -407,7 +407,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
       if (field !== null) session.tablePage?.focusRoot(field);
       return;
     }
-    const index = graphIndex ?? tableFacts(state.doc).document;
+    const index = graphIndex ?? tableIndexOf(state.doc).document;
     if (index === null) {
       state.report = { kind: 'rootNotDrawn' };
       paint();

@@ -4,7 +4,7 @@ import type { JsonObject } from './json.ts';
 import { edgesOf, type Edges } from './links.ts';
 import { TAB_IDS, tabFor } from './tabs.ts';
 
-export interface PartDigest {
+export interface PartIndex {
   tab: Uint8Array;
   type: Uint16Array;
   partTypeNames: string[];
@@ -60,7 +60,7 @@ export function relationshipRowsOf(obj: JsonObject): number {
   return Math.max(1, ends.from.length) * Math.max(1, ends.to.length);
 }
 
-export function digestPart(elements: readonly JsonObject[]): PartDigest {
+export function indexPart(elements: readonly JsonObject[]): PartIndex {
   const count = elements.length;
   const tab = new Uint8Array(count);
   const type = new Uint16Array(count);
@@ -85,5 +85,5 @@ export function digestPart(elements: readonly JsonObject[]): PartDigest {
   return { tab, type, partTypeNames: types.names, idHashPairs, relationshipRows, edges, namedHashPairs };
 }
 
-export const digestBuffers = (digest: PartDigest): ArrayBuffer[] =>
-  [digest.tab, digest.type, digest.idHashPairs, digest.relationshipRows, digest.edges.start, digest.edges.target, digest.edges.code, digest.namedHashPairs].map((array) => array.buffer as ArrayBuffer);
+export const partIndexBuffers = (partIndex: PartIndex): ArrayBuffer[] =>
+  [partIndex.tab, partIndex.type, partIndex.idHashPairs, partIndex.relationshipRows, partIndex.edges.start, partIndex.edges.target, partIndex.edges.code, partIndex.namedHashPairs].map((array) => array.buffer as ArrayBuffer);

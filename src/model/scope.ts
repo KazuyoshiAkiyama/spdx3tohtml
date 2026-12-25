@@ -2,12 +2,12 @@ import { elementId, endpoints, type SpdxDocument } from './document.ts';
 import { documentIndex } from './index.ts';
 import { relationshipsOf } from './links.ts';
 import type { GraphElements } from './presentation.ts';
-import { dependenciesOf, itemsOf, tableFacts } from './table-facts.ts';
+import { dependenciesOf, itemsOf, tableIndexOf } from './table-index.ts';
 
 export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<number> {
   const index = documentIndex(doc);
-  const facts = tableFacts(doc);
-  const members = new Set<number>([scope, ...itemsOf(facts.contents, scope)]);
+  const tableIndex = tableIndexOf(doc);
+  const members = new Set<number>([scope, ...itemsOf(tableIndex.contents, scope)]);
   const queue = [scope];
   const walked = new Set<number>();
   while (queue.length > 0) {
@@ -15,7 +15,7 @@ export function scopeMembers(doc: SpdxDocument, scope: number): ReadonlySet<numb
     if (at === undefined || walked.has(at)) continue;
     walked.add(at);
     members.add(at);
-    queue.push(...dependenciesOf(facts, at));
+    queue.push(...dependenciesOf(tableIndex, at));
   }
   const obj = index.graph[scope];
   const id = obj ? elementId(obj) : undefined;

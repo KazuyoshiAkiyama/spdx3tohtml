@@ -98,7 +98,7 @@ export async function run(argv: string[], io: CliIo, assets: Assets): Promise<nu
     if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, RECOMPUTE_HELP);
     const read = await refusedInput(io, () => readDocument(inputSource(io, parsed.input)));
     if (typeof read === 'number') return read;
-    warn(io, inputWarnings(read.facts, 'the output', ''));
+    warn(io, inputWarnings(read.problems, 'the output', ''));
     return recompute(io, parsed.input, parsed.output, read.document);
   }
   if (parsed.input === null && io.stdinIsTTY) return fail(io, 1, HELP);
