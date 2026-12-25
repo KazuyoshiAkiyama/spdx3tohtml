@@ -69,14 +69,14 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       const menu = box('tabulator-cell menu-cell tabulator-frozen', 'gridcell', menuButton(owner, model.menuLabel, () => row, handlers));
       menu.setAttribute('tabulator-field', 'key');
       const element = box(classes('tabulator-row', row.marked && 'row-marked'), 'row', menu);
-      element.dataset['key'] = row.key;
-      if (row.change !== undefined) element.dataset['change'] = row.change;
+      element.setAttribute('data-key', row.key);
+      if (row.change !== undefined) element.setAttribute('data-change', row.change);
       columns.forEach((column, place) => {
         const cell = box(classes('tabulator-cell', ...(column.collapsed ? ['column-collapsed'] : [...cellClasses(column), frozen(place)])), 'gridcell');
         cell.setAttribute('tabulator-field', fieldOf(column.id));
         element.append(cell);
         if (column.collapsed) return;
-        cell.style.textAlign = column.align ?? (column.numeric ? 'right' : 'left');
+        cell.setAttribute('style', `text-align: ${column.align ?? (column.numeric ? 'right' : 'left')}`);
         cell.append(aligned(handlers.cell(row, column.id), column));
         cell.addEventListener('dblclick', () => handlers.edit(row, column.id, cell));
       });
