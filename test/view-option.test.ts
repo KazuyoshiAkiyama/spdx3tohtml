@@ -362,7 +362,7 @@ describe('the shortcuts help', () => {
   it('never names the graph on a table-only page', () => {
     for (const viewOnly of [false, true]) {
       assert.doesNotMatch(shortcutsText('en', 'table', viewOnly), /graph|node|palette|depth/i);
-      assert.doesNotMatch(shortcutsText('ja', 'table', viewOnly), /グラフ|ノード|部品|深さ/);
+      assert.doesNotMatch(shortcutsText('ja', 'table', viewOnly), /グラフ|ノード|パレット|深さ/);
     }
     assert.match(shortcutsText('en', 'table', false), /row menu/);
     assert.match(shortcutsText('en', 'table', false), /Delete/);

@@ -588,7 +588,7 @@ describe('replaced layout', () => {
     const layout = find<HTMLSelectElement>(page.root, 'select[data-role="layout"]');
     pick(layout, 'concentric');
     layout.dispatchEvent(event(page.document, 'change'));
-    assert.doesNotMatch(counts(page), /深さごとの列/);
+    assert.doesNotMatch(counts(page), /同じ深さのノード/);
     const plain = open(documentOf([...packages, ...chain]));
     assert.doesNotMatch(counts(plain), /Too large/);
   });
@@ -603,7 +603,7 @@ describe('inline objects', () => {
     ]));
     assert.match(counts(page), /Not drawn: 2 objects written inside other objects/);
     const plain = open(documentOf([{ type: 'software_Package', spdxId: 'urn:a', name: 'alpha' }]));
-    assert.doesNotMatch(counts(plain), /inline/);
+    assert.doesNotMatch(counts(plain), /Not drawn/);
   });
 });
 

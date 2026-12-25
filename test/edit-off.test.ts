@@ -169,7 +169,7 @@ describe('a view-only page', () => {
         const copy = page.root.cloneNode(true) as HTMLElement;
         copy.querySelector('dialog[data-role="license-dialog"]')?.remove();
         const markup = copy.innerHTML;
-        assert.doesNotMatch(markup, language === 'en' ? /\b(edit|edits|editing|undo|redo|palette)\b/i : /編集|元に戻す|やり直|部品/, `${language} ${shown}`);
+        assert.doesNotMatch(markup, language === 'en' ? /\b(edit|edits|editing|undo|redo|palette)\b/i : /編集|元に戻す|やり直|パレット/, `${language} ${shown}`);
         assert.doesNotMatch(markup, /Ctrl\+Z|Delete object|switch to edit/i, `${language} ${shown}`);
       }
     }

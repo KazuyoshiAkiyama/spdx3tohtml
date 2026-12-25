@@ -3258,7 +3258,7 @@ async function rowsOnEmptyTabs(page, name, shotPrefix) {
   await menuOf(rows.first());
   await page.click('[data-role="menu-delete-row"]');
   await waitForRender(page);
-  if ((await answer(page, 'yes')) === null) fail('Delete row of 2 rows, to empty the Relationship types tab, asked nothing');
+  if ((await answer(page, 'yes')) === null) fail('Delete row of 2 rows, to empty the Relationships tab, asked nothing');
   await button.click();
   await waitForRender(page);
   if ((await page.locator('dialog[data-role="relationship-dialog"][open]').count()) !== 1) fail('the add button of the empty Relationships tab did not open the relationship dialog');

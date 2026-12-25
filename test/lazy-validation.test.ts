@@ -17,7 +17,7 @@ describe('a page that validates after it is shown', () => {
     assert.equal(page.find('#validation [role="status"]').textContent, 'Validating');
     assert.equal(section.querySelector('progress'), null);
     assert.equal(section.querySelector('[data-role="schema-issues"], [data-role="model-issues"], ul, button'), null);
-    assert.doesNotMatch(section.textContent ?? '', /matches the JSON Schema|Every element carries/);
+    assert.doesNotMatch(section.textContent ?? '', /matches the JSON Schema|Every object has/);
 
     page.run(page.soon);
     assert.equal(section.dataset['state'], 'done');
