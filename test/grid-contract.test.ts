@@ -69,9 +69,13 @@ const named = (value: unknown): unknown => {
   return typeof value === 'object' && value !== null && 'key' in value ? `row ${String(value.key)}` : value;
 };
 
+// Tabulator says this once for a table that pins a column besides the one of the row menu. The page asks for exactly that.
+const PIN_WARNING = 'Using frozen columns that are not the range header in combination with the selectRange option may result in unpredictable behavior';
+
 interface Mounted {
   host: HTMLElement;
   calls: unknown[][];
+  warnings: unknown[][];
   find(selector: string): HTMLElement;
   grid: Grid<GridRow>;
 }
@@ -97,24 +101,33 @@ async function mounted(mount: GridMount, spec: Partial<GridSpec> = {}): Promise<
     },
     text: (row, id) => `${row.key} ${id}`,
   };
-  const grid = mount(host, { pinned: true, columns: COLUMNS, scrollLeft: 0, ...spec }, handlers);
-  grid.update(MODEL);
-  // Tabulator draws the rows after a wait, and the page writes the headings once more in the turn after that.
-  for (let turn = 0; turn < 200 && host.querySelectorAll('.tabulator-row').length < ROWS.length; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  const warnings: unknown[][] = [];
+  const { warn } = console;
+  console.warn = (...args: unknown[]): void => void warnings.push(args);
+  let grid: Grid<GridRow>;
+  try {
+    grid = mount(host, { pinned: true, columns: COLUMNS, scrollLeft: 0, ...spec }, handlers);
+    grid.update(MODEL);
+    // Tabulator draws the rows after a wait, and the page writes the headings once more in the turn after that.
+    for (let turn = 0; turn < 200 && host.querySelectorAll('.tabulator-row').length < ROWS.length; turn += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    console.warn = warn;
+  }
   calls.length = 0;
   const find = (selector: string): HTMLElement => {
     const found = host.querySelector<HTMLElement>(selector);
     assert.ok(found, selector);
     return found;
   };
-  return { host, calls, find, grid };
+  return { host, calls, warnings, find, grid };
 }
 
 async function both<T>(read: (page: Mounted) => T, spec?: Partial<GridSpec>): Promise<{ real: T; test: T }> {
   const out: T[] = [];
   for (const mount of [mountTabulator, mountPlainGrid]) {
     const page = await mounted(mount, spec);
+    assert.deepEqual(page.warnings, mount === mountTabulator && spec?.pinned !== false ? [[PIN_WARNING]] : [], 'the warnings of the mount');
     try {
       out.push(read(page));
     } finally {
