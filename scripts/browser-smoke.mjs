@@ -66,7 +66,7 @@ function trackPending() {
   const settled = (limit) => new Promise((resolve, reject) => {
     const deadline = timer(() => {
       const left = [...pending].map(([id, what]) => `${id}: ${what.replace(/\s+/g, ' ').slice(0, 120)}`);
-      reject(new Error(`the page did not settle in ${limit} ms, still pending: ${left.join(' | ') || (drawn() ? 'nothing, but it draws no frames' : 'the shell of the page')}`));
+      reject(new Error(`the page did not stop changing in ${limit} ms, still pending: ${left.join(' | ') || (drawn() ? 'nothing, but it draws no frames' : 'the shell of the page')}`));
     }, limit);
     // The page decompresses its document before it draws its shell, and nothing here tracks that work.
     const drawn = () => document.querySelector('[data-role="app-title"], .large-notice') !== null;
@@ -166,7 +166,7 @@ async function interactions(page, name) {
   await page.mouse.up();
   await waitForRender(page);
   if (await page.isDisabled('[data-role="bulk"]')) {
-    fail('Create relationships stayed disabled after a box select over the whole canvas');
+    fail('Create relationships stayed disabled after a box select over the whole graph');
     return;
   }
   await page.click('[data-role="bulk"]');
@@ -453,8 +453,8 @@ async function palette(page, name) {
     const box = document.querySelector('.graph-area').getBoundingClientRect();
     return { width: Math.round(box.width), height: Math.round(box.height), share: Math.round((box.height / window.innerHeight) * 100) };
   });
-  console.log(name, 'graph stage in Edit:', JSON.stringify(area));
-  if (area.share < MIN_GRAPH_AREA_SHARE) fail(`the graph stage is ${area.share}% of the height of the window in Edit, under ${MIN_GRAPH_AREA_SHARE}%`);
+  console.log(name, 'graph area in Edit:', JSON.stringify(area));
+  if (area.share < MIN_GRAPH_AREA_SHARE) fail(`the graph area is ${area.share}% of the height of the window in Edit, under ${MIN_GRAPH_AREA_SHARE}%`);
   const other = page.locator('[data-role="open-element"]');
   await other.scrollIntoViewIfNeeded();
   await waitForRender(page);
@@ -510,7 +510,7 @@ async function labels(page, name, shotPrefix) {
     else if (edgeText.rendered !== false || edgeText.labelled !== 0) fail(`${graphStyle} graph: edges can carry text: ${JSON.stringify(edgeText)}`);
     if (fitted.labels < 1) fail(`${graphStyle} graph: no label is drawn at the initial fit`);
     if (fitted.collisions > 0) fail(`${graphStyle} graph: ${fitted.collisions} label collisions at the initial fit`);
-    if (fitted.cut > 0) fail(`${graphStyle} graph: the edge of the stage cuts ${fitted.cut} labels at the initial fit`);
+    if (fitted.cut > 0) fail(`${graphStyle} graph: the edge of the graph area cuts ${fitted.cut} labels at the initial fit`);
     if (fitted.covered > 0) fail(`${graphStyle} graph: the depth control covers ${fitted.covered} labels at the initial fit`);
     const box = await page.locator('#graph').boundingBox();
     const seen = [fitted.labels];
@@ -646,7 +646,7 @@ async function depthBadges(page, name, fail) {
   console.log(name, 'badges at depth 1:', JSON.stringify({ counts: nodes?.[0], ...some }));
   if (!nodes || Number(nodes[1]) >= Number(nodes[2])) fail(`the depth 1 hides no node, so no badge is due: ${counts}`);
   else if (some.pill === 0) fail(`at depth 1, which shows ${nodes[1]} of ${nodes[2]} nodes, no node has a badge in the badge colour`);
-  else if (some.text === 0) fail('the badges at depth 1 carry no +N text');
+  else if (some.text === 0) fail('the badges at depth 1 have no +N text');
   await page.click('[data-role="depth-step"][data-step="all"]');
   await waitForRender(page);
 }
@@ -657,7 +657,7 @@ async function paletteDrag(page, name, fail) {
   await waitForRender(page);
   const made = await page.evaluate(() => ({ type: document.querySelector('[data-role="details-type"]')?.textContent, focus: document.activeElement?.getAttribute('data-key') }));
   console.log(name, 'palette drag:', JSON.stringify(made));
-  if ((await objectCount(page)) !== before + 1) return fail('a drag from the palette onto the stage created no element');
+  if ((await objectCount(page)) !== before + 1) return fail('a drag from the palette onto the graph area created no element');
   if (made.type !== 'software_File') fail(`a drag of software_File from the palette created ${made.type}`);
   if (made.focus !== 'name') fail(`the name field did not take the focus after a palette drag: ${made.focus}`);
 }
@@ -684,8 +684,8 @@ async function refusedConnection(page, name, fail) {
   }
   console.log(name, 'connect targets:', JSON.stringify(targets));
   if (!targets.illegal || !targets.legal) return fail(`the graph has no node that the selected element can connect to, or none that it cannot: ${JSON.stringify(targets)}`);
-  if (targets.legal.note !== null) fail(`a target that can be connected carries the note "${targets.legal.note}"`);
-  if (!targets.illegal.note) fail('a target that cannot be connected carries no note that says so');
+  if (targets.legal.note !== null) fail(`a target that can be connected has the note "${targets.legal.note}"`);
+  if (!targets.illegal.note) fail('a target that cannot be connected has no note that says so');
   else if (!targets.illegal.beside) fail('the note of a target that cannot be connected is not beside its ring');
   await ringAt(targets.illegal);
   await page.mouse.down();
@@ -740,7 +740,7 @@ async function labelPriority(page, name) {
   if (!chosen) return fail('the graph has no node to click');
   await page.mouse.click(chosen.x, chosen.y);
   await waitForRender(page);
-  // Picked after the click, whose inspector can cover a node. A label on another line cannot collide with the label of the selected node, which would drop it.
+  // Picked after the click, whose details panel can cover a node. A label on another line cannot collide with the label of the selected node, which would drop it.
   const pointed = (await nodesByRoom(page)).find((node) => node.index !== chosen.index && Math.abs(node.y - chosen.y) > 120);
   if (!pointed) return fail('the graph has no second node far from the selected one');
   await page.mouse.move(pointed.x, pointed.y);
@@ -818,11 +818,11 @@ async function detailsLayout(page, name, shotPrefix, where) {
       const spilled = items.filter((el) => !['TEXTAREA', 'INPUT', 'SELECT'].includes(el.tagName) && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === 'visible').map(label);
       return { properties: side.querySelectorAll('.property').length, overlaps, outside, spilled };
     });
-    console.log(name, `inspector (${where}, ${mode}):`, JSON.stringify({ properties: facts.properties, overlaps: facts.overlaps.length, outside: facts.outside.length, spilled: facts.spilled.length }));
-    if (facts.properties < 5) fail(`the inspector shows ${facts.properties} properties on the ${where} page`);
-    if (facts.overlaps.length > 0) fail(`${where} page, ${mode}: inspector boxes overlap: ${facts.overlaps.slice(0, 5).join('; ')}`);
-    if (facts.outside.length > 0) fail(`${where} page, ${mode}: inspector boxes run outside the panel: ${facts.outside.slice(0, 5).join('; ')}`);
-    if (facts.spilled.length > 0) fail(`${where} page, ${mode}: inspector text runs out of its box: ${facts.spilled.slice(0, 5).join('; ')}`);
+    console.log(name, `details panel (${where}, ${mode}):`, JSON.stringify({ properties: facts.properties, overlaps: facts.overlaps.length, outside: facts.outside.length, spilled: facts.spilled.length }));
+    if (facts.properties < 5) fail(`the details panel shows ${facts.properties} properties on the ${where} page`);
+    if (facts.overlaps.length > 0) fail(`${where} page, ${mode}: details panel boxes overlap: ${facts.overlaps.slice(0, 5).join('; ')}`);
+    if (facts.outside.length > 0) fail(`${where} page, ${mode}: details panel boxes run outside the panel: ${facts.outside.slice(0, 5).join('; ')}`);
+    if (facts.spilled.length > 0) fail(`${where} page, ${mode}: details panel text runs out of its box: ${facts.spilled.slice(0, 5).join('; ')}`);
     if (mode !== 'edit') continue;
     const scroll = (top) => page.evaluate((to) => {
       const side = document.querySelector('#side');
@@ -1101,7 +1101,7 @@ async function cellEdit(page, name, shotPrefix) {
   const after = await cell.innerText();
   const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_primaryPurpose"]')?.value);
   console.log(name, 'cell edit:', JSON.stringify({ before, offered: offered.length, narrowed, after, stored }));
-  if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the inspector`);
+  if (after !== wanted || stored !== wanted) fail(`the chosen purpose is "${after}" in the cell and "${stored}" in the details panel`);
   if ((await page.locator('[data-role="combobox-list"]').count()) !== 0) fail('the candidate list stayed after the edit');
   await page.click('[data-role="undo"]');
   await waitForRender(page);
@@ -1119,7 +1119,7 @@ async function cellCommitKeepsScroll(page, name) {
     const [field, value] = way === 'touch' ? ['c-version', '9.9.9-smoke'] : ['c-homePage', `https://smoke.example/${way}`];
     const cell = page.locator('.tabulator-row').nth(6).locator(`.tabulator-cell[tabulator-field="${field}"]`);
     if ((await cell.count()) === 0) {
-      console.log(name, `commit by ${way} keeps the scroll: not driven, the table has no seventh row with ${field}`);
+      console.log(name, `commit by ${way} keeps the scroll: skipped: the table has no seventh row with ${field}`);
       continue;
     }
     await cell.evaluate((element) => element.scrollIntoView({ block: 'end', inline: 'center' }));
@@ -1289,9 +1289,9 @@ async function tabToUnrenderedRow(page, name) {
     const after = await page.inputValue('#details-panel [data-key="name"]');
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab to a row that is scrolled away:', JSON.stringify({ before, after, focused }));
-    if (after !== before) fail(`Tab with the inspector row scrolled away moved the inspector from "${before}" to "${after}"`);
-    if (focused !== 'true') fail('Tab with the inspector row scrolled away did not focus that row');
-  } else console.log(name, 'Tab to a row that is scrolled away: not driven, every row is rendered');
+    if (after !== before) fail(`Tab with the details panel row scrolled away moved the details panel from "${before}" to "${after}"`);
+    if (focused !== 'true') fail('Tab with the details panel row scrolled away did not focus that row');
+  } else console.log(name, 'Tab to a row that is scrolled away: skipped: every row is rendered');
   await page.click('[data-role="tab"][data-tab="packages"]');
   await waitForRender(page);
   await page.waitForSelector('.tabulator-row .tabulator-cell[tabulator-field="c-version"]');
@@ -1305,7 +1305,7 @@ async function copyOfCutCopyright(page, name) {
   await cell.click();
   await waitForRender(page);
   const field = page.locator('#details-panel textarea[data-key="software_copyrightText"]');
-  if ((await field.count()) === 0) console.log(name, 'copy of a cut copyright: not driven, the first package has none');
+  if ((await field.count()) === 0) console.log(name, 'copy of a cut copyright: skipped: the first package has none');
   else {
     const wanted = `${await field.inputValue()}\nsecond line`;
     await field.fill(wanted);
@@ -1317,7 +1317,7 @@ async function copyOfCutCopyright(page, name) {
     await page.keyboard.press('Control+C');
     const copied = await pasted(page);
     console.log(name, 'copy of a cut copyright:', JSON.stringify({ shown, copied }));
-    if (shown.includes('second line')) fail('the copyright cell shows more than its first line, so the copy check proves nothing');
+    if (shown.includes('second line')) fail('not tested: the copyright cell shows more than its first line, so the copy check has no cut text');
     if (copied !== wanted) fail(`the copy of a copyright of two lines is ${JSON.stringify(copied)}`);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     try {
@@ -1401,8 +1401,8 @@ async function rangeCopy(page, name, shotPrefix) {
     const after = await inspected();
     const focused = await page.evaluate(() => document.activeElement?.getAttribute('aria-selected'));
     console.log(name, 'Tab from the grid:', JSON.stringify({ before, after, focused }));
-    if (before === null || after !== before) fail(`Tab from the grid moved the inspector from "${before}" to "${after}"`);
-    if (focused !== 'true') fail('Tab from the grid did not focus the inspector row');
+    if (before === null || after !== before) fail(`Tab from the grid moved the details panel from "${before}" to "${after}"`);
+    if (focused !== 'true') fail('Tab from the grid did not focus the details panel row');
   }
   await tabToUnrenderedRow(page, name);
 
@@ -1422,7 +1422,7 @@ async function rangeCopy(page, name, shotPrefix) {
 
   await page.locator('#details-panel h2, #details-panel h3, #details-panel label').first().click({ clickCount: 3 });
   await waitForRender(page);
-  if (await page.evaluate(() => getSelection().isCollapsed)) fail('a triple click in the inspector selected no text, so the Select column check proves less');
+  if (await page.evaluate(() => getSelection().isCollapsed)) fail('not tested: a triple click in the details panel selected no text before Select column');
   await page.locator('.tabulator-col[tabulator-field="c-id"]').click({ button: 'right' });
   await page.click('[data-role="column-menu-select"]');
   await page.keyboard.press('Control+C');
@@ -1493,7 +1493,7 @@ async function rangeMenuCopy(page, name) {
     const menuTable = await pastedTable(page);
     console.log(name, 'menu copy of a block:', JSON.stringify({ ...inside, menuText, menuTable }));
     if (inside.kept !== 6) fail(`a right click inside a block of 6 cells left ${inside.kept} cells selected`);
-    if (inside.role !== 'menu-copy-cells' || inside.label !== 'Copy selected cells') fail(`the row menu inside a block offers ${inside.role} "${inside.label}"`);
+    if (inside.role !== 'menu-copy-cells' || inside.label !== 'Copy selected cells') fail(`the row menu inside a cell range offers ${inside.role} "${inside.label}"`);
     if (!same(menuText, shown)) fail(`the menu copy of a block pasted ${JSON.stringify(menuText)}, not the selected cells ${JSON.stringify(shown)}`);
     if (!same(menuTable, shown)) fail(`the menu copy of a block pasted ${JSON.stringify(menuTable)} as HTML, not a table of the selected cells`);
 
@@ -1531,7 +1531,7 @@ async function cellHandleReader(page, name) {
     await waitForRender(page);
     if ((await rows.count()) >= 3) break;
   }
-  if ((await rows.count()) < 3) return void fail('no tab has 3 rows, so the cell handle check proves nothing');
+  if ((await rows.count()) < 3) return void fail('not tested: no tab has 3 rows for the cell handle');
   const state = () => page.evaluate(() => {
     const handles = [...document.querySelectorAll('[data-role="cell-handle"]')];
     const [one] = handles;
@@ -1591,7 +1591,7 @@ async function cellHandleMouse(page, name, shotPrefix) {
   if (dragged.selected !== 6) fail(`a drag of the handle over 3 rows and 2 columns selected ${dragged.selected} cells`);
   if (table.length !== 3 || table.some((line) => line.length !== 2)) fail(`Ctrl+C after a drag of the handle pasted ${JSON.stringify(table)}`);
   if (JSON.stringify(table) !== JSON.stringify(block)) fail('a drag of the handle copied another block than a plain drag over the same cells');
-  if (dragged.inspected !== inspected) fail(`a drag of the handle moved the inspector from ${inspected} to ${dragged.inspected}`);
+  if (dragged.inspected !== inspected) fail(`a drag of the handle moved the details panel from ${inspected} to ${dragged.inspected}`);
   if (!atCorner(dragged)) fail('the handle is not at the corner of the dragged range');
   const handleShown = await shownRange(page);
   const handleTable = await pastedTable(page);
@@ -1618,7 +1618,7 @@ async function cellHandleMouse(page, name, shotPrefix) {
   await page.screenshot({ path: `${shotPrefix}-${name}-handle.png` });
 
   const room = await page.evaluate(() => { const h = document.querySelector('.tabulator-tableholder'); return h.scrollHeight - h.clientHeight; });
-  if (room <= 0) console.log(name, 'cell handle scroll: not driven, the table does not overflow');
+  if (room <= 0) console.log(name, 'cell handle scroll: skipped: the table does not overflow');
   else {
     const scrollTo = async (end) => {
       const top = await page.evaluate((end) => { const h = document.querySelector('.tabulator-tableholder'); h.scrollTop = end === 'bottom' ? h.scrollHeight : 0; return h.scrollTop; }, end);
@@ -1650,12 +1650,12 @@ async function cellHandleMouse(page, name, shotPrefix) {
   await waitForRender(page);
   const moved = await state();
   const pressed = await rows.nth(1).evaluate((row) => row.dataset.key);
-  if (moved.key !== pressed || moved.inspected !== first.inspected || moved.inspected === pressed) fail(`the keyboard did not move the range off the inspector row: ${JSON.stringify({ first, moved, pressed })}`);
+  if (moved.key !== pressed || moved.inspected !== first.inspected || moved.inspected === pressed) fail(`the keyboard did not move the range off the details panel row: ${JSON.stringify({ first, moved, pressed })}`);
   await handle.click();
   await waitForRender(page);
   const reselected = await state();
   console.log(name, 'cell handle click:', JSON.stringify({ pressed, before: moved.inspected, inspected: reselected.inspected }));
-  if (reselected.inspected !== pressed) fail(`a click on the handle selected the inspector row ${reselected.inspected}, not ${pressed}`);
+  if (reselected.inspected !== pressed) fail(`a click on the handle selected the details panel row ${reselected.inspected}, not ${pressed}`);
   await handle.click({ button: 'right' });
   const menus = await page.locator('[data-role="row-menu"]').count();
   console.log(name, 'cell handle right click:', JSON.stringify({ menus }));
@@ -1783,7 +1783,7 @@ async function tablePage(page, name, shotPrefix) {
   console.log(name, 'table:', JSON.stringify(tableIndexOf));
   if (tableIndexOf.rows < 1) fail('the Packages tab has no rows');
   if (tableIndexOf.images !== 0) fail('the page built an img');
-  if (tableIndexOf.markupInData && !tableIndexOf.markupAsText) fail('the evil value was not shown as text');
+  if (tableIndexOf.markupInData && !tableIndexOf.markupAsText) fail('the markup in the data was not shown as text');
 
   let cutIdentifiers = 0;
   for (const tab of ['files', 'licenses', 'relationships', 'other', 'document', 'vulnerabilities', 'packages']) {
@@ -1845,9 +1845,9 @@ async function tablePage(page, name, shotPrefix) {
     return { name: field?.value ?? null, selected: document.querySelectorAll('.tabulator-row[aria-selected="true"]').length, below: !!grid && !!side && side.top >= grid.bottom - 1, sideHeight: side?.height ?? 0 };
   });
   console.log(name, 'selection:', JSON.stringify({ picked, ...detail }));
-  if (detail.name !== picked) fail(`selecting the package ${picked} showed ${detail.name} in the inspector`);
+  if (detail.name !== picked) fail(`selecting the package ${picked} showed ${detail.name} in the details panel`);
   if (detail.selected !== 1) fail(`${detail.selected} rows are marked as selected`);
-  if (!detail.below || detail.sideHeight < 80) fail('the inspector is not a panel along the bottom of the table page');
+  if (!detail.below || detail.sideHeight < 80) fail('the details panel is not along the bottom of the table view');
   await page.screenshot({ path: `${shotPrefix}-${name}-table-selected.png` });
   await detailsLayout(page, name, shotPrefix, 'table');
 
@@ -1884,7 +1884,7 @@ async function tablePage(page, name, shotPrefix) {
   await page.click('.table-status [data-role="scope-clear"]');
 
   await page.locator('.tabulator-row').first().locator('[data-role="package-graph"]').click();
-  await page.waitForSelector('canvas').catch(() => fail('no canvas appeared after the graph jump'));
+  await page.waitForSelector('canvas').catch(() => fail('no canvas appeared after the package graph opened'));
   await waitForRender(page);
   const packageGraph = await page.evaluate(() => ({
     page: document.querySelector('.shell')?.getAttribute('data-shown-view'),
@@ -1892,8 +1892,8 @@ async function tablePage(page, name, shotPrefix) {
     counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
   }));
   packageGraph.total = (await documentInFile())['@graph'].length;
-  console.log(name, 'graph jump:', JSON.stringify(packageGraph));
-  if (packageGraph.page !== 'graph') fail('the package name did not open the graph page');
+  console.log(name, 'package graph:', JSON.stringify(packageGraph));
+  if (packageGraph.page !== 'graph') fail('the package name did not open the graph view');
   if (!packageGraph.chip || !packageGraph.chip.includes(picked ?? '\u0000')) fail(`the graph is not scoped to ${picked}: ${packageGraph.chip}`);
   const nodes = Number(/\d+/.exec(packageGraph.counts)?.[0] ?? -1);
   if (nodes < 1) fail('the scoped graph draws no node');
@@ -1929,8 +1929,8 @@ async function tablePage(page, name, shotPrefix) {
       chip: document.querySelector('#graph-view [data-role="scope-chip"]')?.textContent ?? null,
       counts: document.querySelector('[data-role="counts"]')?.textContent ?? '',
     }));
-    console.log(name, `${tab} jump:`, JSON.stringify({ named, ...landed }));
-    if (landed.page !== 'graph') fail(`a name on the ${tab} tab did not open the graph page`);
+    console.log(name, `${tab} package graph:`, JSON.stringify({ named, ...landed }));
+    if (landed.page !== 'graph') fail(`a name on the ${tab} tab did not open the graph view`);
     if (!landed.chip || !landed.chip.includes(named ?? '\u0000')) fail(`the graph is not scoped to ${named}: ${landed.chip}`);
     const drawn = Number(/\d+/.exec(landed.counts)?.[0] ?? -1);
     if (drawn < 1) fail(`the graph scoped from the ${tab} tab draws no node`);
@@ -1988,7 +1988,7 @@ async function graphPopup(page, name, shotPrefix) {
     if (clipped !== null) break;
   }
   if ((await popup.count()) === 0) {
-    fail('no click on a node opened its property card');
+    fail('no click on a node opened its popup');
     return;
   }
   const size = page.viewportSize();
@@ -2016,17 +2016,17 @@ async function graphPopup(page, name, shotPrefix) {
       titleInk: getComputedStyle(popup.querySelector('[data-role="popup-title"]')).color === getComputedStyle(popup).color,
     };
   });
-  console.log(name, 'card:', JSON.stringify({ clipped, ...facts }));
+  console.log(name, 'popup:', JSON.stringify({ clipped, ...facts }));
   await page.screenshot({ path: `${shotPrefix}-${name}-popup.png` });
   await page.setViewportSize(size);
   await waitForRender(page);
-  if (!facts.inside) fail('the property card runs outside the graph stage');
-  if (!facts.scrolls) fail('the property card does not scroll in a stage lower than its content');
-  if (!facts.onTop) fail('the graph covers the property card');
-  if (!facts.aboveLegend) fail('the legend covers the property card');
-  if (!facts.titleInk) fail('the title of the property card is not in the ink color of the card');
+  if (!facts.inside) fail('the popup runs outside the graph area');
+  if (!facts.scrolls) fail('the popup does not scroll in a graph area lower than its content');
+  if (!facts.onTop) fail('the graph covers the popup');
+  if (!facts.aboveLegend) fail('the legend covers the popup');
+  if (!facts.titleInk) fail('the title of the popup is not in the ink color of the popup');
   if (!facts.onTop || !facts.aboveLegend) return;
-  if (clipped === null) fail('no property card held a value longer than its line');
+  if (clipped === null) fail('no popup had a value longer than its line');
   else {
     const value = popup.locator('dd').nth(clipped);
     const lineOf = () => value.evaluate((element) => ({
@@ -2037,9 +2037,9 @@ async function graphPopup(page, name, shotPrefix) {
     await value.focus();
     await waitForRender(page);
     const focused = await lineOf();
-    console.log(name, 'card value:', JSON.stringify({ resting, focused }));
-    if (!resting.ellipsis) fail('a long value of the property card is cut without an ellipsis');
-    if (focused.height <= resting.height) fail('a long value of the property card did not open to its full text on focus');
+    console.log(name, 'popup value:', JSON.stringify({ resting, focused }));
+    if (!resting.ellipsis) fail('a long value of the popup is cut without an ellipsis');
+    if (focused.height <= resting.height) fail('a long value of the popup did not open to its full text on focus');
   }
   await page.click('[data-role="popup-close"]');
   await page.click('[data-role="mode-edit"]');
@@ -2051,7 +2051,7 @@ async function graphPopup(page, name, shotPrefix) {
     console.log(name, 'connect handle over the legend:', reached);
     if (!reached) fail('the legend covers the connect handle');
   }
-  if (name === 'iphone') await fieldSize(page, name, 'in the inspector in Edit');
+  if (name === 'iphone') await fieldSize(page, name, 'in the details panel in Edit');
   await page.click('[data-role="mode-view"]');
 }
 
@@ -2107,7 +2107,7 @@ async function goToIssue(page, name, shotPrefix) {
           seen: row.contains(document.elementFromPoint(box.left + 60, box.top + box.height / 2)),
         };
       }, target.id);
-      console.log(name, `jump on the table (${target.list}):`, JSON.stringify(facts));
+      console.log(name, `issue in the table (${target.list}):`, JSON.stringify(facts));
       if (!facts.row || !facts.right) fail(`a row of ${target.list} did not select the row of its element`);
       else if (!facts.seen) fail(`a row of ${target.list} left the row of its element outside the viewport`);
     }
@@ -2127,7 +2127,7 @@ async function goToIssue(page, name, shotPrefix) {
         const y = area.top + at.y;
         return { offX: Math.round(at.x - area.width / 2), offY: Math.round(at.y - area.height / 2), seen: graph.contains(document.elementFromPoint(x, y)) };
       }, target.index);
-      // The legend covers the left of the stage and takes the wheel there.
+      // The legend covers the left of the graph area and takes the wheel there.
       const box = await page.locator('#graph').boundingBox();
       const { offY } = await place();
       await page.mouse.move(box.x + box.width * 0.95, box.y + box.height * (offY > 0 ? 0.2 : 0.8));
@@ -2136,15 +2136,15 @@ async function goToIssue(page, name, shotPrefix) {
       await openList();
       await follow(target);
       const after = await place();
-      console.log(name, `jump on the graph (${target.list}):`, JSON.stringify({ before, after }));
-      if (before?.seen) fail('the zoom left the node in the viewport, so the jump proves less');
+      console.log(name, `issue in the graph (${target.list}):`, JSON.stringify({ before, after }));
+      if (before?.seen) fail('not tested: the zoom left the node in the viewport, so the graph did not have to move');
       if (!after?.seen || Math.abs(after.offX) > 2 || Math.abs(after.offY) > 2) fail(`a row of ${target.list} did not bring its node to the center of the graph`);
     }
     await openList();
     await follow({ list: 'schema-issues', starts: '/@graph/20 ' });
     const status = await page.textContent('[data-role="bulk-status"]');
-    console.log(name, 'jump to an object that the graph does not draw:', JSON.stringify(status));
-    if (!status) fail('a jump to an object that the graph does not draw said nothing');
+    console.log(name, 'issue of an object that the graph does not draw:', JSON.stringify(status));
+    if (!status) fail('going to an object that the graph does not draw said nothing');
     await page.screenshot({ path: `${shotPrefix}-${name}-issue-graph.png` });
   }
 }
@@ -2332,7 +2332,7 @@ async function keyboard(page, name, shotPrefix) {
     while ((await activeField()) !== 'c-version') await press('ArrowRight');
     if ((await page.locator('[data-role="mode-edit"]').count()) > 0) {
       await press('F2');
-      if (!(await page.isVisible('[data-role="view-notice"]'))) fail('F2 in View does not offer Edit');
+      if (!(await page.isVisible('[data-role="view-notice"]'))) fail('F2 in View mode does not offer Edit mode');
       await press('Escape');
       await expectOn(grid, 'after Escape closes the notice');
       await press('F2');
@@ -2743,17 +2743,17 @@ async function goToRelated(page, name) {
   const title = () => page.locator('[data-role="popup-title"]').textContent();
   const child = await title();
   const up = page.locator('[data-role="popup-go-to"]');
-  if ((await up.count()) === 0) return fail(`the file ${child} offers no jump`);
+  if ((await up.count()) === 0) return fail(`the file ${child} has no button to a related element`);
   const facts = await up.evaluate((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.textContent, first: button.nextElementSibling?.querySelector('option')?.textContent }));
-  if (facts.label !== 'Go to the chosen related element' || !facts.title.startsWith('Go to the chosen related element:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the jump icon is ${JSON.stringify(facts)}`);
+  if (facts.label !== 'Go to the chosen related element' || !facts.title.startsWith('Go to the chosen related element:') || facts.text !== '' || !facts.first?.startsWith('↖︎')) fail(`the icon of that button is ${JSON.stringify(facts)}`);
   await up.click();
   await waitForRender(page);
   const parent = await title();
-  if (parent === child) fail(`Go to parent stayed on ${child}`);
+  if (parent === child) fail(`going to a referencing element stayed on ${child}`);
   await page.goBack();
   await waitForRender(page);
-  if ((await title()) !== child) fail(`Back after Go to parent shows ${await title()}, not ${child}`);
-  console.log(name, 'go to parent:', JSON.stringify({ child, parent, icon: facts }));
+  if ((await title()) !== child) fail(`Back after going to a referencing element shows ${await title()}, not ${child}`);
+  console.log(name, 'go to a referencing element:', JSON.stringify({ child, parent, icon: facts }));
 }
 
 async function graphDrag(page, name, shotPrefix) {
@@ -2816,7 +2816,7 @@ async function graphDrag(page, name, shotPrefix) {
     const other = [...before.keys()].find((index) => index !== node.index && index >= 0);
     const otherAt = await screenOf(other);
     const selected = await selection();
-    if (way === 'touch' && (await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).touchAction, node)) !== 'none') fail('the stage under a finger lets the page take the gesture');
+    if (way === 'touch' && (await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).touchAction, node)) !== 'none') fail('the graph area under a finger lets the page take the gesture');
     await (way === 'mouse' ? mouseDrag : touchDrag)(node, by);
     const after = await places();
     const now = await screenOf(node.index);
@@ -2829,7 +2829,7 @@ async function graphDrag(page, name, shotPrefix) {
     if ((await selection()) !== selected) fail(`the ${way} drag changed the selection from ${selected} to ${await selection()}`);
     if ((await scrolled()) !== scrollBefore) fail(`the ${way} drag scrolled the page`);
   }
-  if (roomToScroll <= 0) console.log(name, 'graph drag: the page has no room to scroll, so the scroll check proves less');
+  if (roomToScroll <= 0) console.log(name, 'graph drag: not tested: the page has no room to scroll');
 
   const flick = await pick(chosen);
   if (!flick) return fail('no node of the graph is free to flick');
@@ -2901,7 +2901,7 @@ async function graphDrag(page, name, shotPrefix) {
   const area = await page.locator('#graph').boundingBox();
   const room = page.viewportSize();
   const out = room.width - (area.x + area.width) > 100 ? { x: area.x + area.width + 80, y: area.y + area.height / 2 } : { x: area.x + area.width / 2, y: area.y + area.height + 80 };
-  if (out.x > room.width || out.y > room.height) fail('the stage has no room beside it to drop a node beyond its edge');
+  if (out.x > room.width || out.y > room.height) fail('the graph area has no room beside it to drop a node beyond its edge');
   await mouseDrag(far, { x: out.x - far.x, y: out.y - far.y });
   const onScreen = async () => new Map(await Promise.all([...(await places()).keys()].filter((index) => index >= 0).map(async (index) => [index, await screenOf(index)])));
   const edge = await onScreen();
@@ -2911,18 +2911,18 @@ async function graphDrag(page, name, shotPrefix) {
   await waitForRender(page);
   const afterRender = await onScreen();
   const moved = [...edge].filter(([index, at]) => index !== far.index && afterRender.get(index) && !near(afterRender.get(index), at, 1));
-  if ((await page.locator('#graph').boundingBox()).width !== area.width) fail('the stage changed its size at a click, so the check of the frame proves less');
+  if ((await page.locator('#graph').boundingBox()).width !== area.width) fail('not tested: the graph area changed its size at a click, so the frame moved');
   else if (moved.length > 0) fail(`a render after a node was dropped beyond the edge moved ${moved.length} other nodes on the screen, such as ${moved[0][0]} from ${JSON.stringify(edge.get(moved[0][0]))} to ${JSON.stringify(afterRender.get(moved[0][0]))}`);
   await page.click('[data-role="zoom-fit"]');
   await waitForRender(page);
   const fitted = await screenOf(far.index);
   const areaNow = await page.locator('#graph').boundingBox();
-  if (!fitted || fitted.x < areaNow.x || fitted.x > areaNow.x + areaNow.width || fitted.y < areaNow.y || fitted.y > areaNow.y + areaNow.height) fail(`Fit left the node dropped beyond the edge at ${JSON.stringify(fitted)}, outside the stage`);
+  if (!fitted || fitted.x < areaNow.x || fitted.x > areaNow.x + areaNow.width || fitted.y < areaNow.y || fitted.y > areaNow.y + areaNow.height) fail(`Fit left the node dropped beyond the edge at ${JSON.stringify(fitted)}, outside the graph area`);
   const again = await pick(chosen);
   if (again) await page.mouse.click(again.x, again.y);
   await waitForRender(page);
   const refit = await screenOf(far.index);
-  if (!refit || refit.x < areaNow.x || refit.x > areaNow.x + areaNow.width || refit.y < areaNow.y || refit.y > areaNow.y + areaNow.height) fail(`a render after Fit put the node dropped beyond the edge at ${JSON.stringify(refit)}, outside the stage again`);
+  if (!refit || refit.x < areaNow.x || refit.x > areaNow.x + areaNow.width || refit.y < areaNow.y || refit.y > areaNow.y + areaNow.height) fail(`a render after Fit put the node dropped beyond the edge at ${JSON.stringify(refit)}, outside the graph area again`);
   const clickNode = await pick(chosen);
   if (!clickNode) return fail('no node of the graph is free to click');
   const dropped = await places();
@@ -2952,7 +2952,7 @@ async function graphDrag(page, name, shotPrefix) {
     await page.click('[data-role="menu"]');
     await waitForRender(page);
     const now = await keeps(`layout ${layout}`);
-    if (now && layout !== layouts[0] && unmoved(before, now)) fail(`the layout ${layout} placed no other node anew, so the check proves less`);
+    if (now && layout !== layouts[0] && unmoved(before, now)) fail(`the layout ${layout} placed no other node anew, so the move of the other nodes is not tested`);
   }
   const size = page.viewportSize();
   const tall = await page.evaluate(() => document.querySelector('#graph').clientHeight > document.querySelector('#graph').clientWidth);
@@ -2962,7 +2962,7 @@ async function graphDrag(page, name, shotPrefix) {
   await keeps('a resize that turns the flow');
   await page.setViewportSize(size);
   await waitForRender(page);
-  if (unmoved(dropped, turned, grabbed)) fail('the resize turned no flow, so the check proves less');
+  if (unmoved(dropped, turned, grabbed)) fail('not tested: the resize turned no flow');
   let hidden = 0;
   for (const type of (await page.locator('[data-role="legend-type"]').evaluateAll((items) => items.map((item) => item.getAttribute('data-node-type')))).slice(0, 8)) {
     await page.click(`[data-role="legend-type"][data-node-type="${type}"]`);
@@ -2979,15 +2979,15 @@ async function graphDrag(page, name, shotPrefix) {
 
   await page.mouse.click(...Object.values(await screenOf(grabbed)));
   await waitForRender(page);
-  if ((await page.locator('[data-role="show-neighbors"]').count()) === 0) fail('a click on the dragged node offers no drill down');
+  if ((await page.locator('[data-role="show-neighbors"]').count()) === 0) fail('a click on the dragged node does not show its neighbors');
   else {
     await page.click('[data-role="show-neighbors"]');
     await waitForRender(page);
     const opened = await places();
-    if (opened.has(grabbed) && !same(where, opened.get(grabbed))) fail(`the drill moved the dragged node to ${JSON.stringify(opened.get(grabbed))}`);
+    if (opened.has(grabbed) && !same(where, opened.get(grabbed))) fail(`the neighbor graph moved the dragged node to ${JSON.stringify(opened.get(grabbed))}`);
     await page.click('[data-role="graph-back"]');
     await waitForRender(page);
-    await keeps('after the drill and the way back');
+    await keeps('after the neighbor graph and the way back');
   }
 
   await page.click('[data-role="mode-view"]');
@@ -3033,7 +3033,7 @@ function rowTools(page, fail) {
     await page.keyboard.press('Enter');
     await waitForRender(page);
     const stored = await page.evaluate(() => document.querySelector('#details-panel [data-key="software_packageVersion"]')?.value);
-    if (stored !== version) fail(`the version typed in the new row is "${stored}" in the inspector, not "${version}"`);
+    if (stored !== version) fail(`the version typed in the new row is "${stored}" in the details panel, not "${version}"`);
   };
   const focusedRow = () => page.evaluate(() => document.activeElement?.classList.contains('tabulator-row') === true);
   return { counts, open, menuOf, rowItems, newRow, inspected, editVersion, focusedRow };
@@ -3342,8 +3342,8 @@ async function largeDetails(page, fail) {
   await page.click('[data-role="details-go-to"]');
   await page.waitForFunction(() => document.querySelector('[data-role="details-type"]')?.textContent === 'software_Package', null, { timeout: 10_000 }).catch(() => {});
   const relative = await shown();
-  if (relative.type !== 'software_Package' || relative.marked.length !== 0) fail(`the parent of ${clicked} shows ${JSON.stringify(relative)}`);
-  if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after the jump to a relative');
+  if (relative.type !== 'software_Package' || relative.marked.length !== 0) fail(`the referencing element of ${clicked} shows ${JSON.stringify(relative)}`);
+  if (await page.evaluate(() => document.activeElement === document.body)) fail('the focus is lost after going to a related element');
   await page.evaluate(() => {
     for (const at of [1, 2]) document.querySelectorAll('.tabulator-row')[at].querySelector('[tabulator-field="c-name"]').click();
   });
@@ -3449,7 +3449,7 @@ for (const view of [
     modelIssues: document.querySelectorAll('#validation button[data-role="model-issue"]').length,
   }));
   console.log(view.name, 'validation:', JSON.stringify(validation));
-  if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation pane does not hold one schema list and one model conformance list`);
+  if (validation.schema !== 1 || validation.model !== 1) problems.push(`[${view.name}] the validation panel does not have one schema list and one model conformance list`);
   if (mode === 'keyboard') {
     await audit(page, view.name, 'first page');
     if (view.name === 'desktop') await keyboard(page, view.name, shotPrefix);
