@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { partsInHtml, readParts } from '../src/parts/index.ts';
 import { ROOT_ID } from '../src/html/documents.ts';
@@ -87,8 +88,24 @@ function trackPending() {
 
 // The page takes the save picker when it starts, so the stand-in is there before it. Until a step sets another answer, the picker closes, as headless Chromium closes its own.
 function standInPicker() {
+  // Chromium opens the picker only for 5 s after a key press or a click. navigator.userActivation cannot tell here: each evaluate of this script counts as one too.
+  let pressed = -Infinity;
+  for (const type of ['keydown', 'mousedown']) {
+    window.addEventListener(type, (event) => {
+      if (event.isTrusted && event.key !== 'Escape') pressed = performance.now();
+    }, true);
+  }
+  window.smoke.unprompted = 0;
+  window.smoke.proposed = [];
   window.smoke.pick = () => Promise.reject(new DOMException('', 'AbortError'));
-  window.showSaveFilePicker = (options) => window.smoke.pick(options);
+  window.showSaveFilePicker = (options) => {
+    if (performance.now() - pressed > 5000) {
+      window.smoke.unprompted += 1;
+      return Promise.reject(new DOMException('', 'SecurityError'));
+    }
+    window.smoke.proposed.push(options?.suggestedName);
+    return window.smoke.pick(options);
+  };
 }
 
 async function documentInFile(html = readFileSync(target, 'utf8')) {
@@ -2009,6 +2026,28 @@ async function keyboard(page, name, shotPrefix) {
   const hasTable = (await page.locator('#table-wrap').count()) > 0;
   const hasGraph = (await page.locator('#graph-pane').count()) > 0;
   const steps = [];
+  const downloads = [];
+  page.on('download', (download) => downloads.push(download.suggestedFilename()));
+  // Headless Chromium shows no save picker, so a handle of the page's own making stands in for the chosen file.
+  const pickFile = (failing) => page.evaluate((failing) => {
+    window.smoke.saved = [];
+    window.smoke.proposed = [];
+    window.smoke.pick = async () => ({
+      name: 'picked.html',
+      createWritable: async () => {
+        const chunks = [];
+        return {
+          write: async (chunk) => {
+            if (failing) throw new DOMException('', 'NotAllowedError');
+            chunks.push(chunk);
+          },
+          // As on a disk, the file holds only what was written before close.
+          close: async () => { window.smoke.saved.push(await new Blob(chunks).text()); },
+        };
+      },
+    });
+  }, failing);
+  const asked = page.locator('dialog[data-role="exported-dialog"][open]');
 
   await goTo('[data-role="menu"]');
   await press('Enter');
@@ -2129,35 +2168,22 @@ async function keyboard(page, name, shotPrefix) {
       }));
       if (edited.field !== 'c-version' || edited.text !== '9.8.7') fail(`the edited cell is not the active cell: ${JSON.stringify(edited)}`);
       if ((await scrollTop()) !== scrolled) fail('the edit of a cell scrolls the table');
-      await press('F2');
-      await page.keyboard.type('zzz');
-      await press('Control+s');
-      await expectOn(grid, 'after Ctrl+S in the cell editor');
 
-      // Headless Chromium shows no save picker, so a handle of the page's own making stands in for the chosen file.
-      const pickFile = (failing) => page.evaluate((failing) => {
-        window.smoke.saved = [];
-        window.smoke.pick = async () => ({
-          name: 'picked.html',
-          createWritable: async () => {
-            const chunks = [];
-            return {
-              write: async (chunk) => {
-                if (failing) throw new DOMException('', 'NotAllowedError');
-                chunks.push(chunk);
-              },
-              // As on a disk, the file holds only what was written before close.
-              close: async () => { window.smoke.saved.push(await new Blob(chunks).text()); },
-            };
-          },
-        });
-      }, failing);
+      const typeInCell = async (value) => {
+        await press('F2');
+        await page.keyboard.press('Control+a');
+        await page.keyboard.type(value);
+      };
       const marked = () => page.isVisible('[data-role="not-exported"]');
-      const asked = page.locator('dialog[data-role="exported-dialog"][open]');
-      const exportedTo = async (file, html, how) => {
+      const proposedName = basename(target).replace(/\.html$/, '.edited.html');
+      const exportedTo = async (file, html, how, typed) => {
+        const proposed = await page.evaluate(() => window.smoke.proposed);
+        if (proposed.length !== 1 || proposed[0] !== proposedName) fail(`for ${how} the page proposed ${JSON.stringify(proposed)} to the save picker, not ${proposedName} once`);
+        if ((await page.locator('[data-role="cell-editor"]').count()) > 0) fail(`the cell editor is still open after ${how}`);
         const cell = await page.evaluate(() => document.getElementById('grid-active-cell')?.textContent);
+        if (cell !== typed) fail(`after ${how} the edited cell reads "${cell}", not the "${typed}" that was typed`);
         if (!html.toLowerCase().startsWith('<!doctype html>')) fail(`${how} is not a page: it starts with ${JSON.stringify(html.slice(0, 40))}`);
-        else if (!(await documentInFile(html))['@graph'].some((element) => Object.values(element).includes(cell))) fail(`${how} does not hold the edited cell "${cell}"`);
+        else if (!(await documentInFile(html))['@graph'].some((element) => Object.values(element).includes(typed))) fail(`${how} does not hold the "${typed}" that was typed in the cell`);
         const said = await asked.locator('[data-role="exported-text"]').innerText();
         if (!said.includes(file)) fail(`the dialog after ${how} says "${said}" and does not name ${file}`);
         steps.push([how, { file, characters: html.length }]);
@@ -2168,20 +2194,27 @@ async function keyboard(page, name, shotPrefix) {
       };
       if (!(await marked())) fail('an edited cell does not mark the document as not exported');
       await pickFile(false);
+      await typeInCell('smoke-typed-then-saved');
       await page.keyboard.press('Control+s');
       await asked.waitFor();
+      const unprompted = await page.evaluate(() => window.smoke.unprompted);
+      if (unprompted > 0) fail(`Ctrl+S asked for the save picker ${unprompted} times when no key press or click still counted, and Chromium refuses that`);
+      if (downloads.length > 0) fail(`Ctrl+S downloaded ${downloads.join(', ')} when the picked file took the write`);
       const saved = await page.evaluate(() => window.smoke.saved);
       if (saved.length !== 1) fail(`Ctrl+S wrote and closed the picked file ${saved.length} times, not once`);
-      await exportedTo('picked.html', saved[0] ?? '', 'the export through the save picker');
+      await exportedTo('picked.html', saved[0] ?? '', 'the export by Ctrl+S in the cell editor through the save picker', 'smoke-typed-then-saved');
 
-      await press('F2');
-      await page.keyboard.type('y');
+      await typeInCell('smoke-typed-then-downloaded');
       await press('Enter');
       if (!(await marked())) fail('an edit after an export does not mark the document as not exported');
       await pickFile(true);
-      const [fallback] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]);
+      const [fallback] = await Promise.all([
+        page.waitForEvent('download').catch(() => { throw new Error('the picked file refused the write, and the page downloaded nothing'); }),
+        page.keyboard.press('Control+s'),
+      ]);
       await asked.waitFor();
-      await exportedTo(fallback.suggestedFilename(), readFileSync(await fallback.path(), 'utf8'), 'the download after the picked file refused the write');
+      if (fallback.suggestedFilename() !== proposedName) fail(`the download after the picked file refused the write is named ${fallback.suggestedFilename()}, not ${proposedName}`);
+      await exportedTo(proposedName, readFileSync(await fallback.path(), 'utf8'), 'the download after the picked file refused the write', 'smoke-typed-then-downloaded');
     }
 
     const finding = page.locator('[data-role="package-finding"]');
