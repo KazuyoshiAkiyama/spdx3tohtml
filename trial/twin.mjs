@@ -709,10 +709,10 @@ export function open(image) {
 
   const index = () => ({ groupStart, rowOf, members, owner, start, target, code, intoStart, into, intoCode, contentStart, contentItems, ownerStart, ownerItems });
   return {
-    n, counts, document: document === n ? null : document, root: utf8.decode(image.root), textOf, index,
-    search: (needle, scanned) => marked(elementHits(stringHits(needle, scanned))),
+    n, counts, document: document === n ? null : document, root: utf8.decode(image.root), textsOf: (cells) => Array.from(cells, textOf), index,
+    search: (needle, scanned) => needle === '' ? Uint32Array.from({ length: n }, (_, p) => p) : marked(elementHits(stringHits(needle, scanned))),
     strings: () => [[blanked(image.textBytes, image.textStart, TEXT), image.textStart], [blanked(image.tailBytes, image.tailStart, ID), image.tailStart]],
-    searchFiles, packageCounts, dependencies, scope, neighbors, licenseUsers, exportPieces,
+    searchFiles, packageCounts, dependencies: (elements) => Array.from(elements, dependencies), scope, neighbors, licenseUsers, exportPieces,
   };
 }
 

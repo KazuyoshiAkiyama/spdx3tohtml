@@ -7,7 +7,7 @@ import { basename } from 'node:path';
 import { graphOf, indentedPieces, parseDocument } from '../src/model/document.ts';
 import { DOCUMENTS, NEEDLES } from './documents.mjs';
 import { encoder } from './encode.mjs';
-import { NONE, readImage } from './format.mjs';
+import { cell, ID, NONE, readImage } from './format.mjs';
 import * as kernel from './kernel-node.mjs';
 import { pack, unpack } from './pack.mjs';
 import * as today from './today.mjs';
@@ -43,7 +43,8 @@ function incomingText(starts, items, codes, name) {
 
 function compare(name, old, side, document) {
   const o = old.index(), s = side.index();
-  const idName = (id) => (s.owner[id] === NONE ? side.textOf(((1 << 29) | id) >>> 0) : s.owner[id]);
+  const strangers = Array.from(s.owner.keys()).filter((id) => s.owner[id] === NONE), names = side.textsOf(strangers.map((id) => cell(ID, id)));
+  const nameOf = new Map(strangers.map((id, i) => [id, names[i]])), idName = (id) => nameOf.get(id) ?? s.owner[id];
   same(`${name}: number of elements, counts, document`, [old.n, old.counts, old.document], [side.n, side.counts, side.document]);
   same(`${name}: links`, linksText(o, old.targetName), linksText(s, idName));
   same(`${name}: incoming links`, incomingText(o.incomingStart, o.incoming, o.incomingCode, old.targetName), incomingText(s.intoStart, s.into, s.intoCode, idName));
@@ -54,6 +55,8 @@ function compare(name, old, side, document) {
     same(`${name}: search of Files ${needle}`, old.searchFiles(needle), side.searchFiles(needle));
   }
   same(`${name}: files and dependencies of the packages`, old.packageCounts(), side.packageCounts());
+  const all = Array.from({ length: old.n }, (_, p) => p);
+  same(`${name}: dependencies`, old.dependencies(all).map((list) => list.join()), side.dependencies(all).map((list) => list.join()));
   const step = old.n > 200 && !paths.length ? 7 : 1;
   for (let p = 0; p < old.n; p += step) {
     const isPackage = old.tabOf(p) === 0;
@@ -61,11 +64,10 @@ function compare(name, old, side, document) {
     same(`${name}: neighbors of ${p}`, neighborText(old.neighbors(p)), neighborText(side.neighbors(p)));
     same(`${name}: users of ${p}`, old.licenseUsers(p), side.licenseUsers(p));
     same(`${name}: scope of ${p}`, old.scope(p), side.scope(p));
-    same(`${name}: dependencies of ${p}`, old.dependencies(p), side.dependencies(p));
   }
 }
 
-function check(name, text) {
+async function check(name, text) {
   let document;
   try { document = parseDocument(text); } catch (error) { console.log(`${name}: today refuses it (${error.message})`); return; }
   const writer = encoder();
@@ -77,19 +79,19 @@ function check(name, text) {
   for (const section of Object.keys(raw)) same(`${name}: ${section} after pack and unpack`, raw[section], sections[section]);
   const before = failures;
   compare(`${name}, twin`, old, twin.open(sections), document);
-  compare(`${name}, kernel`, old, kernel.openPacked(packed), document);
+  compare(`${name}, kernel`, old, await kernel.openPacked(packed), document);
   const encoded = kernel.encode(new TextEncoder().encode(text));
   if (name === 'keys') same(`${name}: export of the image that the kernel writes`, hashOf(indentedPieces(document)), hashOf(wholeExport(twin.open(encoded))));
   else for (const section of Object.keys(raw)) same(`${name}: ${section} that the kernel writes`, raw[section], encoded[section]);
   if (failures === before && paths.length > 0) console.log(`${name}: equal`);
 }
 
-if (paths.length > 0) for (const path of paths) check(basename(path), readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
+if (paths.length > 0) for (const path of paths) await check(basename(path), readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
 else {
-  for (const [name, text] of Object.entries(DOCUMENTS)) check(name, text);
+  for (const [name, text] of Object.entries(DOCUMENTS)) await check(name, text);
   for (const path of globSync('../fixtures/**/*.{json,jsonld}', { cwd: import.meta.dirname }).sort()) {
     if (path.includes('/agl/') || path.includes('manifest.json')) continue;
-    check(path.replace('../fixtures/', ''), readFileSync(`${import.meta.dirname}/${path}`, 'utf8').replace(/^\ufeff/, ''));
+    await check(path.replace('../fixtures/', ''), readFileSync(`${import.meta.dirname}/${path}`, 'utf8').replace(/^\ufeff/, ''));
   }
 }
 console.log(`${checks} comparisons, ${failures} differences`);

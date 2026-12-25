@@ -1,5 +1,5 @@
 // The form of the image in the page, before gzip: numbers as varints of small differences, hashes as raw bytes,
-// ids as prefix and number. unpack gives the same image back.
+// ids as prefix and number. The two large streams, values and texts, come last, so that a reader can take them in pieces. unpack gives the same image back.
 import { cell, ID, LITERAL, PAYLOAD, SECTIONS } from './format.mjs';
 
 const zigzag = (value) => (value < 0 ? -2 * value - 1 : 2 * value);
@@ -29,7 +29,7 @@ function cellCoder(n) {
 
 export function pack(image) {
   const n = image.groupOf.length, streams = Array.from({ length: 9 }, () => new Out());
-  const [heads, elements, patterns, values, classes, lengths, texts, hashes, numbers] = streams;
+  const [heads, elements, patterns, classes, lengths, numbers, hashes, values, texts] = streams;
   for (const [name] of SECTIONS) heads.varint(image[name].length);
   for (const name of ['shapeStart', 'shapeKeys', 'groups', 'keyStart', 'wide', 'special']) {
     let last = 0;
@@ -98,7 +98,7 @@ export function unpack(packed) {
     return value;
   };
   const signed = (value) => (value % 2 === 1 ? -(value + 1) / 2 : value / 2);
-  const [HEADS, ELEMENTS, PATTERNS, VALUES, CLASSES, LENGTHS, TEXTS, HASHES, NUMBERS] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  const [HEADS, ELEMENTS, PATTERNS, CLASSES, LENGTHS, NUMBERS, HASHES, VALUES, TEXTS] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   const image = Object.fromEntries(SECTIONS.map(([name, size]) => { const length = varint(HEADS); return [name, size === 4 ? new Uint32Array(length) : new Uint8Array(length)]; }));
   for (const name of ['shapeStart', 'shapeKeys', 'groups', 'keyStart', 'wide', 'special']) {
     let last = 0;

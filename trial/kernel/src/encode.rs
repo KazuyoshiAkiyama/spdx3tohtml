@@ -1,5 +1,6 @@
 //! Reads the text of a document in chunks and writes its image, as trial/encode.mjs does.
 
+use crate::column::pair;
 use crate::image::*;
 use core::arch::wasm32::*;
 
@@ -593,18 +594,19 @@ impl Encoder {
 
     /// The places of the keys in the order of JavaScript, whole numbers first. A repeated key keeps its first place and its last value.
     fn order_of(&self, shape: &[u32]) -> Vec<u32> {
-        let mut places: Vec<(u32, u32)> = shape.iter().enumerate().map(|(at, &key)| (key, at as u32)).collect();
+        let mut places: Vec<u64> = shape.iter().enumerate().map(|(at, &key)| pair(key, at as u32)).collect();
         places.sort_unstable();
-        let mut order: Vec<((bool, u32), u32)> = Vec::new();
-        for same in places.chunk_by(|a, b| a.0 == b.0) {
-            let rank = match array_index(self.keys.strings.get(same[0].0 as usize)) {
-                Some(index) => (false, index),
-                None => (true, same[0].1),
+        // A number that sorts the key, above the 31 bits of its last place.
+        let mut order: Vec<u64> = Vec::new();
+        for same in places.chunk_by(|a, b| a >> 32 == b >> 32) {
+            let rank = match array_index(self.keys.strings.get((same[0] >> 32) as usize)) {
+                Some(index) => index as u64,
+                None => 1 << 32 | same[0] as u32 as u64,
             };
-            order.push((rank, same[same.len() - 1].1));
+            order.push(rank << 31 | same[same.len() - 1] as u32 as u64);
         }
         order.sort_unstable();
-        order.into_iter().map(|(_, at)| at).collect()
+        order.into_iter().map(|key| key as u32 & 0x7fff_ffff).collect()
     }
 
     fn id(&mut self, text: &[u8]) -> u32 {

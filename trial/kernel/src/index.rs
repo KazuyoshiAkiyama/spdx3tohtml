@@ -1,6 +1,8 @@
-//! Links, contents and owners, with the rules of src/model/links.ts and src/model/table-index.ts.
+//! The links between elements, with the rules of src/model/links.ts. Links out of an element are read from its values, and only links into an id are stored.
 
+use crate::column::{Bits, Entries, Links, bits_of, pair};
 use crate::image::*;
+use crate::store::Store;
 
 pub const FROM: u8 = 0;
 pub const TO: u8 = 1;
@@ -8,7 +10,7 @@ const NO_LINK: u8 = 255;
 
 pub const PACKAGES: u32 = 0;
 pub const FILES: u32 = 2;
-const DOCUMENT_TAB: u32 = 5;
+pub const DOCUMENT_TAB: u32 = 5;
 
 pub const CONTAINS: u32 = 0;
 pub const DEPENDS: u32 = 1;
@@ -16,8 +18,8 @@ pub const DECLARED: u32 = 2;
 pub const CONCLUDED: u32 = 3;
 
 pub const RELATIONSHIP: u32 = 1;
-const DOCUMENT: u32 = 2;
-const COLLECTION: u32 = 4;
+pub const DOCUMENT: u32 = 2;
+pub const COLLECTION: u32 = 4;
 pub const SNIPPET: u32 = 8;
 pub const VALUE_CLASS: u32 = 16;
 
@@ -30,8 +32,8 @@ pub const RELATIONSHIP_TYPE: usize = 5;
 const EXPRESSION: usize = 6;
 pub const SNIPPET_FROM: usize = 7;
 pub const HASHES: usize = 8;
-const ELEMENT: usize = 9;
-const ROOT_ELEMENT: usize = 10;
+pub const ELEMENT: usize = 9;
+pub const ROOT_ELEMENT: usize = 10;
 pub const FILE_KIND: usize = 11;
 pub const ALGORITHM: usize = 12;
 pub const HASH_VALUE: usize = 13;
@@ -50,151 +52,74 @@ pub struct Tables {
 pub struct Program {
     pub fields: Fields,
     pub own: u32,
-    /// Where its places and codes start in `slots` and `codes`: first the ends `from`, up to `ends` the ends `to`, then the property references.
+    /// Where its places and codes start in `places` and `codes`: first the ends `from`, up to `ends` the ends `to`, then the property references.
     first: u32,
     count: u32,
     pub from: u32,
     pub ends: u32,
+    /// An element can name an id twice under one key.
     repeats: bool,
+    /// The pattern holds the id with the number of the element.
+    pub holds_own: bool,
     pub tab: u32,
     pub fact: u32,
     pub flags: u32,
     pub primary_type: u32,
 }
 
-/// The items of a key are `items[start[key]..start[key + 1]]`.
-#[derive(Default)]
-pub struct Lists {
-    pub start: Vec<u32>,
-    pub items: Vec<u32>,
-}
-
-impl Lists {
-    pub fn get(&self, key: usize) -> &[u32] {
-        &self.items[self.start[key] as usize..self.start[key + 1] as usize]
-    }
-    /// `each` calls its visitor with the same pairs of key and item both times.
-    fn grouped(keys: usize, each: impl Fn(&mut dyn FnMut(u32, u32))) -> Lists {
-        let mut start = vec![0; keys + 1];
-        each(&mut |key, _| start[key as usize + 1] += 1);
-        sum_starts(&mut start);
-        let mut next = start.clone();
-        let mut items = vec![0; start[keys] as usize];
-        each(&mut |key, item| {
-            items[next[key as usize] as usize] = item;
-            next[key as usize] += 1;
-        });
-        Lists { start, items }
-    }
-}
-
-fn sum_starts(start: &mut [u32]) {
-    for at in 1..start.len() {
-        start[at] += start[at - 1];
-    }
-}
-
 #[derive(Default)]
 pub struct Index {
-    pub group_start: Vec<u32>,
-    pub row_of: Vec<u32>,
-    pub members: Vec<u32>,
     pub programs: Vec<Program>,
-    slots: Vec<u32>,
+    places: Vec<u32>,
     codes: Vec<u8>,
     pub document: u32,
     pub counts: [u32; 7],
-    /// Id -> first element with it.
-    pub owner: Vec<u32>,
-    /// (id, element) for every element of an id that several elements have, sorted.
-    pub repeated: Vec<(u32, u32)>,
-    pub out: Lists,
-    pub out_code: Vec<u8>,
-    pub into: Lists,
-    pub into_code: Vec<u8>,
-    pub contents: Lists,
-    pub owners: Lists,
+    /// Ids that an element has. Id code p stands for the id of element p, if p is the first with it.
+    owned: Bits,
+    /// Pairs of an id and an element, for every element of an id that several elements have, sorted.
+    pub repeated: Vec<u64>,
+    /// From the ends of relationships, with FROM or TO, and from the property references.
+    pub ends_into: Links,
+    pub references_into: Links,
+    /// Elements of the Files tab.
+    pub files: Bits,
+    /// Elements that contain others.
+    pub holders: Bits,
+    /// Owners of files that no package contains, as pairs of file and owner, sorted.
+    pub extra_owners: Vec<u64>,
+    /// Snippets in the contents of the packages of their files, as pairs of package and snippet, sorted.
+    pub extra_contents: Vec<u64>,
 }
 
-/// An image with its index.
+/// A store with its index.
 #[derive(Default)]
 pub struct Document {
-    pub image: Image,
+    pub store: Store,
     pub tables: Tables,
     pub index: Index,
 }
 
-impl Image {
-    pub fn shape(&self, word: u32) -> &[u32] {
-        &self.shape_keys[self.shape_start[payload(word)] as usize..self.shape_start[payload(word) + 1] as usize]
-    }
-    pub fn skip(&self, mut slot: usize) -> usize {
-        let mut left = 1;
-        while left > 0 {
-            let word = self.pattern[slot];
-            slot += 1;
-            left += match kind(word) {
-                OBJECT => self.shape(word).len(),
-                ARRAY => payload(word),
-                _ => 0,
-            };
-            left -= 1;
-        }
-        slot
-    }
-    /// The kind of the value at a place. All values of a column have one kind.
-    pub fn kind_at(&self, slot: usize) -> u32 {
-        let word = self.pattern[slot];
-        match kind(word) {
-            COLUMN => kind(self.values[self.column_at[payload(word)] as usize]),
-            OWN => ID,
-            other => other,
-        }
-    }
-    pub fn items(&self, slot: u32, mut visit: impl FnMut(usize)) {
-        if slot == NONE {
-            return;
-        }
-        let mut slot = slot as usize;
-        let word = self.pattern[slot];
-        if kind(word) != ARRAY {
-            return visit(slot);
-        }
-        slot += 1;
-        for _ in 0..payload(word) {
-            visit(slot);
-            slot = self.skip(slot);
-        }
-    }
-}
-
 impl Document {
     pub fn len(&self) -> usize {
-        self.image.group_of.len()
+        self.store.places.count
     }
-    #[inline(always)]
     pub fn at(&self, slot: u32, element: u32) -> u32 {
-        let word = self.image.pattern[slot as usize];
-        match kind(word) {
-            COLUMN => self.image.values[self.image.column_at[payload(word)] as usize + self.index.row_of[element as usize] as usize],
-            OWN => cell(ID, element),
-            _ => word,
-        }
+        self.store.at(slot, element)
     }
     pub fn fields(&self, slot: usize) -> Fields {
         let mut found = [NONE; 14];
         let mut at = slot + 1;
-        for &key in self.image.shape(self.image.pattern[slot]) {
+        for &key in self.store.shape(self.store.pattern[slot]) {
             let role = self.tables.role[key as usize] as usize;
             if role > 0 {
                 found[role] = at as u32;
             }
-            at = self.image.skip(at);
+            at = self.store.skip(at);
         }
         found
     }
     fn is_id(&self, slot: u32) -> bool {
-        slot != NONE && self.image.kind_at(slot as usize) == ID
+        slot != NONE && self.store.kind_at(slot as usize) == ID
     }
     pub fn id_slot(&self, fields: &Fields) -> u32 {
         [fields[SPDX_ID], fields[AT_ID]].into_iter().find(|&slot| self.is_id(slot)).unwrap_or(NONE)
@@ -202,8 +127,8 @@ impl Document {
     /// The places of the ids that refIds of the source reads.
     pub fn ref_slots(&self, slot: u32) -> Vec<u32> {
         let mut found = Vec::new();
-        self.image.items(slot, |item| {
-            let id = match self.image.kind_at(item) {
+        self.store.items(slot, |item| {
+            let id = match self.store.kind_at(item) {
                 ID => item as u32,
                 OBJECT => self.id_slot(&self.fields(item)),
                 _ => NONE,
@@ -215,21 +140,18 @@ impl Document {
         found
     }
     pub fn slot_of_link(&self, group: usize, link: u8) -> u32 {
-        let top = self.image.groups[group * 2] as usize;
+        let top = self.store.groups[group * 2] as usize;
         let mut slot = top + 1;
-        for &key in self.image.shape(self.image.pattern[top]) {
+        for &key in self.store.shape(self.store.pattern[top]) {
             if self.tables.link[key as usize] == link {
                 return slot as u32;
             }
-            slot = self.image.skip(slot);
+            slot = self.store.skip(slot);
         }
         NONE
     }
     pub fn program(&self, element: u32) -> &Program {
-        &self.index.programs[self.image.group_of[element as usize] as usize]
-    }
-    pub fn rows(&self, group: usize) -> &[u32] {
-        &self.index.members[self.index.group_start[group] as usize..self.index.group_start[group + 1] as usize]
+        &self.index.programs[self.store.places.group(element)]
     }
     pub fn tab(&self, element: u32) -> u32 {
         if element == self.index.document { DOCUMENT_TAB } else { self.program(element).tab }
@@ -240,28 +162,54 @@ impl Document {
             slot => self.at(slot, element) & PAYLOAD,
         }
     }
+    /// The first element with the id, or NONE.
     pub fn owner(&self, id: u32) -> u32 {
-        self.index.owner[id as usize]
+        if self.index.owned.has(id as usize) { id } else { NONE }
     }
-    pub fn sources(&self, relationship: u32) -> &[u32] {
-        &self.index.out.get(relationship as usize)[..self.program(relationship).from as usize]
+    pub fn owners_of_ids(&self, ids: impl Iterator<Item = u32>) -> impl Iterator<Item = u32> {
+        ids.map(|id| self.owner(id)).filter(|&owner| owner != NONE)
     }
-    pub fn targets(&self, relationship: u32) -> &[u32] {
+    fn ids_at(&self, element: u32, places: core::ops::Range<u32>) -> impl Iterator<Item = u32> + Clone {
+        let row = self.store.places.row(element);
+        self.index.places[places.start as usize..places.end as usize].iter().map(move |&place| self.store.value(place, row, element) & PAYLOAD)
+    }
+    pub fn sources(&self, relationship: u32) -> impl Iterator<Item = u32> + Clone {
         let program = self.program(relationship);
-        &self.index.out.get(relationship as usize)[program.from as usize..program.ends as usize]
+        self.ids_at(relationship, program.first..program.first + program.from)
+    }
+    pub fn targets(&self, relationship: u32) -> impl Iterator<Item = u32> + Clone {
+        let program = self.program(relationship);
+        self.ids_at(relationship, program.first + program.from..program.first + program.ends)
+    }
+    /// The property references of an element: each id once under a key.
+    pub fn references(&self, element: u32) -> Vec<(u32, u8)> {
+        let program = self.program(element);
+        let places = program.first + program.ends..program.first + program.count;
+        let codes = &self.index.codes[places.start as usize..places.end as usize];
+        let found = self.ids_at(element, places).zip(codes.iter().copied());
+        if !program.repeats {
+            return found.collect();
+        }
+        let found: Vec<(u32, u8)> = found.collect();
+        let mut sorted: Vec<u64> = found.iter().enumerate().map(|(at, &(id, code))| pair(id << 3 | code as u32 >> 5, (code as u32) << 27 | at as u32)).collect();
+        sorted.sort_unstable();
+        sorted.dedup_by_key(|pair| *pair >> 27);
+        let mut kept: Vec<u32> = sorted.into_iter().map(|pair| pair as u32 & 0x7ff_ffff).collect();
+        kept.sort_unstable();
+        kept.into_iter().map(|at| found[at as usize]).collect()
     }
     pub fn elements_where(&self, test: impl Fn(&Program) -> bool) -> Vec<u32> {
         let mut found = Vec::new();
         for (group, program) in self.index.programs.iter().enumerate() {
             if test(program) {
-                found.extend_from_slice(self.rows(group));
+                found.extend(self.store.places.rows(group));
             }
         }
         found.sort_unstable();
         found
     }
     pub fn has_text(&self, slot: u32, element: u32) -> bool {
-        slot != NONE && self.image.kind_at(slot as usize) == TEXT && !self.image.texts.get(payload(self.at(slot, element))).is_empty()
+        slot != NONE && self.store.kind_at(slot as usize) == TEXT && !self.store.texts.get(payload(self.at(slot, element))).is_empty()
     }
     /// The string of displayName of the source.
     pub fn label(&self, element: u32) -> u32 {
@@ -275,8 +223,8 @@ impl Document {
             return self.at(program.own, element);
         }
         let (mut place, mut label) = (0, cell(NULL, 0));
-        self.image.items(program.fields[TYPE], |item| {
-            if place == program.primary_type && self.image.kind_at(item) == TEXT {
+        self.store.items(program.fields[TYPE], |item| {
+            if place == program.primary_type && self.store.kind_at(item) == TEXT {
                 label = self.at(item as u32, element);
             }
             place += 1;
@@ -287,41 +235,21 @@ impl Document {
     pub fn build_index(&mut self, tables: Tables) {
         self.tables = tables;
         self.index = Index::default();
-        self.place_groups();
         self.make_programs();
         self.count_tabs();
         self.find_owners();
-        self.link();
-        self.link_back();
-        self.hold();
-    }
-
-    fn place_groups(&mut self) {
-        let group_of = &self.image.group_of;
-        let mut start = vec![0; self.image.groups.len() / 2];
-        let mut row_of = Vec::with_capacity(group_of.len());
-        for &group in group_of {
-            let rows = &mut start[group as usize + 1];
-            row_of.push(*rows);
-            *rows += 1;
-        }
-        sum_starts(&mut start);
-        let mut members = vec![0; group_of.len()];
-        for (element, &group) in group_of.iter().enumerate() {
-            members[(start[group as usize] + row_of[element]) as usize] = element as u32;
-        }
-        self.index.group_start = start;
-        self.index.row_of = row_of;
-        self.index.members = members;
+        self.index.ends_into = Links::new(self.store.tails.count, 1, |entries| self.each_edge::<true>(entries));
+        self.index.references_into = Links::new(self.store.tails.count, bits_of(self.index.codes.iter().copied().max().unwrap_or(0) as usize), |entries| self.each_edge::<false>(entries));
+        self.place_files();
     }
 
     fn make_programs(&mut self) {
         let (mut slots, mut codes) = (Vec::new(), Vec::new());
-        let mut programs = Vec::with_capacity(self.image.groups.len() / 2 - 1);
-        for group in 0..self.image.groups.len() / 2 - 1 {
-            let top = self.image.groups[group * 2] as usize;
-            let kind = self.image.groups[group * 2 + 1] as usize * 4;
-            let facts = &self.tables.kinds[kind..kind + 4];
+        let mut programs = Vec::with_capacity(self.store.groups.len() / 2 - 1);
+        for group in 0..self.store.groups.len() / 2 - 1 {
+            let top = self.store.groups[group * 2] as usize;
+            let facts_at = self.store.groups[group * 2 + 1] as usize * 4;
+            let facts = &self.tables.kinds[facts_at..facts_at + 4];
             let first = slots.len();
             let mut from = 0;
             if facts[2] & RELATIONSHIP != 0 {
@@ -344,37 +272,38 @@ impl Document {
                 from: from as u32,
                 ends: ends as u32,
                 repeats,
+                holds_own: self.store.pattern[top..self.store.groups[group * 2 + 2] as usize].iter().any(|&word| kind(word) == OWN),
                 tab: facts[0],
                 fact: facts[1],
                 flags: facts[2],
                 primary_type: facts[3],
             });
         }
-        self.index.slots = slots;
+        self.index.places = slots.into_iter().map(|slot| self.store.place(slot)).collect();
         self.index.codes = codes;
         self.index.programs = programs;
     }
 
     fn linked(&self, slot: usize, slots: &mut Vec<u32>, codes: &mut Vec<u8>) -> usize {
         let mut at = slot + 1;
-        for &key in self.image.shape(self.image.pattern[slot]) {
+        for &key in self.store.shape(self.store.pattern[slot]) {
             let code = self.tables.link[key as usize];
-            at = if code == NO_LINK || code <= TO { self.image.skip(at) } else { self.references(at, code, slots, codes) };
+            at = if code == NO_LINK || code <= TO { self.store.skip(at) } else { self.reference_slots(at, code, slots, codes) };
         }
         at
     }
-    fn references(&self, mut slot: usize, code: u8, slots: &mut Vec<u32>, codes: &mut Vec<u8>) -> usize {
-        match self.image.kind_at(slot) {
+    fn reference_slots(&self, mut slot: usize, code: u8, slots: &mut Vec<u32>, codes: &mut Vec<u8>) -> usize {
+        match self.store.kind_at(slot) {
             ID => {
                 slots.push(slot as u32);
                 codes.push(code);
                 slot + 1
             }
             ARRAY => {
-                let count = payload(self.image.pattern[slot]);
+                let count = payload(self.store.pattern[slot]);
                 slot += 1;
                 for _ in 0..count {
-                    slot = self.references(slot, code, slots, codes);
+                    slot = self.reference_slots(slot, code, slots, codes);
                 }
                 slot
             }
@@ -394,223 +323,77 @@ impl Document {
         let index = &mut self.index;
         index.document = NONE;
         for (group, program) in index.programs.iter().enumerate() {
-            let rows = index.group_start[group + 1] - index.group_start[group];
+            let range = self.store.places.range(group);
+            let rows = range.len() as u32;
             let shown = if program.flags & RELATIONSHIP != 0 { program.from.max(1) * (program.ends - program.from).max(1) } else { 1 };
             index.counts[program.tab as usize] += rows * shown;
             if program.flags & DOCUMENT != 0 {
-                index.document = index.document.min(index.members[index.group_start[group] as usize]);
+                index.document = index.document.min(self.store.places.members.get(range.start));
             }
         }
         if index.document != NONE {
             index.counts[DOCUMENT_TAB as usize] += 1;
-            index.counts[index.programs[self.image.group_of[index.document as usize] as usize].tab as usize] -= 1;
+            index.counts[index.programs[self.store.places.group(index.document)].tab as usize] -= 1;
         }
     }
 
     fn find_owners(&mut self) {
-        let mut owner = vec![NONE; self.image.prefix_of.len()];
+        let mut owned = Bits::new(self.store.tails.count);
         let mut repeated = Vec::new();
-        for element in 0..self.len() as u32 {
-            let id = self.own_id(element);
-            if id == NONE {
-                continue;
-            }
-            let first = &mut owner[id as usize];
-            if *first == NONE {
-                *first = element;
-            } else {
-                repeated.extend([(id, *first), (id, element)]);
+        for (group, program) in self.index.programs.iter().enumerate().filter(|(_, program)| program.own != NONE) {
+            for element in self.store.places.rows(group) {
+                let id = self.at(program.own, element) & PAYLOAD;
+                if id == element {
+                    owned.set(id as usize);
+                } else {
+                    repeated.extend([pair(id, id), pair(id, element)]);
+                }
             }
         }
         repeated.sort_unstable();
         repeated.dedup();
-        self.index.owner = owner;
+        self.index.owned = owned;
         self.index.repeated = repeated;
     }
 
-    fn link(&mut self) {
-        let index = &self.index;
-        let room = index.programs.iter().enumerate().map(|(group, program)| program.count as usize * self.rows(group).len()).sum();
-        let mut target: Vec<u32> = Vec::with_capacity(room);
-        let mut code: Vec<u8> = Vec::with_capacity(room);
-        let mut start = Vec::with_capacity(self.len() + 1);
-        start.push(0);
-        // For an element that can name an id twice under one key: id -> its last edge, plus 1, and from there back.
-        let mut latest = vec![0u32; if index.programs.iter().any(|program| program.repeats) { index.owner.len() } else { 0 }];
-        let mut earlier = Vec::new();
-        for element in 0..self.len() as u32 {
-            let program = self.program(element);
-            let places = program.first as usize..(program.first + program.count) as usize;
-            let first = target.len() + program.ends as usize;
-            earlier.clear();
-            for (at, (&slot, &link)) in index.slots[places.clone()].iter().zip(&index.codes[places]).enumerate() {
-                let id = self.at(slot, element) & PAYLOAD;
-                if program.repeats && at >= program.ends as usize {
-                    let mut edge = latest[id as usize] as usize;
-                    while edge > first && code[edge - 1] != link {
-                        edge = earlier[edge - 1 - first] as usize;
-                    }
-                    if edge > first {
-                        continue;
-                    }
-                    earlier.push(latest[id as usize]);
-                    latest[id as usize] = target.len() as u32 + 1;
-                }
-                target.push(id);
-                code.push(link);
-            }
-            start.push(target.len() as u32);
+    /// Visits all ends of relationships, or all property references, in document order.
+    fn each_edge<const ENDS: bool>(&self, entries: &mut Entries) {
+        let mut next_row = vec![0; self.index.programs.len()];
+        for from in (0..self.len()).step_by(1024) {
+            self.edges_of::<ENDS>(from as u32..(from + 1024).min(self.len()) as u32, &mut next_row, entries);
         }
-        self.index.out = Lists { start, items: target };
-        self.index.out_code = code;
     }
 
-    /// The edges into an id: relationship ends, then property references, each in document order.
-    fn link_back(&mut self) {
-        let mut start = vec![0; self.index.owner.len() + 1];
-        for &id in &self.index.out.items {
-            start[id as usize + 1] += 1;
-        }
-        sum_starts(&mut start);
-        let mut next = start.clone();
-        let mut items = vec![0; self.index.out.items.len()];
-        let mut codes = vec![0; items.len()];
-        for ends in [true, false] {
-            for element in 0..self.len() {
-                let (from, end) = (self.index.out.start[element] as usize, self.index.out.start[element + 1] as usize);
-                let middle = from + self.program(element as u32).ends as usize;
-                for edge in if ends { from..middle } else { middle..end } {
-                    let at = &mut next[self.index.out.items[edge] as usize];
-                    items[*at as usize] = element as u32;
-                    codes[*at as usize] = self.index.out_code[edge];
-                    *at += 1;
-                }
+    // Not one loop over all elements: a browser puts its faster code of a function in place only at the next call.
+    #[inline(never)]
+    fn edges_of<const ENDS: bool>(&self, elements: core::ops::Range<u32>, next_row: &mut [u32], entries: &mut Entries) {
+        for element in elements {
+            let group = self.store.places.group(element);
+            let program = &self.index.programs[group];
+            let row = next_row[group] as usize;
+            next_row[group] += 1;
+            if !ENDS && program.repeats {
+                self.references(element).into_iter().for_each(|(id, code)| entries.add(id as usize, element, code));
+                continue;
             }
-        }
-        self.index.into = Lists { start, items };
-        self.index.into_code = codes;
-    }
-
-    fn hold(&mut self) {
-        let n = self.len();
-        let held = Lists::grouped(n, |visit| {
-            for (group, program) in self.index.programs.iter().enumerate() {
-                if program.fact != CONTAINS || program.flags & RELATIONSHIP == 0 {
-                    continue;
-                }
-                for &relationship in self.rows(group) {
-                    for &source in self.sources(relationship) {
-                        let holder = self.owner(source);
-                        if holder == NONE {
-                            continue;
-                        }
-                        for &target in self.targets(relationship) {
-                            if self.owner(target) != NONE {
-                                visit(holder, self.owner(target));
-                            }
-                        }
-                    }
-                }
-            }
-        });
-        let mut walk = Walk { last: vec![0; n], number: 0 };
-        let mut contents = Lists { start: Vec::with_capacity(n + 1), items: Vec::new() };
-        contents.start.push(0);
-        let mut found = Vec::new();
-        for element in 0..n as u32 {
-            if self.tab(element) == PACKAGES {
-                self.contained_outside_nested_packages(element, &held, &mut walk, &mut found);
-                found.sort_unstable();
-                contents.items.extend_from_slice(&found);
-            }
-            contents.start.push(contents.items.len() as u32);
-        }
-        contents.items.shrink_to_fit();
-
-        let mut in_package = vec![false; n];
-        for &member in &contents.items {
-            in_package[member as usize] = true;
-        }
-        let mut extra = Vec::new();
-        for collection in self.elements_where(|program| program.flags & COLLECTION != 0 && program.tab != PACKAGES) {
-            self.contained_outside_nested_packages(collection, &held, &mut walk, &mut found);
-            let fields = &self.program(collection).fields;
-            for slot in [fields[ELEMENT], fields[ROOT_ELEMENT]].into_iter().flat_map(|slot| self.ref_slots(slot)) {
-                let member = self.owner(self.at(slot, collection) & PAYLOAD);
-                if member != NONE && walk.meets(member) {
-                    found.push(member);
-                }
-            }
-            extra.extend(found.iter().filter(|&&member| self.tab(member) == FILES && !in_package[member as usize]).map(|&member| (member, collection)));
-        }
-        drop((held, walk));
-        self.index.owners = self.owners_of(&contents, &extra);
-
-        let mut holder_of = std::collections::BTreeMap::new();
-        let mut of_snippets = Vec::new();
-        for snippet in self.elements_where(|program| program.tab == FILES && program.fields[SNIPPET_FROM] != NONE) {
-            let named = self.ref_slots(self.program(snippet).fields[SNIPPET_FROM]);
-            let file = named.into_iter().map(|slot| self.owner(self.at(slot, snippet) & PAYLOAD)).find(|&file| file != NONE);
-            let Some(file) = file.filter(|_| self.index.owners.get(snippet as usize).is_empty()) else { continue };
-            let holder = *holder_of.get(&file).unwrap_or(&file);
-            holder_of.insert(snippet, holder);
-            of_snippets.extend(self.index.owners.get(holder as usize).iter().map(|&owner| (owner, snippet)));
-        }
-        if !of_snippets.is_empty() {
-            let (in_packages, others): (Vec<_>, Vec<_>) = of_snippets.into_iter().partition(|&(owner, _)| self.tab(owner) == PACKAGES);
-            contents = Lists::grouped(n, |visit| {
-                for package in 0..n as u32 {
-                    contents.get(package as usize).iter().for_each(|&member| visit(package, member));
-                }
-                in_packages.iter().for_each(|&(package, snippet)| visit(package, snippet));
-            });
-            for package in 0..n {
-                let (from, end) = (contents.start[package] as usize, contents.start[package + 1] as usize);
-                contents.items[from..end].sort_unstable();
-            }
-            extra.extend(others.into_iter().map(|(owner, snippet)| (snippet, owner)));
-            self.index.owners = self.owners_of(&contents, &extra);
-        }
-        self.index.contents = contents;
-    }
-
-    fn owners_of(&self, contents: &Lists, extra: &[(u32, u32)]) -> Lists {
-        Lists::grouped(self.len(), |visit| {
-            for package in 0..self.len() {
-                for &member in contents.get(package) {
-                    if self.tab(member) == FILES {
-                        visit(member, package as u32);
-                    }
-                }
-            }
-            extra.iter().for_each(|&(member, owner)| visit(member, owner));
-        })
-    }
-
-    fn contained_outside_nested_packages(&self, holder: u32, held: &Lists, walk: &mut Walk, found: &mut Vec<u32>) {
-        walk.number += 1;
-        walk.meets(holder);
-        found.clear();
-        found.extend(held.get(holder as usize).iter().copied().filter(|&member| walk.meets(member)));
-        let mut next = 0;
-        while next < found.len() {
-            let element = found[next];
-            next += 1;
-            let members = held.get(element as usize);
-            if !members.is_empty() && self.tab(element) != PACKAGES {
-                found.extend(members.iter().copied().filter(|&member| walk.meets(member)));
+            let places = if ENDS { program.first..program.first + program.ends } else { program.first + program.ends..program.first + program.count };
+            for at in places {
+                let id = self.store.value(self.index.places[at as usize], row, element) & PAYLOAD;
+                entries.add(id as usize, element, self.index.codes[at as usize]);
             }
         }
     }
 }
 
-struct Walk {
-    last: Vec<u32>,
-    number: u32,
-}
-
-impl Walk {
-    fn meets(&mut self, element: u32) -> bool {
-        core::mem::replace(&mut self.last[element as usize], self.number) != self.number
+/// The numbers without repeats, in the order of their first places.
+pub fn distinct(numbers: impl Iterator<Item = u32>) -> Vec<u32> {
+    let mut found: Vec<u64> = numbers.enumerate().map(|(at, number)| pair(number, at as u32)).collect();
+    if found.len() > 1 {
+        found.sort_unstable();
+        found.dedup_by_key(|pair| *pair >> 32);
+        found.iter_mut().for_each(|pair| *pair = pair.rotate_left(32));
+        found.sort_unstable();
+        found.iter_mut().for_each(|pair| *pair = pair.rotate_left(32));
     }
+    found.into_iter().map(|pair| (pair >> 32) as u32).collect()
 }

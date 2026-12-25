@@ -18,23 +18,27 @@ function stopwatch() {
   return { laps, lap(name) { const now = performance.now(); laps[name] = now - last; last = now; } };
 }
 
-async function inflated(name, { lap }) {
+function inflating(name, { lap }) {
   const script = document.getElementById(name), compressed = Uint8Array.fromBase64(script.textContent);
   script.remove();
   lap('base64');
-  const bytes = new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  lap('inflate');
+  return new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+}
+
+async function inflated(name, watch) {
+  const bytes = new Uint8Array(await new Response(inflating(name, watch)).arrayBuffer());
+  watch.lap('inflate');
   return bytes;
 }
 
 const moduleBytes = () => Uint8Array.fromBase64(document.getElementById('kernel').textContent);
 
-async function openKernel(wasm, packed, { lap }) {
+async function openKernel(wasm, stream, { lap }) {
   const compiled = await WebAssembly.compile(wasm);
   lap('compile');
   const instance = await WebAssembly.instantiate(compiled);
   lap('instantiate');
-  return kernel.open(instance, packed, lap);
+  return kernel.open(instance, stream, lap);
 }
 
 const SIDES = {
@@ -101,7 +105,7 @@ const SIDES = {
   async kernel(watch) {
     const wasm = moduleBytes();
     watch.lap('module');
-    return openKernel(wasm, await inflated('packed', watch), watch);
+    return openKernel(wasm, inflating('packed', watch), watch);
   },
   async worker(watch) {
     const source = URL.createObjectURL(new Blob([document.getElementById('app').textContent]));
@@ -130,7 +134,7 @@ const OPERATIONS = {
   files: (side, needle) => side.searchFiles(needle),
   all: (side, needle) => side.search(needle),
   counts: (side) => side.packageCounts(),
-  dependencies: (side) => trial.packages.flatMap((p) => Array.from(side.dependencies(p))),
+  dependencies: (side) => side.dependencies(trial.packages).flatMap((found) => Array.from(found)),
   scope: (side) => trial.packages.slice(0, 20).map((p) => side.scope(p).length),
   neighbors: (side) => spread(side.n, 500).flatMap((p) => { const { nodes, edges } = side.neighbors(p); return [nodes.length, edges.length]; }),
   users: (side) => spread(side.n, 500).map((p) => side.licenseUsers(p)),
@@ -176,7 +180,7 @@ if (inPage) {
       return postMessage(found, found.map(({ hits }) => hits.buffer));
     }
     if (data.wasm === undefined) return postMessage(side.searchFiles(data.needle));
-    side = await openKernel(data.wasm, data.packed, stopwatch());
+    side = await openKernel(data.wasm, new Blob([data.packed]).stream(), stopwatch());
     postMessage({ n: side.n });
   };
 }

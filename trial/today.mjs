@@ -22,7 +22,7 @@ export function open(document) {
     },
     searchFiles: (needle) => Uint32Array.from(shownRows(document, tabRows(document, 'files', null), { query: needle, type: '' }, null), (row) => row.index),
     packageCounts: () => Uint32Array.from(positionsIn(table, 'packages').flatMap((p) => [p, itemsOf(table.contents, p).filter((member) => tabAt(table, member) === 'files').length, dependenciesOf(table, p).length])),
-    dependencies: (p) => Uint32Array.from(dependenciesOf(table, p)),
+    dependencies: (elements) => Array.from(elements, (p) => Uint32Array.from(dependenciesOf(table, p))),
     scope: (p) => Uint32Array.from(scopeMembers(document, p)).sort(),
     neighbors: (p) => neighborGraph(document, p),
     licenseUsers: (p) => licenseUsers(index, table, p),

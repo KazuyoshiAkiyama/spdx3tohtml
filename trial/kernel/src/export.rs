@@ -2,6 +2,7 @@
 
 use crate::image::*;
 use crate::index::Document;
+use crate::store::Store;
 use core::arch::wasm32::*;
 
 /// The JSON of a group: `bytes` up to the first place, the value of that place, the bytes up to the next one.
@@ -13,6 +14,9 @@ struct Template {
 #[derive(Default)]
 pub struct Export {
     templates: Vec<Option<Template>>,
+    /// The row of the next element of each group.
+    next_row: Vec<u32>,
+    element: u32,
 }
 
 fn new_line(out: &mut Vec<u8>, depth: usize) {
@@ -61,14 +65,11 @@ pub fn escape(out: &mut Vec<u8>, text: &[u8]) {
     out.extend_from_slice(&text[copied..]);
 }
 
-impl Image {
+impl Store {
     fn write_string(&self, out: &mut Vec<u8>, word: u32) {
         let at = payload(word);
         match kind(word) {
-            ID => {
-                escape(out, self.prefixes.get(self.prefix_of[at] as usize));
-                escape(out, self.tails.get(at));
-            }
+            ID => self.id_parts(at).iter().for_each(|part| escape(out, part)),
             LITERAL => out.extend_from_slice(self.texts.get(at)),
             _ => escape(out, self.texts.get(at)),
         }
@@ -126,34 +127,37 @@ impl Image {
 impl Document {
     /// Writes elements from `from` on until `out` holds `size` bytes, and gives the next element.
     pub fn export(&self, state: &mut Export, out: &mut Vec<u8>, from: u32, size: usize) -> u32 {
-        if from == 0 {
+        if from == 0 || from != state.element {
             state.templates = self.index.programs.iter().map(|_| None).collect();
+            state.next_row = vec![0; self.index.programs.len()];
+            (0..from).for_each(|element| state.next_row[self.store.places.group(element)] += 1);
         }
         out.clear();
         out.reserve_exact(size + (1 << 16));
         let mut element = from;
         while (element as usize) < self.len() && out.len() < size {
             out.extend_from_slice(if element == 0 { b"\n    " } else { b",\n    " });
-            let group = self.image.group_of[element as usize] as usize;
-            let row = self.index.row_of[element as usize];
-            let rows = self.rows(group).len();
-            let top = self.image.groups[group * 2] as usize;
+            let group = self.store.places.group(element);
+            let row = state.next_row[group];
+            state.next_row[group] += 1;
+            let rows = self.store.places.range(group).len();
+            let top = self.store.groups[group * 2] as usize;
             if rows == 1 {
                 // A group of one element has no places.
                 let mut whole = Template { bytes: core::mem::take(out), places: Vec::new() };
-                self.image.template(top, 4, &mut whole);
+                self.store.template(top, 4, &mut whole);
                 *out = whole.bytes;
             } else {
                 let template = state.templates[group].get_or_insert_with(|| {
                     let mut template = Template { bytes: Vec::new(), places: Vec::new() };
-                    self.image.template(top, 4, &mut template);
+                    self.store.template(top, 4, &mut template);
                     template
                 });
                 let mut copied = 0;
                 for &(end, column) in &template.places {
                     out.extend_from_slice(&template.bytes[copied..end as usize]);
                     copied = end as usize;
-                    self.image.write_string(out, if column == NONE { cell(ID, element) } else { self.image.values[(column + row) as usize] });
+                    self.store.write_string(out, if column == NONE { cell(ID, element) } else { self.store.values.get((column + row) as usize) });
                 }
                 out.extend_from_slice(&template.bytes[copied..]);
                 if row as usize + 1 == rows {
@@ -162,6 +166,7 @@ impl Document {
             }
             element += 1;
         }
+        state.element = element;
         element
     }
 }

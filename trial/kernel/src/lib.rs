@@ -1,28 +1,39 @@
 //! The kernel of the trial: one document in linear memory. JS writes an argument into `input(length)`, calls, and reads the words of `result()`.
 
+mod column;
 mod encode;
 mod export;
+mod files;
 mod image;
 mod index;
+mod packages;
+mod page;
 mod relations;
 mod search;
+mod store;
 
 use core::cell::UnsafeCell;
 use encode::Encoder;
 use export::Export;
-use image::Strings;
-use index::{Document, Tables};
+use column::Bits;
+use image::Image;
+use index::{Document, FROM, TO, Tables};
+use page::Reader;
+use search::Lowered;
 
 #[derive(Default)]
 struct State {
     input: Vec<u8>,
     words: Vec<u32>,
     bytes: Vec<u8>,
-    result: [u32; 2],
+    result: [u32; 4],
+    reader: Reader,
     document: Document,
-    lowered: Strings,
+    lowered: Lowered,
     export: Export,
     encoder: Option<Encoder>,
+    /// What the encoder made.
+    image: Image,
 }
 
 struct Global(UnsafeCell<Option<State>>);
@@ -42,7 +53,7 @@ fn words_of(bytes: &[u8]) -> Vec<u32> {
 impl State {
     fn answer(&mut self, words: Vec<u32>) {
         self.words = words;
-        self.result = [self.words.as_ptr() as u32, self.words.len() as u32];
+        self.result = [self.words.as_ptr() as u32, self.words.len() as u32, self.bytes.as_ptr() as u32, self.bytes.len() as u32];
     }
 }
 
@@ -54,37 +65,45 @@ extern "C" fn input(length: usize) -> *mut u8 {
     state.input.as_mut_ptr()
 }
 
-/// Address and length of the last answer. The next call may move it.
+/// Address and length of the words of the last answer, then of its bytes. The next call may move them.
 #[unsafe(no_mangle)]
 extern "C" fn result() -> *const u32 {
     state().result.as_ptr()
 }
 
-/// The input is a packed image.
+/// The answer is the room for the next bytes of the page. The next call reads them. The document is there when the room is empty.
 #[unsafe(no_mangle)]
-extern "C" fn unpack() {
+extern "C" fn read_page() {
     let state = state();
-    let packed = core::mem::take(&mut state.input);
-    state.document = Document { image: image::unpack(&packed), ..Default::default() };
+    let room = state.reader.next();
+    state.result = [room.as_mut_ptr() as u32, room.len() as u32, 0, 0];
+    if room.is_empty() {
+        state.document = Document { store: core::mem::take(&mut state.reader).store, ..Default::default() };
+    }
 }
 
 /// The input is a link code for each key, a role for each key, then 4 words for each kind.
+/// The answer is the number of elements, the number of ids, the element of the document or NONE, and the rows of each tab.
 #[unsafe(no_mangle)]
 extern "C" fn build_index() {
     let state = state();
     let input = core::mem::take(&mut state.input);
-    let (link, rest) = input.split_at(state.document.image.keys.len());
+    let (link, rest) = input.split_at(state.document.store.keys.len());
     let (role, kinds) = rest.split_at(link.len());
     state.document.build_index(Tables { link: link.to_vec(), role: role.to_vec(), kinds: words_of(kinds) });
+    let document = &state.document;
+    let mut facts = vec![document.len() as u32, document.store.tails.count as u32, document.index.document];
+    facts.extend(document.index.counts);
+    state.answer(facts);
 }
 
-/// Address and length in bytes of a section of the image, by its number in SECTIONS, and of the arrays of the index after them. The number after those gives the element of the document, not an address.
+/// The answer is a section of the image that the encoder made, as bytes, by its number in SECTIONS.
 #[unsafe(no_mangle)]
 extern "C" fn section(number: u32) {
     let state = state();
-    let (image, index) = (&state.document.image, &state.document.index);
-    let words = |words: &[u32]| [words.as_ptr() as u32, words.len() as u32 * 4];
-    let bytes = |bytes: &[u8]| [bytes.as_ptr() as u32, bytes.len() as u32];
+    let image = &state.image;
+    let words = |words: &[u32]| [0, 0, words.as_ptr() as u32, words.len() as u32 * 4];
+    let bytes = |bytes: &[u8]| [0, 0, bytes.as_ptr() as u32, bytes.len() as u32];
     state.result = match number {
         0 => words(&image.group_of),
         1 => words(&image.groups),
@@ -105,29 +124,51 @@ extern "C" fn section(number: u32) {
         16 => words(&image.wide),
         17 => words(&image.special),
         18 => bytes(&image.root),
-        19 => bytes(&image.kinds),
-        20 => words(&index.owner),
-        21 => words(&index.out.start),
-        22 => words(&index.out.items),
-        23 => bytes(&index.out_code),
-        24 => words(&index.into.start),
-        25 => words(&index.into.items),
-        26 => bytes(&index.into_code),
-        27 => words(&index.contents.start),
-        28 => words(&index.contents.items),
-        29 => words(&index.owners.start),
-        30 => words(&index.owners.items),
-        31 => words(&index.counts),
-        _ => [index.document, 0],
+        _ => bytes(&image.kinds),
     };
 }
 
-/// The input is the start of each string of `wide` in lower case, one more word for the end, then the strings, each with a byte 0 behind it.
+/// The answer is what JS needs of an open document: 0 the starts and the bytes of the names of keys, 1 the kinds, 2 the root.
+#[unsafe(no_mangle)]
+extern "C" fn names(number: u32) {
+    let state = state();
+    let store = &state.document.store;
+    let bytes = |bytes: &[u8]| [0, 0, bytes.as_ptr() as u32, bytes.len() as u32];
+    state.result = match number {
+        0 => [store.keys.start.as_ptr() as u32, store.keys.start.len() as u32, store.keys.bytes.as_ptr() as u32, store.keys.bytes.len() as u32],
+        1 => bytes(&store.kinds),
+        _ => bytes(&store.root),
+    };
+}
+
+/// The input is cells. The answer is the start of the text of each and the end of the last, and the texts.
+#[unsafe(no_mangle)]
+extern "C" fn texts() {
+    let state = state();
+    state.bytes.clear();
+    let mut start = vec![0];
+    for word in words_of(&state.input) {
+        state.document.store.push_text(&mut state.bytes, word);
+        start.push(state.bytes.len() as u32);
+    }
+    state.answer(start);
+}
+
+/// The answer is all strings whose lower case the kernel does not know, each with a byte 0 behind it.
+#[unsafe(no_mangle)]
+extern "C" fn foreign() {
+    let state = state();
+    (state.lowered, state.bytes) = Lowered::ask(&state.document.store);
+    state.document.store.wide = Vec::new();
+    state.answer(Vec::new());
+}
+
+/// The input is the answer of `foreign` in lower case.
 #[unsafe(no_mangle)]
 extern "C" fn set_lowered() {
     let state = state();
-    let (start, bytes) = state.input.split_at((state.document.image.wide.len() + 1) * 4);
-    state.lowered = Strings { start: words_of(start), bytes: bytes.to_vec() };
+    state.lowered.set(&state.document.store, &state.input);
+    state.bytes = Vec::new();
 }
 
 /// The input is the needle in lower case.
@@ -144,10 +185,40 @@ extern "C" fn package_counts() {
     state.answer(state.document.package_counts());
 }
 
+/// The input is keys. The answer is the start of the list of each and the end of the last, then the lists.
+/// Lists of elements: 0 dependencies, 1 contents, 2 owners. Lists of (id or element, code): 3 links out of an element, 4 links into an id.
 #[unsafe(no_mangle)]
-extern "C" fn dependencies(element: u32) {
+extern "C" fn lists(which: u32) {
     let state = state();
-    state.answer(state.document.dependencies(element));
+    let document = &state.document;
+    let keys = words_of(&state.input);
+    let mut seen = Bits::new(document.len());
+    let mut words = vec![0; keys.len() + 1];
+    for (at, &key) in keys.iter().enumerate() {
+        match which {
+            0 => words.extend(document.dependencies(key)),
+            1 => {
+                let from = words.len();
+                words.extend(document.contents(key, &mut seen));
+                words[from..].sort_unstable();
+            }
+            2 => words.extend(document.owners(key, &mut seen)),
+            3 => {
+                words.extend(document.sources(key).flat_map(|id| [id, FROM as u32]));
+                words.extend(document.targets(key).flat_map(|id| [id, TO as u32]));
+                words.extend(document.references(key).into_iter().flat_map(|(id, code)| [id, code as u32]));
+            }
+            _ => words.extend(document.index.ends_into.get(key as usize).chain(document.index.references_into.get(key as usize)).flat_map(|(element, code)| [element, code as u32])),
+        }
+        words[at + 1] = (words.len() - keys.len() - 1) as u32;
+    }
+    state.answer(words);
+}
+
+/// The first element with the id, or NONE.
+#[unsafe(no_mangle)]
+extern "C" fn owner(id: u32) -> u32 {
+    state().document.owner(id)
 }
 
 #[unsafe(no_mangle)]
@@ -172,7 +243,7 @@ extern "C" fn license_users(element: u32) -> u32 {
 extern "C" fn export(from: u32, size: usize) -> u32 {
     let state = state();
     let next = state.document.export(&mut state.export, &mut state.bytes, from, size);
-    state.result = [state.bytes.as_ptr() as u32, state.bytes.len() as u32];
+    state.answer(Vec::new());
     next
 }
 
@@ -191,14 +262,14 @@ extern "C" fn encode_chunk() -> u32 {
     state.encoder.as_mut().map_or(1, |encoder| encoder.chunk(&chunk).map_or_else(|refused| refused as u32, |()| 0))
 }
 
-/// Makes the image of the chunks the document. The same answers as encode_chunk.
+/// Makes the image of the chunks. The same answers as encode_chunk.
 #[unsafe(no_mangle)]
 extern "C" fn encode_end() -> u32 {
     let state = state();
     let Some(encoder) = state.encoder.take() else { return 1 };
     match encoder.finish() {
         Ok(image) => {
-            state.document = Document { image, ..Default::default() };
+            state.image = image;
             0
         }
         Err(refused) => refused as u32,

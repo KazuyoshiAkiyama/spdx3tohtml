@@ -49,24 +49,26 @@ export function readImage(buffer, base = 0) {
 
 // WTF-8: a lone surrogate takes 3 bytes.
 export function encodeText(text) {
-  if (text.isWellFormed()) return new TextEncoder().encode(text);
-  const out = [];
-  for (const char of text) {
-    const code = char.codePointAt(0);
-    if (code >= 0xd800 && code < 0xe000) out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
-    else out.push(...new TextEncoder().encode(char));
-  }
-  return Uint8Array.from(out);
+  const utf8 = new TextEncoder();
+  if (text.isWellFormed()) return utf8.encode(text);
+  // Every second piece is a lone surrogate.
+  const pieces = text.split(/(\p{Surrogate})/u).map((piece, i) => {
+    if (i % 2 === 0) return utf8.encode(piece);
+    const code = piece.charCodeAt(0);
+    return Uint8Array.of(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+  });
+  const bytes = new Uint8Array(pieces.reduce((sum, { length }) => sum + length, 0));
+  pieces.reduce((at, piece) => { bytes.set(piece, at); return at + piece.length; }, 0);
+  return bytes;
 }
 
 export function decodeLone(bytes) {
   let text = '', from = 0;
   const utf8 = new TextDecoder('utf-8', { ignoreBOM: true });
-  for (let i = 0; i + 2 < bytes.length; i++) {
-    if (bytes[i] !== 0xed || bytes[i + 1] < 0xa0) continue;
+  for (let i = bytes.indexOf(0xed); i >= 0; i = bytes.indexOf(0xed, i + 1)) {
+    if (bytes[i + 1] < 0xa0) continue;
     text += utf8.decode(bytes.subarray(from, i)) + String.fromCharCode(0xd000 | ((bytes[i + 1] & 63) << 6) | (bytes[i + 2] & 63));
     from = i + 3;
-    i += 2;
   }
   return text + utf8.decode(bytes.subarray(from));
 }

@@ -1,8 +1,8 @@
-//! Questions about relationships, with the rules of src/model/scope.ts, table-index.ts and neighbor-graph.ts.
+//! Questions about relationships, with the rules of src/model/table-index.ts and neighbor-graph.ts.
 
+use crate::column::{of_key, pair};
 use crate::image::*;
 use crate::index::*;
-use crate::search::{distinct, marked};
 
 const NEIGHBOR_SIDE_LIMIT: usize = 50;
 const IN: u8 = 1;
@@ -17,62 +17,22 @@ impl Document {
         if id == NONE || self.owner(id) != element {
             return Vec::new();
         }
-        let range = self.index.into.start[id as usize] as usize..self.index.into.start[id as usize + 1] as usize;
-        let edges = self.index.into.items[range.clone()].iter().zip(&self.index.into_code[range]);
-        let from_here = edges.take_while(|&(_, &code)| code <= TO).filter(|&(&source, &code)| code == FROM && self.program(source).fact == fact);
-        distinct(from_here.flat_map(|(&source, _)| self.targets(source).iter().copied()))
+        let from_here = self.index.ends_into.get(id as usize).filter(|&(source, code)| code == FROM && self.program(source).fact == fact);
+        distinct(from_here.flat_map(|(source, _)| self.targets(source)))
     }
 
     pub fn dependencies(&self, element: u32) -> Vec<u32> {
-        self.related(element, DEPENDS).into_iter().map(|id| self.owner(id)).filter(|&owner| owner != NONE).collect()
-    }
-
-    /// 3 words a package: element, files, dependencies.
-    pub fn package_counts(&self) -> Vec<u32> {
-        let mut counts = Vec::new();
-        for package in self.elements_where(|program| program.tab == PACKAGES) {
-            let files = self.index.contents.get(package as usize).iter().filter(|&&member| self.tab(member) == FILES).count();
-            counts.extend([package, files as u32, self.dependencies(package).len() as u32]);
-        }
-        counts
+        self.owners_of_ids(self.related(element, DEPENDS).into_iter()).collect()
     }
 
     /// The relationships that name the id, in document order.
-    fn relationships_of(&self, id: u32) -> Vec<u32> {
+    pub fn relationships_of(&self, id: u32) -> Vec<u32> {
         if id == NONE {
             return Vec::new();
         }
-        let from = self.index.into.start[id as usize] as usize;
-        let sources = self.index.into.get(id as usize);
-        let count = self.index.into_code[from..from + sources.len()].iter().take_while(|&&code| code <= TO).count();
-        let mut found = sources[..count].to_vec();
+        let mut found: Vec<u32> = self.index.ends_into.get(id as usize).map(|(relationship, _)| relationship).collect();
         found.dedup();
         found
-    }
-
-    pub fn scope(&self, element: u32) -> Vec<u32> {
-        let mut inside = vec![false; self.len()];
-        let mut walked = vec![false; self.len()];
-        for &member in self.index.contents.get(element as usize) {
-            inside[member as usize] = true;
-        }
-        let mut queue = vec![element];
-        while let Some(next) = queue.pop() {
-            if !core::mem::replace(&mut walked[next as usize], true) {
-                inside[next as usize] = true;
-                queue.extend(self.dependencies(next));
-            }
-        }
-        let id = self.own_id(element);
-        for relationship in self.relationships_of(id) {
-            let (sources, targets) = (self.sources(relationship), self.targets(relationship));
-            for (near, far) in [(sources, targets), (targets, sources)] {
-                if near.contains(&id) {
-                    far.iter().map(|&end| self.owner(end)).filter(|&end| end != NONE).for_each(|end| inside[end as usize] = true);
-                }
-            }
-        }
-        marked(&inside)
     }
 
     pub fn license_users(&self, element: u32) -> u32 {
@@ -82,15 +42,14 @@ impl Document {
         }
         // Ids, and the number of ids + the element for an element without an id.
         let mut users = Vec::new();
-        let from = self.index.into.start[license as usize] as usize;
-        for (edge, &source) in self.index.into.get(license as usize).iter().enumerate() {
-            let code = self.index.into_code[from + edge];
-            if code > TO {
-                let id = self.own_id(source);
-                users.push(if id == NONE { self.index.owner.len() as u32 + source } else { id });
-            } else if code == TO && self.owner(license) == element {
-                users.extend_from_slice(self.sources(source));
+        for (source, code) in self.index.ends_into.get(license as usize) {
+            if code == TO && self.owner(license) == element {
+                users.extend(self.sources(source));
             }
+        }
+        for (source, _) in self.index.references_into.get(license as usize) {
+            let id = self.own_id(source);
+            users.push(if id == NONE { self.store.tails.count as u32 + source } else { id });
         }
         users.sort_unstable();
         users.dedup();
@@ -98,21 +57,16 @@ impl Document {
         users.len() as u32
     }
 
-    /// Visits all elements with one of the ids, and an element twice when an id is there twice.
-    fn each_holder(&self, ids: &[u32], mut visit: impl FnMut(u32)) {
-        for &id in ids {
-            let from = self.index.repeated.partition_point(|&(other, _)| other < id);
-            let same = self.index.repeated[from..].iter().take_while(|&&(other, _)| other == id);
-            let count = same.map(|&(_, element)| visit(element)).count();
-            if count == 0 && self.owner(id) != NONE {
-                visit(self.owner(id));
+    /// All elements with one of the ids, sorted.
+    fn holders(&self, ids: impl Iterator<Item = u32>) -> Vec<u32> {
+        let mut found = Vec::new();
+        for id in ids {
+            let before = found.len();
+            found.extend(of_key(&self.index.repeated, id));
+            if found.len() == before && self.owner(id) != NONE {
+                found.push(id);
             }
         }
-    }
-
-    fn holders(&self, ids: &[u32]) -> Vec<u32> {
-        let mut found = Vec::with_capacity(ids.len());
-        self.each_holder(ids, |element| found.push(element));
         found.sort_unstable();
         found.dedup();
         found
@@ -125,54 +79,51 @@ impl Document {
         graph.side[center as usize] = CENTER;
         let id = self.own_id(center);
         let program = self.program(center);
-        let mut touching = self.relationships_of(id);
+        // Pairs of a relationship and the end where the center is: FROM or TO.
+        let mut touching = self.ends_of(id);
         if program.flags & RELATIONSHIP != 0 {
-            touching.push(center);
-            touching.sort_unstable();
-            touching.dedup();
+            touching.extend([pair(center, FROM as u32), pair(center, TO as u32)]);
         }
-        for &relationship in &touching {
-            let (sources, targets) = (self.sources(relationship), self.targets(relationship));
+        touching.sort_unstable();
+        touching.dedup();
+        for &end in &touching {
+            let relationship = (end >> 32) as u32;
             let label = self.relationship_label(relationship);
-            if relationship == center || targets.contains(&id) {
-                for source in self.holders(sources) {
+            if end as u32 == TO as u32 {
+                for source in self.holders(self.sources(relationship)) {
                     graph.place(source, IN);
                     graph.add(relationship, source, center, label);
                 }
-            }
-            if relationship == center || sources.contains(&id) {
-                for target in self.holders(targets) {
+            } else {
+                for target in self.holders(self.targets(relationship)) {
                     graph.place(target, OUT);
                     graph.add(relationship, center, target, label);
                 }
             }
         }
-        let from = self.index.out.start[center as usize] as usize;
-        for (edge, id) in self.index.out.get(center as usize).iter().enumerate().skip(program.ends as usize) {
-            for target in self.holders(&[*id]) {
+        for (id, code) in self.references(center) {
+            for target in self.holders([id].into_iter()) {
                 graph.place(target, OUT);
-                graph.add(NONE, center, target, cell(OBJECT, self.index.out_code[from + edge] as u32));
+                graph.add(NONE, center, target, cell(OBJECT, code as u32));
             }
         }
         if id != NONE {
-            let from = self.index.into.start[id as usize] as usize;
-            for (edge, &source) in self.index.into.get(id as usize).iter().enumerate() {
-                let code = self.index.into_code[from + edge];
-                if code > TO && source != center && self.program(source).flags & RELATIONSHIP == 0 {
+            for (source, code) in self.index.references_into.get(id as usize) {
+                if source != center && self.program(source).flags & RELATIONSHIP == 0 {
                     graph.place(source, IN);
                     graph.add(NONE, source, center, cell(OBJECT, code as u32));
                 }
             }
         }
-        let link_of = |name: &[u8]| (0..self.image.keys.len()).find(|&key| self.image.keys.get(key) == name).map(|key| self.tables.link[key]);
+        let link_of = |name: &[u8]| (0..self.store.keys.len()).find(|&key| self.store.keys.get(key) == name).map(|key| self.tables.link[key]);
         let creation_info = link_of(b"creationInfo").map(|link| cell(OBJECT, link as u32));
-        let is_creation_info = |label: u32| Some(label) == creation_info || kind(label) == TEXT && self.image.texts.get(payload(label)) == b"creationInfo";
+        let is_creation_info = |label: u32| Some(label) == creation_info || kind(label) == TEXT && self.store.texts.get(payload(label)) == b"creationInfo";
         let infos: Vec<u32> = graph.edges.iter().filter(|edge| edge[1] == center && is_creation_info(edge[3])).map(|edge| edge[2]).collect();
         for info in infos {
             for link in [link_of(b"createdBy"), link_of(b"createdUsing")].into_iter().flatten() {
-                let slot = self.slot_of_link(self.image.group_of[info as usize] as usize, link);
-                let agents: Vec<u32> = self.ref_slots(slot).into_iter().map(|slot| self.at(slot, info) & PAYLOAD).collect();
-                for agent in self.holders(&agents) {
+                let slot = self.slot_of_link(self.store.places.group(info), link);
+                let agents = self.ref_slots(slot).into_iter().map(|slot| self.at(slot, info) & PAYLOAD);
+                for agent in self.holders(agents) {
                     graph.place(agent, OUT);
                     graph.add(NONE, info, agent, cell(OBJECT, link as u32));
                 }
@@ -196,23 +147,24 @@ impl Document {
             graph.side[element as usize] |= KEPT;
         }
         let is_kept = |element: u32| graph.side[element as usize] & KEPT != 0;
-        let mut between: Vec<u32> = kept.iter().filter(|&&element| element != center).flat_map(|&element| self.relationships_of(self.own_id(element))).collect();
-        between.sort_unstable();
-        between.dedup();
         graph.edges.retain(|edge| is_kept(edge[1]) && is_kept(edge[2]));
-        for relationship in between {
-            if touching.binary_search(&relationship).is_ok() {
+        // Pairs of a relationship and a kept element at one of its ends: its place in `kept`, and TO above that.
+        const TO_BIT: u32 = 31;
+        let mut between = Vec::new();
+        for (at, &element) in kept.iter().enumerate().filter(|&(_, &element)| element != center) {
+            between.extend(self.ends_of(self.own_id(element)).into_iter().map(|end| end & !(u32::MAX as u64) | pair(0, (end as u32) << TO_BIT | at as u32)));
+        }
+        between.sort_unstable();
+        for ends in between.chunk_by(|a, b| a >> 32 == b >> 32) {
+            let relationship = (ends[0] >> 32) as u32;
+            if of_key(&touching, relationship).next().is_some() {
                 continue;
             }
+            let (sources, targets) = ends.split_at(ends.partition_point(|&end| end as u32 >> TO_BIT == FROM as u32));
             let label = self.relationship_label(relationship);
-            let kept_holders = |ids: &[u32]| {
-                let mut found = Vec::new();
-                self.each_holder(ids, |element| if is_kept(element) { found.push(element) });
-                found
-            };
-            let targets = kept_holders(self.targets(relationship));
-            for source in kept_holders(self.sources(relationship)) {
-                graph.edges.extend(targets.iter().filter(|&&target| target != source).map(|&target| [relationship, source, target, label]));
+            for source in sources.iter().map(|&end| kept[end as u32 as usize]) {
+                let targets = targets.iter().map(|&end| kept[(end as u32 & !(1 << TO_BIT)) as usize]);
+                graph.edges.extend(targets.filter(|&target| target != source).map(|target| [relationship, source, target, label]));
             }
         }
         let mut words: Vec<u32> = counts.iter().map(|count| count.saturating_sub(NEIGHBOR_SIDE_LIMIT) as u32).collect();
@@ -220,6 +172,11 @@ impl Document {
         words.extend(kept.iter().flat_map(|&element| [element, (graph.side[element as usize] & CENTER) as u32]));
         words.extend(graph.edges.iter().flatten());
         words
+    }
+
+    /// Pairs of a relationship that names the id, and FROM or TO.
+    fn ends_of(&self, id: u32) -> Vec<u64> {
+        if id == NONE { Vec::new() } else { self.index.ends_into.get(id as usize).map(|(relationship, code)| pair(relationship, code as u32)).collect() }
     }
 
     fn relationship_label(&self, relationship: u32) -> u32 {

@@ -6,7 +6,14 @@ const relation = (id, from, to, type = 'contains') => ({ type: 'Relationship', s
 const hash = (value, algorithm = 'sha256') => ({ type: 'Hash', algorithm, hashValue: value });
 const NO_ASSERTION = 'https://spdx.org/rdf/3.0.1/terms/Licensing/NoAssertionLicense';
 
+const NAMES = ['日本語の資料', '版の一覧', 'ライブラリ', 'ＡＢＣ部品', 'Ελληνικός', 'ÄÖÜ部品'];
+// 20,000 files, each with a name of its own.
+const manyNames = (more) => document([pack('p'), ...Array.from({ length: 20_000 }, (_, i) => file(`f/${i}`, more(i, `${NAMES[i % NAMES.length]}${i}`))), relation('r', 'p', Array.from({ length: 20_000 }, (_, i) => `f/${i}`))]);
+
 export const DOCUMENTS = {
+  'names in Japanese': manyNames((_, name) => ({ name })),
+  'every string outside ASCII': manyNames((i, name) => ({ spdxId: `урн:Файл/${name}`, name, comment: `Σχόλιο ΣΑΣ ${i}`, software_copyrightText: `©İ${name}` })),
+  'byte 0 in strings': document([pack('É\u0000Ä', { name: 'Σ\u0000Σ' }), file('\u0000', { name: 'ΑΣ\u0000' }), file('Ö', { name: 'Ω\u0000\u0000ω' })]),
   empty: '{"@graph":[]}',
   'repeated id': document([pack('X', { name: 'one' }), pack('X', { name: 'two' }), pack('Y'), relation('r', 'Y', ['X']), relation('r2', 'X', ['Y'], 'dependsOn')]),
   'id that no element has': document([pack('Y'), relation('r', 'Y', ['gone']), relation('r2', 'gone', ['Y'])]),
@@ -33,4 +40,4 @@ export const DOCUMENTS = {
   deep: `{"@graph":[{"a":${'['.repeat(900)}${']'.repeat(900)}}]}`,
 };
 
-export const NEEDLES = ['openembedded', 'zzqx', 'e', '/file/1', 'package/libabsl-base2601_0_0/file', 'creation', 'sha256', '00', 'cve-2026-25068', 'apache', 'license/', 'b5868', 'file', 'directory', 'snippet', 'noassertion', 'mit', 'sha256: ab', 'sha512: e', 'alpha, beta', ', gamma', 'gamma, ', 'false', 'null', 'NULL', '1e+21', 'true', 'İ', 'k', 'σ', 'ς', 'ß', '日本', 'é/b', 'gone/lic', 'libabsl', '#', '/', 'x', 'a"b', '\\', 'spdx.org', ':', ',', 'relationship', 'software_f'];
+export const NEEDLES = ['', 'σας', 'ａｂｃ部', '語の資料1', 'файл/ä', 'openembedded', 'zzqx', 'e', '/file/1', 'package/libabsl-base2601_0_0/file', 'creation', 'sha256', '00', 'cve-2026-25068', 'apache', 'license/', 'b5868', 'file', 'directory', 'snippet', 'noassertion', 'mit', 'sha256: ab', 'sha512: e', 'alpha, beta', ', gamma', 'gamma, ', 'false', 'null', 'NULL', '1e+21', 'true', 'İ', 'k', 'σ', 'ς', 'ß', '日本', 'é/b', 'gone/lic', 'libabsl', '#', '/', 'x', 'a"b', '\\', 'spdx.org', ':', ',', 'relationship', 'software_f'];
