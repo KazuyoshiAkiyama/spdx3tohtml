@@ -19,9 +19,9 @@ export const LICENCE_REVIEW = 'licence-review.yaml';
 
 export const GROUPS = [
   { id: 'samples', title: 'Samples', note: 'Each document in the default theme, with the interface in English and in Japanese. The language can be switched in the page.' },
-  { id: 'themes', title: 'Themes', note: `The rich sample in each theme of --theme. ${DOCS}/themes.md describes the themes and gives their sources and licenses.` },
-  { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is that file of the licence review page: open it beside the page. ${DOCS}/cli.md describes the options.` },
-  { id: 'diff', title: 'Comparison', note: `The rich sample written with --diff, against an older edition of it. ${DOCS}/cli.md describes the comparison.` },
+  { id: 'themes', title: 'Themes', note: `The firmware sample in each theme of --theme. ${DOCS}/themes.md describes the themes and gives their sources and licenses.` },
+  { id: 'custom', title: 'Customization', note: `Pages with a title and an icon of their own, and with the columns of a configuration file. ${LICENCE_REVIEW} is the configuration file of the license review page: open it beside the page. ${DOCS}/cli.md describes the options.` },
+  { id: 'diff', title: 'Comparison', note: `The firmware sample written with --diff, compared with an older version of it. ${DOCS}/cli.md describes the comparison.` },
 ];
 
 const DOCUMENTS = [
@@ -56,14 +56,14 @@ export const SAMPLES = [
     fixture: 'rich-sample',
     options: ['--lang', 'en', '--title', 'S-BOMB', '--icon', join('examples', 's-bomb-icon.png')],
     group: 'custom',
-    text: 'The rich sample with --title "S-BOMB" and --icon: the title and the icon are in the browser tab and in the header.',
+    text: 'The firmware sample with --title "S-BOMB" and --icon: the title and the icon are in the browser tab and in the header.',
   },
   {
     file: 'rich-sample.licence-review.en.html',
     fixture: 'rich-sample',
     options: ['--lang', 'en', '--config', join('examples', LICENCE_REVIEW)],
     group: 'custom',
-    text: `The rich sample with --config ${LICENCE_REVIEW}: only the columns of a licence review, in the order of the review, with the copyright statement wrapped, and the software_sourceInfo property as a column of its own.`,
+    text: `The firmware sample with --config ${LICENCE_REVIEW}: only the columns of a license review, in the order of the review, with the copyright statement wrapped, and the software_sourceInfo property as a column of its own.`,
   },
   ...LANGUAGES.map(({ lang, name }) => ({
     file: `diff-sample.${lang}.html`,
@@ -71,7 +71,7 @@ export const SAMPLES = [
     options: ['--lang', lang],
     older: true,
     group: 'diff',
-    text: `The rich sample compared with an older edition of it, which lacks one package, has one more, has an older version of one, and has another license for one. ${name} interface.`,
+    text: `The firmware sample compared with an older version of it, in which one package is missing, one is extra, one has an older version, and one has another license. ${name} interface.`,
   })),
 ];
 
@@ -110,7 +110,7 @@ export function checksumLine(file, page) {
 function linked(text) {
   return escapeHtmlText(text)
     .replace(/https:\/\/github\.com\/\S+?\/docs\/([a-z-]+\.md)/g, (url, name) => `<a href="${url}">docs/${name}</a>`)
-    .replace(/(?<![\w.-])licence-review\.yaml(?![\w.-])(?= is that)/, (name) => `<a href="${name}">${name}</a>`);
+    .replace(/(?<![\w.-])licence-review\.yaml(?![\w.-])(?= is the configuration)/, (name) => `<a href="${name}">${name}</a>`);
 }
 
 export function frontPage() {
@@ -140,7 +140,7 @@ footer { margin-top: 2rem; }
 </head>
 <body>
 <h1>spdx3tohtml examples</h1>
-<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that holds the document and the viewer, and it loads nothing else.</p>
+<p>Pages that <a href="https://github.com/KazuyoshiAkiyama/spdx3tohtml">spdx3tohtml</a> wrote from SPDX 3 JSON-LD documents. Each one is a single HTML file, most of them of about 2 MB, that contains the document and the viewer, and it loads nothing else.</p>
 ${sections.join('\n')}
 <footer>
   <p>The viewer, the synthetic documents, and the icon of the s-bomb-sample page: <a href="../LICENSE">MIT License</a>. The entry Licenses in the menu of each page gives the notices of the bundled libraries.</p>
