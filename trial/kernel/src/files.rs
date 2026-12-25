@@ -52,16 +52,10 @@ impl Tabs {
                 }
             }
         }
-        let mut seen = Bits::new(self.len());
-        for package in self.elements_where(|plan| plan.tab == PACKAGES) {
-            if hits.has(self.label(package)) {
-                self.contents(package, &mut seen).iter().for_each(|&member| found.set(member as usize));
-            }
-        }
-        for pair in &self.extra_owners {
-            if hits.has(self.label(*pair as u32)) {
-                found.set((pair >> 32) as usize);
-            }
+        let mut owner_hit = Bits::new(self.len());
+        self.elements_where(|plan| plan.tab == PACKAGES || plan.is_collection).into_iter().filter(|&owner| hits.has(self.label(owner))).for_each(|owner| owner_hit.set(owner as usize));
+        if owner_hit.any() {
+            self.files.list().into_iter().filter(|&file| self.owners(file).any(|owner| owner_hit.has(owner as usize))).for_each(|file| found.set(file as usize));
         }
         // Only a needle with a comma can reach over two chips, and only one with a colon over the two parts of a hash.
         let (joined, hashed) = (needle.contains(&b','), needle.contains(&b':'));
@@ -103,7 +97,7 @@ impl Tabs {
                     && (kind_varies && word_hit(file)
                         || snippets.iter().any(|&slot| label_hit(self.at(slot, file) & PAYLOAD))
                         || checks_hashes && self.hash_hit(&hits, lowered, file, needle, hashed)
-                        || joined && self.list_hit(lowered, file, &self.owners(file, &mut seen), &snippets, needle))
+                        || joined && self.list_hit(lowered, file, &self.owners(file).collect::<Vec<_>>(), &snippets, needle))
                 {
                     found.set(file as usize);
                 }

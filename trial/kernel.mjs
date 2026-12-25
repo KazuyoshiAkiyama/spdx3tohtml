@@ -85,7 +85,7 @@ export async function open(instance, stream, lap = () => {}) {
   };
   const ask = (name) => (element) => { call(name, element); return words(); };
   return {
-    n, counts, document: document === NONE ? null : document, root, textsOf, crossed, instance,
+    n, counts, document: document === NONE ? null : document, root, textsOf, lists, crossed, instance,
     // The links as the arrays of the other sides, for check.mjs.
     index() {
       const elements = Uint32Array.from({ length: n }, (_, p) => p), ids = Uint32Array.from({ length: idCount }, (_, id) => id);

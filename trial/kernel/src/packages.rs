@@ -2,22 +2,18 @@
 
 use spdx3_rs::column::{Bits, of_key, pair};
 use spdx3_rs::image::*;
-use spdx3_rs::index::{FROM, TO};
+use spdx3_rs::index::FROM;
 use crate::tabs::*;
 
 impl Tabs {
-    /// Elements that relationships of type `contains` name next to the element, at the other end.
-    fn contained_ends(&self, element: u32, side: u8, mut visit: impl FnMut(u32)) {
+    /// The elements that relationships of type `contains` name as contained in the element.
+    fn members(&self, element: u32, mut visit: impl FnMut(u32)) {
         let id = self.own_id(element);
         if id == NONE || self.owner(id) != element {
             return;
         }
-        for (relationship, _) in self.index.ends_into.get(id as usize).filter(|&(source, code)| code == side && self.kind(source).relationship_type == b"contains") {
-            if side == FROM {
-                self.owners_of_ids(self.targets(relationship)).for_each(&mut visit);
-            } else {
-                self.owners_of_ids(self.sources(relationship)).for_each(&mut visit);
-            }
+        for (relationship, _) in self.index.ends_into.get(id as usize).filter(|&(source, code)| code == FROM && self.kind(source).relationship_type == b"contains") {
+            self.owners_of_ids(self.targets(relationship)).for_each(&mut visit);
         }
     }
 
@@ -29,7 +25,7 @@ impl Tabs {
         let mut next = 0;
         loop {
             if element == holder || self.holders.has(element as usize) && self.tab(element) != PACKAGES {
-                self.contained_ends(element, FROM, |member| if seen.meets(member as usize) { found.push(member) });
+                self.members(element, |member| if seen.meets(member as usize) { found.push(member) });
             }
             let Some(&member) = found.get(next) else { break };
             element = member;
@@ -50,31 +46,14 @@ impl Tabs {
         found
     }
 
-    /// The packages that hold a file, or else the collections that hold it. `seen` is empty before and after.
-    pub fn owners(&self, file: u32, seen: &mut Bits) -> Vec<u32> {
-        let mut packages = Vec::new();
-        if !self.files.has(file as usize) {
-            return packages;
-        }
-        let mut elements = vec![file];
-        let mut next = 0;
-        while let Some(&element) = elements.get(next) {
-            next += 1;
-            self.contained_ends(element, TO, |holder| {
-                if seen.meets(holder as usize) {
-                    if self.tab(holder) == PACKAGES { &mut packages } else { &mut elements }.push(holder);
-                }
-            });
-        }
-        packages.iter().chain(&elements).for_each(|&element| seen.unset(element as usize));
-        packages.sort_unstable();
-        packages.extend(of_key(&self.extra_owners, file));
-        packages
+    /// The packages that hold a file, or else the collections that hold it, in ascending order.
+    pub fn owners(&self, file: u32) -> impl Iterator<Item = u32> {
+        let first = self.first_owner.get(file as usize);
+        (first > 0).then(|| first - 1).into_iter().chain(of_key(&self.more_owners, file))
     }
 
+    /// Walks down from the packages and the collections, because a walk up from each file takes quadratic time when files contain files.
     pub fn place_files(&mut self) {
-        self.files = Bits::new(self.len());
-        self.holders = Bits::new(self.len());
         let (mut files, mut holders) = (Bits::new(self.len()), Bits::new(self.len()));
         for (group, (facts, plan)) in self.index.groups.iter().zip(&self.plans).enumerate() {
             if plan.tab == FILES {
@@ -88,7 +67,11 @@ impl Tabs {
         self.holders = holders;
 
         let mut seen = Bits::new(self.len());
-        let mut extra_owners = Vec::new();
+        let mut owners = Owners { first: vec![0; self.len()], more: Vec::new() };
+        for package in self.elements_where(|plan| plan.tab == PACKAGES) {
+            self.held(package, &mut seen).into_iter().filter(|&member| self.files.has(member as usize)).for_each(|member| owners.add(member, package));
+        }
+        let mut of_collections = Vec::new();
         for collection in self.elements_where(|plan| plan.is_collection && plan.tab != PACKAGES) {
             let mut members = self.held(collection, &mut seen);
             let fields = self.fields_of(collection);
@@ -96,10 +79,10 @@ impl Tabs {
             members.extend(self.owners_of_ids(slots.map(|slot| self.at(slot, collection) & PAYLOAD)));
             members.sort_unstable();
             members.dedup();
-            extra_owners.extend(members.into_iter().filter(|&member| self.files.has(member as usize) && self.owners(member, &mut seen).is_empty()).map(|member| pair(member, collection)));
+            of_collections.extend(members.into_iter().filter(|&member| self.files.has(member as usize) && owners.first[member as usize] == 0).map(|member| pair(member, collection)));
         }
-        extra_owners.sort_unstable();
-        self.extra_owners = extra_owners;
+        of_collections.into_iter().for_each(|owner| owners.add((owner >> 32) as u32, owner as u32));
+        owners.more.sort_unstable();
 
         // Pairs of a snippet and its file, for the snippets so far, which are in ascending order.
         let mut holders = Vec::new();
@@ -107,15 +90,17 @@ impl Tabs {
         for snippet in self.elements_where(|plan| plan.tab == FILES && plan.fields[SNIPPET_FROM] != NONE) {
             let named = self.ref_slots(self.fields_of(snippet)[SNIPPET_FROM]);
             let file = self.owners_of_ids(named.into_iter().map(|slot| self.at(slot, snippet) & PAYLOAD)).next();
-            let Some(file) = file.filter(|_| self.owners(snippet, &mut seen).is_empty()) else { continue };
+            let Some(file) = file.filter(|_| owners.first[snippet as usize] == 0) else { continue };
             let holder = of_key(&holders, file).next().unwrap_or(file);
             holders.push(pair(snippet, holder));
-            of_snippets.extend(self.owners(holder, &mut seen).into_iter().map(|owner| pair(snippet, owner)));
+            of_snippets.extend(owners.of(holder).map(|owner| pair(snippet, owner)));
         }
         self.extra_contents = of_snippets.iter().map(|pair| pair.rotate_left(32)).filter(|pair| self.tab((pair >> 32) as u32) == PACKAGES).collect();
         self.extra_contents.sort_unstable();
-        self.extra_owners.extend(of_snippets);
-        self.extra_owners.sort_unstable();
+        of_snippets.into_iter().for_each(|owner| owners.add((owner >> 32) as u32, owner as u32));
+        owners.more.sort_unstable();
+        self.first_owner = owners.first.into_iter().collect();
+        self.more_owners = owners.more;
     }
 
     /// 3 words a package: element, files, dependencies.
@@ -150,5 +135,26 @@ impl Tabs {
             }
         }
         inside.list()
+    }
+}
+
+/// The owners of each file while they are collected, in ascending order for a file.
+struct Owners {
+    /// Element -> its first owner + 1, or 0.
+    first: Vec<u32>,
+    /// Pairs of a file and a further owner.
+    more: Vec<u64>,
+}
+
+impl Owners {
+    fn add(&mut self, file: u32, owner: u32) {
+        match &mut self.first[file as usize] {
+            first @ 0 => *first = owner + 1,
+            _ => self.more.push(pair(file, owner)),
+        }
+    }
+    fn of(&self, file: u32) -> impl Iterator<Item = u32> {
+        let first = self.first[file as usize];
+        (first > 0).then(|| first - 1).into_iter().chain(of_key(&self.more, file))
     }
 }

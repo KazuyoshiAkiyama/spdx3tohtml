@@ -6,7 +6,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename } from 'node:path';
 import { graphOf, indentedPieces, parseDocument } from '../src/model/document.ts';
-import { DOCUMENTS, NEEDLES } from './documents.mjs';
+import { DOCUMENTS, EDGE_NEEDLES, NEEDLES, NESTED } from './documents.mjs';
 import { encoder } from './encode.mjs';
 import { cell, ID, NONE, readImage } from './format.mjs';
 import * as kernel from './kernel-node.mjs';
@@ -69,6 +69,29 @@ function compare(name, old, side, document) {
   }
 }
 
+// Each step has a second, which a walk from each file up through all its holders does not keep.
+async function checkNested(name, text) {
+  const document = parseDocument(text), packed = pack(kernel.encode(new TextEncoder().encode(text))), old = today.open(document), all = old.index();
+  const elements = Uint32Array.from({ length: old.n }, (_, p) => p);
+  const timed = async (what, work) => { const start = performance.now(), result = await work(); same(`${name}: ${what} within a second`, true, performance.now() - start < 1000); return result; };
+  const side = await timed('opening', () => kernel.openPacked(packed));
+  for (const [list, start, items] of [['contents', all.contentStart, all.contentItems], ['owners', all.ownerStart, all.ownerItems]]) {
+    const found = await timed(list, () => side.lists(list, elements));
+    same(`${name}: ${list}`, Array.from(elements, (p) => start[p + 1] - start[p]), found.map(({ length }) => length));
+    same(`${name}: items of ${list}`, items, Uint32Array.from(found.flatMap((list) => Array.from(list))));
+  }
+  for (const needle of ['a, b', 'p1', 'f/9']) same(`${name}: search of Files ${needle}`, old.searchFiles(needle), await timed(`search of ${needle}`, () => side.searchFiles(needle)));
+}
+
+// A search that stops in the middle must not spoil the next one.
+async function checkInterrupted() {
+  const side = await kernel.openPacked(pack(kernel.encode(new TextEncoder().encode(DOCUMENTS['characters outside ASCII']))));
+  const { toLowerCase } = String.prototype;
+  String.prototype.toLowerCase = () => { throw new Error('stopped'); };
+  try { side.search('ünï'); } catch {} finally { String.prototype.toLowerCase = toLowerCase; }
+  same('search after one that stopped', 2, side.search('ünï').length);
+}
+
 async function check(name, text) {
   let document;
   try { document = parseDocument(text); } catch (error) { console.log(`${name}: today refuses it (${error.message})`); return; }
@@ -81,7 +104,12 @@ async function check(name, text) {
   for (const section of Object.keys(raw)) same(`${name}: ${section} after pack and unpack`, raw[section], sections[section]);
   const before = failures;
   compare(`${name}, twin`, old, twin.open(sections), document);
-  compare(`${name}, kernel`, old, await kernel.openPacked(packed), document);
+  const side = await kernel.openPacked(packed);
+  compare(`${name}, kernel`, old, side, document);
+  for (const needle of EDGE_NEEDLES) {
+    same(`${name}: search ${JSON.stringify(needle)}`, old.search(needle.trim()), side.search(needle.trim()));
+    same(`${name}: search of Files ${JSON.stringify(needle)}`, old.searchFiles(needle.trim()), side.searchFiles(needle.trim()));
+  }
   const encoded = kernel.encode(new TextEncoder().encode(text));
   if (name === 'keys') same(`${name}: export of the image that the kernel writes`, hashOf(indentedPieces(document)), hashOf(wholeExport(twin.open(encoded))));
   else for (const section of Object.keys(raw)) same(`${name}: ${section} that the kernel writes`, raw[section], encoded[section]);
@@ -91,6 +119,8 @@ async function check(name, text) {
 if (paths.length > 0) for (const path of paths) await check(basename(path), readFileSync(path, 'utf8').replace(/^\ufeff/, ''));
 else {
   for (const [name, text] of Object.entries(DOCUMENTS)) await check(name, text);
+  for (const [name, text] of Object.entries(NESTED)) await checkNested(name, text);
+  await checkInterrupted();
   for (const path of globSync('../fixtures/**/*.{json,jsonld}', { cwd: import.meta.dirname }).sort()) {
     if (path.includes('/agl/') || path.includes('manifest.json')) continue;
     await check(path.replace('../fixtures/', ''), readFileSync(`${import.meta.dirname}/${path}`, 'utf8').replace(/^\ufeff/, ''));

@@ -2,7 +2,7 @@
 
 use core::ops::Deref;
 use spdx3_rs::class::is_kind_of;
-use spdx3_rs::column::Bits;
+use spdx3_rs::column::{Bits, Column};
 use spdx3_rs::image::*;
 use spdx3_rs::index::Document;
 
@@ -51,8 +51,10 @@ pub struct Tabs {
     pub files: Bits,
     /// Elements that contain others.
     pub holders: Bits,
-    /// Owners of files that no package contains, as pairs of file and owner, sorted.
-    pub extra_owners: Vec<u64>,
+    /// Element -> the first owner of the file + 1, or 0.
+    pub first_owner: Column,
+    /// Pairs of a file and a further owner, sorted.
+    pub more_owners: Vec<u64>,
     /// Snippets in the contents of the packages of their files, as pairs of package and snippet, sorted.
     pub extra_contents: Vec<u64>,
 }

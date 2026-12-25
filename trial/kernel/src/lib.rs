@@ -153,7 +153,6 @@ extern "C" fn texts() {
 extern "C" fn foreign() {
     let state = state();
     (state.lowered, state.bytes) = Lowered::ask(&state.document.store);
-    state.document.document.store.wide = Vec::new();
     state.answer(Vec::new());
 }
 
@@ -162,6 +161,7 @@ extern "C" fn foreign() {
 extern "C" fn set_lowered() {
     let state = state();
     state.lowered.set(&state.document.store, &state.input);
+    state.document.document.store.wide = Vec::new();
     state.bytes = Vec::new();
 }
 
@@ -196,7 +196,7 @@ extern "C" fn lists(which: u32) {
                 words.extend(document.contents(key, &mut seen));
                 words[from..].sort_unstable();
             }
-            2 => words.extend(document.owners(key, &mut seen)),
+            2 => words.extend(document.owners(key)),
             3 => {
                 words.extend(document.sources(key).flat_map(|id| [id, FROM as u32]));
                 words.extend(document.targets(key).flat_map(|id| [id, TO as u32]));

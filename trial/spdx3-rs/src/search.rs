@@ -81,15 +81,21 @@ fn scan(strings: &Texts, needle: &[u8], mut hit: impl FnMut(usize)) {
     while at + needle.len() <= strings.bytes.len() {
         let (next, found) = find(&strings.bytes, needle, at);
         at = next;
-        if found {
-            let mut end = strings.start.get(string + 1) as usize;
-            if end <= at {
-                string = strings.start.place_of(at as u32, string + 1, strings.count);
-                end = strings.start.get(string + 1) as usize;
-            }
+        if !found {
+            continue;
+        }
+        let mut end = strings.start.get(string + 1) as usize;
+        if end <= at {
+            string = strings.start.place_of(at as u32, string + 1, strings.count);
+            end = strings.start.get(string + 1) as usize;
+        }
+        // A needle with a byte 0 can lie over the end of a string.
+        if at + needle.len() < end {
             hit(string);
             string += 1;
             at = end;
+        } else {
+            at += 1;
         }
     }
 }
@@ -123,7 +129,34 @@ fn find(bytes: &[u8], needle: &[u8], mut at: usize) -> (usize, bool) {
     (at, false)
 }
 
+/// Half of a pair of surrogates. A text can hold it as a part of a character of 4 bytes.
+fn has_half(needle: &[u8]) -> bool {
+    needle.windows(2).any(|bytes| bytes[0] == 0xed && bytes[1] >= 0xa0)
+}
+
+/// The UTF-16 of a text in WTF-8.
+pub fn utf16(text: &[u8]) -> Vec<u16> {
+    let mut units = Vec::with_capacity(text.len());
+    for (at, &first) in text.iter().enumerate().filter(|(_, byte)| **byte & 0xc0 != 0x80) {
+        let next = |places: usize| (text[at + places] & 63) as u32;
+        match first {
+            0..0x80 => units.push(first as u16),
+            0x80..0xe0 => units.push(((first as u32 & 31) << 6 | next(1)) as u16),
+            0xe0..0xf0 => units.push(((first as u32 & 15) << 12 | next(1) << 6 | next(2)) as u16),
+            _ => {
+                let above = ((first as u32 & 7) << 18 | next(1) << 12 | next(2) << 6 | next(3)) - 0x10000;
+                units.extend([0xd800 | (above >> 10) as u16, 0xdc00 | (above & 0x3ff) as u16]);
+            }
+        }
+    }
+    units
+}
+
 pub fn holds(text: &[u8], needle: &[u8]) -> bool {
+    if has_half(needle) {
+        let (text, needle) = (utf16(text), utf16(needle));
+        return text.windows(needle.len()).any(|part| part == needle);
+    }
     text.windows(needle.len()).any(|part| part == needle)
 }
 
@@ -131,6 +164,11 @@ impl Document {
     pub fn string_hits(&self, lowered: &Lowered, needle: &[u8]) -> Hits {
         let store = &self.store;
         let mut hits = Hits { texts: Bits::new(store.texts.count), ids: Bits::new(store.tails.count) };
+        if has_half(needle) {
+            (0..store.texts.count).filter(|&text| holds(&self.lower(lowered, cell(TEXT, text as u32)), needle)).for_each(|text| hits.texts.set(text));
+            (0..store.tails.count).filter(|&id| holds(&self.lower(lowered, cell(ID, id as u32)), needle)).for_each(|id| hits.ids.set(id));
+            return hits;
+        }
         scan(&store.texts, needle, |text| hits.texts.set(text));
         let cut = needle.iter().rposition(|&byte| byte == b'/' || byte == b'#').map_or(0, |at| at + 1);
         if cut == 0 {

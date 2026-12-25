@@ -29,6 +29,7 @@ export const DOCUMENTS = {
   'to before from': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', creationInfo: '_:c', to: ['b'], from: 'a', relationshipType: 'contains' }]),
   'name equal to an id': document([pack('urn:x:a', { name: 'urn:x:b' }), { type: 'software_Package', spdxId: 'urn:x:b' }]),
   keys: '{"x":1,"@graph":[{"b":1,"5":2,"b":3,"__proto__":{"q":1},"1":null,"4294967295":1,"01":2},{"b":"first","b":"second","a":{"b":1,"b":[{}]}}],"z":{}}',
+  'strings that a needle could join': document([file('f/ab', { name: 'ab', comment: 'cd' }), file('b', { name: 'c' }), file('g/\u{1f600}', { name: 'x\u{1f600} y' })]),
   'cells of Files': document([
     pack('p1', { name: 'alpha' }), pack('p2', { name: 'beta, gamma' }), file('f1', { verifiedUsing: [hash('ab12'), hash('cd34', 'md5')] }), file('f2', { software_fileKind: 'directory' }), file('f3', { verifiedUsing: ['_:h'] }),
     { ...hash('ee55', 'sha512'), '@id': '_:h' }, { type: 'software_Snippet', spdxId: 's1', software_snippetFromFile: 'f1' }, { type: 'software_Snippet', spdxId: 's2', software_snippetFromFile: ['s1'] }, { type: 'software_Snippet', spdxId: 's3', software_snippetFromFile: 'f4' }, file('f4'),
@@ -39,5 +40,17 @@ export const DOCUMENTS = {
   'nested relationship ends': document([pack('a'), pack('b'), { type: 'Relationship', spdxId: 'r', from: { spdxId: 'a' }, to: [{ '@id': 'b' }, ['a'], { name: 'x' }, null], relationshipType: 'contains' }, { type: 'LifecycleScopedRelationship', spdxId: 'r2', from: 'a', to: 'b', relationshipType: 'dependsOn', scope: 'build' }]),
   deep: `{"@graph":[{"a":${'['.repeat(900)}${']'.repeat(900)}}]}`,
 };
+
+// Documents in which files contain files: a chain, and a tree of 50 levels, below a package or a collection.
+const HELD = 100_000;
+const nested = (holder, parentOf) => document([holder, pack('p2'), ...Array.from({ length: HELD }, (_, i) => file(`f/${i}`)), relation('top', holder.spdxId, ['f/0']), relation('q', 'p2', [`f/${HELD / 2}`]), ...Array.from({ length: HELD - 1 }, (_, i) => relation(`r/${i}`, `f/${parentOf(i + 1)}`, [`f/${i + 1}`]))]);
+const SHAPES = { chain: (i) => i - 1, tree: (i) => (i < 50 ? i - 1 : i - 50) };
+export const NESTED = Object.fromEntries(Object.entries(SHAPES).flatMap(([shape, parentOf]) => [
+  [`${shape} in a package`, nested(pack('p1'), parentOf)],
+  [`${shape} in a collection that names each file`, nested({ type: 'software_Sbom', spdxId: 'B', element: Array.from({ length: HELD }, (_, i) => `f/${i}`) }, parentOf)],
+]));
+
+// Needles that the twin does not answer: over the end of a string, and with half of a character.
+export const EDGE_NEEDLES = ['b\0c', '\0', '\0ω', '\ud83d', '\ude00', '\ude00 ', 'x', '\ud800'];
 
 export const NEEDLES = ['', 'σας', 'ａｂｃ部', '語の資料1', 'файл/ä', 'openembedded', 'zzqx', 'e', '/file/1', 'package/libabsl-base2601_0_0/file', 'creation', 'sha256', '00', 'cve-2026-25068', 'apache', 'license/', 'b5868', 'file', 'directory', 'snippet', 'noassertion', 'mit', 'sha256: ab', 'sha512: e', 'alpha, beta', ', gamma', 'gamma, ', 'false', 'null', 'NULL', '1e+21', 'true', 'İ', 'k', 'σ', 'ς', 'ß', '日本', 'é/b', 'gone/lic', 'libabsl', '#', '/', 'x', 'a"b', '\\', 'spdx.org', ':', ',', 'relationship', 'software_f'];
