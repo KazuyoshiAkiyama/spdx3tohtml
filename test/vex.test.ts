@@ -295,7 +295,7 @@ describe('the aliases of an OpenVEX vulnerability', () => {
     assert.deepEqual(findingsOf([PACKAGE], [claim('a', 'CVE-2026-0001', ['CVE-2026-0002'], 'affected'), claim('b', 'CVE-2026-0002', [], 'fixed')]), ['CVE-2026-0001 | p | affected a', 'CVE-2026-0002 | p | fixed b']);
   });
 
-  it('never carry a claim from one CVE identifier to another through an advisory that names the aliases of both', () => {
+  it('never copy a claim from one CVE identifier to another through an advisory that names the aliases of both', () => {
     const statements = [
       claim('a', 'GHSA-aaaa', ['CVE-2026-0001'], 'not_affected'),
       claim('b', 'GHSA-bbbb', ['CVE-2026-0002'], 'affected'),

@@ -66,7 +66,7 @@ describe('an element of the Security profile in Edit mode', () => {
   });
 
   for (const type of SECURITY) {
-    it(`shows ${type} in the inspector with locked fields, no control that changes it, and the reason`, () => {
+    it(`shows ${type} in the details panel with locked fields, no control that changes it, and the reason`, () => {
       const { root, detailsPanel } = open(type);
       const fields = [...detailsPanel.querySelectorAll('textarea, input')];
       assert.ok(fields.length > 0);
@@ -130,7 +130,7 @@ describe('an element of the Security profile in Edit mode', () => {
     });
   }
 
-  it('comes from the element dialog as a vulnerability, which is shown only from then on', () => {
+  it('comes from the element dialog as a vulnerability, which is read-only from then on', () => {
     const { root, saved, detailsPanel, press } = open('software_Package');
     const dialog = root.querySelector('button[data-role="create-element"]')?.closest('dialog');
     const [field, name] = dialog?.querySelectorAll<HTMLInputElement>('input') ?? [];

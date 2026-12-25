@@ -55,7 +55,7 @@ function page(source = fixture('agl-base-files.spdx.json')) {
 }
 
 describe('palette', () => {
-  it('lists every creatable class under its profile with the legend shapes and sits beside the stage only in Edit mode', () => {
+  it('lists every creatable class under its profile with the legend shapes and sits beside the graph area only in Edit mode', () => {
     const { root, find } = page();
     const types = [...root.querySelectorAll('[data-role="palette-type"]')].map((entry) => entry.getAttribute('data-type'));
     assert.deepEqual(types, [...PALETTE_CLASSES].sort((left, right) => types.indexOf(left) - types.indexOf(right)));

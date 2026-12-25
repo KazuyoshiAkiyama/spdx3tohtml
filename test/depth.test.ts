@@ -59,7 +59,7 @@ describe('depth limit', () => {
     });
   });
 
-  it('opens a large document at the deepest limit that stays under the cap', () => {
+  it('opens a large document at the deepest limit that stays under the node limit', () => {
     const info = depthOf(tree);
     assert.equal(startLimit(info), null);
     assert.equal(startLimit(info, 5), 2);
@@ -68,7 +68,7 @@ describe('depth limit', () => {
 });
 
 describe('depth control', () => {
-  it('opens a large document reduced, follows the control, expands a node, and reveals a table row', (t) => {
+  it('opens a large document reduced, follows the control, expands a node, and shows a table row', (t) => {
     const source = parseDocument(largeGraph());
     assert.equal(graphElements(source, { query: '', type: '' }, { graphStyle: 'simplified' }).nodes.length, 1051);
     const { document, root, seen, fades, click, drawn, fadingNodes, node, pick, wheel, slider } = page(largeGraph());
@@ -222,7 +222,7 @@ describe('depth control', () => {
     assert.deepEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((label) => node(label)?.zone), ['expanded-child', 'expanded-child', 'expanded-child', 'expanded-child', 'expanded-child', undefined]);
   });
 
-  it('draws the next depth as ghosts while the wheel moves, with the count of each hidden subtree', (t) => {
+  it('draws the nodes of the next depth faded while the wheel moves, with the count of each hidden subtree', (t) => {
     const { root, click, node, fadingNodes, slider } = page(threeDeep);
     click('[data-role="depth-step"][data-step="1"]');
     t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -258,7 +258,7 @@ describe('depth control', () => {
     assert.equal(slider.getAttribute('aria-valuetext'), 'Depth 2 of 3');
   });
 
-  it('counts each legend type in the scene and in the whole document', () => {
+  it('counts each legend type in the drawn graph and in the whole document', () => {
     const { root, click } = page(threeDeep);
     click('[data-role="depth-step"][data-step="2"]');
     const legendCount = (type: string): Element | null | undefined => root.querySelector(`[data-role="legend-type"][data-node-type="${type}"]`)?.querySelector('.legend-count');
@@ -268,8 +268,8 @@ describe('depth control', () => {
   });
 });
 
-describe('depth on the graph page', () => {
-  it('sizes a node by its tier and its depth, never by its edge count', () => {
+describe('depth in the graph view', () => {
+  it('sizes a node by its type and its depth, never by its edge count', () => {
     const { node } = page(documentJson([
       { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: ['urn:r'] },
       ...['r', 'p', 'q'].map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name })),
@@ -286,7 +286,7 @@ describe('depth on the graph page', () => {
     assert.ok(size('g') < size('h'));
   });
 
-  it('draws a node that the document does not reach one depth below the document, and reveals its row without pinning another part', () => {
+  it('draws a node that the document does not reach one depth below the document, and shows its row without pinning another part', () => {
     const { document, root, click, node } = page(documentJson([
       { type: 'software_File', spdxId: 'urn:x', name: 'x' },
       { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'doc', rootElement: ['urn:r'] },

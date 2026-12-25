@@ -54,7 +54,7 @@ function open() {
   return { root, find, fire, click, choose, change, saved, element, disabled };
 }
 
-describe('a JSON field of the inspector', () => {
+describe('a JSON field of the details panel', () => {
   for (const [key, bad] of [['verifiedUsing', '{bad'], ['verifiedUsing', '[1,']] as const) {
     it(`leaves the document as it was for ${bad} and says the text is not JSON`, () => {
       const page = open();
@@ -135,7 +135,7 @@ describe('a JSON field of the inspector', () => {
   });
 });
 
-describe('undo and redo of edits in the inspector', () => {
+describe('undo and redo of edits in the details panel', () => {
   it('undoes and redoes a field edit', () => {
     const page = open();
     page.choose('firmware');

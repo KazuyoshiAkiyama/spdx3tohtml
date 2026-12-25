@@ -40,13 +40,13 @@ describe('the hash of a screen', () => {
     assert.equal(encodeNav({ ...START_NAV, filters: { files: {}, packages: { name: { contains: ' ', values: null } } } }), '');
   });
 
-  it('keeps the order of the trail', () => {
+  it('keeps the order of the breadcrumb', () => {
     assert.equal(encodeNav({ ...START_NAV, breadcrumb: ['urn:b', 'urn:a'] }), '#trail=urn%3Ab&trail=urn%3Aa');
     assert.deepEqual(decodeNav('#trail=urn%3Ab&trail=urn%3Aa', isColumn).breadcrumb, ['urn:b', 'urn:a']);
   });
 });
 
-describe('a hostile hash', () => {
+describe('an invalid hash', () => {
   const filter = (value: unknown): string => `#f=${encodeURIComponent(JSON.stringify(value))}`;
   const bad = [
     '#tab=__proto__', '#tab=nope&page=nope', '#from=TABLE', '#from=1', '#page=GRAPH', '#=&&==&el', '#%E0%A4%A', '#row=&scope=&trail=&trail=', '#f=', '#f={', '#f=null', '#f=[]', '#f=5',

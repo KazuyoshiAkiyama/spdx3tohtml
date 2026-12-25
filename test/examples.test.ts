@@ -83,7 +83,7 @@ describe('examples', () => {
     assert.equal(/<img|<script|<link/.test(page), false);
   });
 
-  it('states the license of the pages and the attribution of the AGL document on the front page', () => {
+  it('states the license of the pages and the attribution of the Automotive Grade Linux document on the front page', () => {
     const page = frontPage();
     assert.ok(page.includes('<a href="../LICENSE">MIT License</a>'));
     assert.ok(page.includes('SPDX 3 sample data from Automotive Grade Linux, master snapshot 2026-12-08-b3947 (qemux86-64)'));

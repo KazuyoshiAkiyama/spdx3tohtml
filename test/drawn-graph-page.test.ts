@@ -9,7 +9,7 @@ setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;
 const turn = (): Promise<void> => new Promise((done) => setImmediate(done));
 
-it('lets the whole-document graph of a jump go when a tab of the table builds its cells', async () => {
+it('frees the whole-document graph of a move to an element when a tab of the table builds its cells', async () => {
   const page = open(NESTED);
   page.tab('packages');
   page.fire(page.row('library'), 'contextmenu');

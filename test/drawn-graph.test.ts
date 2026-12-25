@@ -25,8 +25,8 @@ function fromScratch(doc: SpdxDocument, scope: number, graphStyle: GraphStyle) {
   return scopeElements(fresh, graphElements(fresh, { query: '', type: '' }, { graphStyle }), scope);
 }
 
-describe('scene', () => {
-  it('cuts each scope and its depth as a build from scratch does, across jumps, both canvases in turn, an edit and its undo', () => {
+describe('drawn graph', () => {
+  it('limits each scope and its depth as a build from scratch does, across moves to elements, both graph styles in turn, an edit and its undo', () => {
     for (const source of [fixture('rich-sample.spdx.json'), NESTED]) {
       const doc = parseDocument(source);
       const packages = positionsIn(tableIndexOf(doc), 'packages');
@@ -50,7 +50,7 @@ describe('scene', () => {
     }
   });
 
-  it('reads the depth of a scope on the graph canvas and keeps the whole-document graph that the canvas draws', () => {
+  it('reads the depth of a scope in the full graph and keeps the whole-document graph that the page draws', () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [a] = positionsIn(tableIndexOf(doc), 'packages');
     assert.ok(a !== undefined);
@@ -59,7 +59,7 @@ describe('scene', () => {
     assert.equal(documentElements(doc, 'full'), drawn);
   });
 
-  it('builds the whole graph of the other canvas at the root scope when the first one can already be collected', async () => {
+  it('builds the whole graph of the other style without a scope when the first one can already be collected', async () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [a] = positionsIn(tableIndexOf(doc), 'packages');
     const element = a === undefined ? undefined : graphOf(doc)[a];
@@ -80,7 +80,7 @@ describe('scene', () => {
     assert.equal(reachableInTheBuild, false);
   });
 
-  it('keeps the whole-document graph of one canvas until a table builds its cells, then builds it again as from scratch', async () => {
+  it('keeps the whole-document graph of one style until a table builds its cells, then builds it again as from scratch', async () => {
     const doc = parseDocument(fixture('rich-sample.spdx.json'));
     const [a, b] = positionsIn(tableIndexOf(doc), 'packages');
     assert.ok(a !== undefined && b !== undefined);

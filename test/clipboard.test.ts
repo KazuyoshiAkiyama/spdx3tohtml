@@ -126,7 +126,7 @@ function held(touch: () => void): void {
   }
 }
 
-describe('copy buttons of the inspector', () => {
+describe('copy buttons of the details panel', () => {
   for (const mode of ['view', 'edit'] as const) {
     it(`copy a string as it is, other values as JSON, and the whole element as a fragment in ${mode}`, async () => {
       const page = open(mode, 'table');
@@ -388,7 +388,7 @@ describe('long press', () => {
     page.fire(target, 'touchend');
   };
 
-  it('swallows the click that ends the press, and takes the next one', () => {
+  it('ignores the click that ends the press, and takes the next one', () => {
     const page = open('edit', 'table');
     page.fire(page.rowOf('library'), 'click');
     const label = (): string => page.find('[data-role="details-panel-label"]').textContent ?? '';
@@ -720,7 +720,7 @@ describe('copyClip', () => {
     assert.deepEqual(texts, ['a']);
   });
 
-  it('writes a block as one item that holds the text and the HTML', async () => {
+  it('writes a cell range as one item that holds the text and the HTML', async () => {
     const { api, texts, items } = board(async () => {});
     assert.equal(await copyClip(owner, block, api), true);
     assert.equal(items.length, 1);

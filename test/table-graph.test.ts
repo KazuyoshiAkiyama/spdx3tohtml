@@ -54,7 +54,7 @@ describe('graph of a package', () => {
     assert.deepEqual(drawn(), ['MIT License', 'NOASSERTION', 'boot.bin', 'data', 'deep', 'firmware', 'library', 'model', 'urn:cc0']);
   });
 
-  it('shows the license relationships of a package in the inspector, each with its comment, and opens one', () => {
+  it('shows the license relationships of a package in the details panel, each with its comment, and opens one', () => {
     const source = JSON.parse(SAMPLE) as { '@graph': Record<string, unknown>[] };
     source['@graph'].push(
       { ...rel('urn:r5', 'urn:lib', 'hasConcludedLicense', ['urn:mit']), comment: 'Read from the headers\nof every file' },
@@ -82,7 +82,7 @@ describe('graph of a package', () => {
     assert.equal(root.querySelector('#details-panel [data-role="details-licenses"]'), null);
   });
 
-  it('names the SPDX 2.3 field under a property of the inspector, and nothing where SPDX 2.3 has none', () => {
+  it('names the SPDX 2.3 field under a property of the details panel, and nothing where SPDX 2.3 has none', () => {
     const { row, rows, fire, root, tab, click } = open();
     const former = (key: string): string | null => {
       const field = root.querySelector(`#details-panel [data-key="${key}"]`);
@@ -156,7 +156,7 @@ describe('graph of a package', () => {
     assert.equal(drawn().length, 9);
   });
 
-  it('returns in one press from a link to the table and the tab of the link, with the graph of before behind it: its scope, its selection, and its camera', () => {
+  it('returns in one press from a link to the table and the tab of the link, with the earlier graph behind it: its scope, its selection, and its camera', () => {
     const camera = { x: 0.25, y: 0.75, ratio: 2 };
     const placed: unknown[] = [];
     const { cell, fire, find, tab, click, row, root, inspected, page } = open(SAMPLE, {
@@ -280,7 +280,7 @@ describe('graph of a package', () => {
     assert.equal(page(), 'table');
   });
 
-  it('keeps the depth machinery inside the scope of a large package', () => {
+  it('counts the depth from the package of the scope in a large document', () => {
     const { tab, cell, fire, seen, find, search, names } = open(fixture('agl-base-files.spdx.json'));
     tab('packages');
     search('base-files');
@@ -333,7 +333,7 @@ describe('graph of a package', () => {
   });
 });
 
-describe('the scope of a jump from the table', () => {
+describe('the scope of a package graph opened from the table', () => {
   const breadcrumbOf = (page: ReturnType<typeof open>): string[] => [...page.root.querySelectorAll('[data-role="breadcrumb-step"]')].map((step) => step.textContent ?? '');
   const chips = (root: HTMLElement): string[] => [...root.querySelectorAll('[data-role="scope-chip"]')].map((chip) => chip.textContent ?? '');
   const openGraphOf = (page: ReturnType<typeof open>, name: string): void => {
@@ -384,7 +384,7 @@ describe('the scope of a jump from the table', () => {
     assert.deepEqual(names(), ['lib.c']);
   });
 
-  it('brings back the scope of before the jump on every way back to the table, and keeps the selection of the graph on the page switch', () => {
+  it('brings back the earlier scope on every way back to the table, and keeps the selection of the graph on the page switch', () => {
     const page = open();
     const { root, tab, click, names, find } = page;
     page.fire(page.row('firmware'), 'contextmenu');
@@ -399,7 +399,7 @@ describe('the scope of a jump from the table', () => {
     assert.deepEqual(names(), ['boot.bin']);
   });
 
-  it('ends the scope of a jump when the selection of the graph is shown in the table', () => {
+  it('ends the scope of the package graph when the selection of the graph is shown in the table', () => {
     const page = open();
     const { root, click, find } = page;
     openGraphOf(page, 'library');
@@ -417,7 +417,7 @@ describe('the scope of a jump from the table', () => {
       page.fire(page.find('button[data-role="menu-package-graph"]'), 'click');
     }],
   ] as const) {
-    it(`opens the graph of the package that is already the scope without the drill of before, by ${way}`, () => {
+    it(`opens the graph of the package that is already the scope without the earlier neighbor graph, by ${way}`, () => {
       const cameras = { whole: { x: 0.1, y: 0.2, ratio: 1 }, opened: { x: 0.6, y: 0.7, ratio: 3 } };
       let current = cameras.whole;
       const placed: unknown[] = [];
@@ -457,7 +457,7 @@ describe('the scope of a jump from the table', () => {
     });
   }
 
-  it('undoes in one step the jump to the package that is already the scope, back to the drill of before', () => {
+  it('undoes in one step the graph of the package that is already the scope, back to the earlier neighbor graph', () => {
     const page = open();
     const { click, find, fire, row } = page;
     fire(row('firmware'), 'contextmenu');
@@ -472,7 +472,7 @@ describe('the scope of a jump from the table', () => {
     assert.equal(find('#graph-view [data-role="scope-chip"]').textContent, 'Scope: firmware×');
   });
 
-  it('gives the camera under a drill back after a jump to another package and the return', () => {
+  it('gives the camera under a neighbor graph back after the graph of another package and the return', () => {
     const cameras = { whole: { x: 0.1, y: 0.2, ratio: 1 }, opened: { x: 0.6, y: 0.7, ratio: 3 } };
     let current = cameras.whole;
     const placed: unknown[] = [];

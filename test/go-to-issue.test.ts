@@ -74,7 +74,7 @@ function open(json: string, options: { view?: 'table' | 'graph'; page?: MountOpt
   };
 }
 
-describe('jump from a validation issue to its row', () => {
+describe('going from a validation issue to its row', () => {
   it('clears a search and a filter that each leave another row of one relationship', () => {
     const packages = ['q1', 'q2', 'q3'].map((name) => ({ type: 'software_Package', spdxId: `urn:${name}`, name, creationInfo: '_:info' }));
     const page = open(source([...packages, { type: 'Relationship', spdxId: 'urn:rel', creationInfo: '_:info', from: 'urn:q1', to: ['urn:q2', 'urn:q3'], relationshipType: 'nonsense' }]));
@@ -108,7 +108,7 @@ describe('jump from a validation issue to its row', () => {
     }
   }
 
-  it('applies a table search typed just before the jump, and then takes it away', async () => {
+  it('applies a table search typed just before the move, and then takes it away', async () => {
     const page = open(INCOMPLETE, { searchDelay: 20 });
     page.fire(page.find('[data-tab="files"]'), 'click');
     page.type('input[data-role="table-search"]', 'orphan');
@@ -151,7 +151,7 @@ describe('jump from a validation issue to its row', () => {
   });
 });
 
-describe('jump from an issue at the root', () => {
+describe('going from an issue at the root', () => {
   it('opens the Document tab from the graph and focuses the property', () => {
     const page = open(source([], {}), { page: 'graph' });
     page.issue("must have required property '@context'");
@@ -168,7 +168,7 @@ describe('jump from an issue at the root', () => {
     assert.match(page.focusedText(), /outer/);
   });
 
-  it('lists an issue of the root once beside the issues of a member, and not the echo of those at the root', () => {
+  it('lists an issue of the root once beside the issues of a member, and not their repetition at the root', () => {
     const member = [
       '/@graph/2/name must be string',
       '/@graph/2 must NOT have unevaluated properties: type',
@@ -198,9 +198,9 @@ describe('jump from an issue at the root', () => {
   });
 });
 
-describe('jump from a validation issue to its node', () => {
+describe('going from a validation issue to its node', () => {
   for (const view of [undefined, 'graph'] as const) {
-    it(`centers what the canvas draws and names what it does not draw${view ? ', on a page with only the graph' : ''}`, () => {
+    it(`centers what the graph draws and names what it does not draw${view ? ', on a page with only the graph' : ''}`, () => {
       const page = open(INCOMPLETE, view ? { view } : { page: 'graph' });
       page.issue('software_File https://example.org/spdx/incomplete-sample/file/unnamed: name is missing');
       assert.deepEqual(page.centered, [10]);
@@ -221,7 +221,7 @@ describe('jump from a validation issue to its node', () => {
     assert.equal(documentElements(page.doc, 'simplified'), shown);
   });
 
-  it('brings back an element that a search or a drill hides', () => {
+  it('brings back an element that a search or a neighbor graph hides', () => {
     const page = open(INCOMPLETE, { page: 'graph' });
     page.type('input[data-role="search"]', 'orphan');
     assert.equal(page.drawn(10), false);
@@ -234,7 +234,7 @@ describe('jump from a validation issue to its node', () => {
     assert.equal(page.centered.at(-1), 7);
   });
 
-  it('adds a node and a relationship that the scene budget left out, and not the whole level', () => {
+  it('adds a node and a relationship that the node limit left out, and not the whole level', () => {
     const files = Array.from({ length: START_NODE_LIMIT + 200 }, (_item, at) => ({ type: 'software_File', spdxId: `urn:f${at}`, creationInfo: '_:info', ...(at === START_NODE_LIMIT + 100 ? {} : { name: `f${at}` }) }));
     const page = open(source([
       { type: 'SpdxDocument', spdxId: 'urn:doc', name: 'd', creationInfo: '_:info', rootElement: ['urn:p'] },

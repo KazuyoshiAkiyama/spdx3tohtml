@@ -43,7 +43,7 @@ describe('a page that validates after it is shown', () => {
 
   it('keeps the page of the table and the focus when the result arrives after a page turn', (t) => {
     const root = JSON.parse(packagesSource(2100));
-    // A package leads the graph, so a result that revealed the first element would turn the table back to page 1.
+    // A package leads the graph, so a result that showed the first element would turn the table back to page 1.
     root['@graph'].push(...root['@graph'].splice(0, 2));
     const page = openPage(JSON.stringify(root), t);
     // linkedom's focus() and blur() only send events and never move activeElement, so these two track the focus.

@@ -123,7 +123,7 @@ describe('--theme', () => {
     }
   });
 
-  it('gives each family of node its own color, apart from the stage, in every theme', () => {
+  it('gives each family of node its own color, apart from the background of the graph, in every theme', () => {
     for (const name of THEME_NAMES.filter((theme) => theme !== 'default')) {
       const v = themeVariables(name);
       for (const family of Object.keys(FAMILY_COLOR)) assert.ok(v[`--node-${family}`], `${name}: no color for the ${family} family`);

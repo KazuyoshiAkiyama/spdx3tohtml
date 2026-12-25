@@ -269,7 +269,7 @@ describe('the dialog of a delete that other objects name', () => {
     );
   });
 
-  it('leaves every reference alone while another object carries the same identifier', () => {
+  it('leaves every reference alone while another object has the same identifier', () => {
     const page = open(sample([{ type: 'software_File', spdxId: 'urn:b', name: 'beta again' }]));
     page.remove('urn:b');
     assert.equal(page.dialog.open, false);

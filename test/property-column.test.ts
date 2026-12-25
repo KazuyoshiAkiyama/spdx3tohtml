@@ -276,7 +276,7 @@ describe('a property column in the table', () => {
     assert.equal(page.cell('unsized', 'property:dataset_datasetSize').querySelector('input'), null);
   });
 
-  it('leaves null, and an object property that the element lacks, to the inspector', () => {
+  it('leaves null, and an object property that the element lacks, to the details panel', () => {
     const odd = docOf([{ type: 'ai_AIPackage', spdxId: 'urn:p', name: 'one', builtTime: null }]);
     const page = open(config('packages', { columns: { name: {}, builtTime: {}, energyConsumption: {} } }), 'packages', 'edit', odd);
     for (const column of ['property:builtTime', 'property:ai_energyConsumption']) {
@@ -284,7 +284,7 @@ describe('a property column in the table', () => {
     }
   });
 
-  it('leaves a list to the inspector, which shows the property under its key, and opens the folded side panel for a blank list', () => {
+  it('leaves a list to the details panel, which shows the property under its key, and opens the collapsed details panel for a blank list', () => {
     const page = open(PACKAGES, 'packages');
     for (const name of ['alpha', 'beta']) {
       assert.equal(page.begin(name, 'property:software_attributionText'), null, name);

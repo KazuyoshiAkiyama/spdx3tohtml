@@ -158,7 +158,7 @@ describe('a view-only page', () => {
     assert.equal(open({ edit: true }).root.querySelectorAll('dialog').length > 1, true);
   });
 
-  it('shows no copy that speaks of Edit, Undo or the palette, in either language', () => {
+  it('shows no text that mentions Edit, Undo or the palette, in either language', () => {
     const page = open({ edit: false, page: 'graph' });
     page.click('button[data-role="table-view"]');
     choose(page, 'pkg');
@@ -232,7 +232,7 @@ describe('a view-only page', () => {
     assert.equal(page.mounted.getDocument(), page.source);
   });
 
-  it('keeps the views of View: tabs, graph, search, language and the inspector', () => {
+  it('keeps what View mode shows: tabs, graph, search, language and the details panel', () => {
     const page = open({ edit: false });
     page.click('button[data-role="tab"][data-tab="files"]');
     assert.equal(page.find('button[data-role="tab"][aria-selected="true"]').dataset['tab'], 'files');
@@ -259,7 +259,7 @@ describe('a view-only page', () => {
     assert.match(page.picks[0] ?? '', /<div id="app" data-edit="off"><p role="status">/);
   });
 
-  it('marks the HTML that Export HTML writes as view-only and leaves the stamp off', async () => {
+  it('marks the HTML that Export HTML writes as view-only and writes no new CreationInfo', async () => {
     const page = open({ edit: false });
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;

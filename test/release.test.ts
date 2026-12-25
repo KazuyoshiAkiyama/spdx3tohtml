@@ -125,7 +125,7 @@ describe('scripts/check-measure-limits.mjs', () => {
     return script('check-measure-limits.mjs', folder, join(folder, 'measurements.tsv'));
   };
 
-  it('passes a median at its ceiling, and fails a median above it and a ceiling without a measurement', () => {
+  it('passes a median at its limit, and fails a median above it and a limit without a measurement', () => {
     assert.equal(check((c) => c.limit).status, 0);
     const over = check((c) => (c === first ? c.limit + 1 : c.limit));
     assert.equal(over.status, 1);
@@ -186,7 +186,7 @@ describe('scripts/gen-repeated-document.mjs', () => {
 });
 
 describe('scripts/ci-smoke.mjs', () => {
-  it('runs every browser smoke of CI, the jump from a validation issue included', () => {
+  it('runs every browser smoke of CI, the move to a validation issue included', () => {
     const workflow = readFileSync(repoPath('.github/workflows/ci.yml'), 'utf8');
     const runs = smokeSteps(workflow).map((step) => step.run).join('\n');
     const inCi = workflow.match(/node scripts\/browser-smoke\.mjs [^\n]*/g) ?? [];

@@ -198,7 +198,7 @@ describe('a page written with --view table', () => {
     assert.deepEqual(items(), ['menu-details']);
   });
 
-  it('shows the selected row in the inspector', () => {
+  it('shows the selected row in the details panel', () => {
     const page = open({ view: 'table' });
     page.fire(page.row('pkg'), 'click');
     assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'pkg');
@@ -266,21 +266,21 @@ describe('a page written with --view graph', () => {
     assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'pkg');
   });
 
-  it('keeps the layout select and the side toggle', () => {
+  it('keeps the layout select and the switch of the details panel', () => {
     const page = open({ view: 'graph' });
     for (const selector of ['select[data-role="layout"]', 'input[data-role="details-panel-toggle"]', '[data-role="zoom"]', '[data-role="legend"]']) {
       assert.notEqual(page.root.querySelector(selector), null, selector);
     }
   });
 
-  it('offers no sheet in the menu', () => {
+  it('offers no tab in the menu', () => {
     const page = open({ view: 'graph' });
     page.click('header button[data-role="menu"]');
     assert.equal(page.root.querySelector('[data-role="menu-nav"] [data-group="tabs"]'), null);
     assert.notEqual(page.root.querySelector('[data-role="menu-nav"] [data-group="actions"]'), null);
   });
 
-  it('shows the inspector and a popup without a table button for a selected node', () => {
+  it('shows the details panel and a popup without a table button for a selected node', () => {
     const page = open({ view: 'graph' });
     page.select(PKG, 'node');
     assert.equal(page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="name"]').value, 'pkg');
@@ -289,7 +289,7 @@ describe('a page written with --view graph', () => {
     assert.deepEqual(present(page, TABLE_ENTRY_POINTS), []);
   });
 
-  it('reaches the document with an edit made in the inspector with --edit on', () => {
+  it('reaches the document with an edit made in the details panel with --edit on', () => {
     const page = open({ view: 'graph', mode: 'edit' });
     page.select(PKG, 'node');
     const field = page.find<HTMLTextAreaElement>('#details-panel textarea[data-key="software_packageVersion"]');

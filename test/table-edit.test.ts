@@ -140,7 +140,7 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 2, 'software_primaryPurpose'), 'firmware');
   });
 
-  it('offers the values that the document stores under a text property, in the cell and in the inspector', () => {
+  it('offers the values that the document stores under a text property, in the cell and in the details panel', () => {
     const page = edit();
     const input = begin(page, 'firmware', 'version');
     assert.equal(input.getAttribute('role'), 'combobox');
@@ -274,7 +274,7 @@ describe('editing a cell in place', () => {
     assert.equal(page.root.querySelector('.table-floating [data-role="combobox-more"]'), null);
   });
 
-  it('edits the type of a relationship with its vocabulary, counted in the document, and the source as a reference, and leaves the targets to the inspector', () => {
+  it('edits the type of a relationship with its vocabulary, counted in the document, and the source as a reference, and leaves the targets to the details panel', () => {
     const page = edit();
     page.tab('relationships');
     const cellOf = (column: string): HTMLElement => page.find(`.tabulator-tableholder ${cellSelector(column)}`);
@@ -297,7 +297,7 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 4, 'from'), 'urn:ann');
   });
 
-  it('edits the source and leaves the target to the inspector on the row of each target of a relationship', () => {
+  it('edits the source and leaves the target to the details panel on the row of each target of a relationship', () => {
     const page = editableWith(rel('urn:r2', 'urn:fw', 'dependsOn', ['urn:ann', 'urn:bob']));
     page.tab('relationships');
     const cellOf = (column: string): HTMLElement => {
@@ -392,7 +392,7 @@ describe('editing a cell in place', () => {
     assert.equal(page.cell('firmware', 'supplier').textContent, 'Bob');
   });
 
-  it('offers no candidates for an identifier, keeps one that would be empty or that another object carries, and takes a new one', () => {
+  it('offers no candidates for an identifier, keeps one that would be empty or that another object has, and takes a new one', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
     page.fire(page.find('#details-panel [data-key="spdxId"]'), 'focus');
@@ -413,7 +413,7 @@ describe('editing a cell in place', () => {
     assert.equal(stored(page, 2, 'spdxId'), 'urn:firmware');
   });
 
-  it('selects the row and leaves a list, an overflow cell, and a text of several lines to the inspector, on the field of their property', () => {
+  it('selects the row and leaves a list, a cell with more values than it shows, and a text of several lines to the details panel, on the field of their property', () => {
     const page = edit();
     const inspectedBy = (name: string, column: string): string | undefined => {
       const key = focusedBy(() => page.fire(page.cell(name, column), 'dblclick'));
@@ -428,7 +428,7 @@ describe('editing a cell in place', () => {
     assert.equal(inspectedBy('boot.bin', 'copyright'), 'software_copyrightText');
   });
 
-  it('takes the double click that the popup of an overflow cell received', () => {
+  it('takes the double click that the popup of a cell with more values than it shows received', () => {
     const page = edit();
     page.click(`${cellSelector('hashes')} button[data-role="cell-overflow"]`);
     page.fire(page.find('[data-role="cell-popup"]'), 'dblclick');
@@ -446,7 +446,7 @@ describe('editing a cell in place', () => {
     assert.equal(page.inspected(), 'firmware');
   });
 
-  it('opens no editor and keeps the side panel folded for a derived cell or a name, and opens no editor for the row menu', () => {
+  it('opens no editor and keeps the details panel collapsed for a derived cell or a name, and opens no editor for the row menu', () => {
     const page = edit();
     page.fire(page.find('button[data-role="details-panel-collapse"]'), 'click');
     const collapsed = (): string | null => page.find('.shell').getAttribute('data-collapsed');
@@ -482,7 +482,7 @@ describe('editing a cell in place', () => {
     }
   });
 
-  it('leaves a supplier stored as an inline object to the inspector and keeps it', () => {
+  it('leaves a supplier stored as an inline object to the details panel and keeps it', () => {
     const supplier = { type: 'Organization', spdxId: 'urn:inline', name: 'Acme' };
     const page = open(docOf([{ type: 'software_Package', spdxId: 'urn:fw', name: 'firmware', suppliedBy: supplier }]), { mode: 'edit' });
     page.fire(page.find('button[data-role="details-panel-collapse"]'), 'click');
@@ -596,7 +596,7 @@ describe('editing a cell in place', () => {
     }
   });
 
-  it('offers the same vocabulary in the inspector, keeps it open on a scroll, closes it on Enter and on a lost focus, and opens it again on an arrow key with nothing highlighted', () => {
+  it('offers the same vocabulary in the details panel, keeps it open on a scroll, closes it on Enter and on a lost focus, and opens it again on an arrow key with nothing highlighted', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
     const field = (): HTMLInputElement => purposeField(page);
@@ -623,7 +623,7 @@ describe('editing a cell in place', () => {
     assert.equal(field().value, 'install');
   });
 
-  it('keeps a clicked candidate that is already stored in the inspector field', () => {
+  it('keeps a clicked candidate that is already stored in the details panel field', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
     typeText(page, purposeField(page), 'firm');
@@ -631,7 +631,7 @@ describe('editing a cell in place', () => {
     assert.equal(purposeField(page).value, 'firmware');
   });
 
-  it('takes text outside the vocabulary in the inspector, and restores the stored value on Escape', () => {
+  it('takes text outside the vocabulary in the details panel, and restores the stored value on Escape', () => {
     const page = edit();
     page.fire(page.row('firmware'), 'click');
     const field = (): HTMLInputElement => purposeField(page);

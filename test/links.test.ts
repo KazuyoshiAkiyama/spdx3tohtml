@@ -77,7 +77,7 @@ function inline(graph: object[]): SpdxDocument {
 const info = { type: 'CreationInfo', specVersion: '3.0.1', created: '2026-01-01T00:00:00Z', createdBy: ['urn:t:ann'] };
 
 describe('the links of a document, read whole and in parts', () => {
-  it('carry what the two maps of the reference carry, for every document of the corpus', (t) => {
+  it('give the same links as the simple implementation in test/support/link-maps.ts, for every document of the corpus', (t) => {
     for (const sample of SAMPLES) {
       if (sample.expect.exit === 0 && presentOrSkip(sample, t)) assertSameAsMaps(parseDocument(sampleText(sample)));
     }
@@ -108,7 +108,7 @@ describe('the links of a document, read whole and in parts', () => {
     assertSameAsMaps(doc);
   });
 
-  it('point a duplicate spdxId at its first carrier, and byId expands it to every carrier', () => {
+  it('point a duplicate spdxId at the first element that has it, and byId gives every element that has it', () => {
     const doc = inline([
       { type: 'Person', spdxId: 'urn:t:twin', name: 'One', creationInfo: info },
       { type: 'Person', spdxId: 'urn:t:twin', name: 'Two', creationInfo: info },
@@ -145,7 +145,7 @@ describe('the links of a document, read whole and in parts', () => {
     assertSameAsMaps(doc);
   });
 
-  it('carry what the two maps of the reference carry, for 400 generated documents with repeated, shared, nested and odd ids', () => {
+  it('give the same links as the simple implementation in test/support/link-maps.ts, for 400 generated documents with repeated, shared, nested and odd ids', () => {
     let seed = 20261225;
     const below = (limit: number): number => {
       seed = (seed + 0x6d2b79f5) | 0;

@@ -15,7 +15,7 @@ function columnsOf(parts: PositionedPart[]): ElementColumns {
   return { ...columns, ...linked(unlinked) };
 }
 
-describe('the facts of a document read in parts', () => {
+describe('the element columns of a document read in parts', () => {
   it('counts a row for each pair of ends of a relationship, in input order across parts, and finds no position for an id the document does not define', () => {
     const relationship = (id: string, to: string[]): JsonObject => ({ type: 'Relationship', spdxId: id, relationshipType: 'contains', from: 'a', to });
     const columns = columnsOf([[[3, relationship('r2', [])]], [[0, relationship('r1', ['b', 'missing'])], [1, pkg('a')], [2, pkg('b')]]]);

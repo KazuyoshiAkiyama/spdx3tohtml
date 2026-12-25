@@ -199,7 +199,7 @@ describe('combobox', () => {
   });
 });
 
-describe('the fields of the inspector that offer candidates', () => {
+describe('the fields of the details panel that offer candidates', () => {
   const LONG = 'x'.repeat(201);
   const SOURCE = parseDocument(JSON.stringify({
     '@context': 'c',

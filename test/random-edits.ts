@@ -107,7 +107,7 @@ function scalarValue(field: ClassProperty, random: Random): Json {
   }
 }
 
-// Strings that the schema constrains with a pattern, which classProperties does not carry.
+// Strings that the schema constrains with a pattern, which classProperties does not contain.
 const PATTERNED: Record<string, string> = { simplelicensing_licenseListVersion: '3.21.0', contentType: 'text/plain' };
 
 const SCALAR_KINDS = ['string', 'uri', 'dateTime', 'enum', 'number', 'integer', 'boolean'];

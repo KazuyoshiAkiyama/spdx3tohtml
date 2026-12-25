@@ -208,7 +208,7 @@ describe('Back and Forward between the screens', () => {
     assert.equal(page.drawn().includes('tool'), false);
   });
 
-  it('makes one entry of a jump to a validation issue, and goes back to the screen before it', () => {
+  it('makes one entry of a move to a validation issue, and goes back to the screen before it', () => {
     const page = open(FILE_NAME_IS_A_NUMBER);
     goToIssue(page, 'name must be string');
     assert.equal(page.screen().tab, 'files');
@@ -220,7 +220,7 @@ describe('Back and Forward between the screens', () => {
     assert.ok(page.root.querySelector(`${ROW}[aria-selected="true"]`));
   });
 
-  it('undoes a jump to a validation issue that leaves the package scope back to the scope and the selection before it, on the Graph and the Table page', () => {
+  it('undoes a move to a validation issue that leaves the package scope back to the scope and the selection before it, in the graph view and the table view', () => {
     const outside = JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [
@@ -255,7 +255,7 @@ describe('Back and Forward between the screens', () => {
     assert.equal(table.screen().page, 'table');
   });
 
-  it('undoes a jump to a validation issue that pins a node that the depth hides in one step', () => {
+  it('undoes a move to a validation issue that pins a node that the depth hides in one step', () => {
     const page = open(largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]), '', { page: 'graph' });
     assert.equal(page.drawn().length, 71);
     page.pick('urn:pkg-3', 'node');
@@ -267,7 +267,7 @@ describe('Back and Forward between the screens', () => {
     assert.equal(page.screen().inspected, 'pkg-3');
   });
 
-  it('pins the node of a jump made where the depth limit is off, so the Human view with no filter draws it, and one Undo takes the pin away', () => {
+  it('pins the node of a move made where the depth limit is off, so the simplified graph with no filter draws it, and one Undo takes the pin away', () => {
     const source = largeGraph([{ type: 'software_File', spdxId: 'bad-file', name: 5 }, rel('bad-rel', 'urn:pkg-9', 'contains', ['bad-file'])]);
     const contexts: [string, (page: Page) => void, (page: Page) => void][] = [
       ['the full graph', (page) => page.click('button[data-role="graph-full"]'), (page) => page.click('button[data-role="graph-simplified"]')],
@@ -296,7 +296,7 @@ describe('Back and Forward between the screens', () => {
     assert.equal(page.drawn().includes('bad-file'), false, 'one Undo takes the pin away');
   });
 
-  it('adds no Undo step for a jump to an element that the Human view does not draw while an expansion exists', () => {
+  it('adds no Undo step for a move to an element that the simplified graph does not draw while an expansion exists', () => {
     const page = open(largeGraph([{ ...rel('bad-rel', 'urn:pkg-9', 'contains', ['urn:nowhere']), name: 5 }]), '', { page: 'graph' });
     page.pick('urn:pkg-3', 'node');
     page.click('button[data-role="popup-expand"]');
@@ -307,7 +307,7 @@ describe('Back and Forward between the screens', () => {
     assert.equal(page.drawn().length, 71, 'the one Undo takes back the Expand');
   });
 
-  it('makes an entry of a click on the canvas of the graph that clears the selection, and none of a pick of the box select', () => {
+  it('makes an entry of a click on the background of the graph that clears the selection, and none of a pick of the box select', () => {
     const page = open(SAMPLE, '', { page: 'graph' });
     page.pick('urn:lib', 'node');
     assert.equal(page.past.entries.length, 2);
@@ -325,7 +325,7 @@ describe('Back and Forward between the screens', () => {
   });
 });
 
-describe('Back and Forward over the scope and the trail of the graph', () => {
+describe('Back and Forward over the scope and the breadcrumb of the graph', () => {
   it('goes back over the package graph of a package, and forward again, with the way back to the table each time', () => {
     const page = open();
     openPackageGraph(page, 'library');
@@ -431,7 +431,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     assert.equal(page.past.host.hash(), '#scope=urn%3Alib');
   });
 
-  it('goes back over a drill into an element, and forward again', () => {
+  it('goes back over the neighbor graph of an element, and forward again', () => {
     const page = open();
     page.choose('firmware');
     page.click('#details-panel button[data-role="show-neighbors"]');
@@ -449,7 +449,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
     assert.deepEqual(page.drawn(), opened);
   });
 
-  it('drops an element of the scope or the trail that the document no longer has', () => {
+  it('drops an element of the scope or the breadcrumb that the document no longer has', () => {
     const page = open();
     page.tab('files');
     page.past.typed('#page=graph&scope=urn%3Agone&trail=urn%3Anobody&trail=urn%3Afw');
@@ -478,7 +478,7 @@ describe('Back and Forward over the scope and the trail of the graph', () => {
   });
 });
 
-describe('Back and Forward over Collapse and Go to parent in the graph', () => {
+describe('Back and Forward over Collapse and a move to a referencing element in the graph', () => {
   const shown = (page: Page, label: string): boolean => page.drawn().includes(label);
 
   it('leaves a collapse as it is over Back and Forward, and Undo still brings the expansion back', () => {
@@ -606,7 +606,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(japanese.getAttribute('title'), 'このノードを折りたたむ: このノードの展開で表示したノードを隠す');
   });
 
-  it('offers no Collapse where the scene does not draw the expansion: on the graph canvas and under a type filter', () => {
+  it('offers no Collapse where the graph does not draw the expansion: in the full graph and under a type filter', () => {
     const page = open(largeGraph(), '', { page: 'graph' });
     const offered = (): boolean => page.root.querySelector('[data-role="popup-collapse"]') !== null;
     page.pick('urn:pkg-3', 'node');
@@ -625,7 +625,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
   const choices = (page: ReturnType<typeof open>, where: 'popup' | 'details', arrow: string): string[] =>
     [...page.root.querySelectorAll(`select[data-role="${where}-go-to-choice"] option`)].map((option) => option.textContent ?? '').filter((entry) => entry.startsWith(arrow));
   const describes = { type: 'Relationship', spdxId: 'urn:describes-0', relationshipType: 'describes', from: 'urn:file-9-9', to: ['urn:pkg-0'] };
-  it('goes to a parent that the depth hides, pins it as one Undo step, and Back selects the child again', () => {
+  it('goes to a referencing element that the depth hides, pins it as one Undo step, and Back selects the referenced element again', () => {
     const page = open(largeGraph([describes]), '', { page: 'graph' });
     assert.equal(page.drawn().length, 71);
     page.pick('urn:pkg-3', 'node');
@@ -674,7 +674,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(page.find('#details-panel select[data-role="details-go-to-choice"]').getAttribute('aria-label'), '移動先の関連要素');
   });
 
-  it('chooses one of several parents by its relationship and leaves a package scope that cuts the parent off, which Back restores', () => {
+  it('chooses one of several referencing elements by its relationship and leaves a package scope that leaves that element out, which Back restores', () => {
     const page = open(largeGraph([
       describes,
       { ...describes, spdxId: 'urn:describes-1', from: 'urn:pkg-7', to: ['urn:pkg-3'] },
@@ -708,7 +708,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(title(page), 'pkg-7');
   });
 
-  it('undoes a Go to parent that leaves the package graph back to the scope and the child', () => {
+  it('undoes a move to a referencing element that leaves the package graph back to the scope and the referenced element', () => {
     const page = open(largeGraph([describes]));
     openPackageGraph(page, 'pkg-3');
     page.pick('urn:pkg-3', 'node');
@@ -724,7 +724,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(page.screen().inspected, 'pkg-0');
   });
 
-  it('adds no Undo step for a parent that an expansion already shows', () => {
+  it('adds no Undo step for a referencing element that an expansion already shows', () => {
     const page = open(largeGraph([describes]), '', { page: 'graph' });
     page.pick('urn:pkg-9', 'node');
     page.click('button[data-role="popup-expand"]');
@@ -737,7 +737,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(page.drawn().length, 71, 'the first Undo takes back the expansion');
   });
 
-  it('undoes a Go to parent on the Table page that leaves the package scope back to the scope and the child', () => {
+  it('undoes a move to a referencing element in the table view that leaves the package scope back to the scope and the referenced element', () => {
     const page = open(largeGraph([{ ...describes, from: 'urn:file-7-1', to: ['urn:file-3-4'] }]), '#scope=urn%3Apkg-3&tab=files');
     page.search('file-3-4');
     page.choose('file-3-4');
@@ -756,7 +756,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(page.screen().inspected, 'file-3-4');
   });
 
-  it('goes to a child by its icon, or by the choice of several children, outside the drawn depth, as one Undo step', () => {
+  it('goes to a referenced element by its icon, or by the choice of several, outside the drawn depth, as one Undo step', () => {
     const page = open(largeGraph([{ type: 'Annotation', spdxId: 'urn:note', name: 'note', annotationType: 'other', subject: 'urn:pkg-9' }]), '', { page: 'graph' });
     page.pick('urn:note', 'node');
     assert.deepEqual(choices(page, 'popup', ''), ['↘︎ subject: pkg-9'], 'one referenced element still gets the list');
@@ -778,7 +778,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.deepEqual([...page.root.querySelectorAll<HTMLOptGroupElement>('#details-panel optgroup')].map((group) => group.label), ['参照元', '参照先']);
   });
 
-  it('lists at most 50 parents and says how many more there are, in English and Japanese', () => {
+  it('lists at most 50 referencing elements and says how many more there are, in English and Japanese', () => {
     const uses = (id: string, from: string, relationshipType: string): Record<string, unknown> => rel(id, from, relationshipType, ['urn:file-1-1']);
     const page = open(largeGraph([...Array.from({ length: 50 }, (_, at) => uses(`urn:uses-${at}`, `urn:pkg-${at}`, 'dependsOn')), ...Array.from({ length: 10 }, (_, at) => uses(`urn:made-${at}`, `urn:pkg-${at}`, 'generates'))]));
     page.tab('files');
@@ -792,7 +792,7 @@ describe('Back and Forward over Collapse and Go to parent in the graph', () => {
     assert.equal(options().at(-1), 'disabled ほか 11 件は一覧にありません。表のあるページでは、関係を「関係」タブで確認できます。');
   });
 
-  it('selects the parent in the table on the Table page, as the jump from a validation issue does', () => {
+  it('selects the referencing element in the table view, as the move to a validation issue does', () => {
     const page = open(largeGraph());
     page.tab('files');
     page.search('file-3-4');
@@ -815,7 +815,7 @@ describe('a page that opens with a hash', () => {
     assert.deepEqual(page.past.entries, ['#page=graph&tab=files&el=urn%3Alib-file']);
   });
 
-  it('selects the tab of the hash in the tab strip on a reload of the Graph page, and Table shows that tab', () => {
+  it('selects the tab of the hash in the tab strip on a reload of the graph view, and Table shows that tab', () => {
     const page = open();
     page.tab('files');
     page.click('button[data-role="graph-view"]');

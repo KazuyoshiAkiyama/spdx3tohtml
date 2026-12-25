@@ -600,7 +600,7 @@ describe('the Delete key on a relationship that the tab shows in several rows', 
     assert.equal(page.objects().some((obj) => obj['spdxId'] === 'urn:r3'), false);
   });
 
-  it('asks no question of rows on the graph page, where no row is in view', () => {
+  it('asks no question of rows in the graph view, where no row is in view', () => {
     const page = open({ source: FANOUT });
     page.tab('relationships');
     page.fire(page.rows()[1] as HTMLElement, 'click');

@@ -35,7 +35,7 @@ function open(options: Partial<MountOptions> = {}) {
   return { root, find, key, centered, status: () => find('[data-role="bulk-status"]').textContent };
 }
 
-describe('the search field of the graph page', () => {
+describe('the search field of the graph view', () => {
   it('goes from one matching node to the next with Enter, and back with Shift+Enter', () => {
     const page = open({ page: 'graph' });
     const search = page.find<HTMLInputElement>('input[data-role="search"]');

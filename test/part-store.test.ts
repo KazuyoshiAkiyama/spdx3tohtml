@@ -30,7 +30,7 @@ const PART_JSON = (): number => Number(/class="jsonld-part"[^>]*data-json="(\d+)
 const stored = (html: string, cacheCharacters: number, pool = partPool(workerSource, 2)) => openStore({ found: partsOf(html), pool, task: { kind: 'index' }, asElement: (value) => value, onPart: () => {}, cacheCharacters });
 
 describe('the store of the parts', () => {
-  it('keeps a held part, and lets parts that no hold keeps go, least recently used first', async () => {
+  it('keeps a pinned part, and frees parts that no pin keeps, least recently used first', async () => {
     const pool = partPool(workerSource, 2);
     after(() => pool.close());
     const { store } = await stored(page, Math.floor(PART_JSON() * 2.5), pool);

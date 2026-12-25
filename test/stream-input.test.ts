@@ -75,7 +75,7 @@ describe('a conversion of edge inputs', () => {
   });
 });
 
-describe('the count of numbers that a double does not carry, wherever a read chunk ends', () => {
+describe('the count of numbers that a double does not represent exactly, wherever a read chunk ends', () => {
   const table: [string, number][] = [
     ['"a":9007199254740993', 1],
     ['"a":9007199254740992', 0],

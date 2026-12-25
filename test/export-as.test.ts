@@ -179,7 +179,7 @@ describe('exporting an edited document', () => {
     assert.equal(notice.hidden, true);
   });
 
-  it('writes the original again after Undo brings the document back, and the new identity again after Redo', async () => {
+  it('writes the original again after Undo brings the document back, and the new identifier again after Redo', async () => {
     const { click, edit, settle, picks, dialog, find } = open('/work/report.html', 'file:', (name) => name);
     const exportFile = async (): Promise<string> => {
       click('header button[data-role="export-as"]');
@@ -215,7 +215,7 @@ describe('exporting an edited document', () => {
     assert.equal(find('[data-role="export-notice"]').hidden, false);
   });
 
-  it('restates an edited document in Export JSON-LD and Export HTML too, and leaves an unedited one as it was read', async () => {
+  it('writes a new CreationInfo and identifier for an edited document in Export JSON-LD and Export HTML too, and leaves an unedited one as it was read', async () => {
     const page = open('/work/report.html', 'file:');
     const blobs: Blob[] = [];
     const create = URL.createObjectURL;
@@ -244,7 +244,7 @@ describe('exporting an edited document', () => {
     });
   });
 
-  it('opens the exported page with the edit, the language and no Not exported mark, and exports it again as the next edited identity', async () => {
+  it('opens the exported page with the edit, the language and no Not exported mark, and exports it again with the next identifier', async () => {
     const first = open('/work/report.html', 'file:', (name) => name);
     first.click('button[data-lang="ja"]');
     first.edit('2.0');
@@ -434,7 +434,7 @@ describe('exporting an edited document', () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it('moves every reference to an element renamed in the inspector, keeps its creation information, and counts the moved references', async () => {
+  it('moves every reference to an element renamed in the details panel, keeps its creation information, and counts the moved references', async () => {
     const { root, notice } = await exported(sourceWith((graph) => {
       (byId(graph, 'urn:ann') ?? {})['comment'] = 'urn:p';
       graph.push(
@@ -449,7 +449,7 @@ describe('exporting an edited document', () => {
     assert.match(notice, /References updated to a changed spdxId or @id: 3\./);
   });
 
-  it('moves every reference to an element whose @id changed in the inspector', async () => {
+  it('moves every reference to an element whose @id changed in the details panel', async () => {
     const { root } = await exported(sourceWith((graph) => {
       const pkg = byId(graph, 'urn:p') ?? {};
       delete pkg['spdxId'];

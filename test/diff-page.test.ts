@@ -167,7 +167,7 @@ describe('the page of a diff', () => {
     assert.equal(page.key('s').defaultPrevented, false);
   });
 
-  it('speaks Japanese', () => {
+  it('is in Japanese', () => {
     const page = open({ lang: 'ja' });
     assert.deepEqual(page.names().slice(0, 2), ['alpha 変更あり', 'new-lib 追加']);
     assert.equal(page.find('[data-role="diff-base"]').textContent, 'before.spdx.json と比較');

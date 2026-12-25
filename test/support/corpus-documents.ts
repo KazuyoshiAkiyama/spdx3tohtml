@@ -137,7 +137,7 @@ export function describeDocuments(samples: readonly Sample[]): void {
           assert.deepEqual(seen, []);
         });
 
-        it('is exported as JSON-LD with the same meaning, again after it is read again', async (t) => {
+        it('is exported as JSON-LD with the same normalized document, again after it is read again', async (t) => {
           if (!presentOrSkip(sample, t)) return;
           const read = sampleText(sample);
           const first = await exportJson(await embedded(sample, index));

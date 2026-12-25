@@ -7,7 +7,7 @@ import { cellSelector, docOf, fire, NESTED, open, PURL_GIVEN_TWICE, rel, ROW, SA
 
 const panelRows = (panel: Element, section: string): string[][] => [...panel.querySelectorAll(`section[data-section="${section}"] dl > div`)].map((pair) => [pair.querySelector('dt')?.textContent ?? '', pair.querySelector('dd')?.textContent ?? '']);
 
-describe('table page', () => {
+describe('table view', () => {
   it('opens on the Packages tab and leaves the graph undrawn until its page is shown', () => {
     const { find, page, names, counts, attached, click } = open();
     assert.equal(page(), 'table');
@@ -53,7 +53,7 @@ describe('table page', () => {
     assert.equal(find('[data-role="document-tab"]'), panel);
   });
 
-  it('splits a nested document over the tabs, rolls each package up, and names the owner of each file', () => {
+  it('splits a nested document over the tabs, summarizes each package, and names the owner of each file', () => {
     const { tab, table, names, counts, click, find } = open(NESTED);
     assert.deepEqual(counts(), { packages: '3', vulnerabilities: '0', files: '5', licenses: '3', relationships: '17', document: '1', other: '5' });
     assert.deepEqual(table('name', 'type', 'supplier', 'concluded', 'declared', 'copyright', 'purl', 'cpe', 'notice', 'files', 'dependencyCount', 'dependencies'), [
@@ -131,7 +131,7 @@ describe('table page', () => {
     assert.equal(cell('stray.txt', 'package').textContent, 'パッケージなし');
   });
 
-  it('splits the incomplete sample over the tabs and shows its gaps as empty cells', () => {
+  it('splits the incomplete sample over the tabs and shows its missing properties as empty cells', () => {
     const { tab, cell, counts } = open(fixture('incomplete-sample.spdx.json'));
     assert.deepEqual(counts(), { packages: '4', vulnerabilities: '0', files: '4', licenses: '2', relationships: '13', document: '1', other: '3' });
     for (const column of ['version', 'supplier', 'declared', 'concluded', 'copyright']) assert.equal(cell('libcodec', column).textContent, '', column);
@@ -200,7 +200,7 @@ describe('table page', () => {
     assert.deepEqual(chips.slice(0, 4).map((chip) => chip.tagName), ['BUTTON', 'BUTTON', 'BUTTON', 'SPAN']);
   });
 
-  it('shows the element of a selected row, of a focused row, and of a clicked chip in the bottom inspector', () => {
+  it('shows the element of a selected row, of a focused row, and of a clicked chip in the details panel below', () => {
     const { row, cell, fire, inspected, tab, rows, find } = open();
     assert.match(find('#details-panel').textContent ?? '', /No object is selected/);
     fire(row('library'), 'click');
@@ -225,7 +225,7 @@ describe('table page', () => {
     assert.deepEqual(rows().filter((item) => item.hasAttribute('aria-selected')), targets);
   });
 
-  it('opens the full content of an overflow cell in a popup that Escape closes', () => {
+  it('opens the full content of a cell with more values than it shows in a popup that Escape closes', () => {
     const { cell, fire, find, root, document, inspected } = open();
     const hashes = cell('firmware', 'hashes').querySelector('button[data-role="cell-overflow"]');
     assert.ok(hashes);
@@ -307,7 +307,7 @@ describe('table pages', () => {
     assert.match(root.querySelector('[data-role="table-shown"]')?.textContent ?? '', /Showing 2500 of 2500/);
   });
 
-  it('walks past the edge of a page with the arrow keys onto the next and the previous page', () => {
+  it('moves past the edge of a page with the arrow keys onto the next and the previous page', () => {
     const { row, names, inspected } = open(MANY, UNCHECKED);
     fire(row('p0999'), 'keydown', 'ArrowDown');
     assert.deepEqual([names()[0], inspected()], ['p1000', 'p1000']);
@@ -564,8 +564,8 @@ describe('headings and the column picker', () => {
   });
 });
 
-describe('folding the toolbar of the header', () => {
-  it('folds to a bar with the control that opens it, keeps the fold across pages and selections, and opens again', () => {
+describe('collapsing the toolbar of the header', () => {
+  it('collapses to a bar with the control that opens it, stays collapsed across views and selections, and opens again', () => {
     const { root, find, click, row, fire } = open();
     const shell = find('.shell');
     const toggle = find('header button[data-role="header-collapse"]');
@@ -599,7 +599,7 @@ describe('folding the toolbar of the header', () => {
     assert.equal(root.querySelectorAll('button[data-role="header-collapse"]').length, 1);
   });
 
-  it('closes the Menu panel when the toolbar folds', () => {
+  it('closes the Menu panel when the toolbar collapses', () => {
     const { find, click } = open();
     click('button[data-role="menu"]');
     assert.equal(find('[data-role="menu-panel"]').hidden, false);
@@ -609,8 +609,8 @@ describe('folding the toolbar of the header', () => {
   });
 });
 
-describe('folding the details panel', () => {
-  it('folds to a bar that names the selection, stays folded on a selection, and opens from the bar', () => {
+describe('collapsing the details panel', () => {
+  it('collapses to a bar that names the selection, stays collapsed on a selection, and opens from the bar', () => {
     const { root, find, click, row, fire, inspected } = open();
     const shell = find('.shell');
     const toggle = find('button[data-role="details-panel-collapse"]');
@@ -637,7 +637,7 @@ describe('folding the details panel', () => {
     assert.ok(root.querySelector('#side #details-panel'));
   });
 
-  it('keeps the fold across the two pages and a selection in the graph', () => {
+  it('stays collapsed across the two views and a selection in the graph', () => {
     const { find, click, row, fire } = open();
     const shell = find('.shell');
     click('button[data-role="mode-edit"]');
@@ -651,7 +651,7 @@ describe('folding the details panel', () => {
     assert.equal(find('[data-role="details-panel-label"]').textContent, 'tool · software_Package');
   });
 
-  it('opens for a request that names the panel: a cell that the inspector edits, the Menu entry, and the Menu switch', () => {
+  it('opens for a request that names the panel: a cell that the details panel edits, the Menu entry, and the Menu switch', () => {
     const { find, click, cell, fire } = open();
     const shell = find('.shell');
     const collapsed = (): void => {

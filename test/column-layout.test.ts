@@ -88,7 +88,7 @@ describe('the default column layout', () => {
   });
 });
 
-describe('a table page with a layout', () => {
+describe('a table view with a layout', () => {
   it('lists the columns in the order of the file, a property column among the known ones, and leaves out the others', () => {
     const root = open(resolveLayout({ version: 1, tables: { packages: { columns: { packageVersion: {}, builtTime: {}, name: {}, spdxId: {} } } } }));
     assert.deepEqual(heads(root), ['version', 'property:builtTime', 'name', 'id']);

@@ -44,30 +44,30 @@ describe('label selection', () => {
     assert.deepEqual(box, { id: 'a', side: 'below', width: 80, left: 58, top: 59, right: 142, bottom: 59 + LABEL_SIZE + 4 });
   });
 
-  it('draws a label that the left edge of the stage would cut to the right of its node', () => {
+  it('draws a label that the left edge of the graph area would cut to the right of its node', () => {
     const box = boxOf(candidate('a', 72, 50), AREA);
     assert.deepEqual(box, { id: 'a', side: 'right', width: 80, left: 81, top: 42, right: 165, bottom: 58 });
     assert.equal(boxOf(candidate('a', 100, 50), AREA)?.side, 'below');
   });
 
-  it('draws a label that the right edge of the stage would cut to the left of its node', () => {
+  it('draws a label that the right edge of the graph area would cut to the left of its node', () => {
     const box = boxOf(candidate('a', 370, 50), AREA);
     assert.deepEqual(box, { id: 'a', side: 'left', width: 80, left: 277, top: 42, right: 361, bottom: 58 });
   });
 
-  it('gives a label that no side holds whole the widest room, and that room is inside the stage', () => {
+  it('gives a label that no side holds whole the widest room, and that room is inside the graph area', () => {
     const box = boxOf(candidate('wide', 120, 50, { width: 400 }), AREA);
     assert.deepEqual([box?.side, box?.left, box?.right, box?.width], ['right', 129, AREA.right, AREA.right - 129 - 4]);
     const centered = boxOf(candidate('wide', 217, 50, { width: 400 }), AREA);
     assert.deepEqual([centered?.side, centered?.left, centered?.right], ['below', AREA.left, AREA.right]);
   });
 
-  it('leaves the label of a node outside the stage below it, at its whole width', () => {
+  it('leaves the label of a node outside the graph area below it, at its whole width', () => {
     const box = boxOf(candidate('gone', -30, 50), AREA);
     assert.deepEqual([box?.side, box?.width], ['below', 80]);
   });
 
-  it('keeps every chosen label of a node on the stage inside the stage, without a collision', () => {
+  it('keeps every chosen label of a node in the graph area inside that area, without a collision', () => {
     const boxes = chooseLabels(column(1), AREA);
     const inArea = new Set(column(1).filter((entry) => entry.x >= AREA.left + SHORTEST_LABEL && entry.x <= AREA.right - SHORTEST_LABEL).map((entry) => entry.id));
     assert.ok(boxes.some((box) => box.side !== 'below'));
@@ -115,7 +115,7 @@ describe('label selection', () => {
   });
 });
 
-describe('rank folding', () => {
+describe('long ranks', () => {
   const star = (files: number): GraphElements => {
     const node = (id: string, index: number, order: number): GraphElements['nodes'][number] => ({ data: { id, key: id, label: id, color: '#000000', shape: 'rectangle', size: 30, index, degree: 1, order } });
     const elements: GraphElements = { nodes: [node('doc', 0, 0), node('pkg', 1, 1)], edges: [{ data: { id: 'doc-pkg', source: 'doc', target: 'pkg', label: 'contains', color: '#000000', kind: 'structure' } }] };
@@ -130,7 +130,7 @@ describe('rank folding', () => {
     return { width: Math.max(...all.map((at) => at.x)), height: Math.max(...all.map((at) => at.y)) };
   };
 
-  it('folds a long rank into lanes, so the layout keeps the proportions of the screen', () => {
+  it('wraps a long rank into several rows, so the layout keeps the proportions of the screen', () => {
     const elements = star(120);
     const wide = layoutPositions(elements, 'dagre', 'LR');
     const wideExtent = extent(wide);

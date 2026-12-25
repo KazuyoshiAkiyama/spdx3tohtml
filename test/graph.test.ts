@@ -39,7 +39,7 @@ describe('graph labels', () => {
 });
 
 describe('graph layout', () => {
-  it('follows the canvas: left to right when wide, top to bottom when tall', () => {
+  it('follows the graph area: left to right when wide, top to bottom when tall', () => {
     assert.equal(flowDirection(1280, 800), 'LR');
     assert.equal(flowDirection(390, 700), 'TB');
     const elements: GraphElements = { nodes: [node('a', 0), node('b', 1)], edges: [edge('e', 'b', 'a')] };
@@ -123,7 +123,7 @@ describe('graph layout', () => {
     assert.ok(radius('c') > radius('a'));
   });
 
-  it('gives way to depth columns above the budget', () => {
+  it('gives way to depth columns above the limit', () => {
     const star = (leaves: number): GraphElements => {
       const nodes = [node('root', 0, { order: 0 })];
       const edges: GraphElements['edges'] = [];

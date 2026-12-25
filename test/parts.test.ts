@@ -180,7 +180,7 @@ describe('the parts', () => {
     assert.equal(partsInHtml(html, 'three', 'root-three').root, null);
   });
 
-  it('refuse a name of a document or a root id that an attribute or a selector cannot carry as it is, and a root attribute that the format sets', async () => {
+  it('refuse a name of a document or a root id that an attribute or a selector cannot contain as it is, and a root attribute that the format sets', async () => {
     for (const name of ['', 'a b', 'a"b', 'a]b']) {
       await assert.rejects(written([], { doc: name }), PartsError, name);
       await assert.rejects(written([], { rootId: name }), PartsError, name);

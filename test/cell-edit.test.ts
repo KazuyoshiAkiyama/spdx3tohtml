@@ -54,7 +54,7 @@ describe('cell editor of a property', () => {
     assert.deepEqual(at(2, 'software_byteRange'), { kind: 'detailsPanel' });
   });
 
-  it('leaves a list, an object, and null to the inspector', () => {
+  it('leaves a list, an object, and null to the details panel', () => {
     assert.deepEqual(at(0, 'originatedBy'), { kind: 'detailsPanel' });
     assert.deepEqual(at(2, 'software_snippetFromFile'), { kind: 'detailsPanel' });
     assert.deepEqual(at(4, 'nothing'), { kind: 'detailsPanel' });

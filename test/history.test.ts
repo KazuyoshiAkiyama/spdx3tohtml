@@ -106,7 +106,7 @@ describe('undo and redo', () => {
     assert.notEqual(find('button[data-role="undo"] path').getAttribute('d'), find('button[data-role="redo"] path').getAttribute('d'));
   });
 
-  it('undoes a search, a view switch, and a drill, and redoes them', () => {
+  it('undoes a search, a view switch, and a neighbor graph, and redoes them', () => {
     const { find, click, search, seen, drawn, select, nodeOf, root } = page();
     const all = drawn();
     search('fstab');
@@ -196,7 +196,7 @@ describe('undo and redo', () => {
 });
 
 describe('view mode', () => {
-  it('locks the inspector fields and answers an attempt with the notice', () => {
+  it('locks the fields of the details panel and answers an attempt with the notice', () => {
     const { find, click, select, nodeOf, key, mounted, view } = page();
     const before = JSON.stringify(mounted.getDocument());
     select(nodeOf('etc/fstab'));

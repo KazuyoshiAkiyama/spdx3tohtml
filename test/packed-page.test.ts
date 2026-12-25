@@ -253,7 +253,7 @@ describe('Export JSON-LD', () => {
     }
   });
 
-  it('writes the bytes that it wrote before after edits, creations, deletions and the stamp', () => {
+  it('writes the bytes that it wrote before after edits, creations, deletions and the new CreationInfo', () => {
     const initial = parseDocument(RICH);
     let doc = setProperty(initial, 1, 'name', 'renamed \u2028 </script>');
     doc = createElement(doc, { type: 'software_Package', name: 'new' });

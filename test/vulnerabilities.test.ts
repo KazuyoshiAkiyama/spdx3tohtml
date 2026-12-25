@@ -109,7 +109,7 @@ describe('the Vulnerabilities tab', () => {
     assert.deepEqual(overflow(detail('CVE-2026-1005', 'epsilon'), 'assessments'), ['CVSS v3 7.5 high', 'EPSS 0.04 percentile 0.87', 'SSVC attend', 'Exploit catalog kev exploited']);
   });
 
-  it('points a jump at the package, and marks a product that matches no package', () => {
+  it('links to the package, and marks a product that matches no package', () => {
     const productOf = (product: string): Cell | undefined => rows.find((row) => cellText(row.cells().product) === product)?.cells().product;
     assert.deepEqual(productOf('alpha'), { kind: 'link', text: 'alpha', target: indexOf(doc, 'alpha') });
     assert.deepEqual(productOf('pkg:npm/zeta'), { kind: 'link', text: 'pkg:npm/zeta', target: null });

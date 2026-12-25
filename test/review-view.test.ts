@@ -157,8 +157,8 @@ describe('box select and Relate', () => {
   });
 });
 
-describe('graph pane failure', () => {
-  it('keeps the table, inspector, and validation working when the graph cannot be drawn', () => {
+describe('failure of the graph view', () => {
+  it('keeps the table, details panel, and validation working when the graph cannot be drawn', () => {
     const source = documentOf([
       { type: 'software_Package', spdxId: 'urn:a', name: 'alpha' },
       { type: 'software_File', spdxId: 'urn:b', name: 'beta' },
@@ -203,7 +203,7 @@ describe('type filter', () => {
   });
 });
 
-describe('inspector editing', () => {
+describe('editing in the details panel', () => {
   const source = documentOf([
     INFO,
     { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: '_:info' },
@@ -287,7 +287,7 @@ describe('inspector editing', () => {
     assert.equal(stored('jsonBad'), undefined);
   });
 
-  it('keeps text typed into a field when Escape closes the card', () => {
+  it('keeps text typed into a field when Escape closes the popup', () => {
     const page = open(source, { mode: 'view' });
     page.selectNode(2, 'node');
     assert.equal(page.root.querySelector('[data-role="graph-popup"]') !== null, true);
@@ -351,7 +351,7 @@ describe('create relationship dialog', () => {
     const created = graphOf(page.mounted.getDocument()).at(-1);
     assert.deepEqual([created?.['from'], created?.['to'], created?.['relationshipType'], created?.['creationInfo']], ['urn:a', ['urn:b'], 'dependsOn', '_:info']);
   });
-  it('stops at 300 candidates, says how many more match, and keeps a selected one beyond the cap', () => {
+  it('stops at 300 candidates, says how many more match, and keeps a selected one beyond the limit', () => {
     const packages = Array.from({ length: 450 }, (_, n) => ({ type: 'software_Package', spdxId: `urn:p:${n}`, name: `pkg ${n}`, creationInfo: '_:info' }));
     const page = open(documentOf([INFO, ...packages, { type: 'software_File', spdxId: 'urn:last', name: 'zeta', creationInfo: '_:info' }]));
     click(page, 'button[data-role="open-relationship"]');
@@ -551,7 +551,7 @@ describe('search', () => {
 });
 
 describe('selection across views', () => {
-  it('clears a selection the human view does not draw', () => {
+  it('clears a selection that the simplified graph does not draw', () => {
     const page = open(documentOf([
       INFO,
       { type: 'Person', spdxId: 'urn:agent', name: 'Ann', creationInfo: '_:info' },
@@ -621,7 +621,7 @@ describe('table keyboard access', () => {
   });
 });
 
-describe('graph elements and card', () => {
+describe('graph elements and popup', () => {
   function popupOf(root: ParentNode): { head: string[]; core: string[]; creation: string[]; relations: string[]; rest: string[] } {
     const popup = root.querySelector('[data-role="graph-popup"]');
     assert.ok(popup);
@@ -646,7 +646,7 @@ describe('graph elements and card', () => {
     return Object.fromEntries((elements?.nodes ?? []).map((node) => [node.data.label, node.data.side]));
   }
 
-  it('draws each relationship of a package document as a node in the pure view, and a license outside the document as a terminal', () => {
+  it('draws each relationship of a package document as a node in the full graph, and a license outside the document as an external node', () => {
     const source = fixture('agl-base-files.spdx.json');
     const graph = graphOf(parseDocument(source));
     const relationship = graph.findIndex((obj) => obj['relationshipType'] === 'hasDeclaredLicense');
@@ -664,7 +664,7 @@ describe('graph elements and card', () => {
     assert.ok(full?.edges.some((edge) => edge.data.source === `n${relationship}` && edge.data.label === 'hasDeclaredLicense'));
   });
 
-  it('shows the card of a package with the names of its supplier and license, a short checksum, each identifier, the keys of its profile, its relationships, and its summary and description last', () => {
+  it('shows the popup of a package with the names of its supplier and license, a short checksum, each identifier, the keys of its profile, its relationships, and its summary and description last', () => {
     const { root, select, nodeOf } = graphPage(fixture('minimum-elements.spdx.json'));
     select(nodeOf('enriched-app'));
     const popup = popupOf(root);
@@ -681,7 +681,7 @@ describe('graph elements and card', () => {
     assert.deepEqual(popup.rest.map((line) => line.split('=')[0]), ['summary', 'description']);
   });
 
-  it('draws each element of the minimum elements in the shape of its tier, and its CreationInfo from the SpdxDocument only', () => {
+  it('draws each element of the minimum elements in the shape of its type, and its CreationInfo from the SpdxDocument only', () => {
     const source = fixture('minimum-elements.spdx.json');
     const { seen, click, nodeOf } = graphPage(source);
     const overview = seen.at(-1);
@@ -708,7 +708,7 @@ describe('graph elements and card', () => {
     assert.ok(seen.at(-1)?.edges.some((edge) => edge.data.label === 'creationInfo' && edge.data.source === `n${dependsOn}`));
   });
 
-  it('drills from a package to its license in the graph and not to the license of its dependency', () => {
+  it('shows the neighbors of a package with its license in the graph and not to the license of its dependency', () => {
     const { seen, select, nodeOf, click } = graphPage(fixture('minimum-elements.spdx.json'));
     const app = nodeOf('enriched-app');
     select(app);
@@ -732,7 +732,7 @@ describe('graph elements and card', () => {
     assert.equal(detail?.nodes.some((node) => node.data.label.includes('dad6bcaca591')), false);
   });
 
-  it('shows on a card a license outside the document by its id, each target of a relationship, an incoming relationship, and a short checksum whole', () => {
+  it('shows in a popup a license outside the document by its id, each target of a relationship, an incoming relationship, and a short checksum whole', () => {
     const { root, select } = graphPage(JSON.stringify({
       '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld',
       '@graph': [
@@ -783,7 +783,7 @@ describe('graph elements and card', () => {
     assert.deepEqual(popupOf(root).core, ['spdxId=f', 'verifiedUsing=sha1: abc']);
   });
 
-  it('titles the card of an element without a name with its id, shortened past 28 characters', () => {
+  it('titles the popup of an element without a name with its id, shortened past 28 characters', () => {
     const ids = ['urn:spdx:0123456789abcdefghij-0123456789', `urn:${'a'.repeat(24)}`, `urn:${'a'.repeat(25)}`, 'urn:short'];
     const { root, select } = graphPage(JSON.stringify({ '@context': 'c', '@graph': ids.map((spdxId) => ({ type: 'software_File', spdxId })) }));
     const titles = ids.map((_, at) => {
@@ -793,7 +793,7 @@ describe('graph elements and card', () => {
     assert.deepEqual(titles, ['urn:spdx:012…23456789', ids[1], `urn:aaaaaaaa…${'a'.repeat(8)}`, 'urn:short']);
   });
 
-  it('shows the draft keys of SPDX 2 on a card when the SPDX 3 key is absent, and the SPDX 3 supplier when both are present', () => {
+  it('shows the draft keys of SPDX 2 in a popup when the SPDX 3 key is absent, and the SPDX 3 supplier when both are present', () => {
     const { root, select } = graphPage(JSON.stringify({
       '@context': 'c',
       '@graph': [
@@ -853,7 +853,7 @@ describe('graph elements and card', () => {
     assert.ok(contains.every((edge) => edge.data.color === '#2a9d8f'));
   });
 
-  it('drills from a file to its license, its container, its document and the agents of its CreationInfo, and not to its checksum', () => {
+  it('shows the neighbors of a file: its license, its container, its document and the agents of its CreationInfo, and not to its checksum', () => {
     const { seen, select, nodeOf, click } = graphPage(JSON.stringify({
       '@context': 'c',
       '@graph': [
@@ -902,7 +902,7 @@ describe('graph elements and card', () => {
     assert.deepEqual(edges.map((edge) => `${edge.data.label} ${edge.data.kind}`).sort(), ['contains structure', 'contains structure', 'dependsOn structure', 'generatedBy provenance', 'mystery structure']);
   });
 
-  it('counts the edges of a node at both ends and its links, and draws a node of the pure view in the size of its kind, bigger with each edge up to 10', () => {
+  it('counts the edges of a node at both ends and its links, and draws a node of the full graph in the size of its type, bigger with each edge up to 10', () => {
     const names = (prefix: string, count: number): string[] => Array.from({ length: count }, (_, at) => `${prefix}${at}`);
     const links = (from: string, to: string[]): object[] => to.map((target) => ({ type: 'Relationship', relationshipType: 'dependsOn', from, to: [target] }));
     const { seen, click } = graphPage(JSON.stringify({

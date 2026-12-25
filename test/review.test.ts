@@ -31,8 +31,8 @@ function documentOf(graph: unknown[]): SpdxDocument {
   return parseDocument(JSON.stringify({ '@context': 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld', '@graph': graph }));
 }
 
-describe('relatives', () => {
-  it('lists the children as the mirror of the parents, once each, and none for itself, a missing element, or a relationship', () => {
+describe('related elements', () => {
+  it('lists the references as the mirror of the referencing elements, once each, and none for itself, a missing element, or a relationship', () => {
     const doc = parseDocument(JSON.stringify({ '@graph': [
       { type: 'SpdxDocument', spdxId: 'urn:doc', rootElement: ['urn:a'] },
       { type: 'software_Package', spdxId: 'urn:a', name: 'a' },
@@ -156,7 +156,7 @@ describe('inline objects', () => {
     assert.equal(documentIndex(documentOf([{ type: 'Person', spdxId: 'urn:a', creationInfo: '_:i' }])).inlineObjects, 0);
   });
 
-  it('reads the id of an inline endpoint and shows the inline CreationInfo on the card', () => {
+  it('reads the id of an inline endpoint and shows the inline CreationInfo in the popup', () => {
     const full = graphElements(doc, ALL, { graphStyle: 'full' });
     assert.equal(full.nodes.some((node) => node.data.external === 'urn:inline'), true);
     const popup = popupModel(doc, 1);
@@ -195,7 +195,7 @@ describe('property references', () => {
     assert.deepEqual([...index.byId.keys()].flatMap((id) => relationshipsOf(index, id)), []);
   });
 
-  it('draws rootElement and subject in the human view and every reference in the pure view', () => {
+  it('draws rootElement and subject in the simplified graph and every reference in the full graph', () => {
     const simplified = graphElements(doc, ALL, { graphStyle: 'simplified' });
     const simplifiedLinks = simplified.edges.filter((edge) => edge.data.kind === 'property').map((edge) => `${edge.data.source} ${edge.data.label} ${edge.data.target}`).sort();
     assert.deepEqual(simplifiedLinks, ['n2 rootElement n3', 'n4 subject n3']);
@@ -220,8 +220,8 @@ describe('property references', () => {
   });
 });
 
-describe('show-neighbors into a hub', () => {
-  it('caps each side and reports how many neighbors are hidden', () => {
+describe('the neighbor graph of an element with many neighbors', () => {
+  it('limits each side and reports how many neighbors are hidden', () => {
     const files = Array.from({ length: 300 }, (_, index) => ({
       type: 'software_File',
       spdxId: `urn:f${index}`,
@@ -254,7 +254,7 @@ describe('SPDX individuals', () => {
     { type: 'Relationship', spdxId: 'urn:t', from: 'urn:p', to: ['urn:elsewhere'], relationshipType: 'dependsOn' },
   ]);
 
-  it('draws NOASSERTION and NONE as labelled nodes in the human view', () => {
+  it('draws NOASSERTION and NONE as labelled nodes in the simplified graph', () => {
     const simplified = graphElements(doc, ALL, { graphStyle: 'simplified' });
     const individuals = simplified.nodes.filter((node) => node.data.external !== undefined);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NONE']);
@@ -262,7 +262,7 @@ describe('SPDX individuals', () => {
     assert.equal(simplified.edges.every((edge) => edge.data.source === 'n0'), true);
   });
 
-  it('names the individual on the license row of the card', () => {
+  it('names the individual on the license row of the popup', () => {
     const row = popupModel(doc, 0)?.core.find((line) => line.key === 'hasDeclaredLicense');
     assert.equal(row?.text, 'NOASSERTION');
     assert.equal(row?.title, NO_ASSERTION);
@@ -288,7 +288,7 @@ describe('the key of a node', () => {
     assert.equal(full?.data.key, 'urn:outside');
   });
 
-  it('differs for every NOASSERTION and NONE of the human view, which draws one node for each relationship and anchor', () => {
+  it('differs for every NOASSERTION and NONE of the simplified graph, which draws one node for each relationship and the element at its other end', () => {
     const individuals = graphElements(doc, ALL, { graphStyle: 'simplified' }).nodes.filter((node) => node.data.external !== undefined);
     assert.equal(individuals.length, 4);
     assert.deepEqual(individuals.map((node) => node.data.label).sort(), ['NOASSERTION', 'NOASSERTION', 'NOASSERTION', 'NONE']);
@@ -342,7 +342,7 @@ describe('edge colors', () => {
 });
 
 describe('validation messages', () => {
-  it('names the offending key and drops the umbrella errors', () => {
+  it('names the unknown key and leaves out the "must match then schema" errors', () => {
     const doc = parseDocument(fixture('agl-base-files.spdx.json'));
     const graph = graphOf(doc).map((obj, index) => index === 3 ? { ...obj, notInSchema: 1 } : obj);
     const issues = validateDocument(documentOf(graph));

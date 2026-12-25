@@ -149,7 +149,7 @@ describe('the details of a license', () => {
     assert.equal(licenses(), 1);
   });
 
-  it('hold no text of the list for a listed license that carries its own', () => {
+  it('hold no text of the list for a listed license that has its own', () => {
     const { root, choose } = open(true, false, source(listed({ name: 'MIT', simplelicensing_licenseText: 'Our own copy' })));
     choose('MIT');
     assert.equal(root.querySelector('[data-role="listed-text"]'), null);

@@ -22,8 +22,8 @@ function open(start: 'graph' | 'table' = 'graph') {
   return { root, click, popup, relationship, pick: (index: number) => pick(index, 'edge') };
 }
 
-describe('the graph card of a selected relationship', () => {
-  it('stays closed when the trail goes back to a relationship that was selected before the drill', () => {
+describe('the popup of a selected relationship', () => {
+  it('stays closed when the breadcrumb goes back to a relationship that was selected before the neighbor graph', () => {
     const page = open();
     page.pick(page.relationship);
     page.click(page.root.querySelector('#details-panel [data-role="show-neighbors"]'));

@@ -83,7 +83,7 @@ describe('the records of the corpus', () => {
 
 describeDocuments(SAMPLES.filter((sample) => !isFetched(sample)));
 
-describe('the meaning of a document', () => {
+describe('the normalized document', () => {
   const base = JSON.stringify({
     '@context': 'c',
     '@graph': [

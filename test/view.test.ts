@@ -199,7 +199,7 @@ describe('mount', () => {
     assert.match(root.textContent ?? '', /evil\.example/);
   });
 
-  it('shows markup as text in the cells of a table page, in the cell popup and in the document panel', () => {
+  it('shows markup as text in the cells of a table, in the cell popup and in the Document tab', () => {
     const markup = '<img src="https://evil.example/x">';
     const root = freshRoot();
     mount({
@@ -354,7 +354,7 @@ describe('mount', () => {
     assert.equal(notExported.hidden, false);
   });
 
-  it('refuses an identifier that another object carries', () => {
+  it('refuses an identifier that another object has', () => {
     const root = freshRoot();
     const mounted = mount({
       root,
@@ -440,7 +440,7 @@ function snapshot(elements: GraphElements, layout: string): { layout: string; no
 }
 
 describe('graph controls', () => {
-  it('opens a property card, drills into the element, and restores the main graph', () => {
+  it('opens a popup, shows the neighbors of the element, and restores the main graph', () => {
     const root = freshRoot();
     const seen: { layout: string; nodes: number; externals: number }[] = [];
     mount({
@@ -626,7 +626,7 @@ describe('graph controls', () => {
     assert.deepEqual([...root.querySelectorAll(ROW)].map((row) => /dependsOn/.test(row.textContent ?? '')), [true]);
   });
 
-  it('closes a pure-view card that the human overview cannot draw as a node', () => {
+  it('closes a popup of the full graph that the simplified graph cannot draw as a node', () => {
     const root = freshRoot();
     const doc = parseDocument(JSON.stringify({
       '@context': 'c',
@@ -835,7 +835,7 @@ describe('navigation', () => {
     assert.equal(empty?.querySelector('button'), null);
   });
 
-  it('keeps a trail through two drills and restores the overview camera', () => {
+  it('keeps a breadcrumb through two neighbor graphs and restores the overview camera', () => {
     const { root, views, click, select, nodeOf } = page();
     const breadcrumb = (): string[] => [...root.querySelectorAll('[data-role="breadcrumb"] button')].map((step) => step.textContent ?? '');
     const pkg = nodeOf('base-files');
@@ -869,7 +869,7 @@ describe('navigation', () => {
     return colors;
   }
 
-  it('draws each class of a Zephyr build in its shape and color, shows the build card, and points the schema issues at generatedFrom', () => {
+  it('draws each class of a Zephyr build in its shape and color, shows the popup of the build, and points the schema issues at generatedFrom', () => {
     const source = fixture('zephyr-shape.spdx.json');
     const { root, select, nodeOf } = page(source);
     const shapes = new Map([...root.querySelectorAll('[data-role="legend-type"]')].map((row) => [row.getAttribute('data-node-type'), row.getAttribute('data-shape')]));

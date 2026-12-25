@@ -48,7 +48,7 @@ describe('a property whose two values read the same', () => {
 });
 
 describe('the diff of the fixture pair', () => {
-  it('holds exactly the known elements in each set, with the basis that matched them', () => {
+  it('holds exactly the known elements in each set, with what matched them', () => {
     assert.deepEqual(outcome(before, after), {
       added: ['Apache-2.0', 'new-lib', 'new.c'],
       removed: ['gone.c', 'old-lib'],

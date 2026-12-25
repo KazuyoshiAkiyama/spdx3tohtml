@@ -45,7 +45,7 @@ describe('the options that change the page', () => {
     assert.equal(CHOICES.length, 216);
   });
 
-  it('write, for each combination, a page that carries those four choices and no other', async () => {
+  it('write, for each combination, a page that has those four choices and no other', async () => {
     const hashes = new Set<string>();
     for (const { edit, view, lang, theme } of CHOICES) {
       const result = await page(['--edit', edit, '--view', view, '--lang', lang, '--theme', theme]);

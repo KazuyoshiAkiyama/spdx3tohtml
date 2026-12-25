@@ -41,7 +41,7 @@ describe('the cells of the table rows', () => {
     assert.deepEqual(shown, ['5:0:0 p f1', '5:0:1 p f2', '6:0:1 g1 f1', '6:0:3 g1 f2']);
   });
 
-  it('of a tab are let go once the tabs read after it hold more than 1,000,000 rows', async () => {
+  it('of a tab are freed once the tabs read after it hold more than 1,000,000 rows', async () => {
     const doc = parseDocument(MANY_ROWS);
     const [file] = tabRows(doc, 'files', null);
     assert.ok(file);
@@ -56,7 +56,7 @@ describe('the cells of the table rows', () => {
     assert.equal(JSON.stringify(file.cells()), shown);
   });
 
-  it('of a document that was replaced are let go', async () => {
+  it('of a document that was replaced are freed', async () => {
     const read = (): WeakRef<object> => {
       const [file] = tabRows(parseDocument(fixture('rich-sample.spdx.json')), 'files', null);
       assert.ok(file);
@@ -68,7 +68,7 @@ describe('the cells of the table rows', () => {
     assert.equal(held.deref(), undefined);
   });
 
-  it('of a diff tab are let go once the tabs read after it hold more than 1,000,000 rows', async () => {
+  it('of a diff tab are freed once the tabs read after it hold more than 1,000,000 rows', async () => {
     const text = fixture('rich-sample.spdx.json');
     const base = { name: 'base', doc: parseDocument(text) };
     const doc = parseDocument(text);

@@ -126,7 +126,7 @@ function noticesOfPage(args: string[]): Notices {
 
 describe('the notices inside the generated page', () => {
   for (const [label, args] of MODES) {
-    it(`carry the MIT notice of every bundled library in ${label}`, () => {
+    it(`contain the MIT notice of every bundled library in ${label}`, () => {
       const notices = noticesOfPage(args);
       for (const [name, holder] of LIBRARIES) {
         const found = notices.packages.find((entry) => entry.name === name);

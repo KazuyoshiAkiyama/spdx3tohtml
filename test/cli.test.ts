@@ -637,7 +637,7 @@ describe('built cli', () => {
     assert.deepEqual(await readdir(cwd), []);
   });
 
-  it('embeds the AGL fixture without external references', async () => {
+  it('embeds the Automotive Grade Linux fixture without external references', async () => {
     const { spawnSync } = await import('node:child_process');
     const cwd = tempDir('spdx3-bin-');
     const output = join(cwd, 'agl.html');

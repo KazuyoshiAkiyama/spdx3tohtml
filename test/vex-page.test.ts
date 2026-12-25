@@ -390,7 +390,7 @@ function pressBadge(page: ReturnType<typeof open>, name: string, status: string)
 describe('exporting a page that has statements', () => {
   const plain = `${JSON.stringify(JSON.parse(SBOM), null, 2)}\n`;
 
-  it('writes the document with no OpenVEX data and no new identity, and leaves the page unedited', async () => {
+  it('writes the document with no OpenVEX data and no new identifier, and leaves the page unedited', async () => {
     const page = open();
     const [json] = await page.exportFiles('export-json');
     assert.equal(json, plain);

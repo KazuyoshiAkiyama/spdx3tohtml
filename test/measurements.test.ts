@@ -19,9 +19,9 @@ it('names the machine, the versions, the document and the number of runs of ever
 const limits: MeasureLimit[] = JSON.parse(readFileSync(repoPath('scripts/measure-limits.json'), 'utf8'));
 const rows = readRows(readFileSync(repoPath('docs/measurements.tsv'), 'utf8'));
 
-describe('the time ceilings of scripts/measure-limits.json', () => {
+describe('the time limits of scripts/measure-limits.json', () => {
   for (const c of limits) {
-    it(`${c.document}, ${c.metric}: is twice a baseline that docs/measurements.tsv holds from a CI runner`, () => {
+    it(`${c.document}, ${c.metric}: is twice a baseline that docs/measurements.tsv records from a CI runner`, () => {
       const row = rows.find((r) => r.document === c.document && r.metric === c.metric && r.measured === c.measured);
       if (!row?.machine?.startsWith('GitHub runner')) assert.fail(`${c.document}, ${c.metric}: no row from a GitHub runner measured at ${c.measured} in docs/measurements.tsv`);
       assert.equal(Number(row.median), c.baseline, `${c.document}, ${c.metric}: the baseline is not the median of that row`);

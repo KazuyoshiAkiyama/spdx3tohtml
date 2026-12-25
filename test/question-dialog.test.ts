@@ -9,7 +9,7 @@ function question(kind?: string): Question {
   return { ...(kind === undefined ? {} : { kind }), words: () => ({ title: 'Title', message: 'Message', no: 'No', yes: 'Yes', primary: false }), yes: () => {} };
 }
 
-it('a question without a kind leaves no data-kind after one with a kind', () => {
+it('a confirmation dialog without a kind leaves no data-kind after one with a kind', () => {
   const root = freshRoot();
   const built = buildQuestionDialog(globalThis.document, () => 'en', ROLES, question());
   root.append(built.dialog);

@@ -90,7 +90,7 @@ function pinnedPartsOnlyStore(store: PartStore) {
 // The values too, because a field keeps its text outside its markup.
 const documentSections = (panel: HTMLElement): string => `${panel.innerHTML}\n${[...panel.querySelectorAll<HTMLTextAreaElement>('textarea, input')].map((field) => field.value).join('\n')}`;
 
-// The panel of the whole model without what a document past the heap guard leaves out: the copy of the element, the reference warning, the value candidates and the graph.
+// The panel of the whole model without what a document over the heap limit leaves out: the copy of the element, the reference warning, the value candidates and the graph.
 function wholePanel(doc: SpdxDocument, index: number, licenseTexts: LicenseTexts): string {
   const panel = globalThis.document.createElement('div');
   const act = (): void => {};
@@ -365,7 +365,7 @@ describe('a page that opens its parts in workers', () => {
     assert.notEqual(root.querySelector('[data-role="column-picker"]'), null);
   });
 
-  it('gives its tabs the keys and the one tab stop of the table page', async () => {
+  it('gives its tabs the keys and the one tab stop of the table view', async () => {
     const root = freshRoot();
     await mountStoredDocument(root, await openDocument(partsOf(html), CACHE, () => {}), { lang: 'en', diff: false, layout: DEFAULT_LAYOUT, grid: mountPlainGrid });
     const tabs = [...root.querySelectorAll<HTMLElement>('[data-role="tabs"] [role="tab"]')];
@@ -468,7 +468,7 @@ describe('a page that opens its parts in workers', () => {
     assert.deepEqual({ read, most: most - ofPage, left: held - ofPage }, { read: 5 + 6, most: 6, left: 0 });
   });
 
-  it('shows a relative that the user picks in the details', async () => {
+  it('shows a related element that the user picks in the details', async () => {
     const root = await openStored(parseDocument(SAMPLE), { partCharacters: 1 });
     await tableIn(root, 'licenses', []);
     fire(finder(root)(ROW), 'click');
@@ -523,7 +523,7 @@ describe('a page that opens its parts in workers', () => {
     });
   });
 
-  it('keeps the focus in the panel after a jump to a relative, also when its details cannot be read', async () => {
+  it('keeps the focus in the panel after a move to a related element, also when its details cannot be read', async () => {
     let failures = 0;
     const root = await openStored(parseDocument(SAMPLE), { partCharacters: 1, store: (store) => ({ parsed: store.parsed, pin: (parts) => (failures-- > 0 ? Promise.reject(new Error('lost')) : store.pin(parts)) }) });
     await tableIn(root, 'licenses', []);
@@ -582,7 +582,7 @@ describe('a page that opens its parts in workers', () => {
     assert.equal(nameShown(root), 'firmware');
   });
 
-  it('folds the details and unfolds them for a double click on a cell', async () => {
+  it('collapses the details and expands them for a double click on a cell', async () => {
     const root = await openStored(parseDocument(SAMPLE));
     await tableIn(root, 'packages', []);
     const shell = finder(root)('.shell');

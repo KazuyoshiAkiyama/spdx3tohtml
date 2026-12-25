@@ -1,6 +1,6 @@
 // node:assert renders a failing operand with inspect at depth 1000 without custom inspect and without a total bound, so a linkedom
 // document or a graph of shared references renders once per path, and its diff of two long renders takes gigabytes outside the V8 heap.
-// This module renders the operands itself under a total budget and leaves to node:assert only what renders small.
+// This module renders the operands itself under a total limit and leaves to node:assert only what renders small.
 import assert from 'node:assert';
 import { syncBuiltinESMExports } from 'node:module';
 import { inspect, types } from 'node:util';
