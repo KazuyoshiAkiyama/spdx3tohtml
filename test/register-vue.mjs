@@ -1,7 +1,29 @@
 import { registerHooks } from 'node:module';
-import { parseHTML } from 'linkedom';
 import './assert-dom.mjs';
 import { load, resolve } from './vue-loader.mjs';
+
+// linkedom enters every element, attribute and text into one WeakMap. A test file makes millions of them, and V8 then spends a quarter
+// of the run in that table, or tens of seconds when a collection leaves it mostly empty. The maps that linkedom makes while it loads
+// keep each value on its key instead.
+const { WeakMap: WeakTable } = globalThis;
+globalThis.WeakMap = class {
+  #held = Symbol('held');
+  get(key) {
+    return key[this.#held];
+  }
+  set(key, value) {
+    key[this.#held] = value;
+    return this;
+  }
+  has(key) {
+    return this.#held in key;
+  }
+  delete(key) {
+    return delete key[this.#held];
+  }
+};
+const { parseHTML } = await import('linkedom');
+globalThis.WeakMap = WeakTable;
 
 const { window, document } = parseHTML('<!DOCTYPE html><html lang="en"><body></body></html>');
 const names = [
