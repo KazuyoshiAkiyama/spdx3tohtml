@@ -3,7 +3,7 @@ import { createApp } from 'vue';
 import App from '../../src/app/App.vue';
 import { buildClipStatus, copyCommands } from '../../src/app/clipboard.ts';
 import { el } from '../../src/app/dom.ts';
-import { blobInBatches, download } from '../../src/app/download.ts';
+import { download } from '../../src/app/download.ts';
 import { focusIsLost, rememberFocusTarget, restoreFocus } from '../../src/app/focus.ts';
 import { initialLang, text } from '../../src/app/i18n.ts';
 import { buildLicenseDialog } from '../../src/app/license-dialog.ts';
@@ -13,18 +13,20 @@ import { searchField } from '../../src/app/search-field.ts';
 import type { ShellCommands, ShellHandle } from '../../src/app/shell.ts';
 import { columnCheck, createTablePage, type TabCounts, type TablePage, type TablePageModel } from '../../src/app/table-page.ts';
 import type { PagedRows } from '../../src/app/table-pager.ts';
-import { mountTabulator } from '../../src/app/table.ts';
+import { mountTabulator, type Grid } from '../../src/app/table.ts';
 import { DEFAULT_LAYOUT } from '../../src/config/columns.ts';
 import type { Lang } from '../../src/html/page.ts';
-import { activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../../src/model/tables.ts';
-import { TAB_IDS, type TabId } from '../../src/model/tabs.ts';
+import { ADD_ROW, activeColumns, NO_FILTERS, withFilter, type ColumnFilters, type Row, type TableSort } from '../../src/model/tables.ts';
+import type { GridTab, TabId } from '../../src/model/tabs.ts';
 import { parseNotices } from '../../src/notice/notices.ts';
 import { base64Bytes, inflated } from '../../src/parts/codec.ts';
 import { fromBase64, open, turn, type Kernel } from '../kernel.ts';
-import { COLUMNS, givenCells, rowsOf, type Given } from '../rows.ts';
-import { wholeExport } from '../whole-export.mjs';
+import { editing } from '../edits.ts';
+import { readFindings, rowsOf, type Findings } from '../rows.ts';
 
 const SEARCH_DELAY = 200;
+const VERSIONS_DRAWN = 10;
+const PAGE_ROWS = 1000; // As in src/app/table-pager.ts, which does not export it.
 const NOT_HERE: Record<Lang, string> = { en: 'Not part of this trial page', ja: 'この試作ページには含まれていません' };
 const TABS_HERE: readonly TabId[] = ['packages', 'files'];
 
@@ -36,7 +38,7 @@ function takeText(id: string): string {
 
 async function openKernel(onTrap: (error: unknown) => void): Promise<Kernel> {
   const { instance } = await WebAssembly.instantiate(await inflated(base64Bytes(takeText('kernel'))));
-  return open(instance, fromBase64(instance, takeText('packed'), { onTrap }).pipeThrough(new DecompressionStream('gzip')), { onTrap });
+  return open(instance, fromBase64(instance, takeText('image'), { onTrap }).pipeThrough(new DecompressionStream('gzip')), { onTrap });
 }
 
 // The rule of fileStem in src/app/export-as.ts, which it does not export.
@@ -44,12 +46,12 @@ function fileStem(title: string): string {
   return title.replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 80) || 'spdx3tohtml';
 }
 
-function mount(root: HTMLElement, side: Kernel, given: Given): void {
-  const counts = { ...Object.fromEntries(TAB_IDS.map((id, i) => [id, side.counts[i]])), vulnerabilities: null } as TabCounts;
+function mount(root: HTMLElement, side: Kernel, findings: Findings): void {
+  const edits = editing(side, findings);
   const state = {
     lang: initialLang(document),
     // Of the state in the URL only the tab counts here.
-    screen: nextScreen(startScreen('viewOnly', 'table', 'table'), { type: 'tab', tab: decodeNav(location.hash, columnCheck(DEFAULT_LAYOUT)).tab }),
+    screen: nextScreen(startScreen('view', 'table', 'table'), { type: 'tab', tab: decodeNav(location.hash, columnCheck(DEFAULT_LAYOUT)).tab }),
     selected: null as number | null,
     query: '',
     sorts: {} as Partial<Record<TabId, TableSort>>,
@@ -58,6 +60,8 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
   };
   let shell: ShellHandle | null = null;
   let table: TablePage | null = null;
+  let grid: Pick<Grid<Row>, 'scrollToElement'> | null = null;
+  let isExporting = false;
   const headerField = searchField(SEARCH_DELAY);
   const tableField = searchField(SEARCH_DELAY);
   const notice = el(document, 'div', { className: 'table-status large-notice' });
@@ -76,10 +80,23 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
     };
   }
 
+  const isEditing = (): boolean => state.screen.mode.kind === 'edit';
   const send = (event: ScreenEvent): void => {
     state.screen = nextScreen(state.screen, event);
     shell?.show(state.screen);
   };
+  const showQuery = (): void => { root.querySelector<HTMLInputElement>('input[data-role="search"]')!.value = state.query; };
+  // Undo and redo bring back what each version was left with, as the snapshots of src/app/page-commands.ts do.
+  const left = new Map<number, { query: string; selected: number | null }>();
+  function leaving(change: () => void): void {
+    left.set(side.facts().version, { query: state.query, selected: state.selected });
+    change();
+  }
+  const step = (go: () => void) => user(() => {
+    leaving(go);
+    Object.assign(state, left.get(side.facts().version));
+    showQuery();
+  });
   const setQuery = (query: string): void => {
     state.query = query;
     render();
@@ -89,46 +106,71 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
     render();
   };
 
-  let asked: readonly unknown[] = [];
-  let rows: PagedRows = { length: 0, slice: () => [] };
-  // The rows stay the same object until the question changes.
+  const ask = (tab: 'packages' | 'files', sort: TableSort | null, query: string, within: string, filters: ColumnFilters): { shown: number } => side.view({
+    tab,
+    sort: sort && { column: sort.column, descending: sort.direction === 'desc' },
+    query: query.trim().toLowerCase(),
+    within: within.trim().toLowerCase(),
+    filters: activeColumns(filters).map((id) => ({ column: id, contains: filters[id]!.contains.trim().toLowerCase(), values: filters[id]!.values })),
+  });
+
+  // The last question to what the kernel made of each version, and its rows, which stay the same object until the question changes. Undo comes back to them.
+  const answers = new Map<number, { question: readonly unknown[]; rows: PagedRows }>();
   function shownRows(tab: 'packages' | 'files', sort: TableSort | null, within: string, filters: ColumnFilters): PagedRows {
-    const question = [tab, sort, state.query, within, filters];
-    if (question.every((part, i) => part === asked[i])) return rows;
-    const { shown } = side.view({
-      tab: TAB_IDS.indexOf(tab),
-      sort: sort && { column: COLUMNS.indexOf(sort.column), descending: sort.direction === 'desc' },
-      query: state.query.trim().toLowerCase(),
-      within: within.trim().toLowerCase(),
-      filters: activeColumns(filters).map((id) => ({ column: COLUMNS.indexOf(id), contains: filters[id]!.contains.trim().toLowerCase(), values: filters[id]!.values })),
-    });
+    const question = [tab, sort, state.query, within, filters], { made } = side.facts(), known = answers.get(made);
+    if (known && question.every((part, i) => part === known.question[i])) return known.rows;
+    const { shown } = ask(tab, sort, state.query, within, filters);
     let page: { start: number; rows: readonly Row[] } | null = null;
-    asked = question;
-    rows = {
+    const rows: PagedRows = {
       length: shown,
       slice(start, end) {
         if (page?.start !== start) {
           const count = Math.min(end, shown) - start;
-          page = { start, rows: rowsOf(tab, side.rows(start, count), count, given) };
+          page = { start, rows: rowsOf(side, tab, start, count, edits.given()) };
         }
         return page.rows;
       },
     };
+    answers.set(made, { question, rows });
+    if (answers.size > VERSIONS_DRAWN) answers.delete(answers.keys().next().value!);
     return rows;
   }
 
   function model(): TablePageModel {
-    const { tab } = state.screen;
+    const { tab } = state.screen, facts = side.facts(), counts: TabCounts = { ...facts.counts, vulnerabilities: null };
     const sort = state.sorts[tab] ?? null, within = state.within[tab] ?? '', filters = state.filters[tab] ?? NO_FILTERS;
     return {
       lang: state.lang, tab, counts, sort, filters, selected: state.selected,
       rows: tab === 'packages' || tab === 'files' ? shownRows(tab, sort, within, filters) : [],
       total: counts[tab] ?? 0,
       search: tableField.pending() ?? within,
-      facets: (column) => side.facets(COLUMNS.indexOf(column)),
-      editor: () => ({ kind: 'detailsPanel' }),
-      selectedRowKey: null, scope: null, graphFilter: { query: state.query, type: '' }, panel: [], document: side.document, diff: null,
+      facets: (column) => side.facets(column),
+      editor: edits.editor,
+      selectedRowKey: null, scope: null, graphFilter: { query: state.query, type: '' }, panel: [], document: facts.document, diff: null,
     };
+  }
+
+  // showNewElement of src/app/page-commands.ts: what hides the element goes, and the table turns to its row.
+  function showNewElement(tab: 'packages' | 'files', node: number): void {
+    const isHidden = (query: string, within: string, filters: ColumnFilters): boolean => {
+      ask(tab, null, query, within, filters);
+      return !side.shown().includes(node);
+    };
+    const within = state.within[tab] ?? '', filters = state.filters[tab] ?? NO_FILTERS;
+    if (within !== '' && isHidden('', within, NO_FILTERS)) state.within = { ...state.within, [tab]: '' };
+    if (filters !== NO_FILTERS && isHidden('', '', filters)) state.filters = { ...state.filters, [tab]: NO_FILTERS };
+    if (state.query !== '' && isHidden(state.query, '', NO_FILTERS)) {
+      state.query = '';
+      showQuery();
+    }
+    render();
+    // The pager finds no row in PagedRows, so the page is turned with its field.
+    const field = root.querySelector<HTMLInputElement>('[data-role="page-number"]')!, page = String(Math.floor(side.shown().indexOf(node) / PAGE_ROWS) + 1);
+    if (field.value !== page) {
+      field.value = page;
+      field.dispatchEvent(new Event('change'));
+    }
+    grid?.scrollToElement(String(node), true);
   }
 
   function render(): void {
@@ -140,8 +182,9 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
     table.update(model());
     shell.detailsPanel.textContent = `${text(state.lang, 'details')}: ${NOT_HERE[state.lang]}`;
     shell.validation.textContent = `${text(state.lang, 'validation')}: ${NOT_HERE[state.lang]}`;
+    const { canUndo, canRedo } = side.facts();
     shell.update({
-      counts: '', backHidden: true, detailsLabel: text(state.lang, 'details'), undoDisabled: true, redoDisabled: true, bulkStatus: '', boxSelect: false, bulkDisabled: true,
+      counts: '', backHidden: true, detailsLabel: text(state.lang, 'details'), undoDisabled: !canUndo, redoDisabled: !canRedo, bulkStatus: '', boxSelect: false, bulkDisabled: true,
       graphStyle: 'simplified', notExported: false, exportNotice: { text: '', unconfirmed: false }, layout: 'dagre',
     });
     if (find && focusIsLost(document)) restoreFocus(find() ?? root.querySelector<HTMLElement>('[data-role="tab"][aria-selected="true"]'));
@@ -167,16 +210,32 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
       send({ type: 'headerCollapsed', collapsed });
       table?.redraw();
     },
+    mode(mode) {
+      send({ type: 'mode', mode });
+      render();
+    },
+    undo: step(edits.undo),
+    redo: step(edits.redo),
     menu: (open) => send({ type: 'menu', open }),
     licenses: licenses.open,
-    exportJson() {
-      // blobInBatches only counts and joins its pieces, so bytes do as well as strings.
-      const pieces = wholeExport(side) as Iterable<unknown> as Iterable<string>;
-      download(document, `${fileStem(document.title)}.json`, blobInBatches(pieces, 'application/ld+json'));
+    async exportJson() {
+      if (isExporting) return;
+      isExporting = true;
+      try {
+        // Each piece goes to the browser as a blob, which can lie on the disk, and a turn lets the page answer.
+        const pieces: Blob[] = [];
+        for (const piece of side.exportPieces()) {
+          pieces.push(new Blob([piece]));
+          await turn();
+        }
+        download(document, `${fileStem(document.title)}.json`, new Blob(pieces, { type: 'application/ld+json' }));
+      } finally {
+        isExporting = false;
+      }
     },
     validation: () => shell?.validation.scrollIntoView({ block: 'start' }),
-    layout: notHere, boxSelect: notHere, graphStyle: notHere, mode: notHere, page: notHere, exportHtml: notHere, exportAs: notHere, openElement: notHere, openRelationship: notHere,
-    bulk: notHere, copy: notHere, paste: notHere, back: notHere, zoom: notHere, palette: notHere, show: notHere, detailsPanel: notHere, undo: notHere, redo: notHere,
+    layout: notHere, boxSelect: notHere, graphStyle: notHere, page: notHere, exportHtml: notHere, exportAs: notHere, openElement: notHere, openRelationship: notHere,
+    bulk: notHere, copy: notHere, paste: notHere, back: notHere, zoom: notHere, palette: notHere, show: notHere, detailsPanel: notHere,
     closeEditNotice: notHere, dismissExportNotice: notHere, exportReceived: notHere,
   };
 
@@ -191,7 +250,7 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
     }
     const { tableHost } = api.table!;
     tableHost.append(notice);
-    table = createTablePage(tableHost, mountTabulator, DEFAULT_LAYOUT, {
+    table = createTablePage(tableHost, (...args) => (grid = mountTabulator(...args)), DEFAULT_LAYOUT, {
       tab: openTab,
       select: user((index: number) => { state.selected = index; }),
       selectRow: user((row: Row) => { state.selected = row.index; }),
@@ -208,8 +267,24 @@ function mount(root: HTMLElement, side: Kernel, given: Given): void {
       searchNow: (query) => tableField.now(query, searchTable(state.screen.tab)),
       ...copies,
       notify: clip.notify,
-      editing: () => false, canEdit: () => false, edit: () => false, paste: () => Promise.resolve(null), rowCountOfElement: () => 0,
-      finding: notHere, scope: notHere, clearScope: notHere, inspect: notHere, add: notHere, remove: notHere,
+      editing: isEditing, canEdit: isEditing, paste: () => Promise.resolve(null), rowCountOfElement: () => 1,
+      edit(source, value) {
+        let isDone = false;
+        leaving(() => { isDone = edits.set(source, value); });
+        render();
+        return isDone;
+      },
+      add(tab: GridTab) {
+        const add = ADD_ROW[tab];
+        if (add.kind !== 'create' || (tab !== 'packages' && tab !== 'files')) return;
+        headerField.flush();
+        tableField.flush();
+        const name = text(state.lang, 'newElementName', { type: add.type });
+        leaving(() => { state.selected = edits.add(add.type, name); });
+        showNewElement(tab, state.selected!);
+      },
+      remove: user(() => leaving(() => { if (state.selected !== null && edits.remove(state.selected)) state.selected = null; })),
+      finding: notHere, scope: notHere, clearScope: notHere, inspect: notHere,
     });
     api.dialogHost.append(clip.element, licenses.dialog);
     document.addEventListener('keydown', ({ key }) => { if (key === 'Escape' && !licenses.dialog.open) table?.dismiss(); });
@@ -231,10 +306,9 @@ async function start(root: HTMLElement): Promise<void> {
     return;
   }
   try {
-    const side = await openKernel(say), { cells, given } = await givenCells(side);
-    side.give(cells);
+    const side = await openKernel(say), findings = await readFindings(side);
     await turn();
-    mount(root, side, given);
+    mount(root, side, findings);
   } catch (error) {
     console.error(error);
     say(error);

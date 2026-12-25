@@ -7,9 +7,8 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 import { CONTENT_SECURITY_POLICY } from '../../src/html/page.ts';
 import { escapeEmbeddedSource } from '../../src/html/escape.ts';
-import * as kernel from '../kernel.ts';
 import { instance } from '../kernel-node.mjs';
-import { pack } from '../pack.mjs';
+import { encoding } from '../kernel.ts';
 
 const [today, input, output] = process.argv.slice(2);
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -20,8 +19,8 @@ const [{ output: [app] }] = await build({
 });
 const module = readFileSync(here('../../dist/trial/kernel.wasm'));
 
-const encoding = kernel.encoding(instance());
-for await (const chunk of createReadStream(input, { highWaterMark: 1 << 20 })) encoding.add(chunk);
+const image = encoding(instance());
+for await (const chunk of createReadStream(input, { highWaterMark: 1 << 20 })) image.add(chunk);
 const embedded = (id, bytes) => `<script type="text/plain" id="${id}">${gzipSync(bytes, { level: 9 }).toString('base64')}</script>\n`;
 
 const html = readFileSync(today, 'latin1');
@@ -31,7 +30,7 @@ const unread = /id="(column-config|vex-statements)"/.exec(tail);
 if (unread) throw new Error(`The page has ${unread[1]}, which this trial page does not read`);
 const policy = CONTENT_SECURITY_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace(' worker-src blob:;', '');
 writeFileSync(output, Buffer.from([
-  head.replace(CONTENT_SECURITY_POLICY, policy), embedded('kernel', module), embedded('packed', pack(encoding.end())), tail,
+  head.replace(CONTENT_SECURITY_POLICY, policy), embedded('kernel', module), embedded('image', image.end()), tail,
   `<script id="app-script">${escapeEmbeddedSource(app.code)}</script>\n</body>\n</html>\n`,
 ].join(''), 'latin1'));
 console.log(JSON.stringify({ app: app.code.length, module: module.length, embeddedModule: embedded('kernel', module).length }));
