@@ -7,7 +7,7 @@ import type { ChangeKind, MarkedChange } from '../model/diff.ts';
 import type { VexStatus } from '../model/vex.ts';
 import { openCellEditor, refusalText } from './cell-editor.ts';
 import { pastedValue } from '../model/cell-edit.ts';
-import { arrowStops, focusIsFree, focusIsLost, stopsOf } from './focus.ts';
+import { arrowKeyStops, focusIsFree, focusIsLost, tabStopsOf } from './focus.ts';
 import { CHANGE_LABEL, drawCell, drawFullCell, diffLine, showEnd } from './cells.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { icon, type IconName } from './icons.ts';
@@ -234,7 +234,7 @@ function tabBar(owner: Document, body: HTMLElement, select: (id: TabId) => void)
     tabs.append(tab);
     return { id, tab, label, count };
   });
-  arrowStops(tabs, '[role="tab"]', 'row');
+  arrowKeyStops(tabs, '[role="tab"]', 'row');
   return {
     element: tabs,
     draw(lang, selected, counts) {
@@ -328,10 +328,10 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
       // A swipe ends so, and it opens or closes nothing else.
       owner.addEventListener('pointercancel', () => done.abort(), { capture: true, signal });
     };
-    if (box.getAttribute('role') === 'menu') arrowStops(box, '[role="menuitem"]', 'column');
+    if (box.getAttribute('role') === 'menu') arrowKeyStops(box, '[role="menuitem"]', 'column');
     box.addEventListener('keydown', (event) => {
       if (event.key === 'Tab') {
-        const stops = stopsOf(box).filter((stop) => stop.tabIndex === 0);
+        const stops = tabStopsOf(box).filter((stop) => stop.tabIndex === 0);
         const edge = event.shiftKey ? stops[0] : stops.at(-1);
         if (event.target !== edge) return;
         event.preventDefault();
@@ -739,7 +739,7 @@ export function createTablePage(host: HTMLElement, mountGrid: GridMount, layout:
         if (tab === 'vulnerabilities' || row.index === null) handlers.selectRow(row, how);
         else handlers.select(row.index, how);
       },
-      walkPast(step, column) {
+      focusBeyondPage(step, column) {
         arrowTurnEdge = { step, column };
         if (!model || !pager.turnBy(model.rows, step)) arrowTurnEdge = null;
       },

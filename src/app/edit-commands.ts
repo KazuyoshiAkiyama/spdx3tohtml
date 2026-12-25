@@ -19,7 +19,7 @@ import type { ShellHandle } from './shell.ts';
 import { buildBulkDialog, buildElementDialog, buildRelationshipDialog } from './add-dialogs.ts';
 import { buildCascadeDialog, buildRootDialog, confirmText, consequenceText, deleteQuestion } from './delete-dialog.ts';
 import { buildQuestionDialog } from './question-dialog.ts';
-import { giveBack } from './focus.ts';
+import { restoreFocus } from './focus.ts';
 
 interface EditContext {
   root: HTMLElement;
@@ -73,7 +73,7 @@ export function editCommands({ root, state, shellOf, select, allowEdit, edited, 
     chooserOpen = false;
     const held = shell.graph.chooserHost.contains(owner.activeElement);
     shell.graph.chooserHost.replaceChildren();
-    if (held) giveBack(root.querySelector<HTMLElement>('#graph'));
+    if (held) restoreFocus(root.querySelector<HTMLElement>('#graph'));
   }
 
   function connect(source: number, target: number, relationshipType: string, type = 'Relationship'): void {

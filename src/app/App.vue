@@ -5,11 +5,11 @@ import { PALETTE_CLASSES, PALETTE_GROUPS } from '../model/catalog.ts';
 import { typeFamily } from '../model/classify.ts';
 import { nodeShape } from '../model/presentation.ts';
 import { shortcutsText, text, type CopyKey } from './i18n.ts';
-import { stopsOf } from './focus.ts';
+import { tabStopsOf } from './focus.ts';
 import { ICON } from './icons.ts';
 import HostElement from './HostElement.vue';
 import { SHAPE_OUTLINE } from './shapes.ts';
-import { offerShown, panelShown, type Screen } from './screen.ts';
+import { editNoticeShown, panelShown, type Screen } from './screen.ts';
 import type { Views } from '../html/page.ts';
 import { familyColor } from './theme.ts';
 import { TAB_LABEL } from './table-page.ts';
@@ -132,7 +132,7 @@ function closeMenu(): void {
 // The open menu covers the page, so the Tab key stays in the menu and its button.
 function onMenuTab(event: KeyboardEvent): void {
   if (!menuOpen.value || !menuPanel.value || !menuButton.value) return;
-  const stops = [menuButton.value, ...stopsOf(menuPanel.value)];
+  const stops = [menuButton.value, ...tabStopsOf(menuPanel.value)];
   const at = stops.findIndex((stop) => stop === event.target);
   if (at < 0) return;
   event.preventDefault();
@@ -400,11 +400,11 @@ onMounted(() => {
         <HostElement ref="validationHostRef" id="validation" />
       </aside>
     </main>
-    <div v-if="!viewOnly" class="view-notice" data-role="view-notice" :hidden="!offerShown(screen)">
+    <div v-if="!viewOnly" class="view-notice" data-role="view-notice" :hidden="!editNoticeShown(screen)">
       <p data-role="view-notice-text">{{ t('viewNotice') }}</p>
       <span class="notice-actions">
         <button type="button" class="primary" data-role="notice-edit" @click="props.commands.mode('edit')">{{ t('switchToEdit') }}</button>
-        <button type="button" class="action" data-role="notice-close" @click="props.commands.closeOffer()">{{ t('close') }}</button>
+        <button type="button" class="action" data-role="notice-close" @click="props.commands.closeEditNotice()">{{ t('close') }}</button>
       </span>
     </div>
     <div class="view-notice export-notice" data-role="export-notice" role="status" :hidden="exportNotice.text === ''">

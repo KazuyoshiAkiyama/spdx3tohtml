@@ -8,7 +8,7 @@ type TablePage = { readonly kind: 'table' };
 type GraphPage = { readonly kind: 'graph'; readonly popup: PopupContent };
 
 interface ScreenBase {
-  readonly mode: { readonly kind: 'view'; readonly offer: boolean } | { readonly kind: 'edit' } | { readonly kind: 'viewOnly' };
+  readonly mode: { readonly kind: 'view'; readonly editNotice: boolean } | { readonly kind: 'edit' } | { readonly kind: 'viewOnly' };
   readonly tab: TabId;
   readonly panel: {
     readonly pinned: boolean;
@@ -28,7 +28,7 @@ export type PopupContent = 'none' | 'element' | 'external';
 export type ScreenEvent =
   | { readonly type: 'mode'; readonly mode: InteractionMode }
   | { readonly type: 'editAttempted' }
-  | { readonly type: 'offerClosed' }
+  | { readonly type: 'editNoticeClosed' }
   | { readonly type: 'page'; readonly page: 'table' }
   | { readonly type: 'page'; readonly page: 'graph'; readonly popup: PopupContent }
   | { readonly type: 'tab'; readonly tab: TabId }
@@ -41,7 +41,7 @@ export type ScreenEvent =
 
 export function startScreen(mode: InteractionMode | 'viewOnly', page: ViewName, views: Views = 'both'): Screen {
   const base: ScreenBase = {
-    mode: mode === 'viewOnly' ? { kind: 'viewOnly' } : mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false },
+    mode: mode === 'viewOnly' ? { kind: 'viewOnly' } : mode === 'edit' ? { kind: 'edit' } : { kind: 'view', editNotice: false },
     tab: 'packages',
     panel: { pinned: false, collapsed: false },
     header: 'open',
@@ -65,26 +65,26 @@ export function popupOpen(screen: Screen): boolean {
   return popup === 'external' || (popup === 'element' && !panelCoversGraph(screen));
 }
 
-export function offerShown(screen: Screen): boolean {
-  return screen.mode.kind === 'view' && screen.mode.offer;
+export function editNoticeShown(screen: Screen): boolean {
+  return screen.mode.kind === 'view' && screen.mode.editNotice;
 }
 
 export function nextScreen(screen: Screen, event: ScreenEvent): Screen {
   if (screen.mode.kind === 'viewOnly' && (event.type === 'editAttempted' || event.type === 'mode')) return screen;
   if (event.type === 'editAttempted') {
-    return screen.mode.kind === 'view' && !screen.mode.offer ? { ...screen, mode: { kind: 'view', offer: true } } : screen;
+    return screen.mode.kind === 'view' && !screen.mode.editNotice ? { ...screen, mode: { kind: 'view', editNotice: true } } : screen;
   }
-  const settled: Screen = offerShown(screen) ? { ...screen, mode: { kind: 'view', offer: false } } : screen;
+  const settled: Screen = editNoticeShown(screen) ? { ...screen, mode: { kind: 'view', editNotice: false } } : screen;
   return applied(settled, event);
 }
 
 function applied(settled: Screen, event: Exclude<ScreenEvent, { type: 'editAttempted' }>): Screen {
   switch (event.type) {
-    case 'offerClosed':
+    case 'editNoticeClosed':
       return settled;
     case 'mode':
       if (settled.mode.kind === event.mode) return settled;
-      return { ...settled, mode: event.mode === 'edit' ? { kind: 'edit' } : { kind: 'view', offer: false } };
+      return { ...settled, mode: event.mode === 'edit' ? { kind: 'edit' } : { kind: 'view', editNotice: false } };
     case 'page':
       if (settled.views !== 'both' || settled.page.kind === event.page) return settled;
       if (event.page === 'table') return { ...settled, page: { kind: 'table' } };

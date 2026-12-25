@@ -207,7 +207,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
     const find = (id: string | null): number => (id === null ? -1 : graphOf(state.doc).findIndex((obj) => elementId(obj) === id));
     history.restoring = true;
     try {
-      send({ type: 'offerClosed' });
+      send({ type: 'editNoticeClosed' });
       send({ type: 'tab', tab: want.tab });
       state.type = want.type;
       state.filters = want.filters;
@@ -487,7 +487,7 @@ export function pageCommands({ state, session, history, base, propertyKeysOf, ve
   function select(index: number | null, origin: GraphSelectOrigin | 'table' = 'table', externalId?: string): void {
     state.report = null;
     state.selectedRow = null;
-    if (index !== state.selected) send({ type: 'offerClosed' });
+    if (index !== state.selected) send({ type: 'editNoticeClosed' });
     if (externalId) {
       state.externalId = externalId;
       state.selected = null;

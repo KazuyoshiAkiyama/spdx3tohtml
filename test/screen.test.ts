@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { parseDocument } from '../src/model/document.ts';
 import type { GraphSelect } from '../src/app/graph-binding.ts';
 import { mount } from '../src/app/mount.ts';
-import { nextScreen, offerShown, startScreen } from '../src/app/screen.ts';
+import { nextScreen, editNoticeShown, startScreen } from '../src/app/screen.ts';
 import { fakeGraph } from './support/fake-graph.ts';
 import { freshRoot, pageParts } from './support/page.ts';
 import { mountPlainGrid } from './support/plain-grid.ts';
@@ -46,30 +46,30 @@ const STEPS = {
 
 const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
   ['opens in View on the table', [], 'view table panel'],
-  ['offers Edit after a double click on a cell in View', ['doubleClick'], 'view table panel offer'],
-  ['offers Edit after a Delete in View', ['first', 'attempt'], 'view table panel offer'],
-  ['closes the offer with its Close control', ['first', 'attempt', 'close'], 'view table panel'],
-  ['closes the offer with Escape', ['first', 'attempt', 'escape'], 'view table panel'],
-  ['closes the offer when another row is selected', ['first', 'attempt', 'second'], 'view table panel'],
-  ['closes the offer when a tab is chosen', ['first', 'attempt', 'files'], 'view table panel'],
-  ['closes the offer when the document is searched', ['first', 'attempt', 'search'], 'view table panel'],
-  ['closes the offer when the header is collapsed', ['first', 'attempt', 'collapseHeader'], 'view table panel header-collapsed'],
-  ['closes the offer when the panel is collapsed', ['first', 'attempt', 'collapsePanel'], 'view table panel panel-collapsed'],
-  ['closes the offer when the graph is opened', ['first', 'attempt', 'graph'], 'view graph popup'],
-  ['closes the offer when the menu is opened', ['first', 'attempt', 'menu'], 'view table panel menu'],
-  ['keeps the offer closed when the menu is closed again', ['first', 'attempt', 'menu', 'menu'], 'view table panel'],
-  ['offers Edit over an open menu after an attempt', ['first', 'menu', 'attempt'], 'view table panel menu offer'],
+  ['offers Edit after a double click on a cell in View', ['doubleClick'], 'view table panel notice'],
+  ['offers Edit after a Delete in View', ['first', 'attempt'], 'view table panel notice'],
+  ['closes the notice with its Close control', ['first', 'attempt', 'close'], 'view table panel'],
+  ['closes the notice with Escape', ['first', 'attempt', 'escape'], 'view table panel'],
+  ['closes the notice when another row is selected', ['first', 'attempt', 'second'], 'view table panel'],
+  ['closes the notice when a tab is chosen', ['first', 'attempt', 'files'], 'view table panel'],
+  ['closes the notice when the document is searched', ['first', 'attempt', 'search'], 'view table panel'],
+  ['closes the notice when the header is collapsed', ['first', 'attempt', 'collapseHeader'], 'view table panel header-collapsed'],
+  ['closes the notice when the panel is collapsed', ['first', 'attempt', 'collapsePanel'], 'view table panel panel-collapsed'],
+  ['closes the notice when the graph is opened', ['first', 'attempt', 'graph'], 'view graph popup'],
+  ['closes the notice when the menu is opened', ['first', 'attempt', 'menu'], 'view table panel menu'],
+  ['keeps the notice closed when the menu is closed again', ['first', 'attempt', 'menu', 'menu'], 'view table panel'],
+  ['shows the notice over an open menu after an attempt', ['first', 'menu', 'attempt'], 'view table panel menu notice'],
   ['closes the menu when one of its entries is chosen', ['menu', 'menuGraph'], 'view graph'],
   ['closes the menu when the header is collapsed', ['menu', 'collapseHeader'], 'view table panel header-collapsed'],
-  ['keeps the offer closed on the way back to the table', ['first', 'attempt', 'graph', 'table'], 'view table panel'],
-  ['keeps the offer through a second attempt', ['first', 'attempt', 'attempt'], 'view table panel offer'],
-  ['enters Edit from the offer, without the offer', ['first', 'attempt', 'switchToEdit'], 'edit table panel'],
-  ['enters Edit from the header, without the offer', ['first', 'attempt', 'edit'], 'edit table panel'],
-  ['does not bring the offer back with View', ['first', 'attempt', 'edit', 'view'], 'view table panel'],
-  ['makes no offer in Edit', ['edit', 'first', 'attempt'], 'edit table panel'],
+  ['keeps the notice closed on the way back to the table', ['first', 'attempt', 'graph', 'table'], 'view table panel'],
+  ['keeps the notice through a second attempt', ['first', 'attempt', 'attempt'], 'view table panel notice'],
+  ['enters Edit from the notice, without the notice', ['first', 'attempt', 'switchToEdit'], 'edit table panel'],
+  ['enters Edit from the header, without the notice', ['first', 'attempt', 'edit'], 'edit table panel'],
+  ['does not bring the notice back with View', ['first', 'attempt', 'edit', 'view'], 'view table panel'],
+  ['shows no notice in Edit', ['edit', 'first', 'attempt'], 'edit table panel'],
   ['opens the graph in Edit beside the panel', ['edit', 'graph'], 'edit graph panel'],
   ['opens the graph in Edit without a popup over the selection that the panel shows', ['first', 'edit', 'graph'], 'edit graph panel'],
-  ['does the same after the offer led to Edit', ['doubleClick', 'switchToEdit', 'graph'], 'edit graph panel'],
+  ['does the same after the notice led to Edit', ['doubleClick', 'switchToEdit', 'graph'], 'edit graph panel'],
   ['opens the popup in Edit when the panel is collapsed', ['first', 'collapsePanel', 'edit', 'graph'], 'edit graph panel panel-collapsed popup'],
   ['opens the popup in View, where the graph has no panel', ['first', 'graph'], 'view graph popup'],
   ['opens the popup from Show in graph in View', ['first', 'showInGraph'], 'view graph popup'],
@@ -94,14 +94,14 @@ const TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], scr
 
 const VIEW_ONLY_TRANSITIONS: readonly (readonly [name: string, steps: readonly Step[], screen: string])[] = [
   ['opens on the table', [], 'viewOnly table panel'],
-  ['makes no offer after a double click on a cell', ['doubleClick'], 'viewOnly table panel'],
-  ['makes no offer after a Delete', ['first', 'attempt'], 'viewOnly table panel'],
+  ['shows no notice after a double click on a cell', ['doubleClick'], 'viewOnly table panel'],
+  ['shows no notice after a Delete', ['first', 'attempt'], 'viewOnly table panel'],
   ['opens the popup in the graph as View does', ['first', 'graph'], 'viewOnly graph popup'],
   ['opens the popup from Show in graph', ['first', 'showInGraph'], 'viewOnly graph popup'],
   ['closes the popup with its control', ['first', 'graph', 'closePopup'], 'viewOnly graph'],
   ['closes the popup with Escape', ['first', 'graph', 'escape'], 'viewOnly graph'],
   ['shows the panel alone when it is pinned over an open popup', ['first', 'graph', 'pin'], 'viewOnly graph panel'],
-  ['makes no offer after a Delete in the graph', ['first', 'graph', 'attempt'], 'viewOnly graph popup'],
+  ['shows no notice after a Delete in the graph', ['first', 'graph', 'attempt'], 'viewOnly graph popup'],
   ['opens the menu over the page', ['menu'], 'viewOnly table panel menu'],
   ['closes the menu when one of its entries is chosen', ['menu', 'menuGraph'], 'viewOnly graph'],
   ['collapses the header and the panel', ['collapseHeader', 'collapsePanel'], 'viewOnly table panel panel-collapsed header-collapsed'],
@@ -130,8 +130,8 @@ describe('the screen', () => {
     assert.equal(nextScreen(screen, { type: 'editAttempted' }), screen);
     assert.equal(nextScreen(screen, { type: 'mode', mode: 'edit' }), screen);
     assert.equal(nextScreen(screen, { type: 'mode', mode: 'view' }), screen);
-    assert.equal(offerShown(screen), false);
-    assert.equal(offerShown(nextScreen(startScreen('view', 'table'), { type: 'editAttempted' })), true);
+    assert.equal(editNoticeShown(screen), false);
+    assert.equal(editNoticeShown(nextScreen(startScreen('view', 'table'), { type: 'editAttempted' })), true);
   });
 
   it('presses one mode and one view, the ones that are shown', () => {
@@ -210,7 +210,7 @@ function shown(page: Page): string {
   assert.equal(menu.getAttribute('aria-expanded'), menuOpen ? 'true' : 'false');
   if (menuOpen) parts.push('menu');
   const notice = page.root.querySelector<HTMLElement>('[data-role="view-notice"]');
-  if (notice && !notice.hidden) parts.push('offer');
+  if (notice && !notice.hidden) parts.push('notice');
   return parts.join(' ');
 }
 

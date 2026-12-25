@@ -11,7 +11,7 @@ import { GRID_TABS, nodeLabel, TAB_IDS, type GridTab, type TabId } from '../mode
 import type { Lang } from '../html/page.ts';
 import { buildClipStatus, copyCommands } from './clipboard.ts';
 import { el } from './dom.ts';
-import { focusIsLost, giveBack, trackStop } from './focus.ts';
+import { focusIsLost, restoreFocus, rememberFocusTarget } from './focus.ts';
 import { text, type CopyKey } from './i18n.ts';
 import { iconButton } from './icons.ts';
 import { focusField, renderDetails } from './details-panel.ts';
@@ -233,7 +233,7 @@ export async function mountStoredDocument(root: HTMLElement, doc: StoredDocument
 
   async function select(index: number): Promise<void> {
     const focused = owner.activeElement;
-    const findFocus = focused instanceof HTMLElement && focused !== owner.body ? trackStop(focused) : null;
+    const findFocus = focused instanceof HTMLElement && focused !== owner.body ? rememberFocusTarget(focused) : null;
     reading.abort();
     reading = new AbortController();
     const { signal } = reading;
@@ -254,7 +254,7 @@ export async function mountStoredDocument(root: HTMLElement, doc: StoredDocument
     } finally {
       clearTimeout(late);
     }
-    if (findFocus && focusIsLost(owner)) giveBack(findFocus());
+    if (findFocus && focusIsLost(owner)) restoreFocus(findFocus());
   }
 
   const page: TablePage = createTablePage(host, options.grid, layout, {

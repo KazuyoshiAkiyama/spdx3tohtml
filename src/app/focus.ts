@@ -2,17 +2,17 @@ const STOPS = 'a[href], button, input, select, textarea, [tabindex]';
 const TEXT = 'textarea, input:not([type="checkbox"])';
 const REGIONS = '#toolbar, #details-panel, #validation, .table-status, .graph-toolbar, .popup-host, .legend-host, .empty-host, .view-notice';
 
-let returning = false;
+let restoringFocus = false;
 
-export function isReturning(): boolean {
-  return returning;
+export function isRestoringFocus(): boolean {
+  return restoringFocus;
 }
 
 function usable(node: HTMLElement): boolean {
   return node.isConnected && !node.matches(':disabled') && node.getClientRects().length > 0;
 }
 
-export function stopsOf(region: Element, selector = STOPS): HTMLElement[] {
+export function tabStopsOf(region: Element, selector = STOPS): HTMLElement[] {
   return [...region.querySelectorAll<HTMLElement>(selector)].filter(usable);
 }
 
@@ -21,24 +21,24 @@ const signOf = (node: HTMLElement): string => `${node.tagName} ${JSON.stringify(
 // A redraw replaces the controls of a region. This finds the control again: by
 // its data attributes, then by the property that it edits, then by its place.
 // A place never gives a text field, which would open the keyboard of a phone.
-export function trackStop(node: HTMLElement): () => HTMLElement | null {
+export function rememberFocusTarget(node: HTMLElement): () => HTMLElement | null {
   const region = node.closest(REGIONS);
   const sign = signOf(node);
   const key = node.dataset['key'];
-  const at = region ? stopsOf(region).indexOf(node) : -1;
+  const at = region ? tabStopsOf(region).indexOf(node) : -1;
   return () => {
     if (usable(node)) return node;
     if (!region) return null;
-    const stops = stopsOf(region);
+    const stops = tabStopsOf(region);
     const same = stops.find((stop) => signOf(stop) === sign) ?? (key === undefined ? undefined : stops.find((stop) => stop.dataset['key'] === key));
     return same ?? stops.slice(0, at + 1).reverse().concat(stops.slice(at + 1)).find((stop) => !stop.matches(TEXT)) ?? null;
   };
 }
 
-export function giveBack(node: HTMLElement | null): void {
-  returning = true;
+export function restoreFocus(node: HTMLElement | null): void {
+  restoringFocus = true;
   node?.focus();
-  returning = false;
+  restoringFocus = false;
 }
 
 export function focusIsFree(view: Element): boolean {
@@ -58,7 +58,7 @@ const STEPS: Readonly<Record<'row' | 'column', Readonly<Record<string, 1 | -1>>>
 };
 
 // The box is one stop of the Tab key. The arrow keys, Home and End move inside it.
-export function arrowStops(box: HTMLElement, selector: string, axis: 'row' | 'column'): void {
+export function arrowKeyStops(box: HTMLElement, selector: string, axis: 'row' | 'column'): void {
   const only = (chosen: Element | null | undefined): void => {
     for (const stop of box.querySelectorAll<HTMLElement>(selector)) stop.tabIndex = stop === chosen ? 0 : -1;
   };
@@ -68,7 +68,7 @@ export function arrowStops(box: HTMLElement, selector: string, axis: 'row' | 'co
     if (stop) only(stop);
   });
   box.addEventListener('keydown', (event) => {
-    const stops = stopsOf(box, selector);
+    const stops = tabStopsOf(box, selector);
     const at = stops.findIndex((stop) => stop === event.target);
     const step = STEPS[axis][event.key];
     const next = event.key === 'Home' ? stops[0] : event.key === 'End' ? stops.at(-1) : step === undefined ? undefined : stops[(at + step + stops.length) % stops.length];

@@ -78,7 +78,7 @@ export interface ShellCommands {
   detailsPanel(value: boolean): void;
   undo(): void;
   redo(): void;
-  closeOffer(): void;
+  closeEditNotice(): void;
   dismissExportNotice(): void;
   exportReceived(): void;
 }

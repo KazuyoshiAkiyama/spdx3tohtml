@@ -1,4 +1,4 @@
-import { arrowStops, focusIsFree } from './focus.ts';
+import { arrowKeyStops, focusIsFree } from './focus.ts';
 import { clipOf } from '../model/tsv.ts';
 import { icon } from './icons.ts';
 import {
@@ -65,11 +65,11 @@ export interface GridPoint {
   y: number;
 }
 
-export type SelectHow = 'press' | 'walk';
+export type SelectHow = 'press' | 'arrow-key';
 
 export interface GridHandlers<R extends GridRow> {
   select(row: R, how: SelectHow): void;
-  walkPast(step: 1 | -1, column?: string): void;
+  focusBeyondPage(step: 1 | -1, column?: string): void;
   sort(column: string): void;
   menu(row: R, at: GridPoint, column?: string): void;
   filter(column: string, at: GridPoint, anchor: HTMLElement): void;
@@ -205,8 +205,8 @@ export interface FocusCause {
   how: SelectHow;
 }
 
-export function walkTo(cause: FocusCause, row: HTMLElement): void {
-  cause.how = 'walk';
+export function focusRowElement(cause: FocusCause, row: HTMLElement): void {
+  cause.how = 'arrow-key';
   try {
     row.focus();
   } finally {
@@ -249,7 +249,7 @@ export function wireRow<R extends GridRow>(element: HTMLElement, current: () => 
       // Tabulator's range keys would also move the active cell, and its scroll to that cell draws the rows anew, which drops the focus.
       event.stopPropagation();
       const next = event.key === 'ArrowDown' ? element.nextElementSibling : element.previousElementSibling;
-      if (next instanceof HTMLElement) walkTo(cause, next);
+      if (next instanceof HTMLElement) focusRowElement(cause, next);
       else pastRendered(event.key === 'ArrowDown' ? 1 : -1);
       return;
     }
@@ -362,7 +362,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       wireRow(element, () => rowOf(row), handlers, cause, (step) => {
         const next = neighbourOf(row, step);
         if (next) void focusRow(String(next.getData().key));
-        else handlers.walkPast(step);
+        else handlers.focusBeyondPage(step);
       });
     },
     columns: [
@@ -557,12 +557,12 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   async function focusRow(key: string): Promise<void> {
     const rendered = [...host.querySelectorAll<HTMLElement>('.tabulator-tableholder .tabulator-row')].find((row) => row.dataset['key'] === key);
     if (rendered) {
-      walkTo(cause, rendered);
+      focusRowElement(cause, rendered);
       return;
     }
     await table.scrollToRow(key, 'center', false);
     const row = table.getRow(key);
-    if (row) walkTo(cause, row.getElement());
+    if (row) focusRowElement(cause, row.getElement());
   }
 
   host.addEventListener('keydown', (event) => {
@@ -599,7 +599,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
   function pastPage(event: KeyboardEvent, { row, column }: { row: TabulatorRow; column: string }): (() => void) | undefined {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step === 0 || event.shiftKey || event.ctrlKey || event.metaKey || neighbourOf(row, step)) return undefined;
-    return () => handlers.walkPast(step, column);
+    return () => handlers.focusBeyondPage(step, column);
   }
 
   host.addEventListener('focusin', (event) => {
@@ -640,7 +640,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
     holder.setAttribute('role', 'grid');
     holder.setAttribute('aria-owns', header.id);
     header.removeAttribute('tabindex');
-    arrowStops(header, '.column-title, .column-filter, .column-strip', 'row');
+    arrowKeyStops(header, '.column-title, .column-filter, .column-strip', 'row');
     header.addEventListener('keydown', (event) => {
       if (!opensMenu(event) || !(event.target instanceof Element)) return;
       const field = event.target.closest('.tabulator-col')?.getAttribute('tabulator-field') ?? '';
@@ -664,7 +664,7 @@ export function mountTabulator<R extends GridRow>(host: HTMLElement, { pinned, c
       if (cell) {
         table.getRanges()[0]?.setBounds(cell, cell);
         tableHolder()?.focus({ preventScroll: true });
-      } else if (row) walkTo(cause, row.getElement());
+      } else if (row) focusRowElement(cause, row.getElement());
     }).catch(() => undefined);
   }
 

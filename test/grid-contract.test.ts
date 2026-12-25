@@ -86,7 +86,7 @@ async function mounted(mount: GridMount, spec: Partial<GridSpec> = {}): Promise<
   const said = (name: string) => (...args: unknown[]): void => void calls.push([name, ...args.map(named)]);
   const handlers: GridHandlers<GridRow> = {
     select: said('select'),
-    walkPast: said('walkPast'),
+    focusBeyondPage: said('focusBeyondPage'),
     sort: said('sort'),
     menu: said('menu'),
     filter: said('filter'),
@@ -141,10 +141,10 @@ async function both<T>(read: (page: Mounted) => T, spec?: Partial<GridSpec>): Pr
 const GESTURES: Record<string, { act(page: Mounted): void; calls: unknown[][] }> = {
   'a click on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="b"]`), 'click'), calls: [['select', 'row b', 'press']] },
   'Enter on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'Enter'), calls: [['select', 'row c', 'press']] },
-  'ArrowDown on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="a"]`), 'keydown', 'ArrowDown'), calls: [['select', 'row b', 'walk']] },
-  'ArrowUp on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'ArrowUp'), calls: [['select', 'row b', 'walk']] },
-  'ArrowDown on the last row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'ArrowDown'), calls: [['walkPast', 1]] },
-  'ArrowUp on the first row': { act: ({ find }) => fire(find(`${ROW}[data-key="a"]`), 'keydown', 'ArrowUp'), calls: [['walkPast', -1]] },
+  'ArrowDown on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="a"]`), 'keydown', 'ArrowDown'), calls: [['select', 'row b', 'arrow-key']] },
+  'ArrowUp on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'ArrowUp'), calls: [['select', 'row b', 'arrow-key']] },
+  'ArrowDown on the last row': { act: ({ find }) => fire(find(`${ROW}[data-key="c"]`), 'keydown', 'ArrowDown'), calls: [['focusBeyondPage', 1]] },
+  'ArrowUp on the first row': { act: ({ find }) => fire(find(`${ROW}[data-key="a"]`), 'keydown', 'ArrowUp'), calls: [['focusBeyondPage', -1]] },
   'the menu key on a row': { act: ({ find }) => fire(find(`${ROW}[data-key="b"]`), 'keydown', 'ContextMenu'), calls: [['menu', 'row b', { x: 40, y: 0 }, undefined]] },
   'a double click on a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="b"] ${cellSelector('files')}`), 'dblclick'), calls: [['edit', 'row b', 'files', '<c-files>']] },
   'a double click in a cell': { act: ({ find }) => fire(find(`${ROW}[data-key="b"] ${cellSelector('files')} .cell-number`), 'dblclick'), calls: [['edit', 'row b', 'files', '<c-files>']] },

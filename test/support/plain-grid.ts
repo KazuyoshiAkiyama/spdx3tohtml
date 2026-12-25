@@ -1,4 +1,4 @@
-import { aligned, cellClasses, funnelButton, isMarked, menuButton, setStops, stripButton, walkTo, wireRow, writeHead, writeStrip, type FocusCause, type Grid, type GridHandlers, type GridModel, type GridRow, type GridSpec, type Head } from '../../src/app/table.ts';
+import { aligned, cellClasses, funnelButton, isMarked, menuButton, setStops, stripButton, focusRowElement, wireRow, writeHead, writeStrip, type FocusCause, type Grid, type GridHandlers, type GridModel, type GridRow, type GridSpec, type Head } from '../../src/app/table.ts';
 
 // Draws every row at once and without a wait, in the elements, classes and attributes that Tabulator gives the table of the page.
 // test/grid-contract.test.ts holds the two to the same picture and the same answers to a gesture.
@@ -82,7 +82,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
       });
       // The table of the page keeps one tab stop, which moves to the row that takes the focus. This grid has none in its rows.
       setStops(element, -1);
-      wireRow(element, () => row, handlers, cause, (step) => handlers.walkPast(step));
+      wireRow(element, () => row, handlers, cause, (step) => handlers.focusBeyondPage(step));
       body.append(element);
       return { row, element };
     });
@@ -104,7 +104,7 @@ export function mountPlainGrid<R extends GridRow>(host: HTMLElement, { pinned, c
     },
     scrollToElement(key, focus = false) {
       const found = drawn.find((entry) => entry.row.key === key)?.element;
-      if (focus && found) walkTo(cause, found);
+      if (focus && found) focusRowElement(cause, found);
       found?.scrollIntoView({ block: 'center' });
     },
     redraw() {},

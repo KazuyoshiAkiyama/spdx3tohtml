@@ -26,7 +26,7 @@ import { NO_NODE_ACTIONS, nodeActionsKey, relatedFor, sameRedrawKey, type NodeAc
 import { layoutEngine } from './layout.ts';
 import type { GraphAttach, GraphSelectOrigin } from './graph-binding.ts';
 import App from './App.vue';
-import { popupOpen, nextScreen, offerShown, startScreen, type InteractionMode, type ViewName, type ScreenEvent } from './screen.ts';
+import { popupOpen, nextScreen, editNoticeShown, startScreen, type InteractionMode, type ViewName, type ScreenEvent } from './screen.ts';
 import type { GraphHosts, ShellCommands, ShellHandle } from './shell.ts';
 import { buildLicenseDialog } from './license-dialog.ts';
 import { validationPanel } from './validation-view.ts';
@@ -37,7 +37,7 @@ import { editCommands } from './edit-commands.ts';
 import { parseNotices } from '../notice/notices.ts';
 import { browserHost, exportCommands, type ExportHost } from './export-as.ts';
 import type { GridMount, SelectHow } from './table.ts';
-import { focusIsLost, giveBack, stopsOf, trackStop } from './focus.ts';
+import { focusIsLost, restoreFocus, tabStopsOf, rememberFocusTarget } from './focus.ts';
 import { buildClipStatus, clipCommands, type ClipboardApi } from './clipboard.ts';
 import { decodeNav, navHostOf, navSync, type NavHost } from './nav-history.ts';
 import { searchField } from './search-field.ts';
@@ -184,7 +184,7 @@ export function mount(options: MountOptions): Mounted {
   function send(event: ScreenEvent): void {
     const next = nextScreen(state.screen, event);
     if (next === state.screen) return;
-    if (offerShown(next) && !offerShown(state.screen)) noticeFrom = heldStop();
+    if (editNoticeShown(next) && !editNoticeShown(state.screen)) noticeFrom = rememberFocused();
     state.screen = next;
     shell?.show(state.screen);
   }
@@ -444,13 +444,13 @@ export function mount(options: MountOptions): Mounted {
   }
 
   function render(): void {
-    const find = heldStop();
+    const find = rememberFocused();
     draw();
     nav.drawn();
     if (!focusIsLost(doc)) return;
     const next = leaving?.() ?? null;
     if (next) next.focus();
-    else if (find) giveBack(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(state.screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
+    else if (find) restoreFocus(find() ?? noticeFrom?.() ?? options.root.querySelector<HTMLElement>(state.screen.page.kind === 'graph' ? '#graph' : '[data-role="tab"][aria-selected="true"]'));
   }
 
   function redrawDetails(report: Report | null = state.report): void {
@@ -459,9 +459,9 @@ export function mount(options: MountOptions): Mounted {
     render();
   }
 
-  function heldStop(): (() => HTMLElement | null) | null {
+  function rememberFocused(): (() => HTMLElement | null) | null {
     const active = doc.activeElement;
-    return active instanceof HTMLElement && active !== doc.body ? trackStop(active) : null;
+    return active instanceof HTMLElement && active !== doc.body ? rememberFocusTarget(active) : null;
   }
 
   // The Tab key commits a field, and the commit redraws the inspector before the focus arrives.
@@ -469,10 +469,10 @@ export function mount(options: MountOptions): Mounted {
     section.addEventListener('keydown', (event) => {
       leaving = null;
       if (event.key !== 'Tab') return;
-      const stops = stopsOf(section).filter((stop) => stop.tabIndex >= 0);
+      const stops = tabStopsOf(section).filter((stop) => stop.tabIndex >= 0);
       const at = stops.findIndex((stop) => stop === event.target);
       const next = at < 0 ? undefined : stops[at + (event.shiftKey ? -1 : 1)];
-      if (next) leaving = trackStop(next);
+      if (next) leaving = rememberFocusTarget(next);
     }, true);
     section.addEventListener('focusin', () => {
       leaving = null;
@@ -539,8 +539,8 @@ export function mount(options: MountOptions): Mounted {
         send({ type: 'tab', tab: id });
         render();
       }),
-      select: (index: number, how?: SelectHow) => (how === 'walk' ? select : user(select))(index),
-      selectRow: (row: Row, how?: SelectHow) => (how === 'walk' ? selectRow : user(selectRow))(row),
+      select: (index: number, how?: SelectHow) => (how === 'arrow-key' ? select : user(select))(index),
+      selectRow: (row: Row, how?: SelectHow) => (how === 'arrow-key' ? selectRow : user(selectRow))(row),
       finding: user(openFinding),
       editing: () => state.screen.mode.kind === 'edit',
       sort: toggleSort,
@@ -559,7 +559,7 @@ export function mount(options: MountOptions): Mounted {
       } : {}),
       canEdit() {
         const allowed = allowEdit();
-        if (!allowed && offerShown(state.screen)) options.root.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
+        if (!allowed && editNoticeShown(state.screen)) options.root.querySelector<HTMLElement>('[data-role="notice-edit"]')?.focus();
         return allowed;
       },
       edit: edits.editCell,
@@ -588,9 +588,9 @@ export function mount(options: MountOptions): Mounted {
         if (dialogOpen) return;
         const active = doc.activeElement;
         if (active instanceof HTMLElement && isTextTarget(active)) {
-          const find = trackStop(active);
+          const find = rememberFocusTarget(active);
           active.blur();
-          giveBack(find());
+          restoreFocus(find());
         }
         void exporting.exportAs();
         return;
@@ -612,8 +612,8 @@ export function mount(options: MountOptions): Mounted {
         return;
       }
       if (event.key !== 'Escape') return;
-      if (session.tablePage?.dismiss() || !(popupOpen(state.screen) || offerShown(state.screen))) return;
-      send({ type: 'offerClosed' });
+      if (session.tablePage?.dismiss() || !(popupOpen(state.screen) || editNoticeShown(state.screen))) return;
+      send({ type: 'editNoticeClosed' });
       if (popupOpen(state.screen)) closePopup();
       render();
     };
@@ -655,7 +655,7 @@ export function mount(options: MountOptions): Mounted {
 
   const commands: ShellCommands = {
     search(value) {
-      send({ type: 'offerClosed' });
+      send({ type: 'editNoticeClosed' });
       headerField.type(value, setQuery);
     },
     searchNext(value, step) {
@@ -730,8 +730,8 @@ export function mount(options: MountOptions): Mounted {
       if (next === 'table') showInTable();
       else showInGraph();
     }),
-    closeOffer() {
-      send({ type: 'offerClosed' });
+    closeEditNotice() {
+      send({ type: 'editNoticeClosed' });
       render();
     },
     dismissExportNotice: exporting.dismiss,
