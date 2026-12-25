@@ -1,4 +1,4 @@
-//! Reads the text of a document in chunks and writes its image, the same bytes as trial/encode.mjs.
+//! Reads the text of a document in chunks and writes its image, as trial/encode.mjs does.
 
 use crate::image::*;
 use core::arch::wasm32::*;
@@ -27,7 +27,7 @@ fn hash(bytes: &[u8], seed: u32) -> u32 {
     (hash ^ hash >> 29) as u32
 }
 
-/// Distinct strings, each with a word beside it. The codes count up from 0.
+/// Distinct pairs of a string and a word beside it. The codes count up from 0.
 struct Interned {
     strings: Strings,
     beside: Vec<u32>,
@@ -107,7 +107,7 @@ pub struct Encoder {
     keys: Interned,
     is_id_key: Vec<bool>,
     shapes: Interned,
-    /// Shape -> the same shape as JavaScript orders it: whole-number keys first, and a repeated key once.
+    /// Shape -> the result of order_of, when it changes the shape.
     odd_shapes: Vec<Option<Vec<u32>>>,
     kinds: Interned,
     kinds_json: Vec<u8>,
@@ -142,7 +142,7 @@ impl Input<'_> {
         self.at += there as usize;
         there
     }
-    /// The next string, without its quotes: decoded into `unescaped` when it holds an escape.
+    /// The next string, without its quotes, decoded into `unescaped`.
     fn string<'b>(&mut self, unescaped: &'b mut Vec<u8>) -> Result<&'b [u8], Refused>
     where
         Self: 'b,
@@ -348,7 +348,7 @@ impl Encoder {
                 }
                 (Place::Key, b'"') => {
                     let key = input.at;
-                    // The start of the value shows whether it is the graph.
+                    // Waits for the first byte of the value: the graph must be an array.
                     let Some(end) = string_end(bytes, key) else { return Ok(done) };
                     input.at = end;
                     input.space();
@@ -591,7 +591,7 @@ impl Encoder {
         Ok(())
     }
 
-    /// The places of the keys in the order of JavaScript. A repeated key keeps its first place and its last value.
+    /// The places of the keys in the order of JavaScript, whole numbers first. A repeated key keeps its first place and its last value.
     fn order_of(&self, shape: &[u32]) -> Vec<u32> {
         let mut places: Vec<(u32, u32)> = shape.iter().enumerate().map(|(at, &key)| (key, at as u32)).collect();
         places.sort_unstable();

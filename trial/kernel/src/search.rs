@@ -285,7 +285,7 @@ impl Document {
         hit
     }
 
-    /// valueNode of the source: the element of the id, if it is a blank node or the value of another element.
+    /// valueNode of the source: the element of the id, if it is a blank node or its class is no Element.
     fn value_node(&self, id: u32) -> u32 {
         match self.owner(id) {
             NONE => NONE,

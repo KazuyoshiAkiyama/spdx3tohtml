@@ -78,7 +78,7 @@ extern "C" fn build_index() {
     state.document.build_index(Tables { link: link.to_vec(), role: role.to_vec(), kinds: words_of(kinds) });
 }
 
-/// Address and length in bytes of a section of the image, by its number in SECTIONS, and of the arrays of the index after them.
+/// Address and length in bytes of a section of the image, by its number in SECTIONS, and of the arrays of the index after them. The number after those gives the element of the document, not an address.
 #[unsafe(no_mangle)]
 extern "C" fn section(number: u32) {
     let state = state();

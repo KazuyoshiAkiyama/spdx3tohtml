@@ -1,4 +1,4 @@
-// The glue of the kernel. It counts the calls and the bytes that cross.
+// The glue of the kernel. It counts the calls and the bytes that cross, without the calls of result() and the bytes of sections.
 import { REFERENCE_KEYS } from '../src/model/schema-facts.generated.ts';
 import { decodeLone, encodeText, ID, kindOf, NONE, NULL, OBJECT, PAYLOAD, SECTIONS } from './format.mjs';
 import { LINK_KEYS, tablesOf } from './tables.mjs';

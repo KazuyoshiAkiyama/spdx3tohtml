@@ -1,4 +1,4 @@
-// Writes the image from parsed elements, in plain JS. The kernel writes the same bytes from JSON text.
+// Writes the image from parsed elements, in plain JS. The kernel writes the same image from JSON text, except when JavaScript reorders or merges the keys of an object.
 import { ARRAY, cell, COLUMN, encodeText, ID, LITERAL, NULL, OBJECT, OWN, PAYLOAD, TEXT, writeImage } from './format.mjs';
 import { REFERENCE_KEYS } from '../src/model/schema-facts.generated.ts';
 

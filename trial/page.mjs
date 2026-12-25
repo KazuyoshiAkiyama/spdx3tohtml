@@ -40,7 +40,7 @@ async function openKernel(wasm, packed, { lap }) {
 const SIDES = {
   async today(watch) {
     const found = takePartsFromDocument(document, 'main', document.querySelector('script[data-version]').id);
-    // The rule of src/app/main.ts. It only records the choice of the page of today: data-form of the trial page decides here.
+    // The rule of src/app/main.ts, only recorded: data-form of the trial page decides.
     watch.laps.opensWhole = found.jsonCharacters * 3 <= performance.memory.jsHeapSizeLimit ? 1 : 0;
     if (document.body.dataset.form === 'stored') {
       const stored = await openDocument(found, 256_000_000 / 3, () => {});
@@ -79,7 +79,7 @@ const SIDES = {
     watch.lap('hand over');
     return {
       n: side.n,
-      // A needle with / or # needs the tails in the page, and this side answers only the others.
+      // For a needle with / or #, the page lowers the tails itself.
       async search(needle) {
         const scanned = lengths.map((length) => new Uint8Array(length));
         await Promise.all(workers.map((worker) => new Promise((done, fail) => {

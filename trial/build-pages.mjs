@@ -1,4 +1,4 @@
-// Writes dist/trial/pages/<name>-<form>.html: the form of today, the packed image, and the raw image.
+// Writes dist/trial/pages/<name>-<form>.html: the form of today, the packed image, and the raw image (not for stored).
 // The elements are the ones of the page, one in each line.
 // KERNEL names another module than dist/trial/kernel.wasm.
 // usage: node build-pages.mjs <name> <page of today.html> <elements.jsonl> [stored]
@@ -32,7 +32,7 @@ const scripts = html.match(/<script type="application\/(?:octet-stream" class="j
 writeFileSync(`${out}${name}-today.html`, Buffer.from(pageOf(scripts.join('\n')), 'latin1'));
 console.log(name, 'today', 'data', scripts.join('\n').length);
 
-// A line of the file holds one element, and a comma may stand behind the last one for the reader of the kernel.
+// Each line end becomes a comma. The kernel accepts one after the last element.
 const [before, after] = scripts.at(-1).replace(/^<[^>]*>|<\/script>$/g, '').split('"@graph":[]');
 const encoding = kernel.encoding(instance());
 encoding.add(Buffer.from(`${before}"@graph":[`, 'latin1'));

@@ -1,4 +1,4 @@
-// Documents that broke the design on paper (.audit/wasm/attack-behaviour.md) or that no fixture holds.
+// Edge cases that check.mjs compares besides the fixtures.
 const document = (graph) => JSON.stringify({ '@context': 'c', '@graph': graph });
 const pack = (id, more = {}) => ({ type: 'software_Package', spdxId: id, name: id, ...more });
 const file = (id, more = {}) => ({ type: 'software_File', spdxId: id, name: `${id}.c`, ...more });

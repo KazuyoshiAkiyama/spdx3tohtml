@@ -33,7 +33,7 @@ export function scan(text, start, needle, hits) {
   }
 }
 
-// The loops over all elements are functions of their own, because a variable that a closure shares is slower in V8.
+// The loops over all elements are top-level functions: V8 keeps a variable that a closure shares on the heap, which is slower.
 function rowsOfGroups(groupOf, groupCount) {
   const n = groupOf.length, groupStart = new Uint32Array(groupCount + 1), rowOf = new Uint32Array(n), members = new Uint32Array(n);
   for (let p = 0; p < n; p++) rowOf[p] = groupStart[groupOf[p] + 1]++;
@@ -102,8 +102,6 @@ export function open(image) {
   const { groupOf, groups, pattern, columnAt, values, shapeStart, shapeKeys, prefixOf } = image;
   const n = groupOf.length, groupCount = groups.length / 2 - 1, idCount = prefixOf.length;
   const tables = tablesOf(image);
-
-  // ---- groups
 
   const { groupStart, rowOf, members } = rowsOfGroups(groupOf, groupCount);
 
@@ -215,14 +213,12 @@ export function open(image) {
     return all.sort();
   }
 
-  // ---- links
-
   const { owner, repeated } = ownersOfIds(image, programs, rowOf);
   const room = programs.reduce((sum, { slots }, group) => sum + slots.length * (groupStart[group + 1] - groupStart[group]), 0);
   const { start, target, code } = linksOf(image, programs, rowOf, room);
   const { intoStart, into, intoCode } = linksInto(programs, groupOf, start, target, code, idCount);
 
-  // ---- contents and owners, with the rules of table-index.ts
+  // Contents and owners, with the rules of table-index.ts.
 
   const packages = elementsWhere(({ tab }) => tab === PACKAGES);
   const contentStart = new Uint32Array(n + 1);
@@ -311,8 +307,6 @@ export function open(image) {
     }
   }
 
-  // ---- strings
-
   const special = new Set(image.special);
   const textOf = (word) => {
     if (word >>> 29 === NULL) return '';
@@ -336,8 +330,6 @@ export function open(image) {
     return type !== undefined && kindAt(type) === TEXT ? at(type, element) : cell(NULL, 0);
   };
   const labelText = (id) => (owner[id] === NONE ? individualLabel(textOf(cell(ID, id))) ?? textOf(cell(ID, id)) : textOf(labelOf(owner[id])));
-
-  // ---- search
 
   // Strings that are not ASCII are blanked in the one-byte strings and searched in wide. An id is wide when its prefix is, so prefixes lose only the bytes above 127.
   const blanked = (bytes, start, space) => {
@@ -502,8 +494,6 @@ export function open(image) {
     return marked(hits);
   }
 
-  // ---- relationships
-
   // 3 words a package: element, files, dependencies.
   function packageCounts() {
     const out = new Uint32Array(packages.length * 3);
@@ -617,8 +607,6 @@ export function open(image) {
     const names = ['', 'in', 'out', 'center'];
     return finishNeighbors(center, kept.map((index) => ({ index, side: names[sides[index]] })), edgeList.filter((edge) => isKept[edge.source] === 1 && isKept[edge.target] === 1), { in: Math.max(0, count[IN] - NEIGHBOR_SIDE_LIMIT), out: Math.max(0, count[OUT] - NEIGHBOR_SIDE_LIMIT) });
   }
-
-  // ---- export
 
   // The pieces are views of one buffer, and the next piece overwrites the last one.
   function* exportPieces(size = 4 << 20) {
