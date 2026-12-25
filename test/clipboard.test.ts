@@ -416,7 +416,7 @@ describe('graph copy and paste', () => {
     await page.click('[data-role="graph-copy"]');
     const parsed = fragmentOf(page.board.written[0] ?? '');
     assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1']);
-    assert.match(page.status(), /Copied 2 elements and 1 relationships\. 1 read-only elements were left out\./);
+    assert.match(page.status(), /Copied 2 elements and 1 relationships\. 1 elements that cannot be pasted were left out\./);
   });
 
   it('copies the one selected node when nothing is picked, and asks for a selection when nothing is chosen', async () => {
@@ -529,7 +529,7 @@ describe('graph copy and paste', () => {
     assert.equal(parsed['@context'], 'https://spdx.org/rdf/3.0.1/spdx-context.jsonld');
     assert.deepEqual(parsed['@graph'].map((obj) => obj['spdxId'] ?? obj['@id']), ['_:ci', 'urn:fw', 'urn:lib', 'urn:r1', 'urn:r2', '_:note']);
     assert.deepEqual(parsed['@graph'].find((obj) => obj['spdxId'] === 'urn:r2')?.['to'], ['urn:lib']);
-    assert.equal(page.status(), 'Copied 2 elements and 2 relationships. 1 read-only elements were left out.');
+    assert.equal(page.status(), 'Copied 2 elements and 2 relationships. 1 elements that cannot be pasted were left out.');
   });
 
   it('copies nothing when only read-only elements are picked, and copies a Security element as a whole element', async () => {
